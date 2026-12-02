@@ -18,7 +18,9 @@ class QuestionReviewMVS(AllMVS):
     Endpoint: /api/bank/question-review/
     Used by: ReviewQueueView.vue
     """
-    queryset = Question.objects.select_related(
+    queryset = Question.objects.filter(
+        source_origin=Question.SourceOriginChoices.BANK
+    ).select_related(
         'lesson',
         'lesson__subject',
         'lesson__unit',

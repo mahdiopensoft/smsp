@@ -43,6 +43,7 @@ class ExamArchiveMVS(AllMVS):
     filterset_fields = {
         'year': ['exact'],
         'institution_type': ['exact'],
+        'creation_mode': ['exact'],
         'examSchedule': ['exact'],
     }
 
@@ -52,6 +53,10 @@ class ExamArchiveMVS(AllMVS):
         inst_type = self.request.query_params.get('institution_type')
         if inst_type and inst_type != 'all':
             qs = qs.filter(institution_type=inst_type)
+
+        creation_mode = self.request.query_params.get('creation_mode')
+        if creation_mode and creation_mode != 'all':
+            qs = qs.filter(creation_mode=creation_mode)
 
         subject_id = self.request.query_params.get('subject') or self.request.query_params.get('subject_id') or self.request.query_params.get('institute_subject')
         if subject_id:
@@ -151,8 +156,17 @@ class ExamArchiveMVS(AllMVS):
         except Exam.DoesNotExist:
             return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
 
-        versions = ExamVersion.objects.filter(exam=exam, is_deleted=False).order_by('versionCode')
-        versions_list = [{"id": v.id, "versionCode": v.versionCode} for v in versions]
+        versions = ExamVersion.objects.filter(exam=exam, is_deleted=False).order_by('sequence_order', 'versionCode', 'id')
+        versions_list = [
+            {
+                "id": v.id,
+                "versionCode": v.versionCode,
+                "sequence_order": getattr(v, 'sequence_order', 1),
+                "display_label": getattr(v, 'display_label', None) or v.versionCode,
+                "key_status": getattr(v, 'key_status', 'DRAFT'),
+            }
+            for v in versions
+        ]
 
         first_v = versions.first()
         questions_count = first_v.question_orders.filter(is_deleted=False).count() if first_v else 0
@@ -223,6 +237,7 @@ class ExamArchiveMVS(AllMVS):
             })
 
         from django.utils import timezone
+        from bank.models.Question import Question
         from exams.services.exam_registration_service import register_students_for_exam
 
         user = request.user if request.user and request.user.is_authenticated else None
@@ -231,16 +246,41 @@ class ExamArchiveMVS(AllMVS):
         exam.approved_by = user
         exam.save(update_fields=['is_approved', 'approved_at', 'approved_by'])
 
-        # Register and distribute students across models
-        registered_count = register_students_for_exam(exam, user=user)
+        # Always freeze cryptographic SHA-256 answer keys & lock questions on approval
+        active_versions = list(ExamVersion.objects.filter(exam=exam, is_deleted=False).order_by('sequence_order', 'versionCode', 'id'))
+        frozen_count = 0
+        for v in active_versions:
+            try:
+                if not v.content_hash:
+                    v.content_hash = v.compute_content_hash()
+                    v.save(update_fields=['content_hash'])
+                v.freeze_key(user=user, force=True)
+                frozen_count += 1
+            except Exception:
+                pass
+
+        Question.objects.filter(
+            exam_appearances__examVersion__exam=exam,
+            is_deleted=False
+        ).update(is_locked=True)
+
+        # For imported ready-made models, student distribution happens explicitly when the student DB arrives
+        # unless distribute_students=True is requested.
+        if getattr(exam, 'creation_mode', 'bank_generated') == 'imported_models' and not request.data.get('distribute_students'):
+            registered_count = StudentExamRegistration.objects.filter(examVersion__exam=exam, is_deleted=False).count()
+            msg = f"تم اعتماد الاختبار وتجميد مفاتيح جميع النماذج ({frozen_count} نموذج) بـ SHA-256 وقفل الأسئلة بنجاح."
+        else:
+            registered_count = register_students_for_exam(exam, user=user)
+            msg = f"تم اعتماد الاختبار بنجاح وتسكين {registered_count} طالب على النماذج وتجميد مفاتيح الإجابة."
 
         user_name = (f"{getattr(user, 'first_name', '') or ''} {getattr(user, 'last_name', '') or ''}".strip() or getattr(user, 'username', str(user))) if user else None
         return Response({
             "success": True,
-            "message": f"تم اعتماد الاختبار بنجاح وتسكين {registered_count} طالب على النماذج وتجميد مفاتيح الإجابة.",
+            "message": msg,
             "is_approved": True,
             "approved_at": exam.approved_at.isoformat() if exam.approved_at else None,
             "approved_by_name": user_name,
+            "frozenModelsCount": frozen_count,
             "studentsCount": registered_count,
         })
 

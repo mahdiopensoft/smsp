@@ -22,7 +22,8 @@ class QuestionBulkCompleteMVS(AllMVS):
     5. Log all batch operations in AuditLog.
     """
     queryset = Question.objects.filter(
-        status=Question.StatusChoices.IMPORTED
+        status=Question.StatusChoices.IMPORTED,
+        source_origin=Question.SourceOriginChoices.BANK,
     ).select_related(
         'lesson',
         'lesson__subject',

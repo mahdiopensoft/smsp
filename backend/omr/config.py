@@ -23,11 +23,16 @@ class VisionConfig:
 
 @dataclass
 class ModelConfig:
-    """Inference thresholds and fallback policy for YOLOv8 and ResNet CNN."""
+    """Inference thresholds, runtime scale, and fallback policy for YOLOv8 and ResNet CNN."""
     yolo_conf: float = 0.35
     yolo_iou: float = 0.35
+    yolo_imgsz: int = 224                  # Empirically optimal bubble-crop scale (10x faster & higher acc than 640)
+    yolo_pad_ratio: float = 0.80           # White paper context border ratio around single-bubble crops
+    ai_device: str = "auto"                # "auto" (CUDA if available else CPU), "cpu", or "cuda:0"
     cnn_conf: float = 0.75
     enable_cnn_fallback: bool = True       # Automatically invoke CNN when YOLO finds 0 boxes
+    store_annotated_on_disk: bool = False  # High-volume mode: keep immutable raw scan & render grievance overlay on-demand
+    include_choice_crops: str = "review_only"  # "review_only" | "all" | "none"
 
 
 @dataclass

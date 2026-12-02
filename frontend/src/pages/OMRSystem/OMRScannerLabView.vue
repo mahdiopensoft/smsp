@@ -2144,7 +2144,7 @@ const activeTemplateMeta = computed(() => {
 
   // Header: new designer saves to td.header; old format may have flat fields
   const institutionName = td.header?.institution_name || meta.institution_name || 'الجمهورية اليمنية — وزارة التعليم العالي والبحث العلمي'
-  const subTitle = td.header?.sub_title || meta.sub_title || 'جامعة صنعاء — الإدارة العامة للامتحانات والتقويم الآلي'
+  const subTitle = td.header?.sub_title || meta.sub_title || 'الإدارة العامة للاختبارات والتصحيح الآلي'
   const examName = td.header?.exam_name || activeTemplateObj.value?.name || 'الكيمياء العامة — نموذج معاينة'
 
   return {

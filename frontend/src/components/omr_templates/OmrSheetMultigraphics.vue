@@ -54,7 +54,7 @@ const props = withDefaults(
     choicesPerQuestion: 4,
     primaryColor: '#e6007e',
     institutionName: 'الجمهورية اليمنية — وزارة التعليم العالي والبحث العلمي',
-    subTitle: 'جامعة صنعاء — الإدارة العامة للامتحانات والتقويم الآلي',
+    subTitle: 'الإدارة العامة للاختبارات والتصحيح الآلي',
     mcqQuestions: () => [],
     startY: 88,
     emblemType: 'university_seal',
@@ -342,7 +342,7 @@ function handleBubbleMouseLeave() {
       </g>
 
       <text x="100" y="9.5" font-family="'Cairo', sans-serif" font-weight="800" font-size="4" :fill="pColor" text-anchor="middle">&#x202B;{{ props.institutionName || 'الجمهورية اليمنية — وزارة التعليم العالي والبحث العلمي' }}&#x202C;</text>
-      <text x="100" y="14" font-family="'Cairo', sans-serif" font-weight="700" font-size="2.6" fill="#1e293b" text-anchor="middle">&#x202B;{{ props.subTitle || 'جامعة صنعاء — الإدارة العامة للامتحانات والتقويم الآلي' }}&#x202C;</text>
+      <text x="100" y="14" font-family="'Cairo', sans-serif" font-weight="700" font-size="2.6" fill="#1e293b" text-anchor="middle">&#x202B;{{ props.subTitle || 'الإدارة العامة للاختبارات والتصحيح الآلي' }}&#x202C;</text>
       
       <rect x="40" y="16.2" width="120" height="5" :fill="pColorFaint" rx="1" :stroke="pColor" stroke-width="0.25" />
       <text x="100" y="19.8" font-family="'Cairo', sans-serif" font-weight="800" font-size="3" text-anchor="middle" :fill="pColor">&#x202B;ورقة إجابة التصحيح الضوئي الآلي (OMR ANSWER SHEET)&#x202C;</text>

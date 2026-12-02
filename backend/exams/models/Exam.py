@@ -116,6 +116,34 @@ class Exam(SoftDeleteModel):
         help_text=_("الدرجة الإجمالية القصوى للاختبار (مثلاً 100 أو 60)")
     )
 
+    # ── Hybrid Creation Mode & Student Distribution Tracking ──
+    creation_mode = models.CharField(
+        max_length=30,
+        choices=[
+            ('bank_generated', _('مولّد من بنك الأسئلة')),
+            ('imported_models', _('نماذج اختبار جاهزة (Excel)')),
+        ],
+        default='bank_generated',
+        db_index=True,
+        verbose_name=_("مصدر تكوين الاختبار"),
+        help_text=_("يحدد هل الاختبار مولّد من بنك الأسئلة أم مستورد كنماذج جاهزة من Excel")
+    )
+    distribution_policy = models.CharField(
+        max_length=40,
+        choices=[
+            ('continuous_ordered_by_hall', _('توزيع دوري متواصل مرتّب بالمدرسة والقاعة ورقم الجلوس')),
+            ('reset_per_hall', _('توزيع دوري يبدأ من نموذج 1 لكل قاعة')),
+            ('global', _('توزيع دوري عام على مستوى الاختبار')),
+        ],
+        default='continuous_ordered_by_hall',
+        verbose_name=_("سياسة توزيع النماذج على الطلاب")
+    )
+    last_assigned_version_index = models.PositiveIntegerField(
+        default=0,
+        verbose_name=_("مؤشر آخر نموذج موزّع"),
+        help_text=_("يُستخدم لاستكمال التوزيع الدوري Round-Robin عند إضافة طلاب متأخرين دون المساس بالمطبوعين")
+    )
+
     # ── Approval & Accreditation Status ──
     is_approved = models.BooleanField(
         default=False,

@@ -308,5 +308,45 @@ export const examsService = {
         const { data } = await api.post(`${BASE}distributions/${id}/simulate-school-sync/`, payload)
         return data
     },
+
+    // ========================================================
+    // 8. استيراد وإدارة النماذج الامتحانية الجاهزة من Excel (Ready-Made Models)
+    // Endpoint: api/exams/imported-models/
+    // ========================================================
+    async downloadReadyModelsTemplate(mode = 'single') {
+        const response = await api.get(`${BASE}imported-models/template/`, {
+            params: { mode },
+            responseType: 'blob',
+        })
+        return response
+    },
+    async parseReadyModelsPreview(formData) {
+        const { data } = await api.post(`${BASE}imported-models/parse-preview/`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        })
+        return data
+    },
+    async commitReadyModels(payload) {
+        const { data } = await api.post(`${BASE}imported-models/commit/`, payload)
+        return data
+    },
+    async appendReadyModels(examId, payload) {
+        const { data } = await api.post(`${BASE}imported-models/${examId}/append/`, payload)
+        return data
+    },
+    async replaceReadyModelVersion(examId, versionId, formData) {
+        const { data } = await api.post(`${BASE}imported-models/${examId}/replace-version/${versionId}/`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        })
+        return data
+    },
+    async deleteReadyModelVersion(examId, versionId) {
+        const { data } = await api.delete(`${BASE}imported-models/${examId}/delete-version/${versionId}/`)
+        return data
+    },
+    async rollbackReadyModelsBatch(examId, batchId) {
+        const { data } = await api.post(`${BASE}imported-models/${examId}/rollback-batch/${batchId}/`)
+        return data
+    },
 }
 

@@ -1,0 +1,1498 @@
+<template>
+  <div class="ready-models-import-panel">
+    <!-- Top Unified Header & Official Excel Templates -->
+    <div class="main-card pa-5 rounded-2xl mb-6">
+      <div class="d-flex flex-column flex-md-row align-start align-md-center justify-space-between gap-4">
+        <div class="d-flex align-center gap-3">
+          <v-avatar size="46" color="teal-darken-1" variant="tonal" class="rounded-xl flex-shrink-0">
+            <v-icon size="26" color="teal-darken-1">mdi-file-excel-box</v-icon>
+          </v-avatar>
+          <div>
+            <div class="d-flex align-center gap-2 flex-wrap mb-1">
+              <h3 class="text-subtitle-1 font-weight-black mb-0">
+                {{ appendExamId ? `إضافة دفعة نماذج جاهزة إلى الاختبار #${appendExamId}` : 'استيراد نماذج الاختبار الجاهزة (Excel)' }}
+              </h3>
+              <v-chip size="x-small" color="success" variant="tonal" class="font-weight-bold">
+                <v-icon start size="12">mdi-shield-lock-outline</v-icon>
+                بدون خلط (Zero-Mix) • معزول عن بنك الأسئلة
+              </v-chip>
+            </div>
+            <p class="text-caption text-medium-emphasis mb-0">
+              رفع نماذج الموجهين الجاهزة كما هي (بتشكيلها وصورها وترتيبها الدقيق) مع فحص تلقائي قبل الحفظ.
+            </p>
+          </div>
+        </div>
+
+        <div class="d-flex align-center gap-2 flex-wrap flex-shrink-0">
+          <custom-btn
+            type="show"
+            label="قالب نموذج واحد"
+            icon="mdi-download"
+            variant="tonal"
+            color="primary"
+            class="font-weight-bold"
+            :loading="downloadingTemplate === 'single'"
+            :click="() => downloadTemplate('single')"
+          />
+          <custom-btn
+            type="show"
+            label="قالب متعدد الشيتات"
+            icon="mdi-microsoft-excel"
+            variant="tonal"
+            color="teal-darken-1"
+            class="font-weight-bold"
+            :loading="downloadingTemplate === 'multi_sheet'"
+            :click="() => downloadTemplate('multi_sheet')"
+          />
+        </div>
+      </div>
+    </div>
+
+    <v-row class="align-stretch">
+      <!-- Right Sidebar: Exam Metadata & Upload Mode -->
+      <v-col cols="12" md="4" lg="3">
+        <v-card rounded="xl" variant="outlined" class="pa-5 h-100 bg-surface border">
+          <div class="d-flex align-center gap-2 mb-4 pb-3 border-b">
+            <v-icon color="primary" size="20">mdi-file-cog-outline</v-icon>
+            <h4 class="text-subtitle-2 font-weight-black mb-0">
+              {{ appendExamId ? 'بيانات الاختبار المستهدف' : 'بيانات الاختبار الجاهز' }}
+            </h4>
+          </div>
+
+          <v-alert
+            v-if="appendExamId"
+            type="info"
+            variant="tonal"
+            density="compact"
+            class="mb-4 rounded-lg text-caption"
+          >
+            سيتم إلحاق النماذج المرفوعة هنا كدفعة جديدة على الاختبار <strong>{{ appendExamTitle || `#${appendExamId}` }}</strong> قبل اعتماده النهائي.
+          </v-alert>
+
+          <template v-else>
+            <!-- Institution Type Selector -->
+            <div class="mb-3">
+              <v-btn-toggle
+                v-model="meta.institution_type"
+                mandatory
+                color="primary"
+                variant="outlined"
+                density="compact"
+                rounded="lg"
+                class="w-100 d-flex"
+                @update:model-value="onInstitutionChange"
+              >
+                <v-btn value="school" class="flex-grow-1 font-weight-bold text-caption">مدرسي</v-btn>
+                <v-btn value="university" class="flex-grow-1 font-weight-bold text-caption">جامعي</v-btn>
+                <v-btn value="institute" class="flex-grow-1 font-weight-bold text-caption">معاهد</v-btn>
+              </v-btn-toggle>
+            </div>
+
+            <v-row dense>
+              <auto-list
+                v-model="meta.year"
+                name="AcademicYear"
+                label="العام الدراسي *"
+                cols="12"
+                :add="false"
+              />
+
+              <!-- School Hierarchy -->
+              <template v-if="meta.institution_type === 'school'">
+                <auto-list
+                  v-model="meta.stage"
+                  name="Stage"
+                  label="المرحلة الدراسية"
+                  cols="12"
+                  :add="false"
+                  @update:model-value="onStageChange"
+                />
+                <auto-list
+                  v-model="meta.class_track"
+                  name="ClassTrackByStage"
+                  :param="meta.stage"
+                  label="الصف والمسار"
+                  cols="12"
+                  :add="false"
+                  :disabled="!meta.stage"
+                  @update:model-value="meta.subject = null"
+                />
+                <auto-list
+                  v-model="meta.subject"
+                  name="SchoolSubject"
+                  :param="schoolSubjectParam"
+                  label="المادة الدراسية *"
+                  cols="12"
+                  :add="false"
+                />
+              </template>
+
+              <!-- University Hierarchy -->
+              <template v-else-if="meta.institution_type === 'university'">
+                <auto-list
+                  v-model="meta.college"
+                  name="College"
+                  label="الكلية الجامعية"
+                  cols="12"
+                  :add="false"
+                  @update:model-value="() => { meta.department = null; meta.specialization = null; meta.semester_subject = null; }"
+                />
+                <auto-list
+                  v-model="meta.department"
+                  name="DepartmentByCollege"
+                  :param="meta.college"
+                  label="القسم الأكاديمي"
+                  cols="12"
+                  :add="false"
+                  :disabled="!meta.college"
+                  @update:model-value="() => { meta.specialization = null; meta.semester_subject = null; }"
+                />
+                <auto-list
+                  v-model="meta.specialization"
+                  name="Specialization"
+                  :param="meta.department"
+                  label="التخصص"
+                  cols="12"
+                  :add="false"
+                  :disabled="!meta.department"
+                  @update:model-value="meta.semester_subject = null"
+                />
+                <auto-list
+                  v-model="meta.semester_subject"
+                  name="SemesterSubject"
+                  :param="meta.specialization"
+                  label="المقرر الدراسي *"
+                  cols="12"
+                  :add="false"
+                />
+              </template>
+
+              <!-- Institute Hierarchy -->
+              <template v-else>
+                <auto-list
+                  v-model="meta.institute_field"
+                  name="InstituteField"
+                  label="المجال المهني"
+                  cols="12"
+                  :add="false"
+                  @update:model-value="() => { meta.institute_edu_system = null; meta.institute_spec = null; meta.institute_curriculum = null; meta.institute_subject = null; }"
+                />
+                <auto-list
+                  v-model="meta.institute_edu_system"
+                  name="InstituteEducationSystem"
+                  :param="meta.institute_field"
+                  label="نظام التعليم"
+                  cols="12"
+                  :add="false"
+                  :disabled="!meta.institute_field"
+                />
+                <auto-list
+                  v-model="meta.institute_spec"
+                  name="InstituteSpecialization"
+                  :param="instituteSpecParam"
+                  label="التخصص المهني"
+                  cols="12"
+                  :add="false"
+                  :disabled="!meta.institute_edu_system"
+                />
+                <auto-list
+                  v-model="meta.institute_curriculum"
+                  name="InstituteCurriculum"
+                  :param="meta.institute_spec"
+                  label="الخطة الدراسية"
+                  cols="12"
+                  :add="false"
+                  :disabled="!meta.institute_spec"
+                />
+                <auto-list
+                  v-model="meta.institute_subject"
+                  name="InstituteSubject"
+                  :param="meta.institute_curriculum"
+                  label="المادة التدريبية *"
+                  cols="12"
+                  :add="false"
+                  :disabled="!meta.institute_curriculum"
+                />
+              </template>
+
+              <v-col cols="12" class="pt-2">
+                <v-text-field
+                  v-model="meta.title"
+                  label="عنوان الاختبار للنماذج (اختياري — يُولَّد تلقائياً)"
+                  placeholder="مثال: اختبار القرآن الكريم - الشهادة الأساسية 1446"
+                  variant="outlined"
+                  density="compact"
+                  rounded="lg"
+                  hide-details="auto"
+                  prepend-inner-icon="mdi-format-title"
+                />
+              </v-col>
+
+              <v-col cols="12" class="pt-3">
+                <v-text-field
+                  v-model.number="meta.total_marks"
+                  type="number"
+                  label="الدرجة الكلية (تُحسب تلقائياً من الملفات)"
+                  placeholder="تُحسب تلقائياً..."
+                  variant="outlined"
+                  density="compact"
+                  rounded="lg"
+                  hide-details="auto"
+                  clearable
+                  prepend-inner-icon="mdi-star-circle-outline"
+                  @update:model-value="recomputeLocalAudit"
+                />
+                <div v-if="computedMarksFromFiles" class="text-caption text-medium-emphasis mt-1">
+                  المحسوب تلقائياً من النماذج: <strong>{{ computedMarksFromFiles }}</strong> درجة
+                </div>
+              </v-col>
+            </v-row>
+          </template>
+
+          <!-- Model Code Prefix Preference (M01 vs PAT01) -->
+          <div class="mt-4 pt-3 border-t">
+            <div class="text-caption font-weight-bold text-medium-emphasis mb-2">
+              نمط ترميز النماذج:
+            </div>
+            <v-btn-toggle
+              v-model="codePrefix"
+              mandatory
+              color="primary"
+              variant="outlined"
+              density="compact"
+              rounded="lg"
+              class="w-100 d-flex"
+              @update:model-value="applyCodePrefixToAllStaged"
+            >
+              <v-btn value="M" class="flex-grow-1 font-weight-bold font-mono text-caption">
+                M01, M02...
+              </v-btn>
+              <v-btn value="PAT" class="flex-grow-1 font-weight-bold font-mono text-caption">
+                PAT01, PAT02...
+              </v-btn>
+            </v-btn-toggle>
+          </div>
+        </v-card>
+      </v-col>
+
+      <!-- Main Workspace: Upload Mode + Dropzone + Staging Queue + Validation Report -->
+      <v-col cols="12" md="8" lg="9">
+        <v-card rounded="xl" variant="outlined" class="pa-5 bg-surface border h-100 d-flex flex-column justify-space-between">
+          <div>
+            <!-- Upload Mode Selector -->
+            <div class="mb-4">
+              <div class="text-caption font-weight-bold text-medium-emphasis mb-2">طريقة تسليم النماذج:</div>
+              <v-btn-toggle
+                v-model="importMode"
+                mandatory
+                color="primary"
+                variant="outlined"
+                density="compact"
+                rounded="lg"
+                class="w-100 d-flex flex-wrap"
+              >
+                <v-btn value="ministry_package" class="flex-grow-1 font-weight-bold text-caption" prepend-icon="mdi-folder-zip-outline">
+                  حزمة الوزارة (مجلد PATs أو ZIP)
+                </v-btn>
+                <v-btn value="separate_files" class="flex-grow-1 font-weight-bold text-caption" prepend-icon="mdi-file-multiple-outline">
+                  ملفات منفصلة
+                </v-btn>
+                <v-btn value="multi_sheet" class="flex-grow-1 font-weight-bold text-caption" prepend-icon="mdi-table-multiple">
+                  ملف متعدد الشيتات
+                </v-btn>
+                <v-btn value="single_sheet_column" class="flex-grow-1 font-weight-bold text-caption" prepend-icon="mdi-table-column">
+                  شيت واحد بعمود النموذج
+                </v-btn>
+              </v-btn-toggle>
+            </div>
+
+            <!-- Persistent Dropzone + Direct Folder Picker -->
+            <div
+              class="ready-dropzone pa-5 rounded-xl text-center mb-4 cursor-pointer"
+              :class="{ 'is-dragover': isDragOver }"
+              @click="onDropzoneClick"
+              @dragover.prevent="isDragOver = true"
+              @dragleave.prevent="isDragOver = false"
+              @drop.prevent="onFilesDropped"
+            >
+              <input
+                ref="excelInput"
+                type="file"
+                accept=".xlsx,.xlsm,.xls,.zip,application/zip,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                :multiple="importMode === 'separate_files' || importMode === 'ministry_package'"
+                class="d-none"
+                @change="onFilesSelected"
+              />
+              <input
+                ref="folderInput"
+                type="file"
+                webkitdirectory
+                directory
+                multiple
+                class="d-none"
+                @change="onFolderSelected"
+              />
+
+              <v-progress-circular v-if="parsing" indeterminate color="primary" size="36" class="mb-2" />
+              <v-icon v-else size="38" color="primary" class="mb-2">
+                {{ importMode === 'ministry_package' ? 'mdi-folder-upload-outline' : (stagedModels.length ? 'mdi-file-plus-outline' : 'mdi-cloud-upload-outline') }}
+              </v-icon>
+
+              <div class="text-subtitle-2 font-weight-black">
+                {{
+                  parsing
+                    ? 'جاري قراءة الملفات واستخراج النصوص ودمج الصور وتدقيق النماذج...'
+                    : importMode === 'ministry_package'
+                      ? 'اختر مجلد المادة كاملاً (يحتوي PAT 1..25 مع الصور) أو اسحب ملف ZIP هنا'
+                      : stagedModels.length
+                        ? (importMode === 'separate_files' ? 'انقر أو اسحب لإضافة نموذج آخر (تبقى النماذج السابقة محفوظة في السلة)' : 'انقر أو اسحب لاستبدال أو إضافة ملف Excel جديد')
+                        : 'اسحب ملفات النماذج (.xls / .xlsx / .zip) هنا أو انقر للاختيار'
+                }}
+              </div>
+
+              <div class="text-caption text-medium-emphasis mt-1">
+                يدعم صيغ <code>.xls</code> و<code>.xlsx</code> و<code>.zip</code> ومجلدات <code>PAT</code> الكاملة مع الدمج التلقائي لصور العلوم والخرائط والحفظ
+              </div>
+
+              <!-- Quick Dual Picker Buttons inside Dropzone -->
+              <div v-if="!parsing" class="d-flex justify-center align-center gap-2 mt-3 flex-wrap" @click.stop>
+                <v-btn
+                  size="small"
+                  :variant="importMode === 'ministry_package' ? 'flat' : 'outlined'"
+                  color="primary"
+                  rounded="lg"
+                  class="font-weight-bold"
+                  prepend-icon="mdi-folder-open-outline"
+                  @click="$refs.folderInput.click()"
+                >
+                  اختيار مجلد المادة كاملاً (PATs)
+                </v-btn>
+                <v-btn
+                  size="small"
+                  :variant="importMode === 'ministry_package' ? 'outlined' : 'flat'"
+                  color="primary"
+                  rounded="lg"
+                  class="font-weight-bold"
+                  prepend-icon="mdi-file-excel-outline"
+                  @click="$refs.excelInput.click()"
+                >
+                  اختيار ملفات Excel / ZIP
+                </v-btn>
+              </div>
+            </div>
+
+            <!-- Rejected Foreign / Invalid Files Alerts -->
+            <v-alert
+              v-for="(rf, idx) in rejectedFiles"
+              :key="'rf-' + idx"
+              type="error"
+              variant="tonal"
+              density="compact"
+              closable
+              class="mb-3 rounded-xl text-caption font-weight-bold"
+              @click:close="rejectedFiles.splice(idx, 1)"
+            >
+              {{ rf.message }}
+            </v-alert>
+
+            <!-- Smart Auto-Detect Info Alerts -->
+            <v-alert
+              v-for="(notice, idx) in autoDetectedNotices"
+              :key="'ad-' + idx"
+              type="info"
+              variant="tonal"
+              density="compact"
+              closable
+              class="mb-3 rounded-xl text-caption font-weight-bold"
+              icon="mdi-auto-fix"
+              @click:close="autoDetectedNotices.splice(idx, 1)"
+            >
+              {{ notice }}
+            </v-alert>
+
+            <!-- Unified KPI Summary Cards -->
+            <template v-if="stagedModels.length > 0">
+              <v-row dense class="mb-4">
+                <v-col cols="6" sm="3">
+                  <div class="kpi-official-card pa-4 rounded-xl border-subtle">
+                    <div class="d-flex align-center justify-space-between mb-1">
+                      <span class="text-caption font-weight-bold text-medium-emphasis">النماذج في السلة</span>
+                      <v-avatar size="32" color="primary" variant="tonal" class="rounded-lg">
+                        <v-icon size="18">mdi-file-multiple-outline</v-icon>
+                      </v-avatar>
+                    </div>
+                    <div class="text-h5 font-weight-black text-primary">{{ auditSummary.models_count }}</div>
+                  </div>
+                </v-col>
+                <v-col cols="6" sm="3">
+                  <div class="kpi-official-card pa-4 rounded-xl border-subtle">
+                    <div class="d-flex align-center justify-space-between mb-1">
+                      <span class="text-caption font-weight-bold text-medium-emphasis">إجمالي الأسئلة</span>
+                      <v-avatar size="32" color="info" variant="tonal" class="rounded-lg">
+                        <v-icon size="18">mdi-format-list-numbered</v-icon>
+                      </v-avatar>
+                    </div>
+                    <div class="text-h5 font-weight-black">{{ auditSummary.total_questions }}</div>
+                  </div>
+                </v-col>
+                <v-col cols="6" sm="3">
+                  <div class="kpi-official-card pa-4 rounded-xl border-subtle">
+                    <div class="d-flex align-center justify-space-between mb-1">
+                      <span class="text-caption font-weight-bold text-medium-emphasis">الصور المستخرجة</span>
+                      <v-avatar size="32" color="indigo" variant="tonal" class="rounded-lg">
+                        <v-icon size="18">mdi-image-multiple-outline</v-icon>
+                      </v-avatar>
+                    </div>
+                    <div class="text-h5 font-weight-black text-indigo">{{ auditSummary.total_images }}</div>
+                  </div>
+                </v-col>
+                <v-col cols="6" sm="3">
+                  <div class="kpi-official-card pa-4 rounded-xl border-subtle">
+                    <div class="d-flex align-center justify-space-between mb-1">
+                      <span class="text-caption font-weight-bold text-medium-emphasis">الأخطاء / التنبيهات</span>
+                      <v-avatar
+                        size="32"
+                        :color="auditSummary.total_errors > 0 ? 'error' : (auditSummary.total_warnings > 0 ? 'warning' : 'success')"
+                        variant="tonal"
+                        class="rounded-lg"
+                      >
+                        <v-icon size="18">
+                          {{ auditSummary.total_errors > 0 ? 'mdi-alert-octagon-outline' : (auditSummary.total_warnings > 0 ? 'mdi-alert-outline' : 'mdi-check-decagram-outline') }}
+                        </v-icon>
+                      </v-avatar>
+                    </div>
+                    <div
+                      class="text-h5 font-weight-black"
+                      :class="auditSummary.total_errors > 0 ? 'text-error' : (auditSummary.total_warnings > 0 ? 'text-warning' : 'text-success')"
+                    >
+                      {{ auditSummary.total_errors }} / {{ auditSummary.total_warnings }}
+                    </div>
+                  </div>
+                </v-col>
+              </v-row>
+
+              <!-- Global Errors / Warnings -->
+              <v-alert
+                v-if="auditSummary.total_errors > 0"
+                type="error"
+                variant="tonal"
+                density="compact"
+                class="mb-3 rounded-xl text-caption font-weight-bold"
+              >
+                يوجد ({{ auditSummary.total_errors }}) خطأ أحمر يمنع الحفظ. افتح «معاينة» على النموذج المعني لمراجعة موضع الخلل وتصحيح الملف.
+              </v-alert>
+              <v-alert
+                v-for="(gw, idx) in auditSummary.global_warnings"
+                :key="'gw-' + idx"
+                type="warning"
+                variant="tonal"
+                density="compact"
+                class="mb-2 rounded-xl text-caption font-weight-bold"
+              >
+                {{ gw.message }}
+              </v-alert>
+
+              <!-- Unified Staging Queue Data Table (custom-data-table) -->
+              <div class="rounded-2xl border-subtle overflow-hidden mb-4">
+                <custom-data-table
+                  :headers="stagedTableHeaders"
+                  :items="stagedTableItems"
+                  :getData="getStagedTableData"
+                  :customLoading="parsing"
+                  class="bg-transparent"
+                  :hasFilter="false"
+                  :log="false"
+                  :restore="false"
+                  :showSelect="false"
+                  :editItem="false"
+                  :actionList="(item) => [
+                    { title_ar: 'معاينة أسئلة النموذج', title_en: 'Preview Model', click: () => openModelPreview(item) },
+                    { title_ar: 'تعديل رمز واسم النموذج', title_en: 'Edit Code & Name', click: () => openEditModelDialog(item) },
+                    { title_ar: 'إزالة من السلة', title_en: 'Remove from Queue', click: () => removeStagedModelByUid(item._uid) },
+                  ]"
+                >
+                  <template v-slot:item-slot="{ item, key }">
+                    <template v-if="key === 'version_code'">
+                      <span
+                        class="font-mono font-weight-black text-primary cursor-pointer"
+                        @click="openModelPreview(item)"
+                      >
+                        {{ item.version_code }}
+                      </span>
+                    </template>
+
+                    <template v-else-if="key === 'display_label'">
+                      <div class="font-weight-bold text-body-2 cursor-pointer" @click="openModelPreview(item)">
+                        {{ item.display_label || `نموذج ${item.version_code}` }}
+                      </div>
+                    </template>
+
+                    <template v-else-if="key === 'source_info'">
+                      <div class="text-caption">
+                        <div class="font-weight-medium text-truncate" style="max-width: 220px;" v-if="item.source_file_name" :title="item.source_file_name">
+                          {{ item.source_file_name }}
+                        </div>
+                        <div v-if="item.source_sheet_name && item.source_sheet_name !== item.display_label" class="text-medium-emphasis">
+                          الشيت: {{ item.source_sheet_name }}
+                        </div>
+                      </div>
+                    </template>
+
+                    <template v-else-if="key === 'questions_count'">
+                      <v-chip size="x-small" color="info" variant="tonal" class="font-weight-bold">
+                        {{ item.questions_count }} سؤال
+                      </v-chip>
+                    </template>
+
+                    <template v-else-if="key === 'total_marks'">
+                      <span class="font-mono font-weight-bold text-body-2">{{ item.total_marks }}</span>
+                    </template>
+
+                    <template v-else-if="key === 'images_count'">
+                      <span class="font-mono text-body-2">{{ item.images_count || 0 }}</span>
+                    </template>
+
+                    <template v-else-if="key === 'status'">
+                      <v-chip
+                        size="x-small"
+                        :color="item.status === 'error' ? 'error' : (item.status === 'warning' ? 'warning' : 'success')"
+                        variant="tonal"
+                        class="font-weight-bold"
+                      >
+                        <v-icon start size="12">
+                          {{ item.status === 'error' ? 'mdi-alert-circle' : (item.status === 'warning' ? 'mdi-alert' : 'mdi-check-circle') }}
+                        </v-icon>
+                        {{ item.status === 'error' ? `أخطاء (${item.errors.length})` : (item.status === 'warning' ? `تنبيه (${item.warnings.length})` : 'سليم 100%') }}
+                      </v-chip>
+                    </template>
+                  </template>
+                </custom-data-table>
+              </div>
+            </template>
+          </div>
+
+          <!-- Action Footer -->
+          <div class="d-flex align-center justify-space-between flex-wrap gap-3 pt-4 border-t">
+            <v-btn
+              v-if="stagedModels.length"
+              variant="text"
+              color="error"
+              class="font-weight-bold"
+              prepend-icon="mdi-delete-sweep-outline"
+              @click="clearQueue"
+            >
+              تفريغ السلة
+            </v-btn>
+            <div v-else class="text-caption text-medium-emphasis">
+              بانتظار رفع ملف أو أكثر من نماذج الإكسل...
+            </div>
+
+            <div class="d-flex align-center gap-2 ms-auto">
+              <custom-btn
+                type="add"
+                :label="appendExamId ? `إضافة (${stagedModels.length}) نماذج للاختبار` : `حفظ (${stagedModels.length}) نماذج جاهزة`"
+                icon="mdi-content-save-check-outline"
+                color="primary"
+                class="font-weight-bold px-6"
+                :loading="committing"
+                :disabled="!canCommit"
+                :click="commitModels"
+              />
+            </div>
+          </div>
+        </v-card>
+      </v-col>
+    </v-row>
+
+    <!-- Full Model Question-by-Question Preview Dialog -->
+    <CustomDialog
+      v-model="previewDialog"
+      width="980"
+      :title="previewModel ? `معاينة النموذج: ${previewModel.display_label || previewModel.version_code} (${previewModel.version_code})` : 'معاينة النموذج'"
+      :subTitle="previewModel ? `${previewModel.questions_count} سؤالاً • ${previewModel.total_marks} درجة • المصدر: ${previewModel.source_file_name || ''}` : ''"
+    >
+      <div v-if="previewModel">
+        <!-- Errors & Warnings for this model -->
+        <v-alert
+          v-for="(err, i) in previewModel.errors"
+          :key="'pe-' + i"
+          type="error"
+          variant="tonal"
+          density="compact"
+          class="mb-2 rounded-lg text-caption font-weight-bold"
+        >
+          {{ err.message }}
+        </v-alert>
+        <v-alert
+          v-for="(w, i) in previewModel.warnings"
+          :key="'pw-' + i"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          class="mb-2 rounded-lg text-caption font-weight-bold"
+        >
+          {{ w.message }}
+        </v-alert>
+
+        <div ref="previewQuestionsContainer" class="d-flex flex-column gap-3 mt-3 pe-1" style="max-height: 62vh; overflow-y: auto;">
+          <template v-for="(q, qIdx) in previewModel.questions" :key="q.order_index + '-' + q.excel_row">
+            <!-- ترويسة القسم تظهر مرة واحدة عند تغيّر نص الفقرة لمنع التكرار الممل -->
+            <div
+              v-if="q.section_header && (qIdx === 0 || q.section_header !== previewModel.questions[qIdx - 1].section_header)"
+              class="q-section-banner px-3 py-2 rounded-lg text-caption font-weight-bold d-flex align-center gap-2"
+            >
+              <v-icon size="16" color="primary" class="flex-shrink-0">mdi-bookmark-outline</v-icon>
+              <span>{{ q.section_header }}</span>
+            </div>
+
+            <div
+              class="q-preview-card pa-4 rounded-xl border"
+              :class="q.errors && q.errors.length ? 'border-error bg-red-lighten-5' : 'bg-surface'"
+            >
+              <!-- رأس البطاقة: مربع رقم السؤال + نص السؤال + مربعات النوع والدرجة -->
+              <div class="d-flex align-start justify-space-between gap-3 mb-3">
+                <div class="d-flex align-start gap-3 flex-grow-1">
+                  <!-- مربع رقم السؤال (س 23) -->
+                  <div class="q-num-box flex-shrink-0">
+                    <span class="q-num-prefix">س</span>
+                    <span class="q-num-val font-mono">{{ q.order_index }}</span>
+                  </div>
+
+                  <div class="flex-grow-1 pt-0.5">
+                    <div v-if="q.content" class="text-body-2 font-weight-bold" style="white-space: pre-line; line-height: 1.75;">
+                      {{ q.content }}
+                    </div>
+                    <div v-if="q.image" class="mt-2">
+                      <img :src="getMediaUrl(q.image)" alt="صورة السؤال" style="max-width: 100%; max-height: 220px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.12);" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- مربعات النوع والدرجة بتصميم منظم وواضح -->
+                <div class="d-flex align-center gap-2 flex-shrink-0">
+                  <div
+                    class="q-meta-box"
+                    :class="q.question_type === 'True/False' ? 'q-meta-tf' : (q.question_type === 'Essay' ? 'q-meta-essay' : 'q-meta-mcq')"
+                  >
+                    <v-icon size="14">
+                      {{ q.question_type === 'True/False' ? 'mdi-check-decagram-outline' : (q.question_type === 'Essay' ? 'mdi-text-box-outline' : 'mdi-format-list-checks') }}
+                    </v-icon>
+                    <span>{{ q.question_type === 'True/False' ? 'صح وخطأ' : (q.question_type === 'Essay' ? 'مقالي' : 'خيارات') }}</span>
+                  </div>
+
+                  <div class="q-meta-box q-meta-mark">
+                    <span class="font-mono font-weight-black">{{ q.mark }}</span>
+                    <span>{{ Number(q.mark) === 1 ? 'درجة' : (Number(q.mark) === 2 ? 'درجتان' : 'درجات') }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- الخيارات بمربعات أحرف واضحة -->
+              <v-row v-if="q.options && q.options.length" dense class="mt-1">
+                <v-col v-for="(opt, oIdx) in q.options" :key="oIdx" cols="12" sm="6">
+                  <div
+                    class="pa-2 px-3 rounded-lg border d-flex align-center gap-2 text-caption"
+                    :class="opt.is_true ? 'border-success bg-green-lighten-5 font-weight-black' : 'bg-grey-lighten-5'"
+                  >
+                    <div
+                      class="q-opt-letter flex-shrink-0"
+                      :class="opt.is_true ? 'q-opt-letter-correct' : ''"
+                    >
+                      {{ q.question_type === 'True/False' ? (oIdx === 0 ? 'ص' : 'خ') : arabicLetters[oIdx] || (oIdx + 1) }}
+                    </div>
+                    <div class="flex-grow-1">
+                      <span v-if="opt.text" style="white-space: pre-line;">{{ opt.text }}</span>
+                      <div v-if="opt.image" class="mt-1">
+                        <img :src="getMediaUrl(opt.image)" alt="صورة الخيار" style="max-width: 100%; max-height: 110px; border-radius: 6px;" />
+                      </div>
+                    </div>
+                    <v-icon v-if="opt.is_true" size="16" color="success">mdi-check-circle</v-icon>
+                  </div>
+                </v-col>
+              </v-row>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <template #actions>
+        <div class="d-flex align-center justify-space-between w-100 flex-wrap gap-2">
+          <div class="d-flex align-center gap-2">
+            <v-btn
+              variant="tonal"
+              color="primary"
+              size="small"
+              rounded="lg"
+              class="font-weight-bold"
+              prepend-icon="mdi-chevron-right"
+              :disabled="previewModelIndex <= 0"
+              @click="stepPreviewModel(-1)"
+            >
+              النموذج السابق
+            </v-btn>
+            <span class="text-caption font-weight-bold font-mono text-medium-emphasis px-1">
+              {{ previewModelIndex + 1 }} / {{ stagedModels.length }}
+            </span>
+            <v-btn
+              variant="tonal"
+              color="primary"
+              size="small"
+              rounded="lg"
+              class="font-weight-bold"
+              append-icon="mdi-chevron-left"
+              :disabled="previewModelIndex >= stagedModels.length - 1"
+              @click="stepPreviewModel(1)"
+            >
+              النموذج التالي
+            </v-btn>
+          </div>
+
+          <custom-btn type="cancel" label="إغلاق المعاينة" variant="text" :click="() => previewDialog = false" class="font-weight-bold" />
+        </div>
+      </template>
+    </CustomDialog>
+
+    <!-- Edit Model Code / Label Dialog -->
+    <CustomDialog
+      v-model="editModelDialog"
+      width="460"
+      title="تعديل بيانات النموذج في السلة"
+      subTitle="تحديث رمز النموذج أو اسمه المعروض قبل الحفظ النهائي"
+    >
+      <v-row dense class="pt-2">
+        <v-col cols="12">
+          <v-text-field
+            v-model="editModelForm.version_code"
+            label="رمز النموذج (مثال: M01)"
+            variant="outlined"
+            density="compact"
+            rounded="lg"
+          />
+        </v-col>
+        <v-col cols="12">
+          <v-text-field
+            v-model="editModelForm.display_label"
+            label="الاسم المعروض (مثال: نموذج 01)"
+            variant="outlined"
+            density="compact"
+            rounded="lg"
+          />
+        </v-col>
+      </v-row>
+      <template #actions>
+        <custom-btn type="cancel" label="إلغاء" variant="text" :click="() => editModelDialog = false" />
+        <custom-btn type="add" label="حفظ التعديل" color="primary" :click="saveEditedModel" />
+      </template>
+    </CustomDialog>
+
+    <!-- Feedback Snackbar -->
+    <v-snackbar v-model="snackbar.show" :color="snackbar.color" timeout="5000" location="bottom">
+      {{ snackbar.text }}
+    </v-snackbar>
+  </div>
+</template>
+
+<script>
+import { examsService } from '@/services/examsService'
+import settings from '../../../../settings'
+
+export default {
+  name: 'ReadyModelsImportPanel',
+  props: {
+    appendExamId: {
+      type: [String, Number],
+      default: null,
+    },
+    appendExamTitle: {
+      type: String,
+      default: '',
+    },
+  },
+
+  data() {
+    return {
+      importMode: 'ministry_package',
+      codePrefix: 'M',
+      isDragOver: false,
+      parsing: false,
+      committing: false,
+      downloadingTemplate: null,
+
+      meta: {
+        institution_type: 'school',
+        year: null,
+        stage: null,
+        class_track: null,
+        subject: null,
+        college: null,
+        department: null,
+        specialization: null,
+        semester_subject: null,
+        institute_field: null,
+        institute_edu_system: null,
+        institute_spec: null,
+        institute_curriculum: null,
+        institute_subject: null,
+        title: '',
+        total_marks: null,
+      },
+
+      stagedModels: [],
+      availableSheets: [],
+      sheetsSelectionDirty: false,
+      lastMultiSheetFile: null,
+      autoDetectedNotices: [],
+      rejectedFiles: [],
+      uidCounter: 1,
+
+      // Unified custom-data-table state for staged queue
+      stagedSearch: '',
+      stagedPage: 1,
+      stagedPerPage: 10,
+      stagedTableHeaders: [
+        { title: 'الرمز', key: 'version_code', sortable: false },
+        { title: 'النموذج', key: 'display_label', sortable: false },
+        { title: 'الملف المصدر', key: 'source_info', sortable: false },
+        { title: 'الأسئلة', key: 'questions_count', align: 'center', sortable: false },
+        { title: 'الدرجة', key: 'total_marks', align: 'center', sortable: false },
+        { title: 'الصور', key: 'images_count', align: 'center', sortable: false },
+        { title: 'نتيجة الفحص', key: 'status', align: 'center', sortable: false },
+      ],
+
+      // Edit Model Code / Label dialog
+      editModelDialog: false,
+      editModelTargetUid: null,
+      editModelForm: { version_code: '', display_label: '' },
+
+      previewDialog: false,
+      previewModelIndex: 0,
+      arabicLetters: ['أ', 'ب', 'ج', 'د', 'هـ'],
+
+      snackbar: {
+        show: false,
+        text: '',
+        color: 'success',
+      },
+    }
+  },
+
+  computed: {
+    schoolSubjectParam() {
+      if (this.meta.class_track) return { class_track: this.meta.class_track }
+      if (this.meta.stage) return { stage: this.meta.stage }
+      return null
+    },
+
+    instituteSpecParam() {
+      const p = {}
+      if (this.meta.institute_field) p.field = this.meta.institute_field
+      if (this.meta.institute_edu_system) p.education_system = this.meta.institute_edu_system
+      return Object.keys(p).length ? p : null
+    },
+
+    computedMarksFromFiles() {
+      if (!this.stagedModels.length) return null
+      const counts = {}
+      for (const m of this.stagedModels) {
+        if (m.questions_count > 0) {
+          const mk = Number(m.total_marks) || 0
+          counts[mk] = (counts[mk] || 0) + 1
+        }
+      }
+      let bestMark = null
+      let bestFreq = 0
+      for (const [k, v] of Object.entries(counts)) {
+        if (v > bestFreq) {
+          bestFreq = v
+          bestMark = Number(k)
+        }
+      }
+      return bestMark
+    },
+
+    auditSummary() {
+      const models = this.stagedModels
+      const globalWarnings = []
+      const codeFreq = {}
+      for (const m of models) {
+        const c = String(m.version_code || '').trim().toUpperCase()
+        if (c) codeFreq[c] = (codeFreq[c] || 0) + 1
+      }
+      let duplicateCodeErrors = 0
+      for (const [c, freq] of Object.entries(codeFreq)) {
+        if (freq > 1) duplicateCodeErrors += 1
+      }
+
+      // Check cross-model question count consistency
+      const qCounts = models.filter(m => m.questions_count > 0).map(m => m.questions_count)
+      if (qCounts.length > 1) {
+        const freq = {}
+        qCounts.forEach(c => { freq[c] = (freq[c] || 0) + 1 })
+        const majority = Number(Object.entries(freq).sort((a, b) => b[1] - a[1])[0][0])
+        const diff = models.filter(m => m.questions_count > 0 && m.questions_count !== majority)
+        if (diff.length > 0) {
+          globalWarnings.push({
+            message: `تنبيه: اختلاف عدد الأسئلة بين النماذج (الأغلبية ${majority} سؤالاً، وتختلف النماذج: ${diff.map(d => `${d.version_code} [${d.questions_count}]`).join('، ')}).`,
+          })
+        }
+      }
+
+      // Check cross-model marks consistency
+      const targetMarks = this.meta.total_marks ? Number(this.meta.total_marks) : this.computedMarksFromFiles
+      if (targetMarks != null && models.length > 0) {
+        const diffMarks = models.filter(m => m.questions_count > 0 && Math.abs((Number(m.total_marks) || 0) - targetMarks) > 0.01)
+        if (diffMarks.length > 0) {
+          globalWarnings.push({
+            message: `تنبيه: اختلاف مجموع الدرجات عن الدرجة المعتمدة (${targetMarks}) في النماذج: ${diffMarks.map(d => `${d.version_code} [${d.total_marks}]`).join('، ')}.`,
+          })
+        }
+      }
+
+      if (duplicateCodeErrors > 0) {
+        globalWarnings.push({
+          message: `خطأ: يوجد تكرار في رمز النموذج بين النماذج المرفوعة في السلة — يرجى توحيد الرموز بدون تكرار.`,
+        })
+      }
+
+      const totalErrors = duplicateCodeErrors + models.reduce((s, m) => s + (m.errors?.length || 0), 0)
+      const totalWarnings = globalWarnings.length + models.reduce((s, m) => s + (m.warnings?.length || 0), 0)
+      const totalQuestions = models.reduce((s, m) => s + (m.questions_count || 0), 0)
+      const totalImages = models.reduce((s, m) => s + (m.images_count || 0), 0)
+
+      return {
+        models_count: models.length,
+        total_questions: totalQuestions,
+        total_images: totalImages,
+        total_errors: totalErrors,
+        total_warnings: totalWarnings,
+        global_warnings: globalWarnings,
+      }
+    },
+
+    hasRequiredSubject() {
+      if (this.appendExamId) return true
+      if (this.meta.institution_type === 'university') return !!this.meta.semester_subject
+      if (this.meta.institution_type === 'institute') return !!this.meta.institute_subject
+      return !!this.meta.subject
+    },
+
+    canCommit() {
+      return (
+        !this.parsing &&
+        !this.committing &&
+        this.stagedModels.length > 0 &&
+        this.auditSummary.total_errors === 0 &&
+        this.hasRequiredSubject
+      )
+    },
+
+    previewModel() {
+      if (!this.stagedModels.length) return null
+      return this.stagedModels[this.previewModelIndex] || this.stagedModels[0]
+    },
+
+    filteredStagedModels() {
+      const list = this.stagedModels.map((m, idx) => ({ ...m, _seq: idx + 1 }))
+      const q = (this.stagedSearch || '').trim().toLowerCase()
+      if (!q) return list
+      return list.filter(m => {
+        const hay = [m.version_code, m.display_label, m.source_file_name, m.source_sheet_name]
+          .filter(Boolean).join(' ').toLowerCase()
+        return hay.includes(q)
+      })
+    },
+
+    stagedTableItems() {
+      const all = this.filteredStagedModels
+      const perPage = Math.max(1, Number(this.stagedPerPage) || 10)
+      const numPages = Math.max(1, Math.ceil(all.length / perPage))
+      const currentPage = Math.min(Math.max(1, Number(this.stagedPage) || 1), numPages)
+      const start = (currentPage - 1) * perPage
+      return {
+        results: all.slice(start, start + perPage),
+        pagination: {
+          count: all.length,
+          num_pages: numPages,
+          current_page: currentPage,
+          page_size: perPage,
+        },
+      }
+    },
+  },
+
+  methods: {
+    getMediaUrl(path) {
+      if (!path || typeof path !== 'string') return ''
+      if (path.startsWith('data:') || path.startsWith('blob:')) return path
+      let cleanUrl = path
+      if (!path.startsWith('http://') && !path.startsWith('https://')) {
+        const normalizedPath = path.startsWith('/media/')
+          ? path
+          : (path.startsWith('media/') ? `/${path}` : `/media/${path.replace(/^\/+/, '')}`)
+        const base = (settings?.url || '').replace(/\/+$/, '')
+        cleanUrl = base ? `${base}${normalizedPath}` : normalizedPath
+      }
+      const token =
+        localStorage.getItem('token') ||
+        localStorage.getItem('access_token') ||
+        sessionStorage.getItem('token') ||
+        sessionStorage.getItem('access_token') ||
+        ''
+      if (token && cleanUrl.includes('/media/') && !cleanUrl.includes('token=')) {
+        cleanUrl = `${cleanUrl}${cleanUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`
+      }
+      return cleanUrl
+    },
+    notify(text, color = 'success') {
+      this.snackbar = { show: true, text, color }
+    },
+
+    onInstitutionChange() {
+      this.meta.stage = null
+      this.meta.class_track = null
+      this.meta.subject = null
+      this.meta.college = null
+      this.meta.department = null
+      this.meta.specialization = null
+      this.meta.semester_subject = null
+      this.meta.institute_field = null
+      this.meta.institute_edu_system = null
+      this.meta.institute_spec = null
+      this.meta.institute_curriculum = null
+      this.meta.institute_subject = null
+    },
+
+    onStageChange() {
+      this.meta.class_track = null
+      this.meta.subject = null
+    },
+
+    async downloadTemplate(mode) {
+      this.downloadingTemplate = mode
+      try {
+        const resp = await examsService.downloadReadyModelsTemplate(mode)
+        const blob = new Blob([resp.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+        const url = window.URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = mode === 'multi_sheet' ? 'ready_exam_models_multi_sheet_template.xlsx' : 'ready_exam_model_single_template.xlsx'
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        window.URL.revokeObjectURL(url)
+      } catch (err) {
+        this.notify('تعذر تحميل القالب، حاول مرة أخرى.', 'error')
+      } finally {
+        this.downloadingTemplate = null
+      }
+    },
+
+    onDropzoneClick() {
+      if (this.parsing) return
+      if (this.importMode === 'ministry_package') {
+        this.$refs.folderInput.click()
+      } else {
+        this.$refs.excelInput.click()
+      }
+    },
+
+    onFilesSelected(e) {
+      const files = Array.from(e.target.files || [])
+      e.target.value = ''
+      if (files.length) this.processFiles(files)
+    },
+
+    onFolderSelected(e) {
+      const allFiles = Array.from(e.target.files || [])
+      e.target.value = ''
+      if (!allFiles.length) return
+
+      // Filter client-side to only Excel + image + zip files (ignore ~$ lock files, .docx, OS junk)
+      const allowedExt = /\.(xls|xlsx|xlsm|png|jpg|jpeg|gif|bmp|webp|zip)$/i
+      const filtered = allFiles.filter(f => {
+        const name = f.name || ''
+        if (name.startsWith('~$') || name.startsWith('.')) return false
+        return allowedExt.test(name)
+      })
+      if (!filtered.length) {
+        this.notify('لم يتم العثور على ملفات Excel أو صور داخل المجلد المختار.', 'warning')
+        return
+      }
+      this.importMode = 'ministry_package'
+      this.processFiles(filtered, null, true)
+    },
+
+    onFilesDropped(e) {
+      this.isDragOver = false
+      const files = Array.from(e.dataTransfer?.files || [])
+      if (files.length) this.processFiles(files)
+    },
+
+    async processFiles(files, selectedSheetsOverride = null, isFolderUpload = false) {
+      this.parsing = true
+      try {
+        const fd = new FormData()
+        const relPaths = []
+        files.forEach(f => {
+          fd.append('files', f)
+          if (isFolderUpload || f.webkitRelativePath) {
+            relPaths.push(f.webkitRelativePath || f.name)
+          }
+        })
+        if (relPaths.length === files.length && relPaths.length > 0) {
+          fd.append('relative_paths', JSON.stringify(relPaths))
+        }
+        fd.append('import_mode', isFolderUpload ? 'ministry_package' : this.importMode)
+        if (this.meta.total_marks) fd.append('expected_total_marks', String(this.meta.total_marks))
+        if (this.appendExamId) fd.append('exam_id', String(this.appendExamId))
+
+        if (this.importMode === 'separate_files' && !isFolderUpload && this.stagedModels.length > 0) {
+          fd.append('start_sequence', String(this.stagedModels.length + 1))
+          fd.append('existing_version_codes', JSON.stringify(this.stagedModels.map(m => m.version_code)))
+        }
+        if (selectedSheetsOverride) {
+          fd.append('selected_sheets', JSON.stringify(selectedSheetsOverride))
+        }
+
+        const res = await examsService.parseReadyModelsPreview(fd)
+        const incoming = (res.models || []).map(m => ({
+          ...m,
+          version_code: this.formatModelCode(m.version_code, m.sequence_order),
+          _uid: `m_${this.uidCounter++}`,
+        }))
+        this.autoDetectedNotices = res.auto_detected_notices || []
+        this.rejectedFiles = res.rejected_files || []
+
+        const effectiveMode = res.effective_import_mode || this.importMode
+        if (effectiveMode === 'ministry_package') {
+          this.importMode = 'ministry_package'
+          this.availableSheets = []
+          this.stagedModels = incoming
+        } else if (this.importMode === 'multi_sheet') {
+          this.lastMultiSheetFile = files[0]
+          this.availableSheets = res.available_sheets || []
+          this.sheetsSelectionDirty = false
+          this.stagedModels = incoming
+        } else if (this.importMode === 'single_sheet_column') {
+          this.availableSheets = []
+          this.stagedModels = incoming
+        } else {
+          // Incremental queue: keep existing models & append newly uploaded files
+          if (selectedSheetsOverride && this.lastMultiSheetFile) {
+            const targetFileName = this.lastMultiSheetFile.name
+            const others = this.stagedModels.filter(m => m.source_file_name !== targetFileName)
+            this.stagedModels = [...others, ...incoming]
+          } else {
+            this.stagedModels = [...this.stagedModels, ...incoming]
+          }
+          if (res.available_sheets && res.available_sheets.length > 1) {
+            this.lastMultiSheetFile = files[files.length - 1]
+            this.availableSheets = res.available_sheets
+            this.sheetsSelectionDirty = false
+          }
+        }
+
+        if (!this.meta.title && res.detected_title) {
+          this.meta.title = res.detected_title
+        }
+        if (!this.meta.total_marks && res.validation_report?.computed_total_marks) {
+          this.meta.total_marks = res.validation_report.computed_total_marks
+        }
+
+        if (incoming.length === 0 && this.rejectedFiles.length > 0) {
+          this.notify('تم رفض الملف لأنه لا يطابق هيكل نماذج الاختبار المعتمد في النظام.', 'error')
+        } else if (incoming.length > 0) {
+          this.notify(
+            `تم فحص وإضافة (${incoming.length}) نموذجاً إلى سلة الرفع.`,
+            res.validation_report?.total_errors ? 'warning' : 'success'
+          )
+        }
+      } catch (err) {
+        const msg = err?.response?.data?.message || 'حدث خطأ أثناء قراءة ملفات الإكسل.'
+        this.notify(msg, 'error')
+      } finally {
+        this.parsing = false
+      }
+    },
+
+    getStagedTableData(tableParams = null) {
+      if (tableParams?.params) {
+        const p = tableParams.params
+        if (p.search !== undefined) {
+          const next = String(p.search || '')
+          if (next !== this.stagedSearch) {
+            this.stagedSearch = next
+            this.stagedPage = 1
+          }
+        }
+        if (p.page) this.stagedPage = Number(p.page)
+        if (p.perPage) this.stagedPerPage = Number(p.perPage)
+      }
+    },
+
+    toggleSheetSelection(sh) {
+      if (sh.is_valid_schema === false) return
+      sh.selected = !sh.selected
+      this.sheetsSelectionDirty = true
+    },
+
+    async reparseSelectedSheets() {
+      if (!this.lastMultiSheetFile) return
+      const chosen = this.availableSheets.filter(s => s.selected && s.is_valid_schema !== false).map(s => s.sheet_name)
+      if (!chosen.length) {
+        this.notify('يرجى تحديد شيت واحد على الأقل.', 'warning')
+        return
+      }
+      await this.processFiles([this.lastMultiSheetFile], chosen)
+    },
+
+    recomputeLocalAudit() {
+      // Computed `auditSummary` recalculates automatically
+    },
+
+    formatModelCode(rawCode, fallbackSeq = 1) {
+      const s = String(rawCode || '').trim()
+      const m = s.match(/(\d+)/)
+      const numStr = m ? m[1].padStart(2, '0') : String(fallbackSeq || 1).padStart(2, '0')
+      return `${this.codePrefix}${numStr}`
+    },
+
+    applyCodePrefixToAllStaged() {
+      this.stagedModels.forEach((m, idx) => {
+        m.version_code = this.formatModelCode(m.version_code, m.sequence_order || idx + 1)
+      })
+    },
+
+    openModelPreview(model) {
+      const idx = this.stagedModels.findIndex(m => m._uid === model._uid)
+      this.previewModelIndex = idx >= 0 ? idx : 0
+      this.previewDialog = true
+      this.$nextTick(() => {
+        if (this.$refs.previewQuestionsContainer) {
+          this.$refs.previewQuestionsContainer.scrollTop = 0
+        }
+      })
+    },
+
+    stepPreviewModel(delta) {
+      const next = this.previewModelIndex + delta
+      if (next < 0 || next >= this.stagedModels.length) return
+      this.previewModelIndex = next
+      this.$nextTick(() => {
+        if (this.$refs.previewQuestionsContainer) {
+          this.$refs.previewQuestionsContainer.scrollTop = 0
+        }
+      })
+    },
+
+    openEditModelDialog(model) {
+      this.editModelTargetUid = model._uid
+      this.editModelForm = {
+        version_code: model.version_code || '',
+        display_label: model.display_label || '',
+      }
+      this.editModelDialog = true
+    },
+
+    saveEditedModel() {
+      const target = this.stagedModels.find(m => m._uid === this.editModelTargetUid)
+      if (target) {
+        target.version_code = (this.editModelForm.version_code || '').trim() || target.version_code
+        target.display_label = (this.editModelForm.display_label || '').trim() || target.display_label
+      }
+      this.editModelDialog = false
+      this.editModelTargetUid = null
+    },
+
+    removeStagedModel(idx) {
+      this.stagedModels.splice(idx, 1)
+    },
+
+    removeStagedModelByUid(uid) {
+      const idx = this.stagedModels.findIndex(m => m._uid === uid)
+      if (idx >= 0) this.stagedModels.splice(idx, 1)
+    },
+
+    clearQueue() {
+      this.stagedModels = []
+      this.availableSheets = []
+      this.sheetsSelectionDirty = false
+      this.autoDetectedNotices = []
+      this.rejectedFiles = []
+      this.lastMultiSheetFile = null
+      this.stagedSearch = ''
+      this.stagedPage = 1
+    },
+
+    async commitModels() {
+      if (!this.canCommit) return
+      this.committing = true
+      try {
+        const cleanModels = this.stagedModels.map((m, idx) => ({
+          sequence_order: idx + 1,
+          version_code: m.version_code,
+          display_label: m.display_label,
+          source_file_name: m.source_file_name,
+          source_sheet_name: m.source_sheet_name,
+          questions: m.questions,
+        }))
+
+        if (this.appendExamId) {
+          const res = await examsService.appendReadyModels(this.appendExamId, {
+            import_mode: this.importMode,
+            models: cleanModels,
+          })
+          this.notify(res.message || 'تمت إضافة النماذج بنجاح.', 'success')
+          this.clearQueue()
+          this.$router.push({ path: '/exams-models', query: { examId: this.appendExamId } })
+        } else {
+          const res = await examsService.commitReadyModels({
+            institution_type: this.meta.institution_type,
+            year: this.meta.year,
+            class_track: this.meta.class_track,
+            subject: this.meta.subject,
+            semester_subject: this.meta.semester_subject,
+            institute_subject: this.meta.institute_subject,
+            title: this.meta.title,
+            total_marks: this.meta.total_marks || this.computedMarksFromFiles,
+            import_mode: this.importMode,
+            models: cleanModels,
+          })
+          this.notify(res.message || 'تم حفظ النماذج الجاهزة بنجاح.', 'success')
+          this.clearQueue()
+          this.$router.push({ path: '/exams-models', query: { examId: res.exam_id } })
+        }
+      } catch (err) {
+        const msg = err?.response?.data?.message || 'تعذر حفظ النماذج، يرجى مراجعة الأخطاء.'
+        this.notify(msg, 'error')
+      } finally {
+        this.committing = false
+      }
+    },
+  },
+}
+</script>
+
+<style scoped>
+.main-card {
+  background: rgb(var(--v-theme-surface)) !important;
+  border: 1px solid rgba(var(--v-border-color), 0.12);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
+}
+.border-subtle {
+  border: 1px solid rgba(var(--v-border-color), 0.12);
+}
+.kpi-official-card {
+  background: rgb(var(--v-theme-surface));
+  transition: all 0.2s ease;
+}
+.kpi-official-card:hover {
+  border-color: rgba(var(--v-theme-primary), 0.35);
+}
+.ready-dropzone {
+  border: 2px dashed rgba(var(--v-theme-primary), 0.35);
+  background: rgba(var(--v-theme-primary), 0.03);
+  transition: all 0.2s ease;
+}
+.ready-dropzone:hover,
+.ready-dropzone.is-dragover {
+  border-color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), 0.08);
+}
+
+/* ─── تنسيق مربعات رقم السؤال والنوع والدرجة والخيارات في معاينة النموذج ─── */
+.q-section-banner {
+  background: rgba(var(--v-theme-primary), 0.06);
+  border: 1px solid rgba(var(--v-theme-primary), 0.22);
+  border-right: 4px solid rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-primary));
+  line-height: 1.6;
+}
+
+.q-preview-card {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.q-preview-card:hover {
+  border-color: rgba(var(--v-theme-primary), 0.35) !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+}
+
+.q-num-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 52px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: rgb(var(--v-theme-primary));
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(var(--v-theme-primary), 0.28);
+}
+.q-num-prefix {
+  opacity: 0.85;
+  font-size: 11px;
+}
+.q-num-val {
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.q-meta-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.q-meta-mcq {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.28);
+  color: #1d4ed8;
+}
+.q-meta-tf {
+  background: rgba(13, 148, 136, 0.09);
+  border-color: rgba(13, 148, 136, 0.3);
+  color: #0f766e;
+}
+.q-meta-essay {
+  background: rgba(217, 119, 6, 0.09);
+  border-color: rgba(217, 119, 6, 0.3);
+  color: #b45309;
+}
+.q-meta-mark {
+  background: rgba(22, 163, 74, 0.09);
+  border-color: rgba(22, 163, 74, 0.3);
+  color: #15803d;
+}
+
+.q-opt-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(100, 116, 139, 0.12);
+  border: 1px solid rgba(100, 116, 139, 0.28);
+  color: #334155;
+}
+.q-opt-letter-correct {
+  background: #16a34a;
+  border-color: #15803d;
+  color: #ffffff;
+}
+</style>

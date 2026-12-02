@@ -25,6 +25,22 @@ const candidatePaths = [
 const sharedProjectPath = candidatePaths.find(p => fs.existsSync(p)) || candidatePaths[0];
 console.log("🔗 [Vite] Using shared-project-v4 from:", sharedProjectPath);
 
+const backendProxy = {
+  '/api': { target: 'http://localhost:5001', changeOrigin: true },
+  '/auth': { target: 'http://localhost:5001', changeOrigin: true },
+  '/screens': { target: 'http://localhost:5001', changeOrigin: true },
+  '/user-manager': { target: 'http://localhost:5001', changeOrigin: true },
+  '/common': { target: 'http://localhost:5001', changeOrigin: true },
+  '/choices': { target: 'http://localhost:5001', changeOrigin: true },
+  '/chat': { target: 'http://localhost:5001', changeOrigin: true },
+  '/hijri-dates': { target: 'http://localhost:5001', changeOrigin: true },
+  '/media': { target: 'http://localhost:5001', changeOrigin: true },
+  '/sso': { target: 'http://localhost:5001', changeOrigin: true },
+  '/sync': { target: 'http://localhost:5001', changeOrigin: true },
+  '/platform-sync': { target: 'http://localhost:5001', changeOrigin: true },
+  '/ws': { target: 'ws://localhost:5001', ws: true, changeOrigin: true },
+};
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
@@ -71,12 +87,8 @@ export default defineConfig({
   },
   server: {
     port: settings.port,
-    proxy: {
-      '/media': {
-        target: 'http://localhost:5001',
-        changeOrigin: true,
-      },
-    },
+    allowedHosts: true,
+    proxy: backendProxy,
     fs: {
       allow: [
         ".",
@@ -86,13 +98,9 @@ export default defineConfig({
     },
   },
   preview: {
-    port: settings.port,
+    port: 4173,
     host: '0.0.0.0',
-    proxy: {
-      '/media': {
-        target: 'http://localhost:5001',
-        changeOrigin: true,
-      },
-    },
+    allowedHosts: true,
+    proxy: backendProxy,
   },
 });

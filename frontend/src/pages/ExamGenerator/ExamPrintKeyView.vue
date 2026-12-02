@@ -122,9 +122,40 @@ onMounted(async () => {
   loading.value = true
   try {
     const examId = Number(route.query.examId)
+    const requestedVersionId = route.query.versionId ? Number(route.query.versionId) : null
     if (!examId) return
 
-    // 1. Fetch Exam
+    // Primary path: Fetch directly from ExamModelsMVS.details (supports both bank_generated & isolated imported_models + specific versionId)
+    try {
+      const details = await examsService.getExamModelsDetails(examId)
+      if (details && details.id) {
+        exam.value = details
+        subjectName.value = details.subjectName || 'المادة الدراسية'
+        levelName.value = details.institution_type === 'institute'
+          ? (details.specialization_name || details.curriculum_name || 'التخصص المهني')
+          : (details.class_track_name || details.level_name || 'الصف العام')
+
+        const versions = details.versions || []
+        const targetVersion = requestedVersionId
+          ? (versions.find(v => Number(v.id) === requestedVersionId) || versions[0])
+          : versions[0]
+
+        if (targetVersion) {
+          modelLabel.value = targetVersion.display_label || targetVersion.versionCode || '1'
+          enrichedQuestions.value = (targetVersion.questions || []).map(q => ({
+            ...q,
+            assignedMark: q.assignedMark ?? 1,
+            answers: q.options || [],
+            options: q.options || [],
+          }))
+          return
+        }
+      }
+    } catch (e) {
+      console.warn('ExamPrintKeyView details fallback triggered:', e)
+    }
+
+    // Legacy fallback
     let loadedExam = store.getById('exams', examId)
     if (!loadedExam) {
       try {
@@ -242,8 +273,9 @@ const getCorrectAnswer = (q) => {
     const correct = q.answers.find(a => a.isTrue || a.is_correct)
     if (correct) {
       const idx = q.answers.indexOf(correct)
-      const letters = ['أ', 'ب', 'ج', 'د']
-      return `${letters[idx] || ''} - ${correct.text || correct.answer_text}`
+      const letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و']
+      const text = correct.text || correct.answer_text || (correct.image ? '[صورة]' : '')
+      return `${letters[idx] || ''} - ${text}`
     }
   }
   if (q.questionType === 'صح وخطأ' || q.questionType === 'tf' || q.questionType === 'True/False') {

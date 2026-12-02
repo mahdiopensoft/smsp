@@ -24,7 +24,7 @@ class QuestionMVS(AllMVS):
         'filter', 'filter_by_fields', 'second_list', 'all', 'select',
     )
 
-    queryset = Question.objects.all()
+    queryset = Question.objects.filter(source_origin=Question.SourceOriginChoices.BANK)
     serializer_class = QuestionSerializer
     fields_4_search = ['content', 'description']
     enable_actions = [

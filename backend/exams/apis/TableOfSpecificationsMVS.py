@@ -19,7 +19,6 @@ class TableOfSpecificationsMVS(AllMVS):
     fields_4_search = ['name', 'subject__name_ar', 'subject__name_en', 'level__name_ar']
     filterset_fields = {
         'level': ['exact'],
-        'subject': ['exact'],
         'institution_type': ['exact'],
         'is_active': ['exact'],
     }

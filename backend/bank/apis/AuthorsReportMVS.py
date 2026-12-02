@@ -17,7 +17,7 @@ class AuthorsReportMVS(AllMVS):
     Endpoint: /api/bank/authors-report/
     Used by: AuthorsReportView.vue
     """
-    queryset = Question.objects.filter(is_deleted=False)
+    queryset = Question.objects.filter(is_deleted=False, source_origin=Question.SourceOriginChoices.BANK)
     serializer_class = QuestionSerializer
 
     def list(self, request, *args, **kwargs):
@@ -163,7 +163,7 @@ class AuthorsReportMVS(AllMVS):
     @action(detail=False, methods=['get'])
     def stats(self, request):
         """Returns author leaderboard metrics."""
-        base_qs = Question.objects.filter(is_deleted=False)
+        base_qs = Question.objects.filter(is_deleted=False, source_origin=Question.SourceOriginChoices.BANK)
         inst_type = request.query_params.get('institution_type')
         if inst_type and inst_type != 'all':
             base_qs = base_qs.filter(institution_type=inst_type)

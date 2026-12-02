@@ -1,5 +1,34 @@
 <template>
   <div class="qb-import-container">
+    <!-- Top Mode Switcher: Bank Questions Import vs Ready-Made Exam Models Import -->
+    <div class="mb-5 pa-2 rounded-xl border bg-surface">
+      <v-btn-toggle
+        v-model="importTabMode"
+        mandatory
+        color="primary"
+        variant="flat"
+        density="comfortable"
+        rounded="lg"
+        class="w-100 d-flex flex-wrap"
+      >
+        <v-btn value="bank" class="flex-grow-1 font-weight-black" prepend-icon="mdi-database-import-outline">
+          1. استيراد أسئلة لبنك الأسئلة (وحدات ودروس)
+        </v-btn>
+        <v-btn value="ready-models" class="flex-grow-1 font-weight-black" prepend-icon="mdi-file-excel-box-outline">
+          2. استيراد نماذج اختبار جاهزة من Excel (بدون بنك أسئلة)
+        </v-btn>
+      </v-btn-toggle>
+    </div>
+
+    <!-- MODE 2: Ready-Made Exam Models Importer -->
+    <ReadyModelsImportPanel
+      v-if="importTabMode === 'ready-models'"
+      :append-exam-id="appendExamId"
+      :append-exam-title="appendExamTitle"
+    />
+
+    <!-- MODE 1: Existing Bank Questions Importer -->
+    <template v-else>
     <!-- Header -->
     <div class="d-flex flex-column flex-md-row align-start align-md-center justify-space-between gap-4 mb-5">
       <div>
@@ -675,18 +704,26 @@
         </v-card>
       </v-col>
     </v-row>
+    </template>
   </div>
 </template>
 
 <script>
 import * as XLSX from "xlsx";
 import { bankService } from "@/services/bankService";
+import ReadyModelsImportPanel from "./components/ReadyModelsImportPanel.vue";
 
 export default {
   name: "QuestionImportView",
+  components: {
+    ReadyModelsImportPanel,
+  },
 
   data() {
     return {
+      importTabMode: this.$route?.query?.mode === "ready-models" ? "ready-models" : "bank",
+      appendExamId: this.$route?.query?.examId || null,
+      appendExamTitle: this.$route?.query?.examTitle || "",
       isSubmitting: false,
 
       // Context Form

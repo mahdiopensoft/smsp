@@ -11,7 +11,7 @@ class QuestionsDetailReportMVS(AllMVS):
     Endpoint: /api/bank/questions-detail-report/
     Used by: QuestionsDetailReportView.vue
     """
-    queryset = Question.objects.filter(is_deleted=False).select_related(
+    queryset = Question.objects.filter(is_deleted=False, source_origin=Question.SourceOriginChoices.BANK).select_related(
         'createdBy', 'reviewer', 'lesson',
         'lesson__unit', 'lesson__unit__semester_subject',
         'lesson__unit__semester_subject__fk_subject',
