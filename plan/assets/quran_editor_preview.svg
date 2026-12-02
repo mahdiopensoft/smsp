@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 430" width="920" height="430">
+  <defs>
+    <linearGradient id="hdrGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#14532d"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Card -->
+  <rect x="10" y="10" width="900" height="410" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Header Bar -->
+  <rect x="10" y="10" width="900" height="54" rx="14" fill="url(#hdrGrad)"/>
+  <rect x="10" y="48" width="900" height="16" fill="url(#hdrGrad)"/>
+  <text x="580" y="43" font-family="Almarai, Cairo, Tahoma, Arial, sans-serif" font-size="16" font-weight="700" fill="#ffffff" text-anchor="middle">مُدرِج الآيات القرآنية بالرسم العثماني — مصحف المدينة (حفص KFGQPC v22)</text>
+  <rect x="28" y="23" width="168" height="28" rx="14" fill="#16a34a"/>
+  <text x="112" y="41" font-family="Almarai, Cairo, Tahoma, Arial, sans-serif" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">يعمل 100% بدون إنترنت</text>
+
+  <!-- Filter Labels & Boxes (all center-aligned inside each box to prevent any RTL/LTR browser shift) -->
+  <g font-family="Almarai, Cairo, Tahoma, Arial, sans-serif">
+    <!-- Box 1 (Right): Juz -->
+    <text x="820" y="88" font-size="11.5" font-weight="700" fill="#334155" text-anchor="middle">الجزء (1–30)</text>
+    <rect x="752" y="96" width="136" height="36" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="820" y="119" font-size="12.5" font-weight="700" fill="#0f172a" text-anchor="middle">الجزء الثاني (2)</text>
+
+    <!-- Box 2: Surah -->
+    <text x="642" y="88" font-size="11.5" font-weight="700" fill="#334155" text-anchor="middle">السورة (1–114)</text>
+    <rect x="546" y="96" width="192" height="36" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="642" y="119" font-size="12.5" font-weight="700" fill="#0f172a" text-anchor="middle">2 — سورة البقرة (286 آية)</text>
+
+    <!-- Box 3: From Ayah -->
+    <text x="488" y="88" font-size="11.5" font-weight="700" fill="#334155" text-anchor="middle">من آية</text>
+    <rect x="444" y="96" width="88" height="36" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="488" y="119" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">197</text>
+
+    <!-- Box 4: To Ayah -->
+    <text x="386" y="88" font-size="11.5" font-weight="700" fill="#334155" text-anchor="middle">إلى آية</text>
+    <rect x="342" y="96" width="88" height="36" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="386" y="119" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">197</text>
+
+    <!-- Box 5 (Left): Instant Search -->
+    <text x="180" y="88" font-size="11.5" font-weight="700" fill="#334155" text-anchor="middle">بحث فوري (بدون تشكيل)</text>
+    <rect x="32" y="96" width="296" height="36" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.4"/>
+    <text x="180" y="119" font-size="12" font-weight="700" fill="#1e40af" text-anchor="middle">وتزودوا فان خير الزاد التقوى</text>
+  </g>
+
+  <!-- Uthmani Preview Box -->
+  <rect x="32" y="150" width="856" height="126" rx="12" fill="#fffdf7" stroke="#d97706" stroke-width="1.4"/>
+  <rect x="698" y="160" width="176" height="24" rx="6" fill="#fef3c7"/>
+  <text x="786" y="176" font-family="Almarai, Cairo, Tahoma, Arial, sans-serif" font-size="11" font-weight="700" fill="#92400e" text-anchor="middle">معاينة الرسم العثماني للطباعة</text>
+  <text x="190" y="176" font-family="Almarai, Cairo, Tahoma, Arial, sans-serif" font-size="11" font-weight="700" fill="#475569" text-anchor="middle">الجزء 2 • صفحة 31 • سورة البقرة : آية 197</text>
+
+  <!-- Highlighted Clip -->
+  <rect x="120" y="194" width="680" height="54" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.2" stroke-dasharray="5,3"/>
+  <text x="460" y="230" font-family="Amiri, Traditional Arabic, serif" font-size="28" font-weight="700" fill="#064e3b" text-anchor="middle">﴿ وَتَزَوَّدُوا۟ فَإِنَّ خَیۡرَ ٱلزَّادِ ٱلتَّقۡوَىٰ ﴾</text>
+  <text x="460" y="266" font-family="Almarai, Cairo, Tahoma, Arial, sans-serif" font-size="11" font-weight="700" fill="#047857" text-anchor="middle">تحديد مقطع من الآية بالكلمات مع الحفاظ الكامل على الرسم العثماني والتشكيل وعلامات الوقف</text>
+
+  <!-- Options Pills -->
+  <g font-family="Almarai, Cairo, Tahoma, Arial, sans-serif" font-size="11.5" font-weight="700">
+    <rect x="692" y="290" width="196" height="28" rx="7" fill="#ecfdf5" stroke="#10b981"/>
+    <text x="790" y="308" fill="#065f46" text-anchor="middle">☑ إضافة الأقواس المزخرفة ﴿...﴾</text>
+
+    <rect x="478" y="290" width="202" height="28" rx="7" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="579" y="308" fill="#334155" text-anchor="middle">☐ إظهار رقم الآية المزخرف ۝</text>
+
+    <rect x="256" y="290" width="210" height="28" rx="7" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="361" y="308" fill="#334155" text-anchor="middle">☐ إظهار مرجع [السورة: الآية]</text>
+
+    <rect x="32" y="290" width="212" height="28" rx="7" fill="#ecfdf5" stroke="#10b981"/>
+    <text x="138" y="308" fill="#065f46" text-anchor="middle">☑ إدراج مضمّن في نفس السطر</text>
+  </g>
+
+  <!-- Footer Action Buttons -->
+  <line x1="32" y1="334" x2="888" y2="334" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="698" y="350" width="190" height="40" rx="9" fill="#14532d"/>
+  <text x="793" y="375" font-family="Almarai, Cairo, Tahoma, Arial, sans-serif" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">إدراج في نص السؤال</text>
+
+  <rect x="494" y="350" width="190" height="40" rx="9" fill="#0f766e"/>
+  <text x="589" y="375" font-family="Almarai, Cairo, Tahoma, Arial, sans-serif" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">إدراج في الخيار المحدد</text>
+
+  <text x="254" y="374" font-family="Almarai, Cairo, Tahoma, Arial, sans-serif" font-size="11" font-weight="700" fill="#475569" text-anchor="middle">المصدر الرسمي: مجمع الملك فهد (qurancomplex.gov.sa) • بديل: Tanzil.net</text>
+</svg>

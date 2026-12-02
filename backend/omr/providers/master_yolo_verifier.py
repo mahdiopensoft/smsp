@@ -108,10 +108,34 @@ def format_unified_prediction(
 _GLOBAL_MASTER_YOLO: Optional["MasterYOLOVerifier"] = None
 _GLOBAL_YOLO_LOCK = threading.Lock()
 
+
+def resolve_ai_device(requested: Optional[str] = None) -> str:
+    """
+    Auto-select CUDA GPU when genuinely usable (device_count > 0 and probe succeeds),
+    otherwise gracefully fall back to CPU without crashing.
+    """
+    pref = (requested or os.environ.get("OMR_AI_DEVICE", "auto")).strip().lower()
+    if pref == "cpu":
+        return "cpu"
+    try:
+        import torch
+        if torch.cuda.is_available() and torch.cuda.device_count() > 0:
+            # Verify device 0 is genuinely accessible (guards against stale/headless driver states)
+            _ = torch.cuda.get_device_name(0)
+            if pref in ("auto", "0", "cuda", "gpu", "cuda:0"):
+                return "cuda:0"
+            return pref
+    except Exception:
+        pass
+    return "cpu"
+
+
 def get_master_yolo_verifier(
     model_path: str = DEFAULT_YOLO_PATH,
     conf: float = 0.12,
     iou: float = 0.35,
+    imgsz: Optional[int] = None,
+    device: Optional[str] = None,
     enable_tracing: bool = False,
     per_class_thresholds: Optional[Dict[str, float]] = None
 ) -> "MasterYOLOVerifier":
@@ -124,6 +148,8 @@ def get_master_yolo_verifier(
                     model_path=model_path,
                     conf=conf,
                     iou=iou,
+                    imgsz=imgsz,
+                    device=device,
                     enable_tracing=enable_tracing,
                     per_class_thresholds=per_class_thresholds
                 )
@@ -140,12 +166,18 @@ class MasterYOLOVerifier:
         model_path: str = DEFAULT_YOLO_PATH,
         conf: float = 0.12,
         iou: float = 0.35,
+        imgsz: Optional[int] = None,
+        device: Optional[str] = None,
+        pad_ratio: float = 0.80,
         enable_tracing: bool = False,
         per_class_thresholds: Optional[Dict[str, float]] = None
     ):
         self.model_path = model_path
         self.conf = conf
         self.iou = iou
+        self.imgsz = int(imgsz or os.environ.get("OMR_YOLO_IMGSZ", "224"))
+        self.device = resolve_ai_device(device)
+        self.pad_ratio = float(pad_ratio)
         self.enable_tracing = enable_tracing
         self.per_class_thresholds = per_class_thresholds or DEFAULT_PER_CLASS_THRESHOLDS
         self.model = None
@@ -156,6 +188,19 @@ class MasterYOLOVerifier:
         if self.enable_tracing:
             os.makedirs(os.path.join(self.tracer_dir, "crops"), mode=0o700, exist_ok=True)
             os.makedirs(os.path.join(self.tracer_dir, "annotated"), mode=0o700, exist_ok=True)
+
+    def get_runtime_info(self) -> Dict[str, Any]:
+        """Expose active hardware device, input scale, and backend for monitoring."""
+        return {
+            "loaded": self.model is not None,
+            "device": "cuda:0" if self.device == "0" else self.device,
+            "imgsz": self.imgsz,
+            "pad_ratio": self.pad_ratio,
+            "conf": self.conf,
+            "iou": self.iou,
+            "backend": "onnxruntime" if str(self.model_path).endswith(".onnx") else "pytorch",
+            "model_path": self.model_path,
+        }
 
     @classmethod
     def cleanup_tracer(cls, max_age_hours: int = 24):
@@ -202,12 +247,18 @@ class MasterYOLOVerifier:
 
             logger.info(f"Loaded Master Unified OMR YOLO model from {self.model_path}")
             import torch
-            if torch.cuda.is_available():
-                self.model.to('cuda:0')
-                self.device = 'cuda:0'
-                logger.info(f"Master YOLO model pinned directly to GPU: {torch.cuda.get_device_name(0)}")
+            if self.device.startswith("cuda"):
+                try:
+                    self.model.to(self.device)
+                    gpu_name = torch.cuda.get_device_name(0)
+                    logger.info(f"Master YOLO model pinned directly to GPU ({self.device}): {gpu_name}")
+                except Exception as gpu_err:
+                    logger.warning(f"GPU pinning failed ({gpu_err}); falling back cleanly to CPU.")
+                    self.device = "cpu"
+                    self.model.to("cpu")
             else:
-                self.device = 'cpu'
+                self.device = "cpu"
+                self.model.to("cpu")
                 logger.info("Master YOLO model running on CPU")
         except Exception as e:
             logger.error(f"Failed to load/verify YOLO model: {e}", exc_info=True)
@@ -240,13 +291,13 @@ class MasterYOLOVerifier:
         return True, bgr_crop, None
 
     def _prepare_crop(self, crop_bgr: np.ndarray) -> np.ndarray:
-        """Add context padding if crop is small (single bubble crop) for standard YOLO receptive field."""
+        """Add white-paper context padding for single-bubble crops to match YOLO's training receptive field."""
         h, w = crop_bgr.shape[:2]
         if max(h, w) <= 500:
-            pad = int(max(h, w) * 0.45)
+            pad = int(max(h, w) * self.pad_ratio)
             padded = cv2.copyMakeBorder(
                 crop_bgr, pad, pad, pad, pad,
-                cv2.BORDER_CONSTANT, value=(210, 210, 210)
+                cv2.BORDER_CONSTANT, value=(255, 255, 255)
             )
             return padded
         return crop_bgr
@@ -347,7 +398,8 @@ class MasterYOLOVerifier:
                     batch_inputs,
                     conf=self.conf,
                     iou=self.iou,
-                    device=getattr(self, 'device', 'cpu'),
+                    imgsz=self.imgsz,
+                    device=self.device,
                     verbose=False
                 )
             except Exception as e:

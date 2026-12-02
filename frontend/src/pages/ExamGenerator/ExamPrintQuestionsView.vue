@@ -38,6 +38,7 @@
         <div class="text-caption text-medium-emphasis mb-1">{{ ministryHeading }}</div>
         <h1 class="text-h4 font-weight-black mb-3">{{ exam.title }}</h1>
         <div class="d-flex justify-center flex-wrap gap-4 text-body-1 font-weight-bold mb-4">
+          <span v-if="activeVersionLabel" class="paper-badge"><strong>النموذج:</strong> {{ activeVersionLabel }}</span>
           <span class="paper-badge"><strong>المادة:</strong> {{ subjectName }}</span>
           <span class="paper-badge"><strong>{{ exam.institution_type === 'institute' ? 'التخصص:' : exam.institution_type === 'university' ? 'القسم:' : 'الصف:' }}</strong> {{ levelName }}</span>
           <span class="paper-badge"><strong>الزمن:</strong> ساعتان</span>
@@ -58,22 +59,41 @@
       <div class="questions-list d-flex flex-column gap-6">
         <div
           v-for="(q, index) in enrichedQuestions"
-          :key="q.id"
+          :key="q.orderId || q.id || index"
           class="question-paper-item break-inside-avoid pa-4 rounded-xl border-subtle"
         >
+          <!-- Optional Section Header -->
+          <div v-if="q.sectionHeader" class="mb-3 pb-2 border-b text-subtitle-2 font-weight-black text-primary">
+            {{ q.sectionHeader }}
+          </div>
+
           <div class="d-flex align-start mb-2">
-            <span class="q-number-badge font-weight-black me-3">{{ index + 1 }}</span>
+            <span class="q-number-badge font-weight-black me-3 flex-shrink-0">{{ q.orderIndex || index + 1 }}</span>
             <div class="flex-grow-1">
               <div class="d-flex justify-space-between align-start gap-2 mb-3">
-                <div class="text-body-1 font-weight-bold" v-html="$sanitizeHtml(q.content)" style="line-height: 1.7;" />
+                <div v-if="q.content" class="text-body-1 font-weight-bold quran-print-text" v-html="$sanitizeHtml(q.content)" />
+                <div v-else class="text-caption text-medium-emphasis font-weight-medium">سؤال مصوّر:</div>
                 <span class="score-chip font-weight-bold">({{ q.assignedMark }} درجات)</span>
               </div>
 
-              <!-- MCQ Options -->
-              <div v-if="q.questionType === 'mcq' || q.questionType === 'Single Choice' || q.questionType === 'Multiple Choice' || (!q.questionType && q.options && q.options.length > 0)" class="options-grid mt-3">
+              <!-- Question Embedded / Ministry Image -->
+              <div v-if="q.image" class="mb-3">
+                <img :src="getMediaUrl(q.image)" alt="صورة السؤال" class="print-question-img rounded-lg bg-white" />
+              </div>
+
+              <!-- MCQ Options (skip placeholder 1..4 options when question & options are already rendered inside a full-image Science card) -->
+              <div
+                v-if="!(!q.content && q.image) && ((q.options && q.options.length > 0) || q.questionType === 'mcq' || q.questionType === 'Single Choice' || q.questionType === 'Multiple Choice')"
+                class="options-grid mt-3"
+              >
                 <div v-for="(opt, idx) in q.options" :key="opt.id || idx" class="option-pill d-flex align-center">
-                  <span class="option-circle me-2">{{ ['أ', 'ب', 'ج', 'د'][idx] || idx + 1 }}</span>
-                  <span class="font-weight-medium">{{ opt.text }}</span>
+                  <span class="option-circle me-2 flex-shrink-0">{{ ['أ', 'ب', 'ج', 'د', 'هـ', 'و'][idx] || idx + 1 }}</span>
+                  <div class="flex-grow-1">
+                    <span v-if="opt.text" class="font-weight-medium quran-print-text">{{ opt.text }}</span>
+                    <div v-if="opt.image" class="mt-1">
+                      <img :src="getMediaUrl(opt.image)" alt="صورة الخيار" class="print-option-img rounded" />
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -120,6 +140,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '@/stores/dataStore'
 import { examsService } from '@/services/examsService'
+import settings from '../../../settings'
 
 const router = useRouter()
 const route = useRoute()
@@ -130,6 +151,30 @@ const exam = ref(null)
 const enrichedQuestions = ref([])
 const subjectName = ref('')
 const levelName = ref('')
+const activeVersionLabel = ref('')
+
+const getMediaUrl = (path) => {
+  if (!path || typeof path !== 'string') return ''
+  if (path.startsWith('data:') || path.startsWith('blob:')) return path
+  let cleanUrl = path
+  if (!path.startsWith('http://') && !path.startsWith('https://')) {
+    const normalizedPath = path.startsWith('/media/')
+      ? path
+      : (path.startsWith('media/') ? `/${path}` : `/media/${path.replace(/^\/+/, '')}`)
+    const base = (settings?.url || '').replace(/\/+$/, '')
+    cleanUrl = base ? `${base}${normalizedPath}` : normalizedPath
+  }
+  const token =
+    localStorage.getItem('token') ||
+    localStorage.getItem('access_token') ||
+    sessionStorage.getItem('token') ||
+    sessionStorage.getItem('access_token') ||
+    ''
+  if (token && cleanUrl.includes('/media/') && !cleanUrl.includes('token=')) {
+    cleanUrl = `${cleanUrl}${cleanUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`
+  }
+  return cleanUrl
+}
 
 const ministryHeading = computed(() => {
   if (exam.value?.institution_type === 'institute') {
@@ -145,9 +190,39 @@ onMounted(async () => {
   loading.value = true
   try {
     const examId = Number(route.query.examId)
+    const requestedVersionId = route.query.versionId ? Number(route.query.versionId) : null
     if (!examId) return
 
-    // 1. Fetch Exam
+    // Primary path: Fetch directly from ExamModelsMVS.details (works for BOTH bank_generated & isolated imported_models!)
+    try {
+      const details = await examsService.getExamModelsDetails(examId)
+      if (details && details.id) {
+        exam.value = details
+        subjectName.value = details.subjectName || 'المادة الدراسية'
+        levelName.value = details.institution_type === 'institute'
+          ? (details.specialization_name || details.curriculum_name || 'التخصص المهني')
+          : (details.class_track_name || details.level_name || 'الصف العام')
+
+        const versions = details.versions || []
+        const targetVersion = requestedVersionId
+          ? (versions.find(v => Number(v.id) === requestedVersionId) || versions[0])
+          : versions[0]
+
+        if (targetVersion) {
+          activeVersionLabel.value = targetVersion.display_label || targetVersion.versionCode || ''
+          enrichedQuestions.value = (targetVersion.questions || []).map(q => ({
+            ...q,
+            assignedMark: q.assignedMark ?? 1,
+            options: q.options || [],
+          }))
+          return
+        }
+      }
+    } catch (e) {
+      console.warn('ExamModelsDetails fallback triggered:', e)
+    }
+
+    // Legacy fallback if details endpoint unavailable
     let loadedExam = store.getById('exams', examId)
     if (!loadedExam) {
       try {
@@ -366,6 +441,25 @@ const print = () => {
   border-bottom: 1px dotted rgba(var(--v-border-color), 0.4);
   height: 12px;
   width: 100%;
+}
+
+.quran-print-text {
+  line-height: 1.95;
+  white-space: pre-wrap;
+}
+
+.print-question-img {
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  display: block;
+}
+
+.print-option-img {
+  max-width: 160px;
+  max-height: 96px;
+  object-fit: contain;
+  display: block;
 }
 
 @media print {

@@ -71,7 +71,7 @@ def check_question_similarity(content_text, lesson_id=None, threshold=0.80, excl
     if not new_vector:
         return {'is_duplicate': False, 'max_similarity': 0.0, 'matched_questions': []}
 
-    qs = Question.objects.exclude(status='مرفوض')
+    qs = Question.objects.filter(source_origin=Question.SourceOriginChoices.BANK).exclude(status='مرفوض')
     if lesson_id:
         from django.db.models import Q
         qs = qs.filter(Q(lesson_id=lesson_id) | Q(school_lesson_id=lesson_id) | Q(institute_lesson_id=lesson_id))

@@ -27,8 +27,13 @@ class Question(SoftDeleteModel):
         ORDERING = 'Ordering', _('ترتيب')
         CASE_STUDY = 'Case Study', _('دراسة حالة')
 
+    class SourceOriginChoices(models.TextChoices):
+        BANK = 'bank', _('بنك الأسئلة')
+        IMPORTED_MODEL = 'imported_model', _('نموذج اختبار جاهز')
+
     class StatusChoices(models.TextChoices):
         IMPORTED = 'مستورد', _('مستورد')
+        READY_MODEL = 'نموذج جاهز', _('نموذج جاهز')
         DRAFT = 'مسودة', _('مسودة')
         PENDING = 'قيد المراجعة', _('قيد المراجعة')
         DEPT_HEAD_REVIEW = 'قيد مراجعة رئيس القسم', _('قيد مراجعة رئيس القسم')
@@ -88,6 +93,30 @@ class Question(SoftDeleteModel):
     answerText = models.TextField(null=True, blank=True, verbose_name=_("النص المرجعي للإجابة"))
     
     status = models.CharField(max_length=50, choices=StatusChoices.choices, default=StatusChoices.DRAFT, verbose_name=_("حالة السؤال"))
+    source_origin = models.CharField(
+        max_length=30,
+        choices=SourceOriginChoices.choices,
+        default=SourceOriginChoices.BANK,
+        db_index=True,
+        verbose_name=_("مصدر السؤال"),
+        help_text=_("يميز بين أسئلة بنك الأسئلة والأسئلة المعزولة التابعة لنماذج الاختبارات الجاهزة")
+    )
+    is_locked = models.BooleanField(
+        default=False,
+        verbose_name=_("مقفل ضد التعديل؟"),
+        help_text=_("يُفعَّل لحماية أسئلة النماذج الجاهزة والمعتمدة من التعديل العرضي")
+    )
+    section_header = models.TextField(
+        null=True,
+        blank=True,
+        verbose_name=_("رأس السؤال / المقطع المشترك"),
+        help_text=_("مثل: اقرأ الآيات التالية ثم أجب عن الأسئلة...")
+    )
+    promoted_to_bank_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name=_("تاريخ الترقية لبنك الأسئلة")
+    )
     rejectionReason = models.TextField(null=True, blank=True, verbose_name=_("سبب الرفض"))
     defaultMark = models.FloatField(default=1.0, verbose_name=_("الدرجة الافتراضية"))
     expected_time_minutes = models.IntegerField(default=1, verbose_name=_("الزمن المتوقع للحل (بالدقائق)"))

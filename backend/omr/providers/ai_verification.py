@@ -509,8 +509,9 @@ class AIBubbleVerifier:
     """
 
     def __init__(self, model_path: str = MODEL_PATH, auto_train: bool = False):
+        from .master_yolo_verifier import resolve_ai_device
         self.normalizer = BubbleNormalizer()
-        self.device     = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.device     = torch.device(resolve_ai_device())
         self.model      = BubbleClassifierCNN().to(self.device)
         self.model.eval()
 

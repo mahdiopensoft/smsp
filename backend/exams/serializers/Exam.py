@@ -17,6 +17,7 @@ class ExamSerializer(serializers.ModelSerializer):
     schedule_name = serializers.CharField(source='examSchedule.name', read_only=True, default=None)
     target_scope_level_display = serializers.CharField(source='get_target_scope_level_display', read_only=True)
     models_mode_display = serializers.CharField(source='get_models_mode_display', read_only=True)
+    creation_mode_display = serializers.CharField(source='get_creation_mode_display', read_only=True)
     institution_type_display = serializers.CharField(source='get_institution_type_display', read_only=True)
     targeted_scopes_summary = serializers.SerializerMethodField(read_only=True)
     versions_count = serializers.SerializerMethodField(read_only=True)
@@ -74,8 +75,14 @@ class ExamSerializer(serializers.ModelSerializer):
 
     def get_versions_list(self, obj):
         return [
-            {"id": v.id, "versionCode": v.versionCode}
-            for v in obj.versions.filter(is_deleted=False).order_by('versionCode')
+            {
+                "id": v.id,
+                "versionCode": v.versionCode,
+                "sequence_order": getattr(v, 'sequence_order', 1),
+                "display_label": getattr(v, 'display_label', None) or v.versionCode,
+                "key_status": getattr(v, 'key_status', 'DRAFT'),
+            }
+            for v in obj.versions.filter(is_deleted=False).order_by('sequence_order', 'versionCode', 'id')
         ]
 
     def get_approved_by_name(self, obj):

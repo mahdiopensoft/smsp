@@ -29,7 +29,7 @@ class DashboardMVS(ViewSet):
 
     def _get_summary(self, request):
         period = request.query_params.get('period', 'month')
-        base_qs = Question.objects.filter(is_deleted=False)
+        base_qs = Question.objects.filter(is_deleted=False, source_origin=Question.SourceOriginChoices.BANK)
         
         # 1. Overall stats
         total_questions = base_qs.count()

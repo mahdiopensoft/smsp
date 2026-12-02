@@ -67,6 +67,8 @@ def _process_and_grade_image_file(
     batch_obj=None,
     page_number: int = 1,
     request_user=None,
+    render_annotated: bool = True,
+    store_annotated_on_disk: bool = None,
 ) -> dict:
     """
     الدالة المركزية لتصحيح ورقة إجابة واحدة (صورة أو صفحة مفردة من PDF)،
@@ -75,13 +77,18 @@ def _process_and_grade_image_file(
     """
     answer_key = answer_key or {}
     marks_map = marks_map or {}
+    if store_annotated_on_disk is None:
+        env_store = os.environ.get("OMR_STORE_ANNOTATED_ON_DISK", "false").strip().lower() == "true"
+        store_annotated_on_disk = env_store if batch_obj is not None else render_annotated
 
     # ═══ التصحيح بالمحرك المناسب ═══
     if template_id or template_id == "":
         result = _grade_with_template(
             image_path, template_id or "AUTO", answer_key, dpi,
             original_filename=original_filename or os.path.basename(image_path),
-            marks_map=marks_map
+            marks_map=marks_map,
+            render_annotated=render_annotated,
+            include_choice_crops="review_only" if batch_obj is not None else "all",
         )
     else:
         result = _grade_with_legacy(image_path, answer_key, dpi, marks_map=marks_map)
@@ -440,14 +447,27 @@ def _process_and_grade_image_file(
         sub_record = Submission(**sub_kwargs)
 
     try:
+        import hashlib
         with open(image_path, "rb") as f_img:
-            sub_record.original_image.save(os.path.basename(original_filename or image_path), ContentFile(f_img.read()), save=False)
+            raw_scan_bytes = f_img.read()
+        raw_sha256 = hashlib.sha256(raw_scan_bytes).hexdigest()
+        if isinstance(sub_record.layout_result, dict):
+            sub_record.layout_result["original_image_sha256"] = raw_sha256
+            sub_record.layout_result["template_id"] = result.get("template_id")
+            sub_record.layout_result["detected_dpi"] = result.get("detected_dpi", dpi)
+        sub_record.original_image.save(
+            os.path.basename(original_filename or image_path),
+            ContentFile(raw_scan_bytes),
+            save=False,
+        )
     except Exception as img_save_err:
         logger.warning(f"Could not save original image to submission: {img_save_err}")
 
-    if annotated_raw:
+    # In high-volume Ministry mode, keep only the immutable raw scan on disk;
+    # annotated grievance (تظلم) overlays are rendered on-demand in ~25ms.
+    if annotated_raw and store_annotated_on_disk:
         try:
-            sub_record.aligned_image.save(f"annotated_sub_{sub_record.id or 'scan'}.png", ContentFile(annotated_raw), save=False)
+            sub_record.aligned_image.save(f"annotated_sub_{sub_record.id or 'scan'}.jpg", ContentFile(annotated_raw), save=False)
         except Exception as img_save_err:
             logger.warning(f"Could not save aligned image to submission: {img_save_err}")
 
@@ -502,19 +522,34 @@ def _process_and_grade_image_file(
     t_db_end = time.time()
     t_db_ms = round((t_db_end - t_db_start) * 1000, 1)
 
-    # Telemetry timings aggregation
+    # Telemetry timings aggregation & live rolling profiler recording
     timings = dict(result.get("timings", {}))
     timings["db_commit_ms"] = t_db_ms
     total_elapsed_ms = round(timings.get("total_ms", result.get("processing_ms", 0.0)) + t_db_ms, 1)
     timings["total_pipeline_ms"] = total_elapsed_ms
 
+    try:
+        from omr.telemetry import get_telemetry_store
+        from omr.providers.master_yolo_verifier import resolve_ai_device
+        dev_label = resolve_ai_device()
+        get_telemetry_store().record(
+            timings,
+            crops_sent_to_ai=int(result.get("crops_sent_to_ai", 0)),
+            status="needs_review" if initial_sub_status == Submission.Status.NEEDS_REVIEW else "completed",
+            device="cuda:0" if dev_label == "0" else dev_label,
+            sheet_id=str(sub_record.id),
+        )
+    except Exception:
+        pass
+
     logger.info(
         f"\n⏱️ [OMR Telemetry] Sheet: {seat_num or 'Unknown'} | Exam: {exam_obj.id if exam_obj else 'Auto'} | Total: {total_elapsed_ms:.1f}ms\n"
-        f"  ├── 1. QR/Barcode Detect:     {timings.get('qr_detect_ms', 0):6.1f} ms\n"
+        f"  ├── 1. Read & QR/Barcode:     {timings.get('read_ms', 0) + timings.get('qr_detect_ms', 0):6.1f} ms\n"
         f"  ├── 2. Fiducial Alignment:    {timings.get('alignment_ms', 0):6.1f} ms\n"
-        f"  ├── 3. AI Inference (YOLO):   {timings.get('ai_inference_ms', 0):6.1f} ms\n"
-        f"  ├── 4. Annotated Rendering:   {timings.get('rendering_ms', 0):6.1f} ms\n"
-        f"  └── 5. Database Save (Bulk):  {t_db_ms:6.1f} ms\n"
+        f"  ├── 3. Crop & Darkness:       {timings.get('crop_ms', 0):6.1f} ms\n"
+        f"  ├── 4. AI Inference (YOLO):   {timings.get('ai_inference_ms', 0):6.1f} ms\n"
+        f"  ├── 5. Annotated Rendering:   {timings.get('rendering_ms', 0):6.1f} ms\n"
+        f"  └── 6. Database Save (Bulk):  {t_db_ms:6.1f} ms\n"
     )
 
     result_id = str(sub_record.id)
@@ -879,6 +914,7 @@ def batch_scan_api(request):
             tmp_p = tmp_f.name
 
         try:
+            want_annotated = str(request.data.get("render_annotated", "false")).strip().lower() in ("true", "1", "yes")
             res = _process_and_grade_image_file(
                 tmp_p,
                 original_filename=img_name,
@@ -888,6 +924,8 @@ def batch_scan_api(request):
                 batch_obj=batch_record,
                 page_number=idx + 1,
                 request_user=request.user if request.user.is_authenticated else None,
+                render_annotated=want_annotated,
+                store_annotated_on_disk=want_annotated,
             )
             processed_sheets.append(res)
             if res.get("status") == Submission.Status.COMPLETED:
@@ -1663,7 +1701,16 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
     return db_obj, detected_code, detected_qs
 
 
-def _grade_with_template(image_path: str, template_id: str, answer_key: dict, dpi: int, original_filename: str = "", marks_map: dict = None) -> dict:
+def _grade_with_template(
+    image_path: str,
+    template_id: str,
+    answer_key: dict,
+    dpi: int,
+    original_filename: str = "",
+    marks_map: dict = None,
+    render_annotated: bool = True,
+    include_choice_crops: str = "review_only",
+) -> dict:
     """
     التصحيح باستخدام المحرك الاحترافي (OpenCVOMREngine + Template).
     يتعرف تلقائياً على القالب المطابق مباشرة من محتوى الورقة (40 سؤال أو 50 سؤال أو 60 أو 180).
@@ -1781,7 +1828,9 @@ def _grade_with_template(image_path: str, template_id: str, answer_key: dict, dp
 
 
     # 2. تحديد دقة الصورة (DPI) تلقائياً بناء على أبعاد الصورة وحجم الورقة في القالب
+    t_read_0 = time.perf_counter()
     img = cv2.imread(image_path)
+    read_ms = round((time.perf_counter() - t_read_0) * 1000.0, 2)
     if img is None:
         raise ValueError(f"تعذر قراءة صورة ورقة الإجابة: {image_path}")
     img_h, img_w = img.shape[:2]
@@ -1829,12 +1878,13 @@ def _grade_with_template(image_path: str, template_id: str, answer_key: dict, dp
     engine = OpenCVOMREngine()
 
     marks_by_q = {str(k): float(v) for k, v in (marks_map or {}).items()}
-    t_engine_start = time.time()
+    t_engine_start = time.perf_counter()
     engine_result = engine._process(
-        input_data={"image_path": image_path},
+        input_data={"image_path": image_path, "image": img},
         context={
             "template": template,
             "dpi": effective_dpi,
+            "include_choice_crops": include_choice_crops,
             "answer_key": {
                 "mcq_answers": {str(k): v for k, v in (answer_key or {}).items()},
                 "marks_by_question": marks_by_q,
@@ -1842,8 +1892,7 @@ def _grade_with_template(image_path: str, template_id: str, answer_key: dict, dp
             },
         },
     )
-    t_engine_end = time.time()
-    engine_ms = round((t_engine_end - t_engine_start) * 1000, 1)
+    engine_ms = round((time.perf_counter() - t_engine_start) * 1000.0, 2)
 
     elapsed_ms = (time.time() - t0) * 1000
 
@@ -1853,25 +1902,24 @@ def _grade_with_template(image_path: str, template_id: str, answer_key: dict, dp
     scan_dpi_used = data.get("detected_dpi", effective_dpi)
     aligned_img = data.pop("aligned_image", img)
 
-    t_render_start = time.time()
-    # رسم الصورة المُعلَّقة
-    annotated = _draw_template_annotated(aligned_img, questions_raw, template, scan_dpi_used)
-    # تحسين سرعة العرض والترميز: ضبط الدقة للعرض وترميز JPEG فائق السرعة بدلاً من PNG الضخم (50MB -> 700KB)
-    h_a, w_a = annotated.shape[:2]
-    if max(h_a, w_a) > 2048:
-        scale_a = 2048.0 / max(h_a, w_a)
-        annotated_display = cv2.resize(annotated, (int(w_a * scale_a), int(h_a * scale_a)), interpolation=cv2.INTER_AREA)
-    else:
-        annotated_display = annotated
-    _, buf = cv2.imencode('.jpg', annotated_display, [cv2.IMWRITE_JPEG_QUALITY, 85])
-    rendering_ms = round((time.time() - t_render_start) * 1000, 1)
+    annotated_bytes = b""
+    rendering_ms = 0.0
+    if render_annotated:
+        from omr.rendering import draw_template_annotated, encode_display_jpeg
+        t_render_start = time.perf_counter()
+        annotated = draw_template_annotated(aligned_img, questions_raw, template, scan_dpi_used)
+        annotated_bytes = encode_display_jpeg(annotated, max_dim=2048, quality=85)
+        rendering_ms = round((time.perf_counter() - t_render_start) * 1000.0, 2)
 
     engine_timings = data.get("timings", {})
     timings = {
+        "read_ms": read_ms,
         "qr_detect_ms": qr_detect_ms,
         "engine_ms": engine_ms,
         "alignment_ms": engine_timings.get("alignment_ms", 0.0),
-        "ai_inference_ms": engine_timings.get("grid_and_ai_ms") or engine_timings.get("ai_inference_ms", 0.0),
+        "crop_ms": engine_timings.get("crop_ms", 0.0),
+        "ai_inference_ms": engine_timings.get("ai_inference_ms", 0.0),
+        "decision_ms": engine_timings.get("decision_ms", 0.0),
         "rendering_ms": rendering_ms,
         "total_ms": round((time.time() - t0) * 1000, 1),
     }
@@ -1901,10 +1949,12 @@ def _grade_with_template(image_path: str, template_id: str, answer_key: dict, dp
         "max_score":       round(final_max, 2),
         "score_percent":   score_pct,
         "ai_corrections":  data.get("ambiguous_count", 0),
+        "crops_sent_to_ai": data.get("crops_sent_to_ai", 0),
+        "detected_dpi":    scan_dpi_used,
         "processing_ms":   round(elapsed_ms, 1),
         "timings":         timings,
         "questions":       questions_raw,
-        "annotated_image": buf.tobytes(),
+        "annotated_image": annotated_bytes,
         "engine_used":     "template_driven",
         "barcode":         barcode_val,
         "qr":              qr_val,
@@ -1929,75 +1979,9 @@ def _grade_with_legacy(image_path: str, answer_key: dict, dpi: int, marks_map: d
 
 
 def _draw_template_annotated(img, questions, template, dpi):
-    """رسم نتائج التصحيح على الصورة باستخدام إحداثيات القالب."""
-    import cv2
-    scale = dpi / 25.4
-
-    template_data = template.model_dump() if hasattr(template, 'model_dump') else template
-    mcq_questions = template_data.get("mcq_questions", [])
-
-    # بناء خريطة الإحداثيات من القالب
-    for q_result in questions:
-        q_id = q_result.get("question_id")
-        marked = q_result.get("marked_choice")
-        correct = q_result.get("correct_choice")
-        is_correct = q_result.get("is_correct")
-
-        # إيجاد السؤال في القالب
-        q_template = None
-        for mq in mcq_questions:
-            if mq["question_id"] == q_id:
-                q_template = mq
-                break
-        if not q_template:
-            continue
-
-        actual_centers = q_result.get("actual_centers", {})
-
-        for choice_data in q_template["choices"]:
-            ch = choice_data["choice"]
-            bubble = choice_data.get("bubble_region", {})
-            if ch in actual_centers:
-                cx, cy = int(actual_centers[ch][0]), int(actual_centers[ch][1])
-            else:
-                cx = int((bubble["dx_mm"] + bubble["width_mm"] / 2) * scale)
-                cy = int((bubble["dy_mm"] + bubble["height_mm"] / 2) * scale)
-            r = int(bubble.get("width_mm", 3.6) / 2 * scale)
-            mk = max(6, int(r * 0.9))
-
-            ai_state = q_result.get("ai_results", {}).get(ch, "empty")
-
-            if ai_state in ("filled", "half_filled"):
-                if ch == marked:
-                    if is_correct is True:
-                        cv2.circle(img, (cx, cy), mk, (0, 210, 0), 3)
-                    elif is_correct is False:
-                        cv2.circle(img, (cx, cy), mk, (0, 0, 220), -1)
-                        cv2.line(img, (cx-int(r*.4), cy-int(r*.4)), (cx+int(r*.4), cy+int(r*.4)), (255,255,255), 2)
-                        cv2.line(img, (cx+int(r*.4), cy-int(r*.4)), (cx-int(r*.4), cy+int(r*.4)), (255,255,255), 2)
-                    else:
-                        cv2.circle(img, (cx, cy), mk, (255, 180, 0), 2)
-            else:
-                # إظهار إطار الدائرة المكتشفة باللون الأزرق الفاتح لإثبات مسح وموضع الدائرة
-                cv2.circle(img, (cx, cy), mk, (240, 160, 40), 1)
-
-            cv2.circle(img, (cx, cy), 2, (80, 80, 80), -1)
-
-        if correct and marked and marked != correct and is_correct is False:
-            for cd in q_template["choices"]:
-                if cd["choice"] == correct:
-                    if correct in actual_centers:
-                        cxc, cyc = int(actual_centers[correct][0]), int(actual_centers[correct][1])
-                    else:
-                        bb = cd["bubble_region"]
-                        cxc = int((bb["dx_mm"] + bb["width_mm"] / 2) * scale)
-                        cyc = int((bb["dy_mm"] + bb["height_mm"] / 2) * scale)
-                    rc = int(cd.get("bubble_region", {}).get("width_mm", 3.6) / 2 * scale)
-                    cv2.circle(img, (cxc, cyc), max(6, int(rc * 0.9)), (0, 210, 0), 2)
-                    break
-
-    return img
-
+    """رسم نتائج التصحيح على الصورة باستخدام وحدة الرسم المستقلة omr.rendering."""
+    from omr.rendering import draw_template_annotated
+    return draw_template_annotated(img, questions, template, dpi)
 
 
 @api_view(["GET"])
@@ -2013,12 +1997,60 @@ def get_result(request, result_id: str):
 @api_view(["GET"])
 @permission_classes([permissions.IsAuthenticated])
 def get_annotated_image(request, result_id: str):
-    """إرجاع الصورة المُعلَّقة كـ PNG مباشرة."""
+    """
+    إرجاع الصورة المُعلَّمة (Annotated) فوراً:
+    1. من الكاش إن وُجدت للعرض الفوري.
+    2. أو بتوليدها لحظياً (On-Demand Grievance Rendering) من الورقة الأصلية الخام
+       وسجلات التصحيح المجمدة في PostgreSQL لحالات التظلم والمراجعة.
+    """
     cached = _RESULT_CACHE.get(result_id)
-    if not cached:
-        return HttpResponse(status=404)
-    img_bytes = base64.b64decode(cached["annotated_b64"])
-    return HttpResponse(img_bytes, content_type="image/png")
+    if cached and cached.get("annotated_b64"):
+        b64_payload = cached["annotated_b64"].split(",")[-1]
+        return HttpResponse(base64.b64decode(b64_payload), content_type="image/jpeg")
+
+    if str(result_id).isdigit():
+        from submissions.models.Submission import Submission
+        from omr.rendering import render_submission_on_demand
+        sub = Submission.objects.filter(id=int(result_id), is_deleted=False).first()
+        if sub is not None:
+            img_bytes, ctype = render_submission_on_demand(sub)
+            if img_bytes:
+                return HttpResponse(img_bytes, content_type=ctype)
+
+    return HttpResponse(status=404)
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+def get_telemetry_api(request):
+    """
+    لوحة المراقبة الزمنية الحقيقية بالمللي ثانية (Stage-Level Telemetry):
+    تكشف بدقة أين يذهب كل جزء من الثانية (قراءة/محاذاة/قص/ذكاء/قاعدة بيانات)
+    وتحدد تلقائياً المرحلة الأبطأ (Bottleneck) ومعدل الإنتاج (ورقة/ثانية).
+    """
+    from omr.telemetry import get_telemetry_store
+    from omr.providers.master_yolo_verifier import get_master_yolo_verifier, _GLOBAL_MASTER_YOLO
+
+    runtime_info = (
+        _GLOBAL_MASTER_YOLO.get_runtime_info()
+        if _GLOBAL_MASTER_YOLO is not None
+        else {"loaded": False, "note": "lazy_not_loaded_yet"}
+    )
+    return Response({
+        "status": "success",
+        "timestamp": time.time(),
+        "yolo_runtime": runtime_info,
+        "telemetry": get_telemetry_store().snapshot(),
+    })
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def reset_telemetry_api(request):
+    """تصفير عدادات المراقبة قبل بدء اختبار ضغط أو دفعة وزارية جديدة."""
+    from omr.telemetry import get_telemetry_store
+    get_telemetry_store().reset()
+    return Response({"status": "success", "message": "تم تصفير عدادات المراقبة الزمنية بنجاح"})
 
 
 @api_view(["GET"])
@@ -2026,9 +2058,11 @@ def get_annotated_image(request, result_id: str):
 def get_ai_metrics_api(request):
     """
     إرجاع كافة المقاييس الهندسية والمواصفات الرسمية للنموذجين (YOLOv8 و ResNet-CNN)
-    وبيانات عتاد كرت الشاشة الحالية لتوفير شفافية كاملة للمدققين والخبراء.
+    وبيانات عتاد كرت الشاشة والمراقبة الزمنية الحية لتوفير شفافية كاملة للمدققين والخبراء.
     """
     import json, os, torch
+    from omr.telemetry import get_telemetry_store
+    from omr.providers.master_yolo_verifier import _GLOBAL_MASTER_YOLO, resolve_ai_device
 
     providers_dir = os.path.join(os.path.dirname(__file__), "providers")
     yolo_card_path = os.path.join(providers_dir, "master_omr_yolo.pt.card.json")
@@ -2050,27 +2084,33 @@ def get_ai_metrics_api(request):
         except Exception:
             pass
 
+    active_dev = resolve_ai_device()
+    has_gpu = active_dev.startswith("cuda")
     gpu_info = {
-        "cuda_available": torch.cuda.is_available(),
-        "device_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU",
-        "cuda_version": torch.version.cuda if torch.cuda.is_available() else None,
-        "total_vram_mb": round(torch.cuda.get_device_properties(0).total_memory / (1024 * 1024), 1) if torch.cuda.is_available() else 0,
-        "allocated_vram_mb": round(torch.cuda.memory_allocated(0) / (1024 * 1024), 1) if torch.cuda.is_available() else 0,
-        "reserved_vram_mb": round(torch.cuda.memory_reserved(0) / (1024 * 1024), 1) if torch.cuda.is_available() else 0,
+        "cuda_available": has_gpu,
+        "active_device": active_dev,
+        "device_name": torch.cuda.get_device_name(0) if has_gpu else "CPU",
+        "cuda_version": torch.version.cuda if has_gpu else None,
+        "total_vram_mb": round(torch.cuda.get_device_properties(0).total_memory / (1024 * 1024), 1) if has_gpu else 0,
+        "allocated_vram_mb": round(torch.cuda.memory_allocated(0) / (1024 * 1024), 1) if has_gpu else 0,
+        "reserved_vram_mb": round(torch.cuda.memory_reserved(0) / (1024 * 1024), 1) if has_gpu else 0,
     }
 
     return Response({
         "status": "success",
         "timestamp": time.time(),
         "hardware": gpu_info,
+        "yolo_runtime": _GLOBAL_MASTER_YOLO.get_runtime_info() if _GLOBAL_MASTER_YOLO is not None else {"loaded": False},
+        "telemetry": get_telemetry_store().snapshot(),
         "models": {
             "primary_yolo": yolo_card,
             "auxiliary_cnn": cnn_card,
         },
         "pipeline_architecture": {
-            "engine": "Dual-Model Hybrid Cascade with Mathematical Decision Matrix",
-            "version": "4.2",
-            "latency_target_ms_per_bubble": 0.8,
+            "engine": "Dual-Model Hybrid Cascade with Sheet-Wide Batch Inference & Mathematical Decision Matrix",
+            "version": "4.3",
+            "sheet_wide_batching": True,
+            "on_demand_grievance_rendering": True,
             "contract_verified": True,
             "zero_blind_guessing": True,
             "ood_guard_active": True,

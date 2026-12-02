@@ -9,7 +9,7 @@ class Answer(SoftDeleteModel):
         related_name='options', 
         verbose_name=_("السؤال")
     )
-    text = models.CharField(max_length=255, null=True, blank=True, verbose_name=_("نص الخيار"))
+    text = models.TextField(null=True, blank=True, verbose_name=_("نص الخيار"))
     image = models.ImageField(upload_to='answers_images/', null=True, blank=True, verbose_name=_("صورة الخيار"))
     latex = models.TextField(null=True, blank=True, verbose_name=_("معادلة رياضية (Latex)"))
     isTrue = models.BooleanField(default=False, verbose_name=_("هل هي الإجابة الصحيحة؟"))

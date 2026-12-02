@@ -56,6 +56,10 @@ router.register(r'distributions', ExamDistributionMVS, basename='exam-distributi
 from exams.apis.CurriculumExclusionMVS import CurriculumExclusionMVS
 router.register(r'curriculum-exclusions', CurriculumExclusionMVS, basename='curriculum-exclusion')
 
+# 9. محرك استيراد وإدارة النماذج الامتحانية الجاهزة من Excel (Ready-Made Exam Models)
+from exams.apis.ImportedExamModelsMVS import ImportedExamModelsMVS
+router.register(r'imported-models', ImportedExamModelsMVS, basename='imported-models')
+
 # Standard Tables / Auxiliaries
 router.register(r'exams', ExamMVS, basename='exam')
 router.register(r'exam-generation-settings', ExamGenerationSettingMVS, basename='exam-generation-setting')

@@ -280,8 +280,9 @@ class OpenCVOMREngine(BaseEngine):
         return aligned, meta
 
     def _process(self, input_data: dict, context: dict = None) -> EngineResult:
+        preloaded_img = input_data.get("image")
         image_path = input_data.get("image_path")
-        if not image_path or not os.path.exists(image_path):
+        if preloaded_img is None and (not image_path or not os.path.exists(image_path)):
             return EngineResult(engine_name=self.engine_name, status="error", errors=[f"Image not found: {image_path}"])
 
         template_raw = (context or {}).get("template", {})
@@ -298,7 +299,7 @@ class OpenCVOMREngine(BaseEngine):
         if not mcq_questions:
             return EngineResult(engine_name=self.engine_name, status="skipped", confidence=1.0, data={"message": "No MCQ"})
 
-        image = cv2.imread(image_path)
+        image = preloaded_img if preloaded_img is not None else cv2.imread(image_path)
         if image is None:
             return EngineResult(engine_name=self.engine_name, status="error", errors=["Failed to load aligned image"])
 
@@ -318,92 +319,127 @@ class OpenCVOMREngine(BaseEngine):
         else:
             scan_dpi = template.get("expected_scan_dpi", 300)
 
-        # Optical fiducial alignment
-        t_align_0 = time.time()
-        image = self._align_image(image, template, scan_dpi)
-        t_align_ms = round((time.time() - t_align_0) * 1000, 1)
+        from omr.telemetry import StageTimer
+        timer = StageTimer()
 
-        t_scan_0 = time.time()
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if len(image.shape) == 3 else image.copy()
-        
-        # Calculate block size dynamically based on DPI to avoid hollowing out solid bubble centers
-        # Must be wider than the physical bubble diameter without inducing massive CPU 2D convolution lag
-        block_size = min(int(scan_dpi / 6) | 1, 101)
-        block_size = max(block_size, 31)
-        
-        binary = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, block_size, 8)
+        # Stage 1: Optical fiducial alignment
+        with timer.stage("alignment_ms"):
+            image = self._align_image(image, template, scan_dpi)
 
-        mcq_answers = answer_key.get("mcq_answers", {})
-        marks_by_q = answer_key.get("marks_by_question", {})
-        marks_per_q = float(answer_key.get("mcq_marks_per_question", 1))
+        # Stage 2: Grayscale, adaptive threshold, and sheet-wide bubble crop extraction
+        with timer.stage("crop_ms"):
+            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if len(image.shape) == 3 else image.copy()
 
-        # Dynamic detection & AI thresholds from template config
-        detection_cfg = template.get("detection") or template.get("template_data", {}).get("detection", {}) or {}
-        thresholds_cfg = detection_cfg.get("thresholds", {}) or {}
-        filled_threshold = float(thresholds_cfg.get("filled_min", FILLED_THRESHOLD * 100)) / 100.0 if thresholds_cfg.get("filled_min") else FILLED_THRESHOLD
-        empty_threshold = float(thresholds_cfg.get("empty_max", EMPTY_THRESHOLD * 100)) / 100.0 if thresholds_cfg.get("empty_max") else EMPTY_THRESHOLD
-        enable_ai_verification = detection_cfg.get("ai_verification", True)
-
-        question_results = []
-        total_correct = 0
-        total_answered = 0
-        total_ambiguous = 0
-        confidences = []
-
-        for q in mcq_questions:
-            q_id = q["question_id"]
-            choices = q.get("choices", [])
-            q_result = self._process_question(
-                binary, gray, q_id, choices, mcq_answers, marks_per_q, scan_dpi,
-                filled_threshold=filled_threshold,
-                empty_threshold=empty_threshold,
-                enable_ai_verification=enable_ai_verification,
-                marks_by_q=marks_by_q
+            # Dynamic block size based on DPI to avoid hollowing out solid bubble centers
+            block_size = min(int(scan_dpi / 6) | 1, 101)
+            block_size = max(block_size, 31)
+            binary = cv2.adaptiveThreshold(
+                gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, block_size, 8
             )
-            question_results.append(q_result)
 
-            if q_result["is_correct"]: total_correct += 1
-            if q_result["marked_choice"]: total_answered += 1
-            if q_result["bubble_state"] == "ambiguous": total_ambiguous += 1
-            confidences.append(q_result["final_confidence"])
+            mcq_answers = answer_key.get("mcq_answers", {})
+            marks_by_q = answer_key.get("marks_by_question", {})
+            marks_per_q = float(answer_key.get("mcq_marks_per_question", 1))
 
-        avg_confidence = sum(confidences) / len(confidences) if confidences else 0.0
-        if total_ambiguous > 0:
-            avg_confidence = max(avg_confidence - min(total_ambiguous * 0.05, 0.3), 0.0)
+            detection_cfg = template.get("detection") or template.get("template_data", {}).get("detection", {}) or {}
+            thresholds_cfg = detection_cfg.get("thresholds", {}) or {}
+            filled_threshold = float(thresholds_cfg.get("filled_min", FILLED_THRESHOLD * 100)) / 100.0 if thresholds_cfg.get("filled_min") else FILLED_THRESHOLD
+            empty_threshold = float(thresholds_cfg.get("empty_max", EMPTY_THRESHOLD * 100)) / 100.0 if thresholds_cfg.get("empty_max") else EMPTY_THRESHOLD
+            enable_ai_verification = detection_cfg.get("ai_verification", True)
+            include_crops_mode = (context or {}).get("include_choice_crops", "review_only")
 
-        total_score = round(sum(q.get("marks_awarded", 0.0) for q in question_results), 2)
-        max_score = round(sum(q.get("max_mark", marks_per_q) for q in question_results), 2)
-        t_scan_ms = round((time.time() - t_scan_0) * 1000, 1)
+            extracted_list = []
+            sheet_ai_refs = []   # (q_idx, choice_label)
+            sheet_ai_crops = []  # flat list of all candidate crops across entire sheet
+
+            for q_idx, q in enumerate(mcq_questions):
+                extracted = self._extract_question_candidates(
+                    binary, gray, q["question_id"], q.get("choices", []), scan_dpi,
+                    filled_threshold=filled_threshold,
+                    empty_threshold=empty_threshold,
+                )
+                extracted_list.append(extracted)
+                if enable_ai_verification:
+                    for ch_key, crop_img in extracted["crops_for_ai"].items():
+                        sheet_ai_refs.append((q_idx, ch_key))
+                        sheet_ai_crops.append(crop_img)
+
+        # Stage 3: Single sheet-wide batched AI inference (1 forward pass instead of N question passes)
+        ai_predictions_by_q = [{} for _ in mcq_questions]
+        with timer.stage("ai_inference_ms"):
+            if enable_ai_verification and sheet_ai_crops:
+                batch_preds = self.ai_verifier.predict_batch(sheet_ai_crops)
+                for (q_idx, ch_key), pred in zip(sheet_ai_refs, batch_preds):
+                    ai_predictions_by_q[q_idx][ch_key] = pred
+
+        # Stage 4: Physical safeguards + formal decision matrix evaluation
+        with timer.stage("decision_ms"):
+            question_results = []
+            total_correct = 0
+            total_answered = 0
+            total_ambiguous = 0
+            confidences = []
+
+            for q_idx, (q, extracted) in enumerate(zip(mcq_questions, extracted_list)):
+                q_result = self._finalize_question_result(
+                    extracted=extracted,
+                    raw_ai_preds=ai_predictions_by_q[q_idx],
+                    choices=q.get("choices", []),
+                    answer_key=mcq_answers,
+                    marks_per_q=marks_per_q,
+                    marks_by_q=marks_by_q,
+                    filled_threshold=filled_threshold,
+                    empty_threshold=empty_threshold,
+                    include_choice_crops=include_crops_mode,
+                )
+                question_results.append(q_result)
+
+                if q_result["is_correct"]:
+                    total_correct += 1
+                if q_result["marked_choice"]:
+                    total_answered += 1
+                if q_result["bubble_state"] == "ambiguous":
+                    total_ambiguous += 1
+                confidences.append(q_result["final_confidence"])
+
+            avg_confidence = sum(confidences) / len(confidences) if confidences else 0.0
+            if total_ambiguous > 0:
+                avg_confidence = max(avg_confidence - min(total_ambiguous * 0.05, 0.3), 0.0)
+
+            total_score = round(sum(q.get("marks_awarded", 0.0) for q in question_results), 2)
+            max_score = round(sum(q.get("max_mark", marks_per_q) for q in question_results), 2)
+
+        t_dict = timer.to_dict()
+        t_dict["grid_and_ai_ms"] = round(
+            t_dict.get("crop_ms", 0.0) + t_dict.get("ai_inference_ms", 0.0) + t_dict.get("decision_ms", 0.0), 2
+        )
         return EngineResult(
-            engine_name=self.engine_name, 
-            status="success", 
+            engine_name=self.engine_name,
+            status="success",
             confidence=round(avg_confidence, 4),
             data={
                 "answers": {q["question_id"]: q["marked_choice"] for q in question_results},
                 "ambiguous_bubbles": [q["question_id"] for q in question_results if q["bubble_state"] == "ambiguous"],
-                "questions": question_results, 
+                "questions": question_results,
                 "total_questions": len(mcq_questions),
                 "total_score": total_score,
                 "max_score": max_score,
                 "ambiguous_count": total_ambiguous,
                 "detected_dpi": scan_dpi,
+                "crops_sent_to_ai": len(sheet_ai_crops),
                 "aligned_image": image,
-                "timings": {
-                    "alignment_ms": t_align_ms,
-                    "grid_and_ai_ms": t_scan_ms,
-                },
-            }, 
+                "timings": t_dict,
+            },
             provider_used="opencv"
         )
 
-    def _process_question(
+    def _extract_question_candidates(
         self, binary_image: np.ndarray, gray_image: np.ndarray,
-        question_id: int, choices: list, answer_key: dict, marks_per_q: float, dpi: int,
+        question_id: int, choices: list, dpi: int,
         filled_threshold: float = FILLED_THRESHOLD,
         empty_threshold: float = EMPTY_THRESHOLD,
-        enable_ai_verification: bool = True,
-        marks_by_q: dict = None
     ) -> dict:
+        """Pass 1: Extract physical darkness, classical states, and candidate crops for one question."""
         darkness_values   = {}
         classical_results = {}   # raw OpenCV classification per choice
         bubble_crops      = {}   # raw gray crops per choice (for UI & AI)
@@ -508,62 +544,83 @@ class OpenCVOMREngine(BaseEngine):
             else:
                 classical_results[choice_label] = "empty"
 
-        # ── Pass 2: AI verification on crops with markings ──────────────────
-        ai_results   = dict(classical_results)  # start from classical
-        ai_conf_data = {}  # store confidence per choice
-
         # Only send candidates with potential ink to AI verifier to ensure fast processing
         crops_for_ai = {
             k: v for k, v in bubble_crops.items()
             if darkness_values.get(k, 0) > 0.06 or classical_results.get(k) != "empty"
         }
 
-        if enable_ai_verification and crops_for_ai:
-            crop_keys   = list(crops_for_ai.keys())
-            crop_imgs   = [crops_for_ai[k] for k in crop_keys]
-            predictions = self.ai_verifier.predict_batch(crop_imgs)
+        return {
+            "question_id": question_id,
+            "darkness_values": darkness_values,
+            "classical_results": classical_results,
+            "bubble_crops": bubble_crops,
+            "crops_for_ai": crops_for_ai,
+            "actual_centers": actual_centers,
+        }
 
-            for key, pred in zip(crop_keys, predictions):
-                classical_lbl = classical_results.get(key, "empty")
-                d_val = darkness_values.get(key, 0.0)
-                pred_lbl = pred.get("label", "empty")
-                pred_conf = float(pred.get("confidence", 0.0))
+    def _finalize_question_result(
+        self,
+        extracted: dict,
+        raw_ai_preds: dict,
+        choices: list,
+        answer_key: dict,
+        marks_per_q: float,
+        marks_by_q: dict = None,
+        filled_threshold: float = FILLED_THRESHOLD,
+        empty_threshold: float = EMPTY_THRESHOLD,
+        include_choice_crops: str = "review_only",
+    ) -> dict:
+        """Pass 3: Apply physical ink safeguards, evaluate formal decision matrix, and format output."""
+        question_id       = extracted["question_id"]
+        darkness_values   = extracted["darkness_values"]
+        classical_results = extracted["classical_results"]
+        bubble_crops      = extracted["bubble_crops"]
+        actual_centers    = extracted["actual_centers"]
 
-                # Safeguard 1: If AI returned unknown/failed or low confidence, anchor to physical ink density
-                if pred_lbl in ["unknown", "unclassified"] or pred_conf < 0.25:
-                    if d_val >= filled_threshold:
-                        ai_lbl = "filled"
-                        pred["label"] = "filled"
-                        pred["confidence"] = max(0.85, round(min(0.99, d_val * 2.5), 2))
-                    elif d_val <= empty_threshold:
-                        ai_lbl = "empty"
-                        pred["label"] = "empty"
-                        pred["confidence"] = 0.95
-                    else:
-                        ai_lbl = classical_lbl
-                        pred["label"] = classical_lbl
-                        pred["confidence"] = 0.70
-                # Safeguard 2: Never downgrade a high-density ink bubble (>=filled_threshold) to empty
-                elif d_val >= filled_threshold and pred_lbl == "empty":
-                    ai_lbl = classical_lbl if classical_lbl != "empty" else "filled"
-                    pred["confidence"] = max(pred_conf, 0.85)
-                # Safeguard 3: Never upgrade a clean white bubble (<=empty_threshold) to filled
-                elif d_val <= empty_threshold and pred_lbl in ["filled", "crossed"]:
+        ai_results   = dict(classical_results)
+        ai_conf_data = {}
+
+        for key, pred in (raw_ai_preds or {}).items():
+            classical_lbl = classical_results.get(key, "empty")
+            d_val = darkness_values.get(key, 0.0)
+            pred_lbl = pred.get("label", "empty")
+            pred_conf = float(pred.get("confidence", 0.0))
+
+            # Safeguard 1: If AI returned unknown/failed or low confidence, anchor to physical ink density
+            if pred_lbl in ["unknown", "unclassified"] or pred_conf < 0.25:
+                if d_val >= filled_threshold:
+                    ai_lbl = "filled"
+                    pred["label"] = "filled"
+                    pred["confidence"] = max(0.85, round(min(0.99, d_val * 2.5), 2))
+                elif d_val <= empty_threshold:
                     ai_lbl = "empty"
+                    pred["label"] = "empty"
                     pred["confidence"] = 0.95
                 else:
-                    ai_lbl = pred_lbl
+                    ai_lbl = classical_lbl
+                    pred["label"] = classical_lbl
+                    pred["confidence"] = 0.70
+            # Safeguard 2: Never downgrade a high-density ink bubble (>=filled_threshold) to empty
+            elif d_val >= filled_threshold and pred_lbl == "empty":
+                ai_lbl = classical_lbl if classical_lbl != "empty" else "filled"
+                pred["confidence"] = max(pred_conf, 0.85)
+            # Safeguard 3: Never upgrade a clean white bubble (<=empty_threshold) to filled
+            elif d_val <= empty_threshold and pred_lbl in ["filled", "crossed"]:
+                ai_lbl = "empty"
+                pred["confidence"] = 0.95
+            else:
+                ai_lbl = pred_lbl
 
-                ai_results[key]   = ai_lbl
-                ai_conf_data[key] = pred
-                if ai_lbl != classical_lbl:
-                    logger.debug(
-                        f"  [AI] Q{question_id} {key}: "
-                        f"{classical_lbl} → {ai_lbl} "
-                        f"({pred['confidence']:.0%})"
-                    )
+            ai_results[key]   = ai_lbl
+            ai_conf_data[key] = pred
+            if ai_lbl != classical_lbl:
+                logger.debug(
+                    f"  [AI] Q{question_id} {key}: "
+                    f"{classical_lbl} → {ai_lbl} "
+                    f"({pred['confidence']:.0%})"
+                )
 
-        # ── Pass 3: Formal Bubble Decision Matrix Evaluation ─────────────────
         from omr.providers.decision_matrix import evaluate_question_bubbles
 
         vis_confs = {k: pred.get("confidence", 1.0) for k, pred in ai_conf_data.items()}
@@ -592,17 +649,21 @@ class OpenCVOMREngine(BaseEngine):
         else:
             is_correct = None
 
-        # Dynamic marks weight calculation
         q_weight = float(marks_by_q.get(str(question_id), marks_by_q.get(int(question_id), marks_per_q))) if marks_by_q else marks_per_q
         marks_awarded = q_weight if (is_correct is True) else 0.0
 
-        # Convert crops to base64 data URLs for visual proof in UI
-        import base64
+        # Encode base64 PNG crops ONLY when requested or when human review is required
         choice_crops_b64 = {}
-        for ch_key, crop_img in bubble_crops.items():
-            if crop_img is not None and crop_img.size > 0:
-                _, buf = cv2.imencode('.png', crop_img)
-                choice_crops_b64[ch_key] = "data:image/png;base64," + base64.b64encode(buf).decode()
+        should_encode = (
+            include_choice_crops == "all"
+            or (include_choice_crops == "review_only" and needs_review)
+        )
+        if should_encode:
+            import base64
+            for ch_key, crop_img in bubble_crops.items():
+                if crop_img is not None and crop_img.size > 0:
+                    _, buf = cv2.imencode('.png', crop_img)
+                    choice_crops_b64[ch_key] = "data:image/png;base64," + base64.b64encode(buf).decode()
 
         return {
             "question_id":         question_id,
@@ -610,7 +671,7 @@ class OpenCVOMREngine(BaseEngine):
             "marked_choice":       marked_choice,
             "candidate_choice":    candidate_choice,
             "final_marked_choice": final_marked_choice,
-            "all_marked_choices":   [lbl for lbl, st in ai_results.items() if st in ("filled", "half_filled")],
+            "all_marked_choices":  [lbl for lbl, st in ai_results.items() if st in ("filled", "half_filled")],
             "correct_choice":      correct_choice,
             "is_correct":          is_correct,
             "marks_awarded":       round(marks_awarded, 2),
@@ -627,3 +688,35 @@ class OpenCVOMREngine(BaseEngine):
             "review_priority":     review_priority,
             "reason_code":         reason_code,
         }
+
+    def _process_question(
+        self, binary_image: np.ndarray, gray_image: np.ndarray,
+        question_id: int, choices: list, answer_key: dict, marks_per_q: float, dpi: int,
+        filled_threshold: float = FILLED_THRESHOLD,
+        empty_threshold: float = EMPTY_THRESHOLD,
+        enable_ai_verification: bool = True,
+        marks_by_q: dict = None
+    ) -> dict:
+        """Backward-compatible single-question wrapper delegating to the shared pipeline helpers."""
+        extracted = self._extract_question_candidates(
+            binary_image, gray_image, question_id, choices, dpi,
+            filled_threshold=filled_threshold,
+            empty_threshold=empty_threshold,
+        )
+        raw_ai_preds = {}
+        if enable_ai_verification and extracted["crops_for_ai"]:
+            keys = list(extracted["crops_for_ai"].keys())
+            preds = self.ai_verifier.predict_batch([extracted["crops_for_ai"][k] for k in keys])
+            raw_ai_preds = dict(zip(keys, preds))
+
+        return self._finalize_question_result(
+            extracted=extracted,
+            raw_ai_preds=raw_ai_preds,
+            choices=choices,
+            answer_key=answer_key,
+            marks_per_q=marks_per_q,
+            marks_by_q=marks_by_q,
+            filled_threshold=filled_threshold,
+            empty_threshold=empty_threshold,
+            include_choice_crops="all",
+        )

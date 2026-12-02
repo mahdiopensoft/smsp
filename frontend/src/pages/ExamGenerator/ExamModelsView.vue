@@ -287,366 +287,534 @@
         <v-avatar size="64" color="warning" variant="tonal" class="mb-4 rounded-2xl">
           <v-icon size="32">mdi-alert-circle-outline</v-icon>
         </v-avatar>
-        <h3 class="text-h6 font-weight-black mb-1">لا توجد نماذج مولدة لهذا الاختبار بعد</h3>
+        <h3 class="text-h6 font-weight-black mb-1">لا توجد نماذج مضافة لهذا الاختبار بعد</h3>
         <p class="text-caption text-medium-emphasis mb-5">
-          تم تسجيل بيانات الاختبار الأساسية ولكن لم يتم توليد أي نماذج أسئلة له بعد.
+          تم تسجيل بيانات الاختبار الأساسية ولكن لا توجد نماذج محفوظة حالياً.
         </p>
-        <v-btn
-          color="primary"
-          variant="tonal"
-          size="small"
-          prepend-icon="mdi-plus-circle"
-          class="font-weight-bold px-4"
-          @click="$router.push('/exams-create')"
-        >
-          الانتقال لتوليد نماذج جديدة
-        </v-btn>
+        <div class="d-flex justify-center gap-2 flex-wrap">
+          <v-btn
+            v-if="isImportedModels"
+            color="teal-darken-1"
+            variant="flat"
+            size="small"
+            prepend-icon="mdi-file-excel-box"
+            class="font-weight-bold px-4 text-white"
+            @click="goToAppendModels"
+          >
+            استيراد نماذج جاهزة (Excel)
+          </v-btn>
+          <v-btn
+            v-else
+            color="primary"
+            variant="tonal"
+            size="small"
+            prepend-icon="mdi-plus-circle"
+            class="font-weight-bold px-4"
+            @click="$router.push('/exams-create')"
+          >
+            الانتقال لتوليد نماذج جديدة
+          </v-btn>
+        </div>
       </div>
 
       <!-- State 3: Active Exam Models Workspace -->
       <div v-else>
-        <!-- Exam Summary Banner -->
-        <div class="main-card pa-5 rounded-2xl border-subtle mb-6">
+        <!-- Exam Summary Banner (Clean, Official & Minimal Colors) -->
+        <div class="main-card pa-4 rounded-2xl border-subtle mb-5">
           <div class="d-flex align-center justify-space-between flex-wrap gap-3">
             <div class="d-flex align-center gap-3">
-              <v-avatar size="44" :color="exam.institution_type === 'university' ? 'secondary' : 'primary'" variant="tonal" class="rounded-xl">
-                <v-icon size="24">{{ exam.institution_type === 'university' ? 'mdi-domain' : exam.institution_type === 'institute' ? 'mdi-tools' : 'mdi-school' }}</v-icon>
+              <v-avatar size="40" color="primary" variant="tonal" class="rounded-xl">
+                <v-icon size="22">{{ isImportedModels ? 'mdi-file-excel-outline' : 'mdi-file-document-multiple-outline' }}</v-icon>
               </v-avatar>
               <div>
                 <div class="d-flex align-center gap-2 mb-1 flex-wrap">
                   <h3 class="text-subtitle-1 font-weight-black mb-0">{{ exam.title }}</h3>
                   <v-chip
                     size="x-small"
-                    :color="exam.institution_type === 'university' ? 'secondary' : 'primary'"
+                    :color="exam.is_approved ? 'success' : undefined"
                     variant="tonal"
-                    class="font-weight-bold text-white"
+                    class="font-weight-bold"
                   >
-                    {{ exam.institution_type === 'university' ? 'تعليم جامعي' : exam.institution_type === 'institute' ? 'تعليم مهني' : 'تعليم مدرسي' }}
+                    {{ exam.is_approved ? 'معتمد' : 'مسودة' }}
                   </v-chip>
                 </div>
                 <div class="d-flex align-center gap-2 text-caption text-medium-emphasis flex-wrap">
-                  <span class="d-flex align-center gap-1 font-weight-bold" v-if="exam.subjectName">
-                    <v-icon size="14">mdi-book-open-page-variant</v-icon>
-                    {{ exam.subjectName }}
-                  </span>
-                  <span v-if="exam.uniqueCode">•</span>
-                  <span class="d-flex align-center gap-1" v-if="exam.uniqueCode">
-                    <v-icon size="14">mdi-identifier</v-icon>
-                    رمز الاختبار: {{ exam.uniqueCode }}
-                  </span>
+                  <span v-if="exam.subjectName && exam.subjectName !== exam.title">{{ exam.subjectName }} •</span>
+                  <span>{{ isImportedModels ? 'نماذج جاهزة (Excel)' : 'بنك الأسئلة' }}</span>
+                  <span>•</span>
+                  <span>{{ exam.versions.length }} نموذج</span>
+                  <span>•</span>
+                  <span>{{ questionsCountRangeText }} سؤال / نموذج</span>
+                  <span>•</span>
+                  <span>{{ examTotalMarksDisplay }} درجة</span>
+                  <span v-if="exam.uniqueCode">• {{ exam.uniqueCode }}</span>
                 </div>
               </div>
             </div>
 
             <div class="d-flex align-center gap-2 flex-wrap">
-              <v-chip size="small" variant="tonal" color="primary" class="font-weight-bold">
-                {{ exam.versions.length }} نماذج معتمدة
-              </v-chip>
-              <v-chip size="small" variant="tonal" color="success" class="font-weight-bold">
-                {{ totalQuestionsInFirstVersion }} سؤالاً / نموذج
-              </v-chip>
+              <custom-btn
+                v-if="isImportedModels && !exam.is_approved"
+                type="show"
+                label="إضافة نماذج"
+                icon="mdi-file-excel-box"
+                variant="outlined"
+                color="primary"
+                class="font-weight-bold"
+                :click="goToAppendModels"
+              />
+              <custom-btn
+                v-if="!exam.is_approved"
+                type="add"
+                label="اعتماد الاختبار"
+                icon="mdi-check-decagram"
+                color="primary"
+                class="font-weight-bold"
+                :loading="approvingExam"
+                :click="() => approveConfirmDialog = true"
+              />
             </div>
           </div>
         </div>
 
-        <!-- 4 Enterprise KPI Cards (Clean, Official, No AI Glow) -->
-        <v-row dense class="mb-6">
-          <v-col cols="12" sm="6" md="3">
-            <div class="kpi-official-card pa-4 rounded-xl border-subtle">
-              <div class="d-flex align-center justify-space-between mb-2">
-                <span class="text-caption font-weight-bold text-medium-emphasis">عدد النماذج</span>
-                <v-avatar size="36" color="primary" variant="tonal" class="rounded-lg">
-                  <v-icon size="20">mdi-file-multiple-outline</v-icon>
-                </v-avatar>
-              </div>
-              <div class="text-h5 font-weight-black mb-1">{{ exam.versions.length }}</div>
-              <div class="text-caption text-medium-emphasis">نسخ امتحانية معتمدة</div>
-            </div>
-          </v-col>
+        <!-- Hidden Replace Excel / ZIP Input -->
+        <input
+          ref="replaceFileInput"
+          type="file"
+          accept=".xlsx,.xls,.xlsm,.zip"
+          style="display: none"
+          @change="onReplaceFileSelected"
+        />
 
-          <v-col cols="12" sm="6" md="3">
-            <div class="kpi-official-card pa-4 rounded-xl border-subtle">
-              <div class="d-flex align-center justify-space-between mb-2">
-                <span class="text-caption font-weight-bold text-medium-emphasis">أسئلة النموذج</span>
-                <v-avatar size="36" color="info" variant="tonal" class="rounded-lg">
-                  <v-icon size="20">mdi-format-list-numbered</v-icon>
-                </v-avatar>
-              </div>
-              <div class="text-h5 font-weight-black mb-1">{{ totalQuestionsInFirstVersion }}</div>
-              <div class="text-caption text-medium-emphasis">سؤالاً في كل نموذج</div>
-            </div>
-          </v-col>
+        <!-- Unified Models Table (Scales cleanly from 2 to 100+ models) -->
+        <div class="main-card rounded-2xl overflow-hidden mb-6">
+          <custom-data-table
+            :headers="modelsTableHeaders"
+            :items="versionsTableItems"
+            :getData="getVersionsTableData"
+            :customLoading="loading || replacingVersionId !== null"
+            class="bg-transparent"
+            :hasFilter="false"
+            :log="false"
+            :restore="false"
+            :showSelect="false"
+            :editItem="false"
+            :actionList="(item) => getVersionActionList(item)"
+          >
+            <template v-slot:item-slot="{ item, key }">
+              <template v-if="key === 'versionCode'">
+                <span
+                  class="font-weight-black font-mono text-primary cursor-pointer"
+                  @click="openPreviewModal(item)"
+                >
+                  {{ item.versionCode }}
+                </span>
+              </template>
 
-          <v-col cols="12" sm="6" md="3">
-            <div class="kpi-official-card pa-4 rounded-xl border-subtle">
-              <div class="d-flex align-center justify-space-between mb-2">
-                <span class="text-caption font-weight-bold text-medium-emphasis">إجمالي الدرجات</span>
-                <v-avatar size="36" color="success" variant="tonal" class="rounded-lg">
-                  <v-icon size="20">mdi-calculator-variant-outline</v-icon>
-                </v-avatar>
-              </div>
-              <div class="text-h5 font-weight-black mb-1">{{ activeVersionScore }}</div>
-              <div class="text-caption text-medium-emphasis">للنموذج الحالي المحدد</div>
-            </div>
-          </v-col>
+              <template v-else-if="key === 'display_label'">
+                <div class="cursor-pointer py-1 font-weight-medium text-body-2" @click="openPreviewModal(item)">
+                  {{ item.display_label || `نموذج ${item.versionCode}` }}
+                </div>
+              </template>
 
-          <v-col cols="12" sm="6" md="3">
-            <div class="kpi-official-card pa-4 rounded-xl border-subtle">
-              <div class="d-flex align-center justify-space-between mb-2">
-                <span class="text-caption font-weight-bold text-medium-emphasis">ملف الصعوبة</span>
-                <v-avatar size="36" color="warning" variant="tonal" class="rounded-lg">
-                  <v-icon size="20">mdi-speedometer</v-icon>
-                </v-avatar>
-              </div>
-              <div class="text-h5 font-weight-black mb-1 text-truncate">{{ activeVersionDifficultyText }}</div>
-              <div class="text-caption text-medium-emphasis">مستوى تمايز النموذج</div>
-            </div>
-          </v-col>
-        </v-row>
+              <template v-else-if="key === 'source_info'">
+                <div v-if="isImportedModels" class="text-caption">
+                  <div class="font-weight-medium text-truncate" style="max-width: 240px;" v-if="item.source_file_name" :title="item.source_file_name">
+                    {{ item.source_file_name }}
+                  </div>
+                  <div
+                    v-if="item.source_sheet_name && item.source_sheet_name !== item.display_label"
+                    class="text-medium-emphasis"
+                  >
+                    الشيت: {{ item.source_sheet_name }}
+                  </div>
+                  <span v-if="!item.source_file_name && !item.source_sheet_name" class="text-medium-emphasis">—</span>
+                </div>
+                <div v-else>
+                  <span class="text-caption text-medium-emphasis">
+                    {{ item.difficulty_profile ? (item.difficulty_profile_display || difficultyLabel(item.difficulty_profile)) : 'متوازن' }}
+                  </span>
+                </div>
+              </template>
 
-        <!-- Models Container -->
-        <div class="main-card pa-6 rounded-2xl mb-8">
-          <!-- Segmented Tab Bar -->
-          <div class="segmented-tab-bar mb-6 pa-1 rounded-xl">
-            <button
-              v-for="(version, idx) in exam.versions"
-              :key="version.id"
-              class="segmented-tab-btn font-weight-bold"
-              :class="{ 'is-active': activeTab === idx }"
-              @click="activeTab = idx"
-            >
-              <v-icon start size="18">mdi-file-document-outline</v-icon>
-              <span>نموذج {{ version.versionCode }}</span>
-              <v-chip
-                size="x-small"
-                :color="activeTab === idx ? 'primary' : undefined"
-                :variant="activeTab === idx ? 'flat' : 'tonal'"
-                class="ms-1 font-weight-bold"
-              >
-                {{ version.questions ? version.questions.length : 0 }}
-              </v-chip>
-            </button>
+              <template v-else-if="key === 'questions_count'">
+                <span class="text-body-2 font-weight-medium">
+                  {{ item.questions_count ?? (item.questions ? item.questions.length : 0) }} سؤال
+                </span>
+              </template>
+
+              <template v-else-if="key === 'total_marks'">
+                <span class="text-body-2 font-weight-medium">
+                  {{ item.total_marks ?? calculateTotalScore(item) }} درجة
+                </span>
+              </template>
+
+              <template v-else-if="key === 'key_status'">
+                <v-chip
+                  size="x-small"
+                  :color="item.key_status === 'FROZEN' ? 'success' : undefined"
+                  variant="tonal"
+                  class="font-weight-bold"
+                >
+                  {{ item.key_status === 'FROZEN' ? 'معتمد' : 'مسودة' }}
+                </v-chip>
+              </template>
+            </template>
+          </custom-data-table>
+        </div>
+
+        <!-- Import Batches Audit Log & Safe Rollback (Ready-Made Excel Models Only) -->
+        <div v-if="isImportedModels && exam.import_batches && exam.import_batches.length" class="main-card pa-5 rounded-2xl mb-8">
+          <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+            <div class="d-flex align-center gap-2">
+              <v-icon color="medium-emphasis" size="20">mdi-history</v-icon>
+              <h3 class="text-subtitle-2 font-weight-black mb-0">سجل دفعات الاستيراد</h3>
+            </div>
+            <span class="text-caption text-medium-emphasis">
+              يمكن التراجع عن أي دفعة قبل اعتماد الاختبار
+            </span>
           </div>
 
-          <v-window v-model="activeTab">
-            <v-window-item v-for="(version, vIdx) in exam.versions" :key="version.id" :value="vIdx">
-              <!-- Version Header Toolbar -->
-              <div class="d-flex flex-wrap align-center justify-space-between mb-5 pa-4 rounded-xl border-subtle gap-3">
-                <div class="d-flex align-center gap-2 flex-wrap">
-                  <v-chip color="primary" variant="tonal" class="font-weight-black">
-                    نموذج {{ version.versionCode }}
-                  </v-chip>
-                  <v-chip color="success" variant="tonal" class="font-weight-bold" size="small">
-                    <v-icon start size="14">mdi-check-circle-outline</v-icon>
-                    {{ version.questions.length }} أسئلة
-                  </v-chip>
-                  <v-chip color="info" variant="tonal" class="font-weight-bold" size="small">
-                    <v-icon start size="14">mdi-star-circle-outline</v-icon>
-                    {{ calculateTotalScore(version) }} درجة
-                  </v-chip>
+          <v-table density="comfortable" class="bg-transparent">
+            <thead>
+              <tr>
+                <th class="text-start font-weight-bold">رقم الدفعة</th>
+                <th class="text-start font-weight-bold">تاريخ الرفع</th>
+                <th class="text-start font-weight-bold">بواسطة</th>
+                <th class="text-start font-weight-bold">طريقة الرفع</th>
+                <th class="text-center font-weight-bold">النماذج</th>
+                <th class="text-center font-weight-bold">الأسئلة</th>
+                <th class="text-center font-weight-bold">الحالة</th>
+                <th class="text-center font-weight-bold">إجراء</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="batch in exam.import_batches" :key="batch.id">
+                <td class="font-weight-bold font-mono">#{{ batch.id }}</td>
+                <td class="text-caption">{{ formatDateTime(batch.created_at) }}</td>
+                <td class="text-body-2">{{ batch.uploaded_by_name || '—' }}</td>
+                <td class="text-caption">{{ batch.import_mode_display || batch.import_mode }}</td>
+                <td class="text-center font-weight-bold">{{ batch.models_count }}</td>
+                <td class="text-center">{{ batch.total_questions_count }}</td>
+                <td class="text-center">
                   <v-chip
-                    v-if="version.difficulty_profile"
-                    :color="difficultyColor(version.difficulty_profile)"
+                    size="x-small"
+                    :color="batch.status === 'committed' ? 'success' : 'secondary'"
                     variant="tonal"
                     class="font-weight-bold"
-                    size="small"
                   >
-                    <v-icon start size="14">mdi-speedometer</v-icon>
-                    {{ version.difficulty_profile_display || difficultyLabel(version.difficulty_profile) }}
+                    {{ batch.status === 'committed' ? 'محفوظة' : 'تم التراجع' }}
                   </v-chip>
-                  <v-chip v-if="version.difficulty_distribution" size="x-small" variant="outlined" class="font-weight-bold">
-                    سهل {{ version.difficulty_distribution.easy }}% • متوسط {{ version.difficulty_distribution.medium }}% • صعب {{ version.difficulty_distribution.hard }}%
-                  </v-chip>
-                </div>
-
-                <!-- Action Controls -->
-                <div class="d-flex flex-wrap align-center gap-2">
-                  <!-- Answer Key Toggle -->
+                </td>
+                <td class="text-center">
                   <v-btn
-                    size="small"
-                    :variant="showAnswers ? 'flat' : 'tonal'"
-                    :color="showAnswers ? 'success' : undefined"
-                    class="font-weight-bold"
-                    prepend-icon="mdi-eye-check-outline"
-                    @click="showAnswers = !showAnswers"
-                  >
-                    {{ showAnswers ? 'إخفاء الإجابات' : 'معاينة الإجابات' }}
-                  </v-btn>
-
-                  <!-- Shuffle Questions -->
-                  <v-btn
-                    size="small"
+                    v-if="!exam.is_approved && batch.status === 'committed'"
+                    size="x-small"
                     variant="tonal"
-                    color="primary"
-                    class="font-weight-bold"
-                    prepend-icon="mdi-shuffle-variant"
-                    :loading="shufflingIdx === vIdx"
-                    @click="shuffleAndSave(vIdx)"
-                  >
-                    خلط الأسئلة
-                  </v-btn>
-
-                  <!-- Print Specific Model -->
-                  <v-btn
-                    size="small"
-                    variant="tonal"
-                    color="secondary"
-                    class="font-weight-bold"
-                    prepend-icon="mdi-printer"
-                    @click="goToPrintQuestions(version.id)"
-                  >
-                    طباعة هذا النموذج
-                  </v-btn>
-
-                  <!-- Delete Version -->
-                  <v-btn
-                    size="small"
-                    variant="text"
                     color="error"
+                    prepend-icon="mdi-undo-variant"
                     class="font-weight-bold"
-                    icon="mdi-trash-can-outline"
-                    title="حذف هذا النموذج"
-                    @click="openDeleteVersionDialog(vIdx)"
-                  />
-                </div>
-              </div>
-
-              <!-- Questions List with Options & Visual Answers -->
-              <div class="d-flex flex-column gap-3" v-if="version.questions && version.questions.length">
-                <div
-                  v-for="(question, qIdx) in version.questions"
-                  :key="question.orderId"
-                  class="pa-4 rounded-xl border-subtle model-question-card"
-                >
-                  <!-- Question Top Header -->
-                  <div class="d-flex align-start justify-space-between gap-3 mb-3">
-                    <div class="d-flex align-center gap-2 flex-wrap">
-                      <v-avatar color="primary" size="32" class="text-white font-weight-black flex-shrink-0">
-                        {{ qIdx + 1 }}
-                      </v-avatar>
-                      <v-chip size="x-small" color="secondary" variant="tonal" class="font-weight-bold">
-                        {{ getTypeText(question.questionType) }}
-                      </v-chip>
-                      <v-chip size="x-small" :color="getDifficultyColor(question.difficulty)" variant="tonal" class="font-weight-bold text-white">
-                        {{ getDifficultyText(question.difficulty) }}
-                      </v-chip>
-                      <v-chip v-if="question.bloomLevel" size="x-small" color="info" variant="tonal" class="font-weight-bold">
-                        {{ question.bloomLevel }}
-                      </v-chip>
-                      <span v-if="question.unitName || question.lessonName" class="text-caption text-medium-emphasis">
-                        {{ question.unitName }} {{ question.lessonName ? `• ${question.lessonName}` : '' }}
-                      </span>
-                    </div>
-
-                    <div class="d-flex align-center gap-1 flex-shrink-0">
-                      <v-chip size="small" color="primary" variant="tonal" class="font-weight-bold">
-                        {{ question.assignedMark }} درجة
-                      </v-chip>
-                      
-                      <!-- Move Controls -->
-                      <v-btn
-                        icon="mdi-arrow-up"
-                        size="x-small"
-                        variant="text"
-                        :disabled="qIdx === 0"
-                        title="تحريك لأعلى"
-                        @click="moveQuestion(vIdx, qIdx, -1)"
-                      />
-                      <v-btn
-                        icon="mdi-arrow-down"
-                        size="x-small"
-                        variant="text"
-                        :disabled="qIdx === version.questions.length - 1"
-                        title="تحريك لأسفل"
-                        @click="moveQuestion(vIdx, qIdx, 1)"
-                      />
-                      <v-btn
-                        icon="mdi-delete-outline"
-                        size="x-small"
-                        variant="text"
-                        color="error"
-                        title="حذف من النموذج"
-                        @click="openDeleteQuestionDialog(vIdx, qIdx)"
-                      />
-                    </div>
-                  </div>
-
-                  <!-- Question Text -->
-                  <div class="text-body-1 font-weight-bold mb-3 px-1 leading-relaxed" v-html="parseScientificMarkup(question.content)" />
-
-                  <!-- Options / Answers Display (for Multiple Choice) -->
-                  <div v-if="question.options && question.options.length" class="options-container pt-2">
-                    <v-row dense>
-                      <v-col
-                        v-for="(opt, optIdx) in question.options"
-                        :key="opt.id || optIdx"
-                        cols="12"
-                        sm="6"
-                      >
-                        <div
-                          class="pa-2 rounded-lg border-subtle d-flex align-center gap-2 option-display-item"
-                          :class="{ 'is-correct-option': showAnswers && opt.isTrue }"
-                        >
-                          <v-avatar
-                            size="24"
-                            :color="showAnswers && opt.isTrue ? 'success' : 'surface-variant'"
-                            :variant="showAnswers && opt.isTrue ? 'flat' : 'tonal'"
-                            class="font-weight-black text-caption flex-shrink-0"
-                            :class="{ 'text-white': showAnswers && opt.isTrue }"
-                          >
-                            {{ getOptionLetter(optIdx) }}
-                          </v-avatar>
-                          <span class="text-body-2 flex-grow-1" :class="{ 'font-weight-bold text-success': showAnswers && opt.isTrue }" v-html="parseScientificMarkup(opt.text)">
-                          </span>
-                          <v-icon v-if="showAnswers && opt.isTrue" size="18" color="success">
-                            mdi-check-circle
-                          </v-icon>
-                        </div>
-                      </v-col>
-                    </v-row>
-                  </div>
-
-                  <!-- True / False Display -->
-                  <div v-else-if="question.questionType === 'True/False' || question.questionType === 'صح وخطأ'" class="pt-2">
-                    <div class="d-flex align-center gap-2">
-                      <div
-                        class="pa-2 px-4 rounded-lg border-subtle font-weight-bold text-body-2 option-display-item"
-                        :class="{ 'is-correct-option text-success': showAnswers && question.isTrue }"
-                      >
-                        <v-icon start size="16" :color="showAnswers && question.isTrue ? 'success' : undefined">mdi-check</v-icon>
-                        صواب (True)
-                      </div>
-                      <div
-                        class="pa-2 px-4 rounded-lg border-subtle font-weight-bold text-body-2 option-display-item"
-                        :class="{ 'is-correct-option text-success': showAnswers && !question.isTrue }"
-                      >
-                        <v-icon start size="16" :color="showAnswers && !question.isTrue ? 'success' : undefined">mdi-close</v-icon>
-                        خطأ (False)
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Essay / Model Answer Display -->
-                  <div v-else-if="showAnswers && question.answerText" class="mt-2 pa-3 rounded-lg border-subtle bg-surface-variant">
-                    <span class="text-caption font-weight-bold text-success d-block mb-1">
-                      <v-icon start size="14">mdi-text-box-check-outline</v-icon>
-                      الإجابة النموذجية المعتمدة:
-                    </span>
-                    <div class="text-caption text-medium-emphasis" v-html="$sanitizeHtml(question.answerText)" />
-                  </div>
-                </div>
-              </div>
-
-              <!-- Empty State -->
-              <div v-else class="text-center text-medium-emphasis pa-8">
-                <v-icon size="48" class="mb-2 text-medium-emphasis">mdi-file-document-outline</v-icon>
-                <div>لا توجد أسئلة مضافة في هذا النموذج بعد</div>
-              </div>
-
-            </v-window-item>
-          </v-window>
+                    @click="openRollbackBatchDialog(batch)"
+                  >
+                    التراجع عن الدفعة
+                  </v-btn>
+                  <span v-else class="text-caption text-medium-emphasis">—</span>
+                </td>
+              </tr>
+            </tbody>
+          </v-table>
         </div>
       </div>
+
+    <!-- Model Preview Dialog (Full Questions, Diacritics, Images, Answer Toggle & Next/Prev Navigation) -->
+    <CustomDialog
+      v-model="previewDialog"
+      width="1040"
+      :title="previewVersion ? `معاينة ${previewVersion.display_label || 'نموذج ' + previewVersion.versionCode}` : 'معاينة النموذج'"
+      :subTitle="previewVersionSubtitle"
+      :showClose="true"
+    >
+      <div v-if="previewVersion">
+        <!-- Clean Light Preview Toolbar -->
+        <div class="d-flex flex-wrap align-center justify-space-between gap-3 pa-3 px-4 mb-4 rounded-xl border-subtle preview-toolbar">
+          <div class="d-flex align-center gap-2 flex-wrap text-body-2">
+            <span class="font-weight-black font-mono text-primary">{{ previewVersion.versionCode }}</span>
+            <span class="text-medium-emphasis">•</span>
+            <span class="font-weight-bold">{{ previewVersion.questions ? previewVersion.questions.length : 0 }} سؤالاً</span>
+            <span class="text-medium-emphasis">•</span>
+            <span class="font-weight-bold">{{ previewVersion.total_marks ?? calculateTotalScore(previewVersion) }} درجة</span>
+          </div>
+
+          <div class="d-flex align-center gap-2 flex-wrap">
+            <v-btn
+              size="small"
+              :variant="showAnswers ? 'flat' : 'outlined'"
+              :color="showAnswers ? 'success' : 'primary'"
+              rounded="lg"
+              class="font-weight-bold"
+              prepend-icon="mdi-eye-check-outline"
+              @click="showAnswers = !showAnswers"
+            >
+              {{ showAnswers ? 'إخفاء الإجابات' : 'إظهار مفتاح الإجابة' }}
+            </v-btn>
+            <v-btn
+              size="small"
+              variant="outlined"
+              color="primary"
+              rounded="lg"
+              class="font-weight-bold"
+              prepend-icon="mdi-printer"
+              @click="goToPrintQuestions(previewVersion.id)"
+            >
+              طباعة الأسئلة
+            </v-btn>
+            <v-btn
+              size="small"
+              variant="outlined"
+              color="primary"
+              rounded="lg"
+              class="font-weight-bold"
+              prepend-icon="mdi-key-variant"
+              @click="goToPrintKey(previewVersion.id)"
+            >
+              مفتاح الإجابة
+            </v-btn>
+          </div>
+        </div>
+
+        <!-- Questions List (Exact Excel / OrderIndex Fidelity) -->
+        <div class="d-flex flex-column gap-3 preview-questions-scroll" v-if="previewVersion.questions && previewVersion.questions.length">
+          <div
+            v-for="(question, qIdx) in previewVersion.questions"
+            :key="question.orderId || qIdx"
+            class="pa-4 rounded-xl border-subtle model-question-card"
+          >
+            <!-- Optional Section Header -->
+            <div v-if="question.sectionHeader" class="mb-2 pa-2 px-3 rounded-lg bg-primary-lighten-5 text-primary font-weight-bold text-caption border-subtle">
+              <v-icon size="14" class="me-1">mdi-bookmark-outline</v-icon>
+              {{ question.sectionHeader }}
+            </div>
+
+            <!-- Question Top Header -->
+            <div class="d-flex align-start justify-space-between gap-3 mb-3">
+              <div class="d-flex align-center gap-2 flex-wrap">
+                <v-avatar color="primary" size="30" class="text-white font-weight-black flex-shrink-0 text-caption">
+                  {{ question.orderIndex || qIdx + 1 }}
+                </v-avatar>
+                <v-chip size="x-small" color="secondary" variant="tonal" class="font-weight-bold">
+                  {{ getTypeText(question.questionType) }}
+                </v-chip>
+                <v-chip v-if="!isImportedModels && question.difficulty" size="x-small" :color="getDifficultyColor(question.difficulty)" variant="tonal" class="font-weight-bold">
+                  {{ getDifficultyText(question.difficulty) }}
+                </v-chip>
+                <v-chip v-if="!isImportedModels && question.bloomLevel" size="x-small" color="info" variant="tonal" class="font-weight-bold">
+                  {{ question.bloomLevel }}
+                </v-chip>
+                <span v-if="question.unitName || question.lessonName" class="text-caption text-medium-emphasis">
+                  {{ question.unitName }} {{ question.lessonName ? `• ${question.lessonName}` : '' }}
+                </span>
+              </div>
+
+              <div class="d-flex align-center gap-1 flex-shrink-0">
+                <v-chip size="small" color="primary" variant="tonal" class="font-weight-bold">
+                  {{ question.assignedMark }} درجة
+                </v-chip>
+
+                <!-- Move/Delete Controls ONLY for unapproved Bank-Generated Exams (NEVER for imported_models) -->
+                <template v-if="!isImportedModels && !exam.is_approved">
+                  <v-btn
+                    icon="mdi-arrow-up"
+                    size="x-small"
+                    variant="text"
+                    :disabled="qIdx === 0"
+                    title="تحريك لأعلى"
+                    @click="moveQuestion(previewVersionIdx, qIdx, -1)"
+                  />
+                  <v-btn
+                    icon="mdi-arrow-down"
+                    size="x-small"
+                    variant="text"
+                    :disabled="qIdx === previewVersion.questions.length - 1"
+                    title="تحريك لأسفل"
+                    @click="moveQuestion(previewVersionIdx, qIdx, 1)"
+                  />
+                  <v-btn
+                    icon="mdi-delete-outline"
+                    size="x-small"
+                    variant="text"
+                    color="error"
+                    title="حذف من النموذج"
+                    @click="openDeleteQuestionDialog(previewVersionIdx, qIdx)"
+                  />
+                </template>
+              </div>
+            </div>
+
+            <!-- Question Text (Preserves full Quranic diacritics; omitted cleanly for full-image Science questions) -->
+            <div v-if="question.content" class="text-body-1 font-weight-bold mb-3 px-1 quran-friendly-text" v-html="parseScientificMarkup(question.content)" />
+
+            <!-- Question Embedded / Ministry Image (Clean white canvas so black-on-white equations stay crisp) -->
+            <div v-if="question.image" class="mb-3 px-1">
+              <img
+                :src="getMediaUrl(question.image)"
+                alt="صورة السؤال"
+                class="rounded-lg border-subtle preview-question-img bg-white pa-2"
+              />
+            </div>
+
+            <!-- Options / Answers Display -->
+            <div v-if="question.options && question.options.length" class="options-container pt-2">
+              <v-row dense>
+                <v-col
+                  v-for="(opt, optIdx) in question.options"
+                  :key="opt.id || optIdx"
+                  cols="12"
+                  sm="6"
+                >
+                  <div
+                    class="pa-2 rounded-lg border-subtle d-flex align-center gap-2 option-display-item"
+                    :class="{ 'is-correct-option': showAnswers && opt.isTrue }"
+                  >
+                    <v-avatar
+                      size="24"
+                      :color="showAnswers && opt.isTrue ? 'success' : 'surface-variant'"
+                      :variant="showAnswers && opt.isTrue ? 'flat' : 'tonal'"
+                      class="font-weight-black text-caption flex-shrink-0"
+                      :class="{ 'text-white': showAnswers && opt.isTrue }"
+                    >
+                      {{ getOptionLetter(optIdx) }}
+                    </v-avatar>
+                    <div class="flex-grow-1">
+                      <span
+                        v-if="opt.text"
+                        class="text-body-2 quran-friendly-text"
+                        :class="{ 'font-weight-bold text-success': showAnswers && opt.isTrue }"
+                        v-html="parseScientificMarkup(opt.text)"
+                      />
+                      <div v-if="opt.image" class="mt-1">
+                        <img
+                          :src="getMediaUrl(opt.image)"
+                          alt="صورة الخيار"
+                          class="rounded border-subtle preview-option-img"
+                        />
+                      </div>
+                    </div>
+                    <v-icon v-if="showAnswers && opt.isTrue" size="18" color="success">
+                      mdi-check-circle
+                    </v-icon>
+                  </div>
+                </v-col>
+              </v-row>
+            </div>
+
+            <!-- True / False Display -->
+            <div v-else-if="question.questionType === 'True/False' || question.questionType === 'صح وخطأ'" class="pt-2">
+              <div class="d-flex align-center gap-2">
+                <div
+                  class="pa-2 px-4 rounded-lg border-subtle font-weight-bold text-body-2 option-display-item"
+                  :class="{ 'is-correct-option text-success': showAnswers && question.isTrue }"
+                >
+                  <v-icon start size="16" :color="showAnswers && question.isTrue ? 'success' : undefined">mdi-check</v-icon>
+                  صواب (True)
+                </div>
+                <div
+                  class="pa-2 px-4 rounded-lg border-subtle font-weight-bold text-body-2 option-display-item"
+                  :class="{ 'is-correct-option text-success': showAnswers && !question.isTrue }"
+                >
+                  <v-icon start size="16" :color="showAnswers && !question.isTrue ? 'success' : undefined">mdi-close</v-icon>
+                  خطأ (False)
+                </div>
+              </div>
+            </div>
+
+            <!-- Essay / Model Answer Display -->
+            <div v-else-if="showAnswers && question.answerText" class="mt-2 pa-3 rounded-lg border-subtle bg-surface-variant">
+              <span class="text-caption font-weight-bold text-success d-block mb-1">
+                <v-icon start size="14">mdi-text-box-check-outline</v-icon>
+                الإجابة النموذجية المعتمدة:
+              </span>
+              <div class="text-caption text-medium-emphasis" v-html="$sanitizeHtml(question.answerText)" />
+            </div>
+          </div>
+        </div>
+
+        <div v-else class="text-center text-medium-emphasis pa-8">
+          <v-icon size="48" class="mb-2">mdi-file-document-outline</v-icon>
+          <div>لا توجد أسئلة في هذا النموذج</div>
+        </div>
+      </div>
+
+      <template #actions>
+        <div class="d-flex align-center justify-space-between w-100 flex-wrap gap-2">
+          <div class="d-flex align-center gap-2">
+            <v-btn
+              variant="tonal"
+              size="small"
+              prepend-icon="mdi-chevron-right"
+              :disabled="previewVersionIdx <= 0"
+              @click="previewVersionIdx = Math.max(0, previewVersionIdx - 1)"
+            >
+              النموذج السابق
+            </v-btn>
+            <span class="text-caption font-weight-bold text-medium-emphasis">
+              {{ previewVersionIdx + 1 }} / {{ exam?.versions?.length || 0 }}
+            </span>
+            <v-btn
+              variant="tonal"
+              size="small"
+              append-icon="mdi-chevron-left"
+              :disabled="!exam || previewVersionIdx >= exam.versions.length - 1"
+              @click="previewVersionIdx = Math.min(exam.versions.length - 1, previewVersionIdx + 1)"
+            >
+              النموذج التالي
+            </v-btn>
+          </div>
+
+          <custom-btn
+            label="إغلاق"
+            variant="outlined"
+            color="secondary"
+            class="font-weight-bold px-4"
+            :click="() => previewDialog = false"
+          />
+        </div>
+      </template>
+    </CustomDialog>
+
+    <!-- Approve & Freeze Confirmation Dialog -->
+    <CustomDialog
+      v-model="approveConfirmDialog"
+      width="520"
+      title="اعتماد الاختبار وتجميد المفاتيح (SHA-256)"
+      subTitle="إغلاق النماذج رسمياً وتوليد البصمات الرقمية"
+    >
+      <p class="text-body-2 mb-3">
+        هل أنت متأكد من اعتماد اختبار <strong>{{ exam?.title }}</strong> وتجميد جميع نماذجه ({{ exam?.versions?.length || 0 }} نموذجاً)؟
+      </p>
+      <v-alert type="info" variant="tonal" density="compact" class="rounded-xl text-caption mb-2">
+        بعد الاعتماد سيتم توليد مفتاح إجابة مجمّد ببصمة SHA-256 لكل نموذج ولن يُسمح بإضافة أو استبدال أو حذف أي نموذج إلا بعد إلغاء الاعتماد.
+      </v-alert>
+      <template #actions>
+        <custom-btn label="إلغاء" variant="text" class="font-weight-bold" :click="() => approveConfirmDialog = false" />
+        <custom-btn type="add" label="تأكيد الاعتماد والتجميد" color="success" :loading="approvingExam" class="font-weight-bold" :click="performApproveExam" />
+      </template>
+    </CustomDialog>
+
+    <!-- Rollback Batch Confirmation Dialog -->
+    <CustomDialog
+      v-model="rollbackBatchDialog"
+      width="480"
+      title="التراجع عن دفعة الاستيراد"
+      subTitle="حذف جميع النماذج المرفوعة في هذه الدفعة فقط"
+    >
+      <p class="text-body-2 text-medium-emphasis mb-3" v-if="targetBatch">
+        سيتم حذف جميع النماذج ({{ targetBatch.models_count }} نموذجاً) المرتبطة بالدفعة رقم <strong>#{{ targetBatch.id }}</strong> وأسئلتها المعزولة، مع الإبقاء على بقية النماذج سليمة تماماً.
+      </p>
+      <template #actions>
+        <custom-btn label="إلغاء" variant="text" class="font-weight-bold" :click="() => rollbackBatchDialog = false" />
+        <custom-btn type="del" label="تأكيد التراجع" color="error" :loading="rollbackLoading" class="font-weight-bold" :click="performRollbackBatch" />
+      </template>
+    </CustomDialog>
 
     <!-- Delete Version Dialog -->
     <CustomDialog
@@ -686,6 +854,7 @@
 <script>
 import { examsService } from '@/services/examsService'
 import { parseScientificMarkup, ensureKaTeXLoaded } from '@/utils/scientificRenderer'
+import settings from '../../../settings'
 
 export default {
   name: 'ExamModelsView',
@@ -714,19 +883,104 @@ export default {
       filterClassTrack: null,
       filterSubject: null,
       selectedExamId: null,
-      activeTab: 0,
       showAnswers: false,
-      shufflingIdx: null,
+      shufflingVersionId: null,
 
+      // Unified Models Table state (supports 2..100+ models)
+      versionSearch: '',
+      versionsPage: 1,
+      versionsPerPage: 15,
+
+      // Preview Modal state
+      previewDialog: false,
+      previewVersionIdx: 0,
+
+      // Replace single model file state
+      replacingVersionId: null,
+      targetReplaceVersion: null,
+
+      // Approve & Freeze state
+      approveConfirmDialog: false,
+      approvingExam: false,
+
+      // Rollback Batch state
+      rollbackBatchDialog: false,
+      rollbackLoading: false,
+      targetBatch: null,
+
+      // Delete dialogs
       deleteVersionDialog: false,
       deleteQuestionDialog: false,
       deleteLoading: false,
+      targetVersion: null,
       targetVersionIdx: null,
       targetQuestionIdx: null,
     }
   },
 
   computed: {
+    isImportedModels() {
+      return this.exam?.creation_mode === 'imported_models'
+    },
+
+    modelsTableHeaders() {
+      return [
+        { title: 'الرمز', key: 'versionCode', sortable: false },
+        { title: 'النموذج', key: 'display_label', sortable: false },
+        { title: this.isImportedModels ? 'الملف المصدر' : 'ملف الصعوبة', key: 'source_info', sortable: false },
+        { title: 'الأسئلة', key: 'questions_count', align: 'center', sortable: false },
+        { title: 'الدرجة', key: 'total_marks', align: 'center', sortable: false },
+        { title: 'الحالة', key: 'key_status', align: 'center', sortable: false },
+      ]
+    },
+
+    filteredVersions() {
+      const versions = (this.exam?.versions || []).map((v, idx) => ({ ...v, _index: idx }))
+      const q = (this.versionSearch || '').trim().toLowerCase()
+      if (!q) return versions
+      return versions.filter(v => {
+        const hay = [
+          v.versionCode,
+          v.display_label,
+          v.source_file_name,
+          v.source_sheet_name,
+          String(v.sequence_order || ''),
+        ].filter(Boolean).join(' ').toLowerCase()
+        return hay.includes(q)
+      })
+    },
+
+    versionsTableItems() {
+      const all = this.filteredVersions
+      const perPage = Math.max(1, Number(this.versionsPerPage) || 15)
+      const numPages = Math.max(1, Math.ceil(all.length / perPage))
+      const currentPage = Math.min(Math.max(1, Number(this.versionsPage) || 1), numPages)
+      const start = (currentPage - 1) * perPage
+      return {
+        results: all.slice(start, start + perPage),
+        pagination: {
+          count: all.length,
+          num_pages: numPages,
+          current_page: currentPage,
+          page_size: perPage,
+        },
+      }
+    },
+
+    previewVersion() {
+      if (!this.exam?.versions?.length) return null
+      return this.exam.versions[this.previewVersionIdx] || this.exam.versions[0]
+    },
+
+    previewVersionSubtitle() {
+      if (!this.previewVersion) return ''
+      const parts = []
+      if (this.previewVersion.source_file_name) parts.push(`الملف: ${this.previewVersion.source_file_name}`)
+      if (this.previewVersion.source_sheet_name) parts.push(`الشيت: ${this.previewVersion.source_sheet_name}`)
+      if (this.previewVersion.content_hash) parts.push(`SHA-256: ${this.previewVersion.content_hash.slice(0, 16)}…`)
+      return parts.join('  •  ') || `الاختبار: ${this.exam?.title || ''}`
+    },
+
     filterInstituteSpecParam() {
       const p = {}
       if (this.filterInstituteField) p.field = this.filterInstituteField
@@ -757,23 +1011,23 @@ export default {
       )
     },
 
-    totalQuestionsInFirstVersion() {
-      if (!this.exam || !this.exam.versions || !this.exam.versions.length) return 0
-      return this.exam.versions[0].questions ? this.exam.versions[0].questions.length : 0
+    questionsCountRangeText() {
+      const versions = this.exam?.versions || []
+      if (!versions.length) return '0'
+      const counts = versions.map(v => v.questions_count ?? (v.questions ? v.questions.length : 0))
+      const min = Math.min(...counts)
+      const max = Math.max(...counts)
+      return min === max ? String(min) : `${min} - ${max}`
     },
 
-    activeVersionScore() {
-      if (!this.exam || !this.exam.versions || !this.exam.versions.length) return 0
-      const v = this.exam.versions[this.activeTab]
-      return v ? this.calculateTotalScore(v) : 0
+    examTotalMarksDisplay() {
+      if (this.exam?.total_marks) return this.exam.total_marks
+      const v0 = this.exam?.versions?.[0]
+      return v0 ? (v0.total_marks ?? this.calculateTotalScore(v0)) : 0
     },
 
-    activeVersionDifficultyText() {
-      if (!this.exam || !this.exam.versions || !this.exam.versions.length) return '—'
-      const v = this.exam.versions[this.activeTab]
-      if (!v) return '—'
-      if (v.difficulty_profile_display) return v.difficulty_profile_display
-      return this.difficultyLabel(v.difficulty_profile) || 'متوازن'
+    frozenVersionsCount() {
+      return (this.exam?.versions || []).filter(v => v.key_status === 'FROZEN').length
     },
 
     examFilterParam() {
@@ -811,6 +1065,187 @@ export default {
   methods: {
     parseScientificMarkup(content) {
       return parseScientificMarkup(content)
+    },
+
+    getMediaUrl(path) {
+      if (!path || typeof path !== 'string') return ''
+      if (path.startsWith('data:') || path.startsWith('blob:')) return path
+      let cleanUrl = path
+      if (!path.startsWith('http://') && !path.startsWith('https://')) {
+        const normalizedPath = path.startsWith('/media/')
+          ? path
+          : (path.startsWith('media/') ? `/${path}` : `/media/${path.replace(/^\/+/, '')}`)
+        const base = (settings?.url || '').replace(/\/+$/, '')
+        cleanUrl = base ? `${base}${normalizedPath}` : normalizedPath
+      }
+      const token =
+        localStorage.getItem('token') ||
+        localStorage.getItem('access_token') ||
+        sessionStorage.getItem('token') ||
+        sessionStorage.getItem('access_token') ||
+        ''
+      if (token && cleanUrl.includes('/media/') && !cleanUrl.includes('token=')) {
+        cleanUrl = `${cleanUrl}${cleanUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`
+      }
+      return cleanUrl
+    },
+
+    formatDateTime(iso) {
+      if (!iso) return '—'
+      try {
+        return new Date(iso).toLocaleString('ar-YE', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      } catch {
+        return iso
+      }
+    },
+
+    getVersionsTableData(tableParams = null) {
+      if (tableParams?.params) {
+        const p = tableParams.params
+        if (p.search !== undefined) {
+          const nextSearch = String(p.search || '')
+          if (nextSearch !== this.versionSearch) {
+            this.versionSearch = nextSearch
+            this.versionsPage = 1
+          }
+        }
+        if (p.page) this.versionsPage = Number(p.page)
+        if (p.perPage) this.versionsPerPage = Number(p.perPage)
+      }
+    },
+
+    getVersionActionList(item) {
+      const actions = [
+        { title_ar: 'معاينة أسئلة وبيانات النموذج', title_en: 'Preview Model', click: () => this.openPreviewModal(item) },
+        { title_ar: 'طباعة كراسة الأسئلة', title_en: 'Print Questions', click: () => this.goToPrintQuestions(item.id) },
+        { title_ar: 'طباعة مفتاح الإجابة', title_en: 'Print Answer Key', click: () => this.goToPrintKey(item.id) },
+      ]
+      if (!this.exam?.is_approved) {
+        if (this.isImportedModels) {
+          actions.push({
+            title_ar: 'استبدال ملف النموذج (Excel)',
+            title_en: 'Replace Model Excel',
+            click: () => this.triggerReplaceModel(item),
+          })
+        } else {
+          actions.push({
+            title_ar: 'خلط أسئلة النموذج',
+            title_en: 'Shuffle Model Questions',
+            click: () => this.shuffleAndSave(item),
+          })
+        }
+        actions.push({
+          title_ar: 'حذف النموذج',
+          title_en: 'Delete Model',
+          click: () => this.openDeleteVersionDialog(item),
+        })
+      }
+      return actions
+    },
+
+    openPreviewModal(item) {
+      const idx = (this.exam?.versions || []).findIndex(v => v.id === item.id)
+      this.previewVersionIdx = idx >= 0 ? idx : 0
+      this.previewDialog = true
+    },
+
+    goToAppendModels() {
+      if (!this.exam?.id) return
+      this.$router.push({
+        path: '/question-bank-import',
+        query: {
+          mode: 'ready-models',
+          examId: this.exam.id,
+          examTitle: this.exam.title,
+        },
+      })
+    },
+
+    // ── REPLACE SINGLE MODEL EXCEL ───────────────────
+    triggerReplaceModel(version) {
+      this.targetReplaceVersion = version
+      if (this.$refs.replaceFileInput) {
+        this.$refs.replaceFileInput.value = ''
+        this.$refs.replaceFileInput.click()
+      }
+    },
+
+    async onReplaceFileSelected(event) {
+      const file = event.target?.files?.[0]
+      if (!file || !this.targetReplaceVersion || !this.exam?.id) return
+
+      this.replacingVersionId = this.targetReplaceVersion.id
+      try {
+        const fd = new FormData()
+        fd.append('file', file)
+        await examsService.replaceReadyModelVersion(this.exam.id, this.targetReplaceVersion.id, fd)
+        await this.refreshExamDetails()
+        if (this.$alert) {
+          this.$alert('success', { message: `تم استبدال ملف نموذج ${this.targetReplaceVersion.versionCode} بنجاح` })
+        }
+      } catch (err) {
+        const msg = err?.response?.data?.message || err?.response?.data?.error || err?.response?.data?.detail || 'فشل استبدال ملف النموذج. تأكد من سلامة بيانات ملف Excel.'
+        if (this.$alert) {
+          this.$alert('errorData', { message: msg })
+        }
+      } finally {
+        this.replacingVersionId = null
+        this.targetReplaceVersion = null
+      }
+    },
+
+    // ── APPROVE & FREEZE SHA-256 ─────────────────────
+    async performApproveExam() {
+      if (!this.exam?.id) return
+      this.approvingExam = true
+      try {
+        const res = await examsService.approveExam(this.exam.id)
+        await this.refreshExamDetails()
+        this.approveConfirmDialog = false
+        if (this.$alert) {
+          this.$alert('success', { message: res?.message || 'تم اعتماد الاختبار وتجميد جميع مفاتيح الإجابة ببصمة SHA-256 بنجاح' })
+        }
+      } catch (err) {
+        const msg = err?.response?.data?.error || err?.response?.data?.detail || 'فشل اعتماد الاختبار'
+        if (this.$alert) {
+          this.$alert('errorData', { message: msg })
+        }
+      } finally {
+        this.approvingExam = false
+      }
+    },
+
+    // ── ROLLBACK IMPORT BATCH ────────────────────────
+    openRollbackBatchDialog(batch) {
+      this.targetBatch = batch
+      this.rollbackBatchDialog = true
+    },
+
+    async performRollbackBatch() {
+      if (!this.targetBatch || !this.exam?.id) return
+      this.rollbackLoading = true
+      try {
+        const res = await examsService.rollbackReadyModelsBatch(this.exam.id, this.targetBatch.id)
+        await this.refreshExamDetails()
+        this.rollbackBatchDialog = false
+        if (this.$alert) {
+          this.$alert('success', { message: res?.message || 'تم التراجع عن الدفعة وحذف نماذجها بنجاح' })
+        }
+      } catch (err) {
+        const msg = err?.response?.data?.message || err?.response?.data?.error || 'فشل التراجع عن الدفعة'
+        if (this.$alert) {
+          this.$alert('errorData', { message: msg })
+        }
+      } finally {
+        this.rollbackLoading = false
+        this.targetBatch = null
+      }
     },
 
     onInstitutionTypeChange() {
@@ -861,6 +1296,8 @@ export default {
       this.selectedExamId = null
       this.exam = null
       this.error = null
+      this.versionSearch = ''
+      this.versionsPage = 1
       if (this.$route.query.examId || this.$route.query.id) {
         const q = { ...this.$route.query }
         delete q.examId
@@ -870,6 +1307,15 @@ export default {
     },
 
     // ── LOAD ─────────────────────────────────────────
+    async refreshExamDetails() {
+      if (!this.exam?.id) return
+      const updated = await examsService.getExamModelsDetails(this.exam.id)
+      this.exam = updated
+      if (this.previewVersionIdx >= (updated?.versions?.length || 0)) {
+        this.previewVersionIdx = Math.max(0, (updated?.versions?.length || 1) - 1)
+      }
+    },
+
     async loadData(overrideExamId = null) {
       let examId = overrideExamId
 
@@ -900,10 +1346,11 @@ export default {
       }
 
       try {
-        // Fetch full exam models structure directly from dedicated MVS
         const examDetails = await examsService.getExamModelsDetails(examId)
         this.exam = examDetails
-        this.activeTab = 0
+        this.versionSearch = ''
+        this.versionsPage = 1
+        this.previewVersionIdx = 0
       } catch (err) {
         console.error('فشل تحميل بيانات النماذج:', err)
         this.error = 'فشل تحميل بيانات الاختبار. تأكد من صحة الرابط وأن الاختبار موجود.'
@@ -912,31 +1359,30 @@ export default {
       }
     },
 
-    // ── SHUFFLE & SAVE ───────────────────────────────
-    async shuffleAndSave(vIdx) {
-      this.shufflingIdx = vIdx
+    // ── SHUFFLE & SAVE (Bank-Generated Only) ─────────
+    async shuffleAndSave(version) {
+      if (this.isImportedModels || this.exam?.is_approved) return
+      this.shufflingVersionId = version.id
       try {
-        const version = this.exam.versions[vIdx]
         await examsService.shuffleModelQuestions({ versionId: version.id })
-        
-        // Refresh details
-        const updated = await examsService.getExamModelsDetails(this.exam.id)
-        this.exam = updated
+        await this.refreshExamDetails()
         if (this.$alert) {
-          this.$alert('success', { message: 'تم خلط وترتيب أسئلة النموذج بنجاح' })
+          this.$alert('success', { message: `تم خلط وترتيب أسئلة نموذج ${version.versionCode} بنجاح` })
         }
       } catch (err) {
+        const msg = err?.response?.data?.error || 'فشل حفظ الترتيب الجديد'
         if (this.$alert) {
-          this.$alert('errorData', { message: 'فشل حفظ الترتيب الجديد' })
+          this.$alert('errorData', { message: msg })
         }
         console.error(err)
       } finally {
-        this.shufflingIdx = null
+        this.shufflingVersionId = null
       }
     },
 
-    // ── MOVE QUESTION ────────────────────────────────
+    // ── MOVE QUESTION (Bank-Generated Only) ──────────
     async moveQuestion(vIdx, qIdx, direction) {
+      if (this.isImportedModels || this.exam?.is_approved) return
       const newIdx = qIdx + direction
       const questions = [...this.exam.versions[vIdx].questions]
       if (newIdx < 0 || newIdx >= questions.length) return;
@@ -950,44 +1396,49 @@ export default {
         })
         this.exam.versions[vIdx].questions = questions.map((q, i) => ({ ...q, orderIndex: i + 1 }))
       } catch (err) {
+        const msg = err?.response?.data?.error || 'فشل تحديث ترتيب السؤال'
         if (this.$alert) {
-          this.$alert('errorData', { message: 'فشل تحديث ترتيب السؤال' })
+          this.$alert('errorData', { message: msg })
         }
         console.error(err)
       }
     },
 
     // ── DELETE VERSION ───────────────────────────────
-    openDeleteVersionDialog(vIdx) {
-      this.targetVersionIdx = vIdx
+    openDeleteVersionDialog(version) {
+      this.targetVersion = version
       this.deleteVersionDialog = true
     },
 
     async performDeleteVersion() {
-      if (this.targetVersionIdx === null) return
+      if (!this.targetVersion) return
       this.deleteLoading = true
       try {
-        const version = this.exam.versions[this.targetVersionIdx]
-        await examsService.deleteExamVersion(version.id)
-        this.exam.versions.splice(this.targetVersionIdx, 1)
-        this.activeTab = Math.max(0, this.exam.versions.length - 1)
+        if (this.isImportedModels) {
+          await examsService.deleteReadyModelVersion(this.exam.id, this.targetVersion.id)
+        } else {
+          await examsService.deleteExamVersion(this.targetVersion.id)
+        }
+        await this.refreshExamDetails()
         if (this.$alert) {
           this.$alert('success', { message: 'تم حذف النموذج بنجاح' })
         }
       } catch (err) {
+        const msg = err?.response?.data?.error || 'فشل حذف النموذج'
         if (this.$alert) {
-          this.$alert('errorData', { message: 'فشل حذف النموذج' })
+          this.$alert('errorData', { message: msg })
         }
         console.error(err)
       } finally {
         this.deleteLoading = false
         this.deleteVersionDialog = false
-        this.targetVersionIdx = null
+        this.targetVersion = null
       }
     },
 
-    // ── DELETE QUESTION ──────────────────────────────
+    // ── DELETE QUESTION (Bank-Generated Only) ────────
     openDeleteQuestionDialog(vIdx, qIdx) {
+      if (this.isImportedModels || this.exam?.is_approved) return
       this.targetVersionIdx = vIdx
       this.targetQuestionIdx = qIdx
       this.deleteQuestionDialog = true
@@ -1004,8 +1455,9 @@ export default {
           this.$alert('success', { message: 'تم حذف السؤال من النموذج بنجاح' })
         }
       } catch (err) {
+        const msg = err?.response?.data?.error || 'فشل حذف السؤال من النموذج'
         if (this.$alert) {
-          this.$alert('errorData', { message: 'فشل حذف السؤال من النموذج' })
+          this.$alert('errorData', { message: msg })
         }
         console.error(err)
       } finally {
@@ -1199,6 +1651,35 @@ export default {
 .option-display-item.is-correct-option {
   background: rgba(var(--v-theme-success), 0.08) !important;
   border-color: rgb(var(--v-theme-success)) !important;
+}
+
+.preview-toolbar {
+  background: rgba(var(--v-theme-primary), 0.04);
+}
+
+.preview-questions-scroll {
+  max-height: 62vh;
+  overflow-y: auto;
+  padding-inline-end: 4px;
+}
+
+.quran-friendly-text {
+  line-height: 1.95;
+  white-space: pre-wrap;
+}
+
+.preview-question-img {
+  max-width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  display: block;
+}
+
+.preview-option-img {
+  max-width: 180px;
+  max-height: 110px;
+  object-fit: contain;
+  display: block;
 }
 
 .gap-2 { gap: 8px; }

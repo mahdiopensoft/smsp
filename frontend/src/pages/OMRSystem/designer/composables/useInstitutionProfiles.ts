@@ -126,7 +126,7 @@ export const INSTITUTION_PROFILES: InstitutionProfile[] = [
     },
     defaults: {
       institution_name: 'الجمهورية اليمنية — وزارة التعليم العالي والبحث العلمي',
-      sub_title: 'جامعة صنعاء — كلية الحاسوب وتكنولوجيا المعلومات',
+      sub_title: 'الإدارة العامة للاختبارات والتصحيح الآلي',
       exam_stage_title: 'اختبارات المفاضلة والقبول / الاختبارات النهائية',
       academic_year: 'العام الجامعي 2024-2025م',
       governorate: 'صنعاء',

@@ -277,7 +277,7 @@ export function useDesignerConfig() {
       config.questions.layout.bubble_radius_mm = 1.7
       config.questions.layout.row_spacing_mm = 4.2
       config.header.institution_name = 'الجمهورية اليمنية — وزارة التعليم العالي والبحث العلمي'
-      config.header.sub_title = 'جامعة صنعاء — الإدارة العامة للامتحانات والتقويم الآلي'
+      config.header.sub_title = 'الإدارة العامة للاختبارات والتصحيح الآلي'
       config.header.primary_color = '#1976D2'
     } else if (presetId === 'YEMEN_UNIVERSITY_100') {
       config.template_id = 'YEMEN_UNIVERSITY_100'
@@ -289,7 +289,7 @@ export function useDesignerConfig() {
       config.questions.layout.bubble_radius_mm = 1.75
       config.questions.layout.row_spacing_mm = 4.6
       config.header.institution_name = 'الجمهورية اليمنية — وزارة التعليم العالي والبحث العلمي'
-      config.header.sub_title = 'جامعة صنعاء — كلية الحاسوب وتكنولوجيا المعلومات'
+      config.header.sub_title = 'لجنة الاختبارات والتصحيح المركزي'
       config.header.primary_color = '#1976D2'
     } else if (presetId === 'YEMEN_INSTITUTE_60') {
       config.template_id = 'YEMEN_INSTITUTE_60'

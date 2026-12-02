@@ -20,7 +20,7 @@ class BankStatusReportMVS(AllMVS):
     Endpoint: /api/bank/bank-status-report/
     Used by: BankStatusReportView.vue
     """
-    queryset = Question.objects.filter(is_deleted=False)
+    queryset = Question.objects.filter(is_deleted=False, source_origin=Question.SourceOriginChoices.BANK)
     serializer_class = QuestionSerializer
 
     @action(detail=False, methods=['get'])

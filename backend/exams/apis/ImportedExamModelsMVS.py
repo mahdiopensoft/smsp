@@ -1,0 +1,778 @@
+"""
+Imported Ready-Made Exam Models ViewSet (Zero-Mix Hybrid Architecture).
+
+Endpoint base: /api/exams/imported-models/
+Actions:
+- GET  /template/?mode=single|multi_sheet
+- POST /parse-preview/
+- POST /commit/
+- POST /{exam_id}/append/
+- POST /{exam_id}/replace-version/{version_id}/
+- DELETE /{exam_id}/delete-version/{version_id}/
+- POST /{exam_id}/rollback-batch/{batch_id}/
+"""
+
+import base64
+import json
+import uuid
+
+from django.core.files.base import ContentFile
+from django.db import transaction
+from django.http import HttpResponse
+from rest_framework import permissions, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.response import Response
+
+from bank.models.Answer import Answer
+from bank.models.AuditLog import AuditLog
+from bank.models.Question import Question
+from exams.models.Exam import Exam
+from exams.models.ExamModelImportBatch import ExamModelImportBatch
+from exams.models.ExamQuestionOrder import ExamQuestionOrder
+from exams.models.ExamVersion import ExamVersion
+from exams.services.excel_models_parser import (
+    build_ready_models_template_xlsx,
+    parse_ministry_package_entries,
+    parse_uploaded_excel_models,
+    validate_and_audit_models,
+)
+from exams.services.ministry_package import (
+    EXCEL_EXTENSIONS,
+    IMAGE_EXTENSIONS,
+    is_ignored_system_file,
+    unpack_zip_to_entries,
+)
+
+
+def _decode_data_uri_to_content_file(image_ref: str, filename_prefix: str):
+    """
+    Loads an image reference into a Django ContentFile.
+    Supports:
+    1. Staged media URLs (`/media/staged_ready_models/<uuid32>.<ext>`) with strict filename validation.
+    2. Base64 data URIs (`data:image/png;base64,...`).
+    """
+    import os
+    import re
+    from django.conf import settings as django_settings
+
+    if not image_ref or not isinstance(image_ref, str):
+        return None
+
+    # 1. Staged image path from parse-preview
+    if "staged_ready_models/" in image_ref:
+        clean_name = os.path.basename(image_ref.split("?", 1)[0])
+        if not re.match(r"^[a-f0-9]{32}\.(png|jpg|jpeg|gif|webp)$", clean_name):
+            return None
+        staged_path = os.path.join(django_settings.MEDIA_ROOT, "staged_ready_models", clean_name)
+        if not os.path.isfile(staged_path):
+            return None
+        try:
+            ext = clean_name.rsplit(".", 1)[1]
+            with open(staged_path, "rb") as fp:
+                raw = fp.read()
+            try:
+                os.remove(staged_path)
+            except OSError:
+                pass
+            return ContentFile(raw, name=f"{filename_prefix}_{uuid.uuid4().hex[:8]}.{ext}")
+        except Exception:
+            return None
+
+    # 2. Legacy base64 data URI
+    if not image_ref.startswith("data:"):
+        return None
+    try:
+        header, b64_data = image_ref.split(",", 1)
+        ext = "png"
+        if "jpeg" in header or "jpg" in header:
+            ext = "jpg"
+        elif "gif" in header:
+            ext = "gif"
+        elif "webp" in header:
+            ext = "webp"
+        raw = base64.b64decode(b64_data)
+        return ContentFile(raw, name=f"{filename_prefix}_{uuid.uuid4().hex[:8]}.{ext}")
+    except Exception:
+        return None
+
+
+def _resolve_exam_subject(institution_type: str, raw_subject_id, raw_semester_subject_id=None, raw_institute_subject_id=None):
+    """
+    Resolves SchoolSubject / InstituteSubject / UniversitySemesterSubject / UniversitySubject
+    into a valid academic.UniversitySubject instance for Exam.subject FK.
+    """
+    from academic.models.universities.UniversitySubject import UniversitySubject as Subject
+
+    if institution_type == "school" and raw_subject_id:
+        from academic.models.schools.SchoolSubject import SchoolSubject
+        ssub = SchoolSubject.objects.filter(id=int(raw_subject_id)).first()
+        if ssub:
+            sub = Subject.objects.filter(name_ar=ssub.name_ar).first()
+            if not sub and ssub.subject_code:
+                sub = Subject.objects.filter(subject_code=ssub.subject_code).first()
+            if not sub:
+                sub = Subject.objects.create(
+                    name_ar=ssub.name_ar,
+                    name_en=ssub.name_en or "",
+                    subject_code=ssub.subject_code or f"SCH_{ssub.id}",
+                )
+            return sub
+
+    if institution_type == "university" and raw_semester_subject_id:
+        from academic.models.universities.UniversitySemesterSubject import UniversitySemesterSubject
+        ss = UniversitySemesterSubject.objects.select_related("fk_subject").filter(id=int(raw_semester_subject_id)).first()
+        if ss and ss.fk_subject:
+            return ss.fk_subject
+
+    if institution_type == "institute" and (raw_institute_subject_id or raw_subject_id):
+        from academic.models.institutes.InstituteSubject import InstituteSubject
+        iid = raw_institute_subject_id or raw_subject_id
+        isub = InstituteSubject.objects.filter(id=int(iid)).first()
+        if isub:
+            sub = Subject.objects.filter(name_ar=isub.name_ar).first()
+            if not sub:
+                sub = Subject.objects.create(
+                    name_ar=isub.name_ar,
+                    name_en=getattr(isub, "name_en", "") or "",
+                    subject_code=getattr(isub, "subject_code", None) or f"INST_{isub.id}",
+                )
+            return sub
+
+    if raw_subject_id:
+        return Subject.objects.filter(id=int(raw_subject_id)).first()
+    return None
+
+
+def _persist_single_model(exam: Exam, model_payload: dict, batch: ExamModelImportBatch, user):
+    """
+    Atomically persists ONE ready-made ExamVersion with dedicated isolated Question + Answer + ExamQuestionOrder records
+    and computes its cryptographic SHA-256 content_hash.
+    """
+    v_code = str(model_payload.get("version_code") or f"M{str(model_payload.get('sequence_order', 1)).zfill(2)}").strip()
+    seq_order = int(model_payload.get("sequence_order") or 1)
+    display_label = str(model_payload.get("display_label") or v_code).strip()
+
+    version = ExamVersion.objects.create(
+        exam=exam,
+        versionCode=v_code,
+        sequence_order=seq_order,
+        display_label=display_label,
+        source_file_name=model_payload.get("source_file_name") or None,
+        source_sheet_name=model_payload.get("source_sheet_name") or None,
+        import_batch=batch,
+        difficulty_profile="mixed",
+        key_status=ExamVersion.KeyStatus.DRAFT,
+    )
+
+    questions = model_payload.get("questions", [])
+    created_q_count = 0
+
+    for idx, q_item in enumerate(questions, start=1):
+        order_idx = int(q_item.get("order_index") or idx)
+        mark_val = float(q_item.get("mark") or 1.0)
+        q_type = q_item.get("question_type") or Question.TypeChoices.SINGLE_CHOICE
+        options = q_item.get("options", [])
+
+        is_true_val = None
+        if q_type == Question.TypeChoices.TRUE_FALSE:
+            correct_idx = q_item.get("correct_option_index")
+            if correct_idx is not None:
+                is_true_val = (int(correct_idx) == 0)
+
+        q_obj = Question(
+            content=q_item.get("content") or "",
+            section_header=q_item.get("section_header") or None,
+            questionType=q_type,
+            defaultMark=mark_val,
+            isTrue=is_true_val,
+            answerText=q_item.get("answer_text") or None,
+            institution_type=exam.institution_type or "school",
+            status=Question.StatusChoices.READY_MODEL,
+            source_origin=Question.SourceOriginChoices.IMPORTED_MODEL,
+            is_locked=True,
+            createdBy=user if (user and getattr(user, "is_authenticated", False)) else None,
+        )
+        img_file = _decode_data_uri_to_content_file(
+            q_item.get("image"),
+            f"exam{exam.id}_v{v_code}_q{order_idx}",
+        )
+        if img_file:
+            q_obj.image = img_file
+        q_obj.save()
+
+        for o_idx, opt in enumerate(options):
+            a_obj = Answer(
+                question=q_obj,
+                text=opt.get("text") or "",
+                isTrue=bool(opt.get("is_true")),
+                order_index=int(opt.get("order_index") if opt.get("order_index") is not None else o_idx),
+            )
+            opt_img = _decode_data_uri_to_content_file(
+                opt.get("image"),
+                f"exam{exam.id}_v{v_code}_q{order_idx}_opt{o_idx}",
+            )
+            if opt_img:
+                a_obj.image = opt_img
+            a_obj.save()
+
+        ExamQuestionOrder.objects.create(
+            examVersion=version,
+            question=q_obj,
+            orderIndex=order_idx,
+            assigned_mark=mark_val,
+        )
+        created_q_count += 1
+
+    # Compute & store SHA-256 content fingerprint
+    version.content_hash = version.compute_content_hash()
+    version.save(update_fields=["content_hash"])
+    return version, created_q_count
+
+
+class ImportedExamModelsMVS(viewsets.ViewSet):
+    """
+    Ready-Made Exam Models Excel Import & Management API.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    @action(detail=False, methods=["get"], url_path="template")
+    def download_template(self, request):
+        mode = request.query_params.get("mode", "single")
+        xlsx_bytes = build_ready_models_template_xlsx(mode=mode)
+        fname = "ready_exam_models_multi_sheet_template.xlsx" if mode == "multi_sheet" else "ready_exam_model_single_template.xlsx"
+        resp = HttpResponse(
+            xlsx_bytes,
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        resp["Content-Disposition"] = f'attachment; filename="{fname}"'
+        return resp
+
+    @action(detail=False, methods=["post"], url_path="parse-preview")
+    def parse_preview(self, request):
+        files = request.FILES.getlist("files") or ([request.FILES["file"]] if "file" in request.FILES else [])
+        if not files:
+            return Response({"success": False, "message": "يرجى إرفاق ملف Excel واحد على الأقل (.xlsx أو .xls)."}, status=status.HTTP_400_BAD_REQUEST)
+
+        import_mode = request.data.get("import_mode") or "separate_files"
+        raw_sheets = request.data.get("selected_sheets")
+        selected_sheets = None
+        if raw_sheets:
+            try:
+                selected_sheets = json.loads(raw_sheets) if isinstance(raw_sheets, str) else list(raw_sheets)
+            except Exception:
+                selected_sheets = None
+
+        raw_col_map = request.data.get("column_map")
+        custom_col_map = None
+        if raw_col_map:
+            try:
+                custom_col_map = json.loads(raw_col_map) if isinstance(raw_col_map, str) else dict(raw_col_map)
+            except Exception:
+                custom_col_map = None
+
+        expected_marks = request.data.get("expected_total_marks")
+        try:
+            expected_marks = float(expected_marks) if expected_marks not in (None, "", "null") else None
+        except (ValueError, TypeError):
+            expected_marks = None
+
+        start_seq = int(request.data.get("start_sequence") or 1)
+        existing_codes = set()
+        raw_existing = request.data.get("existing_version_codes")
+        if raw_existing:
+            try:
+                parsed_ex = json.loads(raw_existing) if isinstance(raw_existing, str) else list(raw_existing)
+                existing_codes = set(parsed_ex)
+            except Exception:
+                pass
+
+        exam_id = request.data.get("exam_id")
+        if exam_id:
+            db_codes = ExamVersion.objects.filter(exam_id=exam_id, is_deleted=False).values_list("versionCode", flat=True)
+            existing_codes.update(db_codes)
+            max_seq = ExamVersion.objects.filter(exam_id=exam_id, is_deleted=False).count()
+            if start_seq <= 1 and max_seq > 0:
+                start_seq = max_seq + 1
+
+        # Optional relative paths sent by browser Folder Upload (`webkitdirectory`)
+        raw_rel_paths = request.POST.getlist("relative_paths")
+        if len(raw_rel_paths) == 1 and raw_rel_paths[0].strip().startswith("["):
+            try:
+                raw_rel_paths = json.loads(raw_rel_paths[0])
+            except Exception:
+                pass
+
+        has_zip = any(f.name.lower().endswith(".zip") for f in files)
+        has_folder_paths = bool(raw_rel_paths) and any("/" in str(p).replace("\\", "/") for p in raw_rel_paths)
+        has_images = any(f.name.lower().endswith(IMAGE_EXTENSIONS) for f in files)
+        use_package_pipeline = (import_mode == "ministry_package") or has_zip or has_folder_paths or has_images
+
+        try:
+            if use_package_pipeline:
+                entries = []
+                for idx, f in enumerate(files):
+                    low = f.name.lower()
+                    if low.endswith(".zip"):
+                        entries.extend(unpack_zip_to_entries(f.read()))
+                    else:
+                        rel_path = (
+                            str(raw_rel_paths[idx])
+                            if idx < len(raw_rel_paths) and raw_rel_paths[idx]
+                            else f.name
+                        )
+                        if is_ignored_system_file(rel_path):
+                            continue
+                        if low.endswith(EXCEL_EXTENSIONS) or low.endswith(IMAGE_EXTENSIONS):
+                            entries.append((rel_path, f.read()))
+
+                result = parse_ministry_package_entries(
+                    entries=entries,
+                    custom_column_map=custom_col_map,
+                    expected_total_marks=expected_marks,
+                    existing_version_codes=existing_codes,
+                    start_sequence=start_seq,
+                )
+                return Response({"success": True, "effective_import_mode": "ministry_package", **result})
+
+            file_pairs = []
+            for f in files:
+                if is_ignored_system_file(f.name):
+                    continue
+                if not f.name.lower().endswith(EXCEL_EXTENSIONS):
+                    return Response(
+                        {"success": False, "message": f"الملف '{f.name}' غير مدعوم. يرجى استخدام صيغة Excel (.xlsx أو .xls أو .xlsm) أو أرشيف (.zip)."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                file_pairs.append((f.name, f.read()))
+
+            result = parse_uploaded_excel_models(
+                uploaded_files=file_pairs,
+                import_mode=import_mode,
+                selected_sheets=selected_sheets,
+                custom_column_map=custom_col_map,
+                expected_total_marks=expected_marks,
+                existing_version_codes=existing_codes,
+                start_sequence=start_seq,
+            )
+            return Response({"success": True, "effective_import_mode": import_mode, **result})
+        except Exception as exc:
+            return Response({"success": False, "message": f"تعذر قراءة الملفات المرفوعة: {exc}"}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=["post"], url_path="commit")
+    def commit(self, request):
+        """
+        Atomically creates a Ready-Made Exam (`creation_mode='imported_models'`),
+        an ExamModelImportBatch, and all validated ExamVersions + isolated Questions/Answers.
+        """
+        data = request.data
+        models_list = data.get("models") or []
+        if not models_list:
+            return Response({"success": False, "message": "لا توجد نماذج جاهزة للحفظ."}, status=status.HTTP_400_BAD_REQUEST)
+
+        institution_type = data.get("institution_type") or "school"
+        year_id = data.get("year") or data.get("year_id")
+        if not year_id:
+            from academic.models.common.AcademicYear import AcademicYear
+            active_year = AcademicYear.objects.filter(is_active=True, is_deleted=False).first() or AcademicYear.objects.filter(is_deleted=False).first()
+            year_id = active_year.id if active_year else None
+        if not year_id:
+            return Response({"success": False, "message": "يرجى تحديد العام الدراسي."}, status=status.HTTP_400_BAD_REQUEST)
+
+        subject_obj = _resolve_exam_subject(
+            institution_type=institution_type,
+            raw_subject_id=data.get("subject") or data.get("subject_id"),
+            raw_semester_subject_id=data.get("semester_subject") or data.get("semester_subject_id"),
+            raw_institute_subject_id=data.get("institute_subject") or data.get("institute_subject_id"),
+        )
+        if not subject_obj:
+            return Response({"success": False, "message": "يرجى تحديد المادة الدراسية."}, status=status.HTTP_400_BAD_REQUEST)
+
+        expected_marks = data.get("total_marks")
+        try:
+            expected_marks = float(expected_marks) if expected_marks not in (None, "", "null") else None
+        except (ValueError, TypeError):
+            expected_marks = None
+
+        # Re-run server-side validation gate strictly before writing ANY DB rows
+        report = validate_and_audit_models(models_list, expected_total_marks=expected_marks)
+        if not report["can_commit"]:
+            return Response(
+                {
+                    "success": False,
+                    "message": f"يتعذر الحفظ لوجود ({report['total_errors']}) أخطاء يجب تصحيحها أولاً.",
+                    "validation_report": report,
+                    "models": models_list,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        final_total_marks = expected_marks or report.get("computed_total_marks") or 50.0
+        title = (data.get("title") or "").strip()
+        if not title:
+            title = f"اختبار {subject_obj.name_ar} (نماذج جاهزة)"
+
+        class_track_id = data.get("class_track") or data.get("class_track_id") or None
+        import_mode = data.get("import_mode") or ExamModelImportBatch.ImportModeChoices.SEPARATE_FILES
+        unique_code = f"IMP-{subject_obj.id}-{uuid.uuid4().hex[:8].upper()}"
+        user = request.user if request.user.is_authenticated else None
+
+        with transaction.atomic():
+            exam = Exam.objects.create(
+                uniqueCode=unique_code,
+                title=title,
+                institution_type=institution_type,
+                year_id=int(year_id),
+                subject=subject_obj,
+                class_track_id=int(class_track_id) if class_track_id else None,
+                bloom_enabled=False,
+                models_mode="uniform",
+                creation_mode="imported_models",
+                distribution_policy="continuous_ordered_by_hall",
+                total_marks=final_total_marks,
+                is_approved=False,
+            )
+
+            files_summary = [
+                {
+                    "version_code": m.get("version_code"),
+                    "display_label": m.get("display_label"),
+                    "file_name": m.get("source_file_name"),
+                    "sheet_name": m.get("source_sheet_name"),
+                    "questions_count": m.get("questions_count", 0),
+                    "total_marks": m.get("total_marks", 0),
+                }
+                for m in models_list
+            ]
+
+            batch = ExamModelImportBatch.objects.create(
+                exam=exam,
+                uploaded_by=user,
+                import_mode=import_mode,
+                files_summary=files_summary,
+                models_count=len(models_list),
+                total_questions_count=report["total_questions"],
+                validation_report=report,
+                status=ExamModelImportBatch.StatusChoices.COMMITTED,
+            )
+
+            created_versions = []
+            total_q_saved = 0
+            for idx, m_payload in enumerate(models_list, start=1):
+                m_payload["sequence_order"] = int(m_payload.get("sequence_order") or idx)
+                ver, q_cnt = _persist_single_model(exam, m_payload, batch, user)
+                total_q_saved += q_cnt
+                created_versions.append({
+                    "id": ver.id,
+                    "versionCode": ver.versionCode,
+                    "sequence_order": ver.sequence_order,
+                    "display_label": ver.display_label,
+                    "content_hash": ver.content_hash,
+                    "questions_count": q_cnt,
+                })
+
+            batch.total_questions_count = total_q_saved
+            batch.save(update_fields=["total_questions_count"])
+
+            AuditLog.objects.create(
+                user=user,
+                action=AuditLog.ActionChoices.CREATE,
+                resource_type="ExamModelImportBatch",
+                resource_id=str(batch.id),
+                description=f"استيراد ({len(created_versions)}) نموذج جاهز للاختبار '{exam.title}' بإجمالي ({total_q_saved}) سؤال.",
+            )
+
+        return Response(
+            {
+                "success": True,
+                "exam_id": exam.id,
+                "exam_title": exam.title,
+                "unique_code": exam.uniqueCode,
+                "batch_id": batch.id,
+                "models_count": len(created_versions),
+                "total_questions": total_q_saved,
+                "total_marks": exam.total_marks,
+                "versions": created_versions,
+                "message": f"تم حفظ {len(created_versions)} نموذجاً جاهزاً بنجاح ({total_q_saved} سؤالاً معزولاً وبصمة SHA-256).",
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=True, methods=["post"], url_path="append")
+    def append_models(self, request, pk=None):
+        """Appends additional ready-made models (a new batch) to an existing draft imported_models exam."""
+        try:
+            exam = Exam.objects.get(pk=pk, is_deleted=False)
+        except Exam.DoesNotExist:
+            return Response({"success": False, "message": "الاختبار غير موجود."}, status=status.HTTP_404_NOT_FOUND)
+
+        if exam.is_approved:
+            return Response({"success": False, "message": "الاختبار معتمد ومجمّد؛ لا يمكن إضافة نماذج جديدة بعد الاعتماد."}, status=status.HTTP_400_BAD_REQUEST)
+        if getattr(exam, "creation_mode", "bank_generated") != "imported_models":
+            return Response({"success": False, "message": "هذا الإجراء متاح فقط للاختبارات المستوردة كنماذج جاهزة."}, status=status.HTTP_400_BAD_REQUEST)
+
+        models_list = request.data.get("models") or []
+        if not models_list:
+            return Response({"success": False, "message": "لا توجد نماذج للإضافة."}, status=status.HTTP_400_BAD_REQUEST)
+
+        existing_codes = set(ExamVersion.objects.filter(exam=exam, is_deleted=False).values_list("versionCode", flat=True))
+        report = validate_and_audit_models(models_list, expected_total_marks=exam.total_marks, existing_version_codes=existing_codes)
+        if not report["can_commit"]:
+            return Response(
+                {
+                    "success": False,
+                    "message": f"يتعذر الإضافة لوجود ({report['total_errors']}) أخطاء.",
+                    "validation_report": report,
+                    "models": models_list,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        max_seq = ExamVersion.objects.filter(exam=exam, is_deleted=False).order_by("-sequence_order").values_list("sequence_order", flat=True).first() or 0
+        user = request.user if request.user.is_authenticated else None
+        import_mode = request.data.get("import_mode") or ExamModelImportBatch.ImportModeChoices.SEPARATE_FILES
+
+        with transaction.atomic():
+            batch = ExamModelImportBatch.objects.create(
+                exam=exam,
+                uploaded_by=user,
+                import_mode=import_mode,
+                files_summary=[
+                    {
+                        "version_code": m.get("version_code"),
+                        "display_label": m.get("display_label"),
+                        "file_name": m.get("source_file_name"),
+                        "sheet_name": m.get("source_sheet_name"),
+                        "questions_count": m.get("questions_count", 0),
+                    }
+                    for m in models_list
+                ],
+                models_count=len(models_list),
+                total_questions_count=report["total_questions"],
+                validation_report=report,
+                status=ExamModelImportBatch.StatusChoices.COMMITTED,
+            )
+
+            created_versions = []
+            for offset, m_payload in enumerate(models_list, start=1):
+                m_payload["sequence_order"] = max_seq + offset
+                ver, q_cnt = _persist_single_model(exam, m_payload, batch, user)
+                created_versions.append({
+                    "id": ver.id,
+                    "versionCode": ver.versionCode,
+                    "sequence_order": ver.sequence_order,
+                    "display_label": ver.display_label,
+                    "questions_count": q_cnt,
+                })
+
+            AuditLog.objects.create(
+                user=user,
+                action=AuditLog.ActionChoices.UPDATE,
+                resource_type="ExamModelImportBatch",
+                resource_id=str(batch.id),
+                description=f"إضافة دفعة ({len(created_versions)}) نماذج جاهزة للاختبار '{exam.title}'.",
+            )
+
+        return Response({
+            "success": True,
+            "batch_id": batch.id,
+            "added_models": created_versions,
+            "message": f"تمت إضافة {len(created_versions)} نموذجاً بنجاح إلى الاختبار.",
+        })
+
+    @action(detail=True, methods=["post"], url_path=r"replace-version/(?P<version_id>\d+)")
+    def replace_version(self, request, pk=None, version_id=None):
+        """
+        Replaces ONE specific draft ready-made model with a newly uploaded single-model Excel file
+        without touching any other models in the exam.
+        """
+        try:
+            exam = Exam.objects.get(pk=pk, is_deleted=False)
+            version = ExamVersion.objects.get(pk=version_id, exam=exam, is_deleted=False)
+        except (Exam.DoesNotExist, ExamVersion.DoesNotExist):
+            return Response({"success": False, "message": "الاختبار أو النموذج غير موجود."}, status=status.HTTP_404_NOT_FOUND)
+
+        if exam.is_approved or version.key_status == ExamVersion.KeyStatus.FROZEN:
+            return Response({"success": False, "message": "لا يمكن استبدال نموذج بعد اعتماد الاختبار وتجميد المفاتيح."}, status=status.HTTP_400_BAD_REQUEST)
+
+        up_file = request.FILES.get("file") or (request.FILES.getlist("files")[0] if request.FILES.getlist("files") else None)
+        if not up_file:
+            return Response({"success": False, "message": "يرجى إرفاق ملف Excel (.xls/.xlsx) أو أرشيف (.zip) البديل لهذا النموذج."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if up_file.name.lower().endswith(".zip"):
+            parsed = parse_ministry_package_entries(
+                entries=unpack_zip_to_entries(up_file.read()),
+                expected_total_marks=exam.total_marks,
+                start_sequence=version.sequence_order,
+            )
+        else:
+            parsed = parse_uploaded_excel_models(
+                uploaded_files=[(up_file.name, up_file.read())],
+                import_mode="separate_files",
+                expected_total_marks=exam.total_marks,
+                start_sequence=version.sequence_order,
+            )
+        if not parsed["models"] or not parsed["validation_report"]["can_commit"]:
+            return Response(
+                {
+                    "success": False,
+                    "message": "الملف البديل يحتوي على أخطاء تمنع الاستبدال.",
+                    "validation_report": parsed["validation_report"],
+                    "models": parsed["models"],
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        new_model = parsed["models"][0]
+        user = request.user if request.user.is_authenticated else None
+
+        with transaction.atomic():
+            # Soft-delete old question orders and their dedicated imported_model questions
+            old_q_ids = list(
+                ExamQuestionOrder.objects.filter(examVersion=version, is_deleted=False).values_list("question_id", flat=True)
+            )
+            ExamQuestionOrder.objects.filter(examVersion=version, is_deleted=False).update(is_deleted=True)
+            Question.objects.filter(
+                id__in=old_q_ids,
+                source_origin=Question.SourceOriginChoices.IMPORTED_MODEL,
+            ).update(is_deleted=True)
+
+            # Re-populate questions under the exact same ExamVersion (keeping versionCode & sequence_order intact)
+            questions = new_model.get("questions", [])
+            for idx, q_item in enumerate(questions, start=1):
+                order_idx = int(q_item.get("order_index") or idx)
+                mark_val = float(q_item.get("mark") or 1.0)
+                q_type = q_item.get("question_type") or Question.TypeChoices.SINGLE_CHOICE
+                options = q_item.get("options", [])
+                is_true_val = (int(q_item["correct_option_index"]) == 0) if (q_type == Question.TypeChoices.TRUE_FALSE and q_item.get("correct_option_index") is not None) else None
+
+                q_obj = Question(
+                    content=q_item.get("content") or "",
+                    section_header=q_item.get("section_header") or None,
+                    questionType=q_type,
+                    defaultMark=mark_val,
+                    isTrue=is_true_val,
+                    answerText=q_item.get("answer_text") or None,
+                    institution_type=exam.institution_type or "school",
+                    status=Question.StatusChoices.READY_MODEL,
+                    source_origin=Question.SourceOriginChoices.IMPORTED_MODEL,
+                    is_locked=True,
+                    createdBy=user,
+                )
+                img_file = _decode_data_uri_to_content_file(q_item.get("image"), f"exam{exam.id}_v{version.versionCode}_q{order_idx}")
+                if img_file:
+                    q_obj.image = img_file
+                q_obj.save()
+
+                for o_idx, opt in enumerate(options):
+                    a_obj = Answer(
+                        question=q_obj,
+                        text=opt.get("text") or "",
+                        isTrue=bool(opt.get("is_true")),
+                        order_index=int(opt.get("order_index") if opt.get("order_index") is not None else o_idx),
+                    )
+                    opt_img = _decode_data_uri_to_content_file(opt.get("image"), f"exam{exam.id}_v{version.versionCode}_q{order_idx}_opt{o_idx}")
+                    if opt_img:
+                        a_obj.image = opt_img
+                    a_obj.save()
+
+                ExamQuestionOrder.objects.create(
+                    examVersion=version,
+                    question=q_obj,
+                    orderIndex=order_idx,
+                    assigned_mark=mark_val,
+                )
+
+            version.source_file_name = up_file.name
+            version.source_sheet_name = new_model.get("source_sheet_name") or version.source_sheet_name
+            version.content_hash = version.compute_content_hash()
+            version.save(update_fields=["source_file_name", "source_sheet_name", "content_hash"])
+
+            AuditLog.objects.create(
+                user=user,
+                action=AuditLog.ActionChoices.UPDATE,
+                resource_type="ExamVersion",
+                resource_id=str(version.id),
+                description=f"استبدال ملف النموذج '{version.versionCode}' في الاختبار '{exam.title}' بالملف '{up_file.name}' ({len(questions)} سؤال).",
+            )
+
+        return Response({
+            "success": True,
+            "version_id": version.id,
+            "version_code": version.versionCode,
+            "questions_count": len(questions),
+            "content_hash": version.content_hash,
+            "message": f"تم استبدال النموذج ({version.versionCode}) بنجاح وتحديث بصمته التشفيرية.",
+        })
+
+    @action(detail=True, methods=["delete"], url_path=r"delete-version/(?P<version_id>\d+)")
+    def delete_version(self, request, pk=None, version_id=None):
+        """Soft-deletes ONE draft ready-made model and its dedicated isolated questions."""
+        try:
+            exam = Exam.objects.get(pk=pk, is_deleted=False)
+            version = ExamVersion.objects.get(pk=version_id, exam=exam, is_deleted=False)
+        except (Exam.DoesNotExist, ExamVersion.DoesNotExist):
+            return Response({"success": False, "message": "الاختبار أو النموذج غير موجود."}, status=status.HTTP_404_NOT_FOUND)
+
+        if exam.is_approved or version.key_status == ExamVersion.KeyStatus.FROZEN:
+            return Response({"success": False, "message": "لا يمكن حذف نموذج بعد اعتماد الاختبار وتجميد المفاتيح."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = request.user if request.user.is_authenticated else None
+        with transaction.atomic():
+            q_ids = list(ExamQuestionOrder.objects.filter(examVersion=version, is_deleted=False).values_list("question_id", flat=True))
+            ExamQuestionOrder.objects.filter(examVersion=version, is_deleted=False).update(is_deleted=True)
+            Question.objects.filter(id__in=q_ids, source_origin=Question.SourceOriginChoices.IMPORTED_MODEL).update(is_deleted=True)
+            version.is_deleted = True
+            version.save(update_fields=["is_deleted"])
+
+            AuditLog.objects.create(
+                user=user,
+                action=AuditLog.ActionChoices.DELETE,
+                resource_type="ExamVersion",
+                resource_id=str(version.id),
+                description=f"حذف النموذج الجاهز '{version.versionCode}' من مسودة الاختبار '{exam.title}'.",
+            )
+
+        return Response({"success": True, "message": f"تم حذف النموذج ({version.versionCode}) بنجاح."})
+
+    @action(detail=True, methods=["post"], url_path=r"rollback-batch/(?P<batch_id>\d+)")
+    def rollback_batch(self, request, pk=None, batch_id=None):
+        """Safely rolls back an entire imported batch (before exam approval only)."""
+        try:
+            exam = Exam.objects.get(pk=pk, is_deleted=False)
+            batch = ExamModelImportBatch.objects.get(pk=batch_id, exam=exam, is_deleted=False)
+        except (Exam.DoesNotExist, ExamModelImportBatch.DoesNotExist):
+            return Response({"success": False, "message": "الاختبار أو الدفعة غير موجودة."}, status=status.HTTP_404_NOT_FOUND)
+
+        if exam.is_approved:
+            return Response({"success": False, "message": "لا يمكن التراجع عن دفعة بعد اعتماد الاختبار وتجميد المفاتيح."}, status=status.HTTP_400_BAD_REQUEST)
+        if batch.status == ExamModelImportBatch.StatusChoices.ROLLED_BACK:
+            return Response({"success": False, "message": "تم التراجع عن هذه الدفعة مسبقاً."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = request.user if request.user.is_authenticated else None
+        with transaction.atomic():
+            versions_qs = ExamVersion.objects.filter(exam=exam, import_batch=batch, is_deleted=False)
+            version_ids = list(versions_qs.values_list("id", flat=True))
+            q_ids = list(ExamQuestionOrder.objects.filter(examVersion_id__in=version_ids, is_deleted=False).values_list("question_id", flat=True))
+
+            ExamQuestionOrder.objects.filter(examVersion_id__in=version_ids, is_deleted=False).update(is_deleted=True)
+            Question.objects.filter(id__in=q_ids, source_origin=Question.SourceOriginChoices.IMPORTED_MODEL).update(is_deleted=True)
+            versions_qs.update(is_deleted=True)
+
+            batch.status = ExamModelImportBatch.StatusChoices.ROLLED_BACK
+            batch.save(update_fields=["status"])
+
+            AuditLog.objects.create(
+                user=user,
+                action=AuditLog.ActionChoices.DELETE,
+                resource_type="ExamModelImportBatch",
+                resource_id=str(batch.id),
+                description=f"التراجع عن دفعة النماذج #{batch.id} ({len(version_ids)} نموذجاً) من مسودة الاختبار '{exam.title}'.",
+            )
+
+        return Response({
+            "success": True,
+            "removed_models_count": len(version_ids),
+            "message": f"تم التراجع عن الدفعة #{batch.id} وحذف ({len(version_ids)}) نموذجاً بنجاح.",
+        })

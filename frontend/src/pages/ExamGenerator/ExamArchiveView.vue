@@ -151,8 +151,20 @@
             :add="false"
           />
 
+          <!-- Exam Source / Creation Mode Filter -->
+          <auto-list
+            v-model="filterCreationMode"
+            name="LocalTextOption"
+            :objects="creationModeOptions"
+            cols="3"
+            label="مصدر الاختبار"
+            icon="file-excel-outline"
+            :add="false"
+            @update:model-value="applyFilters"
+          />
+
           <!-- Filter Actions -->
-          <v-col cols="auto" class="d-flex align-center gap-2">
+          <v-col cols="auto" class="d-flex align-center gap-2 flex-wrap">
             <custom-btn
               type="show"
               label="عرض"
@@ -168,6 +180,16 @@
               class="font-weight-bold mb-6"
               :click="resetFilters"
             />
+            <v-btn
+              variant="tonal"
+              color="teal-darken-1"
+              rounded="lg"
+              class="font-weight-bold mb-6"
+              prepend-icon="mdi-file-excel-box"
+              @click="$router.push({ path: '/question-bank-import', query: { mode: 'ready-models' } })"
+            >
+              استيراد نماذج جاهزة (Excel)
+            </v-btn>
           </v-col>
         </v-row>
       </filter-fields>
@@ -177,10 +199,16 @@
         <custom-data-table :headers="headers" :items="items" :getData="getData" :customLoading="loading"
           class="bg-transparent" :hasFilter="false" :log="false" :restore="false"
           :actionList="(item) => [
-            ...(!item.is_approved ? [
-              { title_ar: 'اعتماد وتسكين الطلاب', title_en: 'Approve Exam', click: () => confirmApproveExam(item) },
-              { title_ar: 'تعديل الاختبار ومسودته', title_en: 'Edit Exam', click: () => editExam(item) },
-            ] : [
+            { title_ar: 'استعراض وإدارة النماذج', title_en: 'View Exam Models', click: () => $router.push({ path: '/exams-models', query: { examId: item.id } }) },
+            ...(!item.is_approved ? (
+              item.creation_mode === 'imported_models' ? [
+                { title_ar: 'إضافة دفعة نماذج (Excel)', title_en: 'Append Excel Models', click: () => $router.push({ path: '/question-bank-import', query: { mode: 'ready-models', examId: item.id, examTitle: item.title } }) },
+                { title_ar: 'اعتماد وتجميد النماذج (SHA-256)', title_en: 'Approve & Freeze Models', click: () => confirmApproveExam(item) },
+              ] : [
+                { title_ar: 'اعتماد وتسكين الطلاب', title_en: 'Approve Exam', click: () => confirmApproveExam(item) },
+                { title_ar: 'تعديل الاختبار ومسودته', title_en: 'Edit Exam', click: () => editExam(item) },
+              ]
+            ) : [
               { title_ar: 'إلغاء الاعتماد (إعادة لمسودة)', title_en: 'Unapprove Exam', click: () => confirmUnapproveExam(item) },
             ]),
             { title_ar: 'تفاصيل الاختبار والمناطق', title_en: 'Exam Details', click: () => openExamDetailsModal(item) },
@@ -190,8 +218,19 @@
           <template v-slot:item-slot="{ item, key }">
 
             <template v-if="key === 'title'">
-              <div class="py-1 cursor-pointer" @click="openDashboard(item)">
-                <div class="font-weight-bold text-subtitle-2 text-primary">{{ item.title }}</div>
+              <div class="py-1 cursor-pointer" @click="item.creation_mode === 'imported_models' ? $router.push({ path: '/exams-models', query: { examId: item.id } }) : openDashboard(item)">
+                <div class="d-flex align-center gap-2 flex-wrap">
+                  <span class="font-weight-bold text-subtitle-2 text-primary">{{ item.title }}</span>
+                  <v-chip
+                    size="x-small"
+                    :color="item.creation_mode === 'imported_models' ? 'teal-darken-1' : 'indigo'"
+                    variant="tonal"
+                    class="font-weight-bold"
+                  >
+                    <v-icon start size="12">{{ item.creation_mode === 'imported_models' ? 'mdi-file-excel-outline' : 'mdi-database-outline' }}</v-icon>
+                    {{ item.creation_mode === 'imported_models' ? 'نماذج جاهزة (Excel)' : 'مولّد من البنك' }}
+                  </v-chip>
+                </div>
                 <div class="text-caption text-medium-emphasis">{{ item.subjectName }}</div>
               </div>
             </template>
@@ -203,7 +242,18 @@
             </template>
 
             <template v-else-if="key === 'versionCode'">
-              <span v-if="item.versionsList && item.versionsList.length > 0" class="text-body-2 font-mono font-weight-medium">
+              <template v-if="item.versionsList && item.versionsList.length > 5">
+                <v-chip
+                  size="small"
+                  color="primary"
+                  variant="tonal"
+                  class="font-weight-bold cursor-pointer"
+                  @click="$router.push({ path: '/exams-models', query: { examId: item.id } })"
+                >
+                  {{ item.versionsList.length }} نموذجاً ({{ item.versionsList[0].versionCode }} .. {{ item.versionsList[item.versionsList.length - 1].versionCode }})
+                </v-chip>
+              </template>
+              <span v-else-if="item.versionsList && item.versionsList.length > 0" class="text-body-2 font-mono font-weight-medium">
                 {{ item.versionsList.map(v => v.versionCode).join('، ') }}
               </span>
               <span v-else class="text-medium-emphasis">-</span>
@@ -995,7 +1045,12 @@
 
         <v-alert type="info" variant="tonal" density="compact" class="rounded-xl text-start mb-2 text-caption">
           <div class="font-weight-bold mb-1">النتائج المترتبة على الاعتماد:</div>
-          <ul class="ps-4 mb-0">
+          <ul v-if="examToApprove?.creation_mode === 'imported_models'" class="ps-4 mb-0">
+            <li>تجميد مفاتيح الإجابة (Answer Keys) لجميع النماذج المستوردة ببصمة رقمية مشفرة (SHA-256).</li>
+            <li>قفل النماذج والأسئلة لمنع أي تعديل أو استبدال أو حذف بعد الاعتماد الرسمي.</li>
+            <li>يصبح الاختبار جاهزاً للطباعة والتصحيح الآلي (OMR) وتوزيع الطلاب عند توفر قاعدة بياناتهم.</li>
+          </ul>
+          <ul v-else class="ps-4 mb-0">
             <li>حصر الطلاب المستهدفين وفق الصف/المسار والنطاق الجغرافي المحدد.</li>
             <li>توزيع وتسكين الطلاب على نماذج الاختبار وتوليد أرقام الجلوس والأرقام السرية.</li>
             <li>تجميد مفاتيح الإجابة (Answer Keys) وتوليد التوقيع الرقمي المشفر.</li>
@@ -1014,7 +1069,7 @@
         />
         <custom-btn
           type="add"
-          label="تأكيد الاعتماد وتسكين الطلاب"
+          :label="examToApprove?.creation_mode === 'imported_models' ? 'تأكيد الاعتماد وتجميد النماذج' : 'تأكيد الاعتماد وتسكين الطلاب'"
           icon="mdi-check-decagram"
           color="success"
           class="font-weight-bold px-6"
@@ -1342,11 +1397,11 @@
 
                   <v-col cols="12" class="mt-2">
                     <div class="detail-box pa-3 bg-slate-50 rounded-lg d-flex align-center justify-space-between flex-wrap gap-2">
-                      <div class="d-flex align-center gap-2">
+                      <div class="d-flex align-center gap-2 flex-wrap">
                         <span class="text-caption text-medium-emphasis font-weight-medium">النماذج المتوفرة:</span>
-                        <div class="d-flex gap-1">
+                        <div class="d-flex gap-1 flex-wrap">
                           <v-chip
-                            v-for="ver in (inspectingExam?.versionsList || [])"
+                            v-for="ver in (inspectingExam?.versionsList || []).slice(0, 8)"
                             :key="ver.id || ver.versionCode"
                             size="x-small"
                             color="primary"
@@ -1354,6 +1409,15 @@
                             class="font-weight-bold"
                           >
                             نموذج {{ ver.versionCode }}
+                          </v-chip>
+                          <v-chip
+                            v-if="(inspectingExam?.versionsList || []).length > 8"
+                            size="x-small"
+                            color="teal-darken-1"
+                            variant="tonal"
+                            class="font-weight-bold"
+                          >
+                            +{{ (inspectingExam?.versionsList || []).length - 8 }} نموذجاً إضافياً (الإجمالي {{ inspectingExam.versionsList.length }})
                           </v-chip>
                         </div>
                       </div>
@@ -1385,6 +1449,16 @@
           :click="() => detailsDialog = false"
         />
         <div class="d-flex align-center gap-2 ms-auto">
+          <v-btn
+            variant="tonal"
+            color="teal-darken-1"
+            rounded="lg"
+            class="font-weight-bold"
+            prepend-icon="mdi-file-document-multiple-outline"
+            @click="() => { const id = inspectingExam?.id; detailsDialog = false; $router.push({ path: '/exams-models', query: { examId: id } }) }"
+          >
+            إدارة النماذج
+          </v-btn>
           <v-btn
             variant="tonal"
             color="purple-darken-1"
@@ -1576,6 +1650,12 @@ export default {
       filterStage: null,
       filterClassTrack: null,
       filterPeriod: null,
+      filterCreationMode: null,
+      creationModeOptions: [
+        { text: 'الكل', value: 'all' },
+        { text: 'مولّد من بنك الأسئلة', value: 'bank_generated' },
+        { text: 'نماذج جاهزة (Excel)', value: 'imported_models' },
+      ],
       searchQuery: '',
       headers: [
         { title: 'عنوان الاختبار', key: 'title', sortable: true },
@@ -1646,6 +1726,7 @@ export default {
         if (this.filterStage) queryParams.stage = this.filterStage
         if (this.filterClassTrack) queryParams.class_track = this.filterClassTrack
         if (this.filterPeriod) queryParams.period = this.filterPeriod
+        if (this.filterCreationMode && this.filterCreationMode !== 'all') queryParams.creation_mode = this.filterCreationMode
         if (this.searchQuery) queryParams.search = this.searchQuery
 
         const response = await this.$axios.get('api/exams/exam-archive/', { params: queryParams })
@@ -1771,6 +1852,7 @@ export default {
       this.filterStage = null
       this.filterClassTrack = null
       this.filterPeriod = null
+      this.filterCreationMode = null
       this.searchQuery = ''
       this.getData()
     },

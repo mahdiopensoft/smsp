@@ -18,7 +18,47 @@ class ExamVersion(SoftDeleteModel):
         related_name='versions', 
         verbose_name=_("الاختبار الأساسي")
     )
-    versionCode = models.CharField(max_length=50, verbose_name=_("رمز النموذج (A, B, C...)"))
+    versionCode = models.CharField(max_length=50, verbose_name=_("رمز النموذج (A, B, C... أو M01..M30)"))
+    sequence_order = models.PositiveIntegerField(
+        default=1,
+        db_index=True,
+        verbose_name=_("الترتيب الرقمي للنموذج"),
+        help_text=_("يضمن الترتيب العددي الصحيح (1..30) بدلاً من الترتيب الأبجدي")
+    )
+    display_label = models.CharField(
+        max_length=120,
+        null=True,
+        blank=True,
+        verbose_name=_("الاسم المعروض للنموذج"),
+        help_text=_("مثال: نموذج 01 أو الاسم المستخرج من شيت/ملف الإكسل")
+    )
+    source_file_name = models.CharField(
+        max_length=255,
+        null=True,
+        blank=True,
+        verbose_name=_("اسم ملف Excel المصدر")
+    )
+    source_sheet_name = models.CharField(
+        max_length=120,
+        null=True,
+        blank=True,
+        verbose_name=_("اسم ورقة العمل (الشيت) المصدر")
+    )
+    content_hash = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        verbose_name=_("بصمة محتوى النموذج (SHA-256)"),
+        help_text=_("بصمة تشفيرية لكامل نصوص الأسئلة وخياراتها وصورها وترتيبها")
+    )
+    import_batch = models.ForeignKey(
+        'exams.ExamModelImportBatch',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='versions',
+        verbose_name=_("دفعة استيراد النماذج")
+    )
     
     # Smart Model Difficulty Assignment
     model_group_index = models.IntegerField(
@@ -81,11 +121,57 @@ class ExamVersion(SoftDeleteModel):
 
     class Meta:
         unique_together = ('exam', 'versionCode')
+        ordering = ['sequence_order', 'versionCode', 'id']
         verbose_name = _('نموذج اختبار')
         verbose_name_plural = _('نماذج الاختبارات')
 
     def __str__(self):
         return f"{self.exam.title} - {self.versionCode}"
+
+    def compute_content_hash(self) -> str:
+        """
+        Calculates deterministic SHA-256 fingerprint covering every question's
+        exact orderIndex, content, image path, section_header, assigned_mark,
+        and ordered options (order_index, text, image, isTrue).
+        """
+        question_orders = (
+            self.question_orders.filter(is_deleted=False)
+            .order_by('orderIndex', 'id')
+            .select_related('question')
+            .prefetch_related('question__options')
+        )
+        items = []
+        for qo in question_orders:
+            q = qo.question
+            opts = [
+                {
+                    "order_index": opt.order_index,
+                    "text": opt.text or "",
+                    "image": opt.image.name if opt.image else "",
+                    "is_true": bool(opt.isTrue),
+                }
+                for opt in sorted(
+                    [o for o in q.options.all() if not o.is_deleted],
+                    key=lambda o: (o.order_index, o.id),
+                )
+            ]
+            items.append({
+                "order": qo.orderIndex,
+                "mark": float(qo.assigned_mark if qo.assigned_mark is not None else (q.defaultMark or 1.0)),
+                "type": q.questionType or "",
+                "section_header": getattr(q, 'section_header', None) or "",
+                "content": q.content or "",
+                "image": q.image.name if q.image else "",
+                "options": opts,
+            })
+        payload = {
+            "exam_id": self.exam_id,
+            "version_code": self.versionCode,
+            "sequence_order": self.sequence_order,
+            "questions": items,
+        }
+        canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+        return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
 
     @staticmethod
     def calculate_snapshot_hash(snapshot: dict) -> str:
@@ -142,7 +228,11 @@ class ExamVersion(SoftDeleteModel):
                         "is_correct": bool(opt.isTrue)
                     })
 
-                weight = float(getattr(q, 'defaultMark', None) or getattr(q, 'assigned_weight', 1.0) or 1.0)
+                weight = float(
+                    qo.assigned_mark
+                    if qo.assigned_mark is not None
+                    else (getattr(q, 'defaultMark', None) or getattr(q, 'assigned_weight', 1.0) or 1.0)
+                )
                 questions_data[str(qo.orderIndex)] = {
                     "question_id": q.id,
                     "correct_choice": correct_label,

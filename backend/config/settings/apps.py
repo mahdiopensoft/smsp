@@ -18,6 +18,7 @@ DJANGO_APPS = [
 DATA_UPLOAD_MAX_MEMORY_SIZE=262144000
 FILE_UPLOAD_MAX_MEMORY_SIZE=262144000
 DATA_UPLOAD_MAX_NUMBER_FIELDS=1000000
+DATA_UPLOAD_MAX_NUMBER_FILES=2000
 # ═══════════════════════════════════════════════════════════════════════════════
 # 📚 تطبيقات الطرف الثالث - Third Party Apps
 # ═══════════════════════════════════════════════════════════════════════════════

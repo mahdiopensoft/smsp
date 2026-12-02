@@ -44,6 +44,7 @@ class ExamCreateMVS(AllMVS):
 
         candidate_qs = Question.objects.filter(
             status__in=['معتمد', 'approved'],
+            source_origin=Question.SourceOriginChoices.BANK,
             is_deleted=False
         )
 
@@ -1081,7 +1082,7 @@ class ExamCreateMVS(AllMVS):
         search_query = data.get('searchQuery', '').strip()
         limit = int(data.get('limit', 15))
 
-        qs = Question.objects.filter(status__in=['معتمد', 'approved'], is_deleted=False).select_related('lesson__unit').prefetch_related('options')
+        qs = Question.objects.filter(status__in=['معتمد', 'approved'], source_origin=Question.SourceOriginChoices.BANK, is_deleted=False).select_related('lesson__unit').prefetch_related('options')
 
         if inst_type and inst_type != 'all':
             qs = qs.filter(institution_type=inst_type)
@@ -1148,6 +1149,7 @@ class ExamCreateMVS(AllMVS):
             is_relaxed = True
             unit_qs = Question.objects.filter(
                 status__in=['معتمد', 'approved'],
+                source_origin=Question.SourceOriginChoices.BANK,
                 is_deleted=False,
                 lesson__unit_id=unit_id
             ).select_related('lesson__unit').prefetch_related('options')
@@ -1168,7 +1170,7 @@ class ExamCreateMVS(AllMVS):
         if not matched_questions and unit_id:
             # Fallback across the whole subject if the specific unit has no unused candidates
             is_relaxed = True
-            fallback_qs = Question.objects.filter(status__in=['معتمد', 'approved'], is_deleted=False).select_related('lesson__unit').prefetch_related('options')
+            fallback_qs = Question.objects.filter(status__in=['معتمد', 'approved'], source_origin=Question.SourceOriginChoices.BANK, is_deleted=False).select_related('lesson__unit').prefetch_related('options')
             if inst_type and inst_type != 'all':
                 fallback_qs = fallback_qs.filter(institution_type=inst_type)
             if subject_id:
