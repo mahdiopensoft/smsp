@@ -140,6 +140,13 @@ class ExamModelsMVS(AllMVS):
             for b in batches_qs
         ]
 
+        auxiliary_assets = []
+        for b in batches_qs:
+            rep = b.validation_report or {}
+            for a in (rep.get("shared_auxiliary_assets") or []):
+                if isinstance(a, dict) and a.get("image"):
+                    auxiliary_assets.append(a)
+
         return Response({
             "id": exam.id,
             "title": exam.title,
@@ -152,6 +159,7 @@ class ExamModelsMVS(AllMVS):
             "subjectName": exam.subject.name_ar if exam.subject else 'عام',
             "yearName": str(exam.year) if exam.year else '-',
             "classTrackName": str(exam.class_track) if exam.class_track else '',
+            "auxiliary_assets": auxiliary_assets,
             "import_batches": import_batches,
             "versions": enriched_versions
         })

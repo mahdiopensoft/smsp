@@ -326,6 +326,12 @@ export const examsService = {
         })
         return data
     },
+    async stageReadyModelImage(formData) {
+        const { data } = await api.post(`${BASE}imported-models/stage-image/`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        })
+        return data
+    },
     async commitReadyModels(payload) {
         const { data } = await api.post(`${BASE}imported-models/commit/`, payload)
         return data

@@ -748,15 +748,17 @@ class ExamDistributionMVS(AllMVS):
                 dispatch_status.accessible_at = now
             dispatch_status.save(update_fields=['is_received', 'received_at', 'is_accessible', 'accessible_at'])
 
-            # تجهيز النماذج A, B, C...
+            # تجهيز النماذج بالترتيب الرقمي الدقيق (1..30)
             models_data = []
             versions = exam.versions.filter(is_deleted=False).prefetch_related(
                 'question_orders__question__options'
-            ).order_by('versionCode')
+            ).order_by('sequence_order', 'versionCode', 'id')
 
             for ver in versions:
                 ver_dict = {
                     "version_code": ver.versionCode,
+                    "sequence_order": getattr(ver, 'sequence_order', 1),
+                    "display_label": getattr(ver, 'display_label', None) or ver.versionCode,
                     "total_questions": ver.question_orders.filter(is_deleted=False).count(),
                 }
 
@@ -764,36 +766,44 @@ class ExamDistributionMVS(AllMVS):
                     questions_list = []
                     answer_key = {}
 
-                    for qo in ver.question_orders.filter(is_deleted=False).order_by('orderIndex'):
+                    for qo in ver.question_orders.filter(is_deleted=False).order_by('orderIndex', 'id'):
                         q = qo.question
                         if not q:
                             continue
 
                         options_data = []
                         correct_opt_char = 'A'
-                        all_opts = list(q.options.filter(is_deleted=False))
+                        all_opts = list(q.options.filter(is_deleted=False).order_by('order_index', 'id'))
 
                         for opt_idx, opt in enumerate(all_opts):
                             opt_char = chr(65 + opt_idx)
                             options_data.append({
+                                "order_index": opt.order_index,
                                 "option_char": opt_char,
                                 "text": opt.text,
+                                "image": opt.image.url if opt.image else None,
                                 "is_true": opt.isTrue
                             })
                             if opt.isTrue:
                                 correct_opt_char = opt_char
 
-                        if q.questionType == 'True/False' and q.isTrue is not None:
+                        if q.questionType in ('True/False', 'true_false', 'صح وخطأ') and q.isTrue is not None:
                             correct_opt_char = 'A' if q.isTrue else 'B'
 
                         answer_key[str(qo.orderIndex)] = correct_opt_char
+                        assigned_mark = float(
+                            qo.assigned_mark if qo.assigned_mark is not None else (q.defaultMark or 1.0)
+                        )
 
                         questions_list.append({
                             "order_index": qo.orderIndex,
                             "question_id": q.id,
                             "type": q.questionType,
                             "content": q.content,
-                            "default_mark": q.defaultMark,
+                            "image": q.image.url if q.image else None,
+                            "section_header": getattr(q, 'section_header', None) or "",
+                            "default_mark": assigned_mark,
+                            "assigned_mark": assigned_mark,
                             "options": options_data
                         })
 
@@ -806,11 +816,24 @@ class ExamDistributionMVS(AllMVS):
 
                 models_data.append(ver_dict)
 
+            auxiliary_assets = []
+            try:
+                from exams.models.ExamModelImportBatch import ExamModelImportBatch
+                for b in ExamModelImportBatch.objects.filter(exam=exam, is_deleted=False).order_by('-created_at'):
+                    rep = b.validation_report or {}
+                    for a in (rep.get("shared_auxiliary_assets") or []):
+                        if isinstance(a, dict) and a.get("image"):
+                            auxiliary_assets.append(a)
+            except Exception:
+                pass
+
             pkg = {
                 "distribution_id": dist.id,
                 "dispatch_title": dist.title,
                 "exam_id": exam.id,
                 "unique_code": exam.uniqueCode,
+                "creation_mode": getattr(exam, 'creation_mode', 'bank_generated'),
+                "auxiliary_assets": auxiliary_assets,
                 "subject": exam.subject.name_ar if exam.subject else 'عام',
                 "academic_year": str(exam.year) if exam.year else '-',
                 "delivery_mode": dist.delivery_mode,

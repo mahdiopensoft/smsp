@@ -152,9 +152,39 @@ onMounted(async () => {
   loading.value = true
   try {
     const examId = Number(route.query.examId)
+    const requestedVersionId = route.query.versionId ? Number(route.query.versionId) : null
     if (!examId) return
 
-    // 1. Fetch Exam
+    // Primary path: Load directly from ExamModelsMVS.details (supports isolated imported_models + specific versionId)
+    try {
+      const details = await examsService.getExamModelsDetails(examId)
+      if (details && details.id) {
+        exam.value = details
+        subjectName.value = details.subjectName || 'المادة الدراسية / التدريبية'
+        const versions = details.versions || []
+        const targetVersion = requestedVersionId
+          ? (versions.find(v => Number(v.id) === requestedVersionId) || versions[0])
+          : versions[0]
+        if (targetVersion && Array.isArray(targetVersion.questions) && targetVersion.questions.length > 0) {
+          questionItems.value = targetVersion.questions.map((q, idx) => {
+            let correctIndex = 0
+            const opts = Array.isArray(q.options) ? q.options : []
+            if (opts.length > 0) {
+              const foundIdx = opts.findIndex(o => o.isTrue || o.is_correct)
+              correctIndex = foundIdx !== -1 ? foundIdx : 0
+            } else if (['صح وخطأ', 'tf', 'True/False', 'true_false'].includes(q.questionType)) {
+              correctIndex = q.isTrue ? 0 : 1
+            }
+            return { num: q.orderIndex || idx + 1, correctIndex }
+          })
+          return
+        }
+      }
+    } catch (e) {
+      console.warn('ExamPrintSheetsView getExamModelsDetails fallback:', e)
+    }
+
+    // 1. Legacy Fallback: Fetch Exam
     let loadedExam = store.getById('exams', examId)
     if (!loadedExam) {
       try {

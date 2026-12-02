@@ -688,12 +688,12 @@ class ExamLinkingMVS(ViewSet):
                 ).prefetch_related(
                     Prefetch(
                         'question__options',
-                        queryset=Answer.objects.filter(is_deleted=False).order_by('id')
+                        queryset=Answer.objects.filter(is_deleted=False).order_by('order_index', 'id')
                     )
-                ).order_by('orderIndex'),
+                ).order_by('orderIndex', 'id'),
                 to_attr='_active_q_orders'
             )
-        ).order_by('versionCode')
+        ).order_by('sequence_order', 'versionCode', 'id')
 
         letters = ['A', 'B', 'C', 'D', 'E', 'F']
         arabic_letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و']
@@ -720,9 +720,11 @@ class ExamLinkingMVS(ViewSet):
 
                     options_data.append({
                         "id": opt.id,
+                        "orderIndex": opt.order_index,
                         "letter": opt_letter,
                         "arabic_letter": opt_ar,
                         "text": opt.text,
+                        "image": opt.image.url if opt.image else None,
                         "isTrue": opt.isTrue,
                     })
 
@@ -730,22 +732,29 @@ class ExamLinkingMVS(ViewSet):
                 if is_tf:
                     if not options_data:
                         options_data = [
-                            {"id": f"tf_{q.id}_1", "letter": "A", "arabic_letter": "صح", "text": "صح / صواب", "isTrue": q.isTrue is True},
-                            {"id": f"tf_{q.id}_2", "letter": "B", "arabic_letter": "خطأ", "text": "خطأ", "isTrue": q.isTrue is False},
+                            {"id": f"tf_{q.id}_1", "orderIndex": 1, "letter": "A", "arabic_letter": "صح", "text": "صح / صواب", "image": None, "isTrue": q.isTrue is True},
+                            {"id": f"tf_{q.id}_2", "orderIndex": 2, "letter": "B", "arabic_letter": "خطأ", "text": "خطأ", "image": None, "isTrue": q.isTrue is False},
                         ]
                     correct_letter = 'A' if q.isTrue is True else ('B' if q.isTrue is False else correct_letter)
                     correct_arabic = 'صح' if q.isTrue is True else ('خطأ' if q.isTrue is False else correct_arabic)
 
                 answer_key[str(qo.orderIndex)] = correct_letter
+                assigned_mark = float(
+                    qo.assigned_mark if qo.assigned_mark is not None else (q.defaultMark or 1.0)
+                )
 
                 questions_list.append({
                     "id": q.id,
                     "orderIndex": qo.orderIndex,
                     "content": q.content,
+                    "image": q.image.url if q.image else None,
+                    "sectionHeader": getattr(q, 'section_header', None) or "",
                     "questionType": 'true_false' if is_tf else q.questionType,
                     "choicesCount": len(options_data),
                     "bloomLevel": q.bloomLevel,
-                    "assignedMark": q.defaultMark or 1.0,
+                    "assignedMark": assigned_mark,
+                    "isTrue": q.isTrue,
+                    "answerText": q.answerText,
                     "correctLetter": correct_letter,
                     "correctArabic": correct_arabic,
                     "options": options_data,
@@ -754,6 +763,9 @@ class ExamLinkingMVS(ViewSet):
             versions_details.append({
                 "id": v.id,
                 "versionCode": v.versionCode,
+                "sequence_order": getattr(v, 'sequence_order', 1),
+                "display_label": getattr(v, 'display_label', None) or v.versionCode,
+                "key_status": getattr(v, 'key_status', 'DRAFT'),
                 "questionsCount": len(questions_list),
                 "answerKey": answer_key,
                 "questions": questions_list,
@@ -911,12 +923,26 @@ class ExamLinkingMVS(ViewSet):
                 "qr_value": f"{exam.uniqueCode}|{v_code}|{reg.seatNumber}|{reg.secretNumber or ''}",
             })
 
+        auxiliary_assets = []
+        try:
+            from exams.models.ExamModelImportBatch import ExamModelImportBatch
+            for b in ExamModelImportBatch.objects.filter(exam=exam, is_deleted=False).order_by('-created_at'):
+                rep = b.validation_report or {}
+                for a in (rep.get("shared_auxiliary_assets") or []):
+                    if isinstance(a, dict) and a.get("image"):
+                        auxiliary_assets.append(a)
+        except Exception:
+            pass
+
         return Response({
             "success": True,
             "exam": {
                 "id": exam.id,
                 "title": exam.title,
                 "uniqueCode": exam.uniqueCode,
+                "creation_mode": getattr(exam, 'creation_mode', 'bank_generated'),
+                "is_approved": bool(getattr(exam, 'is_approved', False)),
+                "auxiliary_assets": auxiliary_assets,
                 "institution_type": exam.institution_type,
                 "institution_type_display": exam.get_institution_type_display() if hasattr(exam, 'get_institution_type_display') else ("معاهد وتدريب مهني" if exam.institution_type == 'institute' else ("جامعي" if exam.institution_type == 'university' else "مدرسي")),
                 "subject_name": getattr(exam.subject, 'name_ar', str(exam.subject)) if exam.subject else None,

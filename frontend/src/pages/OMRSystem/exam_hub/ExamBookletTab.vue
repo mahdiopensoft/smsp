@@ -257,6 +257,7 @@
         :is-blank-mode="!activeStudent"
         :model-code="currentVersionObj?.versionCode || 'A'"
         :questions="currentVersionObj?.questions || []"
+        :constants-images="activeExam?.auxiliary_assets || []"
         :default-layout="selectedQuestionPaperLayout"
         :header-photo-style="headerPhotoStyle"
         :hide-toolbar="true"

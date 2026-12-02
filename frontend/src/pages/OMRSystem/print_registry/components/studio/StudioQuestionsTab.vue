@@ -157,6 +157,7 @@
             :is-blank-mode="sheetGenerationMode === 'blank'"
             :model-code="selectedModelCode"
             :questions="selectedVersionQuestions"
+            :constants-images="selectedExam?.auxiliary_assets || []"
             :default-layout="selectedQuestionPaperLayout"
           />
         </div>

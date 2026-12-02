@@ -8,7 +8,7 @@ def register_students_for_exam(exam, user=None):
     Also cryptographically freezes answer keys for the exam models.
     Returns the count of registered students.
     """
-    created_versions = list(exam.versions.filter(is_deleted=False).order_by('versionCode'))
+    created_versions = list(exam.versions.filter(is_deleted=False).order_by('sequence_order', 'versionCode', 'id'))
     if not created_versions:
         return 0
 

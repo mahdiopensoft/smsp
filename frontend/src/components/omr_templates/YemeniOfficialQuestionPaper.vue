@@ -2,10 +2,14 @@
   <div
     ref="paperRootRef"
     class="yemeni-official-question-paper bg-white text-black"
-    :class="{ 'a3-spread-mode': isA3Landscape, 'a4-portrait-mode': !isA3Landscape }"
-    dir="rtl"
+    :class="[
+      isA3Landscape ? 'a3-spread-mode' : 'a4-portrait-mode',
+      `density-${activeDensity}`,
+    ]"
+    :style="{ '--paper-img-scale': String(autoImgScale) }"
+    :dir="isEnglish ? 'ltr' : 'rtl'"
   >
-    <!-- ── Print Action Toolbar (Hidden during printing) ────────── -->
+    <!-- ── Print Action & Options Toolbar (Hidden during printing) ────────── -->
     <div v-if="!hideToolbar" class="d-print-none action-bar px-4 py-2 mb-3 rounded-lg border bg-grey-lighten-4 d-flex align-center justify-space-between flex-wrap gap-2">
       <div class="d-flex align-center gap-2">
         <v-avatar color="primary" variant="tonal" size="32" rounded="lg">
@@ -14,7 +18,10 @@
         <span class="text-subtitle-2 font-weight-black">
           ورقة الأسئلة الرسمية المعتمدة — وزارة التربية والتعليم
           <v-chip size="x-small" color="primary" variant="flat" class="ms-2 font-weight-bold">
-            {{ isEnglish ? 'Exam in English' : 'اختبار باللغة العربية' }}
+            {{ isEnglish ? 'Exam in English' : 'نموذج وزاري مطابق بالملي' }}
+          </v-chip>
+          <v-chip v-if="autoImgScale < 0.99" size="x-small" color="teal" variant="tonal" class="ms-1 font-weight-bold">
+            ملاءمة الصور: {{ Math.round(autoImgScale * 100) }}%
           </v-chip>
         </span>
       </div>
@@ -28,11 +35,11 @@
           variant="outlined"
           rounded="lg"
         >
-          <v-btn value="a4" size="small" class="font-weight-bold" prepend-icon="mdi-file-outline">
-            مقاس A4 (النمط الوزاري المعتمد)
+          <v-btn value="a3" size="small" class="font-weight-bold" prepend-icon="mdi-book-open-page-variant-outline">
+            A3 وزاري (عمودان)
           </v-btn>
-          <v-btn value="a3" size="small" class="font-weight-bold" prepend-icon="mdi-file-document-outline">
-            مقاس كبير A3 (ورقة واحدة عمودين)
+          <v-btn value="a4" size="small" class="font-weight-bold" prepend-icon="mdi-file-outline">
+            A4 (صفحتان)
           </v-btn>
         </v-btn-toggle>
 
@@ -44,14 +51,12 @@
           prepend-icon="mdi-printer"
           @click="printOfficialPaper"
         >
-          طباعة ورقة الأسئلة الرسمية
+          طباعة الورقة الرسمية
         </v-btn>
       </div>
     </div>
 
-    <!-- ════════════════════════════════════════════════════════════ -->
-    <!-- ── DEVELOPER DIAGNOSTICS & EXAM READINESS CHECKLIST BAR ── -->
-    <!-- ════════════════════════════════════════════════════════════ -->
+    <!-- ── Optional Developer Diagnostics Bar (Hidden during printing) ── -->
     <div v-if="showDiagnostics" class="developer-diagnostics-card d-print-none mb-3 pa-3 rounded-lg border bg-white elevation-1">
       <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-2">
         <div class="d-flex align-center gap-2">
@@ -59,11 +64,9 @@
             {{ missingFieldsCount === 0 ? 'mdi-check-decagram' : 'mdi-alert-circle-outline' }}
           </v-icon>
           <div>
-            <div class="text-subtitle-2 font-weight-black">
-              فحص اكتمال بيانات ورقة الأسئلة (لمطور بنك الأسئلة ومولد الاختبار)
-            </div>
+            <div class="text-subtitle-2 font-weight-black">فحص اكتمال بيانات ورقة الأسئلة</div>
             <div class="text-caption text-medium-emphasis">
-              {{ missingFieldsCount === 0 ? 'جميع البيانات الامتحانية مكتملة وحقيقية 100% من قاعدة البيانات' : `يوجد (${missingFieldsCount}) حقول غير محددة في بيانات الاختبار أو كشف الطلاب، وتظهر باللون المميز [غير محدد] لسهولة المتابعة` }}
+              {{ missingFieldsCount === 0 ? 'جميع البيانات الامتحانية مكتملة' : `يوجد (${missingFieldsCount}) حقول غير محددة في بيانات الاختبار` }}
             </div>
           </div>
         </div>
@@ -71,8 +74,6 @@
           {{ 15 - missingFieldsCount }} / 15 مكتمل
         </v-chip>
       </div>
-
-      <!-- Field Status Chips Grid -->
       <div class="d-flex flex-wrap gap-1">
         <v-chip
           v-for="f in examFieldsReadiness"
@@ -88,748 +89,439 @@
       </div>
     </div>
 
-    <!-- ════════════════════════════════════════════════════════════ -->
-    <!-- ── MODE 1: A3 SPREAD MODE (SINGLE LARGE SHEET - 2 COLUMNS) ── -->
-    <!-- ════════════════════════════════════════════════════════════ -->
-    <div v-if="isA3Landscape" class="exam-sheet-frame" :class="col2McqQuestions.length > 0 ? 'columns-two' : 'columns-one'">
+    <!-- ════════════════════════════════════════════════════════════════════════════ -->
+    <!-- ── OFFSCREEN MILLIMETER MEASUREMENT SANDBOX (Removed automatically on print) -->
+    <!-- ════════════════════════════════════════════════════════════════════════════ -->
+    <div ref="measureSandboxRef" class="measure-sandbox-hidden d-print-none" aria-hidden="true">
+      <div ref="mmRulerRef" style="height: 100mm; width: 1px;"></div>
+      <div class="sheet-column measure-column-probe" :class="`density-${activeDensity}`">
+        <div ref="measureTopRef">
+          <QuestionPaperHeader
+            :is-english="isEnglish"
+            :governorate="displayGovernorate"
+            :directorate="displayDirectorate"
+            :center-name="displayCenterName"
+            :center-code="displayCenterCode"
+            :time-line1="displayTimeLine1"
+            :time-line2="displayTimeLine2"
+            :day-name="displayDayName"
+            :stage-line1="displayStageLine1"
+            :stage-line2="displayStageLine2"
+            :subject-name="displaySubject"
+            :envelope-no="displayEnvelopeNo"
+            :student-name="displayStudentName"
+            :seat-number="displaySeatNumber"
+            :secret-number="displaySecretNumber"
+            :student-photo="displayStudentPhoto"
+            :model-code="String(modelCode || '')"
+            :qr-data-url="qrDataUrl"
+            :header-photo-style="headerPhotoStyle"
+            :show-student-bar="showStudentBar"
+            :calculator-policy="effectiveCalculatorPolicy"
+          />
 
-      <!-- ── COLUMN 1 (RIGHT): HEADER + TF + MCQ PART 1 ─────────── -->
-      <div class="sheet-column column-right">
-
-        <!-- 1. Official Header Box (Rows 1-5 Top Section + Row 6 Bottom Student Bar) -->
-        <div class="official-header-box mb-1" :dir="isEnglish ? 'ltr' : 'rtl'">
-          <!-- Top Section: Rows 1 to 5 -->
-          <table class="table-top-section w-100">
-            <colgroup>
-              <col style="width: 12.0%;">
-              <col style="width: 7.5%;">
-              <col style="width: 34.5%;">
-              <col style="width: 9.0%;">
-              <col style="width: 18.0%;">
-              <col style="width: 19.0%;">
-            </colgroup>
-            <tbody>
-              <!-- Row 1: Student Photo (spans 5) + Governorate & Directorate + Republic Emblem (spans 5) -->
-              <tr>
-                <!-- Far Right: Student Photo Box (spans rows 1 to 5) -->
-                <td rowspan="5" class="student-photo-cell">
-                  <div class="student-photo-frame">
-                    <img v-if="displayStudentPhoto" :src="displayStudentPhoto" alt="صورة الطالب" class="student-photo-img" />
-                    <div
-                      v-else
-                      class="photo-placeholder"
-                      :style="headerPhotoStyle === 'official_print' ? 'font-size: 0.65rem; font-weight: 800; line-height: 1.3;' : 'font-size: 0.55rem; line-height: 1.2;'"
-                    >
-                      {{ headerPhotoStyle === 'official_print' ? 'صورة شخصية' : 'موضع ختم وتوقيع المركز' }}
-                    </div>
-                  </div>
-                </td>
-
-                <!-- Governorate & Directorate -->
-                <td class="font-weight-bold" style="font-size: 0.68rem;">المحافظة</td>
-                <td class="font-weight-bold" style="font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                  {{ displayGovernorate || '................' }}
-                </td>
-                <td class="font-weight-bold" style="font-size: 0.68rem;">المديرية</td>
-                <td class="font-weight-bold" style="font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                  {{ displayDirectorate || '................' }}
-                </td>
-
-                <!-- Far Left: Republic Emblem Logo & Text (spans rows 1 to 5) -->
-                <td rowspan="5" class="emblem-cell">
-                  <img src="/yemen_eagle_official.png" alt="شعار الجمهورية" class="republic-logo" />
-                  <div v-if="isEnglish" class="font-weight-black text-center" style="line-height: 1.15;">
-                    <div style="font-size: 0.60rem; font-weight: 800;">Republic of Yemen</div>
-                    <div style="font-size: 0.54rem; font-weight: 800;">Ministry of Education</div>
-                    <div style="font-size: 0.50rem; font-weight: 800;">Supreme Exam Committee</div>
-                    <div style="font-size: 0.56rem; font-weight: 900; margin-top: 1px;">Central Secret Press</div>
-                  </div>
-                  <div v-else class="font-weight-black text-center" style="line-height: 1.2;">
-                    <div style="font-size: 0.78rem; font-weight: 900;">الجمهورية اليمنية</div>
-                    <div style="font-size: 0.64rem; font-weight: 800; line-height: 1.15;">وزارة التربية والتعليم</div>
-                    <div style="font-size: 0.60rem; font-weight: 800; line-height: 1.15;">اللجنة العليا للإختبارات</div>
-                    <div style="font-size: 0.64rem; font-weight: 900; margin-top: 1px;">لجنة المطبعة السرية المركزية</div>
-                  </div>
-                </td>
-              </tr>
-
-              <!-- Row 2: Center & Center Code -->
-              <tr>
-                <td class="font-weight-bold" style="font-size: 0.68rem;">المركز</td>
-                <td class="font-weight-bold" style="font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                  {{ displayCenterName || '................................................' }}
-                </td>
-                <td class="font-weight-bold" style="font-size: 0.68rem;">رقمه</td>
-                <td class="font-weight-bold font-mono" style="font-size: 0.74rem;">
-                  {{ displayCenterCode || '----' }}
-                </td>
-              </tr>
-
-              <!-- Row 3: Time, Day, Date (Exact match to real ministerial layout) -->
-              <tr>
-                <td class="font-weight-bold" style="font-size: 0.68rem;">الزمن</td>
-                <td class="font-weight-bold time-cell" style="padding: 1px 2px; line-height: 1.2;">
-                  <div v-if="displayTimeLine1" style="font-size: 0.58rem; white-space: nowrap;">{{ displayTimeLine1 }}</div>
-                  <div v-else style="font-size: 0.58rem; white-space: nowrap;">ساعتان</div>
-                  <div v-if="displayTimeLine2" style="font-size: 0.54rem; margin-top: 1px; white-space: nowrap;">{{ displayTimeLine2 }}</div>
-                </td>
-                <td class="font-weight-bold" style="font-size: 0.68rem;">اليوم</td>
-                <td class="font-weight-bold" style="font-size: 0.68rem; white-space: nowrap;">
-                  {{ displayDayName || '................' }}
-                </td>
-              </tr>
-
-              <!-- Row 4: Stage Title & Academic Year (colspan 4) -->
-              <tr>
-                <td colspan="4" class="font-weight-black stage-year-cell" style="padding: 2px 2px; text-align: center; overflow: hidden; line-height: 1.25;">
-                  <div v-if="displayStageLine1" style="font-size: 0.60rem; white-space: nowrap; letter-spacing: -0.2px;">{{ displayStageLine1 }}</div>
-                  <div v-else style="font-size: 0.60rem; white-space: nowrap;">اختبار الشهادة العامة</div>
-                  <div v-if="displayStageLine2" style="font-size: 0.58rem; margin-top: 1px;">{{ displayStageLine2 }}</div>
-                </td>
-              </tr>
-
-              <!-- Row 5: Subject & Envelope No -->
-              <tr>
-                <td class="font-weight-bold" style="font-size: 0.68rem;">اسم المادة</td>
-                <td class="font-weight-black" style="font-size: 0.84rem;">
-                  {{ (isEnglish ? 'English' : displaySubject) || '................' }}
-                </td>
-                <td class="font-weight-bold" style="font-size: 0.68rem;">رقم مظروف</td>
-                <td class="font-weight-bold font-mono" style="font-size: 0.74rem;">
-                  {{ displayEnvelopeNo || '1' }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          <!-- Row 6: Exact Match to Original (Bottom Student Info Bar) -->
-          <table class="table-bottom-bar w-100">
-            <colgroup>
-              <col style="width: 12.0%;">
-              <col style="width: 46.5%;">
-              <col style="width: 9.5%;">
-              <col style="width: 13.0%;">
-              <col style="width: 9.5%;">
-              <col style="width: 9.5%;">
-            </colgroup>
-            <tbody>
-              <tr>
-                <td class="font-weight-black" style="font-size: 0.78rem;">الاسم</td>
-                <td class="font-weight-black" style="font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                  {{ displayStudentName || '....................................................................' }}
-                </td>
-                <td class="font-weight-black" style="font-size: 0.70rem;">رقم الجلوس</td>
-                <td class="font-weight-black font-mono" style="font-size: 0.85rem;">
-                  {{ displaySeatNumber || '........................' }}
-                </td>
-                <td class="font-weight-black" style="font-size: 0.70rem;">مسلسل</td>
-                <td class="font-weight-black font-mono" style="font-size: 0.85rem;">
-                  {{ displaySecretNumber || '............' }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <!-- 2. True / False Section (القسم الأول: صح وخطأ) -->
-        <div v-if="tfQuestions.length > 0" class="tf-section-wrapper mb-1" :dir="isEnglish ? 'ltr' : 'rtl'">
-          <!-- Instruction Banner -->
-          <div class="instruction-banner py-1 font-weight-bold" :class="isEnglish ? 'text-start ps-2' : 'text-right pe-2 ps-2'">
-            {{ tfInstructionText }}
+          <div v-for="(cUrl, cIdx) in resolvedConstantsImages" :key="`m-const-${cIdx}`" class="constants-banner-box">
+            <img :src="cUrl" alt="ثوابت" class="constants-banner-img" @load="scheduleMeasure" />
           </div>
 
-          <!-- True/False Questions Compact Table -->
-          <table class="table-tf w-100" :dir="isEnglish ? 'ltr' : 'rtl'">
-            <colgroup>
-              <col style="width: 26px;">
-              <col style="width: 32px;">
-              <col style="width: auto;">
-            </colgroup>
-            <tbody>
-              <tr v-for="q in tfQuestions" :key="`tf-${q.orderIndex}`" class="tf-row">
-                <td class="q-index-cell text-center font-weight-black font-mono">{{ q.displayOrder || q.orderIndex }}</td>
-                <td class="q-paren-cell text-center"><span class="paren-box">(&nbsp;&nbsp;)</span></td>
-                <td class="q-text-cell pe-2 ps-2 py-1 font-weight-bold" :class="isEnglish ? 'text-left' : 'text-right'" v-html="formatQuestionContent(q.content)"></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+          <QuestionPaperQuestionRows
+            mode="tf"
+            :questions="tfQuestions"
+            :banner-text="tfInstructionText"
+            :reference-code="effectiveReferenceCode"
+            :is-english="isEnglish"
+            :img-scale="autoImgScale"
+            :image-aspect-map="imageAspectMap"
+            @image-loaded="onQuestionImageLoaded"
+          />
 
-        <!-- Reading Passage Section (if provided) -->
-        <div v-if="effectiveReadingPassage" class="reading-passage-box mb-1" :dir="isEnglish ? 'ltr' : 'rtl'">
-          <div class="instruction-banner py-1 font-weight-bold" :class="isEnglish ? 'text-start ps-2' : 'text-center'">
-            {{ readingPassageHeader }}
-          </div>
-          <div class="passage-text-content p-2 bg-white" style="border: 1px solid #000; font-size: 0.74rem; line-height: 1.35;">
-            {{ effectiveReadingPassage }}
-          </div>
-        </div>
-
-        <!-- 3. MCQ Section Part 1 (القسم الثاني: اختيار من متعدد - بداية الأسئلة) -->
-        <div v-if="col1McqQuestions.length > 0" class="mcq-section-wrapper" :dir="isEnglish ? 'ltr' : 'rtl'">
-          <!-- Instruction Banner -->
-          <div class="instruction-banner py-1 font-weight-bold" :class="isEnglish ? 'text-start ps-2' : 'text-right pe-2 ps-2'">
-            {{ mcqInstructionText }}
-          </div>
-
-          <!-- Continuous MCQ Table for Column 1 -->
-          <table class="table-mcq-continuous w-100" :dir="isEnglish ? 'ltr' : 'rtl'">
-            <colgroup>
-              <col style="width: 26px;">
-              <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-              <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-              <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-              <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-            </colgroup>
-            <tbody>
-              <template v-for="q in col1McqQuestions" :key="`mcq-${q.orderIndex}`">
-                <tr class="q-stem-row">
-                  <td
-                    :rowspan="getOptionsLayout(q) === 'two-rows' ? 3 : 2"
-                    class="q-num-cell text-center font-weight-black font-mono"
-                  >
-                    {{ q.displayOrder || q.orderIndex }}
-                  </td>
-                  <td colspan="8" class="q-stem-cell pe-2 ps-2 py-1 font-weight-bold" :class="isEnglish ? 'text-left' : 'text-right'">
-                    <div v-if="q.image || q.figure" class="d-flex align-center justify-space-between w-100">
-                      <span v-html="formatQuestionContent(q.content)"></span>
-                      <img :src="q.image || q.figure" alt="رسم توضيحي للسؤال" class="q-diagram-img ms-2" />
-                    </div>
-                    <span v-else v-html="formatQuestionContent(q.content)"></span>
-                  </td>
+          <div v-if="effectiveReadingPassage" class="reading-passage-box">
+            <table class="instruction-banner-table w-100">
+              <tbody>
+                <tr>
+                  <td class="instruction-banner-text" :class="isEnglish ? 'text-start' : ''">{{ readingPassageHeader }}</td>
+                  <td v-if="effectiveReferenceCode" class="instruction-ref-code">{{ effectiveReferenceCode }}</td>
                 </tr>
+              </tbody>
+            </table>
+            <div class="passage-text-content">{{ effectiveReadingPassage }}</div>
+          </div>
 
-                <!-- Short options: single-row layout -->
-                <tr v-if="getOptionsLayout(q) === 'single-row'" class="q-options-row text-center">
-                  <td class="opt-num-cell font-mono font-weight-black">1</td>
-                  <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                    <span :dir="isLtrText(getOptionText(q, 0)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 0))"></span>
-                  </td>
-                  <td class="opt-num-cell font-mono font-weight-black">2</td>
-                  <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                    <span :dir="isLtrText(getOptionText(q, 1)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 1))"></span>
-                  </td>
-                  <td class="opt-num-cell font-mono font-weight-black">3</td>
-                  <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                    <span :dir="isLtrText(getOptionText(q, 2)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 2))"></span>
-                  </td>
-                  <td class="opt-num-cell font-mono font-weight-black">4</td>
-                  <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                    <span :dir="isLtrText(getOptionText(q, 3)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 3))"></span>
-                  </td>
-                </tr>
-
-                <!-- Long options: two-rows layout (2 options per row with colspan 3) -->
-                <template v-else>
-                  <tr class="q-options-row">
-                    <td class="opt-num-cell font-mono font-weight-black">1</td>
-                    <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                      <span :dir="isLtrText(getOptionText(q, 0)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 0))"></span>
-                    </td>
-                    <td class="opt-num-cell font-mono font-weight-black">2</td>
-                    <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                      <span :dir="isLtrText(getOptionText(q, 1)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 1))"></span>
-                    </td>
-                  </tr>
-                  <tr class="q-options-row">
-                    <td class="opt-num-cell font-mono font-weight-black">3</td>
-                    <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                      <span :dir="isLtrText(getOptionText(q, 2)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 2))"></span>
-                    </td>
-                    <td class="opt-num-cell font-mono font-weight-black">4</td>
-                    <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                      <span :dir="isLtrText(getOptionText(q, 3)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 3))"></span>
-                    </td>
-                  </tr>
-                </template>
-              </template>
+          <table v-if="mcqQuestions.length > 0 && !effectiveReadingPassage" class="instruction-banner-table w-100">
+            <tbody>
+              <tr>
+                <td class="instruction-banner-text" :class="isEnglish ? 'text-start' : ''">{{ mcqInstructionText }}</td>
+                <td v-if="effectiveReferenceCode" class="instruction-ref-code">{{ effectiveReferenceCode }}</td>
+              </tr>
             </tbody>
           </table>
         </div>
 
-        <!-- Empty State Alert if No Questions -->
-        <div v-if="!questions || questions.length === 0" class="no-questions-placeholder text-center py-8 px-4 my-4 rounded-lg bg-grey-lighten-4" style="border: 2px dashed #9e9e9e;">
-          <v-icon color="warning" size="36" class="mb-2">mdi-alert-circle-outline</v-icon>
-          <div class="text-subtitle-2 font-weight-bold text-grey-darken-3">
-            لا توجد أسئلة مسجلة للنموذج ({{ modelCode || 'A' }}) في هذا الاختبار
-          </div>
-          <div class="text-caption text-grey-darken-1 mt-1">
-            لم يتم ربط أي أسئلة في بنك الأسئلة لهذا النموذج حتى الآن، يرجى تجهيز الأسئلة وتوليد النماذج أولاً.
-          </div>
+        <div ref="measureMcqHostRef">
+          <QuestionPaperQuestionRows
+            mode="mcq"
+            :questions="mcqQuestions"
+            :reference-code="effectiveReferenceCode"
+            :suppress-header-text="autoExtractedPassageRaw"
+            :is-english="isEnglish"
+            :img-scale="autoImgScale"
+            :image-aspect-map="imageAspectMap"
+            @image-loaded="onQuestionImageLoaded"
+          />
         </div>
 
-        <!-- Bottom Footer Banner if only 1 column has questions -->
-        <div v-if="col2McqQuestions.length === 0 && (questions && questions.length > 0)" class="exam-paper-end-banner text-center font-weight-black">
-          {{ endBannerText }}
+        <div ref="measureBottomRef">
+          <QuestionPaperQuestionRows
+            mode="essay"
+            :questions="essayQuestions"
+            :banner-text="essayInstructionText"
+            :reference-code="effectiveReferenceCode"
+            :is-english="isEnglish"
+            :img-scale="autoImgScale"
+            :image-aspect-map="imageAspectMap"
+            @image-loaded="onQuestionImageLoaded"
+          />
         </div>
       </div>
-
-      <!-- ── COLUMN 2 (LEFT): MCQ CONTINUATION (Q30 to Q50) ───────── -->
-      <div v-if="col2McqQuestions.length > 0" class="sheet-column column-left">
-
-        <!-- Continuous MCQ Table for Column 2 -->
-        <table class="table-mcq-continuous w-100" :dir="isEnglish ? 'ltr' : 'rtl'">
-          <colgroup>
-            <col style="width: 26px;">
-            <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-            <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-            <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-            <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-          </colgroup>
-          <tbody>
-            <template v-for="q in col2McqQuestions" :key="`mcq-${q.orderIndex}`">
-              <tr class="q-stem-row">
-                <td
-                  :rowspan="getOptionsLayout(q) === 'two-rows' ? 3 : 2"
-                  class="q-num-cell text-center font-weight-black font-mono"
-                >
-                  {{ q.displayOrder || q.orderIndex }}
-                </td>
-                <td colspan="8" class="q-stem-cell pe-2 ps-2 py-1 font-weight-bold" :class="isEnglish ? 'text-left' : 'text-right'">
-                  <div v-if="q.image || q.figure" class="d-flex align-center justify-space-between w-100">
-                    <span v-html="formatQuestionContent(q.content)"></span>
-                    <img :src="q.image || q.figure" alt="رسم توضيحي للسؤال" class="q-diagram-img ms-2" />
-                  </div>
-                  <span v-else v-html="formatQuestionContent(q.content)"></span>
-                </td>
-              </tr>
-
-              <!-- Short options: single-row layout -->
-              <tr v-if="getOptionsLayout(q) === 'single-row'" class="q-options-row text-center">
-                <td class="opt-num-cell font-mono font-weight-black">1</td>
-                <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                  <span :dir="isLtrText(getOptionText(q, 0)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 0))"></span>
-                </td>
-                <td class="opt-num-cell font-mono font-weight-black">2</td>
-                <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                  <span :dir="isLtrText(getOptionText(q, 1)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 1))"></span>
-                </td>
-                <td class="opt-num-cell font-mono font-weight-black">3</td>
-                <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                  <span :dir="isLtrText(getOptionText(q, 2)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 2))"></span>
-                </td>
-                <td class="opt-num-cell font-mono font-weight-black">4</td>
-                <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                  <span :dir="isLtrText(getOptionText(q, 3)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 3))"></span>
-                </td>
-              </tr>
-
-              <!-- Long options: two-rows layout (2 options per row with colspan 3) -->
-              <template v-else>
-                <tr class="q-options-row">
-                  <td class="opt-num-cell font-mono font-weight-black">1</td>
-                  <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                    <span :dir="isLtrText(getOptionText(q, 0)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 0))"></span>
-                  </td>
-                  <td class="opt-num-cell font-mono font-weight-black">2</td>
-                  <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                    <span :dir="isLtrText(getOptionText(q, 1)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 1))"></span>
-                  </td>
-                </tr>
-                <tr class="q-options-row">
-                  <td class="opt-num-cell font-mono font-weight-black">3</td>
-                  <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                    <span :dir="isLtrText(getOptionText(q, 2)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 2))"></span>
-                  </td>
-                  <td class="opt-num-cell font-mono font-weight-black">4</td>
-                  <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                    <span :dir="isLtrText(getOptionText(q, 3)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 3))"></span>
-                  </td>
-                </tr>
-              </template>
-            </template>
-          </tbody>
-        </table>
-
-        <!-- Bottom Footer Banner -->
-        <div class="exam-paper-end-banner text-center font-weight-black">
-          {{ endBannerText }}
-        </div>
-
-      </div>
-
     </div>
 
     <!-- ════════════════════════════════════════════════════════════ -->
-    <!-- ── MODE 2: A4 PORTRAIT MODE (TWO DISTINCT CONSECUTIVE PAGES)  -->
+    <!-- ── MODE 1: A3 SPREAD MODE (SINGLE SHEET - 2 A4 COLUMNS) ── -->
     <!-- ════════════════════════════════════════════════════════════ -->
-    <div v-else class="a4-pages-wrapper">
-
-      <!-- ── PAGE 1 (A4): HEADER + TF + PART 1 MCQs ─────────────── -->
-      <div class="a4-sheet-page sheet-page-1">
-        <div class="page-content-wrapper">
-          <!-- 1. Official Header Box (Rows 1-5 Top Section + Row 6 Bottom Student Bar) -->
-          <div class="official-header-box mb-1" :dir="isEnglish ? 'ltr' : 'rtl'">
-            <!-- Top Section: Rows 1 to 5 -->
-            <table class="table-top-section w-100">
-              <colgroup>
-                <col style="width: 12.0%;">
-                <col style="width: 7.5%;">
-                <col style="width: 34.5%;">
-                <col style="width: 9.0%;">
-                <col style="width: 18.0%;">
-                <col style="width: 19.0%;">
-              </colgroup>
-              <tbody>
-                <!-- Row 1: Student Photo (spans 5) + Governorate & Directorate + Republic Emblem (spans 5) -->
-                <tr>
-                  <!-- Far Right: Student Photo Box (spans rows 1 to 5) -->
-                  <td rowspan="5" class="student-photo-cell">
-                    <div class="student-photo-frame">
-                      <img v-if="displayStudentPhoto" :src="displayStudentPhoto" alt="صورة الطالب" class="student-photo-img" />
-                      <div
-                        v-else
-                        class="photo-placeholder"
-                        :style="headerPhotoStyle === 'official_print' ? 'font-size: 0.65rem; font-weight: 800; line-height: 1.3;' : 'font-size: 0.55rem; line-height: 1.2;'"
-                      >
-                        {{ headerPhotoStyle === 'official_print' ? 'صورة شخصية' : 'موضع ختم وتوقيع المركز' }}
-                      </div>
-                    </div>
-                  </td>
-
-                  <!-- Governorate & Directorate -->
-                  <td class="font-weight-bold" style="font-size: 0.68rem;">المحافظة</td>
-                  <td class="font-weight-bold" style="font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                    {{ displayGovernorate || '................' }}
-                  </td>
-                  <td class="font-weight-bold" style="font-size: 0.68rem;">المديرية</td>
-                  <td class="font-weight-bold" style="font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                    {{ displayDirectorate || '................' }}
-                  </td>
-
-                  <!-- Far Left: Republic Emblem Logo & Text (spans rows 1 to 5) -->
-                  <td rowspan="5" class="emblem-cell">
-                    <img src="/yemen_eagle_official.png" alt="شعار الجمهورية" class="republic-logo" />
-                    <div v-if="isEnglish" class="font-weight-black text-center" style="line-height: 1.15;">
-                      <div style="font-size: 0.60rem; font-weight: 800;">Republic of Yemen</div>
-                      <div style="font-size: 0.54rem; font-weight: 800;">Ministry of Education</div>
-                      <div style="font-size: 0.50rem; font-weight: 800;">Supreme Exam Committee</div>
-                      <div style="font-size: 0.56rem; font-weight: 900; margin-top: 1px;">Central Secret Press</div>
-                    </div>
-                    <div v-else class="font-weight-black text-center" style="line-height: 1.2;">
-                      <div style="font-size: 0.78rem; font-weight: 900;">الجمهورية اليمنية</div>
-                      <div style="font-size: 0.64rem; font-weight: 800; line-height: 1.15;">وزارة التربية والتعليم</div>
-                      <div style="font-size: 0.60rem; font-weight: 800; line-height: 1.15;">اللجنة العليا للإختبارات</div>
-                      <div style="font-size: 0.64rem; font-weight: 900; margin-top: 1px;">لجنة المطبعة السرية المركزية</div>
-                    </div>
-                  </td>
-                </tr>
-
-                <!-- Row 2: Center & Center Code -->
-                <tr>
-                  <td class="font-weight-bold" style="font-size: 0.68rem;">المركز</td>
-                  <td class="font-weight-bold" style="font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                    {{ displayCenterName || '................................................' }}
-                  </td>
-                  <td class="font-weight-bold" style="font-size: 0.68rem;">رقمه</td>
-                  <td class="font-weight-bold font-mono" style="font-size: 0.74rem;">
-                    {{ displayCenterCode || '----' }}
-                  </td>
-                </tr>
-
-                <!-- Row 3: Time, Day, Date (Exact match to real ministerial layout) -->
-                <tr>
-                  <td class="font-weight-bold" style="font-size: 0.68rem;">الزمن</td>
-                  <td class="font-weight-bold time-cell" style="padding: 1px 2px; line-height: 1.2;">
-                    <div v-if="displayTimeLine1" style="font-size: 0.58rem; white-space: nowrap;">{{ displayTimeLine1 }}</div>
-                    <div v-else style="font-size: 0.58rem; white-space: nowrap;">ساعتان</div>
-                    <div v-if="displayTimeLine2" style="font-size: 0.54rem; margin-top: 1px; white-space: nowrap;">{{ displayTimeLine2 }}</div>
-                  </td>
-                  <td class="font-weight-bold" style="font-size: 0.68rem;">اليوم</td>
-                  <td class="font-weight-bold" style="font-size: 0.68rem; white-space: nowrap;">
-                    {{ displayDayName || '................' }}
-                  </td>
-                </tr>
-
-                <!-- Row 4: Stage Title & Academic Year (colspan 4) -->
-                <tr>
-                  <td colspan="4" class="font-weight-black stage-year-cell" style="padding: 2px 2px; text-align: center; overflow: hidden; line-height: 1.25;">
-                    <div v-if="displayStageLine1" style="font-size: 0.60rem; white-space: nowrap; letter-spacing: -0.2px;">{{ displayStageLine1 }}</div>
-                    <div v-else style="font-size: 0.60rem; white-space: nowrap;">اختبار الشهادة العامة</div>
-                    <div v-if="displayStageLine2" style="font-size: 0.58rem; margin-top: 1px;">{{ displayStageLine2 }}</div>
-                  </td>
-                </tr>
-
-                <!-- Row 5: Subject & Envelope No -->
-                <tr>
-                  <td class="font-weight-bold" style="font-size: 0.68rem;">اسم المادة</td>
-                  <td class="font-weight-black" style="font-size: 0.84rem;">
-                    {{ (isEnglish ? 'English' : displaySubject) || '................' }}
-                  </td>
-                  <td class="font-weight-bold" style="font-size: 0.68rem;">رقم مظروف</td>
-                  <td class="font-weight-bold font-mono" style="font-size: 0.74rem;">
-                    {{ displayEnvelopeNo || '1' }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-
-            <!-- Row 6: Exact Match to Original (Bottom Student Info Bar) -->
-            <table class="table-bottom-bar w-100">
-              <colgroup>
-                <col style="width: 12.0%;">
-                <col style="width: 46.5%;">
-                <col style="width: 9.5%;">
-                <col style="width: 13.0%;">
-                <col style="width: 9.5%;">
-                <col style="width: 9.5%;">
-              </colgroup>
-              <tbody>
-                <tr>
-                  <td class="font-weight-black" style="font-size: 0.78rem;">الاسم</td>
-                  <td class="font-weight-black" style="font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                    {{ displayStudentName || '....................................................................' }}
-                  </td>
-                  <td class="font-weight-black" style="font-size: 0.70rem;">رقم الجلوس</td>
-                  <td class="font-weight-black font-mono" style="font-size: 0.85rem;">
-                    {{ displaySeatNumber || '........................' }}
-                  </td>
-                  <td class="font-weight-black" style="font-size: 0.70rem;">مسلسل</td>
-                  <td class="font-weight-black font-mono" style="font-size: 0.85rem;">
-                    {{ displaySecretNumber || '............' }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- 2. True / False Section -->
-          <div v-if="tfQuestions.length > 0" class="tf-section-wrapper mb-1" :dir="isEnglish ? 'ltr' : 'rtl'">
-            <div class="instruction-banner py-1 font-weight-bold" :class="isEnglish ? 'text-start ps-2' : 'text-right pe-2 ps-2'">
-              {{ tfInstructionText }}
-            </div>
-            <table class="table-tf w-100" :dir="isEnglish ? 'ltr' : 'rtl'">
-              <colgroup>
-                <col style="width: 26px;">
-                <col style="width: 32px;">
-                <col style="width: auto;">
-              </colgroup>
-              <tbody>
-                <tr v-for="q in tfQuestions" :key="`a4-tf-${q.orderIndex}`" class="tf-row">
-                  <td class="q-index-cell text-center font-weight-black font-mono">{{ q.displayOrder || q.orderIndex }}</td>
-                  <td class="q-paren-cell text-center"><span class="paren-box">(&nbsp;&nbsp;)</span></td>
-                  <td class="q-text-cell pe-2 ps-2 py-1 font-weight-bold" :class="isEnglish ? 'text-left' : 'text-right'" v-html="formatQuestionContent(q.content)"></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Reading Passage Section (if provided) -->
-          <div v-if="effectiveReadingPassage" class="reading-passage-box mb-1" :dir="isEnglish ? 'ltr' : 'rtl'">
-            <div class="instruction-banner py-1 font-weight-bold" :class="isEnglish ? 'text-start ps-2' : 'text-center'">
-              {{ readingPassageHeader }}
-            </div>
-            <div class="passage-text-content p-2 bg-white" style="border: 1px solid #000; font-size: 0.74rem; line-height: 1.35;">
-              {{ effectiveReadingPassage }}
-            </div>
-          </div>
-
-          <!-- 3. MCQ Part 1 -->
-          <div v-if="col1McqQuestions.length > 0" class="mcq-section-wrapper" :dir="isEnglish ? 'ltr' : 'rtl'">
-            <div class="instruction-banner py-1 font-weight-bold" :class="isEnglish ? 'text-start ps-2' : 'text-right pe-2 ps-2'">
-              {{ mcqInstructionText }}
-            </div>
-            <table class="table-mcq-continuous w-100" :dir="isEnglish ? 'ltr' : 'rtl'">
-              <colgroup>
-                <col style="width: 26px;">
-                <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-                <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-                <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-                <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-              </colgroup>
-              <tbody>
-                <template v-for="q in col1McqQuestions" :key="`a4-mcq-${q.orderIndex}`">
-                  <tr class="q-stem-row">
-                    <td
-                      :rowspan="getOptionsLayout(q) === 'two-rows' ? 3 : 2"
-                      class="q-num-cell text-center font-weight-black font-mono"
-                    >
-                      {{ q.displayOrder || q.orderIndex }}
-                    </td>
-                    <td colspan="8" class="q-stem-cell pe-2 ps-2 py-1 font-weight-bold" :class="isEnglish ? 'text-left' : 'text-right'">
-                      <div v-if="q.image || q.figure" class="d-flex align-center justify-space-between w-100">
-                        <span v-html="formatQuestionContent(q.content)"></span>
-                        <img :src="q.image || q.figure" alt="رسم توضيحي للسؤال" class="q-diagram-img ms-2" />
-                      </div>
-                      <span v-else v-html="formatQuestionContent(q.content)"></span>
-                    </td>
-                  </tr>
-
-                  <!-- Short options: single-row layout -->
-                  <tr v-if="getOptionsLayout(q) === 'single-row'" class="q-options-row text-center">
-                    <td class="opt-num-cell font-mono font-weight-black">1</td>
-                    <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                      <span :dir="isLtrText(getOptionText(q, 0)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 0))"></span>
-                    </td>
-                    <td class="opt-num-cell font-mono font-weight-black">2</td>
-                    <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                      <span :dir="isLtrText(getOptionText(q, 1)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 1))"></span>
-                    </td>
-                    <td class="opt-num-cell font-mono font-weight-black">3</td>
-                    <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                      <span :dir="isLtrText(getOptionText(q, 2)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 2))"></span>
-                    </td>
-                    <td class="opt-num-cell font-mono font-weight-black">4</td>
-                    <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                      <span :dir="isLtrText(getOptionText(q, 3)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 3))"></span>
-                    </td>
-                  </tr>
-
-                  <!-- Long options: two-rows layout (2 options per row with colspan 3) -->
-                  <template v-else>
-                    <tr class="q-options-row">
-                      <td class="opt-num-cell font-mono font-weight-black">1</td>
-                      <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                        <span :dir="isLtrText(getOptionText(q, 0)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 0))"></span>
-                      </td>
-                      <td class="opt-num-cell font-mono font-weight-black">2</td>
-                      <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                        <span :dir="isLtrText(getOptionText(q, 1)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 1))"></span>
-                      </td>
-                    </tr>
-                    <tr class="q-options-row">
-                      <td class="opt-num-cell font-mono font-weight-black">3</td>
-                      <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                        <span :dir="isLtrText(getOptionText(q, 2)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 2))"></span>
-                      </td>
-                      <td class="opt-num-cell font-mono font-weight-black">4</td>
-                      <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                        <span :dir="isLtrText(getOptionText(q, 3)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 3))"></span>
-                      </td>
-                    </tr>
-                  </template>
-                </template>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Empty State Alert if No Questions -->
-          <div v-if="!questions || questions.length === 0" class="no-questions-placeholder text-center py-8 px-4 my-4 rounded-lg bg-grey-lighten-4" style="border: 2px dashed #9e9e9e;">
-            <v-icon color="warning" size="36" class="mb-2">mdi-alert-circle-outline</v-icon>
-            <div class="text-subtitle-2 font-weight-bold text-grey-darken-3">
-              لا توجد أسئلة مسجلة للنموذج ({{ modelCode || 'A' }}) في هذا الاختبار
-            </div>
-            <div class="text-caption text-grey-darken-1 mt-1">
-              لم يتم ربط أي أسئلة في بنك الأسئلة لهذا النموذج حتى الآن، يرجى تجهيز الأسئلة وتوليد النماذج أولاً.
-            </div>
-          </div>
-
-          <!-- Bottom Footer Banner on Page 1 if only 1 page -->
-          <div v-if="!hasSecondPage && (questions && questions.length > 0)" class="exam-paper-end-banner text-center font-weight-black">
-            {{ endBannerText }}
-          </div>
+    <div v-if="isA3Landscape" class="exam-sheet-frame" :class="hasSecondPage ? 'columns-two' : 'columns-one'">
+      <!-- COLUMN 1 (RIGHT): HEADER + CONSTANTS + TF + MCQ PART 1 -->
+      <div class="sheet-column column-right">
+        <!-- Authentic Huge HORIZONTAL Serif Halftone Watermark strictly BELOW the Header (3 stamps) -->
+        <div v-if="showWatermark && effectiveWatermarkText" class="paper-watermark-layer" aria-hidden="true">
+          <span
+            v-for="n in 3"
+            :key="`wm1-${n}`"
+            class="paper-watermark-item"
+            :class="{ 'wm-long': effectiveWatermarkText.length > 6 }"
+          >{{ effectiveWatermarkText }}</span>
         </div>
 
-        <!-- Page 1 Footer -->
-        <div class="a4-page-footer d-print-none d-flex justify-space-between align-center font-weight-bold pt-2 mt-2 border-t">
-          <span>{{ isEnglish ? 'English' : examSubject }} • {{ isEnglish ? 'Form' : 'النموذج' }} ({{ modelCode || '1' }})</span>
-          <span>{{ isEnglish ? (hasSecondPage ? 'Page 1 of 2 (Turn over)' : 'Page 1 of 1') : (hasSecondPage ? 'الصفحة 1 من 2 (يتبع في الصفحة التالية)' : 'الصفحة 1 من 1') }}</span>
+        <div class="sheet-foreground">
+          <QuestionPaperHeader
+            :is-english="isEnglish"
+            :governorate="displayGovernorate"
+            :directorate="displayDirectorate"
+            :center-name="displayCenterName"
+            :center-code="displayCenterCode"
+            :time-line1="displayTimeLine1"
+            :time-line2="displayTimeLine2"
+            :day-name="displayDayName"
+            :stage-line1="displayStageLine1"
+            :stage-line2="displayStageLine2"
+            :subject-name="displaySubject"
+            :envelope-no="displayEnvelopeNo"
+            :student-name="displayStudentName"
+            :seat-number="displaySeatNumber"
+            :secret-number="displaySecretNumber"
+            :student-photo="displayStudentPhoto"
+            :model-code="String(modelCode || '')"
+            :qr-data-url="qrDataUrl"
+            :header-photo-style="headerPhotoStyle"
+            :show-student-bar="showStudentBar"
+            :calculator-policy="effectiveCalculatorPolicy"
+          />
+
+          <div v-for="(cUrl, cIdx) in resolvedConstantsImages" :key="`a3-const-${cIdx}`" class="constants-banner-box">
+            <img :src="cUrl" alt="ثوابت عامة" class="constants-banner-img" />
+          </div>
+
+          <QuestionPaperQuestionRows
+            mode="tf"
+            :questions="tfQuestions"
+            :banner-text="tfInstructionText"
+            :reference-code="effectiveReferenceCode"
+            :is-english="isEnglish"
+            :img-scale="autoImgScale"
+            :image-aspect-map="imageAspectMap"
+            @image-loaded="onQuestionImageLoaded"
+          />
+
+          <div v-if="effectiveReadingPassage" class="reading-passage-box">
+            <table class="instruction-banner-table w-100">
+              <tbody>
+                <tr>
+                  <td class="instruction-banner-text" :class="isEnglish ? 'text-start' : ''">{{ readingPassageHeader }}</td>
+                  <td v-if="effectiveReferenceCode" class="instruction-ref-code">{{ effectiveReferenceCode }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="passage-text-content">{{ effectiveReadingPassage }}</div>
+          </div>
+
+          <QuestionPaperQuestionRows
+            mode="mcq"
+            :questions="col1McqQuestions"
+            :banner-text="effectiveReadingPassage ? '' : mcqInstructionText"
+            :reference-code="effectiveReferenceCode"
+            :suppress-header-text="autoExtractedPassageRaw"
+            :is-english="isEnglish"
+            :img-scale="autoImgScale"
+            :image-aspect-map="imageAspectMap"
+            @image-loaded="onQuestionImageLoaded"
+          />
+
+          <template v-if="!hasSecondPage">
+            <QuestionPaperQuestionRows
+              mode="essay"
+              :questions="essayQuestions"
+              :banner-text="essayInstructionText"
+              :reference-code="effectiveReferenceCode"
+              :is-english="isEnglish"
+              :img-scale="autoImgScale"
+            :image-aspect-map="imageAspectMap"
+            @image-loaded="onQuestionImageLoaded"
+            />
+          </template>
+
+          <div v-if="normalizedAllQuestions.length === 0" class="no-questions-placeholder text-center py-8 px-4 my-4 rounded-lg bg-grey-lighten-4" style="border: 2px dashed #9e9e9e;">
+            <v-icon color="warning" size="36" class="mb-2">mdi-alert-circle-outline</v-icon>
+            <div class="text-subtitle-2 font-weight-bold text-grey-darken-3">
+              لا توجد أسئلة مسجلة للنموذج ({{ modelCode || 'M01' }}) في هذا الاختبار
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- ── PAGE 2 (A4): PART 2 MCQs (Q30 to Q50) + END BANNER ─── -->
-      <div v-if="hasSecondPage" class="a4-sheet-page sheet-page-2 mt-4">
+      <!-- COLUMN 2 (LEFT): MCQ PART 2 + ESSAY (Strict equal 282mm frame!) -->
+      <div v-if="hasSecondPage" class="sheet-column column-left">
+        <!-- Authentic Huge HORIZONTAL Serif Halftone Watermark across Page 2 (3 stamps) -->
+        <div v-if="showWatermark && effectiveWatermarkText" class="paper-watermark-layer watermark-page-2" aria-hidden="true">
+          <span
+            v-for="n in 3"
+            :key="`wm2-${n}`"
+            class="paper-watermark-item"
+            :class="{ 'wm-long': effectiveWatermarkText.length > 6 }"
+          >{{ effectiveWatermarkText }}</span>
+        </div>
+
+        <div class="sheet-foreground">
+          <QuestionPaperQuestionRows
+            mode="mcq"
+            :questions="col2McqQuestions"
+            :reference-code="effectiveReferenceCode"
+            :suppress-header-text="autoExtractedPassageRaw"
+            :is-english="isEnglish"
+            :img-scale="autoImgScale"
+            :image-aspect-map="imageAspectMap"
+            @image-loaded="onQuestionImageLoaded"
+          />
+
+          <QuestionPaperQuestionRows
+            mode="essay"
+            :questions="essayQuestions"
+            :banner-text="essayInstructionText"
+            :reference-code="effectiveReferenceCode"
+            :is-english="isEnglish"
+            :img-scale="autoImgScale"
+            :image-aspect-map="imageAspectMap"
+            @image-loaded="onQuestionImageLoaded"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════ -->
+    <!-- ── MODE 2: A4 PORTRAIT MODE (TWO SEPARATE A4 PAGES) ────── -->
+    <!-- ════════════════════════════════════════════════════════════ -->
+    <div v-else class="a4-pages-wrapper">
+      <!-- PAGE 1 (A4) -->
+      <div class="a4-sheet-page sheet-page-1">
         <div class="page-content-wrapper">
-          <!-- MCQs Part 2 (Starts directly at Q30 like authentic ministerial layout) -->
-          <div class="mcq-section-wrapper" :dir="isEnglish ? 'ltr' : 'rtl'">
-            <table class="table-mcq-continuous w-100" :dir="isEnglish ? 'ltr' : 'rtl'">
-              <colgroup>
-                <col style="width: 26px;">
-                <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-                <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-                <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-                <col style="width: 20px;"><col style="width: calc(25% - 26.5px);">
-              </colgroup>
-              <tbody>
-                <template v-for="q in col2McqQuestions" :key="`a4-mcq2-${q.orderIndex}`">
-                  <tr class="q-stem-row">
-                    <td
-                      :rowspan="getOptionsLayout(q) === 'two-rows' ? 3 : 2"
-                      class="q-num-cell text-center font-weight-black font-mono"
-                    >
-                      {{ q.displayOrder || q.orderIndex }}
-                    </td>
-                    <td colspan="8" class="q-stem-cell pe-2 ps-2 py-1 font-weight-bold" :class="isEnglish ? 'text-left' : 'text-right'">
-                      <div v-if="q.image || q.figure" class="d-flex align-center justify-space-between w-100">
-                        <span v-html="formatQuestionContent(q.content)"></span>
-                        <img :src="q.image || q.figure" alt="رسم توضيحي للسؤال" class="q-diagram-img ms-2" />
-                      </div>
-                      <span v-else v-html="formatQuestionContent(q.content)"></span>
-                    </td>
-                  </tr>
-
-                  <!-- Short options: single-row layout -->
-                  <tr v-if="getOptionsLayout(q) === 'single-row'" class="q-options-row text-center">
-                    <td class="opt-num-cell font-mono font-weight-black">1</td>
-                    <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                      <span :dir="isLtrText(getOptionText(q, 0)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 0))"></span>
-                    </td>
-                    <td class="opt-num-cell font-mono font-weight-black">2</td>
-                    <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                      <span :dir="isLtrText(getOptionText(q, 1)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 1))"></span>
-                    </td>
-                    <td class="opt-num-cell font-mono font-weight-black">3</td>
-                    <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                      <span :dir="isLtrText(getOptionText(q, 2)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 2))"></span>
-                    </td>
-                    <td class="opt-num-cell font-mono font-weight-black">4</td>
-                    <td class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-start ps-1' : 'text-center'">
-                      <span :dir="isLtrText(getOptionText(q, 3)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 3))"></span>
-                    </td>
-                  </tr>
-
-                  <!-- Long options: two-rows layout (2 options per row with colspan 3) -->
-                  <template v-else>
-                    <tr class="q-options-row">
-                      <td class="opt-num-cell font-mono font-weight-black">1</td>
-                      <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                        <span :dir="isLtrText(getOptionText(q, 0)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 0))"></span>
-                      </td>
-                      <td class="opt-num-cell font-mono font-weight-black">2</td>
-                      <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                        <span :dir="isLtrText(getOptionText(q, 1)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 1))"></span>
-                      </td>
-                    </tr>
-                    <tr class="q-options-row">
-                      <td class="opt-num-cell font-mono font-weight-black">3</td>
-                      <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                        <span :dir="isLtrText(getOptionText(q, 2)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 2))"></span>
-                      </td>
-                      <td class="opt-num-cell font-mono font-weight-black">4</td>
-                      <td colspan="3" class="opt-text-cell font-weight-bold" :class="isEnglish ? 'text-left ps-2' : 'text-right pe-2 ps-1'">
-                        <span :dir="isLtrText(getOptionText(q, 3)) ? 'ltr' : 'auto'" class="opt-text-inner" v-html="formatOptionContent(getOptionText(q, 3))"></span>
-                      </td>
-                    </tr>
-                  </template>
-                </template>
-              </tbody>
-            </table>
+          <div v-if="showWatermark && effectiveWatermarkText" class="paper-watermark-layer" aria-hidden="true">
+            <span
+              v-for="n in 3"
+              :key="`wma1-${n}`"
+              class="paper-watermark-item"
+              :class="{ 'wm-long': effectiveWatermarkText.length > 6 }"
+            >{{ effectiveWatermarkText }}</span>
           </div>
 
-          <!-- Bottom Footer Banner -->
-          <div v-if="questions && questions.length > 0" class="exam-paper-end-banner text-center font-weight-black">
-            {{ endBannerText }}
+          <div class="sheet-foreground">
+            <QuestionPaperHeader
+              :is-english="isEnglish"
+              :governorate="displayGovernorate"
+              :directorate="displayDirectorate"
+              :center-name="displayCenterName"
+              :center-code="displayCenterCode"
+              :time-line1="displayTimeLine1"
+              :time-line2="displayTimeLine2"
+              :day-name="displayDayName"
+              :stage-line1="displayStageLine1"
+              :stage-line2="displayStageLine2"
+              :subject-name="displaySubject"
+              :envelope-no="displayEnvelopeNo"
+              :student-name="displayStudentName"
+              :seat-number="displaySeatNumber"
+              :secret-number="displaySecretNumber"
+              :student-photo="displayStudentPhoto"
+              :model-code="String(modelCode || '')"
+              :qr-data-url="qrDataUrl"
+              :header-photo-style="headerPhotoStyle"
+              :show-student-bar="showStudentBar"
+              :calculator-policy="effectiveCalculatorPolicy"
+            />
+
+            <div v-for="(cUrl, cIdx) in resolvedConstantsImages" :key="`a4-const-${cIdx}`" class="constants-banner-box">
+              <img :src="cUrl" alt="ثوابت عامة" class="constants-banner-img" />
+            </div>
+
+            <QuestionPaperQuestionRows
+              mode="tf"
+              :questions="tfQuestions"
+              :banner-text="tfInstructionText"
+              :reference-code="effectiveReferenceCode"
+              :is-english="isEnglish"
+              :img-scale="autoImgScale"
+            :image-aspect-map="imageAspectMap"
+            @image-loaded="onQuestionImageLoaded"
+            />
+
+            <div v-if="effectiveReadingPassage" class="reading-passage-box">
+              <table class="instruction-banner-table w-100">
+                <tbody>
+                  <tr>
+                    <td class="instruction-banner-text" :class="isEnglish ? 'text-start' : ''">{{ readingPassageHeader }}</td>
+                    <td v-if="effectiveReferenceCode" class="instruction-ref-code">{{ effectiveReferenceCode }}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="passage-text-content">{{ effectiveReadingPassage }}</div>
+            </div>
+
+            <QuestionPaperQuestionRows
+              mode="mcq"
+              :questions="col1McqQuestions"
+              :banner-text="effectiveReadingPassage ? '' : mcqInstructionText"
+              :reference-code="effectiveReferenceCode"
+              :suppress-header-text="autoExtractedPassageRaw"
+              :is-english="isEnglish"
+              :img-scale="autoImgScale"
+            :image-aspect-map="imageAspectMap"
+            @image-loaded="onQuestionImageLoaded"
+            />
+
+            <template v-if="!hasSecondPage">
+              <QuestionPaperQuestionRows
+                mode="essay"
+                :questions="essayQuestions"
+                :banner-text="essayInstructionText"
+                :reference-code="effectiveReferenceCode"
+                :is-english="isEnglish"
+                :img-scale="autoImgScale"
+            :image-aspect-map="imageAspectMap"
+            @image-loaded="onQuestionImageLoaded"
+              />
+            </template>
+
+            <div v-if="normalizedAllQuestions.length === 0" class="no-questions-placeholder text-center py-8 px-4 my-4 rounded-lg bg-grey-lighten-4" style="border: 2px dashed #9e9e9e;">
+              <v-icon color="warning" size="36" class="mb-2">mdi-alert-circle-outline</v-icon>
+              <div class="text-subtitle-2 font-weight-bold text-grey-darken-3">
+                لا توجد أسئلة مسجلة للنموذج ({{ modelCode || 'M01' }}) في هذا الاختبار
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Page 2 Footer -->
         <div class="a4-page-footer d-print-none d-flex justify-space-between align-center font-weight-bold pt-2 mt-2 border-t">
-          <span>{{ isEnglish ? 'English' : examSubject }} • {{ isEnglish ? 'Form' : 'النموذج' }} ({{ modelCode || '1' }})</span>
+          <span>{{ isEnglish ? 'English' : examSubject }} • {{ isEnglish ? 'Form' : 'النموذج' }} ({{ modelCode || 'M01' }})</span>
+          <span>{{ hasSecondPage ? (isEnglish ? 'Page 1 of 2' : 'الصفحة 1 من 2') : (isEnglish ? 'Page 1 of 1' : 'الصفحة 1 من 1') }}</span>
+        </div>
+      </div>
+
+      <!-- PAGE 2 (A4) -->
+      <div v-if="hasSecondPage" class="a4-sheet-page sheet-page-2 mt-4">
+        <div class="page-content-wrapper">
+          <div v-if="showWatermark && effectiveWatermarkText" class="paper-watermark-layer watermark-page-2" aria-hidden="true">
+            <span
+              v-for="n in 3"
+              :key="`wma2-${n}`"
+              class="paper-watermark-item"
+              :class="{ 'wm-long': effectiveWatermarkText.length > 6 }"
+            >{{ effectiveWatermarkText }}</span>
+          </div>
+
+          <div class="sheet-foreground">
+            <QuestionPaperQuestionRows
+              mode="mcq"
+              :questions="col2McqQuestions"
+              :reference-code="effectiveReferenceCode"
+              :suppress-header-text="autoExtractedPassageRaw"
+              :is-english="isEnglish"
+              :img-scale="autoImgScale"
+            :image-aspect-map="imageAspectMap"
+            @image-loaded="onQuestionImageLoaded"
+            />
+
+            <QuestionPaperQuestionRows
+              mode="essay"
+              :questions="essayQuestions"
+              :banner-text="essayInstructionText"
+              :reference-code="effectiveReferenceCode"
+              :is-english="isEnglish"
+              :img-scale="autoImgScale"
+            :image-aspect-map="imageAspectMap"
+            @image-loaded="onQuestionImageLoaded"
+            />
+          </div>
+        </div>
+
+        <div class="a4-page-footer d-print-none d-flex justify-space-between align-center font-weight-bold pt-2 mt-2 border-t">
+          <span>{{ isEnglish ? 'English' : examSubject }} • {{ isEnglish ? 'Form' : 'النموذج' }} ({{ modelCode || 'M01' }})</span>
           <span>{{ isEnglish ? 'Page 2 of 2' : 'الصفحة 2 من 2' }}</span>
         </div>
       </div>
-
     </div>
-
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { printOfficialQuestionPaper } from '@/pages/OMRSystem/utils/omrPrint'
-import { sanitizeHtml } from '@/utils/sanitizeHtml'
+import {
+  exportOfficialQuestionPaperImage,
+  exportOfficialQuestionPaperPdf,
+} from './questionPaperExporter'
+import QuestionPaperHeader from './QuestionPaperHeader.vue'
+import QuestionPaperQuestionRows from './QuestionPaperQuestionRows.vue'
+import { buildOfficialQuestionPaperSharedCss } from './questionPaperPrintStyles'
+import {
+  PAPER_SPECS,
+  type PaperDensity,
+  type PaperQuestionInput,
+  classifyPaperQuestion,
+  resolvePaperMediaUrl,
+  buildEssayHeaderTitle,
+  generateHeaderQrDataUrl,
+  computeAutoFitSplit,
+} from './questionPaperEngine'
+
+const SHARED_STYLE_ID = 'yemeni-official-question-paper-shared-css'
+
+function ensureSharedPaperStylesInjected() {
+  if (typeof document === 'undefined') return
+  let el = document.getElementById(SHARED_STYLE_ID) as HTMLStyleElement | null
+  const css = buildOfficialQuestionPaperSharedCss()
+  if (!el) {
+    el = document.createElement('style')
+    el.id = SHARED_STYLE_ID
+    el.textContent = css
+    document.head.appendChild(el)
+  } else if (el.textContent !== css) {
+    el.textContent = css
+  }
+}
 
 const paperRootRef = ref<HTMLElement | null>(null)
+const measureSandboxRef = ref<HTMLElement | null>(null)
+const mmRulerRef = ref<HTMLElement | null>(null)
+const measureTopRef = ref<HTMLElement | null>(null)
+const measureMcqHostRef = ref<HTMLElement | null>(null)
+const measureBottomRef = ref<HTMLElement | null>(null)
 
 const props = withDefaults(
   defineProps<{
@@ -849,6 +541,7 @@ const props = withDefaults(
     seatNumber?: string | number
     secretNumber?: string | number
     modelCode?: string | number
+    referenceCode?: string
     studentPhoto?: string
     tfMark?: number
     mcqMark?: number
@@ -857,22 +550,14 @@ const props = withDefaults(
     isBlankMode?: boolean
     showDiagnostics?: boolean
     hideToolbar?: boolean
-    questions?: Array<{
-      id?: string | number
-      orderIndex: number
-      content: string
-      questionType?: string
-      assignedMark?: number
-      image?: string
-      figure?: string
-      options?: Array<{
-        id?: string | number
-        letter?: string
-        arabic_letter?: string
-        text: string
-        isTrue?: boolean
-      }>
-    }>
+    allowCalculator?: boolean | null
+    calculatorPolicy?: 'auto' | 'none' | 'allowed' | 'prohibited'
+    showStudentBar?: boolean
+    showWatermark?: boolean
+    watermarkText?: string
+    constantsImages?: Array<string | { image: string; file_name?: string; role?: string }>
+    densityOverride?: PaperDensity | 'auto'
+    questions?: PaperQuestionInput[]
     defaultLayout?: 'a3' | 'a4' | 'auto'
     headerPhotoStyle?: 'official_print' | 'center_stamp'
   }>(),
@@ -892,7 +577,8 @@ const props = withDefaults(
     studentName: '',
     seatNumber: '',
     secretNumber: '',
-    modelCode: '1',
+    modelCode: 'M01',
+    referenceCode: '',
     studentPhoto: '',
     headerPhotoStyle: 'official_print',
     tfMark: 1,
@@ -902,32 +588,49 @@ const props = withDefaults(
     isBlankMode: false,
     showDiagnostics: false,
     hideToolbar: false,
+    allowCalculator: null,
+    calculatorPolicy: 'auto',
+    showStudentBar: true,
+    showWatermark: true,
+    watermarkText: '',
+    constantsImages: () => [],
+    densityOverride: 'auto',
     questions: () => [],
-    defaultLayout: 'auto',
+    defaultLayout: 'a3',
   }
 )
 
-const paperSizeSetting = ref<'a3' | 'a4'>('a4')
+const paperSizeSetting = ref<'a3' | 'a4'>('a3')
+const qrDataUrl = ref<string>('')
+const imageAspectMap = ref<Record<string, number>>({})
+const autoDensity = ref<PaperDensity>('normal')
+const autoImgScale = ref<number>(1)
+const measuredSplitIndex = ref<number | null>(null)
+let measureTimer: number | null = null
+let refinePassCount = 0
 
 watch(
   () => [props.defaultLayout, (props.questions || []).length],
   () => {
-    if (props.defaultLayout === 'a3') {
+    if (props.defaultLayout === 'a4') {
+      paperSizeSetting.value = 'a4'
+    } else if (props.defaultLayout === 'a3') {
       paperSizeSetting.value = 'a3'
     } else {
-      paperSizeSetting.value = 'a4'
+      paperSizeSetting.value = (props.questions || []).length > 18 ? 'a3' : 'a4'
     }
   },
   { immediate: true }
 )
-const isA3Landscape = computed(() => paperSizeSetting.value === 'a3')
 
-// Detect if exam is English based on subject or question contents
+const isA3Landscape = computed(() => paperSizeSetting.value === 'a3')
+const activeDensity = computed<PaperDensity>(() =>
+  props.densityOverride && props.densityOverride !== 'auto' ? props.densityOverride : autoDensity.value
+)
+
 const isEnglish = computed(() => {
   const subj = (props.examSubject || '').trim().toLowerCase()
-  if (subj.includes('english') || subj.includes('انجليز') || subj.includes('إنجليز')) {
-    return true
-  }
+  if (subj.includes('english') || subj.includes('انجليز') || subj.includes('إنجليز')) return true
   const qs = props.questions || []
   if (qs.length > 0) {
     let latinCount = 0
@@ -937,15 +640,12 @@ const isEnglish = computed(() => {
       latinCount += (text.match(/[a-zA-Z]/g) || []).length
       arabicCount += (text.match(/[\u0600-\u06FF]/g) || []).length
     }
-    // Only genuine English exam if Latin letters dominate and Arabic is virtually absent
-    if (latinCount > 50 && arabicCount < 15) {
-      return true
-    }
+    if (latinCount > 50 && arabicCount < 15) return true
   }
   return false
 })
 
-// ── Pure Authentic Data Getters (Without fake mock text) ──
+// ── Metadata Display Getters ─────────────────────────────────────────────────
 const displayGovernorate = computed(() => props.governorate?.trim() || '')
 const displayDirectorate = computed(() => props.directorate?.trim() || '')
 const displayCenterName = computed(() => props.centerName?.trim() || '')
@@ -957,9 +657,7 @@ const displayDayName = computed(() => props.dayName?.trim() || '')
 const displayTimeLine1 = computed(() => {
   if (props.examTime?.trim()) {
     const t = props.examTime.trim()
-    if (t.includes('وحتى')) {
-      return t.split('وحتى')[0].trim() + (isEnglish.value ? ' to' : ' وحتى')
-    }
+    if (t.includes('وحتى')) return t.split('وحتى')[0].trim() + (isEnglish.value ? ' to' : ' وحتى')
     return t
   }
   return ''
@@ -984,7 +682,7 @@ const displayStageLine1 = computed(() => {
   const hijriMatch = yr.match(/(\d{4}\s*هـ?)/)
   const hijriStr = hijriMatch ? hijriMatch[1].replace('ه', '') + 'هـ' : ''
   if (hijriStr) {
-    return isEnglish.value ? `${st} Academic Year ${hijriStr}` : `${st} للعام الدراسي ${hijriStr}`
+    return `${st} للعام الدراسي ${hijriStr}`
   }
   return st
 })
@@ -1004,25 +702,293 @@ const displayStageLine2 = computed(() => {
 })
 
 const isBlankMode = computed(() => props.isBlankMode || props.studentName === '__BLANK__' || !props.studentName)
+const displayStudentName = computed(() => isBlankMode.value ? '' : (props.studentName?.trim() || ''))
+const displaySeatNumber = computed(() => isBlankMode.value ? '' : ((props.seatNumber !== undefined && props.seatNumber !== null && String(props.seatNumber).trim() !== '') ? String(props.seatNumber).trim() : ''))
+const displaySecretNumber = computed(() => isBlankMode.value ? '' : ((props.secretNumber !== undefined && props.secretNumber !== null && String(props.secretNumber).trim() !== '') ? String(props.secretNumber).trim() : ''))
+const displayStudentPhoto = computed(() => resolvePaperMediaUrl(props.studentPhoto || ''))
 
-const displayStudentName = computed(() => {
-  if (isBlankMode.value) return '........................................................'
-  return props.studentName?.trim() || '........................................................'
+const effectiveReferenceCode = computed(() => {
+  if (props.referenceCode?.trim()) return props.referenceCode.trim()
+  if (props.modelCode) return String(props.modelCode).trim()
+  return ''
 })
 
-const displaySeatNumber = computed(() => {
-  if (isBlankMode.value) return '..........'
-  return (props.seatNumber !== undefined && props.seatNumber !== null && String(props.seatNumber).trim() !== '') ? String(props.seatNumber).trim() : '..........'
+const effectiveWatermarkText = computed(() => {
+  if (props.watermarkText?.trim()) return props.watermarkText.trim()
+  if (!isBlankMode.value && props.seatNumber) return String(props.seatNumber).trim()
+  return effectiveReferenceCode.value
 })
 
-const displaySecretNumber = computed(() => {
-  if (isBlankMode.value) return '.....'
-  return (props.secretNumber !== undefined && props.secretNumber !== null && String(props.secretNumber).trim() !== '') ? String(props.secretNumber).trim() : '.....'
+const effectiveCalculatorPolicy = computed<'none' | 'allowed' | 'prohibited'>(() => {
+  if (props.calculatorPolicy && props.calculatorPolicy !== 'auto') return props.calculatorPolicy
+  if (props.allowCalculator === true) return 'allowed'
+  if (props.allowCalculator === false) return 'none'
+  const s = `${displaySubject.value} ${props.examTitle || ''}`.toLowerCase()
+  if (/(كيمياء|فيزياء|chemistry|physics)/i.test(s)) return 'allowed'
+  if (/(تفاضل|جبر|رياضيات|calculus|algebra|math)/i.test(s)) return 'prohibited'
+  return 'none'
 })
 
-const displayStudentPhoto = computed(() => props.studentPhoto?.trim() || '')
+const resolvedConstantsImages = computed(() => {
+  const list = props.constantsImages || []
+  return list
+    .map((item) => (typeof item === 'string' ? resolvePaperMediaUrl(item) : resolvePaperMediaUrl(item?.image || '')))
+    .filter(Boolean)
+})
 
-// Developer Diagnostics & Readiness Checklist
+watch(
+  () => [props.modelCode, props.referenceCode, props.examSubject, props.seatNumber, props.examTitle],
+  async () => {
+    const payload = [
+      props.referenceCode || props.modelCode || 'M01',
+      props.examSubject || '',
+      !isBlankMode.value && props.seatNumber ? `S:${props.seatNumber}` : '',
+    ]
+      .filter(Boolean)
+      .join('|')
+    qrDataUrl.value = await generateHeaderQrDataUrl(payload)
+  },
+  { immediate: true }
+)
+
+// ── Question Classification (Zero-Mix Preserving Exact Order) ────────────────
+const normalizedAllQuestions = computed(() => {
+  const raw = [...(props.questions || [])].sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0))
+  return raw.map((q, idx) => classifyPaperQuestion(q, q.displayOrder || q.orderIndex || idx + 1, imageAspectMap.value))
+})
+
+const tfQuestions = computed(() =>
+  normalizedAllQuestions.value.filter((q) => q.renderMode === 'full_image_tf' || q.renderMode === 'text_tf')
+)
+
+const essayQuestions = computed(() =>
+  normalizedAllQuestions.value.filter((q) => q.renderMode === 'essay')
+)
+
+const mcqQuestions = computed(() =>
+  normalizedAllQuestions.value.filter(
+    (q) =>
+      q.renderMode === 'full_image_mcq' ||
+      q.renderMode === 'shared_figure_mcq' ||
+      q.renderMode === 'inline_diagram_mcq' ||
+      q.renderMode === 'text_mcq'
+  )
+)
+
+const fullImageQuestionsCount = computed(() =>
+  normalizedAllQuestions.value.filter(
+    (q) => q.renderMode === 'full_image_tf' || q.renderMode === 'full_image_mcq'
+  ).length
+)
+
+const effectiveTfMark = computed(() => {
+  if (tfQuestions.value.length > 0 && tfQuestions.value[0].markValue) return tfQuestions.value[0].markValue
+  return props.tfMark || 1
+})
+
+const effectiveMcqMark = computed(() => {
+  if (mcqQuestions.value.length > 0 && mcqQuestions.value[0].markValue) return mcqQuestions.value[0].markValue
+  return props.mcqMark || 2
+})
+
+const tfInstructionText = computed(() => {
+  if (isEnglish.value) {
+    const m = effectiveTfMark.value
+    return `Part One: Mark (T/True) for the true statements and (F/False) for the false ones. (${m}) ${m === 1 ? 'point' : 'points'} each`
+  }
+  const m = effectiveTfMark.value
+  const markText = m === 1 ? 'درجة لكل فقرة.' : (m === 2 ? 'درجتان لكل فقرة.' : `${m} درجات لكل فقرة.`)
+  return `ظلل في ورقة الإجابة الدائرة التي تحتوي على الحرف (ص) للإجابة الصحيحة والحرف (خ) للإجابة الخطأ بحسب رقم الفقرة لكل مما يأتي: ${markText}`
+})
+
+const mcqInstructionText = computed(() => {
+  if (isEnglish.value) {
+    const m = effectiveMcqMark.value
+    return `Part two: Choose the best alternative : (${m}) ${m === 1 ? 'point' : 'points'} each`
+  }
+  const m = effectiveMcqMark.value
+  const markText = m === 1 ? 'درجة لكل فقرة.' : (m === 2 ? 'درجتان لكل فقرة.' : (m === 3 ? 'ثلاث درجات لكل فقرة.' : `${m} درجات لكل فقرة.`))
+  return `اختر الإجابة الصحيحة ثم ظلل في ورقة الإجابة الدائرة بحسب الإختيار ورقم الفقرة لكل مما يأتي: ${markText}`
+})
+
+const essayInstructionText = computed(() =>
+  buildEssayHeaderTitle(essayQuestions.value, displaySubject.value || props.examTitle || '', isEnglish.value)
+)
+
+const readingPassageHeader = computed(() => {
+  const m = effectiveMcqMark.value
+  return isEnglish.value
+    ? `Part two: A) Read the following passage then choose the best answer to the questions below: (${m}) ${m === 1 ? 'point' : 'points'} each`
+    : `اقرأ النص التالي بعناية ثم أجب عن الأسئلة الآتية: (${m}) درجات لكل فقرة`
+})
+
+// Auto-extract an English Reading Passage if it was stored in Q21's sectionHeader when no explicit readingPassage prop was passed
+const autoExtractedPassageRaw = computed(() => {
+  if ((props.readingPassage || '').trim()) return ''
+  const firstMcq = mcqQuestions.value[0]
+  if (!firstMcq) return ''
+  const h = (firstMcq.resolvedSectionHeader || '').trim()
+  if (h.length >= 140 && !/^B\)\s*Choose/i.test(h)) return h
+  return ''
+})
+
+const effectiveReadingPassage = computed(() => {
+  const explicit = (props.readingPassage || '').trim()
+  if (explicit) return explicit
+  if (!autoExtractedPassageRaw.value) return ''
+  // Strip redundant "Part two: A) Read the following passage..." prefix if embedded above the passage body
+  return autoExtractedPassageRaw.value
+    .replace(/^Part\s+two\s*:\s*A\)\s*Read\s+the\s+following\s+passage[^:\n]*[:.]?\s*(?:\(\d+\)\s*points?\s*each)?\s*/i, '')
+    .trim()
+})
+
+// ── Fallback & Live DOM-Measured Split Between Page 1 and Page 2 ────────────
+const fallbackSplitIndex = computed(() => {
+  const mcq = mcqQuestions.value
+  if (mcq.length === 0) return 0
+  if (normalizedAllQuestions.value.length <= 16 && !effectiveReadingPassage.value) return mcq.length
+  if (tfQuestions.value.length >= 12) return Math.min(mcq.length, effectiveReadingPassage.value ? 6 : 9)
+  return Math.ceil(mcq.length * 0.42)
+})
+
+const activeSplitIndex = computed(() =>
+  measuredSplitIndex.value !== null ? measuredSplitIndex.value : fallbackSplitIndex.value
+)
+
+const hasSecondPage = computed(() => {
+  if (mcqQuestions.value.length > activeSplitIndex.value) return true
+  if (essayQuestions.value.length > 0 && normalizedAllQuestions.value.length > 18) return true
+  return false
+})
+
+const col1McqQuestions = computed(() =>
+  hasSecondPage.value ? mcqQuestions.value.slice(0, activeSplitIndex.value) : mcqQuestions.value
+)
+
+const col2McqQuestions = computed(() =>
+  hasSecondPage.value ? mcqQuestions.value.slice(activeSplitIndex.value) : []
+)
+
+// ── Real DOM Millimeter Measurement Engine (Handles both Text & 40-Image Calculus Sheets!) ──
+function runDomMeasurement() {
+  if (!mmRulerRef.value || !measureTopRef.value || !measureMcqHostRef.value || !measureBottomRef.value) {
+    return
+  }
+  // Ensure cached full-question images always have their exact natural aspect ratio recorded
+  let aspectUpdated = false
+  const nextAspects = { ...imageAspectMap.value }
+  const sandboxImgs = [
+    ...Array.from(measureTopRef.value.querySelectorAll<HTMLImageElement>('img.q-full-image')),
+    ...Array.from(measureMcqHostRef.value.querySelectorAll<HTMLImageElement>('img.q-full-image')),
+    ...Array.from(measureBottomRef.value.querySelectorAll<HTMLImageElement>('img.q-full-image')),
+  ]
+  for (const imgEl of sandboxImgs) {
+    const src = imgEl.getAttribute('src') || ''
+    if (src && imgEl.complete && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+      const ratio = imgEl.naturalWidth / imgEl.naturalHeight
+      if (Math.abs((nextAspects[src] || 0) - ratio) > 0.002) {
+        nextAspects[src] = ratio
+        aspectUpdated = true
+      }
+    }
+  }
+  if (aspectUpdated) {
+    imageAspectMap.value = nextAspects
+    nextTick(() => scheduleMeasure())
+    return
+  }
+
+  const rulerPx = mmRulerRef.value.getBoundingClientRect().height
+  if (!rulerPx || rulerPx < 50) return
+
+  const mmToPx = rulerPx / 100
+  const usablePageHeightPx = PAPER_SPECS.PANEL_USABLE_HEIGHT_MM * mmToPx
+  const page1FixedTopPx = measureTopRef.value.getBoundingClientRect().height
+  const page2FixedBottomPx = measureBottomRef.value.getBoundingClientRect().height
+
+  const mcqCount = mcqQuestions.value.length
+  const mcqHeightsPx: number[] = new Array(mcqCount).fill(0)
+  const rows = measureMcqHostRef.value.querySelectorAll('tr[data-mcq-idx]')
+  rows.forEach((tr) => {
+    const idx = Number(tr.getAttribute('data-mcq-idx'))
+    if (!Number.isNaN(idx) && idx >= 0 && idx < mcqCount) {
+      mcqHeightsPx[idx] += tr.getBoundingClientRect().height
+    }
+  })
+
+  const { splitIndex, recommendedDensity, fitsTwoPages, totalOverflowRatio } = computeAutoFitSplit({
+    usablePageHeightPx,
+    page1FixedTopPx,
+    mcqHeightsPx,
+    page2FixedBottomPx,
+  })
+
+  measuredSplitIndex.value = splitIndex
+
+  if (fitsTwoPages || refinePassCount >= 3) return
+
+  // 1. If heavy full-image sheet (e.g. Calculus 40 images = 621mm > 560mm), auto-scale images smoothly so ALL 40 fit cleanly on 2 pages!
+  if (fullImageQuestionsCount.value >= 12 && totalOverflowRatio > 1.01) {
+    const targetScale = Math.max(0.76, Math.min(0.98, Number((autoImgScale.value / (totalOverflowRatio * 1.03)).toFixed(3))))
+    if (targetScale < autoImgScale.value - 0.01) {
+      refinePassCount += 1
+      autoImgScale.value = targetScale
+      nextTick(() => scheduleMeasure())
+      return
+    }
+  }
+
+  // 2. For text-heavy sheets, tighten density tier gently once
+  if ((!props.densityOverride || props.densityOverride === 'auto') && recommendedDensity !== autoDensity.value) {
+    const rank: Record<PaperDensity, number> = { normal: 0, compact: 1, ultra: 2 }
+    if (rank[recommendedDensity] > rank[autoDensity.value]) {
+      refinePassCount += 1
+      autoDensity.value = recommendedDensity
+      nextTick(() => scheduleMeasure())
+    }
+  }
+}
+
+function scheduleMeasure() {
+  if (measureTimer !== null) window.clearTimeout(measureTimer)
+  measureTimer = window.setTimeout(() => {
+    measureTimer = null
+    window.requestAnimationFrame(runDomMeasurement)
+  }, 55)
+}
+
+function onQuestionImageLoaded(payload: { src: string; width: number; height: number }) {
+  if (payload.src && payload.height > 0) {
+    const ratio = payload.width / payload.height
+    if (Math.abs((imageAspectMap.value[payload.src] || 0) - ratio) > 0.002) {
+      imageAspectMap.value = { ...imageAspectMap.value, [payload.src]: ratio }
+    }
+  }
+  scheduleMeasure()
+}
+
+watch(
+  () => [props.questions, props.constantsImages, props.allowCalculator, props.calculatorPolicy, props.showStudentBar, props.densityOverride],
+  () => {
+    autoDensity.value = 'normal'
+    autoImgScale.value = 1
+    refinePassCount = 0
+    measuredSplitIndex.value = null
+    nextTick(() => scheduleMeasure())
+  },
+  { deep: false }
+)
+
+onMounted(() => {
+  ensureSharedPaperStylesInjected()
+  nextTick(() => scheduleMeasure())
+})
+
+onBeforeUnmount(() => {
+  if (measureTimer !== null) window.clearTimeout(measureTimer)
+})
+
+// ── Diagnostics Readiness ────────────────────────────────────────────────────
 const examFieldsReadiness = computed(() => [
   { key: 'subject_name', label: 'المادة', value: displaySubject.value, isAvailable: !!displaySubject.value },
   { key: 'stage_name', label: 'المرحلة والصف', value: displayStageLine1.value, isAvailable: !!displayStageLine1.value },
@@ -1040,764 +1006,101 @@ const examFieldsReadiness = computed(() => [
   { key: 'secret_number', label: 'الرقم السري', value: isBlankMode.value ? 'نموذج خام' : displaySecretNumber.value, isAvailable: isBlankMode.value || !!displaySecretNumber.value },
   { key: 'student_photo', label: 'الصورة الشخصية', value: displayStudentPhoto.value ? 'متوفرة' : (isBlankMode.value ? 'ختم المركز' : ''), isAvailable: isBlankMode.value || !!displayStudentPhoto.value },
 ])
-
-const missingFieldsCount = computed(() => examFieldsReadiness.value.filter(f => !f.isAvailable).length)
-
-const tfInstructionText = computed(() => {
-  if (isEnglish.value) {
-    return `Read the following questions, and on the answer sheet, darken the number that matches the correct alternative.\nPart One: Mark (T/True) for the true statements and (F/False) for the false ones.    (${props.tfMark || 1}) point each`
-  }
-  const markText = props.tfMark && props.tfMark !== 1 ? `${props.tfMark} درجات لكل فقرة.` : 'درجة لكل فقرة.'
-  return `ظلل في ورقة الإجابة الدائرة التي تحتوي على الحرف (ص) للإجابة الصحيحة والحرف (خ) للإجابة الخطأ بحسب رقم الفقرة لكل مما يأتي: ${markText}`
-})
-
-const mcqInstructionText = computed(() => {
-  if (isEnglish.value) {
-    return `Part two: Choose the best alternative:    (${props.mcqMark || 2}) points each`
-  }
-  const markText = props.mcqMark && props.mcqMark !== 2 ? `${props.mcqMark} درجات لكل فقرة.` : 'درجتان لكل فقرة.'
-  return `اختر الإجابة الصحيحة ثم ظلل في ورقة الإجابة الدائرة بحسب الإختيار ورقم الفقرة لكل مما يأتي:${markText}`
-})
-
-const readingPassageHeader = computed(() => {
-  if (isEnglish.value) {
-    return `Part two: A) Read the following passage then choose the best answer to the questions below:    (${props.mcqMark || 2}) points each`
-  }
-  return `اقرأ النص التالي بعناية ثم أجب عن الأسئلة الآتية: (${props.mcqMark || 2}) درجات لكل فقرة`
-})
-
-// Ministerial reading comprehension passage (from authentic Yemeni official examination)
-const effectiveReadingPassage = computed(() => {
-  if (props.readingPassage) return props.readingPassage
-  if (isEnglish.value && (props.questions || []).length >= 30) {
-    return `I have big plans for my future. I am going to study nursing after I learn more English. I am going to finish an English program here in Scotland before I transfer to university. At the university, I plan to get a bachelor degree in nursing. After I become a nurse, I am going to work at a hospital. I hope that I will find a good job. I am also planning to get married someday. I hope that I will meet a kind and (intelligent) man. I would like to have four children, two boys and two girls. I am looking forward to my career, but my family will be the most important part of my future.`
-  }
-  return ''
-})
-
-const secretPressRibbonText = computed(() => {
-  if (isEnglish.value) {
-    return {
-      press: 'Ministry of Education • Central Secret Printing Press Committee',
-      continuation: `Multiple Choice Questions (Continued) • Form (${props.modelCode || '1'})`,
-    }
-  }
-  return {
-    press: 'لجنة المطبعة السرية المركزية • وزارة التربية والتعليم',
-    continuation: `تابع أسئلة الاختيار من متعدد • النموذج (${props.modelCode || '1'})`,
-  }
-})
-
-const endBannerText = computed(() => {
-  if (isEnglish.value) {
-    return `*** End of Form (${props.modelCode || '1'}) Questions — Best wishes for success ***`
-  }
-  return `*** انتهت أسئلة النموذج (${props.modelCode || '1'}) — مع تمنياتنا لجميع الطلاب بالتوفيق والنجاح ***`
-})
-
-// Filter True/False vs MCQ Questions with strict sequential numbering
-const tfQuestions = computed(() => {
-  const filtered = (props.questions || []).filter((q) => {
-    const typeStr = String(q.questionType || '').toLowerCase()
-    return typeStr.includes('true') || typeStr.includes('false') || typeStr.includes('صح') || typeStr.includes('خطأ')
-  })
-  return filtered.map((q, idx) => ({
-    ...q,
-    displayOrder: idx + 1,
-  }))
-})
-
-const mcqQuestions = computed(() => {
-  const filtered = (props.questions || []).filter((q) => {
-    const typeStr = String(q.questionType || '').toLowerCase()
-    return !(typeStr.includes('true') || typeStr.includes('false') || typeStr.includes('صح') || typeStr.includes('خطأ'))
-  })
-  const tfCount = tfQuestions.value.length
-  return filtered.map((q, idx) => ({
-    ...q,
-    displayOrder: tfCount + idx + 1,
-  }))
-})
-
-// Dynamic multi-page decision:
-// Short exams (<= 18 questions without passage) fit cleanly on 1 page!
-// Longer exams (standard 20+ to 50 questions) split neatly into 2 pages.
-const hasSecondPage = computed(() => {
-  const total = (props.questions || []).length
-  if (total <= 18 && !props.readingPassage) {
-    return false
-  }
-  return true
-})
-
-// Split MCQ questions dynamically between Column 1 (or Page 1) and Column 2 (or Page 2)
-const splitIndex = computed(() => {
-  const mcq = mcqQuestions.value
-  if (mcq.length === 0) return 0
-
-  // If exam fits on 1 single page (<= 18 questions), do NOT split at all!
-  if (!hasSecondPage.value) {
-    return mcq.length
-  }
-
-  // If exam has True/False section (typically 15-20 questions)
-  if (tfQuestions.value.length >= 12) {
-    const col1Capacity = effectiveReadingPassage.value ? 6 : 9
-    return Math.min(mcq.length, col1Capacity)
-  }
-
-  // If exam has no True/False (pure MCQ, e.g. 40-50 questions)
-  return Math.ceil(mcq.length * 0.42)
-})
-
-const col1McqQuestions = computed(() => {
-  if (!hasSecondPage.value) {
-    // Single page mode: all MCQs on Page 1 / Col 1
-    return mcqQuestions.value
-  }
-  return mcqQuestions.value.slice(0, splitIndex.value)
-})
-
-const col2McqQuestions = computed(() => {
-  if (!hasSecondPage.value) {
-    return []
-  }
-  return mcqQuestions.value.slice(splitIndex.value)
-})
-
-function getNormalizedOptions(q: any): Array<{ letter: string; text: string }> {
-  if (q.options && q.options.length > 0) {
-    return q.options.slice(0, 4).map((opt: any, idx: number) => ({
-      letter: opt.arabic_letter || opt.letter || String(idx + 1),
-      text: opt.text || '',
-    }))
-  }
-  return [
-    { letter: '1', text: 'الخيار الأول' },
-    { letter: '2', text: 'الخيار الثاني' },
-    { letter: '3', text: 'الخيار الثالث' },
-    { letter: '4', text: 'الخيار الرابع' },
-  ]
-}
-
-function getOptionText(q: any, idx: number): string {
-  const opts = getNormalizedOptions(q)
-  return opts[idx]?.text || ''
-}
-
-function getOptionMaxLen(q: any): number {
-  const opts = getNormalizedOptions(q)
-  return Math.max(...opts.map((o) => (o.text || '').length), 0)
-}
-
-function getOptionsLayout(_q: any): 'single-row' | 'two-rows' {
-  // In official ministerial exam booklets, all 30 MCQs strictly use single-row 4-column options.
-  return 'single-row'
-}
-
-function isLtrText(text: string): boolean {
-  if (!text) return false
-  const clean = text.replace(/^<p>/i, '').replace(/<\/p>$/i, '').trim()
-  const hasArabic = /[\u0600-\u06FF]/.test(clean)
-  const hasMathOrLatin = /[a-zA-Z0-9^=+\-*/_()\\%π]/.test(clean)
-  return !hasArabic && hasMathOrLatin
-}
-
-function formatQuestionContent(content: string): string {
-  if (!content) return ''
-  let clean = content.replace(/^<p[^>]*>/i, '').replace(/<\/p>$/i, '').trim()
-  // Isolate English phrases in parentheses (e.g. "(Inflammatory Mediators)", "(Apoptosis vs Necrosis)")
-  clean = clean.replace(
-    /\(([A-Za-z0-9\s,._+\-*/%&]+)\)/g,
-    '&rlm;<span class="latin-term" dir="ltr">($1)</span>&rlm;'
-  )
-  // Ensure trailing question mark following English terms or tags stays at the natural Arabic end
-  clean = clean.replace(/([A-Za-z0-9\)\}\]»”"]|<\/strong>|<\/b>|<\/span>)\s*(؟|\?)/g, '$1&rlm;&nbsp;؟&rlm;')
-  return sanitizeHtml(clean)
-}
-
-function formatOptionContent(text: string): string {
-  if (!text) return ''
-  let clean = text.replace(/^<p[^>]*>/i, '').replace(/<\/p>$/i, '').trim()
-  // Isolate English phrases in parentheses (e.g. "(Low Coupling & High Cohesion)", "(AES, DES)")
-  clean = clean.replace(
-    /\(([A-Za-z0-9\s,._+\-*/%&]+)\)/g,
-    '&rlm;<span class="latin-term" dir="ltr">($1)</span>&rlm;'
-  )
-  return sanitizeHtml(clean)
-}
+const missingFieldsCount = computed(() => examFieldsReadiness.value.filter((f) => !f.isAvailable).length)
 
 async function printOfficialPaper() {
   await printOfficialQuestionPaper(paperRootRef.value, {
-    title: `ورقة_أسئلة_${props.examSubject}_النموذج_${props.modelCode}`,
+    title: `ورقة_أسئلة_${props.examSubject || 'اختبار'}_النموذج_${props.modelCode || 'M01'}`,
     isA3: isA3Landscape.value && hasSecondPage.value,
   })
 }
+
+async function exportHighResImage(dpi = 300) {
+  return exportOfficialQuestionPaperImage(paperRootRef.value, {
+    filenameBase: `ورقة_أسئلة_${props.examSubject || 'اختبار'}_النموذج_${props.modelCode || 'M01'}`,
+    isA3: isA3Landscape.value && hasSecondPage.value,
+    dpi,
+  })
+}
+
+async function exportOfficialPdf(dpi = 300) {
+  return exportOfficialQuestionPaperPdf(paperRootRef.value, {
+    filenameBase: `ورقة_أسئلة_${props.examSubject || 'اختبار'}_النموذج_${props.modelCode || 'M01'}`,
+    isA3: isA3Landscape.value && hasSecondPage.value,
+    dpi,
+  })
+}
+
+defineExpose({
+  printOfficialPaper,
+  exportHighResImage,
+  exportOfficialPdf,
+  paperRootRef,
+  activeDensity,
+  autoImgScale,
+  hasSecondPage,
+})
 </script>
 
 <style scoped>
-
-.yemeni-official-question-paper {
-  font-family: 'Amiri', 'Traditional Arabic', 'Simplified Arabic', 'Noto Naskh Arabic', Tahoma, Arial, sans-serif !important;
-  color: #000000;
-  background-color: #ffffff;
-  box-sizing: border-box;
+/* Only screen-wrapper layout rules live here; all paper internals come from the single-source buildOfficialQuestionPaperSharedCss()! */
+.measure-sandbox-hidden {
+  position: absolute;
+  left: -99999px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: -1;
 }
 
-.border-black {
-  border: 1px solid #000000 !important;
-}
-
-.border-bottom-black {
-  border-bottom: 1px solid #000000 !important;
-}
-
-.border-left-black {
-  border-left: 1px solid #000000 !important;
-}
-
-/* ── A3 SPREAD MODE (LARGE SINGLE SHEET - 420mm x 297mm) ─────── */
 .a3-spread-mode {
   width: 420mm;
   min-height: 297mm;
-  padding: 6mm 8mm;
+  padding: 5.5mm 6.5mm;
   margin: 0 auto;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
 }
-
 .a3-spread-mode .exam-sheet-frame.columns-two {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8mm;
+  gap: 4mm;
   width: 100%;
+  align-items: stretch;
 }
-
 .a3-spread-mode .exam-sheet-frame.columns-one {
   display: block;
-  width: 100%;
-  max-width: 210mm;
+  width: 201.5mm;
   margin: 0 auto;
 }
 
-/* Outer enclosing border for each sheet column matching authentic ministerial booklet */
-.sheet-column {
-  border: 1.5px solid #000000 !important;
-  padding: 4px 5px !important;
-  background-color: #ffffff !important;
-  box-sizing: border-box !important;
-}
-
-/* ── A4 PORTRAIT MODE (TWO DISTINCT PAGES) ──────────────────── */
 .a4-portrait-mode {
   width: 100%;
   max-width: 210mm;
   margin: 0 auto;
 }
-
 .a4-pages-wrapper {
   display: flex;
   flex-direction: column;
-  gap: 12mm;
+  gap: 10mm;
   width: 100%;
   align-items: center;
 }
-
 .a4-sheet-page {
   width: 210mm;
   min-height: 297mm;
-  padding: 6mm 8mm;
+  padding: 5.5mm 6.5mm;
   margin: 0 auto;
   background-color: #ffffff;
-  border: 1px solid #dcdcdc;
+  border: 1px solid #d4d4d8;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 }
-
-/* Outer enclosing border for A4 page content matching authentic ministerial booklet */
-.page-content-wrapper {
-  flex-grow: 1;
-  border: 1.5px solid #000000 !important;
-  padding: 4px 5px !important;
-  background-color: #ffffff !important;
-  box-sizing: border-box !important;
-}
-
 .a4-page-footer {
-  font-size: 0.68rem;
+  font-size: 8.5pt;
   border-top: 1px solid #000000;
   padding-top: 3px;
-  margin-top: 6px;
-}
-
-/* ── READING PASSAGE BOX ─────────────────────────────────────── */
-.reading-passage-box {
-  border: 1px solid #000000;
-  margin-bottom: 3px;
-}
-
-.passage-text-content {
-  font-size: 0.74rem;
-  line-height: 1.35;
-  background: #ffffff;
-  padding: 4px 6px;
-  font-weight: 600;
-  border-top: 1px solid #000000;
-}
-
-/* ── OFFICIAL HEADER BOX ────────────────────────────────────────── */
-.official-header-box {
-  width: 100%;
-  margin: 0 auto 3px auto;
-  border: 1.5px solid #000000;
-  background-color: #ffffff;
-  font-family: 'Amiri', 'Traditional Arabic', 'Simplified Arabic', 'Noto Naskh Arabic', Arial, Tahoma, sans-serif !important;
-  color: #000000;
-  box-sizing: border-box;
-}
-
-.table-top-section {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  background-color: #ffffff;
-}
-
-.table-top-section td {
-  border: 1px solid #000000;
-  padding: 2px 2px;
-  text-align: center;
-  vertical-align: middle;
-  background-color: #ffffff;
-  color: #000000;
-  font-size: 0.70rem;
-  line-height: 1.15;
-  box-sizing: border-box;
-  overflow: hidden;
-}
-
-.student-photo-cell {
-  width: 12.0% !important;
-  padding: 1px !important;
-  vertical-align: middle !important;
-  background-color: #ffffff;
-}
-
-.student-photo-frame {
-  width: 100%;
-  height: 100%;
-  max-width: 68px;
-  max-height: 84px;
-  border: 1px solid #000000;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #fafafa;
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
-.student-photo-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.photo-placeholder {
-  font-size: 0.70rem;
-  font-weight: 800;
-  color: #222;
-  text-align: center;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.emblem-cell {
-  width: 19.0% !important;
-  padding: 2px 2px !important;
-  vertical-align: middle !important;
-  background-color: #ffffff;
-}
-
-.republic-logo {
-  width: 44px;
-  height: auto;
-  max-height: 32px;
-  object-fit: contain;
-  display: block;
-  margin: 0 auto 2px auto;
-}
-
-.table-bottom-bar {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  border-top: 1px solid #000000;
-  background-color: #ffffff;
-}
-
-.table-bottom-bar td {
-  border: 1px solid #000000;
-  padding: 2px 2px;
-  text-align: center;
-  vertical-align: middle;
-  background-color: #ffffff;
-  color: #000000;
-  font-size: 0.76rem;
-  line-height: 1.15;
-  white-space: nowrap;
-  box-sizing: border-box;
-}
-
-/* ── INSTRUCTION BANNERS ─────────────────────────────────────── */
-.instruction-banner {
-  font-family: 'Amiri', 'Traditional Arabic', 'Simplified Arabic', 'Noto Naskh Arabic', Tahoma, Arial, sans-serif !important;
-  font-size: 0.76rem !important;
-  font-weight: 700 !important;
-  border: 1.5px solid #000000 !important;
-  border-bottom: 0 !important;
-  padding: 2px 6px !important;
-  line-height: 1.25 !important;
-  background-color: #ffffff !important;
-  color: #000000 !important;
-  text-align: right !important;
-}
-
-.instruction-banner.text-start {
-  text-align: left !important;
-}
-
-.table-tf {
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-size: 0.76rem;
-  line-height: 1.15;
-  border: 1.5px solid #000000 !important;
-  background-color: #ffffff;
-}
-
-.table-tf td {
-  border: 1px solid #000000;
-  padding: 2px 4px;
-  background-color: #ffffff;
-  vertical-align: middle;
-}
-
-.q-index-cell {
-  background-color: #ffffff !important;
-  font-family: Arial, 'Times New Roman', sans-serif !important;
-  font-weight: 700 !important;
-  font-size: 0.84rem !important;
-  text-align: center !important;
-  vertical-align: middle !important;
-  padding: 2px 0 !important;
-  width: 26px !important;
-  color: #000000 !important;
-  border: 1px solid #000000 !important;
-}
-
-.q-paren-cell {
-  background-color: #ffffff !important;
-  width: 32px !important;
-  white-space: nowrap !important;
-  word-break: keep-all !important;
-  text-align: center !important;
-  vertical-align: middle !important;
-  padding: 2px 0 !important;
-  overflow: hidden !important;
-  box-sizing: border-box !important;
-  border: 1px solid #000000 !important;
-}
-
-.paren-box {
-  display: inline-block !important;
-  direction: ltr !important;
-  unicode-bidi: isolate !important;
-  font-family: Arial, 'Times New Roman', sans-serif !important;
-  font-size: 0.88rem !important;
-  font-weight: 700 !important;
-  letter-spacing: 0 !important;
-  color: #000000 !important;
-  line-height: 1 !important;
-  margin: 0 auto !important;
-}
-
-.q-text-cell {
-  font-family: 'Amiri', 'Traditional Arabic', 'Simplified Arabic', 'Noto Naskh Arabic', Tahoma, Arial, sans-serif !important;
-  font-size: 0.78rem !important;
-  line-height: 1.35 !important;
-  font-weight: 700 !important;
-  text-align: right !important;
-  direction: rtl !important;
-  unicode-bidi: isolate !important;
-  color: #000000 !important;
-  background-color: #ffffff !important;
-  border: 1px solid #000000 !important;
-  padding: 2px 6px !important;
-}
-
-.q-text-cell.text-left {
-  text-align: left !important;
-  direction: ltr !important;
-}
-
-.q-text-cell strong,
-.q-text-cell b {
-  font-weight: 800 !important;
-  font-size: inherit !important;
-}
-
-.q-text-cell p {
-  margin: 0 !important;
-  display: inline !important;
-  font-size: inherit !important;
-}
-
-/* ── CONTINUOUS MCQ SECTION ──────────────────────────────────── */
-.table-mcq-continuous {
-  border-collapse: collapse;
-  width: 100%;
-  border: 1.5px solid #000000 !important;
-  table-layout: fixed;
-  background-color: #ffffff;
-}
-
-.table-mcq-continuous td {
-  border: 1px solid #000000 !important;
-  padding: 2px 3px;
-  background-color: #ffffff;
-  vertical-align: middle;
-}
-
-.q-stem-row {
-  border-top: 1.5px solid #000000 !important;
-}
-
-.q-num-cell {
-  background-color: #ffffff !important;
-  font-family: Arial, 'Times New Roman', sans-serif !important;
-  font-weight: 700 !important;
-  font-size: 0.84rem !important;
-  text-align: center !important;
-  vertical-align: middle !important;
-  padding: 2px 0 !important;
-  width: 26px !important;
-  color: #000000 !important;
-  border: 1px solid #000000 !important;
-}
-
-.q-stem-cell {
-  font-family: 'Amiri', 'Traditional Arabic', 'Simplified Arabic', 'Noto Naskh Arabic', Tahoma, Arial, sans-serif !important;
-  font-size: 0.78rem !important;
-  line-height: 1.35 !important;
-  font-weight: 700 !important;
-  text-align: right !important;
-  direction: rtl !important;
-  unicode-bidi: isolate !important;
-  color: #000000 !important;
-  background-color: #ffffff !important;
-  border: 1px solid #000000 !important;
-  padding: 2px 6px !important;
-}
-
-.q-stem-cell.text-left {
-  text-align: left !important;
-  direction: ltr !important;
-}
-
-.q-stem-cell strong,
-.q-stem-cell b {
-  font-weight: 800 !important;
-  font-size: inherit !important;
-}
-
-.q-stem-cell p {
-  margin: 0 !important;
-  display: inline !important;
-  font-size: inherit !important;
-}
-
-.opt-num-cell {
-  background-color: #ffffff !important;
-  font-family: Arial, 'Times New Roman', sans-serif !important;
-  font-weight: 700 !important;
-  font-size: 0.78rem !important;
-  text-align: center !important;
-  vertical-align: middle !important;
-  padding: 1px 0 !important;
-  width: 20px !important;
-  color: #000000 !important;
-  border: 1px solid #000000 !important;
-}
-
-.opt-text-cell {
-  font-family: 'Amiri', 'Traditional Arabic', 'Simplified Arabic', 'Noto Naskh Arabic', Tahoma, Arial, sans-serif !important;
-  font-size: 0.76rem !important;
-  font-weight: 700 !important;
-  text-align: center !important;
-  padding: 2px 4px !important;
-  line-height: 1.25 !important;
-  vertical-align: middle !important;
-  white-space: normal;
-  word-break: break-word;
-  overflow-wrap: break-word;
-  unicode-bidi: plaintext !important;
-  color: #000000 !important;
-  background-color: #ffffff !important;
-  border: 1px solid #000000 !important;
-}
-
-.opt-text-inner {
-  display: block;
-  width: 100%;
-  font-size: inherit !important;
-  font-weight: inherit !important;
-  white-space: normal;
-  line-height: 1.25 !important;
-  word-break: break-word;
-  overflow-wrap: break-word;
-  text-align: center;
-}
-
-.latin-term {
-  direction: ltr !important;
-  unicode-bidi: isolate !important;
-  display: inline-block !important;
-  white-space: nowrap !important;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif !important;
-  font-size: 0.92em !important;
-  font-weight: 700 !important;
-}
-
-.q-diagram-img {
-  max-width: 140px;
-  max-height: 90px;
-  object-fit: contain;
-}
-
-.secret-press-ribbon {
-  font-size: 0.68rem;
-  font-weight: 800;
-  border-bottom: 1px solid #000000;
-  padding-bottom: 2px;
-  margin-bottom: 2px;
-}
-
-.exam-paper-end-banner {
-  font-family: 'Amiri', 'Traditional Arabic', 'Simplified Arabic', 'Noto Naskh Arabic', Tahoma, Arial, sans-serif !important;
-  font-size: 0.78rem !important;
-  font-weight: 700 !important;
-  border: 1.5px solid #000000 !important;
-  padding: 3px 6px !important;
-  background-color: #ffffff !important;
-  margin-top: 3px !important;
-  color: #000000 !important;
-  text-align: center !important;
-}
-
-.missing-field-val {
-  color: #c62828 !important;
-  font-weight: 800 !important;
-  font-size: 0.62rem !important;
-  background-color: #ffebee !important;
-  padding: 1px 3px !important;
-  border-radius: 2px !important;
-  border: 1px dashed #ef9a9a !important;
-  display: inline-block !important;
-  line-height: 1.15 !important;
-}
-
-.developer-diagnostics-card {
-  border: 1px solid #e0e0e0 !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05) !important;
-  background: #fdfdfd !important;
-}
-
-/* ── PRINT MEDIA RULES ───────────────────────────────────────── */
-@media print {
-  .missing-field-val {
-    color: #000000 !important;
-    background-color: transparent !important;
-    border: 1px dashed #555555 !important;
-    font-size: 7.2pt !important;
-  }
-
-  .d-print-none,
-  .action-bar,
-  .developer-diagnostics-card,
-  .v-btn,
-  button {
-    display: none !important;
-  }
-
-  @page {
-    margin: 6mm 8mm !important;
-  }
-
-  html, body {
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #ffffff !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  .yemeni-official-question-paper {
-    width: 100% !important;
-    max-width: 100% !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-
-  .a4-pages-wrapper {
-    gap: 0 !important;
-    display: block !important;
-    width: 100% !important;
-  }
-
-  .a4-sheet-page {
-    width: 100% !important;
-    min-height: 0 !important;
-    height: auto !important;
-    padding: 4mm 6mm !important;
-    margin: 0 !important;
-    border: none !important;
-    box-shadow: none !important;
-    page-break-after: always !important;
-    break-after: page !important;
-  }
-
-  .a4-sheet-page:last-child {
-    page-break-after: auto !important;
-    break-after: auto !important;
-  }
-
-  .a3-spread-mode {
-    width: 100% !important;
-    min-height: 0 !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-
-  .exam-sheet-frame {
-    width: 100% !important;
-    gap: 8mm !important;
-  }
-
-  .mcq-question-box,
-  .tf-row,
-  .q-stem-row,
-  .q-options-row,
-  .table-official-header,
-  .reading-passage-box {
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
-  }
+  margin-top: 4px;
 }
 </style>
