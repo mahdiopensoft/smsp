@@ -203,22 +203,21 @@
             ...(!item.is_approved ? (
               item.creation_mode === 'imported_models' ? [
                 { title_ar: 'إضافة دفعة نماذج (Excel)', title_en: 'Append Excel Models', click: () => $router.push({ path: '/question-bank-import', query: { mode: 'ready-models', examId: item.id, examTitle: item.title } }) },
-                { title_ar: 'اعتماد وتجميد النماذج (SHA-256)', title_en: 'Approve & Freeze Models', click: () => confirmApproveExam(item) },
+                { title_ar: 'اعتماد وتسكين الطلاب', title_en: 'Approve & Freeze Models', click: () => confirmApproveExam(item) },
               ] : [
                 { title_ar: 'اعتماد وتسكين الطلاب', title_en: 'Approve Exam', click: () => confirmApproveExam(item) },
                 { title_ar: 'تعديل الاختبار ومسودته', title_en: 'Edit Exam', click: () => editExam(item) },
               ]
             ) : [
+              { title_ar: 'توزيع وتصدير الاختبار', title_en: 'Dispatch Exam', click: () => $router.push({ path: '/exam-dispatch', query: { examId: item.id } }) },
               { title_ar: 'إلغاء الاعتماد (إعادة لمسودة)', title_en: 'Unapprove Exam', click: () => confirmUnapproveExam(item) },
             ]),
             { title_ar: 'تفاصيل الاختبار والمناطق', title_en: 'Exam Details', click: () => openExamDetailsModal(item) },
-            { title_ar: 'لوحة التحكم والطباعة', title_en: 'Dashboard & Print', click: () => openDashboard(item) },
-            { title_ar: 'التصحيح الضوئي (OMR)', title_en: 'OMR Grading', click: () => $router.push(`/omr-exams?open_exam_id=${item.id}`) },
           ]">
           <template v-slot:item-slot="{ item, key }">
 
             <template v-if="key === 'title'">
-              <div class="py-1 cursor-pointer" @click="item.creation_mode === 'imported_models' ? $router.push({ path: '/exams-models', query: { examId: item.id } }) : openDashboard(item)">
+              <div class="py-1 cursor-pointer" @click="$router.push({ path: '/exams-models', query: { examId: item.id } })">
                 <div class="d-flex align-center gap-2 flex-wrap">
                   <span class="font-weight-bold text-subtitle-2 text-primary">{{ item.title }}</span>
                   <v-chip

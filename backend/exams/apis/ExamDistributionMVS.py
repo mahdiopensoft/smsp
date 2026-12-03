@@ -336,6 +336,39 @@ class ExamDistributionMVS(AllMVS):
         if not exam_id:
             return Response({"success": False, "message": "يجب تحديد الاختبار المراد توزيعه"}, status=status.HTTP_400_BAD_REQUEST)
 
+        # بوابة الحوكمة 1: لا يُسمح بتوزيع أو تصدير أي اختبار قبل اعتماده رسمياً وتجميد مفاتيحه
+        from exams.models.Exam import Exam
+        exam_obj = Exam.objects.filter(pk=exam_id, is_deleted=False).first()
+        if not exam_obj:
+            return Response({"success": False, "message": "الاختبار غير موجود."}, status=status.HTTP_404_NOT_FOUND)
+        if not getattr(exam_obj, 'is_approved', False):
+            return Response({
+                "success": False,
+                "message": "لا يمكن توزيع هذا الاختبار لأنه ما زال مسوّدة غير معتمدة؛ يرجى اعتماده أولاً من «إدارة النماذج» أو «أرشيف الاختبارات»."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if not exam_obj.versions.filter(is_deleted=False).exists():
+            return Response({
+                "success": False,
+                "message": "لا يمكن توزيع اختبار لا يحتوي على أي نموذج أسئلة."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        # التحقق المنطقي من التسلسل الزمني للنوافذ (وقت النهاية > البداية، ووقت الإتاحة <= البداية)
+        from django.utils.dateparse import parse_datetime
+        dt_accessible = parse_datetime(accessible_from) if isinstance(accessible_from, str) else accessible_from
+        dt_start = parse_datetime(exam_start_at) if isinstance(exam_start_at, str) else exam_start_at
+        dt_end = parse_datetime(exam_end_at) if isinstance(exam_end_at, str) else exam_end_at
+        if dt_start and dt_end and dt_end <= dt_start:
+            return Response({
+                "success": False,
+                "message": "توقيت غير صحيح: يجب أن يكون وقت انتهاء الامتحان بعد وقت بدئه."
+            }, status=status.HTTP_400_BAD_REQUEST)
+        if dt_accessible and dt_start and dt_accessible > dt_start:
+            return Response({
+                "success": False,
+                "message": "توقيت غير صحيح: يجب أن يكون وقت إتاحة الأسئلة للطباعة قبل أو عند وقت بدء الامتحان."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
         # التحقق الأمني والنظامي: منع ازدواجية وتكرار تصدير الاختبار إذا كانت هناك مهمة توزيع نشطة قائمة بالفعل
         active_statuses = [
             ExamDistribution.Status.SCHEDULED,
@@ -500,6 +533,26 @@ class ExamDistributionMVS(AllMVS):
         dist = self.get_object()
         if dist.status == ExamDistribution.Status.COMPLETED:
             return Response({"success": False, "message": "لا يمكن إلغاء مهمة توزيع مكتملة بالفعل"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # بوابة الأمان العكسية: منع إلغاء التوزيع بعد بدء الطباعة الفعلية أو المسح الضوئي
+        from omr.models.OMRPrintOrder import OMRPrintOrder
+        if OMRPrintOrder.objects.filter(
+            exam=dist.exam,
+            is_deleted=False,
+            status__in=[OMRPrintOrder.Status.PRINTING, OMRPrintOrder.Status.COMPLETED]
+        ).exists():
+            return Response({
+                "success": False,
+                "message": "لا يمكن إلغاء مهمة التوزيع بعد بدء أو اكتمال طباعة الاختبار في المطبعة السرية."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        from omr.models.OMRSheetResult import OMRSheetResult
+        if OMRSheetResult.objects.filter(submission__exam=dist.exam, is_deleted=False).exists():
+            return Response({
+                "success": False,
+                "message": "لا يمكن إلغاء مهمة التوزيع بعد بدء المسح والتصحيح الضوئي لأوراق الطلاب."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
         reason = request.data.get('reason', '')
         dist.status = ExamDistribution.Status.CANCELLED
         if reason:
@@ -550,53 +603,80 @@ class ExamDistributionMVS(AllMVS):
         models_data = []
         versions = exam.versions.filter(is_deleted=False).prefetch_related(
             'question_orders__question__options'
-        ).order_by('versionCode')
+        ).order_by('sequence_order', 'versionCode', 'id')
 
+        max_q_count = 0
         for ver in versions:
             questions_list = []
             answer_key = {}
-            for qo in ver.question_orders.filter(is_deleted=False).order_by('orderIndex'):
+            for qo in ver.question_orders.filter(is_deleted=False).order_by('orderIndex', 'id'):
                 q = qo.question
                 if not q:
                     continue
                 options_data = []
                 correct_opt_char = 'A'
-                all_opts = list(q.options.filter(is_deleted=False))
+                all_opts = list(q.options.filter(is_deleted=False).order_by('order_index', 'id'))
                 for opt_idx, opt in enumerate(all_opts):
                     opt_char = chr(65 + opt_idx)
                     options_data.append({
+                        "order_index": opt.order_index,
                         "option_char": opt_char,
                         "text": opt.text,
+                        "image": opt.image.url if opt.image else None,
                         "is_true": opt.isTrue
                     })
                     if opt.isTrue:
                         correct_opt_char = opt_char
 
-                if q.questionType == 'True/False' and q.isTrue is not None:
+                if q.questionType in ('True/False', 'true_false', 'صح وخطأ') and q.isTrue is not None:
                     correct_opt_char = 'A' if q.isTrue else 'B'
 
+                assigned_mark = float(
+                    qo.assigned_mark if qo.assigned_mark is not None else (q.defaultMark or 1.0)
+                )
                 answer_key[str(qo.orderIndex)] = correct_opt_char
                 questions_list.append({
                     "order_index": qo.orderIndex,
                     "question_id": q.id,
                     "type": q.questionType,
                     "content": q.content,
-                    "default_mark": q.defaultMark,
+                    "image": q.image.url if q.image else None,
+                    "section_header": getattr(q, 'section_header', None) or "",
+                    "default_mark": assigned_mark,
+                    "assigned_mark": assigned_mark,
                     "options": options_data
                 })
 
+            max_q_count = max(max_q_count, len(questions_list))
             models_data.append({
                 "version_code": ver.versionCode,
+                "sequence_order": getattr(ver, 'sequence_order', 1),
+                "display_label": getattr(ver, 'display_label', None) or ver.versionCode,
+                "key_status": getattr(ver, 'key_status', 'DRAFT'),
+                "answer_key_hash": getattr(ver, 'answer_key_hash', None),
                 "total_questions": len(questions_list),
                 "questions": questions_list,
                 "answer_key": answer_key
             })
+
+        auxiliary_assets = []
+        try:
+            from exams.models.ExamModelImportBatch import ExamModelImportBatch
+            for b in ExamModelImportBatch.objects.filter(exam=exam, is_deleted=False).order_by('-created_at'):
+                rep = b.validation_report or {}
+                for a in (rep.get("shared_auxiliary_assets") or []):
+                    if isinstance(a, dict) and a.get("image"):
+                        auxiliary_assets.append(a)
+        except Exception:
+            pass
 
         package_data = {
             "distribution_id": dist.id,
             "dispatch_title": dist.title,
             "exam_id": exam.id,
             "unique_code": exam.uniqueCode,
+            "creation_mode": getattr(exam, 'creation_mode', 'bank_generated'),
+            "auxiliary_assets": auxiliary_assets,
             "subject": exam.subject.name_ar if exam.subject else 'عام',
             "academic_year": str(exam.year) if exam.year else '-',
             "delivery_mode": dist.delivery_mode,
@@ -611,7 +691,8 @@ class ExamDistributionMVS(AllMVS):
             "targeted_schools_count": dist.organizations.count(),
             "models": models_data,
             "omr_specs": {
-                "template": "A4_STANDARD_40Q",
+                "template": f"YEMENI_OFFICIAL_{max_q_count or 40}Q",
+                "total_questions": max_q_count,
                 "paper_size": "A4",
                 "dpi": 300
             },

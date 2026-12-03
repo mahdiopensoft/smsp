@@ -1219,8 +1219,11 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { examsService } from '@/services/examsService'
 import api from '@/services/api'
+
+const route = useRoute()
 
 // State variables
 const loading = ref(false)
@@ -1772,11 +1775,19 @@ const totalTargetedSchoolsCount = computed(() => {
   return distributionsList.value.reduce((acc, cur) => acc + (cur.targeted_schools_count || 0), 0)
 })
 
-onMounted(() => {
+onMounted(async () => {
   initDefaultTimings()
-  getData()
-  loadAuxiliaryData()
-  loadEducationalHierarchy()
+  await Promise.all([getData(), loadAuxiliaryData(), loadEducationalHierarchy()])
+  const preselectId = route.query?.examId ? Number(route.query.examId) : null
+  if (preselectId) {
+    const matched = availableExams.value.find(e => Number(e.id) === preselectId)
+    if (matched) {
+      filterExamInstitutionType.value = matched.institution_type || 'school'
+      currentTab.value = 'wizard'
+      currentStep.value = 1
+      selectExam(matched)
+    }
+  }
 })
 
 function initDefaultTimings() {
@@ -1820,8 +1831,10 @@ async function getData(tableParams = null) {
 
 async function loadAuxiliaryData() {
   try {
-    const examsRes = await examsService.getArchivedExams({ limit: 50, page_size: 50 })
-    availableExams.value = examsRes.results || examsRes || []
+    const examsRes = await examsService.getArchivedExams({ limit: 100, page_size: 100 })
+    const rawList = examsRes.results || examsRes || []
+    // بوابة الحوكمة 1: لا تظهر في شاشة التوزيع إلا الاختبارات المعتمدة رسمياً
+    availableExams.value = rawList.filter(e => e.is_approved === true || e.isApproved === true)
   } catch (err) {
     console.error('Error loading auxiliary data:', err)
   }
@@ -1972,6 +1985,7 @@ async function submitDispatch() {
     await examsService.createDispatch(payload)
     await getData()
     currentTab.value = 'list'
+    showNotification('تمت جدولة التوزيع بنجاح — الاختبار أصبح الآن متاحاً في شاشة «استلام وتجهيز OMR» والمطبعة السرية.', 'success', 'mdi-check-circle')
   } catch (err) {
     console.error('Error creating dispatch:', err)
     const msg = err.response?.data?.message || err.message || 'فشل جدولة مهمة التوزيع'

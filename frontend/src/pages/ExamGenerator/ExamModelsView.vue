@@ -366,7 +366,7 @@
               <custom-btn
                 v-if="!exam.is_approved"
                 type="add"
-                label="اعتماد الاختبار"
+                label="اعتماد وتسكين الطلاب"
                 icon="mdi-check-decagram"
                 color="primary"
                 class="font-weight-bold"

@@ -290,6 +290,66 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
         resp["Content-Disposition"] = f'attachment; filename="{fname}"'
         return resp
 
+    @action(detail=False, methods=["get"], url_path="check-existing")
+    def check_existing(self, request):
+        """
+        Checks if a draft Ready-Made Exam (`creation_mode='imported_models'`, `is_approved=False`)
+        already exists for the selected (institution_type, year, subject, class_track) so the UI can
+        prevent accidental duplicate exams and offer 1-click append into the existing exam.
+        """
+        institution_type = request.query_params.get("institution_type") or "school"
+        year_id = request.query_params.get("year")
+        subject_id = request.query_params.get("subject")
+        semester_subject_id = request.query_params.get("semester_subject")
+        institute_subject_id = request.query_params.get("institute_subject")
+        class_track_id = request.query_params.get("class_track")
+
+        if not year_id or not (subject_id or semester_subject_id or institute_subject_id):
+            return Response({"success": True, "matches": []})
+
+        resolved_subject = _resolve_exam_subject(
+            institution_type=institution_type,
+            raw_subject_id=subject_id,
+            raw_semester_subject_id=semester_subject_id,
+            raw_institute_subject_id=institute_subject_id,
+        )
+        if not resolved_subject:
+            return Response({"success": True, "matches": []})
+
+        qs = Exam.objects.filter(
+            is_deleted=False,
+            creation_mode="imported_models",
+            institution_type=institution_type,
+            year_id=year_id,
+            subject=resolved_subject,
+        ).select_related("subject", "year", "class_track").order_by("-created_at")
+
+        if institution_type == "school" and class_track_id:
+            qs = qs.filter(class_track_id=class_track_id)
+
+        matches = []
+        for ex in qs[:5]:
+            vs = list(
+                ExamVersion.objects.filter(exam=ex, is_deleted=False)
+                .order_by("sequence_order", "versionCode", "id")
+                .values("id", "versionCode", "sequence_order", "display_label")
+            )
+            max_seq = max((v["sequence_order"] for v in vs), default=0)
+            matches.append({
+                "id": ex.id,
+                "title": ex.title,
+                "is_approved": bool(ex.is_approved),
+                "total_marks": float(ex.total_marks or 0),
+                "subject_name": ex.subject.name_ar if ex.subject else "",
+                "year_name": str(ex.year) if ex.year else "",
+                "class_track_name": str(ex.class_track) if ex.class_track else "",
+                "models_count": len(vs),
+                "version_codes": [v["versionCode"] for v in vs],
+                "next_sequence": max_seq + 1,
+            })
+
+        return Response({"success": True, "matches": matches})
+
     @action(detail=False, methods=["post"], url_path="stage-image")
     def stage_image(self, request):
         """
@@ -354,10 +414,14 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
 
         exam_id = request.data.get("exam_id")
         if exam_id:
-            db_codes = ExamVersion.objects.filter(exam_id=exam_id, is_deleted=False).values_list("versionCode", flat=True)
-            existing_codes.update(db_codes)
-            max_seq = ExamVersion.objects.filter(exam_id=exam_id, is_deleted=False).count()
-            if start_seq <= 1 and max_seq > 0:
+            target_exam = Exam.objects.filter(pk=exam_id, is_deleted=False).first()
+            if target_exam:
+                if expected_marks is None and target_exam.total_marks:
+                    expected_marks = float(target_exam.total_marks)
+            db_versions = ExamVersion.objects.filter(exam_id=exam_id, is_deleted=False)
+            existing_codes.update(db_versions.values_list("versionCode", flat=True))
+            max_seq = db_versions.order_by("-sequence_order").values_list("sequence_order", flat=True).first() or 0
+            if start_seq <= max_seq:
                 start_seq = max_seq + 1
 
         # Optional relative paths sent by browser Folder Upload (`webkitdirectory`)
@@ -634,6 +698,30 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
         import_mode = request.data.get("import_mode") or ExamModelImportBatch.ImportModeChoices.SEPARATE_FILES
 
         with transaction.atomic():
+            # Persist optional shared auxiliary assets (e.g. Physics constants banners) if uploaded with this batch
+            persisted_aux = []
+            raw_aux = request.data.get("shared_auxiliary_assets") or []
+            if isinstance(raw_aux, list) and raw_aux:
+                import os
+                from django.conf import settings as django_settings
+                aux_dir = os.path.join(django_settings.MEDIA_ROOT, "exam_aux_assets")
+                os.makedirs(aux_dir, exist_ok=True)
+                for idx_a, aux_item in enumerate(raw_aux, start=1):
+                    if not isinstance(aux_item, dict):
+                        continue
+                    cf = _decode_data_uri_to_content_file(aux_item.get("image"), f"exam{exam.id}_append_aux{idx_a}")
+                    if cf:
+                        dest_path = os.path.join(aux_dir, cf.name)
+                        with open(dest_path, "wb") as fp:
+                            fp.write(cf.read())
+                        persisted_aux.append({
+                            "role": aux_item.get("role") or "constants",
+                            "file_name": aux_item.get("file_name") or cf.name,
+                            "image": f"/media/exam_aux_assets/{cf.name}",
+                        })
+            if persisted_aux:
+                report = {**report, "shared_auxiliary_assets": persisted_aux}
+
             batch = ExamModelImportBatch.objects.create(
                 exam=exam,
                 uploaded_by=user,

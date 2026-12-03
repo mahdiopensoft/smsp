@@ -10,7 +10,7 @@
           <div>
             <div class="d-flex align-center gap-2 flex-wrap mb-1">
               <h3 class="text-subtitle-1 font-weight-black mb-0">
-                {{ appendExamId ? `إضافة دفعة نماذج جاهزة إلى الاختبار #${appendExamId}` : 'استيراد نماذج الاختبار الجاهزة (Excel)' }}
+                {{ activeAppendExamId ? `إضافة دفعة نماذج جاهزة إلى الاختبار #${activeAppendExamId}` : 'استيراد نماذج الاختبار الجاهزة (Excel)' }}
               </h3>
               <v-chip size="x-small" color="success" variant="tonal" class="font-weight-bold">
                 <v-icon start size="12">mdi-shield-lock-outline</v-icon>
@@ -66,19 +66,61 @@
           <div class="d-flex align-center gap-2 mb-4 pb-3 border-b">
             <v-icon color="primary" size="20">mdi-file-cog-outline</v-icon>
             <h4 class="text-subtitle-2 font-weight-black mb-0">
-              {{ appendExamId ? 'بيانات الاختبار المستهدف' : 'بيانات الاختبار الجاهز' }}
+              {{ activeAppendExamId ? 'إعدادات الاختبار المستهدف (تُورَّث تلقائياً)' : 'بيانات الاختبار الجاهز' }}
             </h4>
           </div>
 
-          <v-alert
-            v-if="appendExamId"
-            type="info"
-            variant="tonal"
-            density="compact"
-            class="mb-4 rounded-lg text-caption"
-          >
-            سيتم إلحاق النماذج المرفوعة هنا كدفعة جديدة على الاختبار <strong>{{ appendExamTitle || `#${appendExamId}` }}</strong> قبل اعتماده النهائي.
-          </v-alert>
+          <template v-if="activeAppendExamId">
+            <v-alert
+              :type="appendExamDetails?.is_approved ? 'error' : 'info'"
+              variant="tonal"
+              density="compact"
+              class="mb-3 rounded-lg text-caption"
+            >
+              <template v-if="appendExamDetails?.is_approved">
+                هذا الاختبار <strong>معتمد ومجمّد</strong> حالياً؛ يجب إلغاء اعتماده من «أرشيف الاختبارات» قبل إلحاق نماذج جديدة.
+              </template>
+              <template v-else>
+                ستُضاف النماذج المرفوعة كدفعة جديدة على نفس الاختبار <strong>بنفس إعداداته</strong> وبترقيم تسلسلي متصل.
+              </template>
+            </v-alert>
+
+            <v-card variant="tonal" color="primary" rounded="xl" class="pa-3 mb-3 text-caption">
+              <div class="font-weight-black text-body-2 mb-2">
+                {{ appendExamDetails?.title || appendExamTitle || `الاختبار #${activeAppendExamId}` }}
+              </div>
+              <div class="d-flex flex-column gap-1">
+                <div v-if="appendExamDetails?.subjectName"><strong>المادة:</strong> {{ appendExamDetails.subjectName }}</div>
+                <div v-if="appendExamDetails?.classTrackName"><strong>الصف/المسار:</strong> {{ appendExamDetails.classTrackName }}</div>
+                <div v-if="appendExamDetails?.yearName"><strong>العام الدراسي:</strong> {{ appendExamDetails.yearName }}</div>
+                <div v-if="appendExamDetails?.total_marks"><strong>الدرجة الكلية المعتمدة:</strong> {{ appendExamDetails.total_marks }} درجة</div>
+                <div>
+                  <strong>النماذج الموجودة حالياً:</strong>
+                  {{ existingDbVersions.length }} نموذج
+                  <span v-if="existingDbVersions.length" class="font-mono">
+                    ({{ existingDbVersions.slice(0, 6).map(v => v.versionCode).join('، ') }}{{ existingDbVersions.length > 6 ? '...' : '' }})
+                  </span>
+                </div>
+                <div>
+                  <strong>التسلسل القادم:</strong>
+                  <span class="font-mono font-weight-bold">#{{ nextAppendSequence }}</span>
+                </div>
+              </div>
+            </v-card>
+
+            <v-btn
+              v-if="localAppendExamId"
+              variant="text"
+              size="small"
+              color="medium-emphasis"
+              prepend-icon="mdi-close-circle-outline"
+              class="mb-3 font-weight-bold"
+              block
+              @click="exitLocalAppendMode"
+            >
+              إلغاء الإلحاق وإنشاء اختبار جديد مستقل
+            </v-btn>
+          </template>
 
           <template v-else>
             <!-- Institution Type Selector -->
@@ -256,6 +298,42 @@
                 <div v-if="computedMarksFromFiles" class="text-caption text-medium-emphasis mt-1">
                   المحسوب تلقائياً من النماذج: <strong>{{ computedMarksFromFiles }}</strong> درجة
                 </div>
+              </v-col>
+
+              <!-- Smart Duplicate-Exam Guard: detects existing draft Ready-Made exams for same Year + Subject -->
+              <v-col v-if="existingDraftMatches.length > 0" cols="12" class="pt-3">
+                <v-alert
+                  type="warning"
+                  variant="tonal"
+                  density="compact"
+                  rounded="xl"
+                  class="text-caption"
+                >
+                  <div class="font-weight-black mb-1">
+                    تنبيه: يوجد اختبار نماذج جاهزة مسوّدة مسبقاً لهذه المادة!
+                  </div>
+                  <div
+                    v-for="ex in existingDraftMatches"
+                    :key="ex.id"
+                    class="mt-2 pt-2 border-t"
+                  >
+                    <div class="font-weight-bold text-body-2">{{ ex.title }}</div>
+                    <div class="text-medium-emphasis mb-1">
+                      {{ ex.models_count }} نموذج ({{ ex.version_codes.slice(0, 4).join('، ') }}{{ ex.version_codes.length > 4 ? '...' : '' }}) • الدرجة: {{ ex.total_marks }}
+                    </div>
+                    <v-btn
+                      size="x-small"
+                      color="warning"
+                      variant="flat"
+                      class="font-weight-bold"
+                      prepend-icon="mdi-playlist-plus"
+                      block
+                      @click="switchToAppendExam(ex)"
+                    >
+                      إلحاق النماذج لهذا الاختبار (بنفس إعداداته)
+                    </v-btn>
+                  </div>
+                </v-alert>
               </v-col>
             </v-row>
           </template>
@@ -601,7 +679,7 @@
             <div class="d-flex align-center gap-2 ms-auto">
               <custom-btn
                 type="add"
-                :label="appendExamId ? `إضافة (${stagedModels.length}) نماذج للاختبار` : `حفظ (${stagedModels.length}) نماذج جاهزة`"
+                :label="activeAppendExamId ? `إضافة (${stagedModels.length}) نماذج للاختبار` : `حفظ (${stagedModels.length}) نماذج جاهزة`"
                 icon="mdi-content-save-check-outline"
                 color="primary"
                 class="font-weight-bold px-6"
@@ -1036,6 +1114,9 @@ export default {
 
       stagedModels: [],
       stagedAuxiliaryAssets: [],
+      localAppendExamId: null,
+      appendExamDetails: null,
+      existingDraftMatches: [],
       availableSheets: [],
       sheetsSelectionDirty: false,
       lastMultiSheetFile: null,
@@ -1078,6 +1159,19 @@ export default {
   },
 
   computed: {
+    activeAppendExamId() {
+      return this.localAppendExamId || this.appendExamId || null
+    },
+
+    existingDbVersions() {
+      return Array.isArray(this.appendExamDetails?.versions) ? this.appendExamDetails.versions : []
+    },
+
+    nextAppendSequence() {
+      const maxDb = this.existingDbVersions.reduce((mx, v) => Math.max(mx, Number(v.sequence_order || 0)), 0)
+      return maxDb + 1
+    },
+
     schoolSubjectParam() {
       if (this.meta.class_track) return { class_track: this.meta.class_track }
       if (this.meta.stage) return { stage: this.meta.stage }
@@ -1115,9 +1209,20 @@ export default {
       const models = this.stagedModels
       const globalWarnings = []
       const codeFreq = {}
+      const existingDbCodes = new Set(
+        this.existingDbVersions.map(v => String(v.versionCode || '').trim().toUpperCase())
+      )
+      let existingDbCollisionErrors = 0
+      const collidedCodes = []
       for (const m of models) {
         const c = String(m.version_code || '').trim().toUpperCase()
-        if (c) codeFreq[c] = (codeFreq[c] || 0) + 1
+        if (c) {
+          codeFreq[c] = (codeFreq[c] || 0) + 1
+          if (existingDbCodes.has(c)) {
+            existingDbCollisionErrors += 1
+            collidedCodes.push(c)
+          }
+        }
       }
       let duplicateCodeErrors = 0
       for (const [c, freq] of Object.entries(codeFreq)) {
@@ -1155,7 +1260,13 @@ export default {
         })
       }
 
-      const totalErrors = duplicateCodeErrors + models.reduce((s, m) => s + (m.errors?.length || 0), 0)
+      if (existingDbCollisionErrors > 0) {
+        globalWarnings.push({
+          message: `خطأ: الرمز (${collidedCodes.join('، ')}) موجود مسبقاً في الاختبار المستهدف — اضغط «تعديل الرمز» أو غيّر نمط الترميز لمنع التكرار.`,
+        })
+      }
+
+      const totalErrors = duplicateCodeErrors + existingDbCollisionErrors + models.reduce((s, m) => s + (m.errors?.length || 0), 0)
       const totalWarnings = globalWarnings.length + models.reduce((s, m) => s + (m.warnings?.length || 0), 0)
       const totalQuestions = models.reduce((s, m) => s + (m.questions_count || 0), 0)
       const totalImages = models.reduce((s, m) => s + (m.images_count || 0), 0)
@@ -1171,7 +1282,7 @@ export default {
     },
 
     hasRequiredSubject() {
-      if (this.appendExamId) return true
+      if (this.activeAppendExamId) return !this.appendExamDetails?.is_approved
       if (this.meta.institution_type === 'university') return !!this.meta.semester_subject
       if (this.meta.institution_type === 'institute') return !!this.meta.institute_subject
       return !!this.meta.subject
@@ -1221,7 +1332,98 @@ export default {
     },
   },
 
+  watch: {
+    activeAppendExamId: {
+      immediate: true,
+      handler(newId) {
+        if (newId) {
+          this.loadAppendExamDetails(newId)
+        } else {
+          this.appendExamDetails = null
+        }
+      },
+    },
+    'meta.year'() {
+      this.checkDuplicateDraftExams()
+    },
+    'meta.subject'() {
+      this.checkDuplicateDraftExams()
+    },
+    'meta.semester_subject'() {
+      this.checkDuplicateDraftExams()
+    },
+    'meta.institute_subject'() {
+      this.checkDuplicateDraftExams()
+    },
+    'meta.class_track'() {
+      this.checkDuplicateDraftExams()
+    },
+  },
+
   methods: {
+    async loadAppendExamDetails(examId) {
+      try {
+        const details = await examsService.getExamModelsDetails(examId)
+        if (details && details.id) {
+          this.appendExamDetails = details
+          if (details.total_marks) {
+            this.meta.total_marks = Number(details.total_marks)
+          }
+          // Auto-match existing prefix style (PAT01 vs M01) so newly appended models stay visually uniform!
+          const firstCode = String(details.versions?.[0]?.versionCode || '')
+          if (/^PAT\d+/i.test(firstCode)) {
+            this.codePrefix = 'PAT'
+            if (this.stagedModels.length > 0) this.applyCodePrefixToAllStaged()
+          } else if (/^M\d+/i.test(firstCode)) {
+            this.codePrefix = 'M'
+            if (this.stagedModels.length > 0) this.applyCodePrefixToAllStaged()
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load target append exam details:', e)
+      }
+    },
+
+    async checkDuplicateDraftExams() {
+      if (this.activeAppendExamId) {
+        this.existingDraftMatches = []
+        return
+      }
+      const subjectId =
+        this.meta.institution_type === 'university'
+          ? this.meta.semester_subject
+          : (this.meta.institution_type === 'institute' ? this.meta.institute_subject : this.meta.subject)
+      if (!this.meta.year || !subjectId) {
+        this.existingDraftMatches = []
+        return
+      }
+      try {
+        const res = await examsService.checkExistingReadyExams({
+          institution_type: this.meta.institution_type,
+          year: this.meta.year,
+          class_track: this.meta.class_track || undefined,
+          subject: this.meta.institution_type === 'school' ? this.meta.subject : undefined,
+          semester_subject: this.meta.institution_type === 'university' ? this.meta.semester_subject : undefined,
+          institute_subject: this.meta.institution_type === 'institute' ? this.meta.institute_subject : undefined,
+        })
+        this.existingDraftMatches = (res?.matches || []).filter(m => !m.is_approved)
+      } catch {
+        this.existingDraftMatches = []
+      }
+    },
+
+    switchToAppendExam(existingExam) {
+      this.localAppendExamId = existingExam.id
+      this.existingDraftMatches = []
+      this.notify(`تم التبديل لوضع الإلحاق على الاختبار "${existingExam.title}" بنفس إعداداته.`, 'info')
+    },
+
+    exitLocalAppendMode() {
+      this.localAppendExamId = null
+      this.appendExamDetails = null
+      this.checkDuplicateDraftExams()
+    },
+
     getMediaUrl(path) {
       if (!path || typeof path !== 'string') return ''
       if (path.startsWith('data:') || path.startsWith('blob:')) return path
@@ -1345,11 +1547,16 @@ export default {
         }
         fd.append('import_mode', isFolderUpload ? 'ministry_package' : this.importMode)
         if (this.meta.total_marks) fd.append('expected_total_marks', String(this.meta.total_marks))
-        if (this.appendExamId) fd.append('exam_id', String(this.appendExamId))
+        if (this.activeAppendExamId) fd.append('exam_id', String(this.activeAppendExamId))
 
-        if (this.importMode === 'separate_files' && !isFolderUpload && this.stagedModels.length > 0) {
-          fd.append('start_sequence', String(this.stagedModels.length + 1))
-          fd.append('existing_version_codes', JSON.stringify(this.stagedModels.map(m => m.version_code)))
+        if (this.importMode === 'separate_files' && !isFolderUpload && (this.stagedModels.length > 0 || this.activeAppendExamId)) {
+          const baseSeq = this.activeAppendExamId ? this.nextAppendSequence : 1
+          fd.append('start_sequence', String(baseSeq + this.stagedModels.length))
+          const existingList = [
+            ...this.existingDbVersions.map(v => v.versionCode),
+            ...this.stagedModels.map(m => m.version_code),
+          ]
+          fd.append('existing_version_codes', JSON.stringify(existingList))
         }
         if (selectedSheetsOverride) {
           fd.append('selected_sheets', JSON.stringify(selectedSheetsOverride))
@@ -1644,15 +1851,16 @@ export default {
           questions: m.questions,
         }))
 
-        if (this.appendExamId) {
-          const res = await examsService.appendReadyModels(this.appendExamId, {
+        if (this.activeAppendExamId) {
+          const targetId = this.activeAppendExamId
+          const res = await examsService.appendReadyModels(targetId, {
             import_mode: this.importMode,
             shared_auxiliary_assets: this.stagedAuxiliaryAssets,
             models: cleanModels,
           })
           this.notify(res.message || 'تمت إضافة النماذج بنجاح.', 'success')
           this.clearQueue()
-          this.$router.push({ path: '/exams-models', query: { examId: this.appendExamId } })
+          this.$router.push({ path: '/exams-models', query: { examId: targetId } })
         } else {
           const res = await examsService.commitReadyModels({
             institution_type: this.meta.institution_type,

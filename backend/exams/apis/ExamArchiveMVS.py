@@ -303,6 +303,34 @@ class ExamArchiveMVS(AllMVS):
         except Exam.DoesNotExist:
             return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
 
+        # بوابة الأمان العكسية: منع إلغاء الاعتماد إذا دخل الاختبار مرحلة التوزيع أو الطباعة أو التصحيح
+        from exams.models.ExamDistribution import ExamDistribution
+        has_active_dist = ExamDistribution.objects.filter(
+            exam=exam, is_deleted=False
+        ).exclude(status=ExamDistribution.Status.CANCELLED).exists()
+        if has_active_dist:
+            return Response({
+                "success": False,
+                "message": "لا يمكن إلغاء اعتماد الاختبار لوجود مهمة توزيع نشطة عليه؛ يرجى إلغاء التوزيع أولاً."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        from omr.models.OMRPrintOrder import OMRPrintOrder
+        has_active_print = OMRPrintOrder.objects.filter(
+            exam=exam, is_deleted=False
+        ).exclude(status=OMRPrintOrder.Status.CANCELLED).exists()
+        if has_active_print:
+            return Response({
+                "success": False,
+                "message": "لا يمكن إلغاء اعتماد الاختبار لوجود أمر طباعة مسجل عليه؛ يرجى إلغاء أمر الطباعة أولاً."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        from omr.models.OMRSheetResult import OMRSheetResult
+        if OMRSheetResult.objects.filter(submission__exam=exam, is_deleted=False).exists():
+            return Response({
+                "success": False,
+                "message": "لا يمكن إلغاء اعتماد الاختبار بعد البدء في المسح والتصحيح الضوئي لأوراق الإجابة."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
         exam.is_approved = False
         exam.approved_at = None
         exam.approved_by = None
