@@ -320,8 +320,18 @@ export const examsService = {
         })
         return response
     },
+    async checkExistingReadyExams(params) {
+        const { data } = await api.get(`${BASE}imported-models/check-existing/`, { params })
+        return data
+    },
     async parseReadyModelsPreview(formData) {
         const { data } = await api.post(`${BASE}imported-models/parse-preview/`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        })
+        return data
+    },
+    async stageReadyModelImage(formData) {
+        const { data } = await api.post(`${BASE}imported-models/stage-image/`, formData, {
             headers: { 'Content-Type': 'multipart/form-data' },
         })
         return data

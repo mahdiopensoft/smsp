@@ -71,10 +71,6 @@ def _decode_data_uri_to_content_file(image_ref: str, filename_prefix: str):
             ext = clean_name.rsplit(".", 1)[1]
             with open(staged_path, "rb") as fp:
                 raw = fp.read()
-            try:
-                os.remove(staged_path)
-            except OSError:
-                pass
             return ContentFile(raw, name=f"{filename_prefix}_{uuid.uuid4().hex[:8]}.{ext}")
         except Exception:
             return None
@@ -144,10 +140,111 @@ def _resolve_exam_subject(institution_type: str, raw_subject_id, raw_semester_su
     return None
 
 
+def _bulk_create_version_questions(exam: Exam, version: ExamVersion, questions: list, user) -> int:
+    """
+    High-performance atomic persistence of all Questions, Answers, and ExamQuestionOrders
+    for ONE ExamVersion using `bulk_create` (~40x fewer SQL queries than per-row saves).
+    Safely saves ImageField files before bulk_create and cleans up written media files
+    if any DB error triggers a transaction rollback.
+    """
+    import os
+
+    if not questions:
+        return 0
+
+    v_code = version.versionCode
+    q_objs = []
+    q_meta = []  # parallel list: (order_idx, mark_val, options_list)
+    written_media_paths = []
+    creator = user if (user and getattr(user, "is_authenticated", False)) else None
+
+    try:
+        for idx, q_item in enumerate(questions, start=1):
+            order_idx = int(q_item.get("order_index") or idx)
+            mark_val = float(q_item.get("mark") or 1.0)
+            q_type = q_item.get("question_type") or Question.TypeChoices.SINGLE_CHOICE
+            options = q_item.get("options") or []
+
+            is_true_val = None
+            if q_type == Question.TypeChoices.TRUE_FALSE:
+                correct_idx = q_item.get("correct_option_index")
+                if correct_idx is not None:
+                    is_true_val = (int(correct_idx) == 0)
+
+            q_obj = Question(
+                content=q_item.get("content") or "",
+                section_header=q_item.get("section_header") or None,
+                questionType=q_type,
+                defaultMark=mark_val,
+                isTrue=is_true_val,
+                answerText=q_item.get("answer_text") or None,
+                institution_type=exam.institution_type or "school",
+                status=Question.StatusChoices.READY_MODEL,
+                source_origin=Question.SourceOriginChoices.IMPORTED_MODEL,
+                is_locked=True,
+                createdBy=creator,
+            )
+            img_file = _decode_data_uri_to_content_file(
+                q_item.get("image"),
+                f"exam{exam.id}_v{v_code}_q{order_idx}",
+            )
+            if img_file:
+                q_obj.image.save(img_file.name, img_file, save=False)
+                if q_obj.image and q_obj.image.path:
+                    written_media_paths.append(q_obj.image.path)
+
+            q_objs.append(q_obj)
+            q_meta.append((order_idx, mark_val, options))
+
+        # 1 SQL query inserts all Questions and populates primary keys (PostgreSQL RETURNING)
+        Question.objects.bulk_create(q_objs, batch_size=250)
+
+        a_objs = []
+        qo_objs = []
+        for q_obj, (order_idx, mark_val, options) in zip(q_objs, q_meta):
+            qo_objs.append(
+                ExamQuestionOrder(
+                    examVersion=version,
+                    question=q_obj,
+                    orderIndex=order_idx,
+                    assigned_mark=mark_val,
+                )
+            )
+            for o_idx, opt in enumerate(options):
+                a_obj = Answer(
+                    question=q_obj,
+                    text=opt.get("text") or "",
+                    isTrue=bool(opt.get("is_true")),
+                    order_index=o_idx,
+                )
+                opt_img = _decode_data_uri_to_content_file(
+                    opt.get("image"),
+                    f"exam{exam.id}_v{v_code}_q{order_idx}_opt{o_idx}",
+                )
+                if opt_img:
+                    a_obj.image.save(opt_img.name, opt_img, save=False)
+                    if a_obj.image and a_obj.image.path:
+                        written_media_paths.append(a_obj.image.path)
+                a_objs.append(a_obj)
+
+        if a_objs:
+            Answer.objects.bulk_create(a_objs, batch_size=500)
+        ExamQuestionOrder.objects.bulk_create(qo_objs, batch_size=500)
+        return len(q_objs)
+    except Exception:
+        for p in written_media_paths:
+            try:
+                if os.path.isfile(p):
+                    os.remove(p)
+            except OSError:
+                pass
+        raise
+
+
 def _persist_single_model(exam: Exam, model_payload: dict, batch: ExamModelImportBatch, user):
     """
     Atomically persists ONE ready-made ExamVersion with dedicated isolated Question + Answer + ExamQuestionOrder records
-    and computes its cryptographic SHA-256 content_hash.
+    using bulk_create and computes its cryptographic SHA-256 content_hash.
     """
     v_code = str(model_payload.get("version_code") or f"M{str(model_payload.get('sequence_order', 1)).zfill(2)}").strip()
     seq_order = int(model_payload.get("sequence_order") or 1)
@@ -166,63 +263,7 @@ def _persist_single_model(exam: Exam, model_payload: dict, batch: ExamModelImpor
     )
 
     questions = model_payload.get("questions", [])
-    created_q_count = 0
-
-    for idx, q_item in enumerate(questions, start=1):
-        order_idx = int(q_item.get("order_index") or idx)
-        mark_val = float(q_item.get("mark") or 1.0)
-        q_type = q_item.get("question_type") or Question.TypeChoices.SINGLE_CHOICE
-        options = q_item.get("options", [])
-
-        is_true_val = None
-        if q_type == Question.TypeChoices.TRUE_FALSE:
-            correct_idx = q_item.get("correct_option_index")
-            if correct_idx is not None:
-                is_true_val = (int(correct_idx) == 0)
-
-        q_obj = Question(
-            content=q_item.get("content") or "",
-            section_header=q_item.get("section_header") or None,
-            questionType=q_type,
-            defaultMark=mark_val,
-            isTrue=is_true_val,
-            answerText=q_item.get("answer_text") or None,
-            institution_type=exam.institution_type or "school",
-            status=Question.StatusChoices.READY_MODEL,
-            source_origin=Question.SourceOriginChoices.IMPORTED_MODEL,
-            is_locked=True,
-            createdBy=user if (user and getattr(user, "is_authenticated", False)) else None,
-        )
-        img_file = _decode_data_uri_to_content_file(
-            q_item.get("image"),
-            f"exam{exam.id}_v{v_code}_q{order_idx}",
-        )
-        if img_file:
-            q_obj.image = img_file
-        q_obj.save()
-
-        for o_idx, opt in enumerate(options):
-            a_obj = Answer(
-                question=q_obj,
-                text=opt.get("text") or "",
-                isTrue=bool(opt.get("is_true")),
-                order_index=int(opt.get("order_index") if opt.get("order_index") is not None else o_idx),
-            )
-            opt_img = _decode_data_uri_to_content_file(
-                opt.get("image"),
-                f"exam{exam.id}_v{v_code}_q{order_idx}_opt{o_idx}",
-            )
-            if opt_img:
-                a_obj.image = opt_img
-            a_obj.save()
-
-        ExamQuestionOrder.objects.create(
-            examVersion=version,
-            question=q_obj,
-            orderIndex=order_idx,
-            assigned_mark=mark_val,
-        )
-        created_q_count += 1
+    created_q_count = _bulk_create_version_questions(exam, version, questions, user)
 
     # Compute & store SHA-256 content fingerprint
     version.content_hash = version.compute_content_hash()
@@ -248,6 +289,89 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
         )
         resp["Content-Disposition"] = f'attachment; filename="{fname}"'
         return resp
+
+    @action(detail=False, methods=["get"], url_path="check-existing")
+    def check_existing(self, request):
+        """
+        Checks if a draft Ready-Made Exam (`creation_mode='imported_models'`, `is_approved=False`)
+        already exists for the selected (institution_type, year, subject, class_track) so the UI can
+        prevent accidental duplicate exams and offer 1-click append into the existing exam.
+        """
+        institution_type = request.query_params.get("institution_type") or "school"
+        year_id = request.query_params.get("year")
+        subject_id = request.query_params.get("subject")
+        semester_subject_id = request.query_params.get("semester_subject")
+        institute_subject_id = request.query_params.get("institute_subject")
+        class_track_id = request.query_params.get("class_track")
+
+        if not year_id or not (subject_id or semester_subject_id or institute_subject_id):
+            return Response({"success": True, "matches": []})
+
+        resolved_subject = _resolve_exam_subject(
+            institution_type=institution_type,
+            raw_subject_id=subject_id,
+            raw_semester_subject_id=semester_subject_id,
+            raw_institute_subject_id=institute_subject_id,
+        )
+        if not resolved_subject:
+            return Response({"success": True, "matches": []})
+
+        qs = Exam.objects.filter(
+            is_deleted=False,
+            creation_mode="imported_models",
+            institution_type=institution_type,
+            year_id=year_id,
+            subject=resolved_subject,
+        ).select_related("subject", "year", "class_track").order_by("-created_at")
+
+        if institution_type == "school" and class_track_id:
+            qs = qs.filter(class_track_id=class_track_id)
+
+        matches = []
+        for ex in qs[:5]:
+            vs = list(
+                ExamVersion.objects.filter(exam=ex, is_deleted=False)
+                .order_by("sequence_order", "versionCode", "id")
+                .values("id", "versionCode", "sequence_order", "display_label")
+            )
+            max_seq = max((v["sequence_order"] for v in vs), default=0)
+            matches.append({
+                "id": ex.id,
+                "title": ex.title,
+                "is_approved": bool(ex.is_approved),
+                "total_marks": float(ex.total_marks or 0),
+                "subject_name": ex.subject.name_ar if ex.subject else "",
+                "year_name": str(ex.year) if ex.year else "",
+                "class_track_name": str(ex.class_track) if ex.class_track else "",
+                "models_count": len(vs),
+                "version_codes": [v["versionCode"] for v in vs],
+                "next_sequence": max_seq + 1,
+            })
+
+        return Response({"success": True, "matches": matches})
+
+    @action(detail=False, methods=["post"], url_path="stage-image")
+    def stage_image(self, request):
+        """
+        Stages a single manually uploaded image from the preview UI into
+        `MEDIA_ROOT/staged_ready_models/<uuid32>.<ext>` so the operator can attach
+        or replace an image on any question prior to commit.
+        """
+        from exams.services.excel_reader import save_staged_image
+
+        up_file = request.FILES.get("file") or request.FILES.get("image")
+        if not up_file:
+            return Response({"success": False, "message": "يرجى اختيار ملف صورة."}, status=status.HTTP_400_BAD_REQUEST)
+        if not up_file.name.lower().endswith(IMAGE_EXTENSIONS):
+            return Response({"success": False, "message": "صيغة الصورة غير مدعومة (PNG/JPG/WEBP/GIF)."}, status=status.HTTP_400_BAD_REQUEST)
+
+        ext = up_file.name.rsplit(".", 1)[-1].lower()
+        staged_url = save_staged_image(up_file.read(), ext)
+        return Response({
+            "success": True,
+            "image": staged_url,
+            "file_name": up_file.name,
+        })
 
     @action(detail=False, methods=["post"], url_path="parse-preview")
     def parse_preview(self, request):
@@ -290,10 +414,14 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
 
         exam_id = request.data.get("exam_id")
         if exam_id:
-            db_codes = ExamVersion.objects.filter(exam_id=exam_id, is_deleted=False).values_list("versionCode", flat=True)
-            existing_codes.update(db_codes)
-            max_seq = ExamVersion.objects.filter(exam_id=exam_id, is_deleted=False).count()
-            if start_seq <= 1 and max_seq > 0:
+            target_exam = Exam.objects.filter(pk=exam_id, is_deleted=False).first()
+            if target_exam:
+                if expected_marks is None and target_exam.total_marks:
+                    expected_marks = float(target_exam.total_marks)
+            db_versions = ExamVersion.objects.filter(exam_id=exam_id, is_deleted=False)
+            existing_codes.update(db_versions.values_list("versionCode", flat=True))
+            max_seq = db_versions.order_by("-sequence_order").values_list("sequence_order", flat=True).first() or 0
+            if start_seq <= max_seq:
                 start_seq = max_seq + 1
 
         # Optional relative paths sent by browser Folder Upload (`webkitdirectory`)
@@ -395,8 +523,12 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
         except (ValueError, TypeError):
             expected_marks = None
 
-        # Re-run server-side validation gate strictly before writing ANY DB rows
-        report = validate_and_audit_models(models_list, expected_total_marks=expected_marks)
+        # Re-run Zero-Trust server-side validation gate strictly before writing ANY DB rows
+        report = validate_and_audit_models(
+            models_list,
+            expected_total_marks=expected_marks,
+            strict_media_check=True,
+        )
         if not report["can_commit"]:
             return Response(
                 {
@@ -446,6 +578,30 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
                 for m in models_list
             ]
 
+            # Persist optional shared auxiliary assets (e.g. Physics constants banners) permanently
+            persisted_aux = []
+            raw_aux = data.get("shared_auxiliary_assets") or []
+            if isinstance(raw_aux, list) and raw_aux:
+                import os
+                from django.conf import settings as django_settings
+                aux_dir = os.path.join(django_settings.MEDIA_ROOT, "exam_aux_assets")
+                os.makedirs(aux_dir, exist_ok=True)
+                for idx_a, aux_item in enumerate(raw_aux, start=1):
+                    if not isinstance(aux_item, dict):
+                        continue
+                    cf = _decode_data_uri_to_content_file(aux_item.get("image"), f"exam{exam.id}_aux{idx_a}")
+                    if cf:
+                        dest_path = os.path.join(aux_dir, cf.name)
+                        with open(dest_path, "wb") as fp:
+                            fp.write(cf.read())
+                        persisted_aux.append({
+                            "role": aux_item.get("role") or "constants",
+                            "file_name": aux_item.get("file_name") or cf.name,
+                            "image": f"/media/exam_aux_assets/{cf.name}",
+                        })
+            if persisted_aux:
+                report = {**report, "shared_auxiliary_assets": persisted_aux}
+
             batch = ExamModelImportBatch.objects.create(
                 exam=exam,
                 uploaded_by=user,
@@ -483,6 +639,9 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
                 description=f"استيراد ({len(created_versions)}) نموذج جاهز للاختبار '{exam.title}' بإجمالي ({total_q_saved}) سؤال.",
             )
 
+            from exams.services.excel_reader import cleanup_staged_images_from_models
+            transaction.on_commit(lambda _models=models_list: cleanup_staged_images_from_models(_models))
+
         return Response(
             {
                 "success": True,
@@ -517,7 +676,12 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
             return Response({"success": False, "message": "لا توجد نماذج للإضافة."}, status=status.HTTP_400_BAD_REQUEST)
 
         existing_codes = set(ExamVersion.objects.filter(exam=exam, is_deleted=False).values_list("versionCode", flat=True))
-        report = validate_and_audit_models(models_list, expected_total_marks=exam.total_marks, existing_version_codes=existing_codes)
+        report = validate_and_audit_models(
+            models_list,
+            expected_total_marks=exam.total_marks,
+            existing_version_codes=existing_codes,
+            strict_media_check=True,
+        )
         if not report["can_commit"]:
             return Response(
                 {
@@ -534,6 +698,30 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
         import_mode = request.data.get("import_mode") or ExamModelImportBatch.ImportModeChoices.SEPARATE_FILES
 
         with transaction.atomic():
+            # Persist optional shared auxiliary assets (e.g. Physics constants banners) if uploaded with this batch
+            persisted_aux = []
+            raw_aux = request.data.get("shared_auxiliary_assets") or []
+            if isinstance(raw_aux, list) and raw_aux:
+                import os
+                from django.conf import settings as django_settings
+                aux_dir = os.path.join(django_settings.MEDIA_ROOT, "exam_aux_assets")
+                os.makedirs(aux_dir, exist_ok=True)
+                for idx_a, aux_item in enumerate(raw_aux, start=1):
+                    if not isinstance(aux_item, dict):
+                        continue
+                    cf = _decode_data_uri_to_content_file(aux_item.get("image"), f"exam{exam.id}_append_aux{idx_a}")
+                    if cf:
+                        dest_path = os.path.join(aux_dir, cf.name)
+                        with open(dest_path, "wb") as fp:
+                            fp.write(cf.read())
+                        persisted_aux.append({
+                            "role": aux_item.get("role") or "constants",
+                            "file_name": aux_item.get("file_name") or cf.name,
+                            "image": f"/media/exam_aux_assets/{cf.name}",
+                        })
+            if persisted_aux:
+                report = {**report, "shared_auxiliary_assets": persisted_aux}
+
             batch = ExamModelImportBatch.objects.create(
                 exam=exam,
                 uploaded_by=user,
@@ -573,6 +761,9 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
                 resource_id=str(batch.id),
                 description=f"إضافة دفعة ({len(created_versions)}) نماذج جاهزة للاختبار '{exam.title}'.",
             )
+
+            from exams.services.excel_reader import cleanup_staged_images_from_models
+            transaction.on_commit(lambda _models=models_list: cleanup_staged_images_from_models(_models))
 
         return Response({
             "success": True,
@@ -640,54 +831,15 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
 
             # Re-populate questions under the exact same ExamVersion (keeping versionCode & sequence_order intact)
             questions = new_model.get("questions", [])
-            for idx, q_item in enumerate(questions, start=1):
-                order_idx = int(q_item.get("order_index") or idx)
-                mark_val = float(q_item.get("mark") or 1.0)
-                q_type = q_item.get("question_type") or Question.TypeChoices.SINGLE_CHOICE
-                options = q_item.get("options", [])
-                is_true_val = (int(q_item["correct_option_index"]) == 0) if (q_type == Question.TypeChoices.TRUE_FALSE and q_item.get("correct_option_index") is not None) else None
-
-                q_obj = Question(
-                    content=q_item.get("content") or "",
-                    section_header=q_item.get("section_header") or None,
-                    questionType=q_type,
-                    defaultMark=mark_val,
-                    isTrue=is_true_val,
-                    answerText=q_item.get("answer_text") or None,
-                    institution_type=exam.institution_type or "school",
-                    status=Question.StatusChoices.READY_MODEL,
-                    source_origin=Question.SourceOriginChoices.IMPORTED_MODEL,
-                    is_locked=True,
-                    createdBy=user,
-                )
-                img_file = _decode_data_uri_to_content_file(q_item.get("image"), f"exam{exam.id}_v{version.versionCode}_q{order_idx}")
-                if img_file:
-                    q_obj.image = img_file
-                q_obj.save()
-
-                for o_idx, opt in enumerate(options):
-                    a_obj = Answer(
-                        question=q_obj,
-                        text=opt.get("text") or "",
-                        isTrue=bool(opt.get("is_true")),
-                        order_index=int(opt.get("order_index") if opt.get("order_index") is not None else o_idx),
-                    )
-                    opt_img = _decode_data_uri_to_content_file(opt.get("image"), f"exam{exam.id}_v{version.versionCode}_q{order_idx}_opt{o_idx}")
-                    if opt_img:
-                        a_obj.image = opt_img
-                    a_obj.save()
-
-                ExamQuestionOrder.objects.create(
-                    examVersion=version,
-                    question=q_obj,
-                    orderIndex=order_idx,
-                    assigned_mark=mark_val,
-                )
+            _bulk_create_version_questions(exam, version, questions, user)
 
             version.source_file_name = up_file.name
             version.source_sheet_name = new_model.get("source_sheet_name") or version.source_sheet_name
             version.content_hash = version.compute_content_hash()
             version.save(update_fields=["source_file_name", "source_sheet_name", "content_hash"])
+
+            from exams.services.excel_reader import cleanup_staged_images_from_models
+            transaction.on_commit(lambda _models=[new_model]: cleanup_staged_images_from_models(_models))
 
             AuditLog.objects.create(
                 user=user,

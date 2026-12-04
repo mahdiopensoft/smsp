@@ -192,6 +192,7 @@
               :secret-number="previewPackageStudent.secret_number || '60'"
               :model-code="previewPackageStudent.model_code || 'A'"
               :questions="examDetails?.versions?.find((v: any) => v.versionCode === (previewPackageStudent.model_code || 'A'))?.questions || []"
+              :constants-images="examDetails?.exam?.auxiliary_assets || selectedExam?.auxiliary_assets || []"
               :default-layout="'a4'"
             />
 

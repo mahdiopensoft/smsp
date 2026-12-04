@@ -42,10 +42,11 @@ class ExamExportPackageAPI(APIView):
 
         now = timezone.now()
 
-        # البحث عن التوزيعات المتاحة لهذه المدرسة والتي حان وقت إرسالها (dispatch_at <= now)
-        # ولم تنتهِ بعد (exam_end_at >= now)
+        # البحث عن التوزيعات المتاحة لهذه المدرسة للاختبارات المعتمدة رسمياً فقط
         active_distributions = ExamDistribution.objects.filter(
             organizations=school,
+            exam__is_approved=True,
+            exam__is_deleted=False,
             dispatch_at__lte=now,
             is_deleted=False
         ).exclude(
@@ -119,11 +120,16 @@ class ExamExportPackageAPI(APIView):
 
             versions = versions_qs.prefetch_related(
                 'question_orders__question__options'
-            ).order_by('versionCode')
+            ).order_by('sequence_order', 'versionCode', 'id')
 
+            max_q_count = 0
             for ver in versions:
                 ver_dict = {
                     "version_code": ver.versionCode,
+                    "sequence_order": getattr(ver, 'sequence_order', 1),
+                    "display_label": getattr(ver, 'display_label', None) or ver.versionCode,
+                    "key_status": getattr(ver, 'key_status', 'DRAFT'),
+                    "answer_key_hash": getattr(ver, 'answer_key_hash', None),
                     "model_group_index": getattr(ver, 'model_group_index', 0),
                     "difficulty_profile": getattr(ver, 'difficulty_profile', 'mixed'),
                     "difficulty_profile_display": ver.get_difficulty_profile_display() if hasattr(ver, 'get_difficulty_profile_display') else getattr(ver, 'difficulty_profile', 'mixed'),
@@ -136,30 +142,35 @@ class ExamExportPackageAPI(APIView):
                     questions_list = []
                     answer_key = {}
 
-                    for qo in ver.question_orders.filter(is_deleted=False).order_by('orderIndex'):
+                    for qo in ver.question_orders.filter(is_deleted=False).order_by('orderIndex', 'id'):
                         q = qo.question
                         if not q:
                             continue
 
-                        # الخيارات
+                        # الخيارات مرتّبة بدقة
                         options_data = []
                         correct_opt_char = 'A'
-                        all_opts = list(q.options.filter(is_deleted=False))
+                        all_opts = list(q.options.filter(is_deleted=False).order_by('order_index', 'id'))
 
                         for opt_idx, opt in enumerate(all_opts):
                             opt_char = chr(65 + opt_idx)
                             options_data.append({
+                                "order_index": opt.order_index,
                                 "option_char": opt_char,
                                 "text": opt.text,
+                                "image": opt.image.url if opt.image else None,
                                 "is_true": opt.isTrue
                             })
                             if opt.isTrue:
                                 correct_opt_char = opt_char
 
                         # في حال أسئلة الصح والخطأ
-                        if q.questionType == 'True/False' and q.isTrue is not None:
+                        if q.questionType in ('True/False', 'true_false', 'صح وخطأ') and q.isTrue is not None:
                             correct_opt_char = 'A' if q.isTrue else 'B'
 
+                        assigned_mark = float(
+                            qo.assigned_mark if qo.assigned_mark is not None else (q.defaultMark or 1.0)
+                        )
                         answer_key[str(qo.orderIndex)] = correct_opt_char
 
                         questions_list.append({
@@ -167,10 +178,14 @@ class ExamExportPackageAPI(APIView):
                             "question_id": q.id,
                             "type": q.questionType,
                             "content": q.content,
-                            "default_mark": q.defaultMark,
+                            "image": q.image.url if q.image else None,
+                            "section_header": getattr(q, 'section_header', None) or "",
+                            "default_mark": assigned_mark,
+                            "assigned_mark": assigned_mark,
                             "options": options_data
                         })
 
+                    max_q_count = max(max_q_count, len(questions_list))
                     ver_dict["questions"] = questions_list
                     ver_dict["answer_key"] = answer_key
                 else:
@@ -181,12 +196,25 @@ class ExamExportPackageAPI(APIView):
 
                 models_data.append(ver_dict)
 
+            auxiliary_assets = []
+            try:
+                from exams.models.ExamModelImportBatch import ExamModelImportBatch
+                for b in ExamModelImportBatch.objects.filter(exam=exam, is_deleted=False).order_by('-created_at'):
+                    rep = b.validation_report or {}
+                    for a in (rep.get("shared_auxiliary_assets") or []):
+                        if isinstance(a, dict) and a.get("image"):
+                            auxiliary_assets.append(a)
+            except Exception:
+                pass
+
             # تجميع كائن الحزمة الكامل
             pkg = {
                 "distribution_id": dist.id,
                 "dispatch_title": dist.title,
                 "exam_id": exam.id,
                 "unique_code": exam.uniqueCode,
+                "creation_mode": getattr(exam, 'creation_mode', 'bank_generated'),
+                "auxiliary_assets": auxiliary_assets,
                 "subject": exam.subject.name_ar if exam.subject else 'عام',
                 "academic_year": str(exam.year) if exam.year else '-',
                 "delivery_mode": dist.delivery_mode,
@@ -207,8 +235,9 @@ class ExamExportPackageAPI(APIView):
                 },
                 "models": models_data,
                 "omr_specs": {
-                    "template": "A4_STANDARD_40Q",
-                    "paper_size": "A4",
+                    "template": f"YEMENI_OFFICIAL_{max_q_count or 40}Q",
+                    "total_questions": max_q_count,
+                    "paper_size": "A3",
                     "dpi": 300
                 },
                 "notes": dist.notes

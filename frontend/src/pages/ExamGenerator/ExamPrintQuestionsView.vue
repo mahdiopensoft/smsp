@@ -1,27 +1,173 @@
 <template>
-  <div class="qb-print-questions-v4 pa-4 pa-md-8">
+  <div class="qb-print-questions-v4 pa-4 pa-md-6">
     <!-- Non-printable Action Header -->
-    <div class="d-print-none mb-6 d-flex align-center justify-space-between flex-wrap gap-3 pa-4 rounded-2xl main-card">
-      <div class="d-flex align-center">
-        <back-to class="me-2" @click="router.back()" />
-        <v-avatar size="40" color="primary" variant="tonal" class="me-3 rounded-xl">
-          <v-icon size="22">mdi-file-document-edit-outline</v-icon>
-        </v-avatar>
-        <div>
-          <h1 class="text-h6 font-weight-black mb-0">معاينة وطباعة ورقة الأسئلة</h1>
-          <span class="text-caption text-medium-emphasis">نسخة ورقة الاختبار الرسمية المخصصة للطباعة والتوزيع</span>
+    <div class="d-print-none mb-4 pa-4 rounded-2xl main-card">
+      <div class="d-flex align-center justify-space-between flex-wrap gap-3">
+        <div class="d-flex align-center">
+          <back-to class="me-2" @click="router.back()" />
+          <v-avatar size="40" color="primary" variant="tonal" class="me-3 rounded-xl">
+            <v-icon size="22">mdi-file-document-edit-outline</v-icon>
+          </v-avatar>
+          <div>
+            <h1 class="text-h6 font-weight-black mb-0">معاينة وطباعة ورقة الأسئلة الرسمية</h1>
+            <span class="text-caption text-medium-emphasis">
+              {{ exam?.title || 'ورقة الاختبار الوزارية المعتمدة بالمليمتر' }}
+              <template v-if="activeVersionLabel"> • {{ activeVersionLabel }}</template>
+            </span>
+          </div>
+        </div>
+
+        <div class="d-flex align-center gap-2 flex-wrap">
+          <!-- Model Switcher (when exam has multiple models) -->
+          <div v-if="allVersions.length > 1" class="d-flex align-center gap-1">
+            <v-btn
+              icon="mdi-chevron-right"
+              size="x-small"
+              variant="tonal"
+              color="primary"
+              :disabled="activeVersionIdx <= 0"
+              title="النموذج السابق"
+              @click="stepVersion(-1)"
+            />
+            <v-select
+              v-model="activeVersionId"
+              :items="versionSelectItems"
+              item-title="title"
+              item-value="value"
+              density="compact"
+              variant="outlined"
+              hide-details
+              style="min-width: 150px;"
+            />
+            <v-btn
+              icon="mdi-chevron-left"
+              size="x-small"
+              variant="tonal"
+              color="primary"
+              :disabled="activeVersionIdx >= allVersions.length - 1"
+              title="النموذج التالي"
+              @click="stepVersion(1)"
+            />
+          </div>
+
+          <!-- Layout Toggle: Official A3 / Official A4 / Classic -->
+          <v-btn-toggle
+            v-model="viewMode"
+            mandatory
+            density="compact"
+            color="primary"
+            variant="outlined"
+            rounded="lg"
+          >
+            <v-btn value="official_a3" size="small" class="font-weight-bold" prepend-icon="mdi-book-open-page-variant-outline">
+              A3 وزاري
+            </v-btn>
+            <v-btn value="official_a4" size="small" class="font-weight-bold" prepend-icon="mdi-file-outline">
+              A4 صفحتان
+            </v-btn>
+            <v-btn value="classic" size="small" class="font-weight-bold" prepend-icon="mdi-view-agenda-outline">
+              مبسّط
+            </v-btn>
+          </v-btn-toggle>
+
+          <v-btn
+            v-if="viewMode !== 'classic' && exam"
+            color="teal"
+            variant="tonal"
+            size="small"
+            rounded="lg"
+            class="font-weight-bold px-3"
+            prepend-icon="mdi-image-outline"
+            :loading="exportingImage"
+            :disabled="exportingPdf || loading"
+            title="تنزيل الورقة كصورة PNG فائقة الدقة 300 DPI جاهزة للإرسال والطباعة"
+            @click="downloadHighResImage"
+          >
+            تنزيل صورة (300 DPI)
+          </v-btn>
+
+          <v-btn
+            v-if="viewMode !== 'classic' && exam"
+            color="deep-orange"
+            variant="tonal"
+            size="small"
+            rounded="lg"
+            class="font-weight-bold px-3"
+            prepend-icon="mdi-file-pdf-box"
+            :loading="exportingPdf"
+            :disabled="exportingImage || loading"
+            title="تنزيل ملف PDF مطابق لمقاس الورقة الفعلي (A3 عرضي أو A4 طولي) جاهز للطباعة"
+            @click="downloadOfficialPdf"
+          >
+            تنزيل PDF
+          </v-btn>
+
+          <custom-btn
+            type="add"
+            label="طباعة الورقة"
+            icon="mdi-printer"
+            color="primary"
+            class="font-weight-bold px-5"
+            :click="print"
+          />
         </div>
       </div>
 
-      <div class="d-flex align-center gap-2">
-        <custom-btn
-          type="add"
-          label="طباعة ورقة الأسئلة"
-          icon="mdi-printer"
-          color="primary"
-          class="font-weight-bold px-6"
-          :click="print"
-        />
+      <!-- Fine-Grained Print Options Bar (for Official Ministerial Paper) -->
+      <div
+        v-if="viewMode !== 'classic' && exam"
+        class="mt-3 pt-3 border-t d-flex align-center justify-space-between flex-wrap gap-3"
+      >
+        <div class="d-flex align-center flex-wrap gap-4">
+          <v-switch
+            v-model="showStudentBar"
+            label="سطر بيانات الطالب"
+            density="compact"
+            color="primary"
+            hide-details
+            inset
+          />
+          <v-switch
+            v-model="showWatermark"
+            label="العلامة المائية"
+            density="compact"
+            color="primary"
+            hide-details
+            inset
+          />
+          <div class="d-flex align-center gap-2">
+            <span class="text-caption font-weight-bold text-medium-emphasis">الآلة الحاسبة:</span>
+            <v-btn-toggle
+              v-model="calculatorPolicy"
+              mandatory
+              density="compact"
+              color="primary"
+              variant="outlined"
+              rounded="lg"
+            >
+              <v-btn value="none" size="x-small" class="font-weight-bold">بدون</v-btn>
+              <v-btn value="allowed" size="x-small" class="font-weight-bold">يُسمح</v-btn>
+              <v-btn value="prohibited" size="x-small" class="font-weight-bold">يُمنع</v-btn>
+            </v-btn-toggle>
+          </div>
+        </div>
+
+        <div class="d-flex align-center gap-2">
+          <span class="text-caption font-weight-bold text-medium-emphasis">كثافة الأسطر:</span>
+          <v-btn-toggle
+            v-model="densityMode"
+            mandatory
+            density="compact"
+            color="teal"
+            variant="outlined"
+            rounded="lg"
+          >
+            <v-btn value="auto" size="x-small" class="font-weight-bold">تلقائي</v-btn>
+            <v-btn value="normal" size="x-small" class="font-weight-bold">عادي</v-btn>
+            <v-btn value="compact" size="x-small" class="font-weight-bold">مضغوط</v-btn>
+            <v-btn value="ultra" size="x-small" class="font-weight-bold">فائق</v-btn>
+          </v-btn-toggle>
+        </div>
       </div>
     </div>
 
@@ -31,9 +177,31 @@
       <p class="text-subtitle-1 font-weight-bold">جاري تحميل بيانات الاختبار والأسئلة...</p>
     </div>
 
-    <!-- Printable Exam Paper Sheet -->
+    <!-- ═══ MODE 1: OFFICIAL YEMENI MINISTRY QUESTION PAPER (A3 / A4 MILLIMETER EXACT) ═══ -->
+    <div v-else-if="exam && viewMode !== 'classic'" class="official-paper-scroll-host">
+      <YemeniOfficialQuestionPaper
+        ref="officialPaperRef"
+        :exam-title="exam.title || ''"
+        :exam-subject="subjectName"
+        :stage-title="stageTitleText"
+        :exam-year="exam.yearName || ''"
+        :model-code="activeVersionCode"
+        :reference-code="activeVersionCode"
+        :total-score="totalScore"
+        :questions="enrichedQuestions"
+        :constants-images="auxiliaryAssets"
+        :default-layout="viewMode === 'official_a3' ? 'a3' : 'a4'"
+        :is-blank-mode="true"
+        :hide-toolbar="true"
+        :show-student-bar="showStudentBar"
+        :calculator-policy="calculatorPolicy"
+        :show-watermark="showWatermark"
+        :density-override="densityMode"
+      />
+    </div>
+
+    <!-- ═══ MODE 2: CLASSIC CARD PRINT SHEET (Preserved Legacy Option) ═══ -->
     <div class="print-paper-sheet pa-8 rounded-2xl mx-auto" v-else-if="exam">
-      <!-- Exam Header -->
       <div class="exam-paper-header mb-8 pb-6 border-b-2 border-slate-300 text-center">
         <div class="text-caption text-medium-emphasis mb-1">{{ ministryHeading }}</div>
         <h1 class="text-h4 font-weight-black mb-3">{{ exam.title }}</h1>
@@ -44,29 +212,17 @@
           <span class="paper-badge"><strong>الزمن:</strong> ساعتان</span>
           <span class="paper-badge"><strong>الدرجة الكلية:</strong> {{ totalScore }}</span>
         </div>
-
-        <div class="student-info-box pa-3 rounded-xl d-flex justify-space-between align-center flex-wrap gap-3 mt-4 text-body-2">
-          <div class="flex-grow-1 text-start">
-            اسم الطالب: <span class="dotted-underline flex-grow-1 d-inline-block" style="min-width: 250px;"></span>
-          </div>
-          <div class="text-end">
-            رقم الجلوس: <span class="dotted-underline d-inline-block" style="min-width: 120px;"></span>
-          </div>
-        </div>
       </div>
 
-      <!-- Questions List -->
       <div class="questions-list d-flex flex-column gap-6">
         <div
           v-for="(q, index) in enrichedQuestions"
           :key="q.orderId || q.id || index"
           class="question-paper-item break-inside-avoid pa-4 rounded-xl border-subtle"
         >
-          <!-- Optional Section Header -->
           <div v-if="q.sectionHeader" class="mb-3 pb-2 border-b text-subtitle-2 font-weight-black text-primary">
             {{ q.sectionHeader }}
           </div>
-
           <div class="d-flex align-start mb-2">
             <span class="q-number-badge font-weight-black me-3 flex-shrink-0">{{ q.orderIndex || index + 1 }}</span>
             <div class="flex-grow-1">
@@ -76,12 +232,10 @@
                 <span class="score-chip font-weight-bold">({{ q.assignedMark }} درجات)</span>
               </div>
 
-              <!-- Question Embedded / Ministry Image -->
               <div v-if="q.image" class="mb-3">
-                <img :src="getMediaUrl(q.image)" alt="صورة السؤال" class="print-question-img rounded-lg bg-white" />
+                <img :src="resolvePaperMediaUrl(q.image)" alt="صورة السؤال" class="print-question-img rounded-lg bg-white" />
               </div>
 
-              <!-- MCQ Options (skip placeholder 1..4 options when question & options are already rendered inside a full-image Science card) -->
               <div
                 v-if="!(!q.content && q.image) && ((q.options && q.options.length > 0) || q.questionType === 'mcq' || q.questionType === 'Single Choice' || q.questionType === 'Multiple Choice')"
                 class="options-grid mt-3"
@@ -91,38 +245,16 @@
                   <div class="flex-grow-1">
                     <span v-if="opt.text" class="font-weight-medium quran-print-text">{{ opt.text }}</span>
                     <div v-if="opt.image" class="mt-1">
-                      <img :src="getMediaUrl(opt.image)" alt="صورة الخيار" class="print-option-img rounded" />
+                      <img :src="resolvePaperMediaUrl(opt.image)" alt="صورة الخيار" class="print-option-img rounded" />
                     </div>
                   </div>
                 </div>
-              </div>
-
-              <!-- True/False -->
-              <div v-else-if="q.questionType === 'tf' || q.questionType === 'صح وخطأ' || q.questionType === 'True/False'" class="options-grid mt-3">
-                <div class="d-flex gap-6">
-                  <div class="option-pill d-flex align-center">
-                    <span class="option-circle me-2">✓</span>
-                    <span class="font-weight-medium">صواب</span>
-                  </div>
-                  <div class="option-pill d-flex align-center">
-                    <span class="option-circle me-2">✗</span>
-                    <span class="font-weight-medium">خطأ</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Essay Lines -->
-              <div v-else class="essay-space mt-4 d-flex flex-column gap-3">
-                <div class="dotted-line"></div>
-                <div class="dotted-line"></div>
-                <div class="dotted-line"></div>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Footer -->
       <div class="footer mt-12 text-center text-body-2 pt-6 border-t border-slate-200">
         <p class="font-weight-bold text-medium-emphasis mb-0">*** انتهت الأسئلة - مع تمنياتنا بالتوفيق والنجاح ***</p>
       </div>
@@ -132,15 +264,29 @@
       <v-icon size="48" color="error" class="mb-3">mdi-alert-circle-outline</v-icon>
       <p class="text-h6 font-weight-bold text-error">عذراً، لا توجد بيانات لعرضها. الرجاء العودة للصفحة السابقة.</p>
     </div>
+
+    <v-snackbar
+      v-model="exportNotice.show"
+      :color="exportNotice.color"
+      location="bottom center"
+      timeout="4500"
+      rounded="lg"
+    >
+      <div class="d-flex align-center gap-2 font-weight-bold">
+        <v-icon size="20">{{ exportNotice.color === 'error' ? 'mdi-alert-circle' : 'mdi-check-circle' }}</v-icon>
+        <span>{{ exportNotice.text }}</span>
+      </div>
+    </v-snackbar>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '@/stores/dataStore'
 import { examsService } from '@/services/examsService'
-import settings from '../../../settings'
+import YemeniOfficialQuestionPaper from '@/components/omr_templates/YemeniOfficialQuestionPaper.vue'
+import { resolvePaperMediaUrl } from '@/components/omr_templates/questionPaperEngine'
 
 const router = useRouter()
 const route = useRoute()
@@ -148,42 +294,80 @@ const store = useDataStore()
 
 const loading = ref(true)
 const exam = ref(null)
-const enrichedQuestions = ref([])
+const allVersions = ref([])
+const activeVersionId = ref(null)
+const auxiliaryAssets = ref([])
 const subjectName = ref('')
 const levelName = ref('')
-const activeVersionLabel = ref('')
 
-const getMediaUrl = (path) => {
-  if (!path || typeof path !== 'string') return ''
-  if (path.startsWith('data:') || path.startsWith('blob:')) return path
-  let cleanUrl = path
-  if (!path.startsWith('http://') && !path.startsWith('https://')) {
-    const normalizedPath = path.startsWith('/media/')
-      ? path
-      : (path.startsWith('media/') ? `/${path}` : `/media/${path.replace(/^\/+/, '')}`)
-    const base = (settings?.url || '').replace(/\/+$/, '')
-    cleanUrl = base ? `${base}${normalizedPath}` : normalizedPath
-  }
-  const token =
-    localStorage.getItem('token') ||
-    localStorage.getItem('access_token') ||
-    sessionStorage.getItem('token') ||
-    sessionStorage.getItem('access_token') ||
-    ''
-  if (token && cleanUrl.includes('/media/') && !cleanUrl.includes('token=')) {
-    cleanUrl = `${cleanUrl}${cleanUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`
-  }
-  return cleanUrl
-}
+// Print layout controls
+const officialPaperRef = ref(null)
+const viewMode = ref('official_a3')
+const showStudentBar = ref(true)
+const calculatorPolicy = ref('none')
+const showWatermark = ref(true)
+const densityMode = ref('auto')
+const exportingImage = ref(false)
+const exportingPdf = ref(false)
+const exportNotice = ref({ show: false, color: 'success', text: '' })
+
+const activeVersion = computed(() => {
+  if (!allVersions.value.length) return null
+  return allVersions.value.find(v => Number(v.id) === Number(activeVersionId.value)) || allVersions.value[0]
+})
+
+const activeVersionIdx = computed(() => {
+  if (!activeVersion.value) return -1
+  return allVersions.value.findIndex(v => Number(v.id) === Number(activeVersion.value.id))
+})
+
+const activeVersionCode = computed(() => activeVersion.value?.versionCode || 'M01')
+const activeVersionLabel = computed(() => activeVersion.value?.display_label || activeVersion.value?.versionCode || '')
+
+const versionSelectItems = computed(() =>
+  allVersions.value.map(v => ({
+    title: `${v.versionCode || ''} — ${v.display_label || v.versionCode || ''}`,
+    value: v.id,
+  }))
+)
+
+const enrichedQuestions = computed(() => {
+  const v = activeVersion.value
+  if (!v) return []
+  return (v.questions || []).map(q => ({
+    ...q,
+    assignedMark: q.assignedMark ?? 1,
+    options: q.options || [],
+  }))
+})
+
+const stageTitleText = computed(() => {
+  if (!exam.value) return ''
+  if (exam.value.classTrackName) return `اختبار ${exam.value.classTrackName}`
+  return exam.value.title || 'اختبار الشهادة العامة'
+})
 
 const ministryHeading = computed(() => {
-  if (exam.value?.institution_type === 'institute') {
-    return 'الجمهورية اليمنية - وزارة التعليم الفني والتدريب المهني'
-  }
-  if (exam.value?.institution_type === 'university') {
-    return 'الجمهورية اليمنية - وزارة التعليم العالي والبحث العلمي'
-  }
+  if (exam.value?.institution_type === 'institute') return 'الجمهورية اليمنية - وزارة التعليم الفني والتدريب المهني'
+  if (exam.value?.institution_type === 'university') return 'الجمهورية اليمنية - وزارة التعليم العالي والبحث العلمي'
   return 'الجمهورية اليمنية - وزارة التربية والتعليم'
+})
+
+const totalScore = computed(() =>
+  enrichedQuestions.value.reduce((sum, q) => sum + (Number(q.assignedMark) || 0), 0)
+)
+
+function stepVersion(delta) {
+  const nextIdx = activeVersionIdx.value + delta
+  if (nextIdx >= 0 && nextIdx < allVersions.value.length) {
+    activeVersionId.value = allVersions.value[nextIdx].id
+  }
+}
+
+watch(activeVersionId, (newId) => {
+  if (newId && Number(route.query.versionId) !== Number(newId)) {
+    router.replace({ query: { ...route.query, versionId: String(newId) } }).catch(() => {})
+  }
 })
 
 onMounted(async () => {
@@ -193,7 +377,6 @@ onMounted(async () => {
     const requestedVersionId = route.query.versionId ? Number(route.query.versionId) : null
     if (!examId) return
 
-    // Primary path: Fetch directly from ExamModelsMVS.details (works for BOTH bank_generated & isolated imported_models!)
     try {
       const details = await examsService.getExamModelsDetails(examId)
       if (details && details.id) {
@@ -201,20 +384,25 @@ onMounted(async () => {
         subjectName.value = details.subjectName || 'المادة الدراسية'
         levelName.value = details.institution_type === 'institute'
           ? (details.specialization_name || details.curriculum_name || 'التخصص المهني')
-          : (details.class_track_name || details.level_name || 'الصف العام')
+          : (details.classTrackName || details.level_name || 'الصف العام')
+        auxiliaryAssets.value = Array.isArray(details.auxiliary_assets) ? details.auxiliary_assets : []
+        allVersions.value = details.versions || []
 
-        const versions = details.versions || []
-        const targetVersion = requestedVersionId
-          ? (versions.find(v => Number(v.id) === requestedVersionId) || versions[0])
-          : versions[0]
+        // Auto-detect authentic Ministry calculator policy (Chemistry/Physics -> allowed, Calculus/Algebra/Math -> prohibited)
+        const subLow = `${subjectName.value} ${details.title || ''}`.toLowerCase()
+        if (/(كيمياء|فيزياء|chemistry|physics)/i.test(subLow)) {
+          calculatorPolicy.value = 'allowed'
+        } else if (/(تفاضل|جبر|رياضيات|calculus|algebra|math)/i.test(subLow)) {
+          calculatorPolicy.value = 'prohibited'
+        } else {
+          calculatorPolicy.value = 'none'
+        }
 
-        if (targetVersion) {
-          activeVersionLabel.value = targetVersion.display_label || targetVersion.versionCode || ''
-          enrichedQuestions.value = (targetVersion.questions || []).map(q => ({
-            ...q,
-            assignedMark: q.assignedMark ?? 1,
-            options: q.options || [],
-          }))
+        if (allVersions.value.length > 0) {
+          const matched = requestedVersionId
+            ? allVersions.value.find(v => Number(v.id) === requestedVersionId)
+            : null
+          activeVersionId.value = (matched || allVersions.value[0]).id
           return
         }
       }
@@ -222,131 +410,73 @@ onMounted(async () => {
       console.warn('ExamModelsDetails fallback triggered:', e)
     }
 
-    // Legacy fallback if details endpoint unavailable
+    // Legacy fallback
     let loadedExam = store.getById('exams', examId)
     if (!loadedExam) {
-      try {
-        const res = await examsService.getExamById(examId)
-        loadedExam = res?.data || res
-      } catch (e) {
-        console.error("Error fetching exam:", e)
-      }
+      const res = await examsService.getExamById(examId)
+      loadedExam = res?.data || res
     }
     if (!loadedExam) return
     exam.value = loadedExam
-
-    // 2. Fetch Subjects and Levels if needed
-    if (store.getAll('subjects').length === 0) {
-      await store.fetchSubjects()
-    }
-    if (store.getAll('levels').length === 0) {
-      await store.fetchLevels()
-    }
-
-    const subId = loadedExam.subject || loadedExam.subjectId
-    const subject = store.getById('subjects', subId)
-    subjectName.value = loadedExam.subject_name || subject?.name || subject?.name_ar || 'المادة التدريبية / الدراسية'
-
-    const lvlId = loadedExam.level || loadedExam.levelId
-    const level = store.getById('levels', lvlId)
-    levelName.value = loadedExam.institution_type === 'institute'
-      ? (loadedExam.specialization_name || loadedExam.curriculum_name || 'التخصص المهني')
-      : (loadedExam.level_name || level?.name || level?.name_ar || 'الصف العام')
-
-    // 3. Fetch Versions
-    let versions = []
-    try {
-      const vRes = await examsService.getExamVersions({ exam: examId })
-      versions = Array.isArray(vRes) ? vRes : (vRes?.results || vRes?.data || [])
-    } catch (e) {
-      console.error(e)
-    }
-    if (versions.length === 0) {
-      versions = store.getAll('examVersions').filter(v => (v.examId || v.exam) == examId)
-    }
-
-    // 4. Fetch Question Orders
-    let orders = []
-    if (versions.length > 0) {
-      const version = versions[0]
-      try {
-        const oRes = await examsService.getExamQuestionOrders({ examVersion: version.id })
-        orders = Array.isArray(oRes) ? oRes : (oRes?.results || oRes?.data || [])
-      } catch (e) {
-        console.error(e)
-      }
-      if (orders.length === 0) {
-        orders = store.getAll('examQuestionOrders').filter(o => (o.versionId || o.examVersion) == version.id)
-      }
-    }
-
-    // 5. Fetch Questions & Answers if needed
-    if (store.getAll('questions').length === 0) {
-      await store.fetchQuestions()
-    }
-    if (store.getAll('answers').length === 0) {
-      await store.fetchAnswers()
-    }
-
-    const allQuestions = store.getAll('questions')
-    const allAnswers = store.getAll('answers')
-
-    if (orders.length > 0) {
-      orders.sort((a, b) => (a.orderIndex || a.order || 0) - (b.orderIndex || b.order || 0))
-      enrichedQuestions.value = orders.map((order, idx) => {
-        const qId = order.question || order.questionId
-        const question = allQuestions.find(q => q.id == qId)
-        const qAnswers = allAnswers.filter(a => (a.question || a.questionId) == qId)
-
-        if (!question) {
-          return {
-            id: qId || idx + 1,
-            content: `سؤال رقم ${idx + 1}`,
-            assignedMark: order.assignedMark || 1,
-            options: [
-              { id: 1, text: 'الخيار الأول' },
-              { id: 2, text: 'الخيار الثاني' },
-              { id: 3, text: 'الخيار الثالث' },
-              { id: 4, text: 'الخيار الرابع' },
-            ]
-          }
-        }
-
-        return {
-          ...question,
-          assignedMark: order.assignedMark || question.defaultMark || 1,
-          options: qAnswers.length > 0 
-            ? qAnswers.map(a => ({ id: a.id, text: a.text || a.answer_text, isTrue: a.isTrue || a.is_correct }))
-            : (question.options || [
-                { id: 1, text: 'الخيار الأول' },
-                { id: 2, text: 'الخيار الثاني' },
-                { id: 3, text: 'الخيار الثالث' },
-                { id: 4, text: 'الخيار الرابع' },
-              ])
-        }
-      })
-    } else {
-      const candidateQuestions = allQuestions.filter(q => (q.subject || q.subjectId) == subId)
-      const list = candidateQuestions.length > 0 ? candidateQuestions.slice(0, 10) : []
-      enrichedQuestions.value = list.map((q) => ({
-        ...q,
-        assignedMark: q.defaultMark || 1,
-        options: allAnswers.filter(a => (a.question || a.questionId) == q.id)
-      }))
-    }
+    subjectName.value = loadedExam.subject_name || 'المادة الدراسية'
+    levelName.value = loadedExam.level_name || 'الصف العام'
   } catch (err) {
-    console.error("Error loading print view:", err)
+    console.error('Error loading print view:', err)
   } finally {
     loading.value = false
   }
 })
 
-const totalScore = computed(() => {
-  return enrichedQuestions.value.reduce((sum, q) => sum + (Number(q.assignedMark) || 0), 0)
-})
-
-const print = () => {
+const print = async () => {
+  if (viewMode.value !== 'classic' && officialPaperRef.value?.printOfficialPaper) {
+    await officialPaperRef.value.printOfficialPaper()
+    return
+  }
   window.print()
+}
+
+const downloadHighResImage = async () => {
+  if (!officialPaperRef.value?.exportHighResImage) return
+  exportingImage.value = true
+  try {
+    const res = await officialPaperRef.value.exportHighResImage(300)
+    exportNotice.value = {
+      show: true,
+      color: 'success',
+      text: `تم تنزيل ${res.pages > 1 ? `${res.pages} صور` : 'الصورة'} بدقة فائقة (${res.widthPx}×${res.heightPx} بكسل — ${res.dpi} DPI — ${res.formatLabel})`,
+    }
+  } catch (err) {
+    console.error('High-res image export failed:', err)
+    exportNotice.value = {
+      show: true,
+      color: 'error',
+      text: 'تعذّر تصدير الصورة عالية الدقة. تأكد من اكتمال تحميل صور الأسئلة ثم أعد المحاولة.',
+    }
+  } finally {
+    exportingImage.value = false
+  }
+}
+
+const downloadOfficialPdf = async () => {
+  if (!officialPaperRef.value?.exportOfficialPdf) return
+  exportingPdf.value = true
+  try {
+    const res = await officialPaperRef.value.exportOfficialPdf(300)
+    exportNotice.value = {
+      show: true,
+      color: 'success',
+      text: `تم تنزيل ملف PDF جاهز للطباعة (${res.pages} ${res.pages === 1 ? 'صفحة' : 'صفحات'} — ${res.formatLabel} — ${res.dpi} DPI)`,
+    }
+  } catch (err) {
+    console.error('Official PDF export failed:', err)
+    exportNotice.value = {
+      show: true,
+      color: 'error',
+      text: 'تعذّر إنشاء ملف PDF. يرجى إعادة المحاولة بعد اكتمال تحميل الورقة.',
+    }
+  } finally {
+    exportingPdf.value = false
+  }
 }
 </script>
 
@@ -361,148 +491,84 @@ const print = () => {
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
 }
 
+.official-paper-scroll-host {
+  width: 100%;
+  overflow-x: auto;
+  padding: 12px 4px 28px 4px;
+  background: rgba(15, 23, 42, 0.04);
+  border-radius: 16px;
+}
+
 .print-paper-sheet {
   background: rgb(var(--v-theme-surface)) !important;
+  max-width: 210mm;
+  min-height: 297mm;
   border: 1px solid rgba(var(--v-border-color), 0.12);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
-  max-width: 900px;
 }
 
 .paper-badge {
   padding: 4px 12px;
   border-radius: 8px;
-  background: rgb(var(--v-theme-background));
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-}
-
-.student-info-box {
-  background: rgb(var(--v-theme-background));
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-}
-
-.dotted-underline {
-  border-bottom: 2px dotted rgba(var(--v-border-color), 0.5);
-  margin-right: 4px;
+  background: rgba(var(--v-theme-primary), 0.08);
+  font-size: 0.85rem;
 }
 
 .border-subtle {
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-  background: rgb(var(--v-theme-background));
+  border: 1px solid rgba(var(--v-border-color), 0.15);
 }
 
 .q-number-badge {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 8px;
   background: rgb(var(--v-theme-primary));
-  color: white;
-  display: flex;
+  color: #ffffff;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 0.9rem;
 }
 
 .score-chip {
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: rgba(var(--v-theme-primary), 0.1);
-  color: rgb(var(--v-theme-primary));
   font-size: 0.8rem;
+  color: rgb(var(--v-theme-primary));
   white-space: nowrap;
-}
-
-.options-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 10px;
-}
-
-.option-pill {
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: rgb(var(--v-theme-surface));
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-}
-
-.option-circle {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 1px solid rgb(var(--v-theme-primary));
-  color: rgb(var(--v-theme-primary));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.8rem;
-  font-weight: bold;
-}
-
-.dotted-line {
-  border-bottom: 1px dotted rgba(var(--v-border-color), 0.4);
-  height: 12px;
-  width: 100%;
-}
-
-.quran-print-text {
-  line-height: 1.95;
-  white-space: pre-wrap;
 }
 
 .print-question-img {
   max-width: 100%;
-  max-height: 240px;
-  object-fit: contain;
+  height: auto;
   display: block;
 }
 
 .print-option-img {
-  max-width: 160px;
-  max-height: 96px;
+  max-width: 180px;
+  max-height: 90px;
   object-fit: contain;
-  display: block;
 }
 
-@media print {
-  .d-print-none {
-    display: none !important;
-  }
+.options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
 
-  .qb-print-questions-v4 {
-    padding: 0 !important;
-    background: white !important;
-    color: black !important;
-  }
+.option-pill {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(var(--v-border-color), 0.15);
+}
 
-  .print-paper-sheet {
-    box-shadow: none !important;
-    border: none !important;
-    background: white !important;
-    color: black !important;
-    padding: 0 !important;
-    max-width: 100% !important;
-  }
-
-  .q-number-badge {
-    background: #000 !important;
-    color: #fff !important;
-  }
-
-  .option-pill {
-    background: white !important;
-    border: 1px solid #ddd !important;
-  }
-
-  .option-circle {
-    border-color: #000 !important;
-    color: #000 !important;
-  }
-
-  .dotted-line {
-    border-bottom: 1px dotted #000 !important;
-  }
-
-  :root {
-    color-scheme: light;
-  }
+.option-circle {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: rgba(var(--v-theme-primary), 0.12);
+  color: rgb(var(--v-theme-primary));
+  font-weight: 800;
+  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 </style>

@@ -65,6 +65,20 @@ class OMRPrintOrderMVS(ViewSet):
         except Exam.DoesNotExist:
             return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
 
+        # بوابات الحوكمة: لا يُصدر أمر طباعة سرية إلا لاختبار معتمد وموزّع رسمياً
+        if not getattr(exam, 'is_approved', False):
+            return Response({
+                "success": False,
+                "message": "لا يمكن إصدار أمر طباعة لاختبار غير معتمد؛ يرجى اعتماد الاختبار أولاً."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        from exams.models.ExamDistribution import ExamDistribution
+        if not ExamDistribution.objects.filter(exam=exam, is_deleted=False).exclude(status=ExamDistribution.Status.CANCELLED).exists():
+            return Response({
+                "success": False,
+                "message": "لا يمكن إصدار أمر طباعة قبل توزيع الاختبار من شاشة «توزيع وتصدير الاختبارات»."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
         scheduled_date_str = request.data.get('scheduled_print_date')
         press_name = request.data.get('press_name') or 'المطبعة السرية المركزية (ديوان الوزارة)'
         responsible_officer = request.data.get('responsible_officer') or 'مدير إدارة الامتحانات'
@@ -125,6 +139,20 @@ class OMRPrintOrderMVS(ViewSet):
             exam = Exam.objects.get(pk=exam_id, is_deleted=False)
         except Exam.DoesNotExist:
             return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
+
+        # بوابات الحوكمة: لا يُصدر أمر طباعة سرية إلا لاختبار معتمد وموزّع رسمياً
+        if not getattr(exam, 'is_approved', False):
+            return Response({
+                "success": False,
+                "message": "لا يمكن إصدار أمر طباعة لاختبار غير معتمد؛ يرجى اعتماد الاختبار أولاً."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        from exams.models.ExamDistribution import ExamDistribution
+        if not ExamDistribution.objects.filter(exam=exam, is_deleted=False).exclude(status=ExamDistribution.Status.CANCELLED).exists():
+            return Response({
+                "success": False,
+                "message": "لا يمكن إصدار أمر طباعة قبل توزيع الاختبار من شاشة «توزيع وتصدير الاختبارات»."
+            }, status=status.HTTP_400_BAD_REQUEST)
 
         scheduled_date_str = request.data.get('scheduled_print_date')
         press_name = request.data.get('press_name') or 'المطبعة السرية المركزية (ديوان الوزارة)'
@@ -234,6 +262,20 @@ class OMRPrintOrderMVS(ViewSet):
             exam = Exam.objects.get(pk=exam_id, is_deleted=False)
         except Exam.DoesNotExist:
             return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
+
+        # بوابات الحوكمة: لا يُصدر أمر طباعة سرية إلا لاختبار معتمد وموزّع رسمياً
+        if not getattr(exam, 'is_approved', False):
+            return Response({
+                "success": False,
+                "message": "لا يمكن إصدار أمر طباعة لاختبار غير معتمد؛ يرجى اعتماد الاختبار أولاً."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        from exams.models.ExamDistribution import ExamDistribution
+        if not ExamDistribution.objects.filter(exam=exam, is_deleted=False).exclude(status=ExamDistribution.Status.CANCELLED).exists():
+            return Response({
+                "success": False,
+                "message": "لا يمكن إصدار أمر طباعة قبل توزيع الاختبار من شاشة «توزيع وتصدير الاختبارات»."
+            }, status=status.HTTP_400_BAD_REQUEST)
 
         advance_reason = request.data.get('advance_reason') or ''
         advance_auth_doc = request.data.get('advance_auth_doc') or ''

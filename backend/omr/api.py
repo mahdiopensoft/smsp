@@ -310,38 +310,63 @@ def _process_and_grade_image_file(
                 exam=exam_obj, versionCode=v_code_extracted, is_deleted=False
             ).prefetch_related('question_orders__question__options').first()
 
-    # إذا تم كشف نموذج معتمد بدقة، يتم إعادة احتساب الدرجات بمفتاح النموذج الفعلي
+    # إذا تم كشف نموذج معتمد بدقة، يتم إعادة احتساب الدرجات بمفتاح النموذج الفعلي وسياسة التصحيح المعتمدة
     if target_version:
+        from omr.config import OMRConfig
+        from omr.grading_policy import evaluate_question_score
+        from templates_engine.models.ExamTemplate import ExamTemplate
+
+        tpl_id_raw = result.get("template_id")
+        active_tpl = ExamTemplate.objects.filter(id=int(tpl_id_raw)).first() if tpl_id_raw and str(tpl_id_raw).isdigit() else None
+        scoring_pol = OMRConfig.from_template(active_tpl.template_data if active_tpl else None).scoring
         v_key, v_marks = target_version.get_answer_key_and_weights()
 
         re_score = 0.0
         re_max = 0.0
         re_correct = 0
+        re_wrong = 0
+        re_empty = 0
         for q_item in result.get("questions", []):
             q_id_str = str(q_item.get("question_id") or q_item.get("q") or 1)
             exp = v_key.get(q_id_str)
             w = float(v_marks.get(q_id_str, 1.0))
             re_max += w
-            q_item["correct_choice"] = exp
-            q_item["max_mark"] = w
             m_choice = q_item.get("marked_choice") or q_item.get("marked")
-            if m_choice and exp:
-                if normalize_choice(m_choice) == normalize_choice(exp):
-                    q_item["is_correct"] = True
-                    q_item["marks_awarded"] = w
-                    re_score += w
-                    re_correct += 1
-                else:
-                    q_item["is_correct"] = False
-                    q_item["marks_awarded"] = 0.0
-            else:
-                q_item["is_correct"] = False if m_choice else None
-                q_item["marks_awarded"] = 0.0
+            all_marked = q_item.get("all_marked_choices") or ([m_choice] if m_choice else [])
+            b_state = q_item.get("bubble_state", "filled" if m_choice else "empty")
+
+            decision = evaluate_question_score(
+                marked_choice=m_choice,
+                all_marked_choices=all_marked,
+                bubble_state=b_state,
+                correct_choice=exp,
+                max_mark=w,
+                policy=scoring_pol,
+            )
+            q_item["correct_choice"] = exp
+            q_item["assigned_mark"] = w
+            q_item["max_mark"] = w
+            q_item["is_correct"] = decision.is_correct
+            q_item["score_awarded"] = decision.marks_awarded
+            q_item["marks_awarded"] = decision.marks_awarded
+            q_item["evaluation_status"] = decision.status_code
+            q_item["evaluation_explanation"] = decision.explanation
+            if decision.needs_review:
+                q_item["needs_review"] = True
+
+            re_score += decision.marks_awarded
+            if decision.is_correct is True:
+                re_correct += 1
+            elif decision.is_correct is False and m_choice:
+                re_wrong += 1
+            elif not m_choice:
+                re_empty += 1
 
         result["score"] = round(re_score, 2)
         result["max_score"] = round(re_max if re_max > 0 else float(total_q), 2)
         result["total_correct"] = re_correct
-        result["total_wrong"] = result.get("total_answered", 0) - re_correct
+        result["total_wrong"] = re_wrong
+        result["total_empty"] = re_empty
         result["score_percent"] = round((result["score"] / max(result["max_score"], 1.0)) * 100.0, 1)
 
     total_c = result.get("total_correct", 0)
@@ -519,6 +544,29 @@ def _process_and_grade_image_file(
     if q_objects:
         OMRQuestionResult.objects.bulk_create(q_objects)
 
+    # Gate 5: تسجيل صفحة التسليم وتجميع النتائج متعددة الصفحات إن وُجدت
+    try:
+        from submissions.services.aggregation import SubmissionAggregationService
+        detected_page = page_number or 1
+        for code_src in (qr_val, barcode_val):
+            if code_src:
+                m_page = re.search(r'(?:page|p)[_:\-]?([0-9]+)', code_src, re.IGNORECASE)
+                if m_page:
+                    detected_page = int(m_page.group(1))
+                    break
+        SubmissionAggregationService.register_page(
+            submission=sub_record,
+            page_number=detected_page,
+            sheet_result=sheet_obj,
+            source_file_hash=(sub_record.layout_result or {}).get("original_image_sha256", ""),
+            image=sub_record.original_image,
+            aligned_image=sub_record.aligned_image,
+            layout_result=sub_record.layout_result or {},
+            omr_result=result.get("questions", []),
+        )
+    except Exception as agg_err:
+        logger.debug("SubmissionAggregationService skipped: %s", agg_err)
+
     t_db_end = time.time()
     t_db_ms = round((t_db_end - t_db_start) * 1000, 1)
 
@@ -559,6 +607,9 @@ def _process_and_grade_image_file(
         "annotated_b64": annotated_b64,
     }
 
+    orig_url = sub_record.original_image.url if (sub_record.original_image and sub_record.original_image.name) else ""
+    aligned_url = sub_record.aligned_image.url if (sub_record.aligned_image and sub_record.aligned_image.name) else f"/api/omr/annotated/{sub_record.id}/"
+
     return {
         "result_id":        result_id,
         "submission_id":    sub_record.id,
@@ -584,6 +635,8 @@ def _process_and_grade_image_file(
         "processing_ms":    result["processing_ms"],
         "questions":        result["questions"],
         "annotated_image":  annotated_b64,
+        "original_image_url": orig_url,
+        "annotated_image_url": aligned_url,
         "engine_used":      result.get("engine_used", "legacy"),
         "template_id":      result.get("template_id") or template_id or "svg_hardcoded",
         "template_name":    result.get("template_name", ""),
@@ -833,11 +886,11 @@ def grade_sheet(request):
 @permission_classes([permissions.IsAuthenticated])
 def batch_scan_api(request):
     """
-    المسح والتصحيح الجماعي المباشر (Multi-file / Multipage Batch Scan API)
-    يستقبل ملفات متعددة (صور فردية، PDF متعدد الصفحات، ZIP).
+    المسح والتصحيح الجماعي الموحّد (Thin Adapter → omr.services.batch_service).
+    يستقبل ملفات متعددة (صور فردية، TIFF متعدد الصفحات، PDF متعدد الصفحات، ZIP).
     """
-    from submissions.models.SubmissionBatch import SubmissionBatch
     from exams.models.Exam import Exam
+    from omr.services.batch_service import process_batch_uploads
 
     uploaded_files = request.FILES.getlist('files') or request.FILES.getlist('images') or []
     single_file = request.FILES.get('file') or request.FILES.get('sheet_image')
@@ -848,10 +901,6 @@ def batch_scan_api(request):
         return Response({"error": "لم يتم العثور على أي ملفات أو صور للمعالجة"}, status=status.HTTP_400_BAD_REQUEST)
 
     exam_id = request.data.get('exam_id') or request.data.get('exam')
-    template_id = request.data.get('template_id', 'AUTO')
-    dpi = int(request.data.get('dpi', 300))
-    batch_title = request.data.get('title') or request.data.get('name') or f"دفعة مسح ضوئي {timezone.now().strftime('%Y-%m-%d %H:%M')}"
-
     exam_obj = None
     if exam_id:
         try:
@@ -861,116 +910,19 @@ def batch_scan_api(request):
     if not exam_obj:
         return Response({"error": "يرجى تحديد الاختبار المطلوب قبل بدء المسح الجماعي"}, status=status.HTTP_400_BAD_REQUEST)
 
-    batch_record = SubmissionBatch.objects.create(
-        name=batch_title,
-        exam=exam_obj,
-        uploaded_by=request.user if request.user.is_authenticated else None,
-        status=SubmissionBatch.Status.PROCESSING,
+    want_annotated = str(request.data.get("render_annotated", "false")).strip().lower() in ("true", "1", "yes")
+    payload = process_batch_uploads(
+        uploaded_files=uploaded_files,
+        exam_obj=exam_obj,
+        template_id=request.data.get('template_id', 'AUTO'),
+        dpi=int(request.data.get('dpi', 300)),
+        batch_title=request.data.get('title') or request.data.get('name'),
+        request_user=request.user,
+        request=request,
+        render_annotated=want_annotated,
     )
-
-    extracted_images = []
-    for up_file in uploaded_files:
-        fn_lower = up_file.name.lower()
-        file_bytes = up_file.read()
-        if fn_lower.endswith('.zip'):
-            try:
-                with zipfile.ZipFile(io.BytesIO(file_bytes)) as z:
-                    for zinfo in z.infolist():
-                        if zinfo.filename.lower().endswith(('.png', '.jpg', '.jpeg', '.tif', '.tiff', '.webp')):
-                            extracted_images.append((os.path.basename(zinfo.filename), z.read(zinfo.filename)))
-            except Exception as ze:
-                logger.warning(f"Error reading ZIP: {ze}")
-        elif fn_lower.endswith('.pdf'):
-            if fitz is not None:
-                try:
-                    doc = fitz.open(stream=file_bytes, filetype="pdf")
-                    for p_idx in range(len(doc)):
-                        pix = doc[p_idx].get_pixmap(dpi=dpi)
-                        extracted_images.append((f"{os.path.splitext(up_file.name)[0]}_page_{p_idx+1}.png", pix.tobytes("png")))
-                except Exception as pe:
-                    logger.warning(f"Error rendering PDF {up_file.name}: {pe}")
-        elif fn_lower.endswith(('.png', '.jpg', '.jpeg', '.tif', '.tiff', '.webp')):
-            extracted_images.append((up_file.name, file_bytes))
-
-    if not extracted_images:
-        batch_record.status = SubmissionBatch.Status.FAILED
-        batch_record.save()
-        return Response({"error": "لم يتم العثور على أوراق صالحة داخل الملفات المرفوعة"}, status=status.HTTP_400_BAD_REQUEST)
-
-    batch_record.total_papers = len(extracted_images)
-    batch_record.save()
-
-    from submissions.models.Submission import Submission
-    processed_sheets = []
-    success_count = 0
-    needs_review_count = 0
-    locked_count = 0
-    failed_count = 0
-
-    for idx, (img_name, img_bytes) in enumerate(extracted_images):
-        suffix = os.path.splitext(img_name)[1] or ".png"
-        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp_f:
-            tmp_f.write(img_bytes)
-            tmp_p = tmp_f.name
-
-        try:
-            want_annotated = str(request.data.get("render_annotated", "false")).strip().lower() in ("true", "1", "yes")
-            res = _process_and_grade_image_file(
-                tmp_p,
-                original_filename=img_name,
-                template_id=template_id,
-                dpi=dpi,
-                exam_obj=exam_obj,
-                batch_obj=batch_record,
-                page_number=idx + 1,
-                request_user=request.user if request.user.is_authenticated else None,
-                render_annotated=want_annotated,
-                store_annotated_on_disk=want_annotated,
-            )
-            processed_sheets.append(res)
-            if res.get("status") == Submission.Status.COMPLETED:
-                success_count += 1
-            else:
-                needs_review_count += 1
-        except PermissionError as perm_e:
-            locked_count += 1
-            processed_sheets.append({
-                "page_number": idx + 1,
-                "filename": img_name,
-                "student_name": "مقفل بالكنترول",
-                "status": "locked_in_control",
-                "error": str(perm_e),
-            })
-        except Exception as sheet_e:
-            failed_count += 1
-            processed_sheets.append({
-                "page_number": idx + 1,
-                "filename": img_name,
-                "student_name": "خطأ في المعالجة",
-                "status": Submission.Status.FAILED,
-                "error": str(sheet_e),
-            })
-        finally:
-            if os.path.exists(tmp_p):
-                os.unlink(tmp_p)
-
-    batch_record.processed_papers = success_count + needs_review_count
-    batch_record.failed_papers = failed_count
-    batch_record.status = SubmissionBatch.Status.COMPLETED if failed_count == 0 else SubmissionBatch.Status.PARTIALLY_COMPLETED
-    batch_record.save()
-
-    return Response({
-        "success": True,
-        "message": f"اكتملت المعالجة الجماعية بنجاح ({batch_record.processed_papers}/{len(extracted_images)} ورقة)",
-        "batch_id": batch_record.id,
-        "batch_name": batch_record.name,
-        "total_papers": len(extracted_images),
-        "completed_count": success_count,
-        "needs_review_count": needs_review_count,
-        "locked_count": locked_count,
-        "failed_count": failed_count,
-        "sheets": processed_sheets,
-    }, status=status.HTTP_200_OK)
+    http_code = payload.pop("http_status", status.HTTP_200_OK)
+    return Response(payload, status=http_code)
 
 
 @csrf_exempt

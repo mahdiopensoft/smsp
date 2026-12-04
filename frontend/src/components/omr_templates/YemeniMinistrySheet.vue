@@ -42,6 +42,8 @@ const props = withDefaults(
     footerLeftText?: string
     documentLabel?: string
     studentSignature?: string
+    studentPhoto?: string
+    questionDirection?: 'rtl' | 'ltr'
     showSimulatedHandwriting?: boolean
     // Dynamic Header & Institution Customization
     republicName?: string
@@ -109,6 +111,8 @@ const props = withDefaults(
     aiResults: () => ({}),
     primaryColor: '#000000',
     absenceStatus: '',
+    studentPhoto: '',
+    questionDirection: 'rtl',
     mcqBubbleType: 'numbers',
     tfBubbleType: 'arabic',
     customMcqChoices: () => ['1', '2', '3', '4'],
@@ -508,26 +512,27 @@ const columnsConfig = computed<ColumnDef[]>(() => {
       }
     }
 
-    // Position columns from right to left across the questions area (x=102 to x=12)
+    // Position columns across the questions area (RTL: 102→12 for Arabic; LTR: 12→102 for English)
+    const isLtr = props.questionDirection === 'ltr'
     const nCols = cols.length
     if (nCols === 1) {
       cols[0].x = 57
     } else if (nCols === 2) {
-      cols[0].x = 82
-      cols[1].x = 32
+      cols[0].x = isLtr ? 32 : 82
+      cols[1].x = isLtr ? 82 : 32
     } else if (nCols === 3) {
-      cols[0].x = 102
+      cols[0].x = isLtr ? 12 : 102
       cols[1].x = 57
-      cols[2].x = 12
+      cols[2].x = isLtr ? 102 : 12
     } else if (nCols === 4) {
-      cols[0].x = 102
-      cols[1].x = 72
-      cols[2].x = 42
-      cols[3].x = 12
+      cols[0].x = isLtr ? 12 : 102
+      cols[1].x = isLtr ? 42 : 72
+      cols[2].x = isLtr ? 72 : 42
+      cols[3].x = isLtr ? 102 : 12
     } else {
       const step = (102 - 12) / (nCols - 1)
       for (let i = 0; i < nCols; i++) {
-        cols[i].x = Math.round((102 - i * step) * 10) / 10
+        cols[i].x = Math.round((isLtr ? (12 + i * step) : (102 - i * step)) * 10) / 10
       }
     }
 
@@ -1317,9 +1322,19 @@ function handleBubbleClick(q: number, choice: string) {
       <text x="169.0" y="84.2" :font-size="fitCellFontSize(labelSerialNumber, 12, 2.0, 1.3)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ labelSerialNumber }}</text>
       <text x="147.0" y="84.4" font-size="2.8" font-weight="bold" text-anchor="middle" font-family="'Courier New', monospace">{{ displaySerialNumber }}</text>
 
-      <!-- Right Marker Box: Separate Column (x=180 to 198, width: 18mm, height: 16.5mm) with Registration Triangle -->
+      <!-- Right Photo / Marker Box: Separate Column (x=180 to 198, width: 18mm, height: 16.5mm) -->
       <rect x="180" y="69.0" width="18" height="16.5" fill="#ffffff" stroke="#000000" stroke-width="0.5" />
-      <polygon points="181.5,84.5 187.5,84.5 181.5,78.5" fill="#000000" />
+      <image
+        v-if="studentPhoto"
+        :href="studentPhoto"
+        :xlink:href="studentPhoto"
+        x="180.5"
+        y="69.5"
+        width="17"
+        height="15.5"
+        preserveAspectRatio="xMidYMid slice"
+      />
+      <polygon v-else points="181.5,84.5 187.5,84.5 181.5,78.5" fill="#000000" />
 
       <!-- 8. Absence Status Circles (Cleanly below the card, y: 88 to 95) -->
       <g id="absence-status-row">

@@ -98,3 +98,85 @@ class OMRTemplatesMVS(AllMVS):
             "is_validated": getattr(template, 'is_validated', False),
             "created_at": template.created_at
         })
+
+    @action(detail=False, methods=['post'], url_path='calibrate-external')
+    def calibrate_external(self, request):
+        """
+        معايرة قالب ورقة وزارة/جهة خارجية (Grid-Block External Calibrator).
+        يقبل preset جاهز ('yemen_ministry_50q_ltr') أو كتل شبكية مخصصة (grid_blocks)،
+        مع خيار رفع ورقة فارغة/نموذجية لإرجاع معاينة بصرية (preview_b64) وخيار الحفظ والاعتماد.
+        """
+        import base64
+        import json
+        import cv2
+        import numpy as np
+        from omr.rendering import encode_display_jpeg
+        from omr.providers.opencv_omr import OpenCVOMREngine
+        from omr.services.external_calibrator import (
+            build_template_from_grid_blocks,
+            get_yemen_ministry_50q_ltr_preset,
+            render_calibration_preview,
+        )
+
+        preset = str(request.data.get("preset", "")).strip().lower()
+        name = request.data.get("name") or "قالب خارجي معاير — وزارة التربية والتعليم"
+
+        if preset == "yemen_ministry_50q_ltr" or not request.data.get("grid_blocks"):
+            manifest = get_yemen_ministry_50q_ltr_preset(name=name)
+        else:
+            raw_blocks = request.data.get("grid_blocks")
+            raw_fids = request.data.get("fiducial_marks")
+            raw_admin = request.data.get("admin_status_bubbles")
+            grid_blocks = json.loads(raw_blocks) if isinstance(raw_blocks, str) else raw_blocks
+            fids = json.loads(raw_fids) if isinstance(raw_fids, str) else (raw_fids or [])
+            admin_bubbles = json.loads(raw_admin) if isinstance(raw_admin, str) else (raw_admin or [])
+            manifest = build_template_from_grid_blocks(
+                name=name,
+                paper_size=request.data.get("paper_size", "A5"),
+                paper_width_mm=float(request.data.get("paper_width_mm", 210.0)),
+                paper_height_mm=float(request.data.get("paper_height_mm", 148.5)),
+                fiducial_marks=fids,
+                grid_blocks=grid_blocks,
+                admin_status_bubbles=admin_bubbles,
+            )
+
+        preview_b64 = ""
+        sample_file = request.FILES.get("file") or request.FILES.get("sheet_image")
+        if sample_file is not None:
+            arr = np.frombuffer(sample_file.read(), dtype=np.uint8)
+            img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+            if img is not None:
+                dpi = int(manifest.get("expected_scan_dpi", 254))
+                aligned = OpenCVOMREngine()._align_image(img, manifest, dpi)
+                preview_img = render_calibration_preview(aligned, manifest, dpi)
+                jpg = encode_display_jpeg(preview_img, max_dim=1600, quality=85)
+                preview_b64 = "data:image/jpeg;base64," + base64.b64encode(jpg).decode("ascii")
+
+        saved_id = None
+        should_save = str(request.data.get("save", "false")).strip().lower() in ("true", "1", "yes")
+        if should_save:
+            version = str(request.data.get("version", "1.0"))
+            tpl_obj, _ = ExamTemplate.objects.update_or_create(
+                name=name,
+                version=version,
+                defaults={
+                    "description": request.data.get("description", "قالب خارجي معاير عبر الشبكة الهندسية"),
+                    "template_data": manifest,
+                    "paper_width_mm": manifest.get("paper_width_mm", 210.0),
+                    "paper_height_mm": manifest.get("paper_height_mm", 148.5),
+                    "dpi": manifest.get("expected_scan_dpi", 254),
+                    "is_active": True,
+                    "is_validated": str(request.data.get("lock", "false")).strip().lower() in ("true", "1", "yes"),
+                },
+            )
+            saved_id = tpl_obj.id
+
+        return Response({
+            "success": True,
+            "template_id": saved_id,
+            "geometry_checksum": manifest.get("geometry_checksum"),
+            "total_questions": manifest.get("total_questions", 0),
+            "admin_bubbles_count": len(manifest.get("admin_status_bubbles", [])),
+            "preview_b64": preview_b64,
+            "template_data": manifest,
+        })

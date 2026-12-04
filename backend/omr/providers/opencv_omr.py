@@ -144,8 +144,18 @@ class OpenCVOMREngine(BaseEngine):
                                 c_roi = roi[by:by+bh, bx:bx+bw]
                                 fill = cv2.countNonZero(c_roi) / (bw * bh)
                                 if fill > 0.50:
-                                    center = (float(qx1 + bx + bw / 2.0), float(qy1 + by + bh / 2.0))
-                                    candidates.append((center, fill, abs(bw - expected_size_px)))
+                                    cx_c = float(qx1 + bx + bw / 2.0)
+                                    cy_c = float(qy1 + by + bh / 2.0)
+                                    # Ignore extreme 4px outer-table border noise
+                                    if cx_c < 4 or cx_c > w - 4 or cy_c < 4 or cy_c > h - 4:
+                                        continue
+                                    tx = 0.0 if "L" in q_id else float(w)
+                                    ty = 0.0 if "T" in q_id else float(h)
+                                    corner_dist = float(np.hypot(cx_c - tx, cy_c - ty))
+                                    size_err = abs(bw - expected_size_px)
+                                    # Prefer true corner fiducials over inner QR finder squares
+                                    score = corner_dist + size_err * 2.0
+                                    candidates.append(((cx_c, cy_c), fill, score))
                     if candidates:
                         candidates.sort(key=lambda item: (item[2], -item[1]))
                         detected_centers[q_id] = candidates[0][0]
@@ -230,8 +240,10 @@ class OpenCVOMREngine(BaseEngine):
     def _validate_and_orient_aligned_sheet(self, aligned: np.ndarray, template: dict) -> tuple:
         """
         Multi-stage orientation and geometry validation:
-        Detects 180° upside-down rotation via header/footer text density and barcode location,
-        rotating 180° if needed.
+        - If template declares orientation_anchor (e.g. {'qr_quadrant': 'BR'}), verifies actual QR quadrant
+          so sheets with bottom QR + top barcodes (like official Ministry A5 sheets) are never falsely flipped.
+        - If template sets disable_auto_180_flip=True, skips heuristic flipping cleanly.
+        - Otherwise preserves legacy header/footer ink + barcode inversion check.
         """
         meta = {"rotated_180": False, "geometry_valid": True, "orientation_confidence": 1.0}
         try:
@@ -240,10 +252,70 @@ class OpenCVOMREngine(BaseEngine):
                 meta["geometry_valid"] = False
                 return aligned, meta
 
+            if template.get("disable_auto_180_flip"):
+                return aligned, meta
+
             gray = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY) if len(aligned.shape) == 3 else aligned
+
+            # Anchor-driven deterministic QR / Barcode orientation check (state-grade external templates)
+            anchor = template.get("orientation_anchor")
+            if isinstance(anchor, dict) and (anchor.get("qr_quadrant") or anchor.get("barcode_band")):
+                expected_q = str(anchor.get("qr_quadrant") or "").upper()
+                expected_band = str(anchor.get("barcode_band") or "").upper()
+                actual_q = None
+                actual_band = None
+
+                scale_qr = min(1.0, 1024.0 / float(max(h, w)))
+                qr_gray = cv2.resize(gray, (int(w * scale_qr), int(h * scale_qr))) if scale_qr < 1.0 else gray
+                qh, qw = qr_gray.shape[:2]
+
+                # 1. Primary: pyzbar (reads both QRCODE and CODE128 reliably)
+                try:
+                    from pyzbar import pyzbar
+                    for code in pyzbar.decode(qr_gray):
+                        cx = code.rect.left + code.rect.width / 2.0
+                        cy = code.rect.top + code.rect.height / 2.0
+                        if code.type == "QRCODE" and actual_q is None:
+                            actual_q = ("T" if cy < qh * 0.5 else "B") + ("L" if cx < qw * 0.5 else "R")
+                        elif code.type == "CODE128" and actual_band is None:
+                            if cy < qh * 0.30:
+                                actual_band = "TOP"
+                            elif cy > qh * 0.70:
+                                actual_band = "BOTTOM"
+                except Exception:
+                    pass
+
+                # 2. Fallback: OpenCV QRCodeDetector
+                if expected_q and actual_q is None:
+                    try:
+                        qr_det = cv2.QRCodeDetector()
+                        _, pts, _ = qr_det.detectAndDecode(qr_gray)
+                        if pts is not None and len(pts) > 0:
+                            arr = pts[0]
+                            cx = float(np.mean(arr[:, 0]))
+                            cy = float(np.mean(arr[:, 1]))
+                            actual_q = ("T" if cy < qh * 0.5 else "B") + ("L" if cx < qw * 0.5 else "R")
+                    except Exception:
+                        pass
+
+                opposite_q = {"TL": "BR", "BR": "TL", "TR": "BL", "BL": "TR"}.get(expected_q)
+                opposite_band = {"TOP": "BOTTOM", "BOTTOM": "TOP"}.get(expected_band)
+                is_flipped = (expected_q and actual_q == opposite_q) or (
+                    actual_q is None and expected_band and actual_band == opposite_band
+                )
+                if is_flipped:
+                    aligned = cv2.rotate(aligned, cv2.ROTATE_180)
+                    meta["rotated_180"] = True
+                    meta["orientation_confidence"] = 0.99
+                    logger.info(
+                        f"Anchor orientation mismatch (qr={actual_q}/{expected_q}, band={actual_band}/{expected_band}) -> rotated 180°."
+                    )
+                # Anchor configured: never apply blind ink heuristic that conflicts with Ministry layouts
+                return aligned, meta
+
             _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
 
-            # 1. Header band (top 18%) vs Footer band (bottom 18%)
+            # 1. Legacy header band (top 18%) vs footer band (bottom 18%)
             top_band_h = int(h * 0.18)
             bottom_band_y = int(h * 0.82)
 
@@ -312,7 +384,9 @@ class OpenCVOMREngine(BaseEngine):
 
         calc_dpi = int(round(img_w / (pw_mm / MM_TO_INCH)))
         ctx_dpi = (context or {}).get("dpi")
-        if ctx_dpi and abs(ctx_dpi - calc_dpi) < 0.15 * calc_dpi:
+        if template.get("source_type") == "external_calibrated":
+            scan_dpi = int(ctx_dpi or template.get("expected_scan_dpi", 254))
+        elif ctx_dpi and abs(ctx_dpi - calc_dpi) < 0.15 * calc_dpi:
             scan_dpi = ctx_dpi
         elif 72 <= calc_dpi <= 2400:
             scan_dpi = calc_dpi
@@ -409,6 +483,12 @@ class OpenCVOMREngine(BaseEngine):
             total_score = round(sum(q.get("marks_awarded", 0.0) for q in question_results), 2)
             max_score = round(sum(q.get("max_mark", marks_per_q) for q in question_results), 2)
 
+            # Optional 5-bubble official control status detection (غائب / غش / شغب / تلفون / أخرى)
+            admin_status = {"has_admin_flag": False, "active_flags": [], "details": {}}
+            if template.get("admin_status_bubbles"):
+                from omr.services.external_calibrator import detect_admin_status_bubbles
+                admin_status = detect_admin_status_bubbles(gray, template["admin_status_bubbles"], scan_dpi)
+
         t_dict = timer.to_dict()
         t_dict["grid_and_ai_ms"] = round(
             t_dict.get("crop_ms", 0.0) + t_dict.get("ai_inference_ms", 0.0) + t_dict.get("decision_ms", 0.0), 2
@@ -427,6 +507,7 @@ class OpenCVOMREngine(BaseEngine):
                 "ambiguous_count": total_ambiguous,
                 "detected_dpi": scan_dpi,
                 "crops_sent_to_ai": len(sheet_ai_crops),
+                "admin_status": admin_status,
                 "aligned_image": image,
                 "timings": t_dict,
             },

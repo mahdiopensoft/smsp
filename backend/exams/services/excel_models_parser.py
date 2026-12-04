@@ -24,6 +24,7 @@ import unicodedata
 import zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter
+from typing import Optional
 
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill, Border, Side
@@ -649,6 +650,7 @@ def _parse_single_table(
 
         q_num_raw = get_cell("question_number")
         content = get_cell("content")
+        q_img_ref_text = get_cell("question_image")
         q_img = get_cell_img("question_image") or get_cell_img("content")
 
         # Fallback: if row has an image anchored to an unmapped column and no q_img yet, attach it to question_image
@@ -784,6 +786,7 @@ def _parse_single_table(
             "question_type": q_type,
             "content": content,
             "image": q_img,
+            "question_image_ref": q_img_ref_text,
             "options": raw_options,
             "correct_option_index": correct_idx,
             "correct_answer_raw": ans_raw,
@@ -808,25 +811,87 @@ def _parse_single_table(
     return models_out, headers_str, col_map
 
 
-def validate_and_audit_models(models: list, expected_total_marks: float = None, existing_version_codes: set = None) -> dict:
+_ALLOWED_QUESTION_TYPES = {
+    "Single Choice",
+    "Multiple Choice",
+    "True/False",
+    "Essay",
+    "Short Answer",
+    "Fill in the Blank",
+}
+_OBJECTIVE_QUESTION_TYPES = {"Single Choice", "Multiple Choice", "True/False"}
+_STAGED_IMG_NAME_RE = re.compile(r"^[a-f0-9]{32}\.(png|jpg|jpeg|gif|webp)$")
+
+
+def _validate_image_ref_on_disk(image_ref) -> Optional[str]:
     """
-    Runs strict per-model (numbering, duplicates, empty model, question errors)
-    and cross-model (duplicate model codes, question count mismatch, marks mismatch) audits.
+    Validates an image reference string (`staged_ready_models/<uuid32>.<ext>` or `data:image/...`).
+    Returns an Arabic error message if invalid/missing, or None if valid.
+    """
+    if not image_ref:
+        return None
+    if not isinstance(image_ref, str):
+        return "مرجع الصورة غير صالح."
+    if image_ref.startswith("data:image/"):
+        return None
+    if "staged_ready_models/" in image_ref:
+        clean_name = os.path.basename(image_ref.split("?", 1)[0])
+        if not _STAGED_IMG_NAME_RE.match(clean_name):
+            return f"اسم ملف الصورة المؤقت غير صالح: {clean_name}"
+        try:
+            from django.conf import settings as django_settings
+            staged_path = os.path.join(django_settings.MEDIA_ROOT, "staged_ready_models", clean_name)
+            if not os.path.isfile(staged_path):
+                return f"ملف الصورة المؤقت غير موجود أو انتهت صلاحيته؛ يرجى إعادة رفع الحزمة: {clean_name}"
+        except Exception:
+            pass
+        return None
+    return "مسار الصورة غير مسموح به أمنياً."
+
+
+def validate_and_audit_models(
+    models: list,
+    expected_total_marks: float = None,
+    existing_version_codes: set = None,
+    strict_media_check: bool = False,
+) -> dict:
+    """
+    Zero-Trust Server-Side Validator & Auditor.
+    Runs strict per-model (code, numbering, duplicates, empty model), independent
+    per-question structural re-validation (content/image, mark, type, options,
+    correct answer consistency, optional staged media existence), and cross-model
+    consistency checks.
     Mutates each model dict with `errors`, `warnings`, `status`, `questions_count`, `total_marks`.
     Returns overall `validation_report`.
     """
+    import math
+
     existing_codes = {str(c).strip().upper() for c in (existing_version_codes or set())}
     seen_codes = set()
     global_errors = []
     global_warnings = []
 
+    if not isinstance(models, list) or len(models) == 0:
+        global_errors.append({
+            "code": "ERR_NO_MODELS",
+            "message": "لا توجد نماذج صالحة للتحقق أو الحفظ.",
+        })
+        models = []
+
     counts = []
     marks_list = []
 
     for m in models:
+        if not isinstance(m, dict):
+            global_errors.append({
+                "code": "ERR_INVALID_MODEL_PAYLOAD",
+                "message": "بنية بيانات أحد النماذج غير صالحة.",
+            })
+            continue
+
         m_errors = []
         m_warnings = []
-        qs = m.get("questions", [])
+        qs = m.get("questions") if isinstance(m.get("questions"), list) else []
         v_code = str(m.get("version_code") or "").strip()
         v_code_upper = v_code.upper()
 
@@ -834,6 +899,11 @@ def validate_and_audit_models(models: list, expected_total_marks: float = None, 
             m_errors.append({
                 "code": "ERR_EMPTY_MODEL_CODE",
                 "message": "رمز النموذج فارغ.",
+            })
+        elif len(v_code) > 50:
+            m_errors.append({
+                "code": "ERR_MODEL_CODE_TOO_LONG",
+                "message": f"رمز النموذج ({v_code[:20]}...) يتجاوز الحد الأقصى (50 حرفاً).",
             })
         elif v_code_upper in seen_codes:
             m_errors.append({
@@ -855,7 +925,11 @@ def validate_and_audit_models(models: list, expected_total_marks: float = None, 
             })
 
         # Numbering checks within model (duplicate question numbers / gaps / out-of-order)
-        raw_nums = [(q["excel_row"], q["raw_question_number"]) for q in qs if q.get("raw_question_number") is not None]
+        raw_nums = [
+            (q.get("excel_row"), q.get("raw_question_number"))
+            for q in qs
+            if isinstance(q, dict) and q.get("raw_question_number") is not None
+        ]
         if raw_nums:
             num_counts = Counter(n for _, n in raw_nums)
             dups = sorted([n for n, cnt in num_counts.items() if cnt > 1])
@@ -884,12 +958,135 @@ def validate_and_audit_models(models: list, expected_total_marks: float = None, 
 
         total_m_marks = 0.0
         for idx, q in enumerate(qs, start=1):
+            if not isinstance(q, dict):
+                m_errors.append({
+                    "code": "ERR_INVALID_QUESTION_PAYLOAD",
+                    "row": idx,
+                    "message": f"السؤال رقم {idx}: بنية البيانات غير صالحة.",
+                })
+                continue
+
             q["order_index"] = idx
-            total_m_marks += float(q.get("mark") or 0)
-            for err in q.get("errors", []):
-                m_errors.append(err)
-            for warn in q.get("warnings", []):
-                m_warnings.append(warn)
+            row_ref = q.get("excel_row") or idx
+
+            # Collect existing parser-level errors/warnings while tracking codes per question to avoid duplicates
+            q_err_codes = set()
+            for err in (q.get("errors") or []):
+                if isinstance(err, dict):
+                    m_errors.append(err)
+                    if err.get("code"):
+                        q_err_codes.add(err["code"])
+            for warn in (q.get("warnings") or []):
+                if isinstance(warn, dict):
+                    m_warnings.append(warn)
+
+            def _add_q_err(code: str, message: str):
+                if code not in q_err_codes:
+                    q_err_codes.add(code)
+                    m_errors.append({"code": code, "row": row_ref, "message": message})
+
+            # ── Independent Zero-Trust Per-Question Re-Validation ──
+            q_type = str(q.get("question_type") or "Single Choice").strip()
+            if q_type not in _ALLOWED_QUESTION_TYPES:
+                _add_q_err(
+                    "ERR_INVALID_QUESTION_TYPE",
+                    f"السؤال رقم {idx}: نوع السؤال ({q_type}) غير مدعوم.",
+                )
+
+            q_content = str(q.get("content") or "").strip()
+            q_image = q.get("image")
+            if not q_content and not q_image:
+                _add_q_err(
+                    "ERR_EMPTY_QUESTION",
+                    f"السؤال رقم {idx}: يجب أن يحتوي السؤال على نص أو صورة.",
+                )
+
+            if strict_media_check and q_image:
+                img_err = _validate_image_ref_on_disk(q_image)
+                if img_err:
+                    _add_q_err("ERR_INVALID_IMAGE_REF", f"السؤال رقم {idx}: {img_err}")
+
+            # Mark validation (finite positive number)
+            raw_mark = q.get("mark")
+            mark_val = None
+            try:
+                mark_val = float(raw_mark)
+                if not math.isfinite(mark_val) or mark_val <= 0 or mark_val > 1000:
+                    mark_val = None
+            except (ValueError, TypeError):
+                mark_val = None
+            if mark_val is None:
+                _add_q_err(
+                    "ERR_INVALID_MARK",
+                    f"السؤال رقم {idx}: درجة السؤال ({raw_mark}) غير صالحة (يجب أن تكون رقماً موجباً).",
+                )
+            else:
+                q["mark"] = mark_val
+                total_m_marks += mark_val
+
+            # Options & correct answer consistency validation for objective questions
+            options = q.get("options") if isinstance(q.get("options"), list) else []
+            if q_type in _OBJECTIVE_QUESTION_TYPES:
+                if len(options) < 2:
+                    _add_q_err(
+                        "ERR_MISSING_OPTIONS",
+                        f"السؤال رقم {idx}: السؤال الموضوعي يتطلب خيارين على الأقل.",
+                    )
+                elif q_type == "True/False" and len(options) != 2:
+                    _add_q_err(
+                        "ERR_INVALID_OPTIONS_COUNT",
+                        f"السؤال رقم {idx}: سؤال الصح والخطأ يجب أن يحتوي على خيارين بالضبط.",
+                    )
+                else:
+                    # Validate option payloads & images, normalize order_index
+                    true_indices = []
+                    for o_idx, opt in enumerate(options):
+                        if not isinstance(opt, dict):
+                            _add_q_err("ERR_INVALID_OPTION", f"السؤال رقم {idx}: بنية الخيار {o_idx + 1} غير صالحة.")
+                            continue
+                        opt["order_index"] = o_idx
+                        if strict_media_check and opt.get("image"):
+                            o_img_err = _validate_image_ref_on_disk(opt.get("image"))
+                            if o_img_err:
+                                _add_q_err("ERR_INVALID_IMAGE_REF", f"السؤال رقم {idx} (خيار {o_idx + 1}): {o_img_err}")
+                        if bool(opt.get("is_true")):
+                            true_indices.append(o_idx)
+
+                    if q_type in ("Single Choice", "True/False"):
+                        raw_ci = q.get("correct_option_index")
+                        resolved_ci = None
+                        if raw_ci is not None and raw_ci != "":
+                            try:
+                                ci_int = int(raw_ci)
+                                if 0 <= ci_int < len(options):
+                                    resolved_ci = ci_int
+                            except (ValueError, TypeError):
+                                resolved_ci = None
+                        if resolved_ci is None and len(true_indices) == 1:
+                            resolved_ci = true_indices[0]
+
+                        if resolved_ci is None:
+                            _add_q_err(
+                                "ERR_INVALID_ANSWER",
+                                f"السؤال رقم {idx}: لم يتم تحديد إجابة صحيحة صالحة ضمن نطاق الخيارات (1..{len(options)}).",
+                            )
+                        elif true_indices and (len(true_indices) > 1 or true_indices[0] != resolved_ci):
+                            _add_q_err(
+                                "ERR_ANSWER_MISMATCH",
+                                f"السؤال رقم {idx}: تعارض بين فهرس الإجابة الصحيحة ({resolved_ci + 1}) والخيارات المعلّمة كصحيحة.",
+                            )
+                        else:
+                            # Guarantee 100% alignment between correct_option_index and options[*].is_true
+                            q["correct_option_index"] = resolved_ci
+                            for o_idx, opt in enumerate(options):
+                                if isinstance(opt, dict):
+                                    opt["is_true"] = (o_idx == resolved_ci)
+                    elif q_type == "Multiple Choice":
+                        if not true_indices:
+                            _add_q_err(
+                                "ERR_INVALID_ANSWER",
+                                f"السؤال رقم {idx}: سؤال الاختيار المتعدد يجب أن يحتوي على إجابة صحيحة واحدة على الأقل.",
+                            )
 
         total_m_marks = round(total_m_marks, 2)
         m["questions_count"] = len(qs)
@@ -897,6 +1094,7 @@ def validate_and_audit_models(models: list, expected_total_marks: float = None, 
         m["images_count"] = sum(
             (1 if q.get("image") else 0) + sum(1 for o in q.get("options", []) if o.get("image"))
             for q in qs
+            if isinstance(q, dict)
         )
         m["errors"] = m_errors
         m["warnings"] = m_warnings
@@ -1267,7 +1465,7 @@ def parse_ministry_package_entries(
         merge_external_assets_into_questions,
     )
 
-    bundles, pack_errors = group_entries_into_pat_bundles(entries)
+    bundles, shared_aux_assets, pack_errors = group_entries_into_pat_bundles(entries)
     if pack_errors or not bundles:
         rejected = [{"file_name": "الحزمة المرفوعة", "code": "ERR_EMPTY_PACKAGE", "message": e} for e in (pack_errors or ["الحزمة فارغة."])]
         report = validate_and_audit_models([], expected_total_marks=expected_total_marks, existing_version_codes=existing_version_codes)
@@ -1293,77 +1491,94 @@ def parse_ministry_package_entries(
     detected_title = ""
     total_tfq_imgs = 0
     total_mcq_imgs = 0
+    total_direct_atts = 0
     total_maps = 0
     total_essays = 0
+    total_unmatched = 0
 
     seq = start_sequence
     for bundle in bundles:
-        try:
-            xlsx_bytes = _ensure_xlsx_bytes(bundle.excel_file_name, bundle.excel_bytes)
-            wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), data_only=True)
-        except Exception as exc:
-            rejected_files.append({
-                "file_name": f"{bundle.pat_label}/{bundle.excel_file_name}",
-                "code": "ERR_CORRUPT_EXCEL",
-                "message": f"تعذر قراءة ملف النموذج «{bundle.pat_label}/{bundle.excel_file_name}»: {exc}",
-            })
-            continue
-
-        # Pick first sheet matching valid exam schema
-        chosen_ws = None
+        excel_qs = []
         chosen_name = ""
-        chosen_idx = 1
-        for s_idx, s_name in enumerate(wb.sheetnames, start=1):
-            ws = wb[s_name]
-            if not ws.max_row or ws.max_row < 2:
-                continue
-            h_row = _find_header_row(ws)
-            hdrs = [ws.cell(row=h_row, column=c).value for c in range(1, (ws.max_column or 1) + 1)]
-            cmap = _detect_columns(hdrs, custom_column_map)
-            if _is_valid_exam_schema(cmap):
-                chosen_ws = ws
-                chosen_name = s_name
-                chosen_idx = s_idx
-                break
 
-        if chosen_ws is None:
-            rejected_files.append({
-                "file_name": f"{bundle.pat_label}/{bundle.excel_file_name}",
-                "code": "ERR_UNSUPPORTED_FILE_SCHEMA",
-                "message": (
-                    f"الملف «{bundle.pat_label}/{bundle.excel_file_name}» لا يطابق هيكل نماذج الاختبارات "
-                    f"(لم يتم العثور على عمود «نص السؤال» وأعمدة الإجابة/الخيارات)."
-                ),
-            })
+        # Case A: Bundle has an Excel file (Excel-only OR Hybrid Excel + Images)
+        if bundle.excel_bytes is not None and bundle.excel_file_name:
+            try:
+                xlsx_bytes = _ensure_xlsx_bytes(bundle.excel_file_name, bundle.excel_bytes)
+                wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), data_only=True)
+            except Exception as exc:
+                rejected_files.append({
+                    "file_name": f"{bundle.pat_label}/{bundle.excel_file_name}",
+                    "code": "ERR_CORRUPT_EXCEL",
+                    "message": f"تعذر قراءة ملف النموذج «{bundle.pat_label}/{bundle.excel_file_name}»: {exc}",
+                })
+                continue
+
+            chosen_ws = None
+            chosen_idx = 1
+            for s_idx, s_name in enumerate(wb.sheetnames, start=1):
+                ws = wb[s_name]
+                if not ws.max_row or ws.max_row < 2:
+                    continue
+                h_row = _find_header_row(ws)
+                hdrs = [ws.cell(row=h_row, column=c).value for c in range(1, (ws.max_column or 1) + 1)]
+                cmap = _detect_columns(hdrs, custom_column_map)
+                if _is_valid_exam_schema(cmap):
+                    chosen_ws = ws
+                    chosen_name = s_name
+                    chosen_idx = s_idx
+                    break
+
+            if chosen_ws is None and not bundle.positional_images:
+                rejected_files.append({
+                    "file_name": f"{bundle.pat_label}/{bundle.excel_file_name}",
+                    "code": "ERR_UNSUPPORTED_FILE_SCHEMA",
+                    "message": (
+                        f"الملف «{bundle.pat_label}/{bundle.excel_file_name}» لا يطابق هيكل نماذج الاختبارات "
+                        f"(لم يتم العثور على عمود «نص السؤال» وأعمدة الإجابة/الخيارات)."
+                    ),
+                })
+                continue
+
+            if chosen_ws is not None:
+                images_map = _extract_embedded_images(chosen_ws, xlsx_bytes, chosen_idx)
+                raw_list, hdrs, cmap = _parse_single_table(
+                    chosen_ws, bundle.excel_file_name, chosen_name, images_map, custom_column_map, False
+                )
+                if hdrs and not first_headers:
+                    first_headers = hdrs
+                    first_col_map = cmap
+                excel_qs = raw_list[0]["questions"] if raw_list else []
+                if raw_list and raw_list[0].get("detected_banner_title") and not detected_title:
+                    detected_title = raw_list[0]["detected_banner_title"]
+
+        # Case B: Image-Only model (no Excel file, e.g. Calculus & Algebra models 2..30)
+        elif not bundle.positional_images and not bundle.essay_prompts:
             continue
 
-        images_map = _extract_embedded_images(chosen_ws, xlsx_bytes, chosen_idx)
-        raw_list, hdrs, cmap = _parse_single_table(
-            chosen_ws, bundle.excel_file_name, chosen_name, images_map, custom_column_map, False
-        )
-        if hdrs and not first_headers:
-            first_headers = hdrs
-            first_col_map = cmap
-
-        excel_qs = raw_list[0]["questions"] if raw_list else []
-        if raw_list and raw_list[0].get("detected_banner_title") and not detected_title:
-            detected_title = raw_list[0]["detected_banner_title"]
-
-        merged_qs, asset_stats = merge_external_assets_into_questions(excel_qs, bundle)
+        merged_qs, unmatched_imgs, asset_stats = merge_external_assets_into_questions(excel_qs, bundle)
         total_tfq_imgs += asset_stats["positional_tfq_merged"]
         total_mcq_imgs += asset_stats["positional_mcq_merged"]
+        total_direct_atts += asset_stats["direct_attachments_linked"] + asset_stats["excel_col_images_linked"]
         total_maps += asset_stats["reference_figures_linked"]
         total_essays += asset_stats["essay_prompts_added"]
+        total_unmatched += asset_stats["unmatched_images_count"]
 
         v_code = f"M{str(bundle.pat_number).zfill(2)}"
         display_label = f"نموذج {str(bundle.pat_number).zfill(2)}"
+        source_display = (
+            f"{bundle.pat_label}/{bundle.excel_file_name}"
+            if bundle.excel_file_name
+            else f"{bundle.pat_label} (نماذج مصوّرة)"
+        )
         parsed_models.append({
             "sequence_order": seq,
             "version_code": v_code,
             "display_label": display_label,
-            "source_file_name": f"{bundle.pat_label}/{bundle.excel_file_name}",
-            "source_sheet_name": chosen_name,
+            "source_file_name": source_display,
+            "source_sheet_name": chosen_name or ("صور" if not bundle.excel_file_name else ""),
             "questions": merged_qs,
+            "unmatched_images": unmatched_imgs,
             "merged_assets_summary": asset_stats,
         })
         seq += 1
@@ -1382,6 +1597,18 @@ def parse_ministry_package_entries(
         existing_version_codes=existing_version_codes,
     )
 
+    # Surface unmatched images explicitly as model warnings (Zero Silent Drops!)
+    for m in parsed_models:
+        u_list = m.get("unmatched_images") or []
+        if u_list:
+            m["warnings"].append({
+                "code": "WARN_UNMATCHED_IMAGES",
+                "message": f"توجد ({len(u_list)}) صورة غير مربوطة تلقائياً في النموذج ({m['version_code']}): {', '.join(u['file_name'] for u in u_list[:5])}. افتح المعاينة لربطها يدوياً بسؤال أو إضافتها كمقالي.",
+            })
+            if m["status"] == "valid":
+                m["status"] = "warning"
+            report["total_warnings"] += 1
+
     if rejected_files:
         for rf in rejected_files:
             report["global_errors"].append(rf)
@@ -1393,14 +1620,31 @@ def parse_ministry_package_entries(
         parts = [f"تمت قراءة حزمة الوزارة بنجاح: ({len(parsed_models)}) نموذجاً مرتباً تسلسلياً"]
         extras = []
         if total_tfq_imgs + total_mcq_imgs > 0:
-            extras.append(f"دمج ({total_tfq_imgs + total_mcq_imgs}) سؤالاً مصوّراً (TFQ/MCQ) في أرقامها الدقيقة")
+            extras.append(f"دمج ({total_tfq_imgs + total_mcq_imgs}) سؤالاً مصوّراً (TF/MCQ) في مواضعها الدقيقة")
+        if total_direct_atts > 0:
+            extras.append(f"ربط ({total_direct_atts}) صورة مرفقة بأسئلتها في Excel")
         if total_maps > 0:
             extras.append(f"ربط ({total_maps}) خريطة/شكل مرجعي بأسئلتها")
         if total_essays > 0:
             extras.append(f"إضافة ({total_essays}) سؤال حفظ/مقالي مصوّر")
+        if shared_aux_assets:
+            extras.append(f"فصل ({len(shared_aux_assets)}) صورة ثوابت/مرفقات عامة")
+        if total_unmatched > 0:
+            extras.append(f"وجود ({total_unmatched}) صورة غير مربوطة جاهزة للربط اليدوي من المعاينة")
         if extras:
             parts.append("مع " + " و".join(extras))
         notices.append(" — ".join(parts) + ".")
+
+    staged_shared_aux = []
+    if shared_aux_assets:
+        from exams.services.excel_reader import save_staged_image
+        for asset in shared_aux_assets:
+            ext = asset.file_name.rsplit(".", 1)[-1].lower() if "." in asset.file_name else "png"
+            staged_shared_aux.append({
+                "role": asset.role,
+                "file_name": asset.file_name,
+                "image": save_staged_image(asset.raw_bytes, ext),
+            })
 
     return {
         "models": parsed_models,
@@ -1410,6 +1654,7 @@ def parse_ministry_package_entries(
         "detected_title": detected_title,
         "auto_detected_notices": notices,
         "rejected_files": rejected_files,
+        "shared_auxiliary_assets": staged_shared_aux,
         "validation_report": report,
     }
 
@@ -1474,6 +1719,34 @@ def build_ready_models_template_xlsx(mode: str = "single") -> bytes:
                 c.font = cell_font
                 c.border = border
                 c.alignment = Alignment(horizontal="right" if col_idx in (2, 4, 5, 6, 7, 8) else "center", vertical="center", wrap_text=True)
+
+    # Add a clear Arabic Instructions Sheet for supervisors (auto-ignored by Strict Schema Gate during import!)
+    guide_ws = wb.create_sheet(title="تعليمات الصور والتجهيز")
+    guide_ws.views.sheetView[0].rightToLeft = True
+    guide_rows = [
+        ["البند", "التفاصيل والأمثلة العملية"],
+        ["1. ربط صورة بسؤال مكتوب في الإكسل (3 طرق مرنة)", "أ) وضع الصورة مباشرة داخل خلية السؤال في ملف .xlsx.\nب) إضافة عمود اختياري باسم «صورة السؤال» وكتابة اسم الملف فيه (مثل: fig12.png) مع وضع الصورة داخل مجلد الصور.\nج) تسمية ملف الصورة في مجلد الصور برقم السؤال فقط: Q12.png أو شكل 12.png أو صورة 12.png (تُربط تلقائياً فوق السؤال رقم 12 مع إبقاء نصّه وخياراته)."],
+        ["2. سؤال مصوّر كامل (معادلات / رياضيات / علوم)", "تسمية الصورة بالصيغة الوزارية: Q<رقم السؤال>-<الإجابة الصحيحة>-<الدرجة>-.png\nمثال: Q35-3-3-.PNG تعني: السؤال رقم 35، الإجابة الصحيحة رقم 3، الدرجة 3 درجات. (يُدرج في موضعه الدقيق وتُحفظ خيارات OMR تلقائياً)."],
+        ["3. خريطة أو شكل مشترك لأكثر من سؤال (مثل الاجتماعيات)", "تسمية الصورة باسم يحتوي «خريطة» أو «شكل» (مثل: الخريطة 8.PNG) داخل مجلد النموذج؛ يربطها النظام بأول سؤال يذكر الخريطة مع ترويسة «تأمل الخريطة التالية ثم أجب عن السؤالين...»."],
+        ["4. سؤال حفظ أو مقالي مصوّر (مثل القرآن الكريم)", "تسمية الصورة باسم يحتوي: حفظ، تلاوة، تسميع، مقالي، تعبير، إنشاء، خط، إملاء (مثل: الحفظ 22.PNG)؛ يُضاف تلقائياً في نهاية النموذج."],
+        ["5. صور الثوابت العامة (مثل الفيزياء)", "تسميتها باسم يحتوي «ثوابت» أو «قوانين» أو «معطيات» وتُوضع في جذر المجلد فتُفصل عن الأسئلة تلقائياً."],
+        ["6. الربط اليدوي قبل الحفظ", "أي صورة باسم غير معروف تظهر في صندوق «صور غير مربوطة» داخل شاشة المعاينة ليربطها الموظف يدوياً بأي سؤال أو يضيفها كمقالي بضغطة زر."],
+    ]
+    guide_ws.column_dimensions["A"].width = 40
+    guide_ws.column_dimensions["B"].width = 88
+    for r_i, r_vals in enumerate(guide_rows, start=1):
+        guide_ws.append(r_vals)
+        guide_ws.row_dimensions[r_i].height = 28 if r_i == 1 else 54
+        for c_i in (1, 2):
+            cell = guide_ws.cell(row=r_i, column=c_i)
+            cell.border = border
+            if r_i == 1:
+                cell.fill = header_fill
+                cell.font = header_font
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+            else:
+                cell.font = Font(name="Arial", size=11, bold=(c_i == 1))
+                cell.alignment = Alignment(horizontal="right", vertical="center", wrap_text=True)
 
     buf = io.BytesIO()
     wb.save(buf)

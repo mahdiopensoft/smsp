@@ -719,6 +719,17 @@ export default {
     ReadyModelsImportPanel,
   },
 
+  watch: {
+    "$route.query": {
+      deep: true,
+      handler(q) {
+        this.importTabMode = q?.mode === "ready-models" ? "ready-models" : "bank";
+        this.appendExamId = q?.examId || null;
+        this.appendExamTitle = q?.examTitle || "";
+      },
+    },
+  },
+
   data() {
     return {
       importTabMode: this.$route?.query?.mode === "ready-models" ? "ready-models" : "bank",

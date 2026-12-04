@@ -87,11 +87,89 @@ def guess_image_mime_and_ext(raw_bytes: bytes, fallback_ext: str = "png") -> Tup
     return mime, ext
 
 
+_LAST_STAGED_PRUNE_TS: float = 0.0
+_STAGED_PRUNE_INTERVAL_SECONDS: float = 600.0
+_STAGED_FILE_RE = re.compile(r"^[a-f0-9]{32}\.(png|jpg|jpeg|gif|webp)$")
+
+
+def prune_stale_staged_images(max_age_seconds: int = 86400) -> int:
+    """
+    Removes abandoned staged preview images older than `max_age_seconds` (default 24h)
+    from `MEDIA_ROOT/staged_ready_models/`. Returns the number of deleted files.
+    """
+    from django.conf import settings as django_settings
+
+    staged_dir = os.path.join(django_settings.MEDIA_ROOT, "staged_ready_models")
+    if not os.path.isdir(staged_dir):
+        return 0
+    removed = 0
+    cutoff = time.time() - max_age_seconds
+    try:
+        with os.scandir(staged_dir) as it:
+            for entry in it:
+                try:
+                    if entry.is_file() and entry.stat().st_mtime < cutoff:
+                        os.remove(entry.path)
+                        removed += 1
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return removed
+
+
+def cleanup_staged_images_from_models(models_list: list) -> int:
+    """
+    Safely deletes staged preview files referenced by committed models (and any
+    unmatched preview images bundled with them) right after DB transaction commit.
+    """
+    from django.conf import settings as django_settings
+
+    if not models_list:
+        return 0
+    staged_dir = os.path.join(django_settings.MEDIA_ROOT, "staged_ready_models")
+    if not os.path.isdir(staged_dir):
+        return 0
+
+    refs = set()
+    for m in models_list:
+        if not isinstance(m, dict):
+            continue
+        for q in (m.get("questions") or []):
+            if not isinstance(q, dict):
+                continue
+            if q.get("image"):
+                refs.add(q["image"])
+            for o in (q.get("options") or []):
+                if isinstance(o, dict) and o.get("image"):
+                    refs.add(o["image"])
+        for u in (m.get("unmatched_images") or []):
+            if isinstance(u, dict) and u.get("image"):
+                refs.add(u["image"])
+
+    removed = 0
+    for ref in refs:
+        if not isinstance(ref, str) or "staged_ready_models/" not in ref:
+            continue
+        clean_name = os.path.basename(ref.split("?", 1)[0])
+        if not _STAGED_FILE_RE.match(clean_name):
+            continue
+        fpath = os.path.join(staged_dir, clean_name)
+        try:
+            if os.path.isfile(fpath):
+                os.remove(fpath)
+                removed += 1
+        except OSError:
+            pass
+    return removed
+
+
 def save_staged_image(raw_bytes: bytes, fallback_ext: str = "png") -> str:
     """
     Persists extracted or external model images into `MEDIA_ROOT/staged_ready_models/<uuid32>.<ext>`
     and returns a clean `/media/staged_ready_models/<uuid32>.<ext>` URL.
     """
+    global _LAST_STAGED_PRUNE_TS
     from django.conf import settings as django_settings
 
     _, safe_ext = guess_image_mime_and_ext(raw_bytes, fallback_ext)
@@ -109,15 +187,12 @@ def save_staged_image(raw_bytes: bytes, fallback_ext: str = "png") -> str:
     staged_dir = os.path.join(django_settings.MEDIA_ROOT, "staged_ready_models")
     os.makedirs(staged_dir, exist_ok=True)
 
-    # Opportunistic cleanup of stale staged files (>24 hours old)
-    try:
-        cutoff = time.time() - 86400
-        for fname in os.listdir(staged_dir):
-            fpath = os.path.join(staged_dir, fname)
-            if os.path.isfile(fpath) and os.path.getmtime(fpath) < cutoff:
-                os.remove(fpath)
-    except Exception:
-        pass
+    # Throttled cleanup of stale staged files (>24h old): runs at most once per 10 minutes
+    # instead of O(N^2) os.listdir on every single image during 1,200-image uploads!
+    now_ts = time.time()
+    if (now_ts - _LAST_STAGED_PRUNE_TS) >= _STAGED_PRUNE_INTERVAL_SECONDS:
+        _LAST_STAGED_PRUNE_TS = now_ts
+        prune_stale_staged_images(86400)
 
     filename = f"{uuid.uuid4().hex}.{safe_ext}"
     full_path = os.path.join(staged_dir, filename)

@@ -10,7 +10,7 @@
           <div>
             <div class="d-flex align-center gap-2 flex-wrap mb-1">
               <h3 class="text-subtitle-1 font-weight-black mb-0">
-                {{ appendExamId ? `إضافة دفعة نماذج جاهزة إلى الاختبار #${appendExamId}` : 'استيراد نماذج الاختبار الجاهزة (Excel)' }}
+                {{ activeAppendExamId ? `إضافة دفعة نماذج جاهزة إلى الاختبار #${activeAppendExamId}` : 'استيراد نماذج الاختبار الجاهزة (Excel)' }}
               </h3>
               <v-chip size="x-small" color="success" variant="tonal" class="font-weight-bold">
                 <v-icon start size="12">mdi-shield-lock-outline</v-icon>
@@ -24,6 +24,17 @@
         </div>
 
         <div class="d-flex align-center gap-2 flex-wrap flex-shrink-0">
+          <v-btn
+            variant="outlined"
+            color="primary"
+            size="small"
+            rounded="lg"
+            class="font-weight-bold"
+            prepend-icon="mdi-book-information-variant"
+            @click="guideDialog = true"
+          >
+            دليل التجهيز والصور
+          </v-btn>
           <custom-btn
             type="show"
             label="قالب نموذج واحد"
@@ -39,7 +50,7 @@
             label="قالب متعدد الشيتات"
             icon="mdi-microsoft-excel"
             variant="tonal"
-            color="teal-darken-1"
+            color="primary"
             class="font-weight-bold"
             :loading="downloadingTemplate === 'multi_sheet'"
             :click="() => downloadTemplate('multi_sheet')"
@@ -55,19 +66,61 @@
           <div class="d-flex align-center gap-2 mb-4 pb-3 border-b">
             <v-icon color="primary" size="20">mdi-file-cog-outline</v-icon>
             <h4 class="text-subtitle-2 font-weight-black mb-0">
-              {{ appendExamId ? 'بيانات الاختبار المستهدف' : 'بيانات الاختبار الجاهز' }}
+              {{ activeAppendExamId ? 'إعدادات الاختبار المستهدف (تُورَّث تلقائياً)' : 'بيانات الاختبار الجاهز' }}
             </h4>
           </div>
 
-          <v-alert
-            v-if="appendExamId"
-            type="info"
-            variant="tonal"
-            density="compact"
-            class="mb-4 rounded-lg text-caption"
-          >
-            سيتم إلحاق النماذج المرفوعة هنا كدفعة جديدة على الاختبار <strong>{{ appendExamTitle || `#${appendExamId}` }}</strong> قبل اعتماده النهائي.
-          </v-alert>
+          <template v-if="activeAppendExamId">
+            <v-alert
+              :type="appendExamDetails?.is_approved ? 'error' : 'info'"
+              variant="tonal"
+              density="compact"
+              class="mb-3 rounded-lg text-caption"
+            >
+              <template v-if="appendExamDetails?.is_approved">
+                هذا الاختبار <strong>معتمد ومجمّد</strong> حالياً؛ يجب إلغاء اعتماده من «أرشيف الاختبارات» قبل إلحاق نماذج جديدة.
+              </template>
+              <template v-else>
+                ستُضاف النماذج المرفوعة كدفعة جديدة على نفس الاختبار <strong>بنفس إعداداته</strong> وبترقيم تسلسلي متصل.
+              </template>
+            </v-alert>
+
+            <v-card variant="tonal" color="primary" rounded="xl" class="pa-3 mb-3 text-caption">
+              <div class="font-weight-black text-body-2 mb-2">
+                {{ appendExamDetails?.title || appendExamTitle || `الاختبار #${activeAppendExamId}` }}
+              </div>
+              <div class="d-flex flex-column gap-1">
+                <div v-if="appendExamDetails?.subjectName"><strong>المادة:</strong> {{ appendExamDetails.subjectName }}</div>
+                <div v-if="appendExamDetails?.classTrackName"><strong>الصف/المسار:</strong> {{ appendExamDetails.classTrackName }}</div>
+                <div v-if="appendExamDetails?.yearName"><strong>العام الدراسي:</strong> {{ appendExamDetails.yearName }}</div>
+                <div v-if="appendExamDetails?.total_marks"><strong>الدرجة الكلية المعتمدة:</strong> {{ appendExamDetails.total_marks }} درجة</div>
+                <div>
+                  <strong>النماذج الموجودة حالياً:</strong>
+                  {{ existingDbVersions.length }} نموذج
+                  <span v-if="existingDbVersions.length" class="font-mono">
+                    ({{ existingDbVersions.slice(0, 6).map(v => v.versionCode).join('، ') }}{{ existingDbVersions.length > 6 ? '...' : '' }})
+                  </span>
+                </div>
+                <div>
+                  <strong>التسلسل القادم:</strong>
+                  <span class="font-mono font-weight-bold">#{{ nextAppendSequence }}</span>
+                </div>
+              </div>
+            </v-card>
+
+            <v-btn
+              v-if="localAppendExamId"
+              variant="text"
+              size="small"
+              color="medium-emphasis"
+              prepend-icon="mdi-close-circle-outline"
+              class="mb-3 font-weight-bold"
+              block
+              @click="exitLocalAppendMode"
+            >
+              إلغاء الإلحاق وإنشاء اختبار جديد مستقل
+            </v-btn>
+          </template>
 
           <template v-else>
             <!-- Institution Type Selector -->
@@ -245,6 +298,42 @@
                 <div v-if="computedMarksFromFiles" class="text-caption text-medium-emphasis mt-1">
                   المحسوب تلقائياً من النماذج: <strong>{{ computedMarksFromFiles }}</strong> درجة
                 </div>
+              </v-col>
+
+              <!-- Smart Duplicate-Exam Guard: detects existing draft Ready-Made exams for same Year + Subject -->
+              <v-col v-if="existingDraftMatches.length > 0" cols="12" class="pt-3">
+                <v-alert
+                  type="warning"
+                  variant="tonal"
+                  density="compact"
+                  rounded="xl"
+                  class="text-caption"
+                >
+                  <div class="font-weight-black mb-1">
+                    تنبيه: يوجد اختبار نماذج جاهزة مسوّدة مسبقاً لهذه المادة!
+                  </div>
+                  <div
+                    v-for="ex in existingDraftMatches"
+                    :key="ex.id"
+                    class="mt-2 pt-2 border-t"
+                  >
+                    <div class="font-weight-bold text-body-2">{{ ex.title }}</div>
+                    <div class="text-medium-emphasis mb-1">
+                      {{ ex.models_count }} نموذج ({{ ex.version_codes.slice(0, 4).join('، ') }}{{ ex.version_codes.length > 4 ? '...' : '' }}) • الدرجة: {{ ex.total_marks }}
+                    </div>
+                    <v-btn
+                      size="x-small"
+                      color="warning"
+                      variant="flat"
+                      class="font-weight-bold"
+                      prepend-icon="mdi-playlist-plus"
+                      block
+                      @click="switchToAppendExam(ex)"
+                    >
+                      إلحاق النماذج لهذا الاختبار (بنفس إعداداته)
+                    </v-btn>
+                  </div>
+                </v-alert>
               </v-col>
             </v-row>
           </template>
@@ -590,7 +679,7 @@
             <div class="d-flex align-center gap-2 ms-auto">
               <custom-btn
                 type="add"
-                :label="appendExamId ? `إضافة (${stagedModels.length}) نماذج للاختبار` : `حفظ (${stagedModels.length}) نماذج جاهزة`"
+                :label="activeAppendExamId ? `إضافة (${stagedModels.length}) نماذج للاختبار` : `حفظ (${stagedModels.length}) نماذج جاهزة`"
                 icon="mdi-content-save-check-outline"
                 color="primary"
                 class="font-weight-bold px-6"
@@ -634,6 +723,84 @@
           {{ w.message }}
         </v-alert>
 
+        <!-- Hidden manual image upload input for attaching/replacing a question's image in preview -->
+        <input
+          ref="manualQuestionImageInput"
+          type="file"
+          accept=".png,.jpg,.jpeg,.gif,.webp,.bmp"
+          class="d-none"
+          @change="onManualQuestionImageSelected"
+        />
+
+        <!-- Unmatched Images Box (Zero Silent Drops: manual link / essay / ignore) -->
+        <div
+          v-if="previewModel.unmatched_images && previewModel.unmatched_images.length"
+          class="pa-3 mb-3 rounded-xl border border-warning bg-amber-lighten-5"
+        >
+          <div class="d-flex align-center gap-2 mb-2 text-caption font-weight-black text-amber-darken-4">
+            <v-icon size="18" color="warning">mdi-image-search-outline</v-icon>
+            صور غير مربوطة تلقائياً في هذا المجلد ({{ previewModel.unmatched_images.length }}) — اختر الإجراء المناسب لكل صورة:
+          </div>
+          <div class="d-flex flex-column gap-2">
+            <div
+              v-for="(uImg, uIdx) in previewModel.unmatched_images"
+              :key="uImg.file_name + '-' + uIdx"
+              class="d-flex align-center justify-space-between flex-wrap gap-2 pa-2 rounded-lg bg-white border"
+            >
+              <div class="d-flex align-center gap-2">
+                <img
+                  :src="getMediaUrl(uImg.image)"
+                  :alt="uImg.file_name"
+                  class="rounded border bg-white"
+                  style="width: 64px; height: 42px; object-fit: contain;"
+                />
+                <span class="text-caption font-weight-bold font-mono">{{ uImg.file_name }}</span>
+              </div>
+              <div class="d-flex align-center gap-2 flex-wrap">
+                <v-select
+                  v-model="uImg._targetQOrder"
+                  :items="previewModel.questions.map(q => ({ title: `س ${q.order_index}`, value: q.order_index }))"
+                  density="compact"
+                  variant="outlined"
+                  hide-details
+                  placeholder="اختر السؤال"
+                  style="width: 125px;"
+                />
+                <v-btn
+                  size="x-small"
+                  color="primary"
+                  variant="flat"
+                  rounded="lg"
+                  class="font-weight-bold"
+                  :disabled="!uImg._targetQOrder"
+                  @click="linkUnmatchedToQuestion(uIdx)"
+                >
+                  ربط بالسؤال
+                </v-btn>
+                <v-btn
+                  size="x-small"
+                  color="primary"
+                  variant="tonal"
+                  rounded="lg"
+                  class="font-weight-bold"
+                  @click="addUnmatchedAsEssay(uIdx)"
+                >
+                  إضافة كمقالي (4 درجات)
+                </v-btn>
+                <v-btn
+                  size="x-small"
+                  color="error"
+                  variant="text"
+                  rounded="lg"
+                  @click="ignoreUnmatchedImage(uIdx)"
+                >
+                  تجاهل
+                </v-btn>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div ref="previewQuestionsContainer" class="d-flex flex-column gap-3 mt-3 pe-1" style="max-height: 62vh; overflow-y: auto;">
           <template v-for="(q, qIdx) in previewModel.questions" :key="q.order_index + '-' + q.excel_row">
             <!-- ترويسة القسم تظهر مرة واحدة عند تغيّر نص الفقرة لمنع التكرار الممل -->
@@ -663,13 +830,35 @@
                       {{ q.content }}
                     </div>
                     <div v-if="q.image" class="mt-2">
-                      <img :src="getMediaUrl(q.image)" alt="صورة السؤال" style="max-width: 100%; max-height: 220px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.12);" />
+                      <img :src="getMediaUrl(q.image)" alt="صورة السؤال" class="bg-white pa-1" style="max-width: 100%; max-height: 220px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.12);" />
                     </div>
                   </div>
                 </div>
 
-                <!-- مربعات النوع والدرجة بتصميم منظم وواضح -->
+                <!-- مربعات النوع والدرجة + زر ربط/تغيير صورة يدوياً -->
                 <div class="d-flex align-center gap-2 flex-shrink-0">
+                  <v-btn
+                    size="x-small"
+                    variant="text"
+                    color="primary"
+                    rounded="lg"
+                    class="font-weight-bold"
+                    :prepend-icon="q.image ? 'mdi-image-edit-outline' : 'mdi-image-plus-outline'"
+                    :loading="uploadingManualImageForOrder === q.order_index"
+                    :title="q.image ? 'تغيير صورة السؤال' : 'إرفاق صورة لهذا السؤال'"
+                    @click="triggerManualQuestionImage(q)"
+                  >
+                    {{ q.image ? 'تغيير الصورة' : 'إرفاق صورة' }}
+                  </v-btn>
+                  <v-btn
+                    v-if="q.image && q.content"
+                    size="x-small"
+                    icon="mdi-image-remove-outline"
+                    variant="text"
+                    color="error"
+                    title="إزالة الصورة المرفقة"
+                    @click="removeQuestionImage(q)"
+                  />
                   <div
                     class="q-meta-box"
                     :class="q.question_type === 'True/False' ? 'q-meta-tf' : (q.question_type === 'Essay' ? 'q-meta-essay' : 'q-meta-mcq')"
@@ -749,6 +938,92 @@
 
           <custom-btn type="cancel" label="إغلاق المعاينة" variant="text" :click="() => previewDialog = false" class="font-weight-bold" />
         </div>
+      </template>
+    </CustomDialog>
+
+    <!-- Instructions & Image Linking Guide Dialog -->
+    <CustomDialog
+      v-model="guideDialog"
+      width="780"
+      title="دليل تجهيز ملفات النماذج وربط الصور"
+      subTitle="المرجع المعتمد للموجهين وموظفي الكنترول لرفع النماذج الجاهزة بدقة 100%"
+      :showClose="true"
+    >
+      <div class="d-flex flex-column gap-3 py-2 text-body-2" style="max-height: 68vh; overflow-y: auto;">
+        <div class="pa-3 rounded-xl border bg-surface">
+          <div class="font-weight-black text-primary mb-2">1. ربط صورة بسؤال مكتوب نصّه وخياراته في الإكسل (3 طرق مرنة):</div>
+          <ul class="ps-5 mb-0 text-caption guide-list">
+            <li>
+              <strong>داخل ملف الإكسل (<code class="guide-code" dir="ltr">.xlsx</code>):</strong>
+              إما إدراج الصورة مباشرة داخل خلية السؤال، أو إضافة عمود اختياري باسم
+              <span class="guide-tag">صورة السؤال</span>
+              وكتابة اسم ملف الصورة فيه (مثل: <code class="guide-code" dir="ltr">fig12.png</code>) ووضع الصورة داخل مجلد
+              <span class="guide-tag">الصور</span>.
+            </li>
+            <li>
+              <strong>عن طريق اسم ملف الصورة داخل مجلد <span class="guide-tag">الصور</span>:</strong>
+              تسمية الملف برقم السؤال فقط (بدون إجابة ودرجة) مثل
+              <code class="guide-code" dir="ltr">Q12.png</code> أو
+              <code class="guide-code" dir="ltr"><bdi>شكل 12</bdi>.png</code> أو
+              <code class="guide-code" dir="ltr"><bdi>صورة 12</bdi>.png</code>
+              — فتُضاف الصورة فوق السؤال رقم 12 مع بقاء نصّه وخياراته كما هي.
+            </li>
+            <li>
+              <strong>الربط اليدوي قبل الحفظ:</strong>
+              من داخل نافذة «معاينة» يوجد زر <strong>«إرفاق / تغيير صورة»</strong> على كل سؤال، بالإضافة إلى صندوق <strong>«صور غير مربوطة»</strong> لربط أي صورة بالسؤال المناسب بضغطة زر.
+            </li>
+          </ul>
+        </div>
+
+        <div class="pa-3 rounded-xl border bg-surface">
+          <div class="font-weight-black text-primary mb-2">2. التمييز التلقائي بين سؤال مصوّر كامل وصورة مرفقة:</div>
+          <ul class="ps-5 mb-0 text-caption guide-list">
+            <li>
+              <code class="guide-code" dir="ltr">Q24-2-2-.png</code> أو
+              <code class="guide-code" dir="ltr">Q35-3-3-.PNG</code>
+              <strong>(رقم السؤال – الإجابة الصحيحة – الدرجة)</strong> =
+              <strong>سؤال مصوّر كامل</strong> (مثل الرياضيات والعلوم والفيزياء والكيمياء والأحياء)؛ يُدرج في موضعه الدقيق وتُحفظ إجابته ودرجته في مفتاح <code class="guide-code" dir="ltr">OMR</code> تلقائياً.
+            </li>
+            <li>
+              <code class="guide-code" dir="ltr">Q12.png</code> أو
+              <code class="guide-code" dir="ltr"><bdi>شكل 12</bdi>.png</code>
+              <strong>(رقم السؤال فقط)</strong> =
+              <strong>صورة مرفقة</strong> تُعرض فوق السؤال رقم 12 المكتوب في الإكسل.
+            </li>
+          </ul>
+        </div>
+
+        <div class="pa-3 rounded-xl border bg-surface">
+          <div class="font-weight-black text-primary mb-2">3. حزم الوزارة المعتمدة (الصف التاسع والصف الثالث الثانوي):</div>
+          <ul class="ps-5 mb-0 text-caption guide-list">
+            <li>
+              <strong>النماذج المصوّرة بالكامل بدون ملف إكسل</strong> (مثل التفاضل والتكامل والجبر والهندسة):
+              مجلد لكل نموذج بداخله مجلدا
+              <code class="guide-code" dir="ltr">T AND F</code> (أو <code class="guide-code" dir="ltr">T&amp;F</code>) و
+              <code class="guide-code" dir="ltr">MCQ</code>.
+            </li>
+            <li>
+              <strong>الخرائط والأشكال المشتركة</strong> (مثل <code class="guide-code" dir="ltr"><bdi>الخريطة 8</bdi>.PNG</code> في الاجتماعيات):
+              تُربط تلقائياً بأول سؤال يذكر الخريطة مع ترويسة <em>«تأمل الخريطة التالية ثم أجب عن السؤالين (49 – 50)»</em> دون تكرار الصورة.
+            </li>
+            <li>
+              <strong>أسئلة الحفظ والمقالي</strong> (مثل <code class="guide-code" dir="ltr"><bdi>الحفظ 22</bdi>.PNG</code> أو أسماء تحوي: <span class="guide-tag">حفظ</span>، <span class="guide-tag">تلاوة</span>، <span class="guide-tag">تعبير</span>، <span class="guide-tag">إنشاء</span>، <span class="guide-tag">مقالي</span>):
+              تُضاف تلقائياً في نهاية النموذج بدرجتها المكمّلة.
+            </li>
+            <li>
+              <strong>الثوابت العامة</strong> (مثل <code class="guide-code" dir="ltr"><bdi>الثوابت سطرين</bdi>.png</code> في جذر مجلد الفيزياء):
+              تُفصل تلقائياً كمرجع عام ولا تختلط بالأسئلة.
+            </li>
+            <li>
+              <strong>أي صورة باسم غير معروف:</strong>
+              لا تُحذف ولا تُضاف عشوائياً؛ بل تظهر في صندوق <strong>«صور غير مربوطة»</strong> داخل المعاينة ليختار الموظف ربطها بأي سؤال أو إضافتها كمقالي أو تجاهلها.
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <template #actions>
+        <custom-btn type="cancel" label="إغلاق الدليل" variant="tonal" color="primary" :click="() => guideDialog = false" class="ms-auto font-weight-bold" />
       </template>
     </CustomDialog>
 
@@ -838,6 +1113,10 @@ export default {
       },
 
       stagedModels: [],
+      stagedAuxiliaryAssets: [],
+      localAppendExamId: null,
+      appendExamDetails: null,
+      existingDraftMatches: [],
       availableSheets: [],
       sheetsSelectionDirty: false,
       lastMultiSheetFile: null,
@@ -866,6 +1145,9 @@ export default {
 
       previewDialog: false,
       previewModelIndex: 0,
+      guideDialog: false,
+      manualImageTargetQ: null,
+      uploadingManualImageForOrder: null,
       arabicLetters: ['أ', 'ب', 'ج', 'د', 'هـ'],
 
       snackbar: {
@@ -877,6 +1159,19 @@ export default {
   },
 
   computed: {
+    activeAppendExamId() {
+      return this.localAppendExamId || this.appendExamId || null
+    },
+
+    existingDbVersions() {
+      return Array.isArray(this.appendExamDetails?.versions) ? this.appendExamDetails.versions : []
+    },
+
+    nextAppendSequence() {
+      const maxDb = this.existingDbVersions.reduce((mx, v) => Math.max(mx, Number(v.sequence_order || 0)), 0)
+      return maxDb + 1
+    },
+
     schoolSubjectParam() {
       if (this.meta.class_track) return { class_track: this.meta.class_track }
       if (this.meta.stage) return { stage: this.meta.stage }
@@ -914,9 +1209,20 @@ export default {
       const models = this.stagedModels
       const globalWarnings = []
       const codeFreq = {}
+      const existingDbCodes = new Set(
+        this.existingDbVersions.map(v => String(v.versionCode || '').trim().toUpperCase())
+      )
+      let existingDbCollisionErrors = 0
+      const collidedCodes = []
       for (const m of models) {
         const c = String(m.version_code || '').trim().toUpperCase()
-        if (c) codeFreq[c] = (codeFreq[c] || 0) + 1
+        if (c) {
+          codeFreq[c] = (codeFreq[c] || 0) + 1
+          if (existingDbCodes.has(c)) {
+            existingDbCollisionErrors += 1
+            collidedCodes.push(c)
+          }
+        }
       }
       let duplicateCodeErrors = 0
       for (const [c, freq] of Object.entries(codeFreq)) {
@@ -954,7 +1260,13 @@ export default {
         })
       }
 
-      const totalErrors = duplicateCodeErrors + models.reduce((s, m) => s + (m.errors?.length || 0), 0)
+      if (existingDbCollisionErrors > 0) {
+        globalWarnings.push({
+          message: `خطأ: الرمز (${collidedCodes.join('، ')}) موجود مسبقاً في الاختبار المستهدف — اضغط «تعديل الرمز» أو غيّر نمط الترميز لمنع التكرار.`,
+        })
+      }
+
+      const totalErrors = duplicateCodeErrors + existingDbCollisionErrors + models.reduce((s, m) => s + (m.errors?.length || 0), 0)
       const totalWarnings = globalWarnings.length + models.reduce((s, m) => s + (m.warnings?.length || 0), 0)
       const totalQuestions = models.reduce((s, m) => s + (m.questions_count || 0), 0)
       const totalImages = models.reduce((s, m) => s + (m.images_count || 0), 0)
@@ -970,7 +1282,7 @@ export default {
     },
 
     hasRequiredSubject() {
-      if (this.appendExamId) return true
+      if (this.activeAppendExamId) return !this.appendExamDetails?.is_approved
       if (this.meta.institution_type === 'university') return !!this.meta.semester_subject
       if (this.meta.institution_type === 'institute') return !!this.meta.institute_subject
       return !!this.meta.subject
@@ -1020,7 +1332,98 @@ export default {
     },
   },
 
+  watch: {
+    activeAppendExamId: {
+      immediate: true,
+      handler(newId) {
+        if (newId) {
+          this.loadAppendExamDetails(newId)
+        } else {
+          this.appendExamDetails = null
+        }
+      },
+    },
+    'meta.year'() {
+      this.checkDuplicateDraftExams()
+    },
+    'meta.subject'() {
+      this.checkDuplicateDraftExams()
+    },
+    'meta.semester_subject'() {
+      this.checkDuplicateDraftExams()
+    },
+    'meta.institute_subject'() {
+      this.checkDuplicateDraftExams()
+    },
+    'meta.class_track'() {
+      this.checkDuplicateDraftExams()
+    },
+  },
+
   methods: {
+    async loadAppendExamDetails(examId) {
+      try {
+        const details = await examsService.getExamModelsDetails(examId)
+        if (details && details.id) {
+          this.appendExamDetails = details
+          if (details.total_marks) {
+            this.meta.total_marks = Number(details.total_marks)
+          }
+          // Auto-match existing prefix style (PAT01 vs M01) so newly appended models stay visually uniform!
+          const firstCode = String(details.versions?.[0]?.versionCode || '')
+          if (/^PAT\d+/i.test(firstCode)) {
+            this.codePrefix = 'PAT'
+            if (this.stagedModels.length > 0) this.applyCodePrefixToAllStaged()
+          } else if (/^M\d+/i.test(firstCode)) {
+            this.codePrefix = 'M'
+            if (this.stagedModels.length > 0) this.applyCodePrefixToAllStaged()
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load target append exam details:', e)
+      }
+    },
+
+    async checkDuplicateDraftExams() {
+      if (this.activeAppendExamId) {
+        this.existingDraftMatches = []
+        return
+      }
+      const subjectId =
+        this.meta.institution_type === 'university'
+          ? this.meta.semester_subject
+          : (this.meta.institution_type === 'institute' ? this.meta.institute_subject : this.meta.subject)
+      if (!this.meta.year || !subjectId) {
+        this.existingDraftMatches = []
+        return
+      }
+      try {
+        const res = await examsService.checkExistingReadyExams({
+          institution_type: this.meta.institution_type,
+          year: this.meta.year,
+          class_track: this.meta.class_track || undefined,
+          subject: this.meta.institution_type === 'school' ? this.meta.subject : undefined,
+          semester_subject: this.meta.institution_type === 'university' ? this.meta.semester_subject : undefined,
+          institute_subject: this.meta.institution_type === 'institute' ? this.meta.institute_subject : undefined,
+        })
+        this.existingDraftMatches = (res?.matches || []).filter(m => !m.is_approved)
+      } catch {
+        this.existingDraftMatches = []
+      }
+    },
+
+    switchToAppendExam(existingExam) {
+      this.localAppendExamId = existingExam.id
+      this.existingDraftMatches = []
+      this.notify(`تم التبديل لوضع الإلحاق على الاختبار "${existingExam.title}" بنفس إعداداته.`, 'info')
+    },
+
+    exitLocalAppendMode() {
+      this.localAppendExamId = null
+      this.appendExamDetails = null
+      this.checkDuplicateDraftExams()
+    },
+
     getMediaUrl(path) {
       if (!path || typeof path !== 'string') return ''
       if (path.startsWith('data:') || path.startsWith('blob:')) return path
@@ -1144,11 +1547,16 @@ export default {
         }
         fd.append('import_mode', isFolderUpload ? 'ministry_package' : this.importMode)
         if (this.meta.total_marks) fd.append('expected_total_marks', String(this.meta.total_marks))
-        if (this.appendExamId) fd.append('exam_id', String(this.appendExamId))
+        if (this.activeAppendExamId) fd.append('exam_id', String(this.activeAppendExamId))
 
-        if (this.importMode === 'separate_files' && !isFolderUpload && this.stagedModels.length > 0) {
-          fd.append('start_sequence', String(this.stagedModels.length + 1))
-          fd.append('existing_version_codes', JSON.stringify(this.stagedModels.map(m => m.version_code)))
+        if (this.importMode === 'separate_files' && !isFolderUpload && (this.stagedModels.length > 0 || this.activeAppendExamId)) {
+          const baseSeq = this.activeAppendExamId ? this.nextAppendSequence : 1
+          fd.append('start_sequence', String(baseSeq + this.stagedModels.length))
+          const existingList = [
+            ...this.existingDbVersions.map(v => v.versionCode),
+            ...this.stagedModels.map(m => m.version_code),
+          ]
+          fd.append('existing_version_codes', JSON.stringify(existingList))
         }
         if (selectedSheetsOverride) {
           fd.append('selected_sheets', JSON.stringify(selectedSheetsOverride))
@@ -1192,6 +1600,9 @@ export default {
           }
         }
 
+        if (Array.isArray(res.shared_auxiliary_assets) && res.shared_auxiliary_assets.length) {
+          this.stagedAuxiliaryAssets = res.shared_auxiliary_assets
+        }
         if (!this.meta.title && res.detected_title) {
           this.meta.title = res.detected_title
         }
@@ -1285,6 +1696,108 @@ export default {
       })
     },
 
+    // ── Manual & Unmatched Image Linking inside Preview ──
+    recalcModelMeta(model) {
+      if (!model) return
+      const qs = model.questions || []
+      model.questions_count = qs.length
+      model.total_marks = Number(qs.reduce((s, q) => s + (Number(q.mark) || 0), 0).toFixed(2))
+      model.images_count = qs.reduce(
+        (s, q) => s + (q.image ? 1 : 0) + (q.options || []).filter(o => o.image).length,
+        0
+      )
+      // Remove unmatched warning if no unmatched images remain
+      if (!(model.unmatched_images && model.unmatched_images.length)) {
+        model.warnings = (model.warnings || []).filter(w => w.code !== 'WARN_UNMATCHED_IMAGES')
+        if (!(model.errors && model.errors.length) && !(model.warnings && model.warnings.length)) {
+          model.status = 'valid'
+        }
+      }
+    },
+
+    triggerManualQuestionImage(question) {
+      this.manualImageTargetQ = question
+      if (this.$refs.manualQuestionImageInput) {
+        this.$refs.manualQuestionImageInput.value = ''
+        this.$refs.manualQuestionImageInput.click()
+      }
+    },
+
+    async onManualQuestionImageSelected(e) {
+      const file = e.target?.files?.[0]
+      e.target.value = ''
+      if (!file || !this.manualImageTargetQ) return
+      const targetQ = this.manualImageTargetQ
+      this.uploadingManualImageForOrder = targetQ.order_index
+      try {
+        const fd = new FormData()
+        fd.append('file', file)
+        const res = await examsService.stageReadyModelImage(fd)
+        targetQ.image = res.image
+        targetQ.source_image_name = res.file_name
+        this.recalcModelMeta(this.previewModel)
+        this.notify(`تم إرفاق الصورة «${res.file_name}» بالسؤال رقم ${targetQ.order_index}.`, 'success')
+      } catch (err) {
+        this.notify(err?.response?.data?.message || 'تعذر رفع الصورة.', 'error')
+      } finally {
+        this.uploadingManualImageForOrder = null
+        this.manualImageTargetQ = null
+      }
+    },
+
+    removeQuestionImage(question) {
+      question.image = null
+      question.source_image_name = null
+      this.recalcModelMeta(this.previewModel)
+    },
+
+    linkUnmatchedToQuestion(uIdx) {
+      const m = this.previewModel
+      if (!m || !m.unmatched_images?.[uIdx]) return
+      const item = m.unmatched_images[uIdx]
+      const targetQ = (m.questions || []).find(q => q.order_index === item._targetQOrder)
+      if (!targetQ) return
+      targetQ.image = item.image
+      targetQ.source_image_name = item.file_name
+      m.unmatched_images.splice(uIdx, 1)
+      this.recalcModelMeta(m)
+      this.notify(`تم ربط الصورة «${item.file_name}» بالسؤال رقم ${targetQ.order_index}.`, 'success')
+    },
+
+    addUnmatchedAsEssay(uIdx) {
+      const m = this.previewModel
+      if (!m || !m.unmatched_images?.[uIdx]) return
+      const item = m.unmatched_images[uIdx]
+      const nextOrder = (m.questions?.length || 0) + 1
+      m.questions.push({
+        excel_row: 0,
+        raw_question_number: nextOrder,
+        order_index: nextOrder,
+        section_header: 'سؤال مقالي:',
+        question_type: 'Essay',
+        content: 'أجب عن السؤال المقالي الموضح في الصورة التالية:',
+        image: item.image,
+        options: [],
+        correct_option_index: null,
+        correct_answer_raw: '',
+        answer_text: 'سؤال مقالي يُصحح يدوياً.',
+        mark: 4,
+        source_image_name: item.file_name,
+        errors: [],
+        warnings: [],
+      })
+      m.unmatched_images.splice(uIdx, 1)
+      this.recalcModelMeta(m)
+      this.notify(`تمت إضافة «${item.file_name}» كسؤال مقالي رقم ${nextOrder}.`, 'success')
+    },
+
+    ignoreUnmatchedImage(uIdx) {
+      const m = this.previewModel
+      if (!m || !m.unmatched_images?.[uIdx]) return
+      m.unmatched_images.splice(uIdx, 1)
+      this.recalcModelMeta(m)
+    },
+
     openEditModelDialog(model) {
       this.editModelTargetUid = model._uid
       this.editModelForm = {
@@ -1315,6 +1828,7 @@ export default {
 
     clearQueue() {
       this.stagedModels = []
+      this.stagedAuxiliaryAssets = []
       this.availableSheets = []
       this.sheetsSelectionDirty = false
       this.autoDetectedNotices = []
@@ -1337,14 +1851,16 @@ export default {
           questions: m.questions,
         }))
 
-        if (this.appendExamId) {
-          const res = await examsService.appendReadyModels(this.appendExamId, {
+        if (this.activeAppendExamId) {
+          const targetId = this.activeAppendExamId
+          const res = await examsService.appendReadyModels(targetId, {
             import_mode: this.importMode,
+            shared_auxiliary_assets: this.stagedAuxiliaryAssets,
             models: cleanModels,
           })
           this.notify(res.message || 'تمت إضافة النماذج بنجاح.', 'success')
           this.clearQueue()
-          this.$router.push({ path: '/exams-models', query: { examId: this.appendExamId } })
+          this.$router.push({ path: '/exams-models', query: { examId: targetId } })
         } else {
           const res = await examsService.commitReadyModels({
             institution_type: this.meta.institution_type,
@@ -1356,6 +1872,7 @@ export default {
             title: this.meta.title,
             total_marks: this.meta.total_marks || this.computedMarksFromFiles,
             import_mode: this.importMode,
+            shared_auxiliary_assets: this.stagedAuxiliaryAssets,
             models: cleanModels,
           })
           this.notify(res.message || 'تم حفظ النماذج الجاهزة بنجاح.', 'success')
@@ -1494,5 +2011,41 @@ export default {
   background: #16a34a;
   border-color: #15803d;
   color: #ffffff;
+}
+
+.guide-list {
+  line-height: 2.15;
+}
+.guide-list li + li {
+  margin-top: 6px;
+}
+.guide-code {
+  display: inline-block;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  padding: 1px 7px;
+  margin: 0 2px;
+  border-radius: 6px;
+  background: rgba(37, 99, 235, 0.08);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  color: #1e40af;
+  vertical-align: baseline;
+}
+.guide-tag {
+  display: inline-block;
+  unicode-bidi: isolate;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  padding: 1px 7px;
+  margin: 0 2px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  color: #1e293b;
 }
 </style>
