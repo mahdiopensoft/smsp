@@ -9,6 +9,13 @@ class AcademicYear(BaseSyncModel):
     gregorian_year = models.CharField(max_length=50, verbose_name=_("السنة الميلادية"))
     is_active = models.BooleanField(default=True, verbose_name=_("مفعل"))
     is_current = models.BooleanField(default=False, verbose_name=_("السنة الحالية"))
+    is_closed = models.BooleanField(default=False, verbose_name=_("مغلقة"))
+    control_id = models.BigIntegerField(
+        null=True,
+        blank=True,
+        db_index=True,
+        verbose_name=_("معرف الكنترول"),
+    )
 
     class Meta:
         verbose_name = _('سنة دراسية')
@@ -23,6 +30,11 @@ class AcademicYear(BaseSyncModel):
                 fields=['gregorian_year'],
                 name='unique_academic_year_gregorian_no_deleted',
                 condition=Q(is_deleted=False),
+            ),
+            models.UniqueConstraint(
+                fields=['control_id'],
+                name='unique_academic_year_control_id_no_deleted',
+                condition=Q(is_deleted=False, control_id__isnull=False),
             ),
         ]
 
@@ -41,6 +53,13 @@ class AcademicYear(BaseSyncModel):
                 qs = qs.exclude(id=self.id)
             if qs.exists():
                 raise ValidationError({'gregorian_year': _("السنة الميلادية مسجلة مسبقاً في النظام.")})
+
+        if self.control_id is not None:
+            qs = AcademicYear.objects.filter(control_id=self.control_id, is_deleted=False)
+            if self.id:
+                qs = qs.exclude(id=self.id)
+            if qs.exists():
+                raise ValidationError({'control_id': _("معرف الكنترول مسجل مسبقاً لسنة دراسية أخرى.")})
 
         # Prevent deactivating the only current academic year directly
         if self.id and not self.is_current:

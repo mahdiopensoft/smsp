@@ -1,9 +1,10 @@
 """
-سند تعبئة المؤسسات الجامعية والمعاهد والطلاب التجريبيين في academic.Organization و academic.Student
+سند تعبئة المؤسسات الجامعية والمعاهد والطلاب التجريبيين في جدول الكور common.Organization و academic.Student
 Seed script for Universities, Institutes, and Sample Examinees
 """
 import os
 import sys
+import uuid
 import django
 
 # إعداد بيئة جانغو
@@ -11,12 +12,20 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 django.setup()
 
-from academic.models.common.Organization import Organization
+from django.utils.text import slugify
+from OpenSoftCoreV41.common.models.Branch import Organization
 from academic.models.common.Student import Student
+from academic.utils.organization_helpers import (
+    SYSTEM_BY_INSTITUTION_TYPE,
+    generate_core_org_identifiers,
+    infer_institution_type,
+)
 from OpenSoftCoreV41.common.models.Directorate import Directorate
 
 def seed_higher_ed_and_students():
     print("🚀 بدء مزامنة مؤسسات التعليم العالي والمعاهد والطلاب التجريبيين...")
+
+    ministry = Organization.objects.filter(company_level=20, is_deleted=False).first() or Organization.objects.order_by('id').first()
 
     # 1. مؤسسات التعليم الجامعي
     universities = [
@@ -37,18 +46,23 @@ def seed_higher_ed_and_students():
 
     created_orgs = []
     for org_data in universities + institutes:
+        sys_type = SYSTEM_BY_INSTITUTION_TYPE.get(org_data["type"], "access-login-role-unified-educational-platform")
+        branch_no, short_url = generate_core_org_identifiers(Organization, inst_type=org_data["type"])
         org, created = Organization.objects.update_or_create(
             name_ar=org_data["name_ar"],
             defaults={
                 "name_en": org_data["name_en"],
-                "institution_type": org_data["type"],
-                "difficulty_modifier": 1.0,
-                "is_active": True,
+                "company_level": 50,
+                "type_of_main_system": sys_type,
+                "fk_parent_organization": ministry,
+                "branch_no": branch_no,
+                "url": short_url,
+                "is_deleted": False,
             }
         )
         created_orgs.append(org)
         status = "✨ أنشئت" if created else "🔄 حُدثت"
-        print(f" {status}: [{org.get_institution_type_display() if hasattr(org, 'get_institution_type_display') else org.institution_type}] {org.name_ar}")
+        print(f" {status}: [{infer_institution_type(org)}] {org.name_ar}")
 
     # 3. التأكد من وجود مديرية افتراضية للربط
     directorate = Directorate.objects.filter(is_deleted=False).first()

@@ -81,22 +81,14 @@ class ExamDistributionMVS(AllMVS):
             except Exception:
                 pass
 
-        schools_qs = Organization.objects.filter(is_deleted=False, company_level=50)
+        from academic.utils.organization_helpers import filter_core_orgs_by_institution_type
+        schools_qs = Organization.objects.filter(is_deleted=False, company_level__in=[50, 60])
 
-        # فلترة حسب نوع المؤسسة إن وُجد (مدرسة / معهد / جامعة) عبر مطابقة academic.Organization
+        # فلترة حسب نوع المؤسسة (مدرسة / معهد / جامعة) مباشرة عبر جدول Core Organization
         if inst_type and inst_type != 'all':
-            try:
-                from academic.models.common.Organization import Organization as AcademicOrg
-                if inst_type == 'school':
-                    non_school_names = list(AcademicOrg.objects.filter(institution_type__in=['university', 'institute']).values_list('name_ar', flat=True))
-                    if non_school_names:
-                        schools_qs = schools_qs.exclude(name_ar__in=non_school_names)
-                elif inst_type in ['university', 'institute']:
-                    typed_names = list(AcademicOrg.objects.filter(institution_type=inst_type).values_list('name_ar', flat=True))
-                    if typed_names:
-                        schools_qs = schools_qs.filter(name_ar__in=typed_names)
-            except Exception:
-                pass
+            schools_qs = filter_core_orgs_by_institution_type(schools_qs, inst_type)
+        else:
+            schools_qs = schools_qs.filter(company_level=50)
 
         if target_level == 'ministry':
             # يشمل جميع المدارس بالكامل في الجمهورية

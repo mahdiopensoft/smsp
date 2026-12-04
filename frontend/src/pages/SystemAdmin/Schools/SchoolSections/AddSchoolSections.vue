@@ -155,16 +155,28 @@ export default {
       if (!orgId) return;
       try {
         const res = await shared.getData({
-          path: `api/academic/organizations/${orgId}/`,
+          path: `api/common/branch/${orgId}/`,
         });
         const org = res?.data || res;
-        if (org && this.data) {
-          if (org.parent_id && !this.data.directorate) {
-            this.data.directorate = org.parent_id;
+        if (!org || !this.data) return;
+
+        let govId = org.fk_governorate || org.fk_directorate__fk_governorate || null;
+        let dirId = org.fk_directorate || null;
+        if ((!govId || !dirId) && org.fk_parent_organization) {
+          const parentRes = await shared.getData({
+            path: `api/common/branch/${org.fk_parent_organization}/`,
+          });
+          const parent = parentRes?.data || parentRes;
+          if (parent) {
+            govId = govId || parent.fk_governorate || parent.fk_directorate__fk_governorate || null;
+            dirId = dirId || parent.fk_directorate || null;
           }
-          if (org.parent?.parent_id && !this.data.governorate) {
-            this.data.governorate = org.parent.parent_id;
-          }
+        }
+        if (govId && !this.data.governorate) {
+          this.data.governorate = govId;
+        }
+        if (dirId && !this.data.directorate) {
+          this.data.directorate = dirId;
         }
       } catch (e) {
         // Fallback silently

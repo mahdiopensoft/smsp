@@ -2,7 +2,6 @@ from rest_framework.routers import DefaultRouter
 
 from academic.apis.common.CurriculumReportMVS import CurriculumReportMVS
 from academic.apis.common.AlignmentMatrixReportMVS import AlignmentMatrixReportMVS
-from academic.apis.common.OrganizationMVS import OrganizationMVS
 from academic.apis.common.AcademicYearMVS import AcademicYearMVS
 from academic.apis.common.SubjectMVS import SubjectMVS
 from academic.apis.common.UnitMVS import UnitMVS
@@ -19,7 +18,6 @@ router_common.register(r'curriculum-report', CurriculumReportMVS, basename='curr
 router_common.register(r'alignment-matrix-report', AlignmentMatrixReportMVS, basename='alignment-matrix-report')
 
 # الكيانات الأكاديمية العامة (Core Academics)
-router_common.register(r'organizations', OrganizationMVS, basename='organization')
 router_common.register(r'academic-years', AcademicYearMVS, basename='academic-year')
 router_common.register(r'subjects', SubjectMVS, basename='subject')
 router_common.register(r'units', UnitMVS, basename='unit')

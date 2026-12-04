@@ -26,7 +26,7 @@ from OpenSoftCoreV41.common.models.Governorate import Governorate
 from OpenSoftCoreV41.common.models.Directorate import Directorate
 from OpenSoftCoreV41.usermanager.models.UserType import UserType
 
-from academic.models.common.Organization import Organization as AcademicOrg
+from academic.utils.organization_helpers import filter_core_orgs_by_institution_type
 from academic.models.schools.SchoolStage import SchoolStage
 from academic.models.schools.SchoolLevel import SchoolLevel
 from academic.models.schools.SchoolTrack import SchoolTrack
@@ -146,9 +146,7 @@ def seed_students():
 
     # 4. جلب المدارس من قاعدة البيانات
     print("\n🏫 البحث عن المدارس النشطة في الهيكلية...")
-    schools = list(BranchOrg.objects.filter(company_level=50, is_deleted=False))
-    if not schools:
-        schools = list(AcademicOrg.objects.filter(institution_type="school", is_active=True))
+    schools = list(filter_core_orgs_by_institution_type(BranchOrg.objects.filter(company_level=50, is_deleted=False), "school"))
 
     print(f"  ✅ تم العثور على {len(schools)} مدرسة مسجلة.")
 
@@ -166,17 +164,6 @@ def seed_students():
         school_name = getattr(school, 'name_ar', str(school))
         school_dir = getattr(school, 'fk_directorate', None)
         school_gov = getattr(school, 'fk_governorate', None)
-
-        # ضمان وجود سجل متزامن في AcademicOrg
-        academic_org, _ = AcademicOrg.objects.update_or_create(
-            name_ar=school_name,
-            defaults={
-                "name_en": getattr(school, 'name_en', None),
-                "institution_type": "school",
-                "difficulty_modifier": 1.0,
-                "is_active": True
-            }
-        )
 
         students_per_track = 6
 
@@ -219,7 +206,7 @@ def seed_students():
                         "address": school_name,
                         "country": yemen,
                         "directorate": school_dir,
-                        "organization": academic_org,
+                        "organization": school,
                         "class_track": track,
                         "is_active": True,
                     }
@@ -261,10 +248,7 @@ def seed_students():
                 scopes = list(ex.target_scopes.filter(is_deleted=False))
                 org_ids = [s.organization_id for s in scopes if s.organization_id]
                 if org_ids:
-                    branch_names = list(BranchOrg.objects.filter(id__in=org_ids).values_list('name_ar', flat=True))
-                    academic_ids = list(AcademicOrg.objects.filter(name_ar__in=branch_names).values_list('id', flat=True))
-                    all_org_ids = list(set(org_ids + academic_ids))
-                    matching_students = [st for st in matching_students if st.organization_id in all_org_ids]
+                    matching_students = [st for st in matching_students if st.organization_id in org_ids]
             elif ex.target_scope_level == 'directorate':
                 scopes = list(ex.target_scopes.filter(is_deleted=False))
                 dir_ids = [s.directorate_id for s in scopes if s.directorate_id]

@@ -7,7 +7,6 @@
 """
 
 # 1. المشتركات (Common)
-from .common.Organization import OrganizationSerializer
 from .common.AcademicYear import AcademicYearSerializer
 from .common.ExamPeriod import ExamPeriodSerializer
 from .common.Student import StudentSerializer
@@ -76,7 +75,6 @@ from .institutes import *
 
 __all__ = [
     # Common
-    'OrganizationSerializer',
     'AcademicYearSerializer',
     'ExamPeriodSerializer',
     'StudentSerializer',

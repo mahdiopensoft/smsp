@@ -43,7 +43,7 @@ SchoolClassSubject = apps.get_model('academic', 'SchoolClassSubject')
 Unit = apps.get_model('academic', 'Unit')
 Lesson = apps.get_model('academic', 'Lesson')
 Student = apps.get_model('academic', 'Student')
-AcademicOrganization = apps.get_model('academic', 'Organization')
+AcademicOrganization = apps.get_model('common', 'Organization')
 
 Question = apps.get_model('bank', 'Question')
 Answer = apps.get_model('bank', 'Answer')

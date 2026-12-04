@@ -752,6 +752,25 @@ const targetInstitutionsPlaceholder = computed(() => {
     : 'ابحث بالاسم للمعهد...'
 })
 
+const fetchFilteredBranches = async (instType, govId, dirId) => {
+  const filters = [{ field: 'is_deleted', value: false }]
+  if (instType === 'school') {
+    filters.push({ field: 'company_level', operation: 'in', value: [50, 60] })
+    if (dirId) filters.push({ field: 'fk_parent_organization', value: dirId })
+  } else {
+    filters.push({
+      field: 'type_of_main_system',
+      value: instType === 'university'
+        ? 'access-login-role-university-management-system'
+        : 'access-login-role-institute',
+    })
+    if (govId) filters.push({ field: 'fk_parent_organization', value: govId })
+  }
+  const res = await api.post('api/common/branch/filter/', { filters })
+  const data = res.data?.data || res.data?.results || res.data || []
+  return Array.isArray(data) ? data : []
+}
+
 const loadOrganizations = async (params = {}) => {
   const instType = exam.value.institution_type || 'school'
   if (instType === 'school' && (!params.governorate || !params.directorate)) {
@@ -765,12 +784,7 @@ const loadOrganizations = async (params = {}) => {
 
   loadingSchools.value = true
   try {
-    const queryParts = [`institution_type=${instType}`]
-    if (params.governorate) queryParts.push(`governorate=${params.governorate}`)
-    if (params.directorate) queryParts.push(`directorate=${params.directorate}`)
-    const res = await api.get(`api/academic/organizations/all/?${queryParts.join('&')}`)
-    const data = res.data?.data || res.data?.results || res.data || []
-    allSchoolsList.value = Array.isArray(data) ? data : []
+    allSchoolsList.value = await fetchFilteredBranches(instType, params.governorate, params.directorate)
   } catch (e) {
     console.error("Error loading organizations:", e)
     allSchoolsList.value = []
@@ -905,12 +919,11 @@ const loadSchoolsForGroup = async (group) => {
   const instType = exam.value.institution_type || 'school'
   group.loadingSchools = true
   try {
-    const queryParts = [`institution_type=${instType}`]
-    if (group.filter_governorate_id) queryParts.push(`governorate=${group.filter_governorate_id}`)
-    if (group.filter_directorate_id) queryParts.push(`directorate=${group.filter_directorate_id}`)
-    const res = await api.get(`api/academic/organizations/all/?${queryParts.join('&')}`)
-    const data = res.data?.data || res.data?.results || res.data || []
-    group.availableSchools = Array.isArray(data) ? data : []
+    group.availableSchools = await fetchFilteredBranches(
+      instType,
+      group.filter_governorate_id,
+      group.filter_directorate_id,
+    )
   } catch (e) {
     console.error('Error loading schools for group:', e)
     group.availableSchools = []

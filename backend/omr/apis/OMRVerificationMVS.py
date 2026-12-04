@@ -552,7 +552,8 @@ class OMRVerificationMVS(ViewSet):
         schools_agg = regs_qs.values(
             'student_profile__organization_id',
             'student_profile__organization__name_ar',
-            'student_profile__organization__institution_type',
+            'student_profile__organization__type_of_main_system',
+            'student_profile__organization__company_level',
         ).annotate(
             total_students=Count('id', distinct=True),
             exams_count=Count('examVersion__exam_id', distinct=True)
@@ -623,11 +624,15 @@ class OMRVerificationMVS(ViewSet):
                 d_name = d_name or fb_d
                 g_name = g_name or fb_g
 
+            from academic.utils.organization_helpers import infer_institution_type
             results.append({
                 "id": oid,
                 "name": s['student_profile__organization__name_ar'] or "مؤسسة غير محددة",
                 "school_name": s['student_profile__organization__name_ar'] or "مؤسسة غير محددة",
-                "institution_type": s['student_profile__organization__institution_type'] or "school",
+                "institution_type": infer_institution_type(
+                    sys_type=s.get('student_profile__organization__type_of_main_system'),
+                    company_level=s.get('student_profile__organization__company_level'),
+                ),
                 "directorate_name": d_name,
                 "governorate_name": g_name,
                 "exams_count": s['exams_count'],

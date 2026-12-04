@@ -2629,15 +2629,18 @@ export default {
 
     async loadOrganizationsForScope() {
       try {
-        const params = []
-        if (this.selectedGovernorates && this.selectedGovernorates.length > 0) {
-          params.push(`governorate=${this.selectedGovernorates.join(',')}`)
+        if (!this.selectedGovernorates?.length || !this.selectedDirectorates?.length) {
+          this.allOrganizationsList = []
+          return
         }
-        if (this.selectedDirectorates && this.selectedDirectorates.length > 0) {
-          params.push(`directorate=${this.selectedDirectorates.join(',')}`)
-        }
-        const qs = params.length > 0 ? `?${params.join('&')}` : ''
-        const res = await api.get(`api/academic/organizations/all/${qs}`)
+        const res = await api.post('api/common/branch/filter/', {
+          filters: [
+            { field: 'is_deleted', value: false },
+            { field: 'company_level', operation: 'in', value: [50, 60] },
+            { field: 'fk_governorate', operation: 'in', value: this.selectedGovernorates },
+            { field: 'fk_directorate', operation: 'in', value: this.selectedDirectorates },
+          ],
+        })
         const data = res.data?.data || res.data?.results || res.data || []
         this.allOrganizationsList = (Array.isArray(data) ? data : []).map(item => ({
           ...item,

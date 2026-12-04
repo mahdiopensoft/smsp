@@ -1,11 +1,16 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from academic.models.common.Student import Student
 from academic.serializers.common.Student import StudentSerializer
+from academic.utils.organization_helpers import (
+    filter_students_by_institution_type,
+    resolve_gov_and_dir_ids,
+)
 from django.db.models import Q
 
 class StudentMVS(AllMVS):
     queryset = Student.objects.select_related(
-        'country', 'nationality', 'registration_date', 'directorate', 'directorate__fk_governorate', 'organization', 'user',
+        'country', 'nationality', 'registration_date', 'directorate', 'directorate__fk_governorate',
+        'organization', 'organization__fk_parent_organization', 'organization__fk_governorate', 'organization__fk_directorate', 'user',
         'class_track', 'class_track__level', 'class_track__track',
         'university_college', 'university_department', 'university_specialization', 'university_level',
         'institute_field', 'institute_education_system', 'institute_specialization', 'institute_level'
@@ -19,7 +24,6 @@ class StudentMVS(AllMVS):
         'is_active': ['exact'],
         'gender': ['exact'],
         'organization': ['exact'],
-        'organization__institution_type': ['exact'],
         'country': ['exact'],
         'directorate': ['exact'],
         'class_track': ['exact'],
@@ -41,14 +45,7 @@ class StudentMVS(AllMVS):
         # Institution Type filter
         inst_type = self.request.query_params.get('institution_type')
         if inst_type and inst_type != 'all':
-            if inst_type == 'university':
-                qs = qs.filter(Q(organization__institution_type='university') | Q(university_college__isnull=False) | Q(university_specialization__isnull=False))
-            elif inst_type == 'institute':
-                qs = qs.filter(Q(organization__institution_type='institute') | Q(institute_field__isnull=False) | Q(institute_specialization__isnull=False))
-            elif inst_type == 'school':
-                qs = qs.filter(Q(organization__institution_type='school') | Q(class_track__isnull=False))
-            else:
-                qs = qs.filter(organization__institution_type=inst_type)
+            qs = filter_students_by_institution_type(qs, inst_type)
 
         # Organization filter
         org_id = self.request.query_params.get('organization') or self.request.query_params.get('organization_id')
@@ -68,12 +65,24 @@ class StudentMVS(AllMVS):
         # Governorate filter
         gov_id = self.request.query_params.get('governorate') or self.request.query_params.get('governorate_id')
         if gov_id:
-            qs = qs.filter(directorate__fk_governorate_id=gov_id)
+            resolved = resolve_gov_and_dir_ids(gov_ids=[gov_id])
+            g_orgs, g_geos = resolved['gov_org_ids'], resolved['gov_geo_ids']
+            qs = qs.filter(
+                Q(directorate__fk_governorate_id__in=g_geos) |
+                Q(organization__fk_governorate_id__in=g_geos) |
+                Q(organization__fk_parent_organization__fk_parent_organization_id__in=g_orgs)
+            )
 
         # Directorate filter
         directorate_id = self.request.query_params.get('directorate') or self.request.query_params.get('directorate_id')
         if directorate_id:
-            qs = qs.filter(directorate_id=directorate_id)
+            resolved = resolve_gov_and_dir_ids(dir_ids=[directorate_id])
+            d_orgs, d_geos = resolved['dir_org_ids'], resolved['dir_geo_ids']
+            qs = qs.filter(
+                Q(directorate_id__in=d_geos) |
+                Q(organization__fk_directorate_id__in=d_geos) |
+                Q(organization__fk_parent_organization_id__in=d_orgs)
+            )
 
         # ── School Filters ──
         class_track_id = self.request.query_params.get('class_track') or self.request.query_params.get('class_track_id')

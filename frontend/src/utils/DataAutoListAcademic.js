@@ -1,5 +1,84 @@
 import shared from "external-components";
 
+function fetchCoreBranches(raw) {
+  if (!raw) return Promise.resolve([]);
+
+  if (typeof raw === "object" && (raw.id || raw.value)) {
+    const idVal = raw.id || raw.value;
+    return shared
+      .getData({ path: `api/common/branch/${idVal}/` })
+      .then((item) => {
+        if (Array.isArray(item)) return item;
+        if (item && typeof item === "object") return [item];
+        return [];
+      });
+  }
+
+  let instType = "school";
+  let govVal = null;
+  let dirVal = null;
+  let parentVal = null;
+  let isActive;
+
+  if (typeof raw === "object") {
+    if (raw.institution_type === "__none__") return Promise.resolve([]);
+    if (raw.institution_type && raw.institution_type !== "all") {
+      instType = raw.institution_type;
+    }
+    govVal = raw.governorate || raw.governorate_id || raw.fk_governorate || null;
+    dirVal = raw.directorate || raw.directorate_id || raw.fk_directorate || null;
+    parentVal = raw.parent || null;
+    isActive = raw.is_active;
+  } else if (typeof raw === "string") {
+    if (raw === "__none__") return Promise.resolve([]);
+    if (raw !== "all") instType = raw;
+  }
+
+  if (instType === "school" && (!govVal || !dirVal)) {
+    return Promise.resolve([]);
+  }
+  if ((instType === "university" || instType === "institute" || instType !== "school") && !govVal) {
+    return Promise.resolve([]);
+  }
+
+  const isDeleted =
+    isActive === false || isActive === "false" || isActive === 0 || isActive === "0";
+  const filters = [{ field: "is_deleted", value: isDeleted }];
+
+  if (instType === "university") {
+    filters.push({
+      field: "type_of_main_system",
+      value: "access-login-role-university-management-system",
+    });
+  } else if (instType === "institute") {
+    filters.push({
+      field: "type_of_main_system",
+      value: "access-login-role-institute",
+    });
+  } else {
+    filters.push({
+      field: "company_level",
+      operation: "in",
+      value: [50, 60],
+    });
+  }
+
+  if (govVal) {
+    filters.push({ field: "fk_governorate", value: Number(govVal) || govVal });
+  }
+  if (instType === "school" && dirVal) {
+    filters.push({ field: "fk_directorate", value: Number(dirVal) || dirVal });
+  }
+  if (parentVal) {
+    filters.push({ field: "fk_parent_organization", value: Number(parentVal) || parentVal });
+  }
+
+  return shared.getData({
+    path: "api/common/branch/filter/",
+    filters,
+  });
+}
+
 export default function DataAutoListAcademic(param) {
   return {
     // ═══════════════════════════════════════════════════════════════════════════════
@@ -951,69 +1030,7 @@ export default function DataAutoListAcademic(param) {
       icon: "domain",
       method: (p) => {
         const raw = (p !== undefined && p !== null) ? p : param;
-        if (!raw) {
-          return Promise.resolve([]);
-        }
-
-        const queryParams = {};
-        let instType = 'school';
-
-        if (typeof raw === 'object') {
-          if (raw.institution_type === '__none__') {
-            return Promise.resolve([]);
-          }
-          if (raw.institution_type && raw.institution_type !== 'all') {
-            instType = raw.institution_type;
-            queryParams.institution_type = raw.institution_type;
-          }
-          const govVal = raw.governorate || raw.governorate_id || raw.fk_governorate;
-          if (govVal) {
-            queryParams.governorate = govVal;
-          }
-          const dirVal = raw.directorate || raw.directorate_id || raw.fk_directorate;
-          if (dirVal) {
-            queryParams.directorate = dirVal;
-          }
-          if (raw.id || raw.value) {
-            queryParams.id = raw.id || raw.value;
-          }
-          if (raw.is_active !== undefined) {
-            queryParams.is_active = raw.is_active;
-          }
-          if (raw.parent) {
-            queryParams.parent = raw.parent;
-          }
-        } else if (typeof raw === 'string') {
-          if (raw === '__none__') return Promise.resolve([]);
-          if (raw !== 'all') {
-            instType = raw;
-            queryParams.institution_type = raw;
-          }
-        }
-
-        // قاعدة النظام الصارمة:
-        // المدارس: تشترط اختيار المحافظة والمديرية معاً (إلا في حالة الاستعلام المباشر بمعرف المؤسسة)
-        // الجامعات والمعاهد: تشترط اختيار المحافظة فقط
-        if (!queryParams.id) {
-          if (instType === 'school') {
-            if (!queryParams.governorate || !queryParams.directorate) {
-              return Promise.resolve([]);
-            }
-          } else if (instType === 'university' || instType === 'institute') {
-            if (!queryParams.governorate) {
-              return Promise.resolve([]);
-            }
-          } else {
-            if (!queryParams.governorate) {
-              return Promise.resolve([]);
-            }
-          }
-        }
-
-        return shared.getData({
-          path: "api/academic/organizations/all/",
-          params: Object.keys(queryParams).length ? queryParams : undefined,
-        });
+        return fetchCoreBranches(raw);
       },
       title: "name_ar",
       value: "id",
@@ -1167,20 +1184,11 @@ export default function DataAutoListAcademic(param) {
       icon: "domain",
       method: (p) => {
         const raw = (p !== undefined && p !== null) ? p : param;
-        const queryParams = { institution_type: 'institute' };
-        let gov = null;
-        if (raw && typeof raw === 'object') {
-          if (raw.governorate) gov = raw.governorate;
-        } else if (raw) {
-          gov = raw;
-        }
-        if (!gov) {
-          return Promise.resolve([]);
-        }
-        queryParams.governorate = gov;
-        return shared.getData({
-          path: "api/academic/organizations/all/",
-          params: queryParams,
+        const gov = (raw && typeof raw === "object") ? raw.governorate : raw;
+        if (!gov) return Promise.resolve([]);
+        return fetchCoreBranches({
+          institution_type: "institute",
+          governorate: gov,
         });
       },
       title: "name_ar",

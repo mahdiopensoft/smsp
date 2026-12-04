@@ -96,14 +96,8 @@ class ExamLinkingMVS(ViewSet):
             sch_ids = [int(x) for x in str(school_id).split(',') if x.strip().isdigit()]
             matched_school_names = []
             if sch_ids:
-                core_schs = CoreOrg.objects.filter(id__in=sch_ids, company_level=50)
+                core_schs = CoreOrg.objects.filter(id__in=sch_ids, is_deleted=False)
                 matched_school_names.extend(list(core_schs.values_list('name_ar', flat=True)))
-                try:
-                    from academic.models.common.Organization import Organization as AcademicOrg
-                    ac_schs = AcademicOrg.objects.filter(id__in=sch_ids)
-                    matched_school_names.extend(list(ac_schs.values_list('name_ar', flat=True)))
-                except Exception:
-                    pass
             else:
                 matched_school_names.append(str(school_id).strip())
 
@@ -802,14 +796,8 @@ class ExamLinkingMVS(ViewSet):
             sch_ids = [int(x) for x in str(req_school).split(',') if x.strip().isdigit()]
             matched_sch_names = []
             if sch_ids:
-                core_schs = CoreOrg.objects.filter(id__in=sch_ids, company_level=50)
+                core_schs = CoreOrg.objects.filter(id__in=sch_ids, is_deleted=False)
                 matched_sch_names.extend(list(core_schs.values_list('name_ar', flat=True)))
-                try:
-                    from academic.models.common.Organization import Organization as AcademicOrg
-                    ac_schs = AcademicOrg.objects.filter(id__in=sch_ids)
-                    matched_sch_names.extend(list(ac_schs.values_list('name_ar', flat=True)))
-                except Exception:
-                    pass
             else:
                 matched_sch_names.append(str(req_school).strip())
 
@@ -988,16 +976,9 @@ class ExamLinkingMVS(ViewSet):
         if req_school and req_school != 'all':
             matched_sch_names = []
             if str(req_school).isdigit():
-                core_sch = CoreOrg.objects.filter(id=int(req_school), company_level=50).first()
+                core_sch = CoreOrg.objects.filter(id=int(req_school), is_deleted=False).first()
                 if core_sch:
                     matched_sch_names.append(core_sch.name_ar)
-                try:
-                    from academic.models.common.Organization import Organization as AcademicOrg
-                    ac_sch = AcademicOrg.objects.filter(id=int(req_school)).first()
-                    if ac_sch and ac_sch.name_ar not in matched_sch_names:
-                        matched_sch_names.append(ac_sch.name_ar)
-                except Exception:
-                    pass
             else:
                 matched_sch_names.append(str(req_school).strip())
 
@@ -1215,7 +1196,8 @@ class ExamLinkingMVS(ViewSet):
 
         # فلترة حسب نوع المؤسسة
         if exam.institution_type:
-            org_students = students_qs.filter(organization__institution_type=exam.institution_type)
+            from academic.utils.organization_helpers import filter_students_by_institution_type
+            org_students = filter_students_by_institution_type(students_qs, exam.institution_type)
             if org_students.exists():
                 students_qs = org_students
 

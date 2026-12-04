@@ -8,7 +8,6 @@
 
 # 1. المشتركات (Common)
 from .common.BaseSyncModel import BaseSyncModel
-from .common.Organization import Organization
 from .common.AcademicYear import AcademicYear
 from .common.Student import Student
 from .common.LearningOutcome import LearningOutcome
@@ -87,7 +86,6 @@ from .institutes import *
 __all__ = [
     # Common
     'BaseSyncModel',
-    'Organization',
     'AcademicYear',
     'Student',
     'LearningOutcome',

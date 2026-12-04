@@ -14,7 +14,7 @@ class Command(BaseCommand):
             'last_synced_at': timezone.now()
         }
 
-        Organization = apps.get_model('academic', 'Organization')
+        Organization = apps.get_model('common', 'Organization')
         AcademicYear = apps.get_model('academic', 'AcademicYear')
         EducationalStage = apps.get_model('academic', 'EducationalStage')
         Level = apps.get_model('academic', 'Level')
@@ -31,11 +31,18 @@ class Command(BaseCommand):
         Building = apps.get_model('academic', 'Building')
         Hall = apps.get_model('academic', 'Hall')
 
-        # 1. Organization
-        org, _ = Organization.objects.get_or_create(
-            name_ar="وزارة التربية والتعليم",
-            defaults={**common_defaults, 'name_en': "Ministry of Education", 'institution_type': 'ministry'}
-        )
+        # 1. Organization (Core)
+        org = Organization.objects.filter(company_level=20, is_deleted=False).first()
+        if not org:
+            org, _ = Organization.objects.get_or_create(
+                name_ar="وزارة التربية والتعليم",
+                defaults={
+                    'name_en': "Ministry of Education",
+                    'company_level': 20,
+                    'branch_no': 100,
+                    'url': 'moe-ye',
+                }
+            )
         self.stdout.write(self.style.SUCCESS(f'Created/Found Organization: {org}'))
 
         # 2. Academic Years

@@ -16,8 +16,13 @@ def normalize_digits(text: str) -> str:
 def normalize_year_str(val: str) -> str:
     if not val:
         return ""
-    v = normalize_digits(val)
-    return v.replace('/', '-').replace(' ', '')
+    v = normalize_digits(val).replace('/', '-').replace(' ', '')
+    parts = v.split('-')
+    if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+        y1, y2 = int(parts[0]), int(parts[1])
+        if abs(y2 - y1) == 1:
+            return f"{min(y1, y2)}-{max(y1, y2)}"
+    return v
 
 
 def validate_and_normalize_year(raw_val: str, year_type: str = 'hijri') -> str:
@@ -43,17 +48,20 @@ def validate_and_normalize_year(raw_val: str, year_type: str = 'hijri') -> str:
         else:
             y2 = int(y2_str)
 
-        if not (min_year <= y1 <= max_year):
+        # Normalize descending pairs exported by Control (e.g., 1446/1445 -> 1445-1446)
+        start_y, end_y = min(y1, y2), max(y1, y2)
+
+        if not (min_year <= start_y <= max_year):
             raise serializers.ValidationError(
-                f"السنة {label} ({y1}) غير صحيحة، يجب أن تكون بين {min_year} و {max_year}."
+                f"السنة {label} ({start_y}) غير صحيحة، يجب أن تكون بين {min_year} و {max_year}."
             )
 
-        if y2 != y1 + 1:
+        if end_y != start_y + 1:
             raise serializers.ValidationError(
-                f"صيغة السنة {label} غير صحيحة: السنة الثانية ({y2}) يجب أن تلي السنة الأولى ({y1}) مباشرة، مثال: {example_split}."
+                f"صيغة السنة {label} غير صحيحة: يجب أن يكون الفارق بين السنتين عاماً واحداً مباشرة، مثال: {example_split}."
             )
 
-        return f"{y1}-{y2}"
+        return f"{start_y}-{end_y}"
 
     elif m_single:
         y = int(m_single.group(1))
@@ -146,6 +154,16 @@ class AcademicYearSerializer(DynamicFieldsModelSerializer):
                 raise serializers.ValidationError(_("السنة الميلادية مسجلة مسبقاً في النظام."))
 
         return normalized
+
+    def validate_control_id(self, value):
+        if value is None:
+            return None
+        qs = AcademicYear.objects.filter(control_id=value, is_deleted=False)
+        if self.instance:
+            qs = qs.exclude(id=self.instance.id)
+        if qs.exists():
+            raise serializers.ValidationError(_("معرف الكنترول مسجل مسبقاً لسنة دراسية أخرى."))
+        return value
 
     def validate(self, attrs):
         attrs = super().validate(attrs)

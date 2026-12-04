@@ -14,7 +14,7 @@ import django
 django.setup()
 
 from academic.models.common.AcademicYear import AcademicYear
-from academic.models.common.Organization import Organization
+from OpenSoftCoreV41.common.models.Branch import Organization
 
 from academic.models.institutes.InstituteField import InstituteField
 from academic.models.institutes.InstituteEducationSystem import InstituteEducationSystem
@@ -49,14 +49,24 @@ def seed_institutes_full_data():
             defaults={"hijri_year": "1448/1449", "is_current": True, "is_active": True}
         )
 
-    institute_org = Organization.objects.filter(institution_type='institute', is_deleted=False).first()
+    institute_org = Organization.objects.filter(
+        type_of_main_system='access-login-role-institute',
+        is_deleted=False,
+    ).first()
     if not institute_org:
+        from academic.utils.organization_helpers import generate_core_org_identifiers
+        ministry = Organization.objects.filter(company_level=20, is_deleted=False).first()
+        branch_no, short_url = generate_core_org_identifiers(Organization, inst_type="institute")
         institute_org, _ = Organization.objects.get_or_create(
             name_ar="المعهد التقني الصناعي النموذجي - المركز الرئيسي",
             defaults={
                 "name_en": "Model Industrial Technical Institute - Main Center",
-                "institution_type": "institute",
-                "is_active": True,
+                "company_level": 50,
+                "type_of_main_system": "access-login-role-institute",
+                "fk_parent_organization": ministry,
+                "branch_no": branch_no,
+                "url": short_url,
+                "is_deleted": False,
             }
         )
 

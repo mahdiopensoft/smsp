@@ -7,7 +7,6 @@
 """
 
 # 1. المشتركات (Common)
-from .common.OrganizationMVS import OrganizationMVS
 from .common.AcademicYearMVS import AcademicYearMVS
 from .common.ExamPeriodMVS import ExamPeriodMVS
 from .common.StudentMVS import StudentMVS
@@ -78,7 +77,6 @@ from .institutes import *
 
 __all__ = [
     # Common
-    'OrganizationMVS',
     'AcademicYearMVS',
     'ExamPeriodMVS',
     'StudentMVS',
