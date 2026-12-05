@@ -549,24 +549,30 @@ const activeStudent = computed(() => {
 
 const effectiveCenterName = computed(() => {
   if (props.customCenterName) return props.customCenterName
+  if (activeStudent.value?.center_name) return activeStudent.value.center_name
   if (activeStudent.value?.school_name) return activeStudent.value.school_name
   if (filterSchool.value) return filterSchool.value
   return props.activeExam?.center_name ||
          props.activeExam?.school_name ||
+         filteredStudents.value[0]?.center_name ||
          filteredStudents.value[0]?.school_name ||
+         props.examDetails?.registered_students?.[0]?.center_name ||
          props.examDetails?.registered_students?.[0]?.school_name ||
          (effectiveDirectorate.value ? `المركز الامتحاني - ${effectiveDirectorate.value}` : '') ||
          'المركز الامتحاني الرئيسي'
 })
 
 const effectiveCenterCode = computed(() => {
+  if (activeStudent.value?.center_code) return activeStudent.value.center_code
   if (activeStudent.value?.school_id) return activeStudent.value.school_id
   if (filterSchool.value) {
     const sch = schoolOptions.value.find(s => s.value === filterSchool.value)
     if (sch?.id) return sch.id
   }
   return props.activeExam?.center_code ||
+         filteredStudents.value[0]?.center_code ||
          filteredStudents.value[0]?.school_id ||
+         props.examDetails?.registered_students?.[0]?.center_code ||
          props.examDetails?.registered_students?.[0]?.school_id ||
          props.activeExam?.id ||
          '11'

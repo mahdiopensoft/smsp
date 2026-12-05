@@ -1036,6 +1036,48 @@ export default function DataAutoListAcademic(param) {
       value: "id",
     },
 
+    ExamCenter: {
+      label: "المركز الامتحاني",
+      icon: "office-building-marker-outline",
+      method: (p) => {
+        const raw = (p !== undefined && p !== null) ? p : param;
+        const query = {};
+        if (raw && typeof raw === "object") {
+          if (raw.governorate) query.governorate = raw.governorate;
+          if (raw.directorate) query.directorate = raw.directorate;
+          if (raw.organization) query.organization = raw.organization;
+          if (raw.academic_year) query.academic_year = raw.academic_year;
+        }
+        return shared.getData({
+          path: "api/academic/exam-centers/all/",
+          params: query,
+        });
+      },
+      title: "name_ar",
+      value: "id",
+    },
+
+    ExamCommittee: {
+      label: "اللجنة الامتحانية",
+      icon: "account-group-outline",
+      method: (p) => {
+        const raw = (p !== undefined && p !== null) ? p : param;
+        const query = {};
+        if (raw && typeof raw === "object") {
+          if (raw.exam_center) query.exam_center = raw.exam_center;
+          if (raw.academic_year) query.academic_year = raw.academic_year;
+        } else if (raw) {
+          query.exam_center = raw;
+        }
+        return shared.getData({
+          path: "api/academic/exam-committees/all/",
+          params: query,
+        });
+      },
+      title: "name",
+      value: "id",
+    },
+
     Difficulty: {
       label: "مستوى الصعوبة",
       icon: "speedometer",

@@ -17,6 +17,9 @@ class StudentExamRegistrationMVS(AllMVS):
     queryset = StudentExamRegistration.objects.select_related(
         'student',
         'student_profile',
+        'student_profile__exam_center',
+        'exam_center',
+        'committee',
         'examVersion__exam__subject',
         'examVersion__exam__year',
         'examVersion__exam__examGenerationSetting',
@@ -108,6 +111,13 @@ class StudentExamRegistrationMVS(AllMVS):
         year_id = self.request.query_params.get('year') or self.request.query_params.get('year_id')
         if year_id:
             qs = qs.filter(examVersion__exam__year_id=year_id)
+
+        center_id = self.request.query_params.get('exam_center') or self.request.query_params.get('exam_center_id')
+        if center_id and center_id != 'all':
+            qs = qs.filter(
+                Q(exam_center_id=center_id) |
+                Q(student_profile__exam_center_id=center_id)
+            )
 
         is_present = self.request.query_params.get('is_present') or self.request.query_params.get('isPresent')
         if is_present is not None and is_present != '':

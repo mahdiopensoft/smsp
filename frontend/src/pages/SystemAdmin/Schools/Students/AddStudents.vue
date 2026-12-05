@@ -50,14 +50,13 @@
           <v-col cols="12" sm="6" md="4">
             <v-text-field
               v-model="data.academic_number"
-              label="الرقم الأكاديمي / رقم القيد *"
+              label="الرقم الأكاديمي / رقم القيد"
               placeholder="مثال: 20261001"
               prepend-inner-icon="mdi-card-account-details-outline"
               density="compact"
               variant="outlined"
               type="number"
               hide-details="auto"
-              :rules="[v => !!v || 'الرقم الأكاديمي مطلوب']"
             />
           </v-col>
 
@@ -320,7 +319,7 @@
           </div>
 
           <v-row dense class="mb-4">
-            <v-col cols="12" sm="6" md="6">
+            <v-col cols="12" sm="6" md="4">
               <auto-list
                 v-model="selectedStage"
                 name="Stage"
@@ -332,7 +331,7 @@
               />
             </v-col>
 
-            <v-col cols="12" sm="6" md="6">
+            <v-col cols="12" sm="6" md="4">
               <auto-list
                 v-model="data.class_track"
                 name="ClassTrackByStage"
@@ -342,6 +341,18 @@
                 cols="12"
                 :add="false"
                 :disabled="!selectedStage"
+              />
+            </v-col>
+
+            <v-col cols="12" sm="6" md="4">
+              <auto-list
+                v-model="data.exam_center"
+                name="ExamCenter"
+                :param="examCenterParam"
+                placeholder="المركز الامتحاني (اختياري)"
+                label="المركز الامتحاني"
+                cols="12"
+                :add="false"
               />
             </v-col>
           </v-row>
@@ -581,6 +592,12 @@ export default {
         directorate: this.studentType === 'school' ? (this.data.directorate || undefined) : undefined,
       };
     },
+    examCenterParam() {
+      return {
+        governorate: this.selectedGovernorate || undefined,
+        directorate: this.data.directorate || undefined,
+      };
+    },
   },
   watch: {
     data: {
@@ -652,6 +669,7 @@ export default {
         this.data.institute_level = null;
       } else if (newType === 'university') {
         this.data.class_track = null;
+        this.data.exam_center = null;
         this.selectedStage = null;
         this.data.institute_field = null;
         this.data.institute_education_system = null;
@@ -659,6 +677,7 @@ export default {
         this.data.institute_level = null;
       } else if (newType === 'institute') {
         this.data.class_track = null;
+        this.data.exam_center = null;
         this.selectedStage = null;
         this.data.university_college = null;
         this.data.university_department = null;

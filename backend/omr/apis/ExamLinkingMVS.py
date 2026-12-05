@@ -11,6 +11,11 @@ from exams.models.ExamVersion import ExamVersion
 from exams.models.ExamQuestionOrder import ExamQuestionOrder
 from exams.models.StudentExamRegistration import StudentExamRegistration
 from submissions.models.Submission import Submission
+from omr.utils.center_helpers import (
+    build_registration_center_q,
+    extract_reg_center_info,
+    parse_center_filters,
+)
 from OpenSoftCoreV41.common.models.Branch import Organization as CoreOrg
 
 class ExamLinkingMVS(ViewSet):
@@ -103,6 +108,15 @@ class ExamLinkingMVS(ViewSet):
 
         filtered_dir_name = None
         filtered_sch_name = None
+
+        center_ids, center_tokens = parse_center_filters(request)
+        if center_ids or center_tokens:
+            exam_ids_for_center = StudentExamRegistration.objects.filter(
+                is_deleted=False
+            ).filter(
+                build_registration_center_q(center_ids, center_tokens)
+            ).values_list('examVersion__exam_id', flat=True).distinct()
+            qs = qs.filter(id__in=exam_ids_for_center)
 
         if school_id and school_id != 'all':
             sch_ids = [int(x) for x in str(school_id).split(',') if x.strip().isdigit()]
@@ -825,8 +839,12 @@ class ExamLinkingMVS(ViewSet):
         st_qs = StudentExamRegistration.objects.filter(
             examVersion__exam=exam, is_deleted=False
         ).select_related(
-            'student_profile__organization', 'student_profile__directorate', 'student', 'examVersion'
+            'student_profile__organization', 'student_profile__directorate', 'student_profile__exam_center', 'exam_center', 'committee', 'student', 'examVersion'
         )
+
+        center_ids, center_tokens = parse_center_filters(request)
+        if center_ids or center_tokens:
+            st_qs = st_qs.filter(build_registration_center_q(center_ids, center_tokens))
 
         req_school = request.query_params.get('school_id') or request.query_params.get('school') or request.query_params.get('organization')
         req_directorate = request.query_params.get('directorate_id') or request.query_params.get('directorate')
@@ -896,7 +914,10 @@ class ExamLinkingMVS(ViewSet):
 
         st_qs = st_qs.only(
             'id', 'seatNumber', 'secretNumber', 'isPresent', 'is_printed', 'printed_at', 'print_batch',
+            'exam_center__id', 'exam_center__name_ar', 'exam_center__code',
+            'committee__id', 'committee__name',
             'student_profile__name_ar', 'student_profile__organization__name_ar', 'student_profile__organization__id',
+            'student_profile__exam_center__id', 'student_profile__exam_center__name_ar', 'student_profile__exam_center__code',
             'student_profile__directorate__name_ar',
             'student__username', 'student__first_name', 'student__last_name',
             'examVersion__versionCode',
@@ -920,6 +941,7 @@ class ExamLinkingMVS(ViewSet):
             st_photo = None
 
             v_code = reg.examVersion.versionCode
+            c_info = extract_reg_center_info(reg)
             students_list.append({
                 "id": reg.id,
                 "student_name": s_name,
@@ -929,6 +951,11 @@ class ExamLinkingMVS(ViewSet):
                 "model_code": v_code,
                 "school_name": inst_name,
                 "school_id": inst_id,
+                "exam_center_id": c_info["exam_center_id"],
+                "center_name": c_info["center_name"],
+                "center_code": c_info["center_code"],
+                "committee_id": c_info["committee_id"],
+                "committee_name": c_info["committee_name"],
                 "governorate": gov_name,
                 "directorate": st_dir,
                 "is_present": reg.isPresent,
@@ -1022,16 +1049,26 @@ class ExamLinkingMVS(ViewSet):
         ).select_related(
             'student_profile',
             'student_profile__organization',
+            'student_profile__exam_center',
             'student_profile__directorate',
+            'exam_center',
+            'committee',
             'student',
             'examVersion'
         ).only(
             'id', 'seatNumber', 'secretNumber', 'isPresent', 'is_printed', 'printed_at', 'print_batch',
+            'exam_center__id', 'exam_center__name_ar', 'exam_center__code',
+            'committee__id', 'committee__name',
             'student_profile__name_ar', 'student_profile__organization__name_ar', 'student_profile__organization__id',
+            'student_profile__exam_center__id', 'student_profile__exam_center__name_ar', 'student_profile__exam_center__code',
             'student_profile__directorate__name_ar',
             'student__username', 'student__first_name', 'student__last_name',
             'examVersion__versionCode',
         )
+
+        center_ids, center_tokens = parse_center_filters(request)
+        if center_ids or center_tokens:
+            registrations = registrations.filter(build_registration_center_q(center_ids, center_tokens))
 
         # 1. Filter by Model Code / Version
         version = request.query_params.get('version') or request.query_params.get('model_code') or request.query_params.get('versionCode')
@@ -1157,6 +1194,7 @@ class ExamLinkingMVS(ViewSet):
             dir_name = profile.directorate.name_ar if (profile and profile.directorate) else (exam.directorate.name_ar if exam.directorate else None)
             v_code = reg.examVersion.versionCode if reg.examVersion else "-"
             st_photo = None
+            c_info = extract_reg_center_info(reg)
 
             students_data.append({
                 "id": reg.id,
@@ -1167,6 +1205,11 @@ class ExamLinkingMVS(ViewSet):
                 "model_code": v_code,
                 "school_name": inst_name,
                 "school_id": inst_id,
+                "exam_center_id": c_info["exam_center_id"],
+                "center_name": c_info["center_name"],
+                "center_code": c_info["center_code"],
+                "committee_id": c_info["committee_id"],
+                "committee_name": c_info["committee_name"],
                 "governorate": gov_name or None,
                 "directorate": dir_name,
                 "is_present": reg.isPresent,
@@ -1319,6 +1362,12 @@ class ExamLinkingMVS(ViewSet):
         created_count = 0
         updated_count = 0
 
+        from exams.services.exam_registration_service import (
+            resolve_registration_seat_and_center,
+            resolve_student_seat_assignment_map,
+        )
+        seat_map = resolve_student_seat_assignment_map([s.id for s in db_students], getattr(exam, 'year_id', None))
+
         for idx, student_obj in enumerate(db_students):
             version = versions[idx % len(versions)]
             user = student_obj.user
@@ -1334,15 +1383,22 @@ class ExamLinkingMVS(ViewSet):
                 student_obj.user = user
                 student_obj.save(update_fields=['user'])
 
-            # استخدام الرقم الأكاديمي الحقيقي كرقم جلوس رسمي معتمد مع بديل آمن إذا لم يتوفر بعد
-            seat_no = str(student_obj.academic_number) if student_obj.academic_number else f"{exam.uniqueCode}-{str(idx + 1).zfill(4)}"
-            secret_no = str(1000 + idx + 1)
+            fallback_seat = f"{exam.uniqueCode}-{str(idx + 1).zfill(4)}"
+            fallback_secret = str(1000 + idx + 1)
+            seat_no, secret_no, exam_center_id, committee_id = resolve_registration_seat_and_center(
+                student_obj,
+                assignment=seat_map.get(student_obj.id),
+                fallback_seat=fallback_seat,
+                fallback_secret=fallback_secret,
+            )
 
             reg, created = StudentExamRegistration.objects.get_or_create(
                 student=user,
                 examVersion=version,
                 defaults={
                     "student_profile": student_obj,
+                    "exam_center_id": exam_center_id,
+                    "committee_id": committee_id,
                     "seatNumber": seat_no,
                     "secretNumber": secret_no,
                     "isPresent": True,
@@ -1351,11 +1407,21 @@ class ExamLinkingMVS(ViewSet):
             if created:
                 created_count += 1
             else:
-                # تصحيح أي رقم جلوس قديم غير حقيقي إلى الرقم الأكاديمي الرسمي
-                if reg.seatNumber != seat_no or reg.student_profile != student_obj:
-                    reg.student_profile = student_obj
+                update_fields = []
+                if reg.seatNumber != seat_no:
                     reg.seatNumber = seat_no
-                    reg.save(update_fields=['student_profile', 'seatNumber'])
+                    update_fields.append('seatNumber')
+                if reg.student_profile != student_obj:
+                    reg.student_profile = student_obj
+                    update_fields.append('student_profile')
+                if exam_center_id and reg.exam_center_id != exam_center_id:
+                    reg.exam_center_id = exam_center_id
+                    update_fields.append('exam_center')
+                if committee_id and reg.committee_id != committee_id:
+                    reg.committee_id = committee_id
+                    update_fields.append('committee')
+                if update_fields:
+                    reg.save(update_fields=update_fields)
                     updated_count += 1
 
         return Response({

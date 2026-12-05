@@ -26,6 +26,22 @@ class StudentExamRegistration(SoftDeleteModel):
         related_name='registered_students',
         verbose_name=_("نموذج الاختبار")
     )
+    exam_center = models.ForeignKey(
+        'academic.ExamCenter',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='exam_registrations',
+        verbose_name=_("المركز الامتحاني")
+    )
+    committee = models.ForeignKey(
+        'academic.ExamCommittee',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='exam_registrations',
+        verbose_name=_("اللجنة")
+    )
     seatNumber = models.CharField(max_length=50, verbose_name=_("رقم الجلوس في هذا الاختبار"))
     secretNumber = models.CharField(max_length=50, null=True, blank=True, verbose_name=_("الرقم السري"))
     isPresent = models.BooleanField(default=False, verbose_name=_("حاضر؟"))

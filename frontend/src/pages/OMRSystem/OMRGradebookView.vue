@@ -786,12 +786,20 @@
           <template v-else-if="key === 'student_name'">
             <div class="py-1">
               <div class="font-weight-bold text-on-surface">{{ item.student_name }}</div>
+              <div v-if="item.center_name" class="text-caption text-primary">
+                {{ item.center_name }}
+                <span v-if="item.committee_name" class="text-medium-emphasis">({{ item.committee_name }})</span>
+              </div>
               <div class="text-caption text-medium-emphasis">{{ item.school_name }}</div>
             </div>
           </template>
 
           <!-- School / Organization -->
           <template v-else-if="key === 'school_name'">
+            <div v-if="item.center_name" class="text-caption font-weight-bold text-primary">
+              {{ item.center_name }}
+              <span v-if="item.committee_name" class="text-medium-emphasis">({{ item.committee_name }})</span>
+            </div>
             <span class="text-body-2 font-weight-medium">{{ item.school_name || '—' }}</span>
           </template>
 
@@ -910,6 +918,9 @@
           </v-list-item>
           <v-list-item title="النموذج المخصص" :subtitle="`النموذج (${selectedStudentRecord.version_code || 'A'})`">
             <template #prepend><v-icon color="indigo" class="me-2">mdi-file-document-multiple-outline</v-icon></template>
+          </v-list-item>
+          <v-list-item title="المركز الامتحاني واللجنة" :subtitle="selectedStudentRecord.center_name ? `${selectedStudentRecord.center_name}${selectedStudentRecord.committee_name ? ` (${selectedStudentRecord.committee_name})` : ''}` : '—'">
+            <template #prepend><v-icon color="primary" class="me-2">mdi-office-building-marker-outline</v-icon></template>
           </v-list-item>
           <v-list-item title="المدرسة / المؤسسة" :subtitle="selectedStudentRecord.school_name || '—'">
             <template #prepend><v-icon color="teal" class="me-2">mdi-domain</v-icon></template>

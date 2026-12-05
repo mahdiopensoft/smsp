@@ -13,6 +13,7 @@ class ExamTargetScope(SoftDeleteModel):
         DIRECTORATE = 'directorate', _('مديرية')
         REGION = 'region', _('منطقة')
         SCHOOL = 'school', _('مدرسة / مؤسسة')
+        EXAM_CENTER = 'exam_center', _('مركز امتحاني')
 
     exam = models.ForeignKey(
         'exams.Exam',
@@ -62,6 +63,13 @@ class ExamTargetScope(SoftDeleteModel):
         on_delete=models.SET_NULL,
         verbose_name=_("المدرسة / المؤسسة")
     )
+    exam_center = models.ForeignKey(
+        'academic.ExamCenter',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        verbose_name=_("المركز الامتحاني")
+    )
 
     class Meta:
         verbose_name = _('نطاق استهداف اختبار')
@@ -75,6 +83,7 @@ class ExamTargetScope(SoftDeleteModel):
             'directorate': self.directorate,
             'region': self.region,
             'school': self.organization,
+            'exam_center': self.exam_center,
         }
         target = level_names.get(self.scope_level)
         return f"{self.exam.title} → {self.get_scope_level_display()}: {target or '—'}"

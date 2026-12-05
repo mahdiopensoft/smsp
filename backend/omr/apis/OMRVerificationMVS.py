@@ -8,6 +8,11 @@ from django.utils import timezone
 from exams.models.Exam import Exam
 from exams.models.ExamVersion import ExamVersion
 from exams.models.StudentExamRegistration import StudentExamRegistration
+from omr.utils.center_helpers import (
+    build_registration_center_q,
+    extract_reg_center_info,
+    parse_center_filters,
+)
 from submissions.models.Submission import Submission
 from OpenSoftCoreV41.common.models.Branch import Organization as CoreOrg
 
@@ -83,6 +88,15 @@ class OMRVerificationMVS(ViewSet):
         office_id = request.query_params.get('office_id') or request.query_params.get('office')
         directorate_id = request.query_params.get('directorate_id') or request.query_params.get('directorate')
         school_id = request.query_params.get('school_id') or request.query_params.get('school')
+
+        center_ids, center_tokens = parse_center_filters(request)
+        if center_ids or center_tokens:
+            exam_ids_for_center = StudentExamRegistration.objects.filter(
+                is_deleted=False
+            ).filter(
+                build_registration_center_q(center_ids, center_tokens)
+            ).values_list('examVersion__exam_id', flat=True).distinct()
+            qs = qs.filter(id__in=exam_ids_for_center)
 
         # فلترة حسب المدرسة / المركز الامتحاني (تدعم التحديد المفرد أو المتعدد)
         if school_id and school_id != 'all':
@@ -828,7 +842,11 @@ class OMRVerificationMVS(ViewSet):
         if filter_version and filter_version != 'all':
             regs = regs.filter(examVersion__versionCode=filter_version)
 
-        # 5. فلتر المدرسة
+        # 5. فلتر المدرسة والمركز الامتحاني
+        center_ids, center_tokens = parse_center_filters(request)
+        if center_ids or center_tokens:
+            regs = regs.filter(build_registration_center_q(center_ids, center_tokens))
+
         filter_school = request.query_params.get('school') or request.query_params.get('school_id')
         if filter_school and filter_school != 'all':
             sch_ids = [int(x) for x in str(filter_school).split(',') if x.strip().isdigit()]
@@ -997,6 +1015,7 @@ class OMRVerificationMVS(ViewSet):
                 verdict_ar = "غير محدد"
                 verdict_color = "grey"
 
+            c_info = extract_reg_center_info(reg)
             students_list.append({
                 "id": reg.id,
                 "registration_id": reg.id,
@@ -1006,6 +1025,10 @@ class OMRVerificationMVS(ViewSet):
                 "secret_number": reg.secretNumber or "—",
                 "version_code": reg.examVersion.versionCode if reg.examVersion else "A",
                 "school_name": sch_name,
+                "exam_center_id": c_info["exam_center_id"],
+                "center_name": c_info["center_name"],
+                "center_code": c_info["center_code"],
+                "committee_name": c_info["committee_name"],
                 "directorate_name": dir_name,
                 "governorate_name": gov_name,
                 "is_printed": is_printed_effective,

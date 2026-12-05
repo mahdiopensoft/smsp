@@ -177,8 +177,11 @@
                 <div v-if="item.seat_number" class="text-caption text-medium-emphasis mt-0.5">
                   رقم الجلوس: <span class="font-weight-bold text-on-surface ms-1">{{ item.seat_number }}</span>
                 </div>
-                <div v-if="item.school_name" class="text-caption text-primary mt-0.5">
-                  {{ item.school_name }}
+                <div v-if="item.center_name || item.school_name" class="text-caption text-primary mt-0.5">
+                  <span v-if="item.center_name" class="font-weight-bold">{{ item.center_name }}</span>
+                  <span v-if="item.committee_name" class="text-medium-emphasis"> ({{ item.committee_name }})</span>
+                  <span v-if="item.center_name && item.school_name" class="text-medium-emphasis"> • </span>
+                  <span v-if="item.school_name">{{ item.school_name }}</span>
                 </div>
               </div>
             </div>

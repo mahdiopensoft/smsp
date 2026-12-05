@@ -7,6 +7,9 @@ class StudentExamRegistrationSerializer(serializers.ModelSerializer):
     exam_version_code = serializers.SerializerMethodField(read_only=True)
     subject_name = serializers.SerializerMethodField(read_only=True)
     academic_year_name = serializers.SerializerMethodField(read_only=True)
+    exam_center_name = serializers.SerializerMethodField(read_only=True)
+    exam_center_code = serializers.SerializerMethodField(read_only=True)
+    committee_name = serializers.CharField(source='committee.name', read_only=True)
 
     class Meta:
         model = StudentExamRegistration
@@ -59,3 +62,11 @@ class StudentExamRegistrationSerializer(serializers.ModelSerializer):
             return getattr(year, 'name_ar', None) or getattr(year, 'name_en', None) or str(year)
         except Exception:
             return ""
+
+    def get_exam_center_name(self, obj):
+        center = obj.exam_center or (obj.student_profile.exam_center if obj.student_profile else None)
+        return center.name_ar if center else ""
+
+    def get_exam_center_code(self, obj):
+        center = obj.exam_center or (obj.student_profile.exam_center if obj.student_profile else None)
+        return center.code if center else ""

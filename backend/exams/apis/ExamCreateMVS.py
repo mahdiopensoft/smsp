@@ -228,6 +228,7 @@ class ExamCreateMVS(AllMVS):
         gov_id = entry.get('governorate_id') or entry.get('governorate')
         dir_id = entry.get('directorate_id') or entry.get('directorate')
         org_id = entry.get('organization_id') or entry.get('organization')
+        center_id = entry.get('exam_center_id') or entry.get('exam_center')
         country_id = entry.get('country_id') or entry.get('country')
         region_id = entry.get('region_id') or entry.get('region')
 
@@ -260,6 +261,7 @@ class ExamCreateMVS(AllMVS):
             'directorate_id': dir_id,
             'region_id': region_id,
             'organization_id': org_id,
+            'exam_center_id': center_id,
         }
 
 
@@ -592,6 +594,13 @@ class ExamCreateMVS(AllMVS):
             raw_org_ids = [int(s.get('organization_id') or s.get('organization')) for s in target_scopes_data if str(s.get('organization_id') or s.get('organization') or '').isdigit()]
             if raw_org_ids:
                 student_qs = student_qs.filter(organization_id__in=raw_org_ids)
+        elif target_scope_level == 'exam_center' and target_scopes_data:
+            center_ids = [int(s.get('exam_center_id') or s.get('exam_center')) for s in target_scopes_data if str(s.get('exam_center_id') or s.get('exam_center') or '').isdigit()]
+            if center_ids:
+                student_qs = student_qs.filter(
+                    Q(exam_center_id__in=center_ids) |
+                    Q(seat_assignments__exam_center_id__in=center_ids, seat_assignments__is_deleted=False)
+                ).distinct()
         elif target_scope_level == 'directorate' and target_scopes_data:
             raw_dir_ids = [s.get('directorate_id') or s.get('directorate') for s in target_scopes_data if s.get('directorate_id') or s.get('directorate')]
             if raw_dir_ids:
@@ -641,6 +650,11 @@ class ExamCreateMVS(AllMVS):
         group_counters = {g_idx: 0 for g_idx in group_versions_map}
         global_counter = 0
 
+        from exams.services.exam_registration_service import (
+            resolve_registration_seat_and_center,
+            resolve_student_seat_assignment_map,
+        )
+        seat_map = resolve_student_seat_assignment_map([s.id for s in students], getattr(exam, 'year_id', None))
         for idx, student in enumerate(students):
             assigned_group_idx = None
             if model_region_assignments:
@@ -675,8 +689,14 @@ class ExamCreateMVS(AllMVS):
             else:
                 version = created_versions[global_counter % num_versions]
                 global_counter += 1
-            seat_number = str(student.academic_number) if student.academic_number else f"{exam.uniqueCode}-{str(idx + 1).zfill(4)}"
-            secret_number = f"S{uuid.uuid4().hex[:6].upper()}"
+            fallback_seat = f"{exam.uniqueCode}-{str(idx + 1).zfill(4)}"
+            fallback_secret = f"S{uuid.uuid4().hex[:6].upper()}"
+            seat_number, secret_number, exam_center_id, committee_id = resolve_registration_seat_and_center(
+                student,
+                assignment=seat_map.get(student.id),
+                fallback_seat=fallback_seat,
+                fallback_secret=fallback_secret,
+            )
 
             user_id = student.user_id
             if not user_id:
@@ -703,6 +723,8 @@ class ExamCreateMVS(AllMVS):
                 student_id=user_id,
                 student_profile=student,
                 examVersion=version,
+                exam_center_id=exam_center_id,
+                committee_id=committee_id,
                 seatNumber=seat_number,
                 secretNumber=secret_number,
                 isPresent=False,
@@ -1747,6 +1769,7 @@ class ExamCreateMVS(AllMVS):
                             directorate_id=norm.get('directorate_id'),
                             region_id=norm.get('region_id'),
                             organization_id=norm.get('organization_id'),
+                            exam_center_id=norm.get('exam_center_id'),
                         ))
                     if scopes_to_create:
                         ExamTargetScope.objects.bulk_create(scopes_to_create)
@@ -1922,6 +1945,7 @@ class ExamCreateMVS(AllMVS):
                             directorate_id=norm.get('directorate_id'),
                             region_id=norm.get('region_id'),
                             organization_id=norm.get('organization_id'),
+                            exam_center_id=norm.get('exam_center_id'),
                         ))
                     if assignments_to_create:
                         ExamModelRegionAssignment.objects.bulk_create(assignments_to_create)

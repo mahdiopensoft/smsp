@@ -104,6 +104,18 @@
               :disabled="!filterStage"
             />
           </v-col>
+
+          <v-col cols="12" sm="6" md="3">
+            <auto-list
+              v-model="filterExamCenter"
+              name="ExamCenter"
+              :param="{ governorate: filterGovernorate || undefined, directorate: filterDirectorate || undefined }"
+              placeholder="المركز الامتحاني"
+              label="المركز الامتحاني"
+              cols="12"
+              :add="false"
+            />
+          </v-col>
         </template>
 
         <!-- ب. فلاتر الجامعات -->
@@ -362,6 +374,30 @@
             </div>
             <div class="text-caption text-medium-emphasis" v-if="item.directorate_name && item.governorate_name">
               {{ item.governorate_name }}
+            </div>
+          </div>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <!-- 12.1 المركز الامتحاني -->
+        <template v-else-if="key === 'exam_center_name'">
+          <div v-if="item.exam_center_name">
+            <div class="text-body-2 font-weight-bold text-primary">
+              {{ item.exam_center_name }}
+            </div>
+            <div class="text-caption text-medium-emphasis font-mono" v-if="item.exam_center_code">
+              رمز: {{ item.exam_center_code }}
+            </div>
+          </div>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <!-- 12.2 رقم الجلوس واللجنة -->
+        <template v-else-if="key === 'current_seat_number'">
+          <div v-if="item.current_seat_number">
+            <span class="font-mono font-weight-bold text-body-2">{{ item.current_seat_number }}</span>
+            <div class="text-caption text-medium-emphasis" v-if="item.current_committee_name">
+              {{ item.current_committee_name }}
             </div>
           </div>
           <span v-else class="text-medium-emphasis">-</span>
@@ -677,6 +713,32 @@
                 </div>
               </v-col>
 
+              <!-- المركز الامتحاني -->
+              <v-col cols="12" sm="6" md="6">
+                <div class="info-card pa-3 rounded-xl border">
+                  <div class="text-caption text-medium-emphasis">المركز الامتحاني</div>
+                  <div class="text-body-1 font-weight-bold text-teal mt-1">
+                    {{ selectedStudent.exam_center_name || '-' }}
+                    <span v-if="selectedStudent.exam_center_code" class="text-caption font-mono text-medium-emphasis ms-1">
+                      ({{ selectedStudent.exam_center_code }})
+                    </span>
+                  </div>
+                </div>
+              </v-col>
+
+              <!-- رقم الجلوس واللجنة -->
+              <v-col cols="12" sm="6" md="6">
+                <div class="info-card pa-3 rounded-xl border">
+                  <div class="text-caption text-medium-emphasis">رقم الجلوس واللجنة الحالية</div>
+                  <div class="text-body-1 font-weight-bold font-mono mt-1">
+                    {{ selectedStudent.current_seat_number || '-' }}
+                    <span v-if="selectedStudent.current_committee_name" class="text-caption text-medium-emphasis ms-2">
+                      ({{ selectedStudent.current_committee_name }})
+                    </span>
+                  </div>
+                </div>
+              </v-col>
+
               <!-- التصنيف والقيد الأكاديمي -->
               <v-col cols="12" sm="12" md="12">
                 <div class="info-card pa-3 rounded-xl border">
@@ -934,6 +996,7 @@ export default {
       // ── فلاتر المدارس ──
       filterStage: null,
       filterClassTrack: null,
+      filterExamCenter: null,
 
       // ── فلاتر الجامعات ──
       filterCollege: null,
@@ -1004,6 +1067,8 @@ export default {
         { title: "ولي الأمر", key: "parent_name" },
         { title: "سنة التسجيل", key: "registration_year_name", align: "center" },
         { title: "المديرية والمحافظة", key: "directorate_name" },
+        { title: "المركز الامتحاني", key: "exam_center_name" },
+        { title: "رقم الجلوس", key: "current_seat_number", align: "center" },
         { title: "الهاتف", key: "phone_number", align: "center" },
         { title: "الحالة", key: "is_active", align: "center" },
       ];
@@ -1063,6 +1128,7 @@ export default {
         if (this.filterStage) queryParams.stage = this.filterStage;
         if (this.filterClassTrack) queryParams.class_track = this.filterClassTrack;
       }
+      if (this.filterExamCenter) queryParams.exam_center = this.filterExamCenter;
 
       // University params
       if (this.filterInstitutionType === 'university') {
@@ -1095,6 +1161,7 @@ export default {
       this.filterDirectorate = null;
       this.filterStage = null;
       this.filterClassTrack = null;
+      this.filterExamCenter = null;
       this.filterCollege = null;
       this.filterDepartment = null;
       this.filterSpecialization = null;
@@ -1152,6 +1219,7 @@ export default {
 
       this.filterStage = null;
       this.filterClassTrack = null;
+      this.filterExamCenter = null;
       this.filterCollege = null;
       this.filterDepartment = null;
       this.filterSpecialization = null;

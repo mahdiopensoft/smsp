@@ -19,6 +19,11 @@ import hashlib
 from exams.models.Exam import Exam
 from exams.models.ExamVersion import ExamVersion
 from exams.models.StudentExamRegistration import StudentExamRegistration
+from omr.utils.center_helpers import (
+    build_registration_center_q,
+    extract_reg_center_info,
+    parse_center_filters,
+)
 from submissions.models.Submission import Submission
 from bank.models.AuditLog import AuditLog
 from OpenSoftCoreV41.common.models.Branch import Organization as CoreOrg
@@ -118,6 +123,15 @@ class ExamGradebookMVS(ViewSet):
         office_id = request.query_params.get('office_id') or request.query_params.get('office') or request.query_params.get('governorate') or request.query_params.get('governorate_id')
         directorate_id = request.query_params.get('directorate_id') or request.query_params.get('directorate')
         school_id = request.query_params.get('school_id') or request.query_params.get('school')
+
+        center_ids, center_tokens = parse_center_filters(request)
+        if center_ids or center_tokens:
+            exam_ids_for_center = StudentExamRegistration.objects.filter(
+                is_deleted=False
+            ).filter(
+                build_registration_center_q(center_ids, center_tokens)
+            ).values_list('examVersion__exam_id', flat=True).distinct()
+            qs = qs.filter(id__in=exam_ids_for_center)
 
         # فلترة الاختبارات حسب المدرسة / المركز المحدد
         if school_id and school_id != 'all':
@@ -584,7 +598,16 @@ class ExamGradebookMVS(ViewSet):
         search = request.query_params.get('search', '').strip()
         office_id = request.query_params.get('office_id') or request.query_params.get('office') or request.query_params.get('governorate') or request.query_params.get('governorate_id')
         directorate_id = request.query_params.get('directorate_id') or request.query_params.get('directorate')
-        school_id = request.query_params.get('school_id') or request.query_params.get('school') or request.query_params.get('organization_id')
+        school_id = request.query_params.get('school_id') or request.query_params.get('school')
+
+        center_ids, center_tokens = parse_center_filters(request)
+        if center_ids or center_tokens:
+            exam_ids_for_center = StudentExamRegistration.objects.filter(
+                is_deleted=False
+            ).filter(
+                build_registration_center_q(center_ids, center_tokens)
+            ).values_list('examVersion__exam_id', flat=True).distinct()
+            qs = qs.filter(id__in=exam_ids_for_center) or request.query_params.get('organization_id')
         institution_type = request.query_params.get('institution_type')
         subj_filter = request.query_params.get('subject') or request.query_params.get('subject_id')
         s_ids, s_names = self._resolve_subject_filter(subj_filter)
@@ -852,6 +875,15 @@ class ExamGradebookMVS(ViewSet):
         from OpenSoftCoreV41.common.models.Branch import Organization as CoreOrg
         from exams.models.StudentExamRegistration import StudentExamRegistration
 
+        center_ids, center_tokens = parse_center_filters(request)
+        if center_ids or center_tokens:
+            center_exam_ids = StudentExamRegistration.objects.filter(
+                is_deleted=False
+            ).filter(
+                build_registration_center_q(center_ids, center_tokens)
+            ).values_list('examVersion__exam_id', flat=True)
+            exams_qs = exams_qs.filter(id__in=center_exam_ids)
+
         if directorate_id and directorate_id != 'all':
             dir_ids = [int(x) for x in str(directorate_id).split(',') if x.strip().isdigit()]
             if dir_ids:
@@ -1079,8 +1111,11 @@ class ExamGradebookMVS(ViewSet):
             'student',
             'student_profile',
             'student_profile__organization',
+            'student_profile__exam_center',
             'student_profile__directorate',
             'student_profile__directorate__fk_governorate',
+            'exam_center',
+            'committee',
             'examVersion'
         )
 
@@ -1160,7 +1195,11 @@ class ExamGradebookMVS(ViewSet):
                     )
             registrations = registrations.filter(dir_q)
 
-        # 3.3 فلتر المدرسة / المركز الامتحاني (يدعم تحديد مفرد أو متعدد)
+        # 3.3 فلتر المدرسة والمركز الامتحاني (يدعم تحديد مفرد أو متعدد)
+        center_ids, center_tokens = parse_center_filters(request)
+        if center_ids or center_tokens:
+            registrations = registrations.filter(build_registration_center_q(center_ids, center_tokens))
+
         sch_raw = request.query_params.getlist('school') or [request.query_params.get('school') or request.query_params.get('school_name') or request.query_params.get('organization') or '']
         req_school_id = request.query_params.get('school_id')
         if req_school_id and str(req_school_id).strip():
@@ -1338,6 +1377,7 @@ class ExamGradebookMVS(ViewSet):
 
             grade_info = _calculate_grade_letter(percent_val) if sub else {"code": "—", "name_ar": "غائب", "color": "grey"}
 
+            c_info = extract_reg_center_info(reg)
             students_records.append({
                 "id": reg.id,
                 "registration_id": reg.id,
@@ -1348,6 +1388,10 @@ class ExamGradebookMVS(ViewSet):
                 "secret_number": reg.secretNumber or "—",
                 "version_code": reg.examVersion.versionCode if reg.examVersion else "A",
                 "school_name": inst_name or "المدرسة الرئيسية",
+                "exam_center_id": c_info["exam_center_id"],
+                "center_name": c_info["center_name"],
+                "center_code": c_info["center_code"],
+                "committee_name": c_info["committee_name"],
                 "directorate_name": dir_name or "المديرية",
                 "governorate_name": gov_name,
                 "score": score_val,
@@ -1566,6 +1610,8 @@ class ExamGradebookMVS(ViewSet):
             "رقم الجلوس",
             "الرقم السري",
             "اسم الطالب الرباعي",
+            "المركز الامتحاني",
+            "اللجنة",
             "المدرسة / الكلية",
             "المديرية",
             "المحافظة",
@@ -1584,6 +1630,8 @@ class ExamGradebookMVS(ViewSet):
                 r.get('seat_number', ''),
                 r.get('secret_number') or '—',
                 r.get('student_name', ''),
+                r.get('center_name') or '—',
+                r.get('committee_name') or '—',
                 r.get('school_name', ''),
                 r.get('directorate_name', ''),
                 r.get('governorate_name', ''),

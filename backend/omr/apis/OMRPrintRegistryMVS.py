@@ -5,6 +5,11 @@ from django.db.models import Count, Min, Max, Q
 
 from exams.models.Exam import Exam
 from exams.models.StudentExamRegistration import StudentExamRegistration
+from omr.utils.center_helpers import (
+    build_registration_center_q,
+    extract_reg_center_info,
+    parse_center_filters,
+)
 
 class OMRPrintRegistryMVS(ViewSet):
     """
@@ -23,7 +28,7 @@ class OMRPrintRegistryMVS(ViewSet):
             is_deleted=False, 
             is_printed=True, 
             print_batch__isnull=False
-        ).select_related('examVersion__exam', 'examVersion__exam__subject', 'student_profile')
+        ).select_related('examVersion__exam', 'examVersion__exam__subject', 'student_profile', 'student_profile__exam_center', 'exam_center', 'committee')
 
         exam_id = request.query_params.get('exam_id')
         if exam_id and exam_id != 'all':
@@ -41,6 +46,10 @@ class OMRPrintRegistryMVS(ViewSet):
         school_id = request.query_params.get('school_id') or request.query_params.get('school') or request.query_params.get('organization_id')
         directorate_id = request.query_params.get('directorate_id') or request.query_params.get('directorate')
         office_id = request.query_params.get('office_id') or request.query_params.get('office') or request.query_params.get('governorate') or request.query_params.get('governorate_id')
+
+        center_ids, center_tokens = parse_center_filters(request)
+        if center_ids or center_tokens:
+            qs = qs.filter(build_registration_center_q(center_ids, center_tokens))
 
         if school_id and school_id != 'all':
             sch_ids = [int(x) for x in str(school_id).split(',') if x.strip().isdigit()]
@@ -119,7 +128,7 @@ class OMRPrintRegistryMVS(ViewSet):
             is_deleted=False, 
             is_printed=True, 
             print_batch=batch_id
-        ).select_related('student_profile', 'examVersion')
+        ).select_related('student_profile', 'student_profile__exam_center', 'exam_center', 'committee', 'examVersion')
 
         students = []
         for reg in qs:
@@ -130,11 +139,16 @@ class OMRPrintRegistryMVS(ViewSet):
                 s_name = getattr(st, 'get_full_name', lambda: '')() or f"{st.first_name or ''} {st.last_name or ''}".strip() or st.username
             else:
                 s_name = f"طالب ({reg.seatNumber})"
+            c_info = extract_reg_center_info(reg)
             students.append({
                 "id": reg.id,
                 "student_name": s_name,
                 "seat_number": reg.seatNumber,
                 "model_code": reg.examVersion.versionCode,
+                "exam_center_id": c_info["exam_center_id"],
+                "center_name": c_info["center_name"],
+                "center_code": c_info["center_code"],
+                "committee_name": c_info["committee_name"],
                 "printed_at": reg.printed_at.strftime("%Y-%m-%d %H:%M:%S") if reg.printed_at else ""
             })
 

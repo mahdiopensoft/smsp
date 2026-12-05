@@ -80,9 +80,13 @@
             <span class="font-weight-bold text-body-2">{{ item.student_name }}</span>
           </template>
 
-          <!-- School Info -->
+          <!-- School & Exam Center Info -->
           <template v-else-if="key === 'school_info'">
             <div class="text-caption">
+              <div v-if="item.center_name" class="font-weight-bold text-primary">
+                {{ item.center_name }}
+                <span v-if="item.committee_name" class="text-medium-emphasis">({{ item.committee_name }})</span>
+              </div>
               <div class="font-weight-bold text-on-surface">{{ item.school_name || '—' }}</div>
               <div class="text-medium-emphasis" v-if="item.governorate || item.directorate">{{ item.governorate }} - {{ item.directorate }}</div>
             </div>

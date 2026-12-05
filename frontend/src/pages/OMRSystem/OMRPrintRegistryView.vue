@@ -294,8 +294,8 @@
           :exam-subject="selectedExam?.subject_name || ''"
           :exam-stage-title="customStageTitle || (selectedExam?.stage_name ? `اختبار ${selectedExam.stage_name}` : (selectedExam?.title || 'اختبار'))"
           :exam-year="customExamYear || selectedExam?.year_name || ''"
-          :center-name="customCenterName || st.school_name || selectedExam?.center_name || selectedExam?.school_name || ''"
-          :center-code="st.school_id || selectedExam?.id || ''"
+          :center-name="customCenterName || st.center_name || st.school_name || selectedExam?.center_name || selectedExam?.school_name || ''"
+          :center-code="st.center_code || st.school_id || selectedExam?.id || ''"
           :governorate="customGovernorate || st.governorate || selectedExam?.governorate || ''"
           :directorate="customDirectorate || st.directorate || selectedExam?.directorate || ''"
           :barcode-value="st.barcode_value || `EXAM_${selectedExam?.id}_VER_${st.model_code || 'A'}_SEAT_${st.seat_number}`"
@@ -314,7 +314,7 @@
           :exam-subject="selectedExam?.subject_name || ''"
           :exam-stage-title="customStageTitle || (selectedExam?.stage_name ? `اختبار ${selectedExam.stage_name}` : (selectedExam?.title || 'اختبار'))"
           :exam-year="customExamYear || selectedExam?.year_name || ''"
-          :center-name="customCenterName || st.school_name || selectedExam?.center_name || selectedExam?.school_name || ''"
+          :center-name="customCenterName || st.center_name || st.school_name || selectedExam?.center_name || selectedExam?.school_name || ''"
           :governorate="customGovernorate || st.governorate || selectedExam?.governorate || ''"
           :directorate="customDirectorate || st.directorate || selectedExam?.directorate || ''"
           :barcode-value="st.barcode_value || `EXAM_${selectedExam?.id}_VER_${st.model_code || 'A'}_SEAT_${st.seat_number}`"
@@ -2526,8 +2526,8 @@ const resolveExamPackageConfig = (student = null, overrides = {}) => {
     yearName: customExamYear.value || exam.year_name || '',
     governorate: customGovernorate.value || student?.governorate || exam.governorate || '',
     directorate: customDirectorate.value || student?.directorate || exam.directorate || '',
-    centerName: customCenterName.value || student?.school_name || exam.center_name || exam.school_name || exam.directorate || '',
-    centerCode: student?.school_id || exam.center_code || exam.id || '',
+    centerName: customCenterName.value || student?.center_name || student?.school_name || exam.center_name || exam.school_name || exam.directorate || '',
+    centerCode: student?.center_code || student?.school_id || exam.center_code || exam.id || '',
     versionCode: vCode,
     studentName: student?.student_name || '',
     seatNumber: student?.seat_number || '',
