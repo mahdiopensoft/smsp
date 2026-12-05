@@ -91,13 +91,6 @@ var routes_paths = {
       meta: { requiresAuth: true },
     },
     {
-      path: "service-details/:id",
-      name: "service-details",
-      component: () => import("../pages/Services/Service/ServiceDetails.vue"),
-      meta: { requiresAuth: true },
-      props: true,
-    },
-    {
       path: "omr-submissions/:id",
       name: "omr-submission-detail-path",
       component: () => import("../pages/OMRSystem/OMRSubmissionDetailView.vue"),
