@@ -399,7 +399,7 @@ async function renderOfficialPaperCanvases(
   dpi: number
   formatLabel: string
 }> {
-  const dpi = options.dpi ?? 300
+  const dpi = options.dpi ?? 600
   const isLtr = (targetEl.getAttribute('dir') || '').toLowerCase() === 'ltr'
   const isA3 = options.isA3 === true
   const widthMm = isA3 ? 420 : 210
@@ -633,7 +633,7 @@ export async function exportOfficialQuestionPaperPdf(
   if (!targetEl) throw new Error('Target question paper element was not found')
 
   const { canvases, widthMm, heightMm, dpi, formatLabel } = await renderOfficialPaperCanvases(targetEl, options)
-  const pdfBytes = buildExactSizePdfFromCanvases(canvases, widthMm, heightMm, 0.96)
+  const pdfBytes = buildExactSizePdfFromCanvases(canvases, widthMm, heightMm, 0.97)
   const safeBase = sanitizeFilename(options.filenameBase)
   const sizeTag = options.isA3 ? 'A3' : 'A4'
 

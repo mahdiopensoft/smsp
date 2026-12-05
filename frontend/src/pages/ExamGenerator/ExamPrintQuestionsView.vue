@@ -83,7 +83,7 @@
             title="تنزيل الورقة كصورة PNG فائقة الدقة 300 DPI جاهزة للإرسال والطباعة"
             @click="downloadHighResImage"
           >
-            تنزيل صورة (300 DPI)
+            تنزيل صورة (600 DPI)
           </v-btn>
 
           <v-btn
@@ -439,7 +439,7 @@ const downloadHighResImage = async () => {
   if (!officialPaperRef.value?.exportHighResImage) return
   exportingImage.value = true
   try {
-    const res = await officialPaperRef.value.exportHighResImage(300)
+    const res = await officialPaperRef.value.exportHighResImage(600)
     exportNotice.value = {
       show: true,
       color: 'success',
@@ -461,7 +461,7 @@ const downloadOfficialPdf = async () => {
   if (!officialPaperRef.value?.exportOfficialPdf) return
   exportingPdf.value = true
   try {
-    const res = await officialPaperRef.value.exportOfficialPdf(300)
+    const res = await officialPaperRef.value.exportOfficialPdf(600)
     exportNotice.value = {
       show: true,
       color: 'success',
