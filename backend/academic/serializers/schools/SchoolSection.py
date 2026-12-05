@@ -1,5 +1,7 @@
 from rest_framework import serializers
+from django.utils.translation import gettext_lazy as _
 from academic.models.schools.SchoolSection import SchoolSection
+from academic.utils.sync_validators import strip_sync_unique_validators, validate_drf_unique_sync_field
 from config.imports.viewmodel_core import DynamicFieldsModelSerializer
 
 class SchoolSectionSerializer(DynamicFieldsModelSerializer):
@@ -36,6 +38,13 @@ class SchoolSectionSerializer(DynamicFieldsModelSerializer):
 
     def get_governorate(self, obj):
         return self.get_governorate_id(obj)
+
+    def get_validators(self):
+        return strip_sync_unique_validators(super().get_validators(), ('control_id',))
+
+    def validate(self, attrs):
+        validate_drf_unique_sync_field(SchoolSection, self.instance, attrs, 'control_id', _("معرف الكنترول مسجل مسبقاً لشعبة أخرى."))
+        return super().validate(attrs)
 
     def create(self, validated_data):
         validated_data.pop('governorate', None)

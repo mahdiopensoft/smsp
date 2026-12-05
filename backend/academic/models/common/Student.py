@@ -1,7 +1,9 @@
 from django.db import models
+from django.db.models import Q
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from .BaseSyncModel import BaseSyncModel
+from academic.utils.sync_validators import validate_unique_sync_field
 
 class Student(BaseSyncModel):
     class GenderChoices(models.IntegerChoices):
@@ -16,8 +18,10 @@ class Student(BaseSyncModel):
         null=True, 
         blank=True
     )
-    academic_number = models.BigIntegerField(unique=True, db_index=True, verbose_name=_("الرقم الأكاديمي / رقم القيد"))
+    academic_number = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("الرقم الأكاديمي / رقم القيد"))
     student_id = models.CharField(max_length=50, null=True, blank=True, db_index=True, verbose_name=_("معرف الطالب / الرقم الوطني"))
+    control_id = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("معرف الكنترول"))
+    ex_id = models.UUIDField(null=True, blank=True, db_index=True, verbose_name=_("المعرف الخارجي الموحد (UUID)"))
     name_ar = models.CharField(max_length=150, db_index=True, verbose_name=_("اسم الطالب (عربي)"))
     name_en = models.CharField(max_length=150, null=True, blank=True, verbose_name=_("اسم الطالب (إنجليزي)"))
     gender = models.PositiveSmallIntegerField(choices=GenderChoices.choices, default=GenderChoices.MALE, db_index=True, verbose_name=_("الجنس"))
@@ -61,6 +65,14 @@ class Student(BaseSyncModel):
         blank=True, 
         verbose_name=_("المديرية")
     )
+    governorate = models.ForeignKey(
+        'common.Governorate',
+        related_name='academic_students',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("المحافظة")
+    )
     organization = models.ForeignKey(
         'common.Organization',
         related_name='academic_students',
@@ -68,6 +80,14 @@ class Student(BaseSyncModel):
         null=True,
         blank=True,
         verbose_name=_("المدرسة / المؤسسة")
+    )
+    exam_center = models.ForeignKey(
+        'academic.ExamCenter',
+        related_name='students',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("المركز الامتحاني")
     )
     registration_date = models.ForeignKey(
         'academic.AcademicYear',
@@ -161,9 +181,32 @@ class Student(BaseSyncModel):
         verbose_name = _("طالب")
         verbose_name_plural = _("الطلاب")
         ordering = ['-academic_number']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['academic_number'],
+                condition=Q(is_deleted=False, academic_number__isnull=False),
+                name='unique_student_academic_number_no_deleted',
+            ),
+            models.UniqueConstraint(
+                fields=['control_id'],
+                condition=Q(is_deleted=False, control_id__isnull=False),
+                name='unique_student_control_id_no_deleted',
+            ),
+            models.UniqueConstraint(
+                fields=['ex_id'],
+                condition=Q(is_deleted=False, ex_id__isnull=False),
+                name='unique_student_ex_id_no_deleted',
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        validate_unique_sync_field(self, 'academic_number', _("الرقم الأكاديمي مسجل مسبقاً لطالب آخر."))
+        validate_unique_sync_field(self, 'control_id', _("معرف الكنترول مسجل مسبقاً لطالب آخر."))
+        validate_unique_sync_field(self, 'ex_id', _("المعرف الخارجي (UUID) مسجل مسبقاً لطالب آخر."))
 
     def __str__(self):
-        return f"{self.name_ar} ({self.academic_number})"
+        return f"{self.name_ar} ({self.academic_number or self.student_id or self.id})"
 
     @property
     def institution_type(self):

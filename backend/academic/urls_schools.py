@@ -11,6 +11,11 @@ from academic.apis.schools.SchoolLessonMVS import SchoolLessonMVS
 from academic.apis.schools.SchoolExamPeriodMVS import SchoolExamPeriodMVS
 from academic.apis.schools.SchoolLearningOutcomeMVS import SchoolLearningOutcomeMVS
 from academic.apis.schools.SchoolSectionMVS import SchoolSectionMVS
+from academic.apis.schools.ExamCenterMVS import ExamCenterMVS
+from academic.apis.schools.ExamCommitteeMVS import ExamCommitteeMVS
+from academic.apis.schools.SchoolCenterDistributionMVS import SchoolCenterDistributionMVS
+from academic.apis.schools.StudentEnrollmentMVS import StudentEnrollmentMVS
+from academic.apis.schools.StudentSeatAssignmentMVS import StudentSeatAssignmentMVS
 
 router_schools = DefaultRouter()
 
@@ -28,3 +33,10 @@ router_schools.register(r'school-lessons', SchoolLessonMVS, basename='school-les
 router_schools.register(r'school-exam-periods', SchoolExamPeriodMVS, basename='school-exam-period')
 router_schools.register(r'school-learning-outcomes', SchoolLearningOutcomeMVS, basename='school-learning-outcome')
 router_schools.register(r'school-sections', SchoolSectionMVS, basename='school-section')
+
+# المراكز الامتحانية واللجان والقيود وأرقام الجلوس (Control Parity)
+router_schools.register(r'exam-centers', ExamCenterMVS, basename='exam-center')
+router_schools.register(r'exam-committees', ExamCommitteeMVS, basename='exam-committee')
+router_schools.register(r'school-center-distributions', SchoolCenterDistributionMVS, basename='school-center-distribution')
+router_schools.register(r'student-enrollments', StudentEnrollmentMVS, basename='student-enrollment')
+router_schools.register(r'student-seat-assignments', StudentSeatAssignmentMVS, basename='student-seat-assignment')

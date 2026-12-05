@@ -1,6 +1,7 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from academic.models.common.BaseSyncModel import BaseSyncModel
+from academic.utils.sync_validators import validate_unique_sync_field
 
 class SchoolSection(BaseSyncModel):
     class GenderChoices(models.IntegerChoices):
@@ -40,12 +41,24 @@ class SchoolSection(BaseSyncModel):
     )
     max_capacity = models.PositiveSmallIntegerField(default=35, verbose_name=_("السعة الاستيعابية"))
     is_active = models.BooleanField(default=True, verbose_name=_("مفعل"))
+    control_id = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("معرف الكنترول"))
 
     class Meta:
         db_table = 'schools_section'
         verbose_name = _('شعبة مدرسية')
         verbose_name_plural = _('الشُعب والفصول المدرسية')
         ordering = ['class_track', 'name_ar']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['control_id'],
+                condition=models.Q(is_deleted=False, control_id__isnull=False),
+                name='unique_school_section_control_id_no_deleted',
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        validate_unique_sync_field(self, 'control_id', _("معرف الكنترول مسجل مسبقاً لشعبة أخرى."))
 
     def __str__(self):
         org = f"{self.organization.name_ar} - " if self.organization else ""

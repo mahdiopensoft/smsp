@@ -1,19 +1,26 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from academic.models.common.Student import Student
+from academic.models.schools.StudentSeatAssignment import StudentSeatAssignment
 from academic.serializers.common.Student import StudentSerializer
 from academic.utils.organization_helpers import (
     filter_students_by_institution_type,
     resolve_gov_and_dir_ids,
 )
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 
 class StudentMVS(AllMVS):
     queryset = Student.objects.select_related(
-        'country', 'nationality', 'registration_date', 'directorate', 'directorate__fk_governorate',
-        'organization', 'organization__fk_parent_organization', 'organization__fk_governorate', 'organization__fk_directorate', 'user',
+        'country', 'nationality', 'registration_date', 'governorate', 'directorate', 'directorate__fk_governorate',
+        'organization', 'organization__fk_parent_organization', 'organization__fk_governorate', 'organization__fk_directorate', 'exam_center', 'user',
         'class_track', 'class_track__level', 'class_track__track',
         'university_college', 'university_department', 'university_specialization', 'university_level',
         'institute_field', 'institute_education_system', 'institute_specialization', 'institute_level'
+    ).prefetch_related(
+        Prefetch(
+            'seat_assignments',
+            queryset=StudentSeatAssignment.objects.filter(is_deleted=False).select_related('committee').order_by('-academic_year_id', 'is_retake', '-exam_round', '-id'),
+            to_attr='prefetched_seat_assignments',
+        )
     ).all()
     serializer_class = StudentSerializer
     enable_actions = [
@@ -24,8 +31,12 @@ class StudentMVS(AllMVS):
         'is_active': ['exact'],
         'gender': ['exact'],
         'organization': ['exact'],
+        'exam_center': ['exact'],
         'country': ['exact'],
+        'governorate': ['exact'],
         'directorate': ['exact'],
+        'control_id': ['exact'],
+        'ex_id': ['exact'],
         'class_track': ['exact'],
         'university_college': ['exact'],
         'university_department': ['exact'],
@@ -52,6 +63,11 @@ class StudentMVS(AllMVS):
         if org_id:
             qs = qs.filter(organization_id=org_id)
 
+        # Exam Center filter
+        center_id = self.request.query_params.get('exam_center') or self.request.query_params.get('exam_center_id')
+        if center_id:
+            qs = qs.filter(Q(exam_center_id=center_id) | Q(seat_assignments__exam_center_id=center_id, seat_assignments__is_deleted=False)).distinct()
+
         # Gender filter
         gender = self.request.query_params.get('gender')
         if gender:
@@ -68,6 +84,7 @@ class StudentMVS(AllMVS):
             resolved = resolve_gov_and_dir_ids(gov_ids=[gov_id])
             g_orgs, g_geos = resolved['gov_org_ids'], resolved['gov_geo_ids']
             qs = qs.filter(
+                Q(governorate_id__in=g_geos) |
                 Q(directorate__fk_governorate_id__in=g_geos) |
                 Q(organization__fk_governorate_id__in=g_geos) |
                 Q(organization__fk_parent_organization__fk_parent_organization_id__in=g_orgs)

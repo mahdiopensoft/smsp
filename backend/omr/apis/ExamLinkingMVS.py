@@ -1323,7 +1323,7 @@ class ExamLinkingMVS(ViewSet):
             version = versions[idx % len(versions)]
             user = student_obj.user
             if not user:
-                username = f"std_{student_obj.academic_number}"
+                username = f"std_{student_obj.academic_number or student_obj.id}"
                 user, _ = User.objects.get_or_create(
                     username=username,
                     defaults={
@@ -1334,8 +1334,8 @@ class ExamLinkingMVS(ViewSet):
                 student_obj.user = user
                 student_obj.save(update_fields=['user'])
 
-            # استخدام الرقم الأكاديمي الحقيقي كرقم جلوس رسمي معتمد
-            seat_no = str(student_obj.academic_number)
+            # استخدام الرقم الأكاديمي الحقيقي كرقم جلوس رسمي معتمد مع بديل آمن إذا لم يتوفر بعد
+            seat_no = str(student_obj.academic_number) if student_obj.academic_number else f"{exam.uniqueCode}-{str(idx + 1).zfill(4)}"
             secret_no = str(1000 + idx + 1)
 
             reg, created = StudentExamRegistration.objects.get_or_create(

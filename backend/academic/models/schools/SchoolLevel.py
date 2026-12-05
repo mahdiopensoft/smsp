@@ -2,6 +2,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django.core.exceptions import ValidationError
 from academic.models.common.BaseSyncModel import BaseSyncModel
+from academic.utils.sync_validators import validate_unique_sync_field
 
 class SchoolLevel(BaseSyncModel):
     name_ar = models.CharField(max_length=255, verbose_name=_("الاسم (عربي)"), null=True, blank=True)
@@ -16,6 +17,7 @@ class SchoolLevel(BaseSyncModel):
     )
     order = models.IntegerField(default=1, verbose_name=_("الترتيب"))
     is_active = models.BooleanField(default=True, verbose_name=_("مفعل"))
+    control_id = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("معرف الكنترول"))
 
     class Meta:
         db_table = 'schools_level'
@@ -38,10 +40,16 @@ class SchoolLevel(BaseSyncModel):
                 condition=models.Q(is_deleted=False),
                 name='unique_active_school_level_order'
             ),
+            models.UniqueConstraint(
+                fields=['control_id'],
+                condition=models.Q(is_deleted=False, control_id__isnull=False),
+                name='unique_school_level_control_id_no_deleted',
+            ),
         ]
 
     def clean(self):
         super().clean()
+        validate_unique_sync_field(self, 'control_id', _("معرف الكنترول مسجل مسبقاً لصف آخر."))
         if self.name_ar and self.name_ar.strip():
             qs_ar = SchoolLevel.objects.filter(name_ar__iexact=self.name_ar.strip(), is_deleted=False)
             if self.pk:

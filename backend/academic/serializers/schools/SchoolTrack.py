@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from django.utils.translation import gettext_lazy as _
 from academic.models.schools.SchoolTrack import SchoolTrack
+from academic.utils.sync_validators import strip_sync_unique_validators, validate_drf_unique_sync_field
 from config.imports.viewmodel_core import DynamicFieldsModelSerializer
 
 class SchoolTrackSerializer(DynamicFieldsModelSerializer):
@@ -8,6 +9,9 @@ class SchoolTrackSerializer(DynamicFieldsModelSerializer):
         model = SchoolTrack
         fields = '__all__'
         read_only_fields = ['id', 'created_at', 'updated_at', 'deleted_at', 'is_deleted']
+
+    def get_validators(self):
+        return strip_sync_unique_validators(super().get_validators(), ('control_id',))
 
     def validate(self, attrs):
         instance_id = self.instance.id if self.instance else None
@@ -63,6 +67,7 @@ class SchoolTrackSerializer(DynamicFieldsModelSerializer):
                     "code": _("كود المسار مسجل لمسار آخر مسبقاً، يرجى اختيار كود فريد.")
                 })
 
+        validate_drf_unique_sync_field(SchoolTrack, self.instance, attrs, 'control_id', _("معرف الكنترول مسجل مسبقاً لمسار آخر."))
         return attrs
 
 TrackSerializer = SchoolTrackSerializer

@@ -36,6 +36,11 @@ from .schools.SchoolLesson import SchoolLesson
 from .schools.SchoolExamPeriod import SchoolExamPeriod
 from .schools.SchoolLearningOutcome import SchoolLearningOutcome
 from .schools.SchoolSection import SchoolSection
+from .schools.ExamCenter import ExamCenter
+from .schools.ExamCommittee import ExamCommittee
+from .schools.SchoolCenterDistribution import SchoolCenterDistribution
+from .schools.StudentEnrollment import StudentEnrollment
+from .schools.StudentSeatAssignment import StudentSeatAssignment
 
 # Aliases for Schools
 EducationalStage = SchoolStage
@@ -113,6 +118,11 @@ __all__ = [
     'SchoolExamPeriod',
     'SchoolLearningOutcome',
     'SchoolSection',
+    'ExamCenter',
+    'ExamCommittee',
+    'SchoolCenterDistribution',
+    'StudentEnrollment',
+    'StudentSeatAssignment',
     # Schools (Aliases)
     'EducationalStage',
     'Level',

@@ -1,5 +1,7 @@
 from rest_framework import serializers
+from django.utils.translation import gettext_lazy as _
 from academic.models.common.Student import Student
+from academic.utils.sync_validators import strip_sync_unique_validators, validate_drf_unique_sync_field
 
 class StudentSerializer(serializers.ModelSerializer):
     country_name = serializers.CharField(source='country.name_ar', read_only=True)
@@ -9,6 +11,10 @@ class StudentSerializer(serializers.ModelSerializer):
     governorate_name = serializers.SerializerMethodField(read_only=True)
     directorate_name = serializers.CharField(source='directorate.name_ar', read_only=True)
     organization_name = serializers.CharField(source='organization.name_ar', read_only=True)
+    exam_center_name = serializers.CharField(source='exam_center.name_ar', read_only=True)
+    exam_center_code = serializers.CharField(source='exam_center.code', read_only=True)
+    current_seat_number = serializers.SerializerMethodField(read_only=True)
+    current_committee_name = serializers.SerializerMethodField(read_only=True)
     institution_type = serializers.CharField(read_only=True)
     gender_display = serializers.CharField(source='get_gender_display', read_only=True)
     academic_info = serializers.SerializerMethodField(read_only=True)
@@ -46,6 +52,8 @@ class StudentSerializer(serializers.ModelSerializer):
         return None
 
     def get_governorate_id(self, obj):
+        if obj.governorate_id:
+            return obj.governorate_id
         if obj.directorate and getattr(obj.directorate, 'fk_governorate_id', None):
             return obj.directorate.fk_governorate_id
         if obj.organization:
@@ -56,6 +64,8 @@ class StudentSerializer(serializers.ModelSerializer):
         return None
 
     def get_governorate_name(self, obj):
+        if obj.governorate:
+            return obj.governorate.name_ar
         if obj.directorate and getattr(obj.directorate, 'fk_governorate', None):
             return obj.directorate.fk_governorate.name_ar
         gov_id = self.get_governorate_id(obj)
@@ -66,8 +76,20 @@ class StudentSerializer(serializers.ModelSerializer):
                 return g.name_ar
         return None
 
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        validate_drf_unique_sync_field(Student, self.instance, attrs, 'academic_number', _("الرقم الأكاديمي مسجل مسبقاً لطالب آخر."))
+        validate_drf_unique_sync_field(Student, self.instance, attrs, 'control_id', _("معرف الكنترول مسجل مسبقاً لطالب آخر."))
+        validate_drf_unique_sync_field(Student, self.instance, attrs, 'ex_id', _("المعرف الخارجي (UUID) مسجل مسبقاً لطالب آخر."))
+        return attrs
+
+    def get_validators(self):
+        return strip_sync_unique_validators(super().get_validators())
+
     def to_representation(self, instance):
         ret = super().to_representation(instance)
+        if not ret.get('governorate') and ret.get('governorate_id'):
+            ret['governorate'] = ret['governorate_id']
         # استنتاج المديرية إذا كانت غير مسجلة ولكن المؤسسة محددة
         if not ret.get('directorate') and instance.organization:
             from academic.utils.organization_helpers import resolve_core_org_geo_ids
@@ -88,6 +110,26 @@ class StudentSerializer(serializers.ModelSerializer):
         if obj.registration_date:
             return str(obj.registration_date)
         return None
+
+    def _get_latest_seat_assignment(self, obj):
+        cached = getattr(obj, '_cached_latest_seat', False)
+        if cached is not False:
+            return cached
+        seats = getattr(obj, 'prefetched_seat_assignments', None)
+        if seats is not None:
+            res = seats[0] if seats else None
+        else:
+            res = obj.seat_assignments.filter(is_deleted=False).select_related('committee').order_by('-academic_year_id', 'is_retake', '-exam_round', '-id').first()
+        obj._cached_latest_seat = res
+        return res
+
+    def get_current_seat_number(self, obj):
+        seat = self._get_latest_seat_assignment(obj)
+        return seat.seat_number if seat else None
+
+    def get_current_committee_name(self, obj):
+        seat = self._get_latest_seat_assignment(obj)
+        return seat.committee.name if (seat and seat.committee) else None
 
     def get_academic_info(self, obj):
         inst_type = getattr(obj, 'institution_type', 'school')
