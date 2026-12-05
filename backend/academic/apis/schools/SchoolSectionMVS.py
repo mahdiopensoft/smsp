@@ -1,10 +1,19 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from academic.models.schools.SchoolSection import SchoolSection
 from academic.serializers.schools.SchoolSection import SchoolSectionSerializer
+from academic.utils.organization_helpers import filter_core_orgs_by_geo
 from django.db.models import Q
 
 class SchoolSectionMVS(AllMVS):
-    queryset = SchoolSection.objects.select_related('organization', 'class_track', 'academic_year').all()
+    queryset = SchoolSection.objects.select_related(
+        'organization',
+        'organization__fk_parent_organization',
+        'organization__fk_parent_organization__fk_parent_organization',
+        'organization__fk_directorate',
+        'organization__fk_governorate',
+        'class_track',
+        'academic_year',
+    ).all()
     serializer_class = SchoolSectionSerializer
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
@@ -28,22 +37,9 @@ class SchoolSectionMVS(AllMVS):
         if org_id:
             qs = qs.filter(organization_id=org_id)
         elif dir_id:
-            try:
-                d_int = int(dir_id)
-                from OpenSoftCoreV41.common.models.Branch import Organization as CoreOrg
-                child_school_ids = list(CoreOrg.objects.filter(fk_parent_organization_id=d_int, is_deleted=False).values_list('id', flat=True))
-                qs = qs.filter(Q(organization_id__in=child_school_ids) | Q(organization__parent_id=d_int))
-            except (ValueError, TypeError):
-                qs = qs.filter(organization__parent_id=dir_id)
+            qs = filter_core_orgs_by_geo(qs, dir_ids=[dir_id], field_prefix='organization__')
         elif gov_id:
-            try:
-                g_int = int(gov_id)
-                from OpenSoftCoreV41.common.models.Branch import Organization as CoreOrg
-                dir_ids = list(CoreOrg.objects.filter(fk_parent_organization_id=g_int, company_level=40, is_deleted=False).values_list('id', flat=True))
-                child_school_ids = list(CoreOrg.objects.filter(fk_parent_organization_id__in=dir_ids, is_deleted=False).values_list('id', flat=True))
-                qs = qs.filter(Q(organization_id__in=child_school_ids) | Q(organization__parent__parent_id=g_int) | Q(organization__parent_id__in=dir_ids))
-            except (ValueError, TypeError):
-                qs = qs.filter(organization__parent__parent_id=gov_id)
+            qs = filter_core_orgs_by_geo(qs, gov_ids=[gov_id], field_prefix='organization__')
 
         class_track_id = self.request.query_params.get('class_track') or self.request.query_params.get('class_track_id')
         if class_track_id:

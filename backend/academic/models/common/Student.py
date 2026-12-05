@@ -62,11 +62,11 @@ class Student(BaseSyncModel):
         verbose_name=_("المديرية")
     )
     organization = models.ForeignKey(
-        'academic.Organization', 
-        related_name='academic_students', 
-        on_delete=models.SET_NULL, 
-        null=True, 
-        blank=True, 
+        'common.Organization',
+        related_name='academic_students',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         verbose_name=_("المدرسة / المؤسسة")
     )
     registration_date = models.ForeignKey(
@@ -167,10 +167,26 @@ class Student(BaseSyncModel):
 
     @property
     def institution_type(self):
-        if self.organization and self.organization.institution_type:
-            return self.organization.institution_type
-        if self.university_specialization or self.university_college:
+        if (
+            self.university_specialization_id
+            or self.university_college_id
+            or self.university_department_id
+            or self.university_level_id
+        ):
             return "university"
-        if self.institute_specialization or self.institute_field:
+        if (
+            self.institute_specialization_id
+            or self.institute_field_id
+            or self.institute_education_system_id
+            or self.institute_level_id
+        ):
             return "institute"
+        if self.class_track_id:
+            return "school"
+        if self.organization:
+            sys_type = getattr(self.organization, 'type_of_main_system', None)
+            if sys_type == 'access-login-role-university-management-system':
+                return "university"
+            if sys_type == 'access-login-role-institute':
+                return "institute"
         return "school"

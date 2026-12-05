@@ -258,7 +258,8 @@ def update_academic_screens():
             "fields": [
                 {"icon": "calendar-text", "name": "hijri_year", "index": 1, "label": "السنة الهجرية", "required": True},
                 {"icon": "calendar-month", "name": "gregorian_year", "index": 2, "label": "السنة الميلادية", "required": True},
-                {"icon": "calendar-check", "name": "is_current", "index": 3, "label": "السنة الحالية"}
+                {"icon": "calendar-check", "name": "is_current", "index": 3, "label": "السنة الحالية"},
+                {"icon": "lock-outline", "name": "is_closed", "index": 4, "label": "مغلقة"}
             ]
         },
         {

@@ -72,3 +72,5 @@ backup/
 Thumbs.db
 .git_old_sms/
 backend/omr/debug_tracer/
+Control/
+docs/

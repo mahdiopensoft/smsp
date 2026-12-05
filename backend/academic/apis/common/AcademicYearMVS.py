@@ -16,6 +16,8 @@ class AcademicYearMVS(AllMVS):
     ]
     filterset_fields = {
         'is_current': ['exact'],
+        'is_closed': ['exact'],
+        'control_id': ['exact'],
         'hijri_year': ['exact', 'icontains'],
         'gregorian_year': ['exact', 'icontains'],
     }

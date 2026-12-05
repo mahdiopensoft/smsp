@@ -5,10 +5,10 @@ from academic.models.common.BaseSyncModel import BaseSyncModel
 
 class UniversityTypeOfGrade(BaseSyncModel):
     fk_branch = models.ForeignKey(
-        'academic.Organization', 
-        on_delete=models.CASCADE, 
-        verbose_name=_("الفرع"), 
-        null=True, 
+        'common.Organization',
+        on_delete=models.CASCADE,
+        verbose_name=_("الفرع"),
+        null=True,
         blank=True
     )
     name_ar = models.CharField(max_length=100, verbose_name=_('Name (Arabic)'))

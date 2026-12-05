@@ -42,15 +42,6 @@ MODELS_WITHOUT_EXTERNAL_ID = [
     "CustomGroup",
     "Currency",
     "PrintReportSetting",
-
-# d_services
-    "ServiceVersion",
-    "Service",
-    "GrantSource",
-    "ServiceWorkflowStep",
-    "WorkflowStage",
-    "OrganizationServiceConfig",
-    "ServiceRequest",
 ]
 
 # =============================================================================

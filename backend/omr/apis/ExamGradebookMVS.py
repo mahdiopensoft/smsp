@@ -124,14 +124,8 @@ class ExamGradebookMVS(ViewSet):
             sch_ids = [int(x) for x in str(school_id).split(',') if x.strip().isdigit()]
             matched_school_names = []
             if sch_ids:
-                core_schs = CoreOrg.objects.filter(id__in=sch_ids, company_level=50)
+                core_schs = CoreOrg.objects.filter(id__in=sch_ids, is_deleted=False)
                 matched_school_names.extend(list(core_schs.values_list('name_ar', flat=True)))
-                try:
-                    from academic.models.common.Organization import Organization as AcademicOrg
-                    ac_schs = AcademicOrg.objects.filter(id__in=sch_ids)
-                    matched_school_names.extend(list(ac_schs.values_list('name_ar', flat=True)))
-                except Exception:
-                    pass
             else:
                 matched_school_names.append(str(school_id).strip())
 
@@ -617,15 +611,8 @@ class ExamGradebookMVS(ViewSet):
         sch_ids = [int(x) for x in str(school_id).split(',') if x.strip().isdigit()] if (school_id and school_id != 'all') else []
 
         if sch_ids:
-            matched_sch_names = []
-            core_schs = CoreOrg.objects.filter(id__in=sch_ids, company_level=50)
-            matched_sch_names.extend(list(core_schs.values_list('name_ar', flat=True)))
-            try:
-                from academic.models.common.Organization import Organization as AcademicOrg
-                ac_schs = AcademicOrg.objects.filter(id__in=sch_ids)
-                matched_sch_names.extend(list(ac_schs.values_list('name_ar', flat=True)))
-            except Exception:
-                pass
+            core_schs = CoreOrg.objects.filter(id__in=sch_ids, is_deleted=False)
+            matched_sch_names = list(core_schs.values_list('name_ar', flat=True))
             regs_qs = regs_qs.filter(
                 Q(student_profile__organization_id__in=sch_ids) |
                 Q(student_profile__organization__name_ar__in=matched_sch_names)
@@ -656,7 +643,13 @@ class ExamGradebookMVS(ViewSet):
             )
 
         if institution_type and institution_type != 'all':
-            regs_qs = regs_qs.filter(student_profile__organization__institution_type=institution_type)
+            from academic.utils.organization_helpers import filter_students_by_institution_type
+            regs_qs = filter_students_by_institution_type(
+                regs_qs,
+                institution_type,
+                student_prefix='student_profile__',
+                org_prefix='student_profile__organization__',
+            )
 
         # خريطة إدارات ومحافظات المدارس من الهيكل المؤسسي المعتمد CoreOrg (المستوى 50)
         core_schools = CoreOrg.objects.filter(company_level=50, is_deleted=False).select_related(
@@ -693,7 +686,8 @@ class ExamGradebookMVS(ViewSet):
         schools_agg = regs_qs.values(
             'student_profile__organization_id',
             'student_profile__organization__name_ar',
-            'student_profile__organization__institution_type',
+            'student_profile__organization__type_of_main_system',
+            'student_profile__organization__company_level',
         ).annotate(
             total_students=Count('id', distinct=True),
             exams_count=Count('examVersion__exam_id', distinct=True)
@@ -802,10 +796,14 @@ class ExamGradebookMVS(ViewSet):
                     "versions_summary": versions_summary,
                 })
 
+            from academic.utils.organization_helpers import infer_institution_type
             results.append({
                 "id": org_id,
                 "name": name,
-                "institution_type": s['student_profile__organization__institution_type'] or "school",
+                "institution_type": infer_institution_type(
+                    sys_type=s.get('student_profile__organization__type_of_main_system'),
+                    company_level=s.get('student_profile__organization__company_level'),
+                ),
                 "directorate_id": dir_id,
                 "fk_directorate_id": dir_fk_id or dir_id,
                 "office_id": off_id,

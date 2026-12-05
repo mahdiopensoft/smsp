@@ -20,20 +20,21 @@ const fetchAllPages = async (endpoint) => {
 }
 
 export const academicService = {
-    // Organizations
+    // Organizations (Core: api/common/branch/)
     async getOrganizations() {
-        return await fetchAllPages(`${BASE}organizations/`)
+        const { data } = await api.get('api/common/branch/')
+        return data?.data || data?.results || (Array.isArray(data) ? data : [])
     },
     async createOrganization(payload) {
-        const { data } = await api.post(`${BASE}organizations/`, payload)
-        return data
+        const { data } = await api.post('api/common/branch/', payload)
+        return data?.data ?? data
     },
     async updateOrganization(id, payload) {
-        const { data } = await api.patch(`${BASE}organizations/${id}/`, payload)
-        return data
+        const { data } = await api.patch(`api/common/branch/${id}/`, payload)
+        return data?.data ?? data
     },
     async deleteOrganization(id) {
-        await api.delete(`${BASE}organizations/${id}/`)
+        await api.delete(`api/common/branch/${id}/`)
     },
 
     // Academic Years

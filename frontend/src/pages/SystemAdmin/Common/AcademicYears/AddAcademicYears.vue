@@ -85,6 +85,14 @@ export default {
         is_active: {
           depend: false,
         },
+        is_closed: {
+          label: 'مغلقة',
+          hint: 'تشير إلى إغلاق العام الدراسي في الكنترول وأرشفته.',
+          persistentHint: true,
+        },
+        control_id: {
+          depend: false,
+        },
       };
     },
   },
@@ -111,9 +119,18 @@ export default {
     },
     normalizeYearForComparison(val) {
       if (!val) return '';
-      return this.normalizeDigits(val)
+      const normalized = this.normalizeDigits(val)
         .replace(/\//g, '-')
         .replace(/\s+/g, '');
+      const parts = normalized.split('-');
+      if (parts.length === 2 && /^\d{4}$/.test(parts[0]) && /^\d{4}$/.test(parts[1])) {
+        const y1 = parseInt(parts[0], 10);
+        const y2 = parseInt(parts[1], 10);
+        if (Math.abs(y2 - y1) === 1) {
+          return `${Math.min(y1, y2)}-${Math.max(y1, y2)}`;
+        }
+      }
+      return normalized;
     },
     validateYearFormat(val, type = 'hijri') {
       if (!val) return true;
@@ -137,11 +154,14 @@ export default {
           y2 = century + y2;
         }
 
-        if (y1 < min || y1 > max) {
-          return `السنة ${label} (${y1}) يجب أن تكون بين ${min} و ${max}`;
+        const startY = Math.min(y1, y2);
+        const endY = Math.max(y1, y2);
+
+        if (startY < min || startY > max) {
+          return `السنة ${label} (${startY}) يجب أن تكون بين ${min} و ${max}`;
         }
-        if (y2 !== y1 + 1) {
-          return `السنة الثانية (${y2}) يجب أن تلي الأولى (${y1}) مباشرة (مثال: ${example})`;
+        if (endY !== startY + 1) {
+          return `يجب أن يكون الفارق بين السنتين عاماً واحداً مباشرة (مثال: ${example})`;
         }
         return true;
       }

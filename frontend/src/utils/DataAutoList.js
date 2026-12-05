@@ -2,6 +2,29 @@ import shared from "external-components";
 // import DataAutoListSchool from "./DataAutoListSchool";
 import DataAutoListAcademic from "./DataAutoListAcademic";
 
+function normalizeGeoList(res) {
+  let list = [];
+  if (Array.isArray(res)) list = res;
+  else if (res?.data && Array.isArray(res.data)) list = res.data;
+  else if (res?.results && Array.isArray(res.results)) list = res.results;
+
+  return list.map((item) => ({
+    ...item,
+    name: item.name_ar || item.name || item.name_en || "",
+    name_ar: item.name_ar || item.name || item.name_en || "",
+  }));
+}
+
+function extractGovId(raw) {
+  if (!raw) return null;
+  const govId =
+    typeof raw === "object"
+      ? raw.governorate || raw.governorate_id || raw.fk_governorate || raw.id
+      : raw;
+  if (!govId || govId === "__none__") return null;
+  return Number(govId) || govId;
+}
+
 export default function dataList(param) {
   return {
     ...DataAutoListAcademic(param),
@@ -224,16 +247,8 @@ export default function dataList(param) {
       label: "المحافظة",
       icon: "map-marker",
       method: async () => {
-        const res = await shared.getData({ path: "api/academic/organizations/governorates/" });
-        let list = [];
-        if (Array.isArray(res)) list = res;
-        else if (res?.data && Array.isArray(res.data)) list = res.data;
-        else if (res?.results && Array.isArray(res.results)) list = res.results;
-        return list.map((item) => ({
-          ...item,
-          name: item.name_ar || item.name || "",
-          name_ar: item.name_ar || item.name || "",
-        }));
+        const res = await shared.getData({ path: "api/common/governorate/all/" });
+        return normalizeGeoList(res);
       },
       title: "name_ar",
       value: "id",
@@ -241,17 +256,16 @@ export default function dataList(param) {
     GovernorateByCountry: {
       label: "المحافظة",
       icon: "map-marker",
-      method: async () => {
-        const res = await shared.getData({ path: "api/academic/organizations/governorates/" });
-        let list = [];
-        if (Array.isArray(res)) list = res;
-        else if (res?.data && Array.isArray(res.data)) list = res.data;
-        else if (res?.results && Array.isArray(res.results)) list = res.results;
-        return list.map((item) => ({
-          ...item,
-          name: item.name_ar || item.name || "",
-          name_ar: item.name_ar || item.name || "",
-        }));
+      method: async (p) => {
+        const res = await shared.getData({ path: "api/common/governorate/all/" });
+        const list = normalizeGeoList(res);
+        const raw = p !== undefined && p !== null ? p : param;
+        const countryId =
+          raw && typeof raw === "object"
+            ? raw.fk_country || raw.country_id || raw.country || raw.id
+            : raw;
+        if (!countryId || countryId === "__none__") return list;
+        return list.filter((item) => Number(item.fk_country) === Number(countryId));
       },
       title: "name_ar",
       value: "id",
@@ -260,23 +274,13 @@ export default function dataList(param) {
       label: "المديرية",
       icon: "city",
       method: async (p) => {
-        const raw = (p !== undefined && p !== null) ? p : param;
-        if (!raw) return [];
-        const govId = (typeof raw === 'object') ? (raw.governorate || raw.governorate_id || raw.fk_governorate || raw.id) : raw;
-        if (!govId || govId === '__none__') return [];
+        const govId = extractGovId(p !== undefined && p !== null ? p : param);
+        if (!govId) return [];
         const res = await shared.getData({
-          path: `api/academic/organizations/directorates/?governorate=${govId}`,
+          path: "api/common/directorate/filter/",
+          filters: [{ field: "fk_governorate", value: govId }],
         });
-        let list = [];
-        if (Array.isArray(res)) list = res;
-        else if (res?.data && Array.isArray(res.data)) list = res.data;
-        else if (res?.results && Array.isArray(res.results)) list = res.results;
-
-        return list.map((item) => ({
-          ...item,
-          name: item.name_ar || item.name || "",
-          name_ar: item.name_ar || item.name || "",
-        }));
+        return normalizeGeoList(res);
       },
       title: "name_ar",
       value: "id",
@@ -285,23 +289,13 @@ export default function dataList(param) {
       label: "المديرية",
       icon: "city",
       method: async (p) => {
-        const raw = (p !== undefined && p !== null) ? p : param;
-        if (!raw) return [];
-        const govId = (typeof raw === 'object') ? (raw.governorate || raw.governorate_id || raw.fk_governorate || raw.id) : raw;
-        if (!govId || govId === '__none__') return [];
+        const govId = extractGovId(p !== undefined && p !== null ? p : param);
+        if (!govId) return [];
         const res = await shared.getData({
-          path: `api/academic/organizations/directorates/?governorate=${govId}`,
+          path: "api/common/directorate/filter/",
+          filters: [{ field: "fk_governorate", value: govId }],
         });
-        let list = [];
-        if (Array.isArray(res)) list = res;
-        else if (res?.data && Array.isArray(res.data)) list = res.data;
-        else if (res?.results && Array.isArray(res.results)) list = res.results;
-
-        return list.map((item) => ({
-          ...item,
-          name: item.name_ar || item.name || "",
-          name_ar: item.name_ar || item.name || "",
-        }));
+        return normalizeGeoList(res);
       },
       title: "name_ar",
       value: "id",

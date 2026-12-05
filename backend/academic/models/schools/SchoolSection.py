@@ -12,9 +12,9 @@ class SchoolSection(BaseSyncModel):
     name_en = models.CharField(max_length=100, null=True, blank=True, verbose_name=_("اسم الشعبة (إنجليزي)"))
     section_code = models.CharField(max_length=50, null=True, blank=True, verbose_name=_("كود الشعبة"))
     organization = models.ForeignKey(
-        'academic.Organization', 
-        on_delete=models.CASCADE, 
-        related_name='school_sections', 
+        'common.Organization',
+        on_delete=models.CASCADE,
+        related_name='school_sections',
         verbose_name=_("المدرسة / المؤسسة")
     )
     class_track = models.ForeignKey(

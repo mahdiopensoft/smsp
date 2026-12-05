@@ -48,11 +48,11 @@ class StudentSerializer(serializers.ModelSerializer):
     def get_governorate_id(self, obj):
         if obj.directorate and getattr(obj.directorate, 'fk_governorate_id', None):
             return obj.directorate.fk_governorate_id
-        if obj.organization and obj.organization.name_ar:
-            from OpenSoftCoreV41.common.models.Branch import Organization as CoreOrg
-            c_org = CoreOrg.objects.filter(name_ar=obj.organization.name_ar, is_deleted=False).first()
-            if c_org and getattr(c_org, 'fk_governorate_id', None):
-                return c_org.fk_governorate_id
+        if obj.organization:
+            from academic.utils.organization_helpers import resolve_core_org_geo_ids
+            gov_id, _ = resolve_core_org_geo_ids(obj.organization)
+            if gov_id:
+                return gov_id
         return None
 
     def get_governorate_name(self, obj):
@@ -69,13 +69,19 @@ class StudentSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         ret = super().to_representation(instance)
         # استنتاج المديرية إذا كانت غير مسجلة ولكن المؤسسة محددة
-        if not ret.get('directorate') and instance.organization and instance.organization.name_ar:
-            from OpenSoftCoreV41.common.models.Branch import Organization as CoreOrg
-            c_org = CoreOrg.objects.filter(name_ar=instance.organization.name_ar, is_deleted=False).first()
-            if c_org and c_org.fk_directorate_id:
-                ret['directorate'] = c_org.fk_directorate_id
-                if not ret.get('directorate_name') and c_org.fk_directorate:
-                    ret['directorate_name'] = c_org.fk_directorate.name_ar
+        if not ret.get('directorate') and instance.organization:
+            from academic.utils.organization_helpers import resolve_core_org_geo_ids
+            _, dir_id = resolve_core_org_geo_ids(instance.organization)
+            if dir_id:
+                ret['directorate'] = dir_id
+                if not ret.get('directorate_name'):
+                    if getattr(instance.organization, 'fk_directorate', None):
+                        ret['directorate_name'] = instance.organization.fk_directorate.name_ar
+                    else:
+                        from OpenSoftCoreV41.common.models.Directorate import Directorate
+                        d = Directorate.objects.filter(id=dir_id).first()
+                        if d:
+                            ret['directorate_name'] = d.name_ar
         return ret
 
     def get_registration_year_name(self, obj):

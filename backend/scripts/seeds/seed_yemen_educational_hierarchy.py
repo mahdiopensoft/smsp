@@ -24,7 +24,6 @@ from OpenSoftCoreV41.common.models.Address import Address
 from OpenSoftCoreV41.common.models.Country import Country
 from OpenSoftCoreV41.common.models.Governorate import Governorate
 from OpenSoftCoreV41.common.models.Directorate import Directorate
-from academic.models.common.Organization import Organization as AcademicOrganization
 
 
 def get_or_create_address(country=None, governorate=None, directorate=None, street="الشارع العام"):
@@ -111,17 +110,6 @@ def seed_yemen_educational_hierarchy():
     else:
         ministry = Organization.objects.create(**ministry_data)
         print(f" ✨ تم إنشاء الوزارة المركزية: {ministry.name_ar} (ID={ministry.id})")
-
-    # مزامنة الوزارة مع academic.Organization
-    AcademicOrganization.objects.update_or_create(
-        name_ar="وزارة التربية والتعليم",
-        defaults={
-            "name_en": "Ministry of Education",
-            "institution_type": "ministry",
-            "difficulty_modifier": 1.0,
-            "is_active": True
-        }
-    )
 
     # ═══════════════════════════════════════════════════════════════════════════
     # 🏢 المستوى 2: مكاتب التربية والتعليم بالمحافظات (Level 30 - Governorates)
@@ -394,17 +382,6 @@ def seed_yemen_educational_hierarchy():
                 "card_info_title": "بطاقة طالب مدرسي",
                 "card_info_title_color": "#047857",
                 "is_deleted": False,
-            }
-        )
-
-        # المزامنة مع academic.Organization أيضاً لتكون متاحة في شاشات الامتحانات وبنك الأسئلة
-        AcademicOrganization.objects.update_or_create(
-            name_ar=s_info["name"],
-            defaults={
-                "name_en": s_info["en"],
-                "institution_type": "school",
-                "difficulty_modifier": 1.0,
-                "is_active": True
             }
         )
 

@@ -51,6 +51,20 @@
             </v-btn>
           </div>
         </template>
+
+        <!-- Closed Status -->
+        <template v-else-if="key === 'is_closed'">
+          <div class="d-flex align-center justify-center">
+            <v-chip
+              :color="item.is_closed ? 'warning' : 'success'"
+              variant="tonal"
+              size="small"
+              class="font-weight-bold px-3"
+            >
+              {{ item.is_closed ? 'مغلقة' : 'مفتوحة' }}
+            </v-chip>
+          </div>
+        </template>
       </template>
     </custom-data-table>
 
@@ -130,6 +144,7 @@ export default {
       this.data = {
         is_active: true,
         is_current: !hasCurrent,
+        is_closed: false,
         hijri_year: "",
         gregorian_year: "",
       };
@@ -209,6 +224,7 @@ export default {
         { title: "السنة الهجرية", key: "hijri_year", align: "center", sortable: true },
         { title: "السنة الميلادية", key: "gregorian_year", align: "center", sortable: true },
         { title: "السنة الحالية", key: "is_current", align: "center", width: "160px" },
+        { title: "حالة الإغلاق", key: "is_closed", align: "center", width: "130px" },
       ];
     },
   },

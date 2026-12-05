@@ -1866,10 +1866,20 @@ async function loadOrganizations(params = {}) {
 
   loadingSchools.value = true
   try {
-    const queryParts = [`institution_type=${instType}`]
-    if (params.governorate) queryParts.push(`governorate=${params.governorate}`)
-    if (params.directorate) queryParts.push(`directorate=${params.directorate}`)
-    const res = await api.get(`api/academic/organizations/all/?${queryParts.join('&')}`)
+    const filters = [{ field: 'is_deleted', value: false }]
+    if (instType === 'school') {
+      filters.push({ field: 'company_level', operation: 'in', value: [50, 60] })
+      if (params.directorate) filters.push({ field: 'fk_parent_organization', value: params.directorate })
+    } else {
+      filters.push({
+        field: 'type_of_main_system',
+        value: instType === 'university'
+          ? 'access-login-role-university-management-system'
+          : 'access-login-role-institute',
+      })
+      if (params.governorate) filters.push({ field: 'fk_parent_organization', value: params.governorate })
+    }
+    const res = await api.post('api/common/branch/filter/', { filters })
     const data = res.data?.data || res.data?.results || res.data || []
     allSchoolsList.value = Array.isArray(data) ? data : []
   } catch (err) {

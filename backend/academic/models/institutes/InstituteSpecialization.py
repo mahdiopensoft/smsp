@@ -19,7 +19,7 @@ class InstituteSpecialization(BaseSyncModel):
         verbose_name=_("نظام التعليم")
     )
     organization = models.ForeignKey(
-        'academic.Organization',
+        'common.Organization',
         on_delete=models.SET_NULL,
         null=True,
         blank=True,

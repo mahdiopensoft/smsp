@@ -5,8 +5,8 @@ from academic.models.common.BaseSyncModel import BaseSyncModel
 
 class UniversityCollegeBranch(BaseSyncModel):
     fk_branch = models.ForeignKey(
-        'academic.Organization', 
-        on_delete=models.CASCADE, 
+        'common.Organization',
+        on_delete=models.CASCADE,
         verbose_name=_('Branch')
     )
     fk_college = models.ForeignKey(

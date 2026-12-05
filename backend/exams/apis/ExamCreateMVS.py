@@ -589,50 +589,40 @@ class ExamCreateMVS(AllMVS):
             # No geographic filtering - include all students in this class_track
             pass
         elif target_scope_level == 'school' and target_scopes_data:
-            # Filter by specific school organizations
-            raw_org_ids = [s.get('organization_id') or s.get('organization') for s in target_scopes_data if s.get('organization_id') or s.get('organization')]
+            raw_org_ids = [int(s.get('organization_id') or s.get('organization')) for s in target_scopes_data if str(s.get('organization_id') or s.get('organization') or '').isdigit()]
             if raw_org_ids:
-                try:
-                    from OpenSoftCoreV41.common.models.Branch import Organization as BranchOrg
-                    from academic.models.common.Organization import Organization as AcademicOrg
-                    branch_names = list(BranchOrg.objects.filter(id__in=raw_org_ids).values_list('name_ar', flat=True))
-                    academic_ids = list(AcademicOrg.objects.filter(name_ar__in=branch_names).values_list('id', flat=True))
-                    all_org_ids = list(set([int(x) for x in raw_org_ids if str(x).isdigit()] + academic_ids))
-                    student_qs = student_qs.filter(organization_id__in=all_org_ids)
-                except Exception:
-                    student_qs = student_qs.filter(organization_id__in=raw_org_ids)
+                student_qs = student_qs.filter(organization_id__in=raw_org_ids)
         elif target_scope_level == 'directorate' and target_scopes_data:
-            # Filter by directorate(s)
             raw_dir_ids = [s.get('directorate_id') or s.get('directorate') for s in target_scopes_data if s.get('directorate_id') or s.get('directorate')]
             if raw_dir_ids:
-                try:
-                    from OpenSoftCoreV41.common.models.Branch import Organization as BranchOrg
-                    branch_dir_ids = list(BranchOrg.objects.filter(id__in=raw_dir_ids, fk_directorate__isnull=False).values_list('fk_directorate_id', flat=True))
-                    all_dir_ids = list(set([int(x) for x in raw_dir_ids if str(x).isdigit()] + branch_dir_ids))
-                    student_qs = student_qs.filter(directorate_id__in=all_dir_ids)
-                except Exception:
-                    student_qs = student_qs.filter(directorate_id__in=raw_dir_ids)
+                from academic.utils.organization_helpers import resolve_gov_and_dir_ids
+                resolved = resolve_gov_and_dir_ids(dir_ids=raw_dir_ids)
+                d_orgs, d_geos = resolved['dir_org_ids'], resolved['dir_geo_ids']
+                student_qs = student_qs.filter(
+                    Q(directorate_id__in=d_geos) |
+                    Q(organization__fk_directorate_id__in=d_geos) |
+                    Q(organization__fk_parent_organization_id__in=d_orgs)
+                )
         elif target_scope_level == 'governorate' and target_scopes_data:
-            # Filter by governorate(s)
             raw_gov_ids = [s.get('governorate_id') or s.get('governorate') for s in target_scopes_data if s.get('governorate_id') or s.get('governorate')]
             if raw_gov_ids:
-                try:
-                    from OpenSoftCoreV41.common.models.Branch import Organization as BranchOrg
-                    branch_gov_ids = list(BranchOrg.objects.filter(id__in=raw_gov_ids, fk_governorate__isnull=False).values_list('fk_governorate_id', flat=True))
-                    all_gov_ids = list(set([int(x) for x in raw_gov_ids if str(x).isdigit()] + branch_gov_ids))
-                    student_qs = student_qs.filter(directorate__governorate_id__in=all_gov_ids)
-                except Exception:
-                    from django.db.models import Q
-                    student_qs = student_qs.filter(
-                        Q(directorate__governorate_id__in=raw_gov_ids) |
-                        Q(organization__parent__fk_governorate_id__in=raw_gov_ids)
-                    )
+                from academic.utils.organization_helpers import resolve_gov_and_dir_ids
+                resolved = resolve_gov_and_dir_ids(gov_ids=raw_gov_ids)
+                g_orgs, g_geos = resolved['gov_org_ids'], resolved['gov_geo_ids']
+                student_qs = student_qs.filter(
+                    Q(directorate__fk_governorate_id__in=g_geos) |
+                    Q(organization__fk_governorate_id__in=g_geos) |
+                    Q(organization__fk_parent_organization__fk_parent_organization_id__in=g_orgs)
+                )
         else:
             # Fallback: use exam-level geographic fields
             if directorate_id:
                 student_qs = student_qs.filter(directorate_id=directorate_id)
             elif governorate_id:
-                student_qs = student_qs.filter(directorate__governorate_id=governorate_id)
+                student_qs = student_qs.filter(
+                    Q(directorate__fk_governorate_id=governorate_id) |
+                    Q(organization__fk_governorate_id=governorate_id)
+                )
 
         students = list(student_qs.select_related('directorate').order_by('academic_number'))
         if not students:

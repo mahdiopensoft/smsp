@@ -20,32 +20,16 @@ class SchoolSectionSerializer(DynamicFieldsModelSerializer):
     def get_directorate_id(self, obj):
         if not obj.organization:
             return None
-        if obj.organization.parent_id:
-            return obj.organization.parent_id
-        try:
-            from OpenSoftCoreV41.common.models.Branch import Organization as CoreOrg
-            c = CoreOrg.objects.filter(id=obj.organization_id).first()
-            if c and c.fk_parent_organization_id:
-                return c.fk_parent_organization_id
-        except Exception:
-            pass
-        return None
+        from academic.utils.organization_helpers import resolve_core_org_geo_ids
+        _, dir_id = resolve_core_org_geo_ids(obj.organization)
+        return dir_id
 
     def get_governorate_id(self, obj):
         if not obj.organization:
             return None
-        if obj.organization.parent and obj.organization.parent.parent_id:
-            return obj.organization.parent.parent_id
-        try:
-            from OpenSoftCoreV41.common.models.Branch import Organization as CoreOrg
-            c = CoreOrg.objects.filter(id=obj.organization_id).first()
-            if c and c.fk_parent_organization_id:
-                p = CoreOrg.objects.filter(id=c.fk_parent_organization_id).first()
-                if p and p.fk_parent_organization_id:
-                    return p.fk_parent_organization_id
-        except Exception:
-            pass
-        return None
+        from academic.utils.organization_helpers import resolve_core_org_geo_ids
+        gov_id, _ = resolve_core_org_geo_ids(obj.organization)
+        return gov_id
 
     def get_directorate(self, obj):
         return self.get_directorate_id(obj)
