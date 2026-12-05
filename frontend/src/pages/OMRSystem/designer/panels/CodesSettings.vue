@@ -95,7 +95,7 @@
         <custom-text-field
           v-model="config.instructions.correct_label"
           label="كلمة توضيح النموذج الصحيح (Correct Label)"
-          placeholder="واجب"
+          placeholder="المعتمدة"
           icon="check-circle-outline"
           cols="12"
           :clearable="false"
@@ -181,7 +181,7 @@ const qrEccOptions = [
 if (!props.config.instructions) {
   props.config.instructions = {
     rule1: '1- يجب أن يكون تظليل الدائرة بقلم جاف أسود أو أزرق بشكل كامل مثال:',
-    correct_label: 'واجب',
+    correct_label: 'المعتمدة',
     rule2: '2 - تأكد من تظليل إجاباتك في الأماكن المخصصة لها.',
     rule3: '3 - يمنع استخدام المصحح.',
     rule4: '4 - لن تقبل الإجابات مالم تسجل على هذه الورقة، اترك لنفسك وقتاً كافياً لنقل الإجابات.',

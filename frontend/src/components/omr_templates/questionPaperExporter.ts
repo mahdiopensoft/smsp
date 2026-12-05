@@ -399,7 +399,7 @@ async function renderOfficialPaperCanvases(
   dpi: number
   formatLabel: string
 }> {
-  const dpi = options.dpi ?? 300
+  const dpi = options.dpi ?? 600
   const isLtr = (targetEl.getAttribute('dir') || '').toLowerCase() === 'ltr'
   const isA3 = options.isA3 === true
   const widthMm = isA3 ? 420 : 210
@@ -633,7 +633,7 @@ export async function exportOfficialQuestionPaperPdf(
   if (!targetEl) throw new Error('Target question paper element was not found')
 
   const { canvases, widthMm, heightMm, dpi, formatLabel } = await renderOfficialPaperCanvases(targetEl, options)
-  const pdfBytes = buildExactSizePdfFromCanvases(canvases, widthMm, heightMm, 0.96)
+  const pdfBytes = buildExactSizePdfFromCanvases(canvases, widthMm, heightMm, 0.97)
   const safeBase = sanitizeFilename(options.filenameBase)
   const sizeTag = options.isA3 ? 'A3' : 'A4'
 
@@ -643,6 +643,152 @@ export async function exportOfficialQuestionPaperPdf(
     pages: canvases.length,
     widthPx: canvases[0]?.width || 0,
     heightPx: canvases[0]?.height || 0,
+    widthMm,
+    heightMm,
+    dpi,
+    formatLabel,
+  }
+}
+
+export interface SvgSheetExportOptions {
+  filenameBase: string
+  widthMm: number
+  heightMm: number
+  dpi?: number
+}
+
+async function renderSvgSheetToCanvas(
+  svgEl: SVGSVGElement,
+  options: SvgSheetExportOptions
+): Promise<{ canvas: HTMLCanvasElement; widthMm: number; heightMm: number; dpi: number; formatLabel: string }> {
+  const dpi = options.dpi ?? 600
+  const { widthMm, heightMm } = options
+  const targetPxW = Math.round((widthMm * dpi) / 25.4)
+  const targetPxH = Math.round((heightMm * dpi) / 25.4)
+  const formatLabel =
+    Math.abs(widthMm - 210) < 2 && Math.abs(heightMm - 148.5) < 2
+      ? 'A5 عرضي (210×148.5 مم)'
+      : `${widthMm}×${heightMm} مم`
+
+  const clone = svgEl.cloneNode(true) as SVGSVGElement
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+  clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink')
+  clone.setAttribute('width', String(targetPxW))
+  clone.setAttribute('height', String(targetPxH))
+  if (!clone.getAttribute('viewBox')) {
+    clone.setAttribute('viewBox', `0 0 ${widthMm} ${heightMm}`)
+  }
+
+  // Inline all <image> href/xlink:href (e.g. /yemen_calligraphy.svg, emblem, photo, QR, barcode)
+  const svgImgs = Array.from(clone.querySelectorAll('image'))
+  const [{ regularDataUrl, boldDataUrl }] = await Promise.all([
+    loadEmbeddedFonts(),
+    Promise.all(
+      svgImgs.map(async (imgEl) => {
+        const rawHref = imgEl.getAttribute('href') || imgEl.getAttribute('xlink:href') || ''
+        if (rawHref && !rawHref.startsWith('data:')) {
+          const inlined = await fetchAsDataUrlCached(rawHref)
+          imgEl.setAttribute('href', inlined)
+          imgEl.setAttribute('xlink:href', inlined)
+        }
+      })
+    ),
+  ])
+
+  // Inject embedded MinistryArabic @font-face inside <defs><style> so SVG rasterizes crisp Arabic
+  const fontStyle = document.createElementNS('http://www.w3.org/2000/svg', 'style')
+  fontStyle.textContent = `
+    @font-face {
+      font-family: 'MinistryArabic';
+      src: url('${regularDataUrl}') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'MinistryArabic';
+      src: url('${boldDataUrl}') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+    }
+  `
+  clone.insertBefore(fontStyle, clone.firstChild)
+
+  const serializer = new XMLSerializer()
+  let svgStr = serializer.serializeToString(clone)
+  // eslint-disable-next-line no-control-regex
+  svgStr = svgStr.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+
+  const img = new Image()
+  img.decoding = 'sync'
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve()
+    img.onerror = (err) => reject(new Error(`Failed to rasterize SVG sheet: ${String(err)}`))
+    img.src = `data:image/svg+xml;base64,${utf8ToBase64(svgStr)}`
+  })
+  if (typeof img.decode === 'function') {
+    try {
+      await img.decode()
+    } catch {
+      // Already decoded
+    }
+  }
+  await new Promise((r) => setTimeout(r, 80))
+
+  const canvas = document.createElement('canvas')
+  canvas.width = targetPxW
+  canvas.height = targetPxH
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas 2D context is unavailable')
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, targetPxW, targetPxH)
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(img, 0, 0, targetPxW, targetPxH)
+
+  return { canvas, widthMm, heightMm, dpi, formatLabel }
+}
+
+/**
+ * Download an SVG Answer Sheet (OMR A5/A4) as Ultra-High-Resolution PNG (600 DPI).
+ */
+export async function exportSvgSheetImage(
+  svgEl: SVGSVGElement | null,
+  options: SvgSheetExportOptions
+): Promise<PaperExportResult> {
+  if (!svgEl) throw new Error('Target SVG sheet element was not found')
+  const { canvas, widthMm, heightMm, dpi, formatLabel } = await renderSvgSheetToCanvas(svgEl, options)
+  const blob = await canvasToPngBlob(canvas)
+  const safeBase = sanitizeFilename(options.filenameBase)
+  const sizeTag = Math.abs(heightMm - 148.5) < 2 ? 'A5' : 'A4'
+  saveAs(blob, `${safeBase}_${sizeTag}_${dpi}DPI.png`)
+  return {
+    pages: 1,
+    widthPx: canvas.width,
+    heightPx: canvas.height,
+    widthMm,
+    heightMm,
+    dpi,
+    formatLabel,
+  }
+}
+
+/**
+ * Download an SVG Answer Sheet (OMR A5/A4) as an exact-millimeter ISO 32000-1 Print-Ready PDF (600 DPI).
+ */
+export async function exportSvgSheetPdf(
+  svgEl: SVGSVGElement | null,
+  options: SvgSheetExportOptions
+): Promise<PaperExportResult> {
+  if (!svgEl) throw new Error('Target SVG sheet element was not found')
+  const { canvas, widthMm, heightMm, dpi, formatLabel } = await renderSvgSheetToCanvas(svgEl, options)
+  const pdfBytes = buildExactSizePdfFromCanvases([canvas], widthMm, heightMm, 0.97)
+  const safeBase = sanitizeFilename(options.filenameBase)
+  const sizeTag = Math.abs(heightMm - 148.5) < 2 ? 'A5' : 'A4'
+  saveAs(new Blob([pdfBytes], { type: 'application/pdf' }), `${safeBase}_${sizeTag}.pdf`)
+  return {
+    pages: 1,
+    widthPx: canvas.width,
+    heightPx: canvas.height,
     widthMm,
     heightMm,
     dpi,

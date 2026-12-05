@@ -781,22 +781,26 @@
       </template>
     </CustomDialog>
 
-    <!-- Approve & Freeze Confirmation Dialog -->
+    <!-- Approve, Seat & Freeze Confirmation Dialog -->
     <CustomDialog
       v-model="approveConfirmDialog"
-      width="520"
-      title="اعتماد الاختبار وتجميد المفاتيح (SHA-256)"
-      subTitle="إغلاق النماذج رسمياً وتوليد البصمات الرقمية"
+      width="540"
+      title="اعتماد الاختبار وتسكين الطلاب"
+      subTitle="تسكين الطلاب على النماذج وتجميد مفاتيح الإجابة (SHA-256)"
     >
       <p class="text-body-2 mb-3">
-        هل أنت متأكد من اعتماد اختبار <strong>{{ exam?.title }}</strong> وتجميد جميع نماذجه ({{ exam?.versions?.length || 0 }} نموذجاً)؟
+        هل أنت متأكد من اعتماد اختبار <strong>{{ exam?.title }}</strong> وتسكين الطلاب بالتناوب على جميع نماذجه ({{ exam?.versions?.length || 0 }} نموذجاً)؟
       </p>
       <v-alert type="info" variant="tonal" density="compact" class="rounded-xl text-caption mb-2">
-        بعد الاعتماد سيتم توليد مفتاح إجابة مجمّد ببصمة SHA-256 لكل نموذج ولن يُسمح بإضافة أو استبدال أو حذف أي نموذج إلا بعد إلغاء الاعتماد.
+        <ul class="ps-4 mb-0">
+          <li>حصر وتسكين الطلاب النشطين وفق الصف/المسار والنطاق الجغرافي (لا يتم الاعتماد دون وجود طلاب للتسكين).</li>
+          <li>توزيع النماذج دورياً بالتسلسل وتوليد أرقام الجلوس والأرقام السرية.</li>
+          <li>تجميد مفاتيح الإجابة ببصمة SHA-256 وقفل النماذج والأسئلة ضد أي تعديل أو حذف إلا بعد إلغاء الاعتماد.</li>
+        </ul>
       </v-alert>
       <template #actions>
         <custom-btn label="إلغاء" variant="text" class="font-weight-bold" :click="() => approveConfirmDialog = false" />
-        <custom-btn type="add" label="تأكيد الاعتماد والتجميد" color="success" :loading="approvingExam" class="font-weight-bold" :click="performApproveExam" />
+        <custom-btn type="add" label="تأكيد الاعتماد وتسكين الطلاب" color="success" :loading="approvingExam" class="font-weight-bold" :click="performApproveExam" />
       </template>
     </CustomDialog>
 
@@ -1209,10 +1213,10 @@ export default {
         await this.refreshExamDetails()
         this.approveConfirmDialog = false
         if (this.$alert) {
-          this.$alert('success', { message: res?.message || 'تم اعتماد الاختبار وتجميد جميع مفاتيح الإجابة ببصمة SHA-256 بنجاح' })
+          this.$alert('success', { message: res?.message || `تم اعتماد الاختبار وتسكين (${res?.studentsCount || 0}) طالب وتجميد المفاتيح بـ SHA-256 بنجاح` })
         }
       } catch (err) {
-        const msg = err?.response?.data?.error || err?.response?.data?.detail || 'فشل اعتماد الاختبار'
+        const msg = err?.response?.data?.message || err?.response?.data?.error || err?.response?.data?.detail || 'فشل اعتماد الاختبار'
         if (this.$alert) {
           this.$alert('errorData', { message: msg })
         }

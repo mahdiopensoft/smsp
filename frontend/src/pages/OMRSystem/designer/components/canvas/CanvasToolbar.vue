@@ -108,14 +108,26 @@
         طباعة
       </v-btn>
       <v-btn
-        color="primary"
+        color="teal-darken-1"
+        variant="tonal"
         size="small"
         rounded="lg"
         class="font-weight-bold"
-        prepend-icon="mdi-download"
+        prepend-icon="mdi-file-image-outline"
         @click="$emit('export-png')"
       >
-        تنزيل PNG عالية الدقة
+        تنزيل صورة (600 DPI)
+      </v-btn>
+      <v-btn
+        color="deep-orange-darken-1"
+        variant="tonal"
+        size="small"
+        rounded="lg"
+        class="font-weight-bold"
+        prepend-icon="mdi-file-pdf-box"
+        @click="$emit('export-pdf')"
+      >
+        تنزيل PDF
       </v-btn>
     </div>
   </div>
@@ -142,5 +154,6 @@ defineEmits<{
   (e: 'export-json'): void
   (e: 'print'): void
   (e: 'export-png'): void
+  (e: 'export-pdf'): void
 }>()
 </script>

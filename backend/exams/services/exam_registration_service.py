@@ -1,28 +1,11 @@
 import uuid
 from exams.models.StudentExamRegistration import StudentExamRegistration
 
-def register_students_for_exam(exam, user=None):
+def get_eligible_students_queryset(exam):
     """
-    Registers and distributes students for an officially approved exam across its versions,
-    respecting class track / specialization, geographic scope, and model-region assignments.
-    Also cryptographically freezes answer keys for the exam models.
-    Returns the count of registered students.
+    Returns the queryset of active students eligible to be seated for the given exam,
+    filtered by class track / university specialization and geographic scope.
     """
-    created_versions = list(exam.versions.filter(is_deleted=False).order_by('sequence_order', 'versionCode', 'id'))
-    if not created_versions:
-        return 0
-
-    existing_count = StudentExamRegistration.objects.filter(examVersion__exam=exam, is_deleted=False).count()
-    if existing_count > 0:
-        # Already registered! Freeze keys if needed and return existing count
-        for v in created_versions:
-            try:
-                if v.key_status != v.KeyStatus.FROZEN:
-                    v.freeze_key(user=user)
-            except Exception:
-                pass
-        return existing_count
-
     from academic.models.common.Student import Student
     from academic.utils.organization_helpers import resolve_gov_and_dir_ids, resolve_core_org_geo_ids
     from django.db.models import Q
@@ -85,6 +68,34 @@ def register_students_for_exam(exam, user=None):
                 Q(organization__fk_governorate_id=exam.governorate_id)
             )
 
+    return student_qs
+
+
+def register_students_for_exam(exam, user=None):
+    """
+    Registers and distributes students for an officially approved exam across its versions,
+    respecting class track / specialization, geographic scope, and model-region assignments.
+    Also cryptographically freezes answer keys for the exam models.
+    Returns the count of registered students.
+    """
+    from academic.utils.organization_helpers import resolve_core_org_geo_ids
+
+    created_versions = list(exam.versions.filter(is_deleted=False).order_by('sequence_order', 'versionCode', 'id'))
+    if not created_versions:
+        return 0
+
+    existing_count = StudentExamRegistration.objects.filter(examVersion__exam=exam, is_deleted=False).count()
+    if existing_count > 0:
+        # Already registered! Freeze keys if needed and return existing count
+        for v in created_versions:
+            try:
+                if v.key_status != v.KeyStatus.FROZEN:
+                    v.freeze_key(user=user)
+            except Exception:
+                pass
+        return existing_count
+
+    student_qs = get_eligible_students_queryset(exam)
     students = list(
         student_qs.select_related(
             'directorate',

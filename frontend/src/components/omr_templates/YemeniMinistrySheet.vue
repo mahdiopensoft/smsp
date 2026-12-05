@@ -4,6 +4,7 @@ import { EAGLE_OFFICIAL_BASE64 } from '@/assets/eagleBase64'
 import { resolveEmblemSrc } from '@/assets/omrEmblems'
 import JsBarcode from 'jsbarcode'
 import QRCode from 'qrcode'
+import { exportSvgSheetImage, exportSvgSheetPdf } from './questionPaperExporter'
 
 const props = withDefaults(
   defineProps<{
@@ -126,8 +127,8 @@ const props = withDefaults(
     studentSignature: '',
     showSimulatedHandwriting: false,
     republicName: 'الجمهورية اليمنية',
-    ministryName: 'وزارة التربية والتعليم',
-    sectorName: 'قطاع المناهج والتوجيه — لجان الاختبارات',
+    ministryName: 'وزارة التربية والتعليم والبحث العلمي',
+    sectorName: 'اللجنة العليا للاختبارات',
     committeeName: 'لجنة المطبعة السرية المركزية',
     examStageTitle: 'اختبار الشهادة الثانوية العامة (القسم العلمي)',
     emblemType: 'republic_eagle',
@@ -142,16 +143,25 @@ const props = withDefaults(
     labelCenter: 'المركز',
     labelCenterCode: 'رقم المركز',
     labelEnvelope: 'مظروف',
-    instruction1: '1- يجب أن يكون تظليل الدائرة بقلم جاف أسود أو أزرق بشكل كامل مثال:',
-    instruction2: '2 - تأكد من تظليل إجاباتك في الأماكن المخصصة لها.',
-    instruction3: '3 - يمنع استخدام المصحح.',
-    instruction4: '4 - لن تقبل الإجابات مالم تسجل على هذه الورقة، اترك لنفسك وقتاً كافياً لنقل الإجابات.',
-    instructionCorrectLabel: 'واجب',
+    instruction1: '1- يجب أن يكون تظليل الدائرة بقلم جاف أزرق أو أسود وبشكل كامل كما في الشكل جانباً.',
+    instruction2: '2- احرص على تظليل إجابتك في أماكنها المخصصة.',
+    instruction3: '3- لن تقبل الإجابات مالم تسجل على هذه الورقة، امنح نفسك الوقت الكافي لنقل الإجابات.',
+    instruction4: '4- التلاعب بورقة الإجابة كـ (استخدام المصحح، ثقب دائرة الإجابة، استخدام القصاصات الورقية فوق دائرة الإجابة) يلغي إجابة السؤال.',
+    instructionCorrectLabel: 'المعتمدة',
   }
 )
 
 const displaySerialNumber = computed(() => props.serialNumber || props.modelCode || '148')
 const displayCenterName = computed(() => props.centerName || props.schoolName || 'سالم قطن — معين')
+
+const isRepublicCalligraphy = computed(() =>
+  String(props.republicName || '').includes('الجمهورية اليمنية')
+)
+
+const isEnglishSubject = computed(() => {
+  if (props.questionDirection === 'ltr' || props.tfBubbleType === 'english') return true
+  return /(english|إنجليز|انجليز)/i.test(String(props.examSubject || ''))
+})
 
 const resolvedEmblemSrc = computed<string>(() => {
   if (props.showEmblem === false || props.emblemType === 'none') {
@@ -201,36 +211,89 @@ const computedQrValue = computed(() => {
     return String(props.qrValue).trim()
   }
   const seat = String(props.seatNumber || '').trim()
-  const model = String(props.modelCode || 'A').trim()
-  const subj = String(props.examSubject || 'EXAM').trim()
-  const center = String(props.centerCode || props.centerName || 'CENTER').trim()
-  return seat ? `${subj}|${model}|${seat}|${center}` : ''
+  if (!seat) return ''
+  const subjCode = String(props.subjectCode || '1').replace(/\D+/g, '') || '1'
+  const rawModel = String(props.modelCode || '1').trim()
+  const modelNum = rawModel.replace(/\D+/g, '').replace(/^0+/, '') || rawModel || '1'
+  return `${subjCode}P.${modelNum}N${seat}`
 })
 
 const barcodeDataUrl = ref('')
+const topLeftBarcodeDataUrl = ref('')
 const qrDataUrl = ref('')
+const svgSheetRef = ref<SVGSVGElement | null>(null)
+
+async function exportHighResImage(dpi = 600) {
+  const isA4 = props.layoutMode === 'full_a4'
+  return exportSvgSheetImage(svgSheetRef.value, {
+    filenameBase: `ورقة_الإجابة_${props.examSubject || 'الاختبار'}_${props.seatNumber || props.modelCode || 'نموذج'}`,
+    widthMm: 210,
+    heightMm: isA4 ? 297 : 148.5,
+    dpi,
+  })
+}
+
+async function exportOfficialPdf(dpi = 600) {
+  const isA4 = props.layoutMode === 'full_a4'
+  return exportSvgSheetPdf(svgSheetRef.value, {
+    filenameBase: `ورقة_الإجابة_${props.examSubject || 'الاختبار'}_${props.seatNumber || props.modelCode || 'نموذج'}`,
+    widthMm: 210,
+    heightMm: isA4 ? 297 : 148.5,
+    dpi,
+  })
+}
+
+defineExpose({
+  exportHighResImage,
+  exportOfficialPdf,
+})
 
 const updateBarcodeAndQr = async () => {
   const bcVal = computedBarcodeValue.value
   const qrVal = computedQrValue.value
 
-  // 1. Generate real Code-128 Barcode via JsBarcode
+  // 1. Generate real Code-128 Barcodes via JsBarcode (Bottom + Top-Right = Seat/Barcode, Top-Left = Sheet/Model Code)
   if (typeof document !== 'undefined') {
-    try {
-      const canvas = document.createElement('canvas')
-      JsBarcode(canvas, bcVal, {
-        format: 'CODE128',
-        displayValue: false,
-        margin: 10,
-        lineColor: '#000000',
-        background: '#ffffff',
-        width: 2,
-        height: 60,
-      })
-      barcodeDataUrl.value = canvas.toDataURL('image/png')
-    } catch (bcErr) {
-      console.warn('JsBarcode generation failed:', bcErr)
+    if (bcVal) {
+      try {
+        const canvas = document.createElement('canvas')
+        JsBarcode(canvas, bcVal, {
+          format: 'CODE128',
+          displayValue: false,
+          margin: 6,
+          lineColor: '#000000',
+          background: '#ffffff',
+          width: 2.2,
+          height: 54,
+        })
+        barcodeDataUrl.value = canvas.toDataURL('image/png')
+      } catch (bcErr) {
+        console.warn('JsBarcode generation failed:', bcErr)
+        barcodeDataUrl.value = ''
+      }
+    } else {
       barcodeDataUrl.value = ''
+    }
+
+    if (qrVal) {
+      try {
+        const canvas2 = document.createElement('canvas')
+        JsBarcode(canvas2, qrVal, {
+          format: 'CODE128',
+          displayValue: false,
+          margin: 6,
+          lineColor: '#000000',
+          background: '#ffffff',
+          width: 2.2,
+          height: 54,
+        })
+        topLeftBarcodeDataUrl.value = canvas2.toDataURL('image/png')
+      } catch (bcErr2) {
+        console.warn('Top-left JsBarcode generation failed:', bcErr2)
+        topLeftBarcodeDataUrl.value = ''
+      }
+    } else {
+      topLeftBarcodeDataUrl.value = ''
     }
   }
 
@@ -313,12 +376,12 @@ const activeMcqChoices = computed<string[]>(() => {
 })
 
 const activeTfChoices = computed(() => {
-  const bType = props.tfBubbleType || 'arabic'
-  if (bType === 'english') {
+  const bType = props.tfBubbleType || (isEnglishSubject.value ? 'english' : 'arabic')
+  if (bType === 'english' || (isEnglishSubject.value && bType === 'arabic')) {
     return {
       keys: ['T', 'F'],
       labels: { T: 'T', F: 'F' } as Record<string, string>,
-      headerLabels: ['F', 'T'] as [string, string],
+      headerLabels: ['False', 'True'] as [string, string],
     }
   }
   if (bType === 'symbols') {
@@ -378,9 +441,9 @@ function createMcqColumn(id: string, title: string, startQ: number, endQ: number
   }
 
   // Headers visually ordered left-to-right:
-  // Far left is choicePositions[n-1], down to choicePositions[0], then 'س' at qNumX
+  // Far left is choicePositions[n-1], down to choicePositions[0], then 'س'/'Q' at qNumX
   const headers = [...choicePositions].reverse().map(cp => ({ label: cp.label, x: cp.x }))
-  headers.push({ label: 'س', x: qNumX })
+  headers.push({ label: isEnglishSubject.value ? 'Q' : 'س', x: qNumX })
 
   return {
     id,
@@ -411,7 +474,7 @@ function createTfColumn(id: string, title: string, startQ: number, endQ: number,
   const headers = [
     { label: tf.headerLabels[0], x: 3.5 },  // Left: False
     { label: tf.headerLabels[1], x: 11.5 }, // Right: True
-    { label: 'س', x: qNumX },
+    { label: isEnglishSubject.value ? 'Q' : 'س', x: qNumX },
   ]
 
   return {
@@ -892,6 +955,7 @@ function handleBubbleClick(q: number, choice: string) {
   <!-- ══════════════════════════════════════════════════════════════════════ -->
   <svg
     v-if="layoutMode === 'full_a4'"
+    ref="svgSheetRef"
     xmlns="http://www.w3.org/2000/svg"
     xmlns:xlink="http://www.w3.org/1999/xlink"
     viewBox="0 0 210 297"
@@ -904,9 +968,12 @@ function handleBubbleClick(q: number, choice: string) {
     <!-- Outer Printable Border -->
     <rect x="8" y="8" width="194" height="281" fill="#ffffff" stroke="#000000" stroke-width="0.8" />
 
-    <!-- Corner Optical Fiducials -->
+    <!-- Corner Optical Fiducials (Authentic Ministry Hollow-Center Squares: 85.4% fill) -->
     <g class="fiducial-marks">
-      <rect v-for="f in fiducialsA4" :key="f.id" :x="f.x" :y="f.y" width="5.5" height="5.5" fill="#000000" />
+      <g v-for="f in fiducialsA4" :key="f.id">
+        <rect :x="f.x" :y="f.y" width="5.5" height="5.5" fill="#000000" />
+        <rect :x="f.x + 1.7" :y="f.y + 1.7" width="2.1" height="2.1" fill="#ffffff" />
+      </g>
     </g>
 
     <!-- ── 1. Official Header Across Top ───────────────────────────── -->
@@ -914,10 +981,11 @@ function handleBubbleClick(q: number, choice: string) {
       <!-- Official Emblem / Eagle -->
       <image v-if="resolvedEmblemSrc" :href="resolvedEmblemSrc" :xlink:href="resolvedEmblemSrc" x="160" y="0" width="22" height="17" preserveAspectRatio="xMidYMid meet" />
 
-      <!-- Official Text -->
-      <text x="95" y="4" font-size="3" font-weight="bold" text-anchor="middle" font-family="Arial, sans-serif">الجمهورية اليمنية</text>
-      <text x="95" y="7.8" font-size="2.6" font-weight="bold" text-anchor="middle" font-family="Arial, sans-serif">وزارة التربية والتعليم — قطاع المناهج والتوجيه</text>
-      <text x="95" y="11.2" font-size="2.1" text-anchor="middle" font-family="Arial, sans-serif">الإدارة العامة للاختبارات — لجنة المطبعة السرية المركزية</text>
+      <!-- Official Calligraphy & Ministry Lines -->
+      <image v-if="isRepublicCalligraphy" href="/yemen_calligraphy.svg" xlink:href="/yemen_calligraphy.svg" x="67" y="-0.6" width="56" height="5.6" preserveAspectRatio="xMidYMid meet" />
+      <text v-else x="95" y="4" font-size="3" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', Arial, sans-serif">{{ republicName }}</text>
+      <text x="95" y="7.8" font-size="2.5" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', Arial, sans-serif">{{ ministryName }}</text>
+      <text x="95" y="11.2" font-size="2.1" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', Arial, sans-serif">{{ sectorName }} — {{ committeeName }}</text>
 
       <!-- Exam Title Banner -->
       <rect x="0" y="13" width="182" height="6.5" fill="#f8fafc" stroke="#000000" stroke-width="0.4" />
@@ -1204,6 +1272,7 @@ function handleBubbleClick(q: number, choice: string) {
   <!-- ══════════════════════════════════════════════════════════════════════ -->
   <svg
     v-else
+    ref="svgSheetRef"
     xmlns="http://www.w3.org/2000/svg"
     xmlns:xlink="http://www.w3.org/1999/xlink"
     viewBox="0 0 210 148.5"
@@ -1213,117 +1282,147 @@ function handleBubbleClick(q: number, choice: string) {
     dir="rtl"
     style="background: #ffffff; display: block; margin: 0 auto; user-select: none; max-width: 100%; aspect-ratio: 210 / 148.5;"
   >
-    <!-- Outer Printable Border -->
-    <rect x="4" y="4" width="202" height="140.5" fill="#ffffff" stroke="#000000" stroke-width="0.7" />
+    <!-- Outer Printable Border (Crisp Hairline Ministry Frame) -->
+    <rect x="4" y="4" width="202" height="140.5" fill="#ffffff" stroke="#000000" stroke-width="0.4" />
 
-    <!-- Four Corner Optical Fiducials (5.5 x 5.5 mm with strict OpenCV Quiet Zones) -->
+    <!-- Four Corner Optical Fiducials (Authentic Ministry Hollow-Center 5.5x5.5mm Squares: 85.4% fill, 100% OpenCV compatible) -->
     <g class="fiducial-marks">
-      <rect x="6" y="6" width="5.5" height="5.5" fill="#000000" />
-      <rect x="198.5" y="6" width="5.5" height="5.5" fill="#000000" />
-      <rect x="6" y="137.0" width="5.5" height="5.5" fill="#000000" />
-      <rect x="198.5" y="137.0" width="5.5" height="5.5" fill="#000000" />
+      <g v-for="f in fiducialsA5" :key="f.id">
+        <rect :x="f.x" :y="f.y" width="5.5" height="5.5" fill="#000000" />
+        <rect :x="f.x + 1.7" :y="f.y + 1.7" width="2.1" height="2.1" fill="#ffffff" />
+      </g>
     </g>
 
-    <!-- ── Right Side: Authentic Student Information Card (12mm Margin: x=136 to 198) ── -->
+    <!-- Top Dual Real Scannable Code-128 Barcodes (Exact Original Ministry Positions along Top Edge) -->
+    <g id="top-barcodes-a5">
+      <!-- Top-Left Barcode: Encodes Sheet/Model Code (e.g. 7P.1N300001) -->
+      <image
+        v-if="topLeftBarcodeDataUrl"
+        :href="topLeftBarcodeDataUrl"
+        x="17.0"
+        y="6.8"
+        width="44.0"
+        height="4.4"
+        preserveAspectRatio="none"
+      />
+      <!-- Top-Right Barcode: Encodes Seat / Full Barcode Value -->
+      <image
+        v-if="barcodeDataUrl"
+        :href="barcodeDataUrl"
+        x="108.0"
+        y="6.8"
+        width="54.0"
+        height="4.4"
+        preserveAspectRatio="none"
+      />
+    </g>
+
+    <!-- ── Right Side: Authentic Student Information Card (Crisp Hairline 0.25mm Ministry Borders — Zero Double-Thick Stacking!) ── -->
     <g id="student-info-card-a5">
-      <!-- 1. Header Box (Emblem on Right if present, Official Texts on Left) -->
-      <rect x="136" y="19.5" width="62" height="15.5" fill="#ffffff" stroke="#000000" stroke-width="0.5" />
+      <!-- Single Unified Outer Frame for Entire Card (x=136..198, y=19.5..85.5) -->
+      <rect x="136" y="19.5" width="62" height="66.0" fill="#ffffff" stroke="#000000" stroke-width="0.32" />
+
+      <!-- 1. Header Band (y=19.5..35.0) -->
+      <line x1="136" y1="35.0" x2="198" y2="35.0" stroke="#000000" stroke-width="0.24" />
       <template v-if="resolvedEmblemSrc">
-        <line x1="168" y1="19.5" x2="168" y2="35.0" stroke="#000000" stroke-width="0.4" />
-        <!-- Emblem (Right Half: x=168 to 198) -->
-        <image :href="resolvedEmblemSrc" :xlink:href="resolvedEmblemSrc" x="170.0" y="20.2" width="26" height="14.0" preserveAspectRatio="xMidYMid meet" />
-        <!-- Ministry / Institution Official Text (Left Half: x=136 to 168) -->
-        <text x="152.0" y="22.8" :font-size="fitCellFontSize(republicName, 20, 2.2, 1.2)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ republicName }}</text>
-        <text x="152.0" y="26.0" :font-size="fitCellFontSize(ministryName, 22, 1.8, 1.1)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ ministryName }}</text>
-        <text x="152.0" y="29.0" :font-size="fitCellFontSize(sectorName, 26, 1.3, 0.95)" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ sectorName }}</text>
-        <text x="152.0" y="32.0" :font-size="fitCellFontSize(committeeName, 24, 1.3, 0.95)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ committeeName }}</text>
+        <line x1="172" y1="19.5" x2="172" y2="35.0" stroke="#000000" stroke-width="0.22" />
+        <!-- Emblem (Right Side: x=172 to 198) -->
+        <image :href="resolvedEmblemSrc" :xlink:href="resolvedEmblemSrc" x="174.5" y="20.2" width="21" height="14.0" preserveAspectRatio="xMidYMid meet" />
+        <!-- Ministry / Institution Official Calligraphy & Lines (Left Side: x=136 to 172, center=154) -->
+        <image
+          v-if="isRepublicCalligraphy"
+          href="/yemen_calligraphy.svg"
+          xlink:href="/yemen_calligraphy.svg"
+          x="138.0"
+          y="20.0"
+          width="32.0"
+          height="5.2"
+          preserveAspectRatio="xMidYMid meet"
+        />
+        <text v-else x="154.0" y="23.4" :font-size="fitCellFontSize(republicName, 20, 2.2, 1.2)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ republicName }}</text>
+        <text x="154.0" y="27.3" :font-size="fitCellFontSize(ministryName, 30, 1.55, 1.05)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ ministryName }}</text>
+        <text x="154.0" y="30.2" :font-size="fitCellFontSize(sectorName, 28, 1.45, 1.0)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ sectorName }}</text>
+        <text x="154.0" y="33.1" :font-size="fitCellFontSize(committeeName, 28, 1.45, 1.0)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ committeeName }}</text>
       </template>
       <template v-else>
         <!-- Full-width Official Text without Emblem (x=136 to 198, centered at 167.0) -->
-        <text x="167.0" y="23.0" :font-size="fitCellFontSize(republicName, 32, 2.4, 1.4)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ republicName }}</text>
-        <text x="167.0" y="26.4" :font-size="fitCellFontSize(ministryName, 34, 2.0, 1.3)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ ministryName }}</text>
-        <text x="167.0" y="29.5" :font-size="fitCellFontSize(sectorName, 40, 1.5, 1.05)" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ sectorName }}</text>
-        <text x="167.0" y="32.5" :font-size="fitCellFontSize(committeeName, 38, 1.5, 1.05)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ committeeName }}</text>
+        <image
+          v-if="isRepublicCalligraphy"
+          href="/yemen_calligraphy.svg"
+          xlink:href="/yemen_calligraphy.svg"
+          x="147.0"
+          y="20.0"
+          width="40.0"
+          height="5.4"
+          preserveAspectRatio="xMidYMid meet"
+        />
+        <text v-else x="167.0" y="23.4" :font-size="fitCellFontSize(republicName, 32, 2.4, 1.4)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ republicName }}</text>
+        <text x="167.0" y="27.3" :font-size="fitCellFontSize(ministryName, 34, 1.85, 1.2)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ ministryName }}</text>
+        <text x="167.0" y="30.3" :font-size="fitCellFontSize(sectorName, 40, 1.55, 1.05)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ sectorName }}</text>
+        <text x="167.0" y="33.3" :font-size="fitCellFontSize(committeeName, 38, 1.55, 1.05)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ committeeName }}</text>
       </template>
 
-      <!-- 2. Title Banner Box -->
-      <rect x="136" y="35.0" width="62" height="6.5" fill="#ffffff" stroke="#000000" stroke-width="0.5" />
-      <text x="167.0" y="38.0" :font-size="fitCellFontSize(examStageTitle, 36, 2.0, 1.3)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">
+      <!-- 2. Title Banner Band (y=35.0..41.5) -->
+      <line x1="136" y1="41.5" x2="198" y2="41.5" stroke="#000000" stroke-width="0.24" />
+      <text x="167.0" y="38.0" :font-size="fitCellFontSize(examStageTitle, 36, 2.0, 1.3)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">
         {{ examStageTitle }}
       </text>
-      <text x="167.0" y="40.4" font-size="1.45" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">
+      <text x="167.0" y="40.4" font-size="1.45" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">
         {{ displayExamYearFormatted }}
       </text>
 
-      <!-- 3. Metadata Table (4 Rows: x=136 to 198) -->
-      <rect x="136" y="41.5" width="62" height="16.0" fill="#ffffff" stroke="#000000" stroke-width="0.5" />
-      <line x1="187" y1="41.5" x2="187" y2="57.5" stroke="#000000" stroke-width="0.4" />
-      <line x1="136" y1="45.5" x2="198" y2="45.5" stroke="#000000" stroke-width="0.35" />
-      <line x1="136" y1="49.5" x2="198" y2="49.5" stroke="#000000" stroke-width="0.35" />
-      <line x1="136" y1="53.5" x2="198" y2="53.5" stroke="#000000" stroke-width="0.35" />
+      <!-- 3. Metadata Table (4 Rows: y=41.5..57.5) -->
+      <line x1="187" y1="41.5" x2="187" y2="69.0" stroke="#000000" stroke-width="0.22" />
+      <line x1="136" y1="45.5" x2="198" y2="45.5" stroke="#000000" stroke-width="0.22" />
+      <line x1="136" y1="49.5" x2="198" y2="49.5" stroke="#000000" stroke-width="0.22" />
+      <line x1="136" y1="53.5" x2="198" y2="53.5" stroke="#000000" stroke-width="0.22" />
+      <line x1="136" y1="57.5" x2="198" y2="57.5" stroke="#000000" stroke-width="0.24" />
 
       <!-- Row 1: المادة -->
-      <text x="192.5" y="44.2" :font-size="fitCellFontSize(labelSubject, 6, 1.5, 0.9)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ labelSubject }}</text>
-      <text x="161.5" y="44.3" :font-size="fitCellFontSize(examSubject, 24, 2.2, 1.2)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ examSubject }}</text>
+      <text x="192.5" y="44.2" :font-size="fitCellFontSize(labelSubject, 6, 1.5, 0.9)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ labelSubject }}</text>
+      <text x="161.5" y="44.3" :font-size="fitCellFontSize(examSubject, 24, 2.2, 1.2)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ examSubject }}</text>
 
       <!-- Row 2: المحافظة والمديرية -->
-      <text x="192.5" y="48.2" :font-size="fitCellFontSize(labelGovernorate, 6, 1.4, 0.9)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ labelGovernorate }}</text>
-      <text x="179.5" y="48.2" :font-size="fitCellFontSize(governorate, 8, 1.6, 1.0)" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ governorate }}</text>
-      <line x1="172" y1="45.5" x2="172" y2="49.5" stroke="#000000" stroke-width="0.3" />
-      <text x="166.0" y="48.2" :font-size="fitCellFontSize(labelDirectorate, 6, 1.4, 0.9)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ labelDirectorate }}</text>
-      <line x1="160" y1="45.5" x2="160" y2="49.5" stroke="#000000" stroke-width="0.3" />
-      <text x="148.0" y="48.2" :font-size="fitCellFontSize(directorate, 15, 1.6, 1.0)" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ directorate }}</text>
+      <text x="192.5" y="48.2" :font-size="fitCellFontSize(labelGovernorate, 6, 1.4, 0.9)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ labelGovernorate }}</text>
+      <text x="179.5" y="48.2" :font-size="fitCellFontSize(governorate, 8, 1.6, 1.0)" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ governorate }}</text>
+      <line x1="172" y1="45.5" x2="172" y2="49.5" stroke="#000000" stroke-width="0.22" />
+      <text x="166.0" y="48.2" :font-size="fitCellFontSize(labelDirectorate, 6, 1.4, 0.9)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ labelDirectorate }}</text>
+      <line x1="160" y1="45.5" x2="160" y2="49.5" stroke="#000000" stroke-width="0.22" />
+      <text x="148.0" y="48.2" :font-size="fitCellFontSize(directorate, 15, 1.6, 1.0)" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ directorate }}</text>
 
       <!-- Row 3: المركز -->
-      <text x="192.5" y="52.2" :font-size="fitCellFontSize(labelCenter, 6, 1.4, 0.9)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ labelCenter }}</text>
-      <text x="161.5" y="52.2" :font-size="fitCellFontSize(displayCenterName, 26, 1.8, 1.1)" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ displayCenterName }}</text>
+      <text x="192.5" y="52.2" :font-size="fitCellFontSize(labelCenter, 6, 1.4, 0.9)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ labelCenter }}</text>
+      <text x="161.5" y="52.2" :font-size="fitCellFontSize(displayCenterName, 26, 1.8, 1.1)" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ displayCenterName }}</text>
 
       <!-- Row 4: رقم المركز والمظروف -->
-      <text x="192.5" y="56.2" :font-size="fitCellFontSize(labelCenterCode, 6, 1.3, 0.85)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ labelCenterCode }}</text>
+      <text x="192.5" y="56.2" :font-size="fitCellFontSize(labelCenterCode, 6, 1.3, 0.85)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ labelCenterCode }}</text>
       <text x="175.5" y="56.2" :font-size="fitCellFontSize(centerCode, 10, 2.2, 1.2)" font-weight="bold" text-anchor="middle" font-family="'Courier New', monospace">{{ centerCode }}</text>
-      <line x1="164" y1="53.5" x2="164" y2="57.5" stroke="#000000" stroke-width="0.3" />
-      <text x="157.0" y="56.2" :font-size="fitCellFontSize(labelEnvelope, 6, 1.3, 0.85)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ labelEnvelope }}</text>
-      <line x1="150" y1="53.5" x2="150" y2="57.5" stroke="#000000" stroke-width="0.3" />
+      <line x1="164" y1="53.5" x2="164" y2="57.5" stroke="#000000" stroke-width="0.22" />
+      <text x="157.0" y="56.2" :font-size="fitCellFontSize(labelEnvelope, 6, 1.3, 0.85)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ labelEnvelope }}</text>
+      <line x1="150" y1="53.5" x2="150" y2="57.5" stroke="#000000" stroke-width="0.22" />
       <text x="143.0" y="56.2" :font-size="fitCellFontSize(envelopeNo, 6, 2.2, 1.2)" font-weight="bold" text-anchor="middle" font-family="'Courier New', monospace">{{ envelopeNo }}</text>
 
-      <!-- 4. Student Printed Name Row 1 (Computer-Printed) -->
-      <rect x="136" y="57.5" width="62" height="5.5" fill="#ffffff" stroke="#000000" stroke-width="0.4" />
-      <text x="167.0" y="61.3" font-size="2.2" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">
+      <!-- 4. Student Name Row (y=57.5..69.0) -->
+      <line x1="136" y1="69.0" x2="198" y2="69.0" stroke="#000000" stroke-width="0.24" />
+      <text x="192.5" y="64.2" font-size="1.75" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">الاسم:</text>
+      <text x="161.5" y="64.2" :font-size="fitCellFontSize(studentName, 26, 2.35, 1.45)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">
         {{ studentName }}
       </text>
 
-      <!-- 5. Student Handwritten Signature Row 2 (Blank for Pen Signature) -->
-      <rect x="136" y="63.0" width="62" height="6.0" fill="#ffffff" stroke="#000000" stroke-width="0.4" />
-      <text
-        v-if="studentSignature || showSimulatedHandwriting"
-        x="167.0"
-        y="67.3"
-        font-family="'Amiri', 'Scheherazade New', 'Traditional Arabic', cursive"
-        font-size="2.2"
-        font-weight="bold"
-        text-anchor="middle"
-        fill="#1e293b"
-      >
-        {{ studentSignature || studentName }}
-      </text>
+      <!-- 5. Seat Number + Serial Number (x=136..180) | Student Photo Box (x=180..198) -->
+      <line x1="180" y1="69.0" x2="180" y2="85.5" stroke="#000000" stroke-width="0.24" />
+      <line x1="136" y1="80.5" x2="180" y2="80.5" stroke="#000000" stroke-width="0.22" />
+      <line x1="158" y1="80.5" x2="158" y2="85.5" stroke="#000000" stroke-width="0.22" />
 
-      <!-- 6 & 7. Authentic Seat Number Box, Serial Number Box, and Separate Right Marker Box (Matches media_1789821869125.png) -->
-      <!-- Seat Number Box (width: 44mm, x=136 to 180) -->
-      <rect x="136" y="69.0" width="44" height="11.5" fill="#ffffff" stroke="#000000" stroke-width="0.5" />
-      <text x="158.0" y="72.2" :font-size="fitCellFontSize(labelSeatNumber, 18, 2.1, 1.4)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ labelSeatNumber }}</text>
-      <line x1="137" y1="73.8" x2="179" y2="73.8" stroke="#888888" stroke-width="0.3" stroke-dasharray="0.8 0.8" />
-      <text x="158.0" y="78.8" font-size="5.6" font-weight="bold" font-family="'Arial', 'Cairo', sans-serif" letter-spacing="1.0" text-anchor="middle">
+      <text x="158.0" y="72.4" :font-size="fitCellFontSize(labelSeatNumber, 18, 2.0, 1.3)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ labelSeatNumber }}</text>
+      <text x="158.0" y="78.8" font-size="5.6" font-weight="bold" font-family="'Arial', sans-serif" letter-spacing="0.8" text-anchor="middle">
         {{ seatNumber }}
       </text>
 
-      <!-- Serial Number Row (width: 44mm, x=136 to 180) -->
-      <rect x="136" y="80.5" width="44" height="5.0" fill="#ffffff" stroke="#000000" stroke-width="0.4" />
-      <line x1="158" y1="80.5" x2="158" y2="85.5" stroke="#000000" stroke-width="0.4" />
-      <text x="169.0" y="84.2" :font-size="fitCellFontSize(labelSerialNumber, 12, 2.0, 1.3)" font-weight="bold" text-anchor="middle" font-family="'Cairo', Arial, sans-serif">{{ labelSerialNumber }}</text>
-      <text x="147.0" y="84.4" font-size="2.8" font-weight="bold" text-anchor="middle" font-family="'Courier New', monospace">{{ displaySerialNumber }}</text>
+      <text x="169.0" y="84.1" :font-size="fitCellFontSize(labelSerialNumber, 12, 1.9, 1.2)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ labelSerialNumber }}</text>
+      <text x="147.0" y="84.2" font-size="2.7" font-weight="bold" text-anchor="middle" font-family="'Courier New', monospace">{{ displaySerialNumber }}</text>
 
-      <!-- Right Photo / Marker Box: Separate Column (x=180 to 198, width: 18mm, height: 16.5mm) -->
-      <rect x="180" y="69.0" width="18" height="16.5" fill="#ffffff" stroke="#000000" stroke-width="0.5" />
+      <!-- Right Photo / Marker Box (x=180..198, y=69.0..85.5) -->
       <image
         v-if="studentPhoto"
         :href="studentPhoto"
@@ -1484,124 +1583,128 @@ function handleBubbleClick(q: number, choice: string) {
       </g>
     </g>
 
-    <!-- ── Bottom Control Zone: 12mm Side Margins (x: 12 to 198) ── -->
+    <!-- ── Bottom Control Zone: Authentic Ministry Bar (Single Divider Only — Matches Real Scan 100%) ── -->
     <g id="bottom-instructions-barcodes-a5">
-      <!-- Outer Rectangle (x: 12 to 175, width: 163, height: 17.0mm) -->
-      <rect x="12" y="114.0" width="163" height="17.0" fill="#ffffff" stroke="#000000" stroke-width="0.5" />
+      <!-- Outer Rectangle (Crisp Hairline Ministry Frame: 0.30mm) -->
+      <rect x="12" y="111.5" width="163" height="21.5" fill="#ffffff" stroke="#000000" stroke-width="0.3" />
 
-      <!-- Left Compartment: Official 1D Linear Barcode (x: 14.5 to 60.5, width: 46) -->
-      <rect x="14.5" y="115.5" width="46" height="14.0" fill="#ffffff" stroke="#000000" stroke-width="0.35" />
-
-      <!-- 1D Linear Barcode (Code-128) -->
-      <g transform="translate(16.0, 116.5)">
+      <!-- LEFT HALF (x=12 to 96, NO internal divider between Barcode/No-Phone and 'غير المعتمدة') -->
+      <!-- Far Left (x=13.5..48.5): No-Mobile-Phone Icon ON TOP + Long Horizontal 1D Barcode ON BOTTOM -->
+      <g transform="translate(13.5, 112.5)">
+        <!-- Authentic No-Mobile-Phone Icon centered above the barcode -->
+        <g transform="translate(17.0, 6.8)">
+          <circle cx="0" cy="0" r="5.3" fill="#ffffff" stroke="#000000" stroke-width="1.25" />
+          <!-- Phone Body -->
+          <rect x="-1.9" y="-3.2" width="3.8" height="6.4" rx="0.55" fill="#000000" />
+          <rect x="-1.3" y="-2.3" width="2.6" height="4.1" fill="#ffffff" />
+          <circle cx="0" cy="2.45" r="0.34" fill="#ffffff" />
+          <!-- Diagonal Prohibition Slash -->
+          <line x1="-3.7" y1="-3.7" x2="3.7" y2="3.7" stroke="#000000" stroke-width="1.35" />
+        </g>
+        <!-- Long Horizontal 1D Linear Barcode at bottom (exact real Ministry proportions) -->
         <image
           v-if="barcodeDataUrl"
           :href="barcodeDataUrl"
-          x="0"
-          y="0"
-          width="43"
-          height="8.8"
+          x="0.5"
+          y="13.5"
+          width="33.0"
+          height="5.6"
           preserveAspectRatio="none"
         />
-        <text x="21.5" y="11.5" font-size="1.6" font-family="'Courier New', monospace" font-weight="bold" text-anchor="middle">{{ computedBarcodeValue }}</text>
       </g>
 
-      <!-- Clean Vertical Divider separating Barcode from Instructions (x=65) -->
-      <line x1="65" y1="114.0" x2="65" y2="131.0" stroke="#000000" stroke-width="0.4" />
+      <!-- 'غير المعتمدة' 8 Invalid Shading Examples (2 Rows × 4 Columns, x=49.5 to 95.0) -->
+      <text x="72.2" y="114.6" font-size="1.95" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">غـير المعـــــــــتمدة</text>
 
-      <!-- Right Compartment: Ministry Instructions (x: 65 to 175) -->
-      <!-- Row 1: Rule 1 text centered at x=149 -->
-      <text
-        x="149"
-        y="118.5"
-        font-size="1.32"
-        font-weight="bold"
-        text-anchor="middle"
-        font-family="'Cairo', Arial, Tahoma, sans-serif"
-        fill="#000000"
-      >
-        {{ instruction1 }}
-      </text>
+      <!-- Top Row (y=119.3): الخطأ | الصح | المصغر | الجزئي (left to right — crisp vector X overlapping bottom-left rim!) -->
+      <g transform="translate(54.5, 119.2)">
+        <circle cx="0" cy="0" r="2.0" fill="#ffffff" stroke="#000000" stroke-width="0.28" />
+        <line x1="-0.9" y1="-0.9" x2="0.9" y2="0.9" stroke="#000000" stroke-width="0.45" stroke-linecap="round" />
+        <line x1="0.9" y1="-0.9" x2="-0.9" y2="0.9" stroke="#000000" stroke-width="0.45" stroke-linecap="round" />
+        <!-- Bold Vector Reject X -->
+        <path d="M -2.5 0.5 L -0.9 2.1 M -0.9 0.5 L -2.5 2.1" stroke="#000000" stroke-width="0.5" stroke-linecap="round" />
+        <text x="0" y="3.55" font-size="1.25" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', Arial, sans-serif">الخطأ</text>
+      </g>
+      <g transform="translate(66.2, 119.2)">
+        <circle cx="0" cy="0" r="2.0" fill="#ffffff" stroke="#000000" stroke-width="0.28" />
+        <path d="M -0.95 0.1 L -0.15 0.95 L 1.15 -0.85" fill="none" stroke="#000000" stroke-width="0.48" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M -2.5 0.5 L -0.9 2.1 M -0.9 0.5 L -2.5 2.1" stroke="#000000" stroke-width="0.5" stroke-linecap="round" />
+        <text x="0" y="3.55" font-size="1.25" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', Arial, sans-serif">الصح</text>
+      </g>
+      <g transform="translate(77.9, 119.2)">
+        <circle cx="0" cy="0" r="2.0" fill="#ffffff" stroke="#000000" stroke-width="0.28" />
+        <circle cx="0" cy="0" r="0.88" fill="#000000" />
+        <path d="M -2.5 0.5 L -0.9 2.1 M -0.9 0.5 L -2.5 2.1" stroke="#000000" stroke-width="0.5" stroke-linecap="round" />
+        <text x="0" y="3.55" font-size="1.25" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', Arial, sans-serif">المصغر</text>
+      </g>
+      <g transform="translate(89.6, 119.2)">
+        <circle cx="0" cy="0" r="2.0" fill="#ffffff" stroke="#000000" stroke-width="0.28" />
+        <!-- Bottom Crescent Fill -->
+        <path d="M -1.8 0.55 A 2.0 2.0 0 0 0 1.8 0.55 A 2.1 1.4 0 0 0 -1.8 0.55 Z" fill="#000000" />
+        <path d="M -2.5 0.5 L -0.9 2.1 M -0.9 0.5 L -2.5 2.1" stroke="#000000" stroke-width="0.5" stroke-linecap="round" />
+        <text x="0" y="3.55" font-size="1.25" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', Arial, sans-serif">الجزئي</text>
+      </g>
 
-      <!-- 5 Sample Bubbles: between x=84 and x=122 -->
-      <!-- Circle 1: Correct Full Shading -->
-      <circle cx="120.0" cy="118.0" r="1.35" fill="#000000" />
-      <text
-        x="115.0"
-        y="118.5"
-        font-size="1.15"
-        font-weight="bold"
-        text-anchor="middle"
-        font-family="'Cairo', Arial, Tahoma, sans-serif"
-        fill="#000000"
-      >
-        {{ instructionCorrectLabel || 'واجب' }}
-      </text>
+      <!-- Bottom Row (y=127.5): المثقوبة | بالمصحح | القصاصات | الجزئي (left to right) -->
+      <g transform="translate(54.5, 127.5)">
+        <circle cx="0" cy="0" r="2.0" fill="#ffffff" stroke="#000000" stroke-width="0.28" />
+        <!-- Punctured Hole Tear -->
+        <polygon points="0,-1.45 1.35,-0.25 0.7,1.35 -0.95,1.2 -1.35,-0.45" fill="#374151" stroke="#000000" stroke-width="0.22" />
+        <path d="M -2.5 0.5 L -0.9 2.1 M -0.9 0.5 L -2.5 2.1" stroke="#000000" stroke-width="0.5" stroke-linecap="round" />
+        <text x="0" y="3.55" font-size="1.25" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', Arial, sans-serif">المثقوبة</text>
+      </g>
+      <g transform="translate(66.2, 127.5)">
+        <circle cx="0" cy="0" r="2.0" fill="#ffffff" stroke="#000000" stroke-width="0.28" stroke-dasharray="2.5 1.8" />
+        <path d="M -2.5 0.5 L -0.9 2.1 M -0.9 0.5 L -2.5 2.1" stroke="#000000" stroke-width="0.5" stroke-linecap="round" />
+        <text x="0" y="3.55" font-size="1.25" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', Arial, sans-serif">بالمصحح</text>
+      </g>
+      <g transform="translate(77.9, 127.5)">
+        <circle cx="0" cy="0" r="2.0" fill="#d1d5db" stroke="#000000" stroke-width="0.28" />
+        <path d="M -1.5 -0.6 L 1.4 0.9 M -1.4 0.7 L 1.5 -0.8 M -0.8 -1.4 L 0.9 1.4 M -1.2 1.2 L 1.2 -1.2" stroke="#111827" stroke-width="0.25" />
+        <path d="M -2.5 0.5 L -0.9 2.1 M -0.9 0.5 L -2.5 2.1" stroke="#000000" stroke-width="0.5" stroke-linecap="round" />
+        <text x="0" y="3.55" font-size="1.25" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', Arial, sans-serif">القصاصات</text>
+      </g>
+      <g transform="translate(89.6, 127.5)">
+        <circle cx="0" cy="0" r="2.0" fill="#ffffff" stroke="#000000" stroke-width="0.28" />
+        <!-- Right Side Crescent Fill -->
+        <path d="M 0.45 -1.9 A 2.0 2.0 0 0 1 0.45 1.9 A 1.5 2.0 0 0 1 0.45 -1.9 Z" fill="#000000" />
+        <path d="M -2.5 0.5 L -0.9 2.1 M -0.9 0.5 L -2.5 2.1" stroke="#000000" stroke-width="0.5" stroke-linecap="round" />
+        <text x="0" y="3.55" font-size="1.25" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', Arial, sans-serif">الجزئي</text>
+      </g>
 
-      <!-- Circle 2: Half Shaded -->
-      <circle cx="108.0" cy="118.0" r="1.35" fill="#ffffff" stroke="#000000" stroke-width="0.45" />
-      <path d="M 108.0 116.65 A 1.35 1.35 0 0 0 108.0 119.35 Z" fill="#000000" />
+      <!-- SINGLE INTERNAL VERTICAL DIVIDER (Crisp Hairline 0.26mm) -->
+      <line x1="96.0" y1="111.5" x2="96.0" y2="133.0" stroke="#000000" stroke-width="0.26" />
 
-      <!-- Circle 3: Center Dot -->
-      <circle cx="100.0" cy="118.0" r="1.35" fill="#ffffff" stroke="#000000" stroke-width="0.45" />
-      <circle cx="100.0" cy="118.0" r="0.55" fill="#000000" />
+      <!-- RIGHT HALF (x=96 to 175, NO divider between 'المعتمدة' and Instructions!) -->
+      <!-- 'المعتمدة' Large Filled Circle (x=97..111) -->
+      <text x="104.0" y="115.4" font-size="2.0" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ instructionCorrectLabel || 'المعتمدة' }}</text>
+      <circle cx="104.0" cy="124.2" r="4.8" fill="#000000" />
+      <circle cx="104.0" cy="124.2" r="5.6" fill="none" stroke="#000000" stroke-width="0.38" />
 
-      <!-- Circle 4: Checkmark -->
-      <circle cx="92.0" cy="118.0" r="1.35" fill="#ffffff" stroke="#000000" stroke-width="0.45" />
-      <path d="M 91.3 117.9 L 91.8 118.6 L 92.9 117.3" fill="none" stroke="#000000" stroke-width="0.45" stroke-linecap="round" />
+      <!-- 4 Official Numbered Ministry Instructions (Generous Right Padding — Zero Clipping!) -->
+      <foreignObject x="111.5" y="112.4" width="62.5" height="20.0" style="overflow: visible;">
+        <div
+          xmlns="http://www.w3.org/1999/xhtml"
+          dir="rtl"
+          style="font-family: 'MinistryArabic', 'Cairo', Tahoma, sans-serif; font-size: 1.82px; font-weight: 700; line-height: 1.42; color: #000000; text-align: right; margin: 0; padding: 0 2.0px 0 0.8px; box-sizing: border-box;"
+        >
+          <div>{{ instruction1 }}</div>
+          <div>{{ instruction2 }}</div>
+          <div>{{ instruction3 }}</div>
+          <div>{{ instruction4 }}</div>
+        </div>
+      </foreignObject>
 
-      <!-- Circle 5: Cross -->
-      <circle cx="84.0" cy="118.0" r="1.35" fill="#ffffff" stroke="#000000" stroke-width="0.45" />
-      <line x1="83.0" y1="117.0" x2="85.0" y2="119.0" stroke="#000000" stroke-width="0.45" stroke-linecap="round" />
-      <line x1="85.0" y1="117.0" x2="83.0" y2="119.0" stroke="#000000" stroke-width="0.45" stroke-linecap="round" />
-
-      <!-- Row 2: Two Columns -->
-      <text
-        x="149"
-        y="123.7"
-        font-size="1.38"
-        font-weight="bold"
-        text-anchor="middle"
-        font-family="'Cairo', Arial, Tahoma, sans-serif"
-        fill="#000000"
-      >
-        {{ instruction2 }}
-      </text>
-      <text
-        x="98"
-        y="123.7"
-        font-size="1.38"
-        font-weight="bold"
-        text-anchor="middle"
-        font-family="'Cairo', Arial, Tahoma, sans-serif"
-        fill="#000000"
-      >
-        {{ instruction3 }}
-      </text>
-
-      <!-- Row 3: Final Rule centered across the instruction box -->
-      <text
-        x="120"
-        y="128.8"
-        font-size="1.35"
-        font-weight="bold"
-        text-anchor="middle"
-        font-family="'Cairo', Arial, Tahoma, sans-serif"
-        fill="#000000"
-      >
-        {{ instruction4 }}
-      </text>
-
-      <!-- Standalone 2D QR Code on the Right (Aligned with box from x=181 to 198, y=114.0 to 131.0) -->
-      <g transform="translate(181, 114.0)">
-        <rect x="0" y="0" width="17" height="17" fill="#ffffff" stroke="#000000" stroke-width="0.4" />
+      <!-- Standalone Enlarged 2D QR Code on the Far Right (x=178.5 to 198, y=112.0 to 131.5) -->
+      <g transform="translate(178.5, 112.0)">
+        <rect x="0" y="0" width="19.5" height="19.5" fill="#ffffff" stroke="#000000" stroke-width="0.45" />
         <image
           v-if="qrDataUrl"
           :href="qrDataUrl"
-          x="1"
-          y="1"
-          width="15"
-          height="15"
+          x="0.75"
+          y="0.75"
+          width="18.0"
+          height="18.0"
           preserveAspectRatio="xMidYMid meet"
         />
       </g>

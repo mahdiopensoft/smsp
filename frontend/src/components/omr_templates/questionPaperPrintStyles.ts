@@ -51,7 +51,7 @@ export function buildOfficialQuestionPaperSharedCss(): string {
       position: relative !important;
       height: 282mm !important;
       max-height: 282mm !important;
-      border: 1.0pt solid #000000 !important;
+      border: 1.15pt solid #000000 !important;
       padding: 0 !important;
       background-color: #ffffff !important;
       overflow: hidden !important;
@@ -97,10 +97,10 @@ export function buildOfficialQuestionPaperSharedCss(): string {
       color: transparent !important;
       -webkit-text-fill-color: transparent !important;
       background-image:
-        radial-gradient(circle, rgba(0, 0, 0, 0.42) 0.68px, transparent 0.78px),
-        radial-gradient(circle, rgba(0, 0, 0, 0.42) 0.68px, transparent 0.78px) !important;
-      background-size: 3.0px 3.0px !important;
-      background-position: 0 0, 1.5px 1.5px !important;
+        radial-gradient(circle, rgba(0, 0, 0, 0.21) 0.58px, transparent 0.68px),
+        radial-gradient(circle, rgba(0, 0, 0, 0.21) 0.58px, transparent 0.68px) !important;
+      background-size: 2.8px 2.8px !important;
+      background-position: 0 0, 1.4px 1.4px !important;
       -webkit-background-clip: text !important;
       background-clip: text !important;
     }
@@ -327,7 +327,7 @@ export function buildOfficialQuestionPaperSharedCss(): string {
     }
     .yemeni-official-question-paper .calculator-notice-prohibited-box {
       display: inline-block !important;
-      border: 1.0pt solid #000000 !important;
+      border: 1.15pt solid #000000 !important;
       outline: 0.5pt solid #000000 !important;
       outline-offset: 1px !important;
       padding: 1px 14px !important;
@@ -404,8 +404,8 @@ export function buildOfficialQuestionPaperSharedCss(): string {
     .yemeni-official-question-paper .table-tf td,
     .yemeni-official-question-paper .table-mcq-continuous td,
     .yemeni-official-question-paper .table-essay td {
-      border-bottom: 0.5pt solid #000000 !important;
-      border-inline-end: 0.5pt solid #000000 !important;
+      border-bottom: 0.6pt solid #000000 !important;
+      border-inline-end: 0.6pt solid #000000 !important;
       border-inline-start: none !important;
       border-top: none !important;
       background: transparent !important;
@@ -450,12 +450,12 @@ export function buildOfficialQuestionPaperSharedCss(): string {
       break-inside: avoid !important;
     }
 
-    /* Regular 400 Question Numbers, Stems, and Options */
+    /* Crisp High-Contrast Question Numbers, Stems, and Options */
     .yemeni-official-question-paper .q-index-cell,
     .yemeni-official-question-paper .q-num-cell {
       font-family: Arial, sans-serif !important;
-      font-weight: 400 !important;
-      font-size: 8.6pt !important;
+      font-weight: 600 !important;
+      font-size: 8.7pt !important;
       text-align: center !important;
       vertical-align: middle !important;
       padding: 1px 0 !important;
@@ -472,9 +472,10 @@ export function buildOfficialQuestionPaperSharedCss(): string {
     .yemeni-official-question-paper .q-text-cell,
     .yemeni-official-question-paper .q-stem-cell {
       font-family: 'MinistryArabic', 'Arial', 'Simplified Arabic', 'Noto Naskh Arabic', sans-serif !important;
-      font-size: 9.0pt !important;
-      line-height: 1.26 !important;
+      font-size: 9.2pt !important;
+      line-height: 1.25 !important;
       font-weight: 400 !important;
+      -webkit-text-stroke: 0.16px #000000 !important;
       text-align: right !important;
       direction: rtl !important;
       unicode-bidi: isolate !important;
@@ -493,7 +494,7 @@ export function buildOfficialQuestionPaperSharedCss(): string {
     }
     .yemeni-official-question-paper .opt-num-cell {
       font-family: Arial, sans-serif !important;
-      font-weight: 400 !important;
+      font-weight: 600 !important;
       font-size: 8.6pt !important;
       text-align: center !important;
       vertical-align: middle !important;
@@ -502,8 +503,9 @@ export function buildOfficialQuestionPaperSharedCss(): string {
     }
     .yemeni-official-question-paper .opt-text-cell {
       font-family: 'MinistryArabic', 'Arial', 'Simplified Arabic', 'Noto Naskh Arabic', sans-serif !important;
-      font-size: 8.6pt !important;
+      font-size: 8.8pt !important;
       font-weight: 400 !important;
+      -webkit-text-stroke: 0.12px #000000 !important;
       text-align: center !important;
       padding: 1.5px 3px !important;
       line-height: 1.2 !important;

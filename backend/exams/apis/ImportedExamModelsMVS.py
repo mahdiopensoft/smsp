@@ -348,7 +348,11 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
                 "next_sequence": max_seq + 1,
             })
 
-        return Response({"success": True, "matches": matches})
+        return Response({
+            "success": True,
+            "selected_subject_name": resolved_subject.name_ar or "",
+            "matches": matches,
+        })
 
     @action(detail=False, methods=["post"], url_path="stage-image")
     def stage_image(self, request):

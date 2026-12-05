@@ -82,6 +82,7 @@
             label="الاختبار والمادة الدراسية"
             cols="12"
             :add="false"
+            @update:model-value="onExamChange"
           />
         </v-col>
 
@@ -1778,8 +1779,16 @@ export default {
       if (path.startsWith('http://') || path.startsWith('https://')) {
         try {
           const u = new URL(path)
-          finalUrl = u.pathname
+          finalUrl = `${u.pathname}${u.search || ''}`
         } catch (e) {}
+      }
+      if (finalUrl.startsWith('/api/')) {
+        const token = localStorage.getItem('token') || sessionStorage.getItem('token') || localStorage.getItem('access_token')
+        if (token && !finalUrl.includes('token=')) {
+          const sep = finalUrl.includes('?') ? '&' : '?'
+          return `${finalUrl}${sep}token=${encodeURIComponent(token)}`
+        }
+        return finalUrl
       }
       if (!finalUrl.startsWith('/media/')) {
         if (finalUrl.startsWith('media/')) {
@@ -2243,6 +2252,9 @@ export default {
       }, 100)
 
       try {
+        if (selectedExamId.value && registeredStudents.value.length === 0) {
+          await fetchExamDetails()
+        }
         const formData = new FormData()
         batchFiles.value.forEach((f) => {
           formData.append('files', f)

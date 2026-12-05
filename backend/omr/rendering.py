@@ -154,16 +154,19 @@ def render_submission_on_demand(submission: Any) -> Tuple[Optional[bytes], str]:
     if not template_data:
         return encode_display_jpeg(raw_img), "image/jpeg"
 
-    # Re-align the raw original scan identically to grading time
+    # Re-align and orient the raw original scan identically to grading time
     from omr.providers.opencv_omr import OpenCVOMREngine
     engine = OpenCVOMREngine()
     aligned = engine._align_image(raw_img, template_data, detected_dpi)
+    aligned, _ = engine._validate_and_orient_aligned_sheet(aligned, template_data)
 
-    # Prefer frozen OMRQuestionResult rows in PostgreSQL (reflects human review edits too!)
+    # Prefer latest frozen OMRQuestionResult rows in PostgreSQL (reflects human review edits too!)
     questions_payload: List[Dict[str, Any]] = []
-    sheet_res = getattr(submission, "omr_sheet_result", None)
+    sheet_res = None
+    if hasattr(submission, "omr_details"):
+        sheet_res = submission.omr_details.filter(is_deleted=False).order_by("-id").first()
     if sheet_res is not None:
-        for qr in sheet_res.question_results.all().order_by("question_number"):
+        for qr in sheet_res.questions.all().order_by("question_number"):
             questions_payload.append({
                 "question_id": qr.question_number,
                 "marked_choice": qr.final_marked_choice or qr.marked_choice,

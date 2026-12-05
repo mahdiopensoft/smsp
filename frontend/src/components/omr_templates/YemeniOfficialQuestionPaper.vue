@@ -737,15 +737,29 @@ const resolvedConstantsImages = computed(() => {
 })
 
 watch(
-  () => [props.modelCode, props.referenceCode, props.examSubject, props.seatNumber, props.examTitle],
+  () => [
+    props.modelCode,
+    props.referenceCode,
+    props.seatNumber,
+    props.centerCode,
+    props.envelopeNo,
+    props.secretNumber,
+  ],
   async () => {
-    const payload = [
-      props.referenceCode || props.modelCode || 'M01',
-      props.examSubject || '',
-      !isBlankMode.value && props.seatNumber ? `S:${props.seatNumber}` : '',
-    ]
-      .filter(Boolean)
-      .join('|')
+    const refPart = (effectiveReferenceCode.value || '').trim()
+    const modelPart = (props.modelCode || 'M01').trim()
+    const payload = !isBlankMode.value && props.seatNumber
+      ? [
+          String(props.seatNumber).trim(),
+          refPart && refPart !== modelPart ? refPart : '',
+          modelPart,
+          props.centerCode ? String(props.centerCode).trim() : '',
+          props.envelopeNo ? String(props.envelopeNo).trim() : '',
+          props.secretNumber ? String(props.secretNumber).trim() : '',
+        ]
+          .filter(Boolean)
+          .join('-')
+      : [refPart && refPart !== modelPart ? refPart : '', modelPart].filter(Boolean).join('-')
     qrDataUrl.value = await generateHeaderQrDataUrl(payload)
   },
   { immediate: true }
@@ -1015,7 +1029,7 @@ async function printOfficialPaper() {
   })
 }
 
-async function exportHighResImage(dpi = 300) {
+async function exportHighResImage(dpi = 600) {
   return exportOfficialQuestionPaperImage(paperRootRef.value, {
     filenameBase: `ورقة_أسئلة_${props.examSubject || 'اختبار'}_النموذج_${props.modelCode || 'M01'}`,
     isA3: isA3Landscape.value && hasSecondPage.value,
@@ -1023,7 +1037,7 @@ async function exportHighResImage(dpi = 300) {
   })
 }
 
-async function exportOfficialPdf(dpi = 300) {
+async function exportOfficialPdf(dpi = 600) {
   return exportOfficialQuestionPaperPdf(paperRootRef.value, {
     filenameBase: `ورقة_أسئلة_${props.examSubject || 'اختبار'}_النموذج_${props.modelCode || 'M01'}`,
     isA3: isA3Landscape.value && hasSecondPage.value,

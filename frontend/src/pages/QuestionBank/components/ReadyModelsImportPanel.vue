@@ -560,15 +560,55 @@
                 </v-col>
               </v-row>
 
+              <!-- Smart Subject Mismatch Alert (File/Sheet vs Selected Subject) -->
+              <v-alert
+                v-if="subjectMismatchWarning"
+                type="error"
+                variant="tonal"
+                density="compact"
+                class="mb-3 rounded-xl text-caption font-weight-bold"
+                prepend-icon="mdi-book-alert-outline"
+              >
+                {{ subjectMismatchWarning.message }}
+              </v-alert>
+
               <!-- Global Errors / Warnings -->
               <v-alert
-                v-if="auditSummary.total_errors > 0"
+                v-if="auditSummary.question_errors_count > 0"
                 type="error"
                 variant="tonal"
                 density="compact"
                 class="mb-3 rounded-xl text-caption font-weight-bold"
               >
-                يوجد ({{ auditSummary.total_errors }}) خطأ أحمر يمنع الحفظ. افتح «معاينة» على النموذج المعني لمراجعة موضع الخلل وتصحيح الملف.
+                يوجد ({{ auditSummary.question_errors_count }}) خطأ داخل أسئلة النماذج يمنع الحفظ. افتح «معاينة» على النموذج المعني لمراجعة موضع الخلل وتصحيح الملف.
+              </v-alert>
+              <v-alert
+                v-if="auditSummary.db_collision_count > 0 || auditSummary.basket_dup_count > 0"
+                type="error"
+                variant="tonal"
+                density="compact"
+                class="mb-3 rounded-xl text-caption font-weight-bold"
+              >
+                <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+                  <span>
+                    <template v-if="auditSummary.db_collision_count > 0">
+                      تعارض رموز ({{ auditSummary.db_collision_count }}): الرموز المعلّمة بالأحمر في الجدول موجودة مسبقاً في الاختبار المستهدف.
+                    </template>
+                    <template v-else>
+                      تعارض رموز داخل السلة: يوجد رموز نماذج مكررة — قم بتوحيدها لمنع التكرار.
+                    </template>
+                  </span>
+                  <v-btn
+                    size="x-small"
+                    color="error"
+                    variant="flat"
+                    class="font-weight-bold"
+                    prepend-icon="mdi-format-list-numbered"
+                    @click="autoRenumberStagedFromNextSequence"
+                  >
+                    إعادة الترقيم تلقائياً بدءاً من (#{{ nextAppendSequence }})
+                  </v-btn>
+                </div>
               </v-alert>
               <v-alert
                 v-for="(gw, idx) in auditSummary.global_warnings"
@@ -644,14 +684,25 @@
                     <template v-else-if="key === 'status'">
                       <v-chip
                         size="x-small"
-                        :color="item.status === 'error' ? 'error' : (item.status === 'warning' ? 'warning' : 'success')"
+                        :color="(item.status === 'error' || isModelCodeColliding(item)) ? 'error' : (item.status === 'warning' ? 'warning' : 'success')"
                         variant="tonal"
                         class="font-weight-bold"
                       >
                         <v-icon start size="12">
-                          {{ item.status === 'error' ? 'mdi-alert-circle' : (item.status === 'warning' ? 'mdi-alert' : 'mdi-check-circle') }}
+                          {{ (item.status === 'error' || isModelCodeColliding(item)) ? 'mdi-alert-circle' : (item.status === 'warning' ? 'mdi-alert' : 'mdi-check-circle') }}
                         </v-icon>
-                        {{ item.status === 'error' ? `أخطاء (${item.errors.length})` : (item.status === 'warning' ? `تنبيه (${item.warnings.length})` : 'سليم 100%') }}
+                        <template v-if="item.status === 'error'">
+                          أخطاء ({{ item.errors.length }})
+                        </template>
+                        <template v-else-if="isModelCodeColliding(item)">
+                          الرمز مكرر ({{ item.version_code }})
+                        </template>
+                        <template v-else-if="item.status === 'warning'">
+                          تنبيه ({{ item.warnings.length }})
+                        </template>
+                        <template v-else>
+                          سليم 100%
+                        </template>
                       </v-chip>
                     </template>
                   </template>
@@ -1060,6 +1111,54 @@
       </template>
     </CustomDialog>
 
+    <!-- Duplicate Draft Exam Confirmation Dialog -->
+    <CustomDialog
+      v-model="duplicateConfirmDialog"
+      title="تأكيد قبل إنشاء اختبار مكرر لنفس المادة"
+      width="560"
+    >
+      <v-alert type="warning" variant="tonal" density="comfortable" class="mb-3 rounded-xl text-body-2">
+        يوجد مسبقاً <strong>({{ existingDraftMatches.length }})</strong> اختبار نماذج جاهزة مسوّدة لنفس المادة
+        <span v-if="selectedSubjectName"><strong>({{ selectedSubjectName }})</strong></span>!
+        <div class="text-caption mt-1">
+          يُنصح بـ <strong>إلحاق النماذج بالاختبار السابق</strong> لمنع تشتّت وتكرار الاختبارات في الأرشيف.
+        </div>
+      </v-alert>
+      <div
+        v-for="ex in existingDraftMatches"
+        :key="'confirm-dup-' + ex.id"
+        class="pa-3 mb-2 rounded-lg border-subtle d-flex align-center justify-space-between gap-2"
+      >
+        <div>
+          <div class="font-weight-bold text-body-2">{{ ex.title }}</div>
+          <div class="text-caption text-medium-emphasis">
+            {{ ex.models_count }} نموذج ({{ ex.version_codes.slice(0, 4).join('، ') }}{{ ex.version_codes.length > 4 ? '...' : '' }}) • الدرجة: {{ ex.total_marks }}
+          </div>
+        </div>
+        <v-btn
+          size="small"
+          color="primary"
+          variant="flat"
+          class="font-weight-bold"
+          prepend-icon="mdi-playlist-plus"
+          @click="() => { duplicateConfirmDialog = false; switchToAppendExam(ex) }"
+        >
+          إلحاق هنا
+        </v-btn>
+      </div>
+      <template #actions>
+        <custom-btn type="cancel" label="تراجع" variant="text" :click="() => duplicateConfirmDialog = false" />
+        <v-btn
+          color="warning"
+          variant="tonal"
+          class="font-weight-bold"
+          @click="confirmCreateDuplicateExam"
+        >
+          المتابعة وإنشاء اختبار جديد منفصل
+        </v-btn>
+      </template>
+    </CustomDialog>
+
     <!-- Feedback Snackbar -->
     <v-snackbar v-model="snackbar.show" :color="snackbar.color" timeout="5000" location="bottom">
       {{ snackbar.text }}
@@ -1117,6 +1216,8 @@ export default {
       localAppendExamId: null,
       appendExamDetails: null,
       existingDraftMatches: [],
+      selectedSubjectName: '',
+      duplicateConfirmDialog: false,
       availableSheets: [],
       sheetsSelectionDirty: false,
       lastMultiSheetFile: null,
@@ -1224,9 +1325,13 @@ export default {
           }
         }
       }
+      const collidedCodesSet = new Set(collidedCodes)
       let duplicateCodeErrors = 0
       for (const [c, freq] of Object.entries(codeFreq)) {
-        if (freq > 1) duplicateCodeErrors += 1
+        if (freq > 1) {
+          duplicateCodeErrors += 1
+          collidedCodesSet.add(c)
+        }
       }
 
       // Check cross-model question count consistency
@@ -1254,19 +1359,8 @@ export default {
         }
       }
 
-      if (duplicateCodeErrors > 0) {
-        globalWarnings.push({
-          message: `خطأ: يوجد تكرار في رمز النموذج بين النماذج المرفوعة في السلة — يرجى توحيد الرموز بدون تكرار.`,
-        })
-      }
-
-      if (existingDbCollisionErrors > 0) {
-        globalWarnings.push({
-          message: `خطأ: الرمز (${collidedCodes.join('، ')}) موجود مسبقاً في الاختبار المستهدف — اضغط «تعديل الرمز» أو غيّر نمط الترميز لمنع التكرار.`,
-        })
-      }
-
-      const totalErrors = duplicateCodeErrors + existingDbCollisionErrors + models.reduce((s, m) => s + (m.errors?.length || 0), 0)
+      const questionErrorsCount = models.reduce((s, m) => s + (m.errors?.length || 0), 0)
+      const totalErrors = duplicateCodeErrors + existingDbCollisionErrors + questionErrorsCount
       const totalWarnings = globalWarnings.length + models.reduce((s, m) => s + (m.warnings?.length || 0), 0)
       const totalQuestions = models.reduce((s, m) => s + (m.questions_count || 0), 0)
       const totalImages = models.reduce((s, m) => s + (m.images_count || 0), 0)
@@ -1276,8 +1370,52 @@ export default {
         total_questions: totalQuestions,
         total_images: totalImages,
         total_errors: totalErrors,
+        question_errors_count: questionErrorsCount,
+        db_collision_count: existingDbCollisionErrors,
+        basket_dup_count: duplicateCodeErrors,
+        collided_codes_set: collidedCodesSet,
         total_warnings: totalWarnings,
         global_warnings: globalWarnings,
+      }
+    },
+
+    subjectMismatchWarning() {
+      if (!this.stagedModels.length) return null
+      const targetSubj = String(
+        this.activeAppendExamId
+          ? (this.appendExamDetails?.subject_name || this.appendExamDetails?.title || '')
+          : (this.selectedSubjectName || this.meta.title || '')
+      ).trim()
+      if (!targetSubj) return null
+
+      const rules = [
+        { key: 'islamic', label: 'التربية الإسلامية', rx: /(التربي[ةه]\s*ال[إا]سلامي|اسلامي[ةه]|إسلامي[ةه]|islamic)/i },
+        { key: 'quran', label: 'القرآن الكريم', rx: /(قر[آا]ن|quran)/i },
+        { key: 'science', label: 'العلوم', rx: /(العلوم|علوم|science)/i },
+        { key: 'chemistry', label: 'الكيمياء', rx: /(كيمياء|chemistry|chem)/i },
+        { key: 'physics', label: 'الفيزياء', rx: /(فيزياء|physics|phys)/i },
+        { key: 'biology', label: 'الأحياء', rx: /([أا]حياء|biology|bio)/i },
+        { key: 'math', label: 'الرياضيات / التفاضل / الجبر', rx: /(رياضيات|تفاضل|تكامل|جبر|هندس[ةه]|math|calc)/i },
+        { key: 'english', label: 'اللغة الإنجليزية', rx: /(انجليز|إنجليز|english|\beng\b)/i },
+        { key: 'arabic', label: 'اللغة العربية', rx: /(اللغ[ةه]\s*العربي|عربي[ةه]|نحو|قراء[ةه]|arabic)/i },
+        { key: 'history', label: 'التاريخ', rx: /(تاريخ|history)/i },
+        { key: 'geography', label: 'الجغرافيا', rx: /(جغرافيا|geography)/i },
+      ]
+
+      const targetMatch = rules.find(r => r.rx.test(targetSubj))
+      if (!targetMatch) return null
+
+      const sampleText = this.stagedModels
+        .slice(0, 5)
+        .map(m => `${m.source_file_name || ''} ${m.source_sheet_name || ''}`)
+        .join(' ')
+      const fileMatch = rules.find(r => r.rx.test(sampleText))
+      if (!fileMatch || fileMatch.key === targetMatch.key) return null
+
+      return {
+        detectedLabel: fileMatch.label,
+        targetLabel: targetSubj,
+        message: `تنبيه تعارض مادة: الملفات المرفوعة تبدو أنها تخص (${fileMatch.label}) بينما المادة المختارة حالياً هي (${targetSubj}) — تأكد من اختيار المادة الصحيحة حتى لا تُحفظ النماذج تحت مادة خاطئة!`,
       }
     },
 
@@ -1407,9 +1545,46 @@ export default {
           institute_subject: this.meta.institution_type === 'institute' ? this.meta.institute_subject : undefined,
         })
         this.existingDraftMatches = (res?.matches || []).filter(m => !m.is_approved)
+        this.selectedSubjectName = res?.selected_subject_name || ''
       } catch {
         this.existingDraftMatches = []
+        this.selectedSubjectName = ''
       }
+    },
+
+    isModelCodeColliding(model) {
+      const code = String(model?.version_code || '').trim().toUpperCase()
+      if (!code) return false
+      return Boolean(this.auditSummary?.collided_codes_set?.has(code))
+    },
+
+    autoRenumberStagedFromNextSequence() {
+      const prefix = this.codePrefix || 'M'
+      const existingDbCodes = new Set(
+        this.existingDbVersions.map(v => String(v.versionCode || '').trim().toUpperCase())
+      )
+      let seq = Math.max(1, Number(this.nextAppendSequence || 1))
+      const used = new Set(existingDbCodes)
+      this.stagedModels = this.stagedModels.map((m) => {
+        let code = ''
+        while (true) {
+          const numStr = String(seq).padStart(2, '0')
+          code = `${prefix}${numStr}`
+          if (!used.has(code.toUpperCase())) {
+            used.add(code.toUpperCase())
+            break
+          }
+          seq += 1
+        }
+        const label = `نموذج ${String(seq).padStart(2, '0')}`
+        seq += 1
+        return {
+          ...m,
+          version_code: code,
+          display_label: label,
+        }
+      })
+      this.notify(`تمت إعادة ترقيم (${this.stagedModels.length}) نموذجاً تلقائياً بدون أي تعارض.`, 'success')
     },
 
     switchToAppendExam(existingExam) {
@@ -1838,8 +2013,12 @@ export default {
       this.stagedPage = 1
     },
 
-    async commitModels() {
+    async commitModels(skipDuplicateCheck = false) {
       if (!this.canCommit) return
+      if (!skipDuplicateCheck && !this.activeAppendExamId && this.existingDraftMatches.length > 0) {
+        this.duplicateConfirmDialog = true
+        return
+      }
       this.committing = true
       try {
         const cleanModels = this.stagedModels.map((m, idx) => ({
@@ -1885,6 +2064,11 @@ export default {
       } finally {
         this.committing = false
       }
+    },
+
+    confirmCreateDuplicateExam() {
+      this.duplicateConfirmDialog = false
+      this.commitModels(true)
     },
   },
 }
