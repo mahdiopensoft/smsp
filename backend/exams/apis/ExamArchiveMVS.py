@@ -219,60 +219,91 @@ class ExamArchiveMVS(AllMVS):
     @action(detail=True, methods=['post'], url_path='approve')
     def approve(self, request, pk=None):
         """
-        Officially approve the exam and register / distribute students to exam versions.
-        Also freezes the cryptographic answer keys.
+        Officially approve the exam AND seat/distribute students cyclically across its models,
+        freezing SHA-256 answer keys and locking questions atomically.
+        Rule: Approval NEVER completes without seated students (for both bank_generated and imported_models).
         """
         try:
             exam = Exam.objects.get(pk=pk, is_deleted=False)
         except Exam.DoesNotExist:
             return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
 
-        if exam.is_approved:
-            students_count = StudentExamRegistration.objects.filter(examVersion__exam=exam, is_deleted=False).count()
+        existing_students_count = StudentExamRegistration.objects.filter(
+            examVersion__exam=exam, is_deleted=False
+        ).count()
+
+        if exam.is_approved and existing_students_count > 0:
             return Response({
                 "success": True,
-                "message": "الاختبار معتمد مسبقاً",
+                "message": f"الاختبار معتمد مسبقاً ومُسكّن عليه ({existing_students_count}) طالب.",
                 "is_approved": True,
-                "studentsCount": students_count,
+                "studentsCount": existing_students_count,
             })
 
+        from django.db import transaction
         from django.utils import timezone
         from bank.models.Question import Question
-        from exams.services.exam_registration_service import register_students_for_exam
+        from exams.services.exam_registration_service import (
+            get_eligible_students_queryset,
+            register_students_for_exam,
+        )
+
+        active_versions = list(
+            ExamVersion.objects.filter(exam=exam, is_deleted=False).order_by('sequence_order', 'versionCode', 'id')
+        )
+        if not active_versions:
+            return Response({
+                "success": False,
+                "message": "لا يمكن اعتماد الاختبار لعدم وجود أي نموذج نشط بداخله.",
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        eligible_count = get_eligible_students_queryset(exam).count()
+        if existing_students_count == 0 and eligible_count == 0:
+            ct_label = ""
+            if exam.class_track_id and getattr(exam, "class_track", None):
+                lvl = getattr(exam.class_track.level, "name_ar", "") if getattr(exam.class_track, "level", None) else ""
+                trk = getattr(exam.class_track.track, "name_ar", "") if getattr(exam.class_track, "track", None) else ""
+                ct_label = f" ({' - '.join(filter(None, [lvl, trk]))})" if (lvl or trk) else ""
+            return Response({
+                "success": False,
+                "message": (
+                    f"لا يمكن اعتماد الاختبار دون تسكين طلاب: لا يوجد طلاب نشطون مطابقون للصف/المسار{ct_label} "
+                    f"والنطاق الجغرافي المحدد. يرجى التأكد من توفر وتفعيل بيانات الطلاب أولاً."
+                ),
+            }, status=status.HTTP_400_BAD_REQUEST)
 
         user = request.user if request.user and request.user.is_authenticated else None
-        exam.is_approved = True
-        exam.approved_at = timezone.now()
-        exam.approved_by = user
-        exam.save(update_fields=['is_approved', 'approved_at', 'approved_by'])
 
-        # Always freeze cryptographic SHA-256 answer keys & lock questions on approval
-        active_versions = list(ExamVersion.objects.filter(exam=exam, is_deleted=False).order_by('sequence_order', 'versionCode', 'id'))
-        frozen_count = 0
-        for v in active_versions:
-            try:
+        with transaction.atomic():
+            if not exam.is_approved:
+                exam.is_approved = True
+                exam.approved_at = timezone.now()
+                exam.approved_by = user
+                exam.save(update_fields=['is_approved', 'approved_at', 'approved_by'])
+
+            # Always freeze cryptographic SHA-256 answer keys & lock questions on approval
+            frozen_count = 0
+            for v in active_versions:
                 if not v.content_hash:
                     v.content_hash = v.compute_content_hash()
                     v.save(update_fields=['content_hash'])
                 v.freeze_key(user=user, force=True)
                 frozen_count += 1
-            except Exception:
-                pass
 
-        Question.objects.filter(
-            exam_appearances__examVersion__exam=exam,
-            is_deleted=False
-        ).update(is_locked=True)
+            Question.objects.filter(
+                exam_appearances__examVersion__exam=exam,
+                is_deleted=False
+            ).update(is_locked=True)
 
-        # For imported ready-made models, student distribution happens explicitly when the student DB arrives
-        # unless distribute_students=True is requested.
-        if getattr(exam, 'creation_mode', 'bank_generated') == 'imported_models' and not request.data.get('distribute_students'):
-            registered_count = StudentExamRegistration.objects.filter(examVersion__exam=exam, is_deleted=False).count()
-            msg = f"تم اعتماد الاختبار وتجميد مفاتيح جميع النماذج ({frozen_count} نموذج) بـ SHA-256 وقفل الأسئلة بنجاح."
-        else:
+            # Unified rule: seat & distribute students cyclically across all models for EVERY exam type
             registered_count = register_students_for_exam(exam, user=user)
-            msg = f"تم اعتماد الاختبار بنجاح وتسكين {registered_count} طالب على النماذج وتجميد مفاتيح الإجابة."
+            if registered_count == 0:
+                raise ValueError("تعذر تسكين أي طالب على نماذج الاختبار؛ تم التراجع عن الاعتماد.")
 
+        msg = (
+            f"تم اعتماد الاختبار وتسكين ({registered_count}) طالب بالتناوب على ({frozen_count}) نموذجاً "
+            f"وتجميد مفاتيح الإجابة بـ SHA-256 وقفل الأسئلة بنجاح."
+        )
         user_name = (f"{getattr(user, 'first_name', '') or ''} {getattr(user, 'last_name', '') or ''}".strip() or getattr(user, 'username', str(user))) if user else None
         return Response({
             "success": True,
@@ -376,6 +407,7 @@ class ExamArchiveMVS(AllMVS):
             'student_profile',
             'student_profile__organization',
             'student_profile__directorate',
+            'student_profile__directorate__fk_governorate',
             'student_profile__class_track',
             'examVersion'
         ).defer('is_printed', 'printed_at', 'print_batch')
@@ -396,7 +428,8 @@ class ExamArchiveMVS(AllMVS):
                 Q(student_profile__name_en__icontains=s) |
                 Q(student_profile__academic_number__icontains=s) |
                 Q(student_profile__organization__name_ar__icontains=s) |
-                Q(student_profile__directorate__name_ar__icontains=s)
+                Q(student_profile__directorate__name_ar__icontains=s) |
+                Q(student_profile__directorate__fk_governorate__name_ar__icontains=s)
             )
 
         # 3. Sorting / Ordering
@@ -419,6 +452,8 @@ class ExamArchiveMVS(AllMVS):
                 '-schoolName': '-student_profile__organization__name_ar',
                 'directorateName': 'student_profile__directorate__name_ar',
                 '-directorateName': '-student_profile__directorate__name_ar',
+                'governorateName': 'student_profile__directorate__fk_governorate__name_ar',
+                '-governorateName': '-student_profile__directorate__fk_governorate__name_ar',
             }
             order_field = sort_map.get(sort_by, sort_by)
             try:
@@ -429,7 +464,46 @@ class ExamArchiveMVS(AllMVS):
             registrations = registrations.order_by('examVersion__versionCode', 'seatNumber')
 
         total_students_count = registrations.count()
-        unique_schools_count = registrations.values('student_profile__organization').distinct().count()
+        unique_schools_count = (
+            registrations.filter(student_profile__organization__isnull=False)
+            .values('student_profile__organization_id').distinct().count()
+        )
+        unique_directorates_count = (
+            registrations.filter(student_profile__directorate__isnull=False)
+            .values('student_profile__directorate_id').distinct().count()
+        )
+        unique_governorates_count = (
+            registrations.filter(student_profile__directorate__fk_governorate__isnull=False)
+            .values('student_profile__directorate__fk_governorate_id').distinct().count()
+        )
+
+        # Geographic breakdown: Governorate -> Directorate -> School/Center (single aggregated query)
+        breakdown_qs = (
+            registrations.values(
+                'student_profile__directorate__fk_governorate__name_ar',
+                'student_profile__directorate__name_ar',
+                'student_profile__organization__name_ar',
+            )
+            .annotate(
+                studentsCount=Count('id'),
+                modelsCount=Count('examVersion_id', distinct=True),
+            )
+            .order_by(
+                'student_profile__directorate__fk_governorate__name_ar',
+                'student_profile__directorate__name_ar',
+                'student_profile__organization__name_ar',
+            )[:100]
+        )
+        geographic_breakdown = [
+            {
+                "governorateName": row['student_profile__directorate__fk_governorate__name_ar'] or 'غير محدد',
+                "directorateName": row['student_profile__directorate__name_ar'] or 'غير محدد',
+                "schoolName": row['student_profile__organization__name_ar'] or 'غير محدد',
+                "studentsCount": row['studentsCount'],
+                "modelsCount": row['modelsCount'],
+            }
+            for row in breakdown_qs
+        ]
 
         # Parse pagination parameters
         try:
@@ -450,6 +524,11 @@ class ExamArchiveMVS(AllMVS):
             students_data = []
             for reg in page:
                 profile = reg.student_profile
+                gov_name = (
+                    profile.directorate.fk_governorate.name_ar
+                    if profile and profile.directorate and getattr(profile.directorate, 'fk_governorate', None)
+                    else '-'
+                )
                 students_data.append({
                     "id": reg.id,
                     "seatNumber": reg.seatNumber,
@@ -461,6 +540,7 @@ class ExamArchiveMVS(AllMVS):
                     "academicNumber": profile.academic_number if profile else '-',
                     "schoolName": profile.organization.name_ar if profile and profile.organization else '-',
                     "directorateName": profile.directorate.name_ar if profile and profile.directorate else '-',
+                    "governorateName": gov_name,
                     "gender": profile.get_gender_display() if profile else '-',
                 })
 
@@ -470,6 +550,9 @@ class ExamArchiveMVS(AllMVS):
                 resp.data['examTitle'] = exam.title
                 resp.data['totalStudents'] = total_students_count
                 resp.data['uniqueSchoolsCount'] = unique_schools_count
+                resp.data['uniqueDirectoratesCount'] = unique_directorates_count
+                resp.data['uniqueGovernoratesCount'] = unique_governorates_count
+                resp.data['geographicBreakdown'] = geographic_breakdown
                 resp.data['students'] = students_data
                 if 'pagination' not in resp.data:
                     num_pages = (total_students_count // page_size) + (1 if total_students_count % page_size else 0)
@@ -491,6 +574,11 @@ class ExamArchiveMVS(AllMVS):
         students_data = []
         for reg in paged_regs:
             profile = reg.student_profile
+            gov_name = (
+                profile.directorate.fk_governorate.name_ar
+                if profile and profile.directorate and getattr(profile.directorate, 'fk_governorate', None)
+                else '-'
+            )
             students_data.append({
                 "id": reg.id,
                 "seatNumber": reg.seatNumber,
@@ -502,6 +590,7 @@ class ExamArchiveMVS(AllMVS):
                 "academicNumber": profile.academic_number if profile else '-',
                 "schoolName": profile.organization.name_ar if profile and profile.organization else '-',
                 "directorateName": profile.directorate.name_ar if profile and profile.directorate else '-',
+                "governorateName": gov_name,
                 "gender": profile.get_gender_display() if profile else '-',
             })
 
@@ -523,5 +612,8 @@ class ExamArchiveMVS(AllMVS):
             "examTitle": exam.title,
             "totalStudents": total_students_count,
             "uniqueSchoolsCount": unique_schools_count,
+            "uniqueDirectoratesCount": unique_directorates_count,
+            "uniqueGovernoratesCount": unique_governorates_count,
+            "geographicBreakdown": geographic_breakdown,
         })
 

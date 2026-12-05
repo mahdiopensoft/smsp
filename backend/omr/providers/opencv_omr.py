@@ -94,7 +94,27 @@ class OpenCVOMREngine(BaseEngine):
             elif not isinstance(template, dict):
                 template = getattr(template, "template_data", {}) or {}
 
+            paper_size = str(template.get("paper_size", "A5")).upper()
+            fids_raw = template.get("fiducial_marks", []) or []
+            max_fx = max((float(f.get("x_mm", f.get("dx_mm", 0)) or 0) for f in fids_raw if isinstance(f, dict)), default=0.0)
+            max_fy = max((float(f.get("y_mm", f.get("dy_mm", 0)) or 0) for f in fids_raw if isinstance(f, dict)), default=0.0)
+            if max_fx > 0 and max_fy > 0:
+                expected_landscape = max_fx > max_fy
+            else:
+                expected_landscape = ("LANDSCAPE" in paper_size) or ("A5" in paper_size and "PORTRAIT" not in paper_size)
+
+            # Universal 90°/270° Aspect-Ratio Normalization before fiducial alignment
+            # (followed by deterministic QR-quadrant 180° check -> handles 0°, 90°, 180°, 270° cleanly!)
             h, w = image.shape[:2]
+            if expected_landscape and h > w * 1.05:
+                image = cv2.rotate(image, cv2.ROTATE_90_CLOCKWISE)
+                h, w = image.shape[:2]
+                logger.info("Auto-rotated portrait input 90° CW to match landscape template (%sx%s)", w, h)
+            elif (not expected_landscape) and w > h * 1.05:
+                image = cv2.rotate(image, cv2.ROTATE_90_CLOCKWISE)
+                h, w = image.shape[:2]
+                logger.info("Auto-rotated landscape input 90° CW to match portrait template (%sx%s)", w, h)
+
             gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if len(image.shape) == 3 else image
 
             thresholds_to_try = []
@@ -107,13 +127,12 @@ class OpenCVOMREngine(BaseEngine):
                 _, th = cv2.threshold(gray, th_val, 255, cv2.THRESH_BINARY_INV)
                 thresholds_to_try.append(th)
 
-            paper_size = str(template.get("paper_size", "A5")).upper()
             if "A4" in paper_size:
-                pw_mm = 297.0 if w >= h else 210.0
-                ph_mm = 210.0 if w >= h else 297.0
+                pw_mm = 297.0 if expected_landscape else 210.0
+                ph_mm = 210.0 if expected_landscape else 297.0
             else:
-                pw_mm = 210.0 if w >= h else 148.5
-                ph_mm = 148.5 if w >= h else 210.0
+                pw_mm = 210.0 if expected_landscape else 148.5
+                ph_mm = 148.5 if expected_landscape else 210.0
 
             # Scale of current input image in px/mm
             curr_scale = max(w / pw_mm, h / ph_mm)
@@ -311,6 +330,46 @@ class OpenCVOMREngine(BaseEngine):
                         f"Anchor orientation mismatch (qr={actual_q}/{expected_q}, band={actual_band}/{expected_band}) -> rotated 180°."
                     )
                 # Anchor configured: never apply blind ink heuristic that conflicts with Ministry layouts
+                return aligned, meta
+
+            # 0. Universal QR Quadrant Check (Yemeni Ministry A5/A4 sheets ALWAYS have QR at Bottom-Right when upright!)
+            # This prevents sheets with authentic TOP barcodes or heavy bottom instruction bars from ever being falsely flipped 180°.
+            qr_quad = None
+            try:
+                scale_qr = min(1.0, 1024.0 / float(max(h, w)))
+                qr_gray = cv2.resize(gray, (int(w * scale_qr), int(h * scale_qr))) if scale_qr < 1.0 else gray
+                qh, qw = qr_gray.shape[:2]
+                try:
+                    import zxingcpp
+                    for b in zxingcpp.read_barcodes(qr_gray):
+                        if "QR" in str(b.format).upper():
+                            pos = b.position
+                            cx = (pos.top_left.x + pos.top_right.x + pos.bottom_left.x + pos.bottom_right.x) / 4.0
+                            cy = (pos.top_left.y + pos.top_right.y + pos.bottom_left.y + pos.bottom_right.y) / 4.0
+                            qr_quad = ("T" if cy < qh * 0.5 else "B") + ("L" if cx < qw * 0.5 else "R")
+                            break
+                except Exception:
+                    pass
+                if qr_quad is None:
+                    qr_det = cv2.QRCodeDetector()
+                    _, pts, _ = qr_det.detectAndDecode(qr_gray)
+                    if pts is not None and len(pts) > 0:
+                        arr = pts[0]
+                        cx = float(np.mean(arr[:, 0]))
+                        cy = float(np.mean(arr[:, 1]))
+                        qr_quad = ("T" if cy < qh * 0.5 else "B") + ("L" if cx < qw * 0.5 else "R")
+            except Exception:
+                pass
+
+            if qr_quad == "BR":
+                # QR is in Bottom-Right -> guaranteed upright!
+                return aligned, meta
+            if qr_quad == "TL":
+                # QR is in Top-Left -> guaranteed 180° inverted!
+                aligned = cv2.rotate(aligned, cv2.ROTATE_180)
+                meta["rotated_180"] = True
+                meta["orientation_confidence"] = 0.99
+                logger.info("QR detected in Top-Left (TL) -> rotated inverted sheet 180° to upright orientation.")
                 return aligned, meta
 
             _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)

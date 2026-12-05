@@ -168,6 +168,19 @@ def _process_and_grade_image_file(
             candidate_seats.append(clean_b)
             if len(clean_b) >= 6 and clean_b[:6].isdigit():
                 candidate_seats.append(clean_b[:6])
+    # Extract seat/secret code from authentic Ministry compact format (e.g. '7P.1N300001' or '1P.1N94101')
+    # Keep pure numeric 1D seat barcode ahead of QR fallback when both exist
+    has_pure_numeric_barcode = bool(barcode_val and barcode_val.strip().isdigit())
+    for raw_code in (barcode_val, qr_val):
+        if raw_code:
+            m_ministry = re.search(r'(\d+)P\.(\d+)N(\d+)', str(raw_code), re.IGNORECASE)
+            if m_ministry:
+                extracted_n = m_ministry.group(3)
+                if has_pure_numeric_barcode:
+                    candidate_seats.append(extracted_n)
+                else:
+                    candidate_seats.insert(0, extracted_n)
+
     if qr_val and qr_val not in ("YE-MOE-1444-418485-SUB1", "41848501164148"):
         tokens = [t.strip() for t in re.split(r'[-|_/]', qr_val) if t.strip().isdigit()]
         candidate_seats.extend(tokens)
@@ -372,17 +385,26 @@ def _process_and_grade_image_file(
     total_c = result.get("total_correct", 0)
     qs = result.get("questions", [])
     if qs:
-        avg_conf = sum(float(q.get("final_confidence") or q.get("confidence") or 0.95) for q in qs) / len(qs)
+        avg_conf = sum(
+            float(
+                q.get("decision_confidence")
+                if q.get("decision_confidence") is not None
+                else (q.get("final_confidence") or q.get("confidence") or 0.95)
+            )
+            for q in qs
+        ) / len(qs)
     else:
         avg_conf = 0.95
     confidence = float(result.get("overall_confidence") or result.get("confidence") or avg_conf)
 
+    needs_review_qs = sum(1 for q in qs if q.get("needs_review"))
     ambiguous_cnt = sum(1 for q in qs if q.get("bubble_state") in ["ambiguous", "multiple"])
     if ambiguous_cnt == 0:
         ambiguous_cnt = result.get("ai_corrections", 0)
 
-    initial_sub_status = Submission.Status.NEEDS_REVIEW if (ambiguous_cnt > 0 or confidence < 0.85 or bool(unregistered_error)) else Submission.Status.COMPLETED
-    initial_sheet_status = "needs_review" if (ambiguous_cnt > 0 or confidence < 0.85 or bool(unregistered_error)) else "success"
+    sheet_needs_review = (ambiguous_cnt > 0 or needs_review_qs > 0 or confidence < 0.85 or bool(unregistered_error))
+    initial_sub_status = Submission.Status.NEEDS_REVIEW if sheet_needs_review else Submission.Status.COMPLETED
+    initial_sheet_status = "needs_review" if sheet_needs_review else "success"
 
     annotated_raw = result.pop("annotated_image", b"")
     annotated_b64 = base64.b64encode(annotated_raw).decode() if annotated_raw else ""
@@ -495,6 +517,9 @@ def _process_and_grade_image_file(
             sub_record.aligned_image.save(f"annotated_sub_{sub_record.id or 'scan'}.jpg", ContentFile(annotated_raw), save=False)
         except Exception as img_save_err:
             logger.warning(f"Could not save aligned image to submission: {img_save_err}")
+    else:
+        # Clear any stale aligned_image from an earlier submission so on-demand AI rendering always draws the fresh scan
+        sub_record.aligned_image = None
 
     sub_record.save()
 
@@ -608,7 +633,11 @@ def _process_and_grade_image_file(
     }
 
     orig_url = sub_record.original_image.url if (sub_record.original_image and sub_record.original_image.name) else ""
-    aligned_url = sub_record.aligned_image.url if (sub_record.aligned_image and sub_record.aligned_image.name) else f"/api/omr/annotated/{sub_record.id}/"
+    aligned_url = (
+        sub_record.aligned_image.url
+        if (sub_record.aligned_image and sub_record.aligned_image.name)
+        else f"/api/omr/annotated/{sub_record.id}/?v={int(time.time())}"
+    )
 
     return {
         "result_id":        result_id,
@@ -1033,7 +1062,7 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
     h, w = img.shape[:2]
     fname = (original_filename or os.path.basename(image_path)).strip()
     active_templates = list(
-        ExamTemplate.objects.filter(is_active=True)
+        ExamTemplate.objects.filter(is_active=True, is_deleted=False)
         .exclude(name__icontains="سلة المهملات")
         .order_by("-id")
     )
@@ -1068,7 +1097,8 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
                     if not detected_qr:
                         detected_qr = txt
                 else:
-                    if not detected_barcode:
+                    # Prefer pure numeric 1D seat barcode (e.g. '94101') over alphanumeric model barcode (e.g. '1P.1N...')
+                    if not detected_barcode or (txt.isdigit() and not detected_barcode.isdigit()):
                         detected_barcode = txt
                 found_codes.append((txt, fmt))
                 logger.info("Auto-detected code via zxingcpp: %s (%s)", txt, zr.format)
@@ -1086,7 +1116,7 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
                         if not detected_qr:
                             detected_qr = c
                     else:
-                        if not detected_barcode:
+                        if not detected_barcode or (c.isdigit() and not detected_barcode.isdigit()):
                             detected_barcode = c
                     found_codes.append((c, b_type))
                     logger.info("Auto-detected code via pyzbar: %s (%s)", c, b_type)
@@ -1481,6 +1511,13 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
     else:
         aligned = cv2.resize(img, (canon_w, canon_h))
 
+    # Ensure canonical upright orientation (QR in Bottom-Right) before footprint scoring so 180°/270° scans match 100%!
+    try:
+        from omr.providers.opencv_omr import OpenCVOMREngine
+        aligned, _ = OpenCVOMREngine()._validate_and_orient_aligned_sheet(aligned, {"paper_size": "A5_LANDSCAPE"})
+    except Exception:
+        pass
+
     # ── 6. بصمة شبكة الدوائر الفلكية (Universal Bubble Footprint Scorer) ─────────
     # يقارن كل قالب نشط في قاعدة البيانات مع الدوائر الفيزيائية المكتشفة في الورقة بدقة فائقة
     aligned_gray = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY) if len(aligned.shape) == 3 else aligned
@@ -1730,14 +1767,19 @@ def _grade_with_template(
 
         if db_obj and db_obj.template_data:
             logger.info("Loading template from DB: %s (id=%s)", db_obj.name, db_obj.id)
-            from templates_engine.builder import TemplateBuilderService
-            builder = TemplateBuilderService()
-            try:
-                template = builder.build_from_designer_config(db_obj.template_data)
-            except Exception as build_err:
-                logger.warning("Dynamic template build failed (%s) - falling back to raw contract", build_err)
-                if isinstance(db_obj.template_data, dict) and "fiducial_marks" in db_obj.template_data:
-                    template = TemplateContract(**db_obj.template_data)
+            td_raw = db_obj.template_data
+            if isinstance(td_raw, dict) and "fiducial_marks" in td_raw and "mcq_questions" in td_raw and "questions" not in td_raw:
+                # Calibrated external/direct manifest (preserves orientation_anchor & admin_status_bubbles verbatim)
+                template = td_raw
+            else:
+                from templates_engine.builder import TemplateBuilderService
+                builder = TemplateBuilderService()
+                try:
+                    template = builder.build_from_designer_config(td_raw)
+                except Exception as build_err:
+                    logger.warning("Dynamic template build failed (%s) - falling back to raw contract", build_err)
+                    if isinstance(td_raw, dict) and "fiducial_marks" in td_raw:
+                        template = td_raw
 
     except ValueError:
         raise
@@ -1789,12 +1831,10 @@ def _grade_with_template(
 
     template_dict = template.model_dump() if hasattr(template, 'model_dump') else (template if isinstance(template, dict) else {})
     paper_size = str(template_dict.get("paper_size", "A5")).upper()
-    if "A4" in paper_size:
-        pw_mm = 297.0 if img_w >= img_h else 210.0
-    else:
-        pw_mm = 210.0 if img_w >= img_h else 148.5
+    long_mm = 297.0 if "A4" in paper_size else 210.0
+    long_px = max(img_w, img_h)
 
-    calc_dpi = int(round(img_w / (pw_mm / 25.4)))
+    calc_dpi = int(round(long_px / (long_mm / 25.4)))
     effective_dpi = calc_dpi if (72 <= calc_dpi <= 2400) else (dpi or 300)
     logger.info("OMR Image resolution: %sx%s px, Paper: %s -> Effective DPI: %s", img_w, img_h, paper_size, effective_dpi)
 
@@ -1946,15 +1986,48 @@ def get_result(request, result_id: str):
     return Response(cached)
 
 
-@api_view(["GET"])
-@permission_classes([permissions.IsAuthenticated])
 def get_annotated_image(request, result_id: str):
     """
-    إرجاع الصورة المُعلَّمة (Annotated) فوراً:
+    إرجاع الصورة المُعلَّمة (Annotated) فوراً (مع حماية Gate 7 عبر الجلسة أو JWT ?token= لعناصر <img>،
+    تماماً مثل protected_media_view دون تعارض مع مصادقة DRF المعتمدة على ترويسة Authorization فقط):
     1. من الكاش إن وُجدت للعرض الفوري.
     2. أو بتوليدها لحظياً (On-Demand Grievance Rendering) من الورقة الأصلية الخام
        وسجلات التصحيح المجمدة في PostgreSQL لحالات التظلم والمراجعة.
     """
+    if request.method != "GET":
+        return HttpResponse(status=405)
+
+    is_authorized = bool(getattr(request, "user", None) and request.user.is_authenticated)
+    if not is_authorized:
+        raw_token = request.GET.get("token")
+        if not raw_token:
+            auth_header = request.META.get("HTTP_AUTHORIZATION", "")
+            if " " in auth_header:
+                raw_token = auth_header.split()[1]
+        if raw_token:
+            try:
+                from rest_framework_simplejwt.authentication import JWTAuthentication
+                jwt_auth = JWTAuthentication()
+                validated_token = jwt_auth.get_validated_token(raw_token)
+                user = jwt_auth.get_user(validated_token)
+                if user and user.is_authenticated:
+                    is_authorized = True
+            except Exception:
+                pass
+    if not is_authorized:
+        # Also accept valid signed oss_rt refresh cookie for same-origin <img> tags when access token just rotated
+        rt_cookie = request.COOKIES.get("oss_rt")
+        if rt_cookie:
+            try:
+                from rest_framework_simplejwt.tokens import RefreshToken
+                rt = RefreshToken(rt_cookie)
+                if rt.get("user_id"):
+                    is_authorized = True
+            except Exception:
+                pass
+    if not is_authorized:
+        return HttpResponse(status=401)
+
     cached = _RESULT_CACHE.get(result_id)
     if cached and cached.get("annotated_b64"):
         b64_payload = cached["annotated_b64"].split(",")[-1]

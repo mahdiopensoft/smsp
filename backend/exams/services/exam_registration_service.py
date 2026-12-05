@@ -1,28 +1,11 @@
 import uuid
 from exams.models.StudentExamRegistration import StudentExamRegistration
 
-def register_students_for_exam(exam, user=None):
+def get_eligible_students_queryset(exam):
     """
-    Registers and distributes students for an officially approved exam across its versions,
-    respecting class track / specialization, geographic scope, and model-region assignments.
-    Also cryptographically freezes answer keys for the exam models.
-    Returns the count of registered students.
+    Returns the queryset of active students eligible to be seated for the given exam,
+    filtered by class track / university specialization and geographic scope.
     """
-    created_versions = list(exam.versions.filter(is_deleted=False).order_by('sequence_order', 'versionCode', 'id'))
-    if not created_versions:
-        return 0
-
-    existing_count = StudentExamRegistration.objects.filter(examVersion__exam=exam, is_deleted=False).count()
-    if existing_count > 0:
-        # Already registered! Freeze keys if needed and return existing count
-        for v in created_versions:
-            try:
-                if v.key_status != v.KeyStatus.FROZEN:
-                    v.freeze_key(user=user)
-            except Exception:
-                pass
-        return existing_count
-
     from academic.models.common.Student import Student
     from OpenSoftCoreV41.common.models.Branch import Organization as BranchOrg
     from academic.models.common.Organization import Organization as AcademicOrg
@@ -73,11 +56,11 @@ def register_students_for_exam(exam, user=None):
             try:
                 branch_gov_ids = list(BranchOrg.objects.filter(id__in=raw_gov_ids, fk_governorate__isnull=False).values_list('fk_governorate_id', flat=True))
                 all_gov_ids = list(set([int(x) for x in raw_gov_ids if str(x).isdigit()] + branch_gov_ids))
-                student_qs = student_qs.filter(directorate__governorate_id__in=all_gov_ids)
+                student_qs = student_qs.filter(directorate__fk_governorate_id__in=all_gov_ids)
             except Exception:
                 from django.db.models import Q
                 student_qs = student_qs.filter(
-                    Q(directorate__governorate_id__in=raw_gov_ids) |
+                    Q(directorate__fk_governorate_id__in=raw_gov_ids) |
                     Q(organization__parent__fk_governorate_id__in=raw_gov_ids)
                 )
     else:
@@ -85,8 +68,34 @@ def register_students_for_exam(exam, user=None):
         if exam.directorate_id:
             student_qs = student_qs.filter(directorate_id=exam.directorate_id)
         elif exam.governorate_id:
-            student_qs = student_qs.filter(directorate__governorate_id=exam.governorate_id)
+            student_qs = student_qs.filter(directorate__fk_governorate_id=exam.governorate_id)
 
+    return student_qs
+
+
+def register_students_for_exam(exam, user=None):
+    """
+    Registers and distributes students for an officially approved exam across its versions,
+    respecting class track / specialization, geographic scope, and model-region assignments.
+    Also cryptographically freezes answer keys for the exam models.
+    Returns the count of registered students.
+    """
+    created_versions = list(exam.versions.filter(is_deleted=False).order_by('sequence_order', 'versionCode', 'id'))
+    if not created_versions:
+        return 0
+
+    existing_count = StudentExamRegistration.objects.filter(examVersion__exam=exam, is_deleted=False).count()
+    if existing_count > 0:
+        # Already registered! Freeze keys if needed and return existing count
+        for v in created_versions:
+            try:
+                if v.key_status != v.KeyStatus.FROZEN:
+                    v.freeze_key(user=user)
+            except Exception:
+                pass
+        return existing_count
+
+    student_qs = get_eligible_students_queryset(exam)
     students = list(student_qs.select_related('directorate').order_by('academic_number'))
     if not students:
         for v in created_versions:
@@ -116,7 +125,7 @@ def register_students_for_exam(exam, user=None):
         if model_region_assignments:
             s_org_id = student.organization_id
             s_dir_id = student.directorate_id
-            s_gov_id = getattr(student.directorate, 'governorate_id', None) if student.directorate else None
+            s_gov_id = getattr(student.directorate, 'fk_governorate_id', None) if student.directorate else None
 
             for assign in model_region_assignments:
                 g_idx = assign.model_group_index

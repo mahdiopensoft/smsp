@@ -18,6 +18,7 @@
       @export-json="exportJson(config)"
       @print="printSheet(config, presentationMode)"
       @export-png="exportPNG(config)"
+      @export-pdf="exportPDF(config)"
     />
 
     <!-- ── Interactive Viewport Canvas ───────────────────────────── -->
@@ -43,8 +44,8 @@
           :envelope-no="config.header?.envelope_no || '1'"
           :governorate="config.header?.governorate || 'أمانة العاصمة'"
           :directorate="config.header?.directorate || 'السبعين'"
-          :barcode-value="config.barcode?.value || '41848501164148'"
-          :qr-value="config.qr?.value || 'YE-MOE-1444-418485-SUB1'"
+          :barcode-value="config.barcode?.value || ''"
+          :qr-value="config.qr?.value || ''"
           :student-answers="simulatedAnswers"
           :mcq-bubble-type="config.questions?.layout?.bubble_type || 'numbers'"
           :tf-bubble-type="config.questions?.layout?.tf_bubble_type || 'arabic'"
@@ -87,8 +88,8 @@
           :envelope-no="config.header?.envelope_no || '1'"
           :governorate="config.header?.governorate || 'أمانة العاصمة'"
           :directorate="config.header?.directorate || 'السبعين'"
-          :barcode-value="config.barcode?.value || '41848501164148'"
-          :qr-value="config.qr?.value || 'YE-MOE-1444-418485-SUB1'"
+          :barcode-value="config.barcode?.value || ''"
+          :qr-value="config.qr?.value || ''"
           :student-answers="simulatedAnswers"
           :interactive="true"
           :mcq-bubble-type="config.questions?.layout?.bubble_type || 'numbers'"
@@ -161,7 +162,7 @@ const YemeniAuditReportSheet = defineAsyncComponent(() =>
   import('@/components/omr_templates/YemeniAuditReportSheet.vue')
 )
 
-const { printSheet, exportPNG, exportJson } = useCanvasExport()
+const { printSheet, exportPNG, exportPDF, exportJson } = useCanvasExport()
 
 const activeProfile = computed(() => getProfileById(props.config?.institution_type))
 
