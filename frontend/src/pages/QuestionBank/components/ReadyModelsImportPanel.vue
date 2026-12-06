@@ -1801,7 +1801,7 @@ export default {
       }
     },
 
-    getStagedTableData(tableParams = null) {
+    async getStagedTableData(tableParams = null) {
       if (tableParams?.params) {
         const p = tableParams.params
         if (p.search !== undefined) {
@@ -1814,6 +1814,7 @@ export default {
         if (p.page) this.stagedPage = Number(p.page)
         if (p.perPage) this.stagedPerPage = Number(p.perPage)
       }
+      return this.stagedTableItems
     },
 
     toggleSheetSelection(sh) {

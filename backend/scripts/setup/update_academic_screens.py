@@ -592,6 +592,8 @@ def update_academic_screens():
             print(f"  ✓ [{cfg['order']}] تم إنشاء شاشة جديدة: {screen.name_ar} (ID={screen.id})")
         elif screen:
             screen.fk_parent_screen_id = 71
+            screen.fk_default_system_id = 8
+            screen.is_report = False
             screen.order_in_default_system = cfg["order"]
             screen.name_ar = cfg["name_ar"]
             screen.name_en = cfg["name_en"]

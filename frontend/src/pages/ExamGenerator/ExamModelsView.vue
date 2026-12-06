@@ -1109,7 +1109,7 @@ export default {
       }
     },
 
-    getVersionsTableData(tableParams = null) {
+    async getVersionsTableData(tableParams = null) {
       if (tableParams?.params) {
         const p = tableParams.params
         if (p.search !== undefined) {
@@ -1122,6 +1122,7 @@ export default {
         if (p.page) this.versionsPage = Number(p.page)
         if (p.perPage) this.versionsPerPage = Number(p.perPage)
       }
+      return this.versionsTableItems
     },
 
     getVersionActionList(item) {
