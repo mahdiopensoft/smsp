@@ -3,64 +3,42 @@
 
     <!-- VIEW 1: LIST -->
     <div v-if="!selectedExam">
-      <!-- Dedicated Official Screen Header (Strictly Separated: Bank vs Ready Models) -->
-      <div class="main-card rounded-2xl pa-4 px-5 mb-5 d-flex flex-column flex-md-row align-start align-md-center justify-space-between gap-3">
+      <!-- Dedicated Official Screen Header (Ready Models Archive Only) -->
+      <div
+        v-if="isReadyModelsArchive"
+        class="main-card rounded-2xl pa-4 px-5 mb-5 d-flex flex-column flex-md-row align-start align-md-center justify-space-between gap-3"
+      >
         <div class="d-flex align-center gap-3">
-          <v-avatar :color="isReadyModelsArchive ? 'teal-darken-1' : 'primary'" variant="tonal" size="44" class="rounded-xl">
-            <v-icon size="24">{{ isReadyModelsArchive ? 'mdi-file-excel-box' : 'mdi-archive-check-outline' }}</v-icon>
+          <v-avatar color="teal-darken-1" variant="tonal" size="44" class="rounded-xl">
+            <v-icon size="24">mdi-file-excel-box</v-icon>
           </v-avatar>
           <div>
             <h1 class="text-h6 font-weight-black mb-0">
-              {{ isReadyModelsArchive ? 'أرشيف وإدارة النماذج الجاهزة (Excel / حزم الوزارة)' : 'أرشيف الاختبارات (المولّدة من بنك الأسئلة)' }}
+              أرشيف وإدارة النماذج الجاهزة (Excel / حزم الوزارة)
             </h1>
             <div class="text-caption text-medium-emphasis mt-0.5">
-              {{
-                isReadyModelsArchive
-                  ? 'إدارة كاملة للنماذج الوزارية المرفوعة: مراجعة النماذج، الاعتماد والتسكين، توزيع المظاريف، الطباعة والملصقات، والتوزيع.'
-                  : 'استعراض واعتماد وتسكين الاختبارات التي تم توليدها من بنك الأسئلة فقط (النماذج الجاهزة لها شاشتها المستقلة).'
-              }}
+              إدارة كاملة للنماذج الوزارية المرفوعة: مراجعة النماذج، الاعتماد والتسكين، توزيع المظاريف، الطباعة والملصقات، والتوزيع.
             </div>
           </div>
         </div>
         <div class="d-flex align-center gap-2 flex-wrap">
-          <template v-if="isReadyModelsArchive">
-            <custom-btn
-              type="add"
-              label="رفع نماذج جاهزة جديدة"
-              icon="mdi-file-excel-box"
-              color="teal-darken-1"
-              class="font-weight-bold"
-              :click="() => $router.push({ path: '/question-bank-import', query: { mode: 'ready-models' } })"
-            />
-            <custom-btn
-              type="show"
-              label="إعدادات الطباعة والمظاريف"
-              icon="mdi-printer-settings"
-              variant="outlined"
-              color="primary"
-              class="font-weight-bold"
-              :click="() => $router.push('/exam-print-settings')"
-            />
-          </template>
-          <template v-else>
-            <custom-btn
-              type="add"
-              label="توليد اختبار جديد"
-              icon="mdi-plus-circle-outline"
-              color="primary"
-              class="font-weight-bold"
-              :click="() => $router.push('/exams-create')"
-            />
-            <custom-btn
-              type="show"
-              label="طباعة أوراق الاختبار والإجابة"
-              icon="mdi-printer-outline"
-              variant="tonal"
-              color="success"
-              class="font-weight-bold"
-              :click="() => $router.push('/omr-print-registry')"
-            />
-          </template>
+          <custom-btn
+            type="add"
+            label="رفع نماذج جاهزة جديدة"
+            icon="mdi-file-excel-box"
+            color="teal-darken-1"
+            class="font-weight-bold"
+            :click="() => $router.push({ path: '/question-bank-import', query: { mode: 'ready-models' } })"
+          />
+          <custom-btn
+            type="show"
+            label="إعدادات الطباعة والمظاريف"
+            icon="mdi-printer-settings"
+            variant="outlined"
+            color="primary"
+            class="font-weight-bold"
+            :click="() => $router.push('/exam-print-settings')"
+          />
         </div>
       </div>
 
@@ -259,6 +237,17 @@
             ]),
             { title_ar: 'تفاصيل الاختبار والمناطق', title_en: 'Exam Details', click: () => openExamDetailsModal(item) },
           ]">
+          <template v-slot:header-actions>
+            <custom-btn
+              v-if="!isReadyModelsArchive"
+              type="add"
+              label="توليد اختبار جديد"
+              icon="mdi-plus-circle-outline"
+              color="primary"
+              class="font-weight-bold"
+              :click="() => $router.push('/exams-create')"
+            />
+          </template>
           <template v-slot:item-slot="{ item, key }">
 
             <template v-if="key === 'title'">
@@ -1461,113 +1450,91 @@
       </template>
     </CustomDialog>
 
-    <!-- MODAL: OFFICIAL EXAM SUMMARY SHEET (CustomDialog) -->
+    <!-- MODAL: OFFICIAL EXAM DETAILS & GEOGRAPHIC SCOPE -->
     <CustomDialog
       v-model="detailsDialog"
-      width="740"
+      width="780"
       :showClose="true"
     >
       <template #title>
-        <div class="d-flex align-center gap-3 pe-2">
-          <v-avatar
-            :color="inspectingExam?.is_approved ? 'success' : 'slate'"
-            variant="tonal"
-            size="42"
-            class="rounded-lg border"
-          >
-            <v-icon size="22">
-              {{ inspectingExam?.is_approved ? 'mdi-shield-check-outline' : 'mdi-file-document-outline' }}
-            </v-icon>
-          </v-avatar>
-          <div class="min-w-0">
-            <div class="d-flex align-center gap-2 flex-wrap">
-              <h3 class="text-subtitle-1 font-weight-black mb-0 text-slate-900">
-                {{ inspectingExam?.title }}
-              </h3>
-              <v-chip
-                size="x-small"
-                :color="inspectingExam?.is_approved ? 'success' : 'amber-darken-2'"
-                variant="flat"
-                class="font-weight-bold"
-              >
-                <v-icon start size="12">
-                  {{ inspectingExam?.is_approved ? 'mdi-check-decagram' : 'mdi-clock-outline' }}
-                </v-icon>
-                {{ inspectingExam?.is_approved ? 'معتمد ومُسكّن رسمياً' : 'مسوّدة بانتظار الاعتماد' }}
-              </v-chip>
-            </div>
-            <div class="text-caption text-medium-emphasis mt-1 d-flex align-center flex-wrap gap-1">
-              <span>{{ inspectingExam?.institutionTypeMinistry || 'وزارة التربية والتعليم والبحث العلمي' }}</span>
-              <span>•</span>
-              <span class="font-mono font-weight-bold text-slate-700">{{ inspectingExam?.uniqueCode || '—' }}</span>
-              <span>•</span>
-              <span>{{ inspectingExam?.creation_mode === 'imported_models' ? 'نماذج جاهزة (Excel)' : 'مولّد من بنك الأسئلة' }}</span>
-            </div>
+        <div class="exam-dialog-title-wrap">
+          <div class="d-flex align-center gap-2 flex-wrap">
+            <span class="exam-dialog-title-text">
+              {{ inspectingExam?.title || 'تفاصيل الاختبار' }}
+            </span>
+            <span
+              class="exam-status-badge"
+              :class="inspectingExam?.is_approved ? 'is-approved' : 'is-draft'"
+            >
+              {{ inspectingExam?.is_approved ? 'معتمد رسمياً' : 'مسودة' }}
+            </span>
+          </div>
+          <div class="exam-meta-line">
+            <span>{{ inspectingExam?.institutionTypeMinistry || 'وزارة التربية والتعليم والبحث العلمي' }}</span>
+            <span class="exam-meta-sep">|</span>
+            <span>الرمز المرجعي: <strong class="font-mono">{{ inspectingExam?.uniqueCode || '—' }}</strong></span>
+            <span class="exam-meta-sep">|</span>
+            <span>{{ inspectingExam?.creation_mode === 'imported_models' ? 'نماذج جاهزة (Excel)' : 'مولّد من بنك الأسئلة' }}</span>
           </div>
         </div>
       </template>
 
-      <!-- Content: Official Compact Government Spec Sheet -->
-      <div class="pa-1" v-if="inspectingExam">
-        <!-- 1. Status & Key Metrics Strip (4 clean unified cells) -->
-        <div class="d-grid mb-4 rounded-xl border border-slate-200 overflow-hidden bg-white" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
-          <div class="pa-3 border-e border-slate-200">
-            <div class="text-caption text-medium-emphasis mb-1">حالة الاعتماد</div>
-            <div
-              class="text-body-2 font-weight-black d-flex align-center gap-1"
-              :class="inspectingExam.is_approved ? 'text-success' : 'text-amber-darken-3'"
-            >
-              <v-icon size="15">{{ inspectingExam.is_approved ? 'mdi-lock-check' : 'mdi-file-edit-outline' }}</v-icon>
-              {{ inspectingExam.is_approved ? 'معتمد ومجمّد' : 'مسوّدة' }}
+      <div class="exam-details-sheet" v-if="inspectingExam">
+        <!-- 1. Summary Metrics Strip -->
+        <div class="exam-kpi-strip">
+          <div class="exam-kpi-cell">
+            <div class="exam-kpi-label">حالة الاعتماد</div>
+            <div class="exam-kpi-value" :class="inspectingExam.is_approved ? 'text-success' : 'text-warning'">
+              {{ inspectingExam.is_approved ? 'معتمد' : 'مسودة' }}
             </div>
-            <div v-if="inspectingExam.is_approved && (inspectingExam.approved_by_name || inspectingExam.approved_at)" class="text-caption text-medium-emphasis mt-0.5 text-truncate">
-              {{ inspectingExam.approved_by_name || '' }}
-              <span v-if="inspectingExam.approved_at">({{ formatApprovedDate(inspectingExam.approved_at) }})</span>
+            <div class="exam-kpi-sub">
+              <template v-if="inspectingExam.is_approved && (inspectingExam.approved_by_name || inspectingExam.approved_at)">
+                {{ inspectingExam.approved_by_name || '' }}
+                <span v-if="inspectingExam.approved_at">({{ formatApprovedDate(inspectingExam.approved_at) }})</span>
+              </template>
+              <template v-else>بانتظار الاعتماد</template>
             </div>
           </div>
 
-          <div class="pa-3 border-e border-slate-200">
-            <div class="text-caption text-medium-emphasis mb-1">الطلاب المسكّنون</div>
-            <div
-              class="text-body-2 font-weight-black"
-              :class="(inspectingExam.studentsCount || 0) > 0 ? 'text-primary' : 'text-medium-emphasis'"
-            >
-              {{ inspectingExam.studentsCount || 0 }} طالب
-            </div>
-            <div class="text-caption text-medium-emphasis mt-0.5">
-              {{ (inspectingExam.studentsCount || 0) > 0 ? 'موزّعون دورياً' : 'غير مسكّن بعد' }}
-            </div>
-          </div>
-
-          <div class="pa-3 border-e border-slate-200">
-            <div class="text-caption text-medium-emphasis mb-1">النماذج</div>
-            <div class="text-body-2 font-weight-black text-slate-900">
+          <div class="exam-kpi-cell">
+            <div class="exam-kpi-label">النماذج الامتحانية</div>
+            <div class="exam-kpi-value">
               {{ (inspectingExam.versionsList || []).length }} نموذج
             </div>
-            <div v-if="(inspectingExam.versionsList || []).length" class="text-caption font-mono text-medium-emphasis mt-0.5 text-truncate">
-              {{ formatVersionsRange(inspectingExam) }}
+            <div class="exam-kpi-sub font-mono">
+              {{ (inspectingExam.versionsList || []).length ? formatVersionsRange(inspectingExam) : 'لا توجد نماذج' }}
             </div>
           </div>
 
-          <div class="pa-3">
-            <div class="text-caption text-medium-emphasis mb-1">الأسئلة / النموذج</div>
-            <div class="text-body-2 font-weight-black text-slate-900">
+          <div class="exam-kpi-cell">
+            <div class="exam-kpi-label">الأسئلة / النموذج</div>
+            <div class="exam-kpi-value">
               {{ inspectingExam.questionsCount || 0 }} سؤال
             </div>
-            <div class="text-caption text-medium-emphasis mt-0.5">
-              {{ inspectingExam.is_approved ? 'مفاتيح SHA-256' : 'قابل للمراجعة' }}
+            <div class="exam-kpi-sub">
+              {{ hasMeaningfulValue(inspectingExam.total_marks) ? `الدرجة الكلية: ${inspectingExam.total_marks}` : 'موزعة على النماذج' }}
+            </div>
+          </div>
+
+          <div class="exam-kpi-cell">
+            <div class="exam-kpi-label">الطلاب المسكّنون</div>
+            <div class="exam-kpi-value" :class="(inspectingExam.studentsCount || 0) > 0 ? 'text-primary' : ''">
+              {{ inspectingExam.studentsCount || 0 }} طالب
+            </div>
+            <div class="exam-kpi-sub">
+              {{ (inspectingExam.studentsCount || 0) > 0 ? 'تم التسكين والتوزيع' : 'لم يتم التسكين بعد' }}
             </div>
           </div>
         </div>
 
-        <!-- 2. Unified Official Specification Table (Zero empty dashes, zero duplicate badges) -->
-        <div class="rounded-xl border border-slate-200 overflow-hidden bg-white">
-          <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 d-flex align-center justify-space-between">
-            <span class="text-caption font-weight-black text-slate-700 d-flex align-center gap-1">
-              <v-icon size="15" color="primary">mdi-card-account-details-outline</v-icon>
-              البيانات الرسمية للاختبار والنطاق الجغرافي
+        <!-- 2. Academic & Administrative Specifications -->
+        <div class="exam-doc-card">
+          <div class="exam-doc-card-head">
+            <span class="exam-doc-card-title">
+              <v-icon size="16" color="primary" class="me-1">mdi-file-document-outline</v-icon>
+              البيانات الأكاديمية والتنظيمية
             </span>
-            <span class="text-caption text-medium-emphasis font-weight-medium">
+            <span class="exam-doc-card-subtitle">
               {{ inspectingExam.institutionTypeFullLabel }}
             </span>
           </div>
@@ -1576,11 +1543,11 @@
             <tbody>
               <tr>
                 <td class="spec-label">المادة الدراسية</td>
-                <td class="spec-value font-weight-bold text-slate-900">{{ inspectingExam.subjectName || '—' }}</td>
+                <td class="spec-value font-weight-bold">{{ inspectingExam.subjectName || '—' }}</td>
                 <td class="spec-label">الصف / المسار</td>
-                <td class="spec-value font-weight-bold text-slate-900">{{ inspectingExam.classTrackName || inspectingExam.stageName || '—' }}</td>
+                <td class="spec-value font-weight-bold">{{ inspectingExam.classTrackName || inspectingExam.stageName || '—' }}</td>
               </tr>
-              <tr v-if="(inspectingExam.stageName && inspectingExam.classTrackName) || hasMeaningfulValue(inspectingExam.yearName || inspectingExam.year_name)">
+              <tr>
                 <td class="spec-label">المرحلة الدراسية</td>
                 <td class="spec-value">{{ inspectingExam.stageName || '—' }}</td>
                 <td class="spec-label">العام الدراسي</td>
@@ -1589,45 +1556,77 @@
                 </td>
               </tr>
               <tr>
-                <td class="spec-label">النطاق الجغرافي</td>
-                <td class="spec-value" colspan="3">{{ formatExamGeographicSummary(inspectingExam) }}</td>
-              </tr>
-              <tr>
-                <td class="spec-label">توزيع النماذج</td>
-                <td class="spec-value" :colspan="hasMeaningfulValue(inspectingExam.scheduleDate) ? 1 : 3">
+                <td class="spec-label">آلية توزيع النماذج</td>
+                <td class="spec-value" :colspan="hasMeaningfulValue(inspectingExam.period || inspectingExam.period_name) ? 1 : 3">
                   {{ formatModelsModeLabel(inspectingExam) }}
                 </td>
-                <template v-if="hasMeaningfulValue(inspectingExam.scheduleDate)">
-                  <td class="spec-label">موعد الاختبار</td>
-                  <td class="spec-value">
-                    {{ inspectingExam.scheduleDate }}
-                    <span v-if="hasMeaningfulValue(inspectingExam.scheduleDuration)" class="text-medium-emphasis">
-                      ({{ inspectingExam.scheduleDuration }})
-                    </span>
-                  </td>
+                <template v-if="hasMeaningfulValue(inspectingExam.period || inspectingExam.period_name)">
+                  <td class="spec-label">الفترة الامتحانية</td>
+                  <td class="spec-value">{{ inspectingExam.period || inspectingExam.period_name }}</td>
                 </template>
               </tr>
-              <tr v-if="hasMeaningfulValue(inspectingExam.period || inspectingExam.period_name)">
-                <td class="spec-label">الفترة الامتحانية</td>
-                <td class="spec-value" colspan="3">{{ inspectingExam.period || inspectingExam.period_name }}</td>
+              <tr v-if="hasMeaningfulValue(inspectingExam.scheduleDate)">
+                <td class="spec-label">موعد الاختبار</td>
+                <td class="spec-value" colspan="3">
+                  {{ inspectingExam.scheduleDate }}
+                  <span v-if="hasMeaningfulValue(inspectingExam.scheduleDuration)" class="text-medium-emphasis">
+                    — المدة: {{ inspectingExam.scheduleDuration }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </v-table>
+        </div>
+
+        <!-- 3. Geographic Scope & Targeted Areas -->
+        <div class="exam-doc-card">
+          <div class="exam-doc-card-head">
+            <span class="exam-doc-card-title">
+              <v-icon size="16" color="primary" class="me-1">mdi-map-marker-radius-outline</v-icon>
+              النطاق الجغرافي والمناطق المستهدفة
+            </span>
+            <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">
+              {{ inspectingExam.targetedScopesSummary?.level_display || inspectingExam.targetScopeDisplay || 'شامل' }}
+            </v-chip>
+          </div>
+
+          <v-table density="compact" class="official-spec-table bg-transparent">
+            <tbody>
+              <tr>
+                <td class="spec-label">الدولة</td>
+                <td class="spec-value">{{ hasMeaningfulValue(inspectingExam.countryName) ? inspectingExam.countryName : 'الجمهورية اليمنية' }}</td>
+                <td class="spec-label">المحافظة</td>
+                <td class="spec-value">{{ hasMeaningfulValue(inspectingExam.governorateName) ? inspectingExam.governorateName : 'كافة المحافظات' }}</td>
+              </tr>
+              <tr v-if="hasMeaningfulValue(inspectingExam.directorateName) || hasMeaningfulValue(inspectingExam.regionName)">
+                <td class="spec-label">المديرية</td>
+                <td class="spec-value">{{ hasMeaningfulValue(inspectingExam.directorateName) ? inspectingExam.directorateName : 'كافة المديريات' }}</td>
+                <td class="spec-label">المنطقة</td>
+                <td class="spec-value">{{ hasMeaningfulValue(inspectingExam.regionName) ? inspectingExam.regionName : '—' }}</td>
+              </tr>
+              <tr>
+                <td class="spec-label">ملخص النطاق</td>
+                <td class="spec-value" colspan="3">{{ formatExamGeographicSummary(inspectingExam) }}</td>
               </tr>
             </tbody>
           </v-table>
 
-          <!-- Targeted specific schools/entities ONLY when specifically scoped -->
-          <div v-if="inspectingExam.targetedScopesSummary?.targets?.length" class="px-4 py-3 border-t border-slate-200 bg-slate-50">
-            <div class="text-caption font-weight-bold text-slate-700 mb-2">الجهات والمدارس المستهدفة:</div>
-            <div class="d-flex flex-wrap gap-1.5">
-              <v-chip
+          <div
+            v-if="inspectingExam.targetedScopesSummary?.targets?.length"
+            class="exam-targets-section"
+          >
+            <div class="exam-targets-header">
+              <span>الجهات والمناطق المحددة ({{ inspectingExam.targetedScopesSummary.targets.length }})</span>
+            </div>
+            <div class="exam-targets-list">
+              <div
                 v-for="(target, idx) in inspectingExam.targetedScopesSummary.targets"
                 :key="idx"
-                size="x-small"
-                color="primary"
-                variant="tonal"
-                class="font-weight-bold"
+                class="exam-target-item"
               >
-                {{ target.name }}
-              </v-chip>
+                <span class="exam-target-index">{{ idx + 1 }}</span>
+                <span class="exam-target-name">{{ target.name }}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -1644,8 +1643,8 @@
         />
         <div class="d-flex align-center gap-2 ms-auto flex-wrap">
           <v-btn
-            variant="tonal"
-            color="secondary"
+            variant="outlined"
+            color="primary"
             rounded="lg"
             class="font-weight-bold"
             prepend-icon="mdi-file-document-multiple-outline"
@@ -2592,6 +2591,200 @@ export default {
   height: 26px;
   border: 1.5px solid #64748b;
   border-radius: 4px;
+}
+
+.exam-dialog-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.exam-dialog-title-text {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: rgb(var(--v-theme-on-surface));
+  line-height: 1.3;
+}
+
+.exam-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.exam-status-badge.is-approved {
+  background: rgba(22, 163, 74, 0.1);
+  color: #15803d;
+  border-color: rgba(22, 163, 74, 0.25);
+}
+
+.exam-status-badge.is-draft {
+  background: rgba(217, 119, 6, 0.1);
+  color: #b45309;
+  border-color: rgba(217, 119, 6, 0.25);
+}
+
+.exam-meta-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: rgba(var(--v-theme-on-surface), 0.62);
+}
+
+.exam-meta-sep {
+  opacity: 0.38;
+}
+
+.exam-details-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 14px 4px;
+}
+
+.exam-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
+  overflow: hidden;
+}
+
+.exam-kpi-cell {
+  padding: 12px 14px;
+  border-inline-end: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.exam-kpi-cell:last-child {
+  border-inline-end: none;
+}
+
+.exam-kpi-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.58);
+  margin-bottom: 4px;
+}
+
+.exam-kpi-value {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: rgb(var(--v-theme-on-surface));
+  font-variant-numeric: tabular-nums;
+}
+
+.exam-kpi-sub {
+  font-size: 0.72rem;
+  color: rgba(var(--v-theme-on-surface), 0.56);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.exam-doc-card {
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
+  overflow: hidden;
+}
+
+.exam-doc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(148, 163, 184, 0.06);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.exam-doc-card-title {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.exam-doc-card-subtitle {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+
+.exam-targets-section {
+  padding: 10px 14px 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(148, 163, 184, 0.03);
+}
+
+.exam-targets-header {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.72);
+  margin-bottom: 8px;
+}
+
+.exam-targets-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 6px;
+}
+
+.exam-target-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgb(var(--v-theme-surface));
+  font-size: 0.78rem;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.exam-target-index {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: rgba(148, 163, 184, 0.14);
+  color: rgba(var(--v-theme-on-surface), 0.72);
+  font-size: 0.7rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.exam-target-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .exam-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .exam-kpi-cell:nth-child(2) {
+    border-inline-end: none;
+  }
+  .exam-kpi-cell:nth-child(1),
+  .exam-kpi-cell:nth-child(2) {
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  }
 }
 
 .official-spec-table td {
