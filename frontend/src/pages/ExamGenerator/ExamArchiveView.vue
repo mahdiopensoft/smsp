@@ -3,10 +3,75 @@
 
     <!-- VIEW 1: LIST -->
     <div v-if="!selectedExam">
-
+      <!-- Dedicated Official Screen Header (Strictly Separated: Bank vs Ready Models) -->
+      <div class="main-card rounded-2xl pa-4 px-5 mb-5 d-flex flex-column flex-md-row align-start align-md-center justify-space-between gap-3">
+        <div class="d-flex align-center gap-3">
+          <v-avatar :color="isReadyModelsArchive ? 'teal-darken-1' : 'primary'" variant="tonal" size="44" class="rounded-xl">
+            <v-icon size="24">{{ isReadyModelsArchive ? 'mdi-file-excel-box' : 'mdi-archive-check-outline' }}</v-icon>
+          </v-avatar>
+          <div>
+            <h1 class="text-h6 font-weight-black mb-0">
+              {{ isReadyModelsArchive ? 'أرشيف وإدارة النماذج الجاهزة (Excel / حزم الوزارة)' : 'أرشيف الاختبارات (المولّدة من بنك الأسئلة)' }}
+            </h1>
+            <div class="text-caption text-medium-emphasis mt-0.5">
+              {{
+                isReadyModelsArchive
+                  ? 'إدارة كاملة للنماذج الوزارية المرفوعة: مراجعة النماذج، الاعتماد والتسكين، توزيع المظاريف، الطباعة والملصقات، والتوزيع.'
+                  : 'استعراض واعتماد وتسكين الاختبارات التي تم توليدها من بنك الأسئلة فقط (النماذج الجاهزة لها شاشتها المستقلة).'
+              }}
+            </div>
+          </div>
+        </div>
+        <div class="d-flex align-center gap-2 flex-wrap">
+          <template v-if="isReadyModelsArchive">
+            <v-btn
+              variant="flat"
+              color="teal-darken-1"
+              rounded="lg"
+              class="font-weight-bold text-white"
+              prepend-icon="mdi-file-excel-box"
+              @click="$router.push({ path: '/question-bank-import', query: { mode: 'ready-models' } })"
+            >
+              رفع نماذج جاهزة جديدة
+            </v-btn>
+            <v-btn
+              variant="outlined"
+              color="primary"
+              rounded="lg"
+              class="font-weight-bold"
+              prepend-icon="mdi-printer-settings"
+              @click="$router.push('/exam-print-settings')"
+            >
+              إعدادات الطباعة والمظاريف
+            </v-btn>
+          </template>
+          <template v-else>
+            <v-btn
+              variant="flat"
+              color="primary"
+              rounded="lg"
+              class="font-weight-bold text-white"
+              prepend-icon="mdi-plus-circle-outline"
+              @click="$router.push('/exams-create')"
+            >
+              توليد اختبار جديد
+            </v-btn>
+            <v-btn
+              variant="tonal"
+              color="success"
+              rounded="lg"
+              class="font-weight-bold"
+              prepend-icon="mdi-printer-outline"
+              @click="$router.push('/omr-print-registry')"
+            >
+              طباعة أوراق الاختبار والإجابة
+            </v-btn>
+          </template>
+        </div>
+      </div>
 
       <!-- Filters -->
-      <filter-fields label="خيارات تصفية والبحث في أرشيف الاختبارات" class="main-card border-0 pa-5 rounded-2xl mb-8">
+      <filter-fields :label="isReadyModelsArchive ? 'خيارات تصفية والبحث في النماذج الجاهزة' : 'خيارات تصفية والبحث في أرشيف الاختبارات'" class="main-card border-0 pa-5 rounded-2xl mb-6">
         <v-row dense class="align-center">
           <!-- Institution Type Selector (مدارس / جامعات / معاهد) -->
           <auto-list
@@ -151,18 +216,6 @@
             :add="false"
           />
 
-          <!-- Exam Source / Creation Mode Filter -->
-          <auto-list
-            v-model="filterCreationMode"
-            name="LocalTextOption"
-            :objects="creationModeOptions"
-            cols="3"
-            label="مصدر الاختبار"
-            icon="file-excel-outline"
-            :add="false"
-            @update:model-value="applyFilters"
-          />
-
           <!-- Filter Actions -->
           <v-col cols="auto" class="d-flex align-center gap-2 flex-wrap">
             <custom-btn
@@ -180,16 +233,6 @@
               class="font-weight-bold mb-6"
               :click="resetFilters"
             />
-            <v-btn
-              variant="tonal"
-              color="teal-darken-1"
-              rounded="lg"
-              class="font-weight-bold mb-6"
-              prepend-icon="mdi-file-excel-box"
-              @click="$router.push({ path: '/question-bank-import', query: { mode: 'ready-models' } })"
-            >
-              استيراد نماذج جاهزة (Excel)
-            </v-btn>
           </v-col>
         </v-row>
       </filter-fields>
@@ -209,6 +252,11 @@
                 { title_ar: 'تعديل الاختبار ومسودته', title_en: 'Edit Exam', click: () => editExam(item) },
               ]
             ) : [
+              ...(item.creation_mode === 'imported_models' ? [
+                { title_ar: 'المظاريف والطباعة والملصقات', title_en: 'Envelopes & Printing', click: () => openDashboard(item, 3) },
+              ] : [
+                { title_ar: 'الانتقال لمركز الطباعة', title_en: 'Open Print Center', click: () => $router.push({ path: '/omr-print-registry', query: { examId: item.id } }) },
+              ]),
               { title_ar: 'توزيع وتصدير الاختبار', title_en: 'Dispatch Exam', click: () => $router.push({ path: '/exam-dispatch', query: { examId: item.id } }) },
               { title_ar: 'إلغاء الاعتماد (إعادة لمسودة)', title_en: 'Unapprove Exam', click: () => confirmUnapproveExam(item) },
             ]),
@@ -368,6 +416,10 @@
             <v-chip v-if="(totalStudentsCount || studentsTableItems.pagination?.count || 0) > 0" size="x-small" color="success" variant="tonal" class="font-weight-bold ms-2">
               {{ totalStudentsCount || studentsTableItems.pagination?.count || 0 }}
             </v-chip>
+          </v-tab>
+          <v-tab v-if="isReadyModelsArchive || selectedExam?.creation_mode === 'imported_models'" :value="3" class="font-weight-bold">
+            <v-icon start>mdi-package-variant-closed</v-icon>
+            المظاريف والطباعة والملصقات
           </v-tab>
         </v-tabs>
 
@@ -997,6 +1049,18 @@
             </div>
           </v-window-item>
 
+          <!-- TAB 4: ENVELOPES, DYNAMIC PRINT SETTINGS, LABELS & REPRINTS (READY MODELS) -->
+          <v-window-item :value="3" v-if="isReadyModelsArchive || selectedExam?.creation_mode === 'imported_models'">
+            <div class="pa-5">
+              <ExamPrintEnvelopesWorkspace
+                v-if="selectedExam"
+                :exam="selectedExam"
+                @open-questions-print="openPrintDialog('questions')"
+                @open-omr-print="openPrintDialog('sheets')"
+              />
+            </div>
+          </v-window-item>
+
         </v-window>
       </div>
     </div>
@@ -1619,11 +1683,27 @@
 import { examsService } from '@/services/examsService'
 import { academicService } from '@/services/academicService'
 import { bankService } from '@/services/bankService'
+import ExamPrintEnvelopesWorkspace from './components/ExamPrintEnvelopesWorkspace.vue'
 
 export default {
   name: 'ExamArchiveView',
 
+  components: {
+    ExamPrintEnvelopesWorkspace,
+  },
+
+  props: {
+    mode: {
+      type: String,
+      default: 'bank_generated', // 'bank_generated' | 'imported_models'
+    },
+  },
+
   computed: {
+    isReadyModelsArchive() {
+      return this.mode === 'imported_models'
+    },
+
     filterInstituteSpecParam() {
       const p = {}
       if (this.filterInstituteField) p.field = this.filterInstituteField
@@ -1875,7 +1955,8 @@ export default {
         if (this.filterStage) queryParams.stage = this.filterStage
         if (this.filterClassTrack) queryParams.class_track = this.filterClassTrack
         if (this.filterPeriod) queryParams.period = this.filterPeriod
-        if (this.filterCreationMode && this.filterCreationMode !== 'all') queryParams.creation_mode = this.filterCreationMode
+        // Strictly enforce archive separation: /exams-archive -> bank_generated ONLY, /ready-exams-archive -> imported_models ONLY
+        queryParams.creation_mode = this.mode || 'bank_generated'
         if (this.searchQuery) queryParams.search = this.searchQuery
 
         const response = await this.$axios.get('api/exams/exam-archive/', { params: queryParams })

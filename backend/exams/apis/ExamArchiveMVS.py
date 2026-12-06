@@ -58,6 +58,13 @@ class ExamArchiveMVS(AllMVS):
         if creation_mode and creation_mode != 'all':
             qs = qs.filter(creation_mode=creation_mode)
 
+        is_approved_param = self.request.query_params.get('is_approved')
+        if is_approved_param is not None and is_approved_param != '':
+            if str(is_approved_param).lower() in ('true', '1', 'yes'):
+                qs = qs.filter(is_approved=True)
+            elif str(is_approved_param).lower() in ('false', '0', 'no'):
+                qs = qs.filter(is_approved=False)
+
         subject_id = self.request.query_params.get('subject') or self.request.query_params.get('subject_id') or self.request.query_params.get('institute_subject')
         if subject_id:
             from academic.models.schools.SchoolSubject import SchoolSubject
@@ -135,15 +142,20 @@ class ExamArchiveMVS(AllMVS):
 
     @action(detail=False, methods=['get'])
     def stats(self, request):
-        """Returns statistics for Exam Archive cards."""
-        total_exams = Exam.objects.filter(is_deleted=False).count()
-        total_models = ExamVersion.objects.filter(is_deleted=False).count()
-        total_students = StudentExamRegistration.objects.filter(is_deleted=False).count()
+        """Returns statistics for Exam Archive cards (scoped by creation_mode when passed)."""
+        cm = request.query_params.get('creation_mode')
+        exam_qs = Exam.objects.filter(is_deleted=False)
+        ver_qs = ExamVersion.objects.filter(is_deleted=False)
+        reg_qs = StudentExamRegistration.objects.filter(is_deleted=False)
+        if cm and cm != 'all':
+            exam_qs = exam_qs.filter(creation_mode=cm)
+            ver_qs = ver_qs.filter(exam__creation_mode=cm)
+            reg_qs = reg_qs.filter(examVersion__exam__creation_mode=cm)
 
         return Response({
-            "totalExams": total_exams,
-            "totalModels": total_models,
-            "registeredStudents": total_students,
+            "totalExams": exam_qs.count(),
+            "totalModels": ver_qs.count(),
+            "registeredStudents": reg_qs.count(),
         })
 
     @action(detail=True, methods=['get'])

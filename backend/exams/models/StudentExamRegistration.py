@@ -46,7 +46,17 @@ class StudentExamRegistration(SoftDeleteModel):
     secretNumber = models.CharField(max_length=50, null=True, blank=True, verbose_name=_("الرقم السري"))
     isPresent = models.BooleanField(default=False, verbose_name=_("حاضر؟"))
     
-    # ── Print Registry Tracking (سجل الطباعة) ──
+    # ── Print Registry & Envelope Tracking (سجل الطباعة والمظاريف) ──
+    envelope = models.ForeignKey(
+        'exams.ExamPrintEnvelope',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='student_registrations',
+        verbose_name=_("المظروف الامتحاني"),
+    )
+    envelope_serial = models.PositiveIntegerField(null=True, blank=True, verbose_name=_("الرقم التسلسلي داخل المظروف"))
+    global_serial = models.PositiveIntegerField(null=True, blank=True, db_index=True, verbose_name=_("الرقم التسلسلي العام"))
     is_printed = models.BooleanField(default=False, verbose_name=_("تمت طباعة الورقة؟"))
     printed_at = models.DateTimeField(null=True, blank=True, verbose_name=_("تاريخ ووقت الطباعة"))
     print_batch = models.CharField(max_length=100, null=True, blank=True, verbose_name=_("دفعة الطباعة"))

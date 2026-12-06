@@ -60,6 +60,12 @@ router.register(r'curriculum-exclusions', CurriculumExclusionMVS, basename='curr
 from exams.apis.ImportedExamModelsMVS import ImportedExamModelsMVS
 router.register(r'imported-models', ImportedExamModelsMVS, basename='imported-models')
 
+# 10. إعدادات الطباعة والمظاريف الديناميكية ومحرك توزيع المظاريف
+from exams.apis.PrintSettingsProfileMVS import PrintSettingsProfileMVS
+from exams.apis.ExamEnvelopeMVS import ExamEnvelopeMVS
+router.register(r'print-settings', PrintSettingsProfileMVS, basename='print-settings')
+router.register(r'envelopes', ExamEnvelopeMVS, basename='exam-envelopes')
+
 # Standard Tables / Auxiliaries
 router.register(r'exams', ExamMVS, basename='exam')
 router.register(r'exam-generation-settings', ExamGenerationSettingMVS, basename='exam-generation-setting')

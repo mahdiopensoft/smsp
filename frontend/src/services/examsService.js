@@ -358,5 +358,70 @@ export const examsService = {
         const { data } = await api.post(`${BASE}imported-models/${examId}/rollback-batch/${batchId}/`)
         return data
     },
+
+    // ========================================================
+    // 9. إعدادات الطباعة والمظاريف الديناميكية (Print Settings Profiles)
+    // Endpoint: api/exams/print-settings/
+    // ========================================================
+    async getPrintSettingsProfiles(params = {}) {
+        const { data } = await api.get(`${BASE}print-settings/`, { params })
+        return data
+    },
+    async createPrintSettingsProfile(payload) {
+        const { data } = await api.post(`${BASE}print-settings/`, payload)
+        return data
+    },
+    async updatePrintSettingsProfile(id, payload) {
+        const { data } = await api.patch(`${BASE}print-settings/${id}/`, payload)
+        return data
+    },
+    async deletePrintSettingsProfile(id) {
+        await api.delete(`${BASE}print-settings/${id}/`)
+    },
+    async setDefaultPrintSettingsProfile(id) {
+        const { data } = await api.post(`${BASE}print-settings/${id}/set-default/`)
+        return data
+    },
+    async getExamPrintSettings(examId) {
+        const { data } = await api.get(`${BASE}print-settings/for-exam/${examId}/`)
+        return data
+    },
+    async saveExamPrintSettings(examId, payload) {
+        const { data } = await api.post(`${BASE}print-settings/save-for-exam/${examId}/`, payload)
+        return data
+    },
+
+    // ========================================================
+    // 10. محرك توزيع المظاريف وتتبع الطباعة والتالف (Exam Envelopes)
+    // Endpoint: api/exams/envelopes/
+    // ========================================================
+    async getExamEnvelopes(examId, params = {}) {
+        const { data } = await api.get(`${BASE}envelopes/by-exam/${examId}/`, { params })
+        return data
+    },
+    async previewExamEnvelopes(examId, payload = {}) {
+        const { data } = await api.post(`${BASE}envelopes/preview/${examId}/`, payload)
+        return data
+    },
+    async generateExamEnvelopes(examId, payload = {}) {
+        const { data } = await api.post(`${BASE}envelopes/generate/${examId}/`, payload)
+        return data
+    },
+    async getEnvelopeStudents(envelopeId, params = {}) {
+        const { data } = await api.get(`${BASE}envelopes/${envelopeId}/students/`, { params })
+        return data
+    },
+    async markEnvelopePrinted(envelopeId, payload = {}) {
+        const { data } = await api.post(`${BASE}envelopes/${envelopeId}/mark-printed/`, payload)
+        return data
+    },
+    async markEnvelopeSealed(envelopeId) {
+        const { data } = await api.post(`${BASE}envelopes/${envelopeId}/mark-sealed/`)
+        return data
+    },
+    async logExamReprint(payload) {
+        const { data } = await api.post(`${BASE}envelopes/log-reprint/`, payload)
+        return data
+    },
 }
 
