@@ -74,7 +74,9 @@ class ExamLinkingMVS(ViewSet):
         institution_type = request.query_params.get('institution_type')
         subject_id = request.query_params.get('subject')
 
-        # بوابة الحوكمة 2: لا يظهر أي اختبار في استلام وتجهيز OMR والمطبعة والتصحيح إلا بعد اعتماده وتوزيعه رسمياً
+        # بوابة الحوكمة:
+        # 1) النماذج الجاهزة (imported_models): تصل مباشرةً بعد الاعتماد دون الحاجة للتوزيع الرقمي
+        # 2) الاختبارات المولّدة من بنك الأسئلة (bank_generated): تصل بعد الاعتماد + التوزيع من شاشة «توزيع وتصدير الاختبارات»
         from exams.models.ExamDistribution import ExamDistribution
         distributed_exam_ids = ExamDistribution.objects.filter(
             is_deleted=False
@@ -85,7 +87,8 @@ class ExamLinkingMVS(ViewSet):
         qs = Exam.objects.filter(
             is_deleted=False,
             is_approved=True,
-            id__in=distributed_exam_ids,
+        ).filter(
+            Q(creation_mode='imported_models') | Q(id__in=distributed_exam_ids)
         ).select_related(
             'subject', 'year', 'governorate', 'directorate'
         ).order_by('-created_at')
@@ -640,18 +643,19 @@ class ExamLinkingMVS(ViewSet):
         if not getattr(exam, 'is_approved', False):
             return Response({
                 "success": False,
-                "message": "هذا الاختبار ما زال مسوّدة غير معتمدة؛ لا يمكن فتحه في منظومة OMR أو المطبعة قبل الاعتماد والتوزيع."
+                "message": "هذا الاختبار ما زال مسوّدة غير معتمدة؛ لا يمكن فتحه في منظومة OMR أو المطبعة قبل الاعتماد."
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        from exams.models.ExamDistribution import ExamDistribution
-        has_dist = ExamDistribution.objects.filter(
-            exam=exam, is_deleted=False
-        ).exclude(status=ExamDistribution.Status.CANCELLED).exists()
-        if not has_dist:
-            return Response({
-                "success": False,
-                "message": "لا يمكن تجهيز هذا الاختبار في OMR أو المطبعة قبل توزيعه رسمياً من شاشة «توزيع وتصدير الاختبارات»."
-            }, status=status.HTTP_400_BAD_REQUEST)
+        if getattr(exam, 'creation_mode', 'bank_generated') != 'imported_models':
+            from exams.models.ExamDistribution import ExamDistribution
+            has_dist = ExamDistribution.objects.filter(
+                exam=exam, is_deleted=False
+            ).exclude(status=ExamDistribution.Status.CANCELLED).exists()
+            if not has_dist:
+                return Response({
+                    "success": False,
+                    "message": "الاختبارات المولّدة من بنك الأسئلة يجب توزيعها أولاً من شاشة «توزيع وتصدير الاختبارات» قبل الدخول للطباعة وOMR."
+                }, status=status.HTTP_400_BAD_REQUEST)
 
         # Stage / Track representation
         stage_name = None
@@ -1030,18 +1034,19 @@ class ExamLinkingMVS(ViewSet):
         if not getattr(exam, 'is_approved', False):
             return Response({
                 "success": False,
-                "message": "هذا الاختبار ما زال مسوّدة غير معتمدة؛ لا يمكن فتحه في منظومة OMR أو المطبعة قبل الاعتماد والتوزيع."
+                "message": "هذا الاختبار ما زال مسوّدة غير معتمدة؛ لا يمكن فتحه في منظومة OMR أو المطبعة قبل الاعتماد."
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        from exams.models.ExamDistribution import ExamDistribution
-        has_dist = ExamDistribution.objects.filter(
-            exam=exam, is_deleted=False
-        ).exclude(status=ExamDistribution.Status.CANCELLED).exists()
-        if not has_dist:
-            return Response({
-                "success": False,
-                "message": "لا يمكن تجهيز هذا الاختبار في OMR أو المطبعة قبل توزيعه رسمياً من شاشة «توزيع وتصدير الاختبارات»."
-            }, status=status.HTTP_400_BAD_REQUEST)
+        if getattr(exam, 'creation_mode', 'bank_generated') != 'imported_models':
+            from exams.models.ExamDistribution import ExamDistribution
+            has_dist = ExamDistribution.objects.filter(
+                exam=exam, is_deleted=False
+            ).exclude(status=ExamDistribution.Status.CANCELLED).exists()
+            if not has_dist:
+                return Response({
+                    "success": False,
+                    "message": "الاختبارات المولّدة من بنك الأسئلة يجب توزيعها أولاً من شاشة «توزيع وتصدير الاختبارات» قبل الدخول للطباعة وOMR."
+                }, status=status.HTTP_400_BAD_REQUEST)
 
         registrations = StudentExamRegistration.objects.filter(
             examVersion__exam=exam,
@@ -1252,18 +1257,19 @@ class ExamLinkingMVS(ViewSet):
         if not getattr(exam, 'is_approved', False):
             return Response({
                 "success": False,
-                "message": "هذا الاختبار ما زال مسوّدة غير معتمدة؛ لا يمكن فتحه في منظومة OMR أو المطبعة قبل الاعتماد والتوزيع."
+                "message": "هذا الاختبار ما زال مسوّدة غير معتمدة؛ لا يمكن فتحه في منظومة OMR أو المطبعة قبل الاعتماد."
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        from exams.models.ExamDistribution import ExamDistribution
-        has_dist = ExamDistribution.objects.filter(
-            exam=exam, is_deleted=False
-        ).exclude(status=ExamDistribution.Status.CANCELLED).exists()
-        if not has_dist:
-            return Response({
-                "success": False,
-                "message": "لا يمكن تجهيز هذا الاختبار في OMR أو المطبعة قبل توزيعه رسمياً من شاشة «توزيع وتصدير الاختبارات»."
-            }, status=status.HTTP_400_BAD_REQUEST)
+        if getattr(exam, 'creation_mode', 'bank_generated') != 'imported_models':
+            from exams.models.ExamDistribution import ExamDistribution
+            has_dist = ExamDistribution.objects.filter(
+                exam=exam, is_deleted=False
+            ).exclude(status=ExamDistribution.Status.CANCELLED).exists()
+            if not has_dist:
+                return Response({
+                    "success": False,
+                    "message": "الاختبارات المولّدة من بنك الأسئلة يجب توزيعها أولاً من شاشة «توزيع وتصدير الاختبارات» قبل الدخول للطباعة وOMR."
+                }, status=status.HTTP_400_BAD_REQUEST)
 
         versions = ExamVersion.objects.filter(
             exam=exam,
@@ -1314,18 +1320,19 @@ class ExamLinkingMVS(ViewSet):
         if not getattr(exam, 'is_approved', False):
             return Response({
                 "success": False,
-                "message": "هذا الاختبار ما زال مسوّدة غير معتمدة؛ لا يمكن فتحه في منظومة OMR أو المطبعة قبل الاعتماد والتوزيع."
+                "message": "هذا الاختبار ما زال مسوّدة غير معتمدة؛ لا يمكن فتحه في منظومة OMR أو المطبعة قبل الاعتماد."
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        from exams.models.ExamDistribution import ExamDistribution
-        has_dist = ExamDistribution.objects.filter(
-            exam=exam, is_deleted=False
-        ).exclude(status=ExamDistribution.Status.CANCELLED).exists()
-        if not has_dist:
-            return Response({
-                "success": False,
-                "message": "لا يمكن تجهيز هذا الاختبار في OMR أو المطبعة قبل توزيعه رسمياً من شاشة «توزيع وتصدير الاختبارات»."
-            }, status=status.HTTP_400_BAD_REQUEST)
+        if getattr(exam, 'creation_mode', 'bank_generated') != 'imported_models':
+            from exams.models.ExamDistribution import ExamDistribution
+            has_dist = ExamDistribution.objects.filter(
+                exam=exam, is_deleted=False
+            ).exclude(status=ExamDistribution.Status.CANCELLED).exists()
+            if not has_dist:
+                return Response({
+                    "success": False,
+                    "message": "الاختبارات المولّدة من بنك الأسئلة يجب توزيعها أولاً من شاشة «توزيع وتصدير الاختبارات» قبل الدخول للطباعة وOMR."
+                }, status=status.HTTP_400_BAD_REQUEST)
 
         versions = list(exam.versions.filter(is_deleted=False).order_by('versionCode'))
         if not versions:
@@ -1454,18 +1461,19 @@ class ExamLinkingMVS(ViewSet):
         if not getattr(exam, 'is_approved', False):
             return Response({
                 "success": False,
-                "message": "هذا الاختبار ما زال مسوّدة غير معتمدة؛ لا يمكن فتحه في منظومة OMR أو المطبعة قبل الاعتماد والتوزيع."
+                "message": "هذا الاختبار ما زال مسوّدة غير معتمدة؛ لا يمكن فتحه في منظومة OMR أو المطبعة قبل الاعتماد."
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        from exams.models.ExamDistribution import ExamDistribution
-        has_dist = ExamDistribution.objects.filter(
-            exam=exam, is_deleted=False
-        ).exclude(status=ExamDistribution.Status.CANCELLED).exists()
-        if not has_dist:
-            return Response({
-                "success": False,
-                "message": "لا يمكن تجهيز هذا الاختبار في OMR أو المطبعة قبل توزيعه رسمياً من شاشة «توزيع وتصدير الاختبارات»."
-            }, status=status.HTTP_400_BAD_REQUEST)
+        if getattr(exam, 'creation_mode', 'bank_generated') != 'imported_models':
+            from exams.models.ExamDistribution import ExamDistribution
+            has_dist = ExamDistribution.objects.filter(
+                exam=exam, is_deleted=False
+            ).exclude(status=ExamDistribution.Status.CANCELLED).exists()
+            if not has_dist:
+                return Response({
+                    "success": False,
+                    "message": "الاختبارات المولّدة من بنك الأسئلة يجب توزيعها أولاً من شاشة «توزيع وتصدير الاختبارات» قبل الدخول للطباعة وOMR."
+                }, status=status.HTTP_400_BAD_REQUEST)
 
         student_ids = request.data.get('student_ids')
         count = request.data.get('count')

@@ -247,10 +247,13 @@
               ]
             ) : [
               ...(item.creation_mode === 'imported_models' ? [
-                { title_ar: 'المظاريف والطباعة والملصقات', title_en: 'Envelopes & Printing', click: () => openDashboard(item, 3) },
+                { title_ar: 'الانتقال لمركز الطباعة والمظاريف', title_en: 'Open Print Center', click: () => $router.push({ path: '/omr-print-registry', query: { examId: item.id } }) },
+                { title_ar: 'المظاريف والطباعة (داخل الأرشيف)', title_en: 'Envelopes & Printing', click: () => openDashboard(item, 3) },
               ] : [
-                { title_ar: 'الانتقال لمركز الطباعة', title_en: 'Open Print Center', click: () => $router.push({ path: '/omr-print-registry', query: { examId: item.id } }) },
                 { title_ar: 'توزيع وتصدير الاختبار', title_en: 'Dispatch Exam', click: () => $router.push({ path: '/exam-dispatch', query: { examId: item.id } }) },
+                ...(item.active_distribution ? [
+                  { title_ar: 'الانتقال لمركز الطباعة', title_en: 'Open Print Center', click: () => $router.push({ path: '/omr-print-registry', query: { examId: item.id } }) },
+                ] : []),
               ]),
               { title_ar: 'إلغاء الاعتماد (إعادة لمسودة)', title_en: 'Unapprove Exam', click: () => confirmUnapproveExam(item) },
             ]),
@@ -2127,11 +2130,22 @@ export default {
           if (this.$alert) {
             this.$alert("successData", {
               title: "تم اعتماد الاختبار بنجاح",
-              message: res.message || `تم اعتماد الاختبار وتسكين ${res.studentsCount || 0} طالب وتجميد المفاتيح.`
+              message: res.message || `تم اعتماد الاختبار وتسكين ${res.studentsCount || 0} طالب وتجميد المفاتيح — جارٍ فتح شاشة المظاريف والطباعة.`
             })
           }
           this.approvalConfirmDialog = false
           this.examToApprove = null
+
+          // Refresh archive list/stats and route directly to the next stage:
+          // - imported_models -> straight to /omr-print-registry (Print & Envelopes)
+          // - bank_generated -> straight to /exam-dispatch (Dispatch first, then Print)
+          this.getData()
+          this.fetchStats()
+          if (exam.creation_mode === 'imported_models' || this.isReadyModelsArchive) {
+            this.$router.push({ path: '/omr-print-registry', query: { examId: exam.id } })
+          } else {
+            this.$router.push({ path: '/exam-dispatch', query: { examId: exam.id } })
+          }
         } else {
           throw new Error(res?.message || 'فشل اعتماد الاختبار')
         }

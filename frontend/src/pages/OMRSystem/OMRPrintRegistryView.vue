@@ -14,8 +14,7 @@
             <div>
               <h1 class="text-h6 font-weight-black mb-0">طباعة أوراق الاختبار والإجابة</h1>
               <div class="text-caption text-medium-emphasis mt-0.5">
-                الاختبارات المعتمدة المولّدة من بنك الأسئلة مباشرة — اختر الاختبار لتنفيذ مراحل:
-                <strong>الإعدادات ← المظاريف ← الطباعة والتوقف عند المراكز ← التالف</strong>.
+                النماذج الجاهزة تصل هنا تلقائياً بعد <strong>الاعتماد</strong>، والاختبارات المولّدة من بنك الأسئلة تصل هنا بعد <strong>الاعتماد والتوزيع</strong>.
               </div>
             </div>
           </div>
@@ -32,12 +31,21 @@
             />
             <custom-btn
               type="show"
-              label="أرشيف الاختبارات"
-              icon="mdi-archive-check-outline"
+              label="النماذج الجاهزة"
+              icon="mdi-file-excel-outline"
+              variant="tonal"
+              color="teal-darken-1"
+              class="font-weight-bold"
+              :click="() => $router.push('/ready-exams-archive')"
+            />
+            <custom-btn
+              type="show"
+              label="توزيع اختبارات البنك"
+              icon="mdi-send-clock-outline"
               variant="tonal"
               color="secondary"
               class="font-weight-bold"
-              :click="() => $router.push('/exams-archive')"
+              :click="() => $router.push('/exam-dispatch')"
             />
           </div>
         </div>
@@ -56,8 +64,18 @@
       </div>
 
       <!-- Unified Filter Bar (No complex office/directorate/school tabs) -->
-      <filter-fields label="بحث وتصفية الاختبارات المعتمدة (بنك الأسئلة)" class="main-card border-0 pa-5 rounded-2xl mb-6">
+      <filter-fields label="بحث وتصفية الاختبارات الجاهزة للطباعة" class="main-card border-0 pa-5 rounded-2xl mb-6">
         <v-row dense class="align-center">
+          <auto-list
+            v-model="filterCreationMode"
+            name="LocalTextOption"
+            :objects="creationModeOptions"
+            cols="3"
+            label="مصدر الاختبار"
+            icon="filter-variant"
+            :add="false"
+            @update:model-value="applyFilter"
+          />
           <v-col cols="12" sm="6" md="4">
             <v-text-field
               v-model="searchQuery"
@@ -114,7 +132,18 @@
           <template v-slot:item-slot="{ item, key }">
             <template v-if="key === 'title'">
               <div class="py-1 cursor-pointer" @click="openExamWorkspace(item)">
-                <div class="font-weight-bold text-subtitle-2 text-primary">{{ item.title }}</div>
+                <div class="d-flex align-center gap-2 flex-wrap">
+                  <span class="font-weight-bold text-subtitle-2 text-primary">{{ item.title }}</span>
+                  <v-chip
+                    size="x-small"
+                    :color="item.creation_mode === 'imported_models' ? 'teal-darken-1' : 'indigo'"
+                    variant="tonal"
+                    class="font-weight-bold"
+                  >
+                    <v-icon start size="12">{{ item.creation_mode === 'imported_models' ? 'mdi-file-excel-outline' : 'mdi-database-check-outline' }}</v-icon>
+                    {{ item.creation_mode === 'imported_models' ? 'نماذج جاهزة (معتمد)' : 'بنك الأسئلة (موزّع)' }}
+                  </v-chip>
+                </div>
                 <div class="text-caption font-mono text-medium-emphasis">{{ item.uniqueCode || `#${item.id}` }}</div>
               </div>
             </template>
@@ -242,10 +271,16 @@ export default {
     return {
       loading: false,
       searchQuery: '',
+      filterCreationMode: 'all',
+      creationModeOptions: [
+        { text: 'الكل (النماذج الجاهزة + بنك الأسئلة الموزّع)', value: 'all' },
+        { text: 'النماذج الجاهزة (بعد الاعتماد مباشرة)', value: 'imported_models' },
+        { text: 'اختبارات بنك الأسئلة (بعد الاعتماد والتوزيع)', value: 'bank_generated' },
+      ],
       tableItems: { results: [], pagination: { count: 0, num_pages: 1, current_page: 1, page_size: 12 } },
       selectedExam: null,
       headers: [
-        { title: 'الاختبار المعتمد (بنك الأسئلة)', key: 'title', sortable: true },
+        { title: 'الاختبار الجاهز للطباعة', key: 'title', sortable: true },
         { title: 'المادة / الصف', key: 'subjectName', sortable: false },
         { title: 'النماذج', key: 'versionsCount', align: 'center', sortable: false },
         { title: 'الطلاب المسكّنون', key: 'studentsCount', align: 'center', sortable: false },
@@ -258,7 +293,28 @@ export default {
     await this.getData()
     const qExamId = this.$route?.query?.examId || this.$route?.query?.exam_id
     if (qExamId) {
-      const match = (this.tableItems.results || []).find(e => String(e.id) === String(qExamId))
+      let match = (this.tableItems.results || []).find(e => String(e.id) === String(qExamId))
+      if (!match) {
+        try {
+          const res = await this.$axios.get(`api/exams/exam-archive/${qExamId}/`)
+          const exam = res.data || {}
+          const isEligible = exam.id && exam.is_approved && (
+            exam.creation_mode === 'imported_models' || Boolean(exam.active_distribution)
+          )
+          if (isEligible) {
+            match = {
+              ...exam,
+              subjectName: exam.subject_name || 'عام',
+              yearName: exam.year_name || (exam.year && exam.year.name_ar) || '',
+              classTrackName: exam.class_track_name || '',
+              versionsCount: exam.versions_count ?? (exam.versions_list || []).length,
+              studentsCount: exam.students_count ?? 0,
+            }
+          }
+        } catch (err) {
+          console.error('Failed fetching target approved exam by id:', err)
+        }
+      }
       if (match) this.selectedExam = match
     }
   },
@@ -273,8 +329,10 @@ export default {
         } else {
           queryParams = { page: 1, perPage: 12, hasPagination: true }
         }
-        queryParams.creation_mode = 'bank_generated'
-        queryParams.is_approved = 'true'
+        queryParams.ready_for_print = 'true'
+        if (this.filterCreationMode && this.filterCreationMode !== 'all') {
+          queryParams.creation_mode = this.filterCreationMode
+        }
         if (this.searchQuery && this.searchQuery.trim()) {
           queryParams.search = this.searchQuery.trim()
         }
@@ -315,6 +373,7 @@ export default {
 
     resetFilter() {
       this.searchQuery = ''
+      this.filterCreationMode = 'all'
       this.getData({ params: { page: 1, perPage: 12 } })
     },
 

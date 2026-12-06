@@ -65,6 +65,20 @@ class ExamArchiveMVS(AllMVS):
             elif str(is_approved_param).lower() in ('false', '0', 'no'):
                 qs = qs.filter(is_approved=False)
 
+        ready_for_print = self.request.query_params.get('ready_for_print')
+        if ready_for_print and str(ready_for_print).lower() in ('true', '1', 'yes'):
+            from exams.models.ExamDistribution import ExamDistribution
+            distributed_exam_ids = ExamDistribution.objects.filter(
+                is_deleted=False
+            ).exclude(
+                status=ExamDistribution.Status.CANCELLED
+            ).values_list('exam_id', flat=True).distinct()
+            qs = qs.filter(
+                is_approved=True
+            ).filter(
+                Q(creation_mode='imported_models') | Q(id__in=distributed_exam_ids)
+            )
+
         subject_id = self.request.query_params.get('subject') or self.request.query_params.get('subject_id') or self.request.query_params.get('institute_subject')
         if subject_id:
             from academic.models.schools.SchoolSubject import SchoolSubject
