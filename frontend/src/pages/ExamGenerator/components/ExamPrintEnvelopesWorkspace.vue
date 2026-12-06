@@ -1,6 +1,6 @@
 <template>
   <div class="exam-envelopes-workspace">
-    <!-- Top Visual Workflow Progress Stepper (Always crystal-clear for the user) -->
+    <!-- Top Visual Workflow Progress Stepper -->
     <div class="rounded-xl border border-slate-200 bg-slate-50 pa-3 mb-4">
       <div class="d-flex align-center justify-space-between flex-wrap gap-2">
         <div class="d-flex align-center gap-2 flex-wrap">
@@ -21,25 +21,23 @@
         </div>
 
         <div class="d-flex align-center gap-2">
-          <v-btn
-            size="small"
+          <custom-btn
+            type="show"
+            label="الإعدادات العامة"
+            icon="mdi-cog-outline"
             variant="outlined"
             color="primary"
-            rounded="lg"
             class="font-weight-bold"
-            prepend-icon="mdi-cog-outline"
-            :to="'/exam-print-settings'"
-          >
-            الإعدادات العامة
-          </v-btn>
-          <v-btn
-            size="small"
+            :click="() => $router.push('/exam-print-settings')"
+          />
+          <custom-btn
+            type="show"
+            label="تحديث"
+            icon="mdi-refresh"
             variant="tonal"
             color="secondary"
-            rounded="lg"
-            icon="mdi-refresh"
             :loading="loading"
-            @click="loadAll"
+            :click="loadAll"
           />
         </div>
       </div>
@@ -80,48 +78,41 @@
             </v-chip>
           </div>
           <div class="d-flex align-center gap-2 flex-wrap">
-            <v-select
-              v-model="selectedPresetId"
-              :items="availableProfiles"
-              item-title="name"
-              item-value="id"
-              density="compact"
-              variant="outlined"
-              bg-color="white"
-              hide-details
-              label="تطبيق ملف إعداد محفوظ"
-              style="min-width: 240px; max-width: 300px;"
-              @update:model-value="applyPresetProfile"
-            />
-            <v-btn
+            <div style="min-width: 240px; max-width: 300px;">
+              <auto-list
+                v-model="selectedPresetId"
+                name="LocalTextOption"
+                :objects="presetProfileOptions"
+                cols="12"
+                class="pa-0"
+                label="تطبيق ملف إعداد محفوظ"
+                icon="printer-settings"
+                :add="false"
+                @update:model-value="applyPresetProfile"
+              />
+            </div>
+            <custom-btn
               v-if="hasExamOverride"
-              size="small"
+              type="cancel_filter"
+              label="إعادة للافتراضي"
               variant="text"
               color="secondary"
-              @click="resetToDefaultProfile"
-            >
-              إعادة للافتراضي
-            </v-btn>
+              :click="resetToDefaultProfile"
+            />
           </div>
         </div>
 
         <div class="pa-4">
           <v-row dense>
-            <v-col cols="12" md="4">
-              <v-select
-                v-model="settingsForm.packing_strategy"
-                :items="[
-                  { title: 'سعة ثابتة لكل مظروف داخل المركز', value: 'fixed_capacity' },
-                  { title: 'مظروف مستقل لكل لجنة', value: 'by_committee' },
-                  { title: 'حسب اللجنة مع التقسيم عند تجاوز السعة', value: 'hybrid' },
-                ]"
-                item-title="title"
-                item-value="value"
-                label="معيار تقسيم المظاريف"
-                variant="outlined"
-                density="compact"
-              />
-            </v-col>
+            <auto-list
+              v-model="settingsForm.packing_strategy"
+              name="LocalTextOption"
+              :objects="packingStrategyOptions"
+              cols="4"
+              label="معيار تقسيم المظاريف"
+              icon="package-variant-closed"
+              :add="false"
+            />
             <v-col cols="12" md="4">
               <v-text-field
                 v-model.number="settingsForm.envelope_capacity"
@@ -133,85 +124,53 @@
                 density="compact"
               />
             </v-col>
-            <v-col cols="12" md="4">
-              <v-select
-                v-model="settingsForm.center_boundary_mode"
-                :items="[
-                  { title: '⏸ إيقاف الطباعة عند نهاية كل مركز', value: 'pause_at_each_center' },
-                  { title: '⏸ إيقاف الطباعة عند نهاية كل مظروف', value: 'pause_at_each_envelope' },
-                  { title: '⏸ إيقاف الطباعة عند نهاية كل مديرية', value: 'pause_at_each_directorate' },
-                  { title: '▶ طباعة متتالية مع ورقة فاصلة', value: 'continuous_with_separator' },
-                ]"
-                item-title="title"
-                item-value="value"
-                label="سلوك الطباعة بين المراكز والمظاريف"
-                variant="outlined"
-                density="compact"
-              />
-            </v-col>
+            <auto-list
+              v-model="settingsForm.center_boundary_mode"
+              name="LocalTextOption"
+              :objects="centerBoundaryOptions"
+              cols="4"
+              label="سلوك الطباعة بين المراكز والمظاريف"
+              icon="pause-circle-outline"
+              :add="false"
+            />
 
-            <v-col cols="12" md="4">
-              <v-select
-                v-model="settingsForm.envelope_cover_timing"
-                :items="[
-                  { title: 'بعد نهاية كل مظروف', value: 'after_each_envelope' },
-                  { title: 'قبل بداية كل مظروف', value: 'before_each_envelope' },
-                  { title: 'في ملف ملصقات مستقل', value: 'separate_file' },
-                  { title: 'غلاف داخل التدفق + ملف مستقل', value: 'both' },
-                ]"
-                item-title="title"
-                item-value="value"
-                label="توقيت طباعة غلاف/ملصق المظروف"
-                variant="outlined"
-                density="compact"
-              />
-            </v-col>
-            <v-col cols="12" md="4">
-              <v-select
-                v-model="settingsForm.remainder_policy"
-                :items="[
-                  { title: 'مظروف مستقل للباقي', value: 'separate_envelope' },
-                  { title: 'دمج الباقي الصغير مع السابق', value: 'merge_if_small' },
-                  { title: 'تقسيم متوازن بين مظاريف المركز', value: 'balanced_split' },
-                ]"
-                item-title="title"
-                item-value="value"
-                label="سياسة بقايا المظروف الأخير"
-                variant="outlined"
-                density="compact"
-              />
-            </v-col>
-            <v-col cols="12" md="4">
-              <v-select
-                v-model="settingsForm.sheet_order"
-                :items="[
-                  { title: 'تصاعدي (1 ← نهاية المظروف)', value: 'ascending' },
-                  { title: 'عكسي (نهاية المظروف ← 1 للمطابع السريعة)', value: 'descending' },
-                ]"
-                item-title="title"
-                item-value="value"
-                label="ترتيب خروج الأوراق"
-                variant="outlined"
-                density="compact"
-              />
-            </v-col>
+            <auto-list
+              v-model="settingsForm.envelope_cover_timing"
+              name="LocalTextOption"
+              :objects="coverTimingOptions"
+              cols="4"
+              label="توقيت طباعة غلاف/ملصق المظروف"
+              icon="label-outline"
+              :add="false"
+            />
+            <auto-list
+              v-model="settingsForm.remainder_policy"
+              name="LocalTextOption"
+              :objects="remainderOptions"
+              cols="4"
+              label="سياسة بقايا المظروف الأخير"
+              icon="scale-balance"
+              :add="false"
+            />
+            <auto-list
+              v-model="settingsForm.sheet_order"
+              name="LocalTextOption"
+              :objects="sheetOrderOptions"
+              cols="4"
+              label="ترتيب خروج الأوراق"
+              icon="sort-variant"
+              :add="false"
+            />
 
-            <v-col cols="12" md="3">
-              <v-select
-                v-model="settingsForm.reserve_mode"
-                :items="[
-                  { title: 'بدون احتياط', value: 'none' },
-                  { title: 'عدد ثابت لكل مظروف', value: 'fixed_per_envelope' },
-                  { title: 'نسبة مئوية (%)', value: 'percent_per_envelope' },
-                  { title: 'عدد ثابت لكل مركز', value: 'fixed_per_center' },
-                ]"
-                item-title="title"
-                item-value="value"
-                label="أوراق الاحتياط"
-                variant="outlined"
-                density="compact"
-              />
-            </v-col>
+            <auto-list
+              v-model="settingsForm.reserve_mode"
+              name="LocalTextOption"
+              :objects="reserveModeOptions"
+              cols="3"
+              label="أوراق الاحتياط"
+              icon="plus-box-multiple-outline"
+              :add="false"
+            />
             <v-col cols="12" md="2" v-if="settingsForm.reserve_mode !== 'none'">
               <v-text-field
                 v-model.number="settingsForm.reserve_value"
@@ -223,30 +182,24 @@
                 density="compact"
               />
             </v-col>
-            <v-col cols="12" md="3">
-              <v-select
-                v-model="settingsForm.question_paper_layout"
-                :items="[
-                  { title: 'A3 عريض (عمودين)', value: 'a3' },
-                  { title: 'A4 عمودين', value: 'a4_two_col' },
-                  { title: 'A4 قياسي', value: 'a4' },
-                ]"
-                item-title="title"
-                item-value="value"
-                label="مقاس ورقة الأسئلة"
-                variant="outlined"
-                density="compact"
-              />
-            </v-col>
-            <v-col cols="12" md="2">
-              <v-select
-                v-model="settingsForm.omr_sheet_size"
-                :items="['A5', 'A4']"
-                label="مقاس OMR"
-                variant="outlined"
-                density="compact"
-              />
-            </v-col>
+            <auto-list
+              v-model="settingsForm.question_paper_layout"
+              name="LocalTextOption"
+              :objects="questionLayoutOptions"
+              cols="3"
+              label="مقاس ورقة الأسئلة"
+              icon="file-document-outline"
+              :add="false"
+            />
+            <auto-list
+              v-model="settingsForm.omr_sheet_size"
+              name="LocalTextOption"
+              :objects="omrSizeOptions"
+              cols="2"
+              label="مقاس OMR"
+              icon="crop-landscape"
+              :add="false"
+            />
             <v-col cols="12" md="2" class="d-flex align-center">
               <v-switch
                 v-model="settingsForm.include_separator_sheet"
@@ -259,29 +212,26 @@
           </v-row>
 
           <div class="d-flex align-center justify-end gap-2 mt-2 pt-3 border-t border-slate-200 flex-wrap">
-            <v-btn
+            <custom-btn
+              type="show"
+              label="حفظ الإعدادات لهذا الاختبار"
+              icon="mdi-content-save-outline"
               variant="outlined"
               color="primary"
-              rounded="lg"
               class="font-weight-bold"
-              prepend-icon="mdi-content-save-outline"
               :loading="savingSettings"
-              @click="saveExamSettings"
-            >
-              حفظ الإعدادات لهذا الاختبار
-            </v-btn>
-            <v-btn
-              variant="flat"
+              :click="saveExamSettings"
+            />
+            <custom-btn
+              type="add"
+              label="حفظ ومعاينة خطة المظاريف"
+              icon="mdi-arrow-left"
               color="primary"
-              rounded="lg"
-              class="font-weight-bold text-white"
-              append-icon="mdi-arrow-left"
+              class="font-weight-bold"
               :loading="savingSettings || generating"
               :disabled="!exam?.is_approved"
-              @click="saveAndPreviewEnvelopes"
-            >
-              حفظ ومعاينة خطة المظاريف
-            </v-btn>
+              :click="saveAndPreviewEnvelopes"
+            />
           </div>
         </div>
       </div>
@@ -318,118 +268,105 @@
         </div>
       </div>
 
-      <!-- Plan Action Toolbar -->
+      <!-- Plan Action Toolbar (Unified custom-btn) -->
       <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-4">
         <div class="d-flex align-center gap-2 flex-wrap">
-          <v-btn
+          <custom-btn
+            type="show"
+            label="معاينة التوزيع قبل الحفظ"
+            icon="mdi-eye-outline"
             variant="tonal"
             color="primary"
-            rounded="lg"
             class="font-weight-bold"
-            prepend-icon="mdi-eye-outline"
             :loading="previewLoading"
             :disabled="!exam?.is_approved"
-            @click="runPreview"
-          >
-            معاينة التوزيع قبل الحفظ
-          </v-btn>
-          <v-btn
-            variant="flat"
+            :click="runPreview"
+          />
+          <custom-btn
+            type="add"
+            :label="envelopes.length ? 'إعادة توليد واعتماد المظاريف' : 'اعتماد وتوليد المظاريف الآن'"
+            icon="mdi-package-variant-closed-plus"
             color="success"
-            rounded="lg"
-            class="font-weight-bold text-white"
-            prepend-icon="mdi-package-variant-closed-plus"
+            class="font-weight-bold"
             :loading="generating"
             :disabled="!exam?.is_approved"
-            @click="generateEnvelopes(false)"
-          >
-            {{ envelopes.length ? 'إعادة توليد واعتماد المظاريف' : 'اعتماد وتوليد المظاريف الآن' }}
-          </v-btn>
+            :click="() => generateEnvelopes(false)"
+          />
         </div>
 
-        <v-btn
+        <custom-btn
           v-if="envelopes.length"
-          variant="flat"
+          type="add"
+          :label="`الانتقال لتنفيذ الطباعة (${envelopes.length} مظروف)`"
+          icon="mdi-arrow-left"
           color="primary"
-          rounded="lg"
-          class="font-weight-bold text-white"
-          append-icon="mdi-arrow-left"
-          @click="activeStep = 3"
-        >
-          الانتقال لتنفيذ الطباعة ({{ envelopes.length }} مظروف)
-        </v-btn>
+          class="font-weight-bold"
+          :click="() => activeStep = 3"
+        />
       </div>
 
       <v-alert v-if="previewMode && previewEnvelopes.length" type="info" variant="tonal" density="compact" class="rounded-xl mb-3 text-caption">
         أنت تشاهد حالياً <strong>معاينة تجريبية</strong> لخطة المظاريف وفق السعة ({{ settingsForm.envelope_capacity }} ورقة/مظروف). اضغط <strong>«اعتماد وتوليد المظاريف الآن»</strong> لتثبيتها وتوليد أرقام التسلسل والـ QR.
       </v-alert>
 
-      <!-- Envelopes Plan Table -->
-      <div class="rounded-xl border border-slate-200 overflow-hidden bg-white">
-        <v-table density="compact" class="official-env-table bg-transparent">
-          <thead>
-            <tr>
-              <th class="text-center" style="width: 46px;">م</th>
-              <th>رمز المظروف</th>
-              <th>المركز الامتحاني / اللجان</th>
-              <th class="text-center">رقم المظروف</th>
-              <th class="text-center">نطاق الجلوس</th>
-              <th class="text-center">الأوراق (أساسي + احتياط)</th>
-              <th>نقطة التوقف</th>
-              <th class="text-center">الحالة</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="env in displayedPlanRows" :key="env.envelope_code">
-              <td class="text-center font-mono font-weight-bold">{{ env.global_sequence }}</td>
-              <td class="font-mono font-weight-black text-primary">{{ env.envelope_code }}</td>
-              <td>
+      <!-- Unified Custom Data Table for Envelopes Plan -->
+      <div class="main-card rounded-2xl overflow-hidden">
+        <custom-data-table
+          :headers="planHeaders"
+          :items="planTableItems"
+          :getData="getPlanTableData"
+          :customLoading="loading || previewLoading"
+          :hasFilter="false"
+          :log="false"
+          :restore="false"
+          :showSelect="false"
+          :actions="false"
+          class="bg-transparent"
+        >
+          <template v-slot:item-slot="{ item, key }">
+            <template v-if="key === 'envelope_code'">
+              <span class="font-mono font-weight-black text-primary">{{ item.envelope_code }}</span>
+            </template>
+            <template v-else-if="key === 'examCenterName'">
+              <div>
                 <div class="font-weight-bold text-body-2">
-                  {{ env.examCenterName }}
-                  <span v-if="env.examCenterCode" class="text-caption font-mono text-medium-emphasis">({{ env.examCenterCode }})</span>
+                  {{ item.examCenterName }}
+                  <span v-if="item.examCenterCode" class="text-caption font-mono text-medium-emphasis">({{ item.examCenterCode }})</span>
                 </div>
                 <div class="text-caption text-medium-emphasis">
-                  {{ env.governorateName }} / {{ env.directorateName }}
-                  <span v-if="env.committees_summary?.length"> • {{ env.committees_summary.join('، ') }}</span>
+                  {{ item.governorateName }} / {{ item.directorateName }}
+                  <span v-if="item.committees_summary?.length"> • {{ item.committees_summary.join('، ') }}</span>
                 </div>
-              </td>
-              <td class="text-center font-mono font-weight-bold">
-                {{ env.envelope_number }} / {{ env.total_envelopes_in_center }}
-              </td>
-              <td class="text-center font-mono font-weight-bold">
-                {{ env.seat_from }} ← {{ env.seat_to }}
-              </td>
-              <td class="text-center font-mono">
-                <span class="font-weight-black text-slate-900">{{ env.students_count }}</span>
-                <span class="text-teal-darken-1 font-weight-bold"> + {{ env.reserve_count }}</span>
-                <span class="text-medium-emphasis"> = {{ env.total_sheets }}</span>
-              </td>
-              <td>
-                <v-chip
-                  v-if="env.pause_after_print"
-                  size="x-small"
-                  color="amber-darken-3"
-                  variant="tonal"
-                  class="font-weight-bold"
-                >
-                  <v-icon start size="12">mdi-pause-circle-outline</v-icon>
-                  إيقاف بعده
-                </v-chip>
-                <span v-else class="text-caption text-medium-emphasis">متتالي بفاصل</span>
-              </td>
-              <td class="text-center">
-                <v-chip size="x-small" :color="envStatusColor(env.status)" variant="tonal" class="font-weight-bold">
-                  {{ env.status_display || 'مُخطّط' }}
-                </v-chip>
-              </td>
-            </tr>
-            <tr v-if="!displayedPlanRows.length">
-              <td colspan="8" class="text-center pa-8 text-medium-emphasis">
-                لم يتم توليد مظاريف بعد — اضغط <strong>«معاينة التوزيع»</strong> أو <strong>«اعتماد وتوليد المظاريف الآن»</strong>.
-              </td>
-            </tr>
-          </tbody>
-        </v-table>
+              </div>
+            </template>
+            <template v-else-if="key === 'envelope_number'">
+              <span class="font-mono font-weight-bold">{{ item.envelope_number }} / {{ item.total_envelopes_in_center }}</span>
+            </template>
+            <template v-else-if="key === 'seat_range'">
+              <span class="font-mono font-weight-bold">{{ item.seat_from }} ← {{ item.seat_to }}</span>
+            </template>
+            <template v-else-if="key === 'total_sheets'">
+              <span class="font-mono">
+                <strong class="text-slate-900">{{ item.students_count }}</strong>
+                <span class="text-teal-darken-1 font-weight-bold"> + {{ item.reserve_count }}</span>
+                <span class="text-medium-emphasis"> = {{ item.total_sheets }}</span>
+              </span>
+            </template>
+            <template v-else-if="key === 'pause_after_print'">
+              <v-chip v-if="item.pause_after_print" size="x-small" color="amber-darken-3" variant="tonal" class="font-weight-bold">
+                <v-icon start size="12">mdi-pause-circle-outline</v-icon>
+                إيقاف بعده
+              </v-chip>
+              <span v-else class="text-caption text-medium-emphasis">متتالي بفاصل</span>
+            </template>
+            <template v-else-if="key === 'status'">
+              <v-chip size="x-small" :color="envStatusColor(item.status)" variant="tonal" class="font-weight-bold">
+                {{ item.status_display || 'مُخطّط' }}
+              </v-chip>
+            </template>
+            <template v-else>{{ item[key] }}</template>
+          </template>
+        </custom-data-table>
       </div>
     </div>
 
@@ -452,54 +389,49 @@
           </div>
 
           <div class="d-flex align-center gap-2 flex-wrap">
-            <v-btn
-              variant="flat"
+            <custom-btn
+              type="add"
+              label="بدء الطباعة المتتابعة بنقاط التوقف"
+              icon="mdi-play-circle-outline"
               color="success"
-              rounded="lg"
-              class="font-weight-bold text-white"
-              prepend-icon="mdi-play-circle-outline"
+              class="font-weight-bold"
               :disabled="!envelopes.length"
-              @click="startGuidedPrint"
-            >
-              بدء الطباعة المتتابعة بنقاط التوقف
-            </v-btn>
-            <v-btn
+              :click="startGuidedPrint"
+            />
+            <custom-btn
+              type="show"
+              label="طباعة جميع ملصقات المظاريف"
+              icon="mdi-label-multiple-outline"
               variant="tonal"
               color="primary"
-              rounded="lg"
               class="font-weight-bold"
-              prepend-icon="mdi-label-multiple-outline"
               :disabled="!envelopes.length"
-              @click="printAllEnvelopeLabels"
-            >
-              طباعة جميع ملصقات المظاريف
-            </v-btn>
-            <v-btn
+              :click="printAllEnvelopeLabels"
+            />
+            <custom-btn
+              type="show"
+              label="ورقة الأسئلة (600 DPI)"
+              icon="mdi-file-document-outline"
               variant="outlined"
               color="secondary"
-              rounded="lg"
               class="font-weight-bold"
-              prepend-icon="mdi-file-document-outline"
-              @click="$emit('open-questions-print')"
-            >
-              ورقة الأسئلة (600 DPI)
-            </v-btn>
-            <v-btn
+              :click="() => $emit('open-questions-print')"
+            />
+            <custom-btn
+              type="show"
+              label="أوراق التظليل (OMR)"
+              icon="mdi-checkbox-multiple-marked-outline"
               variant="outlined"
               color="teal-darken-1"
-              rounded="lg"
               class="font-weight-bold"
-              prepend-icon="mdi-checkbox-multiple-marked-outline"
-              @click="$emit('open-omr-print')"
-            >
-              أوراق التظليل (OMR)
-            </v-btn>
+              :click="() => $emit('open-omr-print')"
+            />
           </div>
         </div>
       </div>
 
       <!-- Center-grouped Envelopes Printing Cards -->
-      <div v-for="group in envelopesByCenter" :key="group.key" class="rounded-xl border border-slate-200 bg-white overflow-hidden mb-4">
+      <div v-for="group in envelopesByCenter" :key="group.key" class="main-card rounded-2xl overflow-hidden mb-4">
         <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 d-flex align-center justify-space-between flex-wrap gap-2">
           <div class="d-flex align-center gap-2 flex-wrap">
             <v-icon color="indigo" size="19">mdi-office-building-marker-outline</v-icon>
@@ -515,94 +447,70 @@
             </v-chip>
           </div>
           <div class="d-flex align-center gap-2 flex-wrap">
-            <v-btn
-              size="x-small"
+            <custom-btn
+              type="show"
+              label="كشف تسليم المركز"
+              icon="mdi-clipboard-list-outline"
               variant="tonal"
               color="indigo"
+              size="small"
               class="font-weight-bold"
-              prepend-icon="mdi-clipboard-list-outline"
-              @click="printCenterManifest(group)"
-            >
-              كشف تسليم المركز
-            </v-btn>
-            <v-btn
-              size="x-small"
+              :click="() => printCenterManifest(group)"
+            />
+            <custom-btn
+              type="show"
+              label="ملصقات المركز"
+              icon="mdi-label-outline"
               variant="tonal"
               color="primary"
+              size="small"
               class="font-weight-bold"
-              prepend-icon="mdi-label-outline"
-              @click="printSingleGroupLabels(group)"
-            >
-              ملصقات المركز
-            </v-btn>
+              :click="() => printSingleGroupLabels(group)"
+            />
           </div>
         </div>
 
-        <v-table density="compact" class="official-env-table bg-transparent">
-          <thead>
-            <tr>
-              <th>رمز المظروف</th>
-              <th class="text-center">المظروف</th>
-              <th class="text-center">نطاق الجلوس</th>
-              <th class="text-center">الأوراق</th>
-              <th class="text-center">الحالة</th>
-              <th class="text-end">إجراءات الطباعة والتغليف</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="env in group.envelopes" :key="env.id">
-              <td class="font-mono font-weight-black text-primary">{{ env.envelope_code }}</td>
-              <td class="text-center font-mono">{{ env.envelope_number }} / {{ env.total_envelopes_in_center }}</td>
-              <td class="text-center font-mono font-weight-bold">{{ env.seat_from }} ← {{ env.seat_to }}</td>
-              <td class="text-center font-mono">{{ env.students_count }} + {{ env.reserve_count }} = <strong>{{ env.total_sheets }}</strong></td>
-              <td class="text-center">
-                <v-chip size="x-small" :color="envStatusColor(env.status)" variant="flat" class="font-weight-bold">
-                  {{ env.status_display }}
-                </v-chip>
-              </td>
-              <td class="text-end">
-                <div class="d-inline-flex align-center gap-1 flex-wrap justify-end">
-                  <v-btn size="x-small" variant="tonal" color="primary" prepend-icon="mdi-label-outline" @click="printOneLabel(env)">
-                    ملصق
-                  </v-btn>
-                  <v-btn size="x-small" variant="tonal" color="secondary" prepend-icon="mdi-account-details-outline" @click="inspectEnvelopeStudents(env)">
-                    الطلاب
-                  </v-btn>
-                  <v-btn
-                    v-if="env.status === 'planned' || env.status === 'printing'"
-                    size="x-small"
-                    variant="flat"
-                    color="success"
-                    class="text-white"
-                    prepend-icon="mdi-check"
-                    @click="confirmPrinted(env)"
-                  >
-                    تأكيد الطباعة
-                  </v-btn>
-                  <v-btn
-                    v-else-if="env.status === 'printed'"
-                    size="x-small"
-                    variant="flat"
-                    color="indigo"
-                    class="text-white"
-                    prepend-icon="mdi-seal"
-                    @click="confirmSealed(env)"
-                  >
-                    ختم وتغليف
-                  </v-btn>
-                  <v-btn
-                    size="x-small"
-                    variant="text"
-                    color="warning"
-                    icon="mdi-printer-alert"
-                    title="إعادة طباعة تالف"
-                    @click="openReprintDialog(env)"
-                  />
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </v-table>
+        <custom-data-table
+          :headers="centerEnvHeaders"
+          :items="buildGroupTableItems(group)"
+          :getData="async () => buildGroupTableItems(group)"
+          :hasFilter="false"
+          :log="false"
+          :restore="false"
+          :showSelect="false"
+          class="bg-transparent"
+          :actionList="(env) => [
+            { title_ar: 'طباعة ملصق المظروف', title_en: 'Print Label', click: () => printOneLabel(env) },
+            { title_ar: 'استعراض طلاب المظروف', title_en: 'View Students', click: () => inspectEnvelopeStudents(env) },
+            ...(env.status === 'planned' || env.status === 'printing'
+              ? [{ title_ar: 'تأكيد اكتمال الطباعة', title_en: 'Mark Printed', click: () => confirmPrinted(env) }]
+              : env.status === 'printed'
+                ? [{ title_ar: 'اعتماد التغليف والختم', title_en: 'Mark Sealed', click: () => confirmSealed(env) }]
+                : []),
+            { title_ar: 'إعادة طباعة تالف / مفقود', title_en: 'Log Reprint', click: () => openReprintDialog(env) },
+          ]"
+        >
+          <template v-slot:item-slot="{ item, key }">
+            <template v-if="key === 'envelope_code'">
+              <span class="font-mono font-weight-black text-primary">{{ item.envelope_code }}</span>
+            </template>
+            <template v-else-if="key === 'envelope_number'">
+              <span class="font-mono">{{ item.envelope_number }} / {{ item.total_envelopes_in_center }}</span>
+            </template>
+            <template v-else-if="key === 'seat_range'">
+              <span class="font-mono font-weight-bold">{{ item.seat_from }} ← {{ item.seat_to }}</span>
+            </template>
+            <template v-else-if="key === 'total_sheets'">
+              <span class="font-mono">{{ item.students_count }} + {{ item.reserve_count }} = <strong>{{ item.total_sheets }}</strong></span>
+            </template>
+            <template v-else-if="key === 'status'">
+              <v-chip size="x-small" :color="envStatusColor(item.status)" variant="flat" class="font-weight-bold">
+                {{ item.status_display }}
+              </v-chip>
+            </template>
+            <template v-else>{{ item[key] }}</template>
+          </template>
+        </custom-data-table>
       </div>
     </div>
 
@@ -615,58 +523,50 @@
           <v-icon color="warning" size="20">mdi-shield-alert-outline</v-icon>
           سجل الرقابة وإعادة طباعة الأوراق التالفة ({{ reprintLogs.length }})
         </div>
-        <v-btn
-          variant="flat"
+        <custom-btn
+          type="add"
+          label="تسجيل وإعادة طباعة ورقة / مظروف تالف"
+          icon="mdi-printer-alert"
           color="warning"
-          rounded="lg"
-          class="font-weight-bold text-white"
-          prepend-icon="mdi-printer-alert"
+          class="font-weight-bold"
           :disabled="!envelopes.length"
-          @click="openReprintDialog(envelopes[0])"
-        >
-          تسجيل وإعادة طباعة ورقة / مظروف تالف
-        </v-btn>
+          :click="() => openReprintDialog(envelopes[0])"
+        />
       </div>
 
-      <div class="rounded-xl border border-slate-200 overflow-hidden bg-white">
-        <v-table density="compact" class="official-env-table bg-transparent">
-          <thead>
-            <tr>
-              <th>المظروف</th>
-              <th>رقم الجلوس / الطالب</th>
-              <th>الوثيقة</th>
-              <th>السبب</th>
-              <th>الملاحظة</th>
-              <th>الموظف</th>
-              <th>التاريخ</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="log in reprintLogs" :key="log.id">
-              <td class="font-mono font-weight-bold text-primary">{{ log.envelope_code }}</td>
-              <td>
-                <span class="font-mono font-weight-bold">{{ log.seat_number }}</span>
-                <span v-if="log.student_name && log.student_name !== '-'" class="text-caption text-medium-emphasis ms-1">({{ log.student_name }})</span>
-              </td>
-              <td>{{ log.document_type_display }}</td>
-              <td><v-chip size="x-small" color="warning" variant="tonal" class="font-weight-bold">{{ log.reason_display }}</v-chip></td>
-              <td class="text-caption">{{ log.notes || '—' }}</td>
-              <td class="text-caption font-weight-bold">{{ log.reprinted_by }}</td>
-              <td class="text-caption font-mono">{{ (log.created_at || '').slice(0, 16).replace('T', ' ') }}</td>
-            </tr>
-            <tr v-if="!reprintLogs.length">
-              <td colspan="7" class="text-center pa-8 text-medium-emphasis">
-                لا توجد عمليات إعادة طباعة مسجلة حتى الآن — جميع المظاريف سليمة.
-              </td>
-            </tr>
-          </tbody>
-        </v-table>
+      <div class="main-card rounded-2xl overflow-hidden">
+        <custom-data-table
+          :headers="reprintHeaders"
+          :items="reprintTableItems"
+          :getData="getReprintTableData"
+          :hasFilter="false"
+          :log="false"
+          :restore="false"
+          :showSelect="false"
+          :actions="false"
+          class="bg-transparent"
+        >
+          <template v-slot:item-slot="{ item, key }">
+            <template v-if="key === 'envelope_code'">
+              <span class="font-mono font-weight-bold text-primary">{{ item.envelope_code }}</span>
+            </template>
+            <template v-else-if="key === 'seat_number'">
+              <span class="font-mono font-weight-bold">{{ item.seat_number }}</span>
+              <span v-if="item.student_name && item.student_name !== '-'" class="text-caption text-medium-emphasis ms-1">({{ item.student_name }})</span>
+            </template>
+            <template v-else-if="key === 'reason_display'">
+              <v-chip size="x-small" color="warning" variant="tonal" class="font-weight-bold">{{ item.reason_display }}</v-chip>
+            </template>
+            <template v-else-if="key === 'created_at'">
+              <span class="text-caption font-mono">{{ (item.created_at || '').slice(0, 16).replace('T', ' ') }}</span>
+            </template>
+            <template v-else>{{ item[key] || '—' }}</template>
+          </template>
+        </custom-data-table>
       </div>
     </div>
 
-    <!-- ═══════════════════════════════════════════════════════ -->
-    <!-- DIALOG: PAUSE CHECKPOINT (CENTER / ENVELOPE SAFETY)     -->
-    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- DIALOG: PAUSE CHECKPOINT (CENTER / ENVELOPE SAFETY) -->
     <CustomDialog
       v-model="guidedPrintDialog"
       width="560"
@@ -687,15 +587,9 @@
         </v-alert>
 
         <div class="d-flex gap-2 flex-wrap mb-3">
-          <v-btn size="small" variant="tonal" color="primary" prepend-icon="mdi-label-outline" @click="printOneLabel(currentGuidedEnvelope)">
-            طباعة ملصق هذا المظروف
-          </v-btn>
-          <v-btn size="small" variant="tonal" color="success" prepend-icon="mdi-check" @click="confirmPrinted(currentGuidedEnvelope)">
-            تأكيد اكتمال الطباعة
-          </v-btn>
-          <v-btn size="small" variant="tonal" color="indigo" prepend-icon="mdi-seal" @click="confirmSealed(currentGuidedEnvelope)">
-            تأكيد التغليف والختم
-          </v-btn>
+          <custom-btn type="show" label="طباعة ملصق هذا المظروف" icon="mdi-label-outline" variant="tonal" color="primary" :click="() => printOneLabel(currentGuidedEnvelope)" />
+          <custom-btn type="add" label="تأكيد اكتمال الطباعة" icon="mdi-check" variant="tonal" color="success" :click="() => confirmPrinted(currentGuidedEnvelope)" />
+          <custom-btn type="show" label="تأكيد التغليف والختم" icon="mdi-seal" variant="tonal" color="indigo" :click="() => confirmSealed(currentGuidedEnvelope)" />
         </div>
 
         <v-alert
@@ -711,60 +605,58 @@
 
       <template #actions>
         <custom-btn label="إيقاف هنا" variant="outlined" color="secondary" :click="() => guidedPrintDialog = false" />
-        <v-btn
+        <custom-btn
           v-if="guidedIndex + 1 < envelopes.length"
-          variant="flat"
+          type="add"
+          :label="`تأكيد والانتقال للمظروف التالي (${guidedIndex + 2} / ${envelopes.length})`"
+          icon="mdi-arrow-left"
           color="primary"
-          rounded="lg"
-          class="font-weight-bold text-white"
-          append-icon="mdi-arrow-left"
-          @click="advanceGuidedPrint"
-        >
-          تأكيد والانتقال للمظروف التالي ({{ guidedIndex + 2 }} / {{ envelopes.length }})
-        </v-btn>
-        <v-btn
+          class="font-weight-bold"
+          :click="advanceGuidedPrint"
+        />
+        <custom-btn
           v-else
-          variant="flat"
+          type="add"
+          label="اكتملت جميع المظاريف"
+          icon="mdi-check-decagram"
           color="success"
-          rounded="lg"
-          class="font-weight-bold text-white"
-          prepend-icon="mdi-check-decagram"
-          @click="guidedPrintDialog = false"
-        >
-          اكتملت جميع المظاريف
-        </v-btn>
+          class="font-weight-bold"
+          :click="() => guidedPrintDialog = false"
+        />
       </template>
     </CustomDialog>
 
     <!-- DIALOG: INSPECT ENVELOPE STUDENTS -->
     <CustomDialog
       v-model="studentsDialog"
-      width="780"
+      width="820"
       :title="`محتويات المظروف ${inspectedEnvelope?.envelope_code || ''}`"
       :subTitle="`الترتيب: ${inspectedSheetOrder === 'descending' ? 'عكسي (للآلات السريعة)' : 'تصاعدي'} — ${inspectedStudents.length} طالب`"
     >
-      <v-table density="compact" class="official-env-table bg-transparent">
-        <thead>
-          <tr>
-            <th class="text-center">تسلسلي المظروف</th>
-            <th class="text-center">تسلسلي عام</th>
-            <th class="text-center">رقم الجلوس</th>
-            <th>اسم الطالب</th>
-            <th class="text-center">النموذج</th>
-            <th>اللجنة / المدرسة</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="st in inspectedStudents" :key="st.id">
-            <td class="text-center font-mono font-weight-black text-primary">{{ st.envelope_serial }}</td>
-            <td class="text-center font-mono text-caption">{{ st.global_serial }}</td>
-            <td class="text-center font-mono font-weight-bold">{{ st.seatNumber }}</td>
-            <td class="font-weight-bold">{{ st.studentName }}</td>
-            <td class="text-center font-mono font-weight-bold text-teal-darken-1">{{ st.versionCode }}</td>
-            <td class="text-caption">{{ st.committeeName }} • {{ st.schoolName }}</td>
-          </tr>
-        </tbody>
-      </v-table>
+      <custom-data-table
+        :headers="inspectedStudentsHeaders"
+        :items="inspectedStudentsTableItems"
+        :getData="async () => inspectedStudentsTableItems"
+        :hasFilter="false"
+        :log="false"
+        :restore="false"
+        :showSelect="false"
+        :actions="false"
+        class="bg-transparent"
+      >
+        <template v-slot:item-slot="{ item, key }">
+          <template v-if="key === 'envelope_serial'">
+            <span class="font-mono font-weight-black text-primary">{{ item.envelope_serial }}</span>
+          </template>
+          <template v-else-if="key === 'seatNumber'">
+            <span class="font-mono font-weight-bold">{{ item.seatNumber }}</span>
+          </template>
+          <template v-else-if="key === 'versionCode'">
+            <span class="font-mono font-weight-bold text-teal-darken-1">{{ item.versionCode }}</span>
+          </template>
+          <template v-else>{{ item[key] }}</template>
+        </template>
+      </custom-data-table>
       <template #actions>
         <custom-btn label="إغلاق" variant="outlined" color="secondary" :click="() => studentsDialog = false" />
       </template>
@@ -773,56 +665,38 @@
     <!-- DIALOG: LOG & PRINT DAMAGED REPRINT -->
     <CustomDialog
       v-model="reprintDialog"
-      width="540"
+      width="560"
       title="إعادة طباعة تالف / مفقود (موثّق أمنياً)"
       subTitle="تسجيل السبب في سجل الرقابة مع إمكانية طباعة النسخة البديلة"
     >
       <v-row dense class="pt-1">
-        <v-col cols="12">
-          <v-select
-            v-model="reprintForm.envelope_id"
-            :items="envelopes"
-            item-title="envelope_code"
-            item-value="id"
-            label="المظروف المعني"
-            variant="outlined"
-            density="compact"
-          />
-        </v-col>
-        <v-col cols="12" md="6">
-          <v-select
-            v-model="reprintForm.document_type"
-            :items="[
-              { title: 'ورقة إجابة (OMR)', value: 'omr_sheet' },
-              { title: 'ورقة أسئلة', value: 'question_paper' },
-              { title: 'ملصق مظروف', value: 'envelope_label' },
-              { title: 'مظروف كامل', value: 'full_envelope' },
-            ]"
-            item-title="title"
-            item-value="value"
-            label="نوع الوثيقة"
-            variant="outlined"
-            density="compact"
-          />
-        </v-col>
-        <v-col cols="12" md="6">
-          <v-select
-            v-model="reprintForm.reason"
-            :items="[
-              { title: 'انحشار ورق في الطابعة', value: 'paper_jam' },
-              { title: 'تلطخ حبر أو ضعف جودة', value: 'ink_smudge' },
-              { title: 'تلف أو تمزق أثناء التغليف', value: 'damaged' },
-              { title: 'نقص ورقة عند الجرد', value: 'missing' },
-              { title: 'تحديث بيانات طالب أو مركز', value: 'data_correction' },
-              { title: 'سبب آخر', value: 'other' },
-            ]"
-            item-title="title"
-            item-value="value"
-            label="سبب إعادة الطباعة"
-            variant="outlined"
-            density="compact"
-          />
-        </v-col>
+        <auto-list
+          v-model="reprintForm.envelope_id"
+          name="LocalTextOption"
+          :objects="envelopeSelectOptions"
+          cols="12"
+          label="المظروف المعني"
+          icon="package-variant-closed"
+          :add="false"
+        />
+        <auto-list
+          v-model="reprintForm.document_type"
+          name="LocalTextOption"
+          :objects="reprintDocTypeOptions"
+          cols="6"
+          label="نوع الوثيقة"
+          icon="file-document-outline"
+          :add="false"
+        />
+        <auto-list
+          v-model="reprintForm.reason"
+          name="LocalTextOption"
+          :objects="reprintReasonOptions"
+          cols="6"
+          label="سبب إعادة الطباعة"
+          icon="alert-circle-outline"
+          :add="false"
+        />
         <v-col cols="12">
           <v-textarea
             v-model="reprintForm.notes"
@@ -835,17 +709,15 @@
       </v-row>
       <template #actions>
         <custom-btn label="إلغاء" variant="outlined" color="secondary" :click="() => reprintDialog = false" />
-        <v-btn
-          variant="flat"
+        <custom-btn
+          type="add"
+          label="توثيق وإعادة الطباعة"
+          icon="mdi-printer-alert"
           color="warning"
-          rounded="lg"
-          class="font-weight-bold text-white"
+          class="font-weight-bold"
           :loading="reprintSaving"
-          prepend-icon="mdi-printer-alert"
-          @click="submitReprint"
-        >
-          توثيق وإعادة الطباعة
-        </v-btn>
+          :click="submitReprint"
+        />
       </template>
     </CustomDialog>
   </div>
@@ -902,15 +774,12 @@ export default {
       previewMode: false,
       previewEnvelopes: [],
       previewSummary: {},
-      // Guided pause print
       guidedPrintDialog: false,
       guidedIndex: 0,
-      // Inspect students
       studentsDialog: false,
       inspectedEnvelope: null,
       inspectedSheetOrder: 'ascending',
       inspectedStudents: [],
-      // Reprint dialog
       reprintDialog: false,
       reprintSaving: false,
       reprintForm: {
@@ -920,10 +789,112 @@ export default {
         notes: '',
         copies_count: 1,
       },
+      // Unified auto-list option arrays ({ text, value })
+      packingStrategyOptions: [
+        { text: 'سعة ثابتة لكل مظروف داخل المركز', value: 'fixed_capacity' },
+        { text: 'مظروف مستقل لكل لجنة', value: 'by_committee' },
+        { text: 'حسب اللجنة مع التقسيم عند تجاوز السعة', value: 'hybrid' },
+      ],
+      centerBoundaryOptions: [
+        { text: 'إيقاف الطباعة عند نهاية كل مركز', value: 'pause_at_each_center' },
+        { text: 'إيقاف الطباعة عند نهاية كل مظروف', value: 'pause_at_each_envelope' },
+        { text: 'إيقاف الطباعة عند نهاية كل مديرية', value: 'pause_at_each_directorate' },
+        { text: 'طباعة متتالية مع ورقة فاصلة', value: 'continuous_with_separator' },
+      ],
+      coverTimingOptions: [
+        { text: 'بعد نهاية كل مظروف', value: 'after_each_envelope' },
+        { text: 'قبل بداية كل مظروف', value: 'before_each_envelope' },
+        { text: 'في ملف ملصقات مستقل', value: 'separate_file' },
+        { text: 'غلاف داخل التدفق + ملف مستقل', value: 'both' },
+      ],
+      remainderOptions: [
+        { text: 'مظروف مستقل للباقي', value: 'separate_envelope' },
+        { text: 'دمج الباقي الصغير مع السابق', value: 'merge_if_small' },
+        { text: 'تقسيم متوازن بين مظاريف المركز', value: 'balanced_split' },
+      ],
+      sheetOrderOptions: [
+        { text: 'تصاعدي (1 ← نهاية المظروف)', value: 'ascending' },
+        { text: 'عكسي (نهاية المظروف ← 1 للمطابع السريعة)', value: 'descending' },
+      ],
+      reserveModeOptions: [
+        { text: 'بدون احتياط', value: 'none' },
+        { text: 'عدد ثابت لكل مظروف', value: 'fixed_per_envelope' },
+        { text: 'نسبة مئوية (%)', value: 'percent_per_envelope' },
+        { text: 'عدد ثابت لكل مركز', value: 'fixed_per_center' },
+      ],
+      questionLayoutOptions: [
+        { text: 'A3 عريض (عمودين)', value: 'a3' },
+        { text: 'A4 عمودين', value: 'a4_two_col' },
+        { text: 'A4 قياسي', value: 'a4' },
+      ],
+      omrSizeOptions: [
+        { text: 'A5 أفقي', value: 'A5' },
+        { text: 'A4 عمودي', value: 'A4' },
+      ],
+      reprintDocTypeOptions: [
+        { text: 'ورقة إجابة (OMR)', value: 'omr_sheet' },
+        { text: 'ورقة أسئلة', value: 'question_paper' },
+        { text: 'ملصق مظروف', value: 'envelope_label' },
+        { text: 'مظروف كامل', value: 'full_envelope' },
+      ],
+      reprintReasonOptions: [
+        { text: 'انحشار ورق في الطابعة', value: 'paper_jam' },
+        { text: 'تلطخ حبر أو ضعف جودة', value: 'ink_smudge' },
+        { text: 'تلف أو تمزق أثناء التغليف', value: 'damaged' },
+        { text: 'نقص ورقة عند الجرد', value: 'missing' },
+        { text: 'تحديث بيانات طالب أو مركز', value: 'data_correction' },
+        { text: 'سبب آخر', value: 'other' },
+      ],
+      // Unified custom-data-table headers
+      planHeaders: [
+        { title: 'رمز المظروف', key: 'envelope_code', sortable: false },
+        { title: 'المركز الامتحاني / اللجان', key: 'examCenterName', sortable: false },
+        { title: 'رقم المظروف', key: 'envelope_number', align: 'center', sortable: false },
+        { title: 'نطاق الجلوس', key: 'seat_range', align: 'center', sortable: false },
+        { title: 'الأوراق (أساسي + احتياط)', key: 'total_sheets', align: 'center', sortable: false },
+        { title: 'نقطة التوقف', key: 'pause_after_print', align: 'center', sortable: false },
+        { title: 'الحالة', key: 'status', align: 'center', sortable: false },
+      ],
+      centerEnvHeaders: [
+        { title: 'رمز المظروف', key: 'envelope_code', sortable: false },
+        { title: 'المظروف', key: 'envelope_number', align: 'center', sortable: false },
+        { title: 'نطاق الجلوس', key: 'seat_range', align: 'center', sortable: false },
+        { title: 'الأوراق', key: 'total_sheets', align: 'center', sortable: false },
+        { title: 'الحالة', key: 'status', align: 'center', sortable: false },
+      ],
+      reprintHeaders: [
+        { title: 'المظروف', key: 'envelope_code', sortable: false },
+        { title: 'رقم الجلوس / الطالب', key: 'seat_number', sortable: false },
+        { title: 'الوثيقة', key: 'document_type_display', sortable: false },
+        { title: 'السبب', key: 'reason_display', align: 'center', sortable: false },
+        { title: 'الملاحظة', key: 'notes', sortable: false },
+        { title: 'الموظف', key: 'reprinted_by', sortable: false },
+        { title: 'التاريخ', key: 'created_at', align: 'center', sortable: false },
+      ],
+      inspectedStudentsHeaders: [
+        { title: 'تسلسلي المظروف', key: 'envelope_serial', align: 'center', sortable: false },
+        { title: 'تسلسلي عام', key: 'global_serial', align: 'center', sortable: false },
+        { title: 'رقم الجلوس', key: 'seatNumber', align: 'center', sortable: false },
+        { title: 'اسم الطالب', key: 'studentName', sortable: false },
+        { title: 'النموذج', key: 'versionCode', align: 'center', sortable: false },
+        { title: 'اللجنة', key: 'committeeName', sortable: false },
+        { title: 'المدرسة', key: 'schoolName', sortable: false },
+      ],
     }
   },
 
   computed: {
+    presetProfileOptions() {
+      return (this.availableProfiles || []).map(p => ({ text: p.name, value: p.id }))
+    },
+
+    envelopeSelectOptions() {
+      return (this.envelopes || []).map(e => ({
+        text: `${e.envelope_code} — ${e.examCenterName}`,
+        value: e.id,
+      }))
+    },
+
     workflowSteps() {
       const hasEnvs = this.envelopes.length > 0
       const anyPrinted = this.envelopes.some(e => ['printed', 'verified_sealed', 'dispatched'].includes(e.status))
@@ -937,6 +908,30 @@ export default {
 
     displayedPlanRows() {
       return this.previewMode ? this.previewEnvelopes : this.envelopes
+    },
+
+    planTableItems() {
+      const rows = this.displayedPlanRows || []
+      return {
+        results: rows,
+        pagination: { count: rows.length, num_pages: 1, current_page: 1, page_size: Math.max(10, rows.length) },
+      }
+    },
+
+    reprintTableItems() {
+      const rows = this.reprintLogs || []
+      return {
+        results: rows,
+        pagination: { count: rows.length, num_pages: 1, current_page: 1, page_size: Math.max(10, rows.length) },
+      }
+    },
+
+    inspectedStudentsTableItems() {
+      const rows = this.inspectedStudents || []
+      return {
+        results: rows,
+        pagination: { count: rows.length, num_pages: 1, current_page: 1, page_size: Math.max(10, rows.length) },
+      }
     },
 
     displaySummary() {
@@ -994,6 +989,22 @@ export default {
   },
 
   methods: {
+    buildGroupTableItems(group) {
+      const rows = group?.envelopes || []
+      return {
+        results: rows,
+        pagination: { count: rows.length, num_pages: 1, current_page: 1, page_size: Math.max(10, rows.length) },
+      }
+    },
+
+    async getPlanTableData() {
+      return this.planTableItems
+    },
+
+    async getReprintTableData() {
+      return this.reprintTableItems
+    },
+
     boundaryLabel(mode) {
       const m = {
         pause_at_each_center: 'إيقاف عند نهاية كل مركز امتحاني',
@@ -1263,6 +1274,12 @@ export default {
 </script>
 
 <style scoped>
+.main-card {
+  background: rgb(var(--v-theme-surface)) !important;
+  border: 1px solid rgba(var(--v-border-color), 0.14);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03);
+}
+
 .step-pill {
   background: rgb(var(--v-theme-surface));
   border: 1px solid rgba(148, 163, 184, 0.35);
@@ -1296,12 +1313,6 @@ export default {
   font-size: 11px;
   font-weight: 900;
   font-family: monospace;
-}
-
-.official-env-table th {
-  background: rgba(148, 163, 184, 0.08) !important;
-  font-size: 0.78rem !important;
-  font-weight: 800 !important;
 }
 
 .gap-1 { gap: 4px; }

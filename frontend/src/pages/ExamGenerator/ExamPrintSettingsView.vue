@@ -1,47 +1,44 @@
 <template>
-  <div class="exam-print-settings-page pa-4 pa-md-6">
+  <div class="exam-print-settings-page">
     <!-- Official Page Header -->
-    <div class="main-card rounded-2xl pa-5 mb-5">
+    <div class="main-card rounded-2xl pa-4 px-5 mb-5">
       <div class="d-flex flex-column flex-md-row align-start align-md-center justify-space-between gap-3">
         <div class="d-flex align-center gap-3">
-          <v-avatar color="primary" variant="tonal" size="46" class="rounded-xl">
+          <v-avatar color="primary" variant="tonal" size="44" class="rounded-xl">
             <v-icon size="24">mdi-printer-settings</v-icon>
           </v-avatar>
           <div>
-            <h1 class="text-h5 font-weight-black mb-0">إعدادات الطباعة والمظاريف الديناميكية</h1>
-            <div class="text-caption text-medium-emphasis mt-1">
+            <h1 class="text-h6 font-weight-black mb-0">إعدادات الطباعة والمظاريف الديناميكية</h1>
+            <div class="text-caption text-medium-emphasis mt-0.5">
               ضبط سياسات توزيع المظاريف، نقاط الإيقاف بين المراكز والمظاريف، الاحتياط، ومواصفات أوراق الأسئلة والتظليل للمسارين (النماذج الجاهزة وبنك الأسئلة).
             </div>
           </div>
         </div>
         <div class="d-flex align-center gap-2 flex-wrap">
-          <v-btn
+          <custom-btn
+            type="show"
+            label="ملف إعدادات جديد"
+            icon="mdi-plus"
             variant="tonal"
             color="primary"
-            rounded="lg"
             class="font-weight-bold"
-            prepend-icon="mdi-plus"
-            @click="createNewProfileDraft"
-          >
-            ملف إعدادات جديد
-          </v-btn>
-          <v-btn
-            variant="flat"
+            :click="createNewProfileDraft"
+          />
+          <custom-btn
+            type="add"
+            label="حفظ الإعدادات"
+            icon="mdi-content-save-check-outline"
             color="success"
-            rounded="lg"
-            class="font-weight-bold text-white"
-            prepend-icon="mdi-content-save-check-outline"
+            class="font-weight-bold"
             :loading="saving"
-            @click="saveCurrentProfile"
-          >
-            حفظ الإعدادات
-          </v-btn>
+            :click="saveCurrentProfile"
+          />
         </div>
       </div>
     </div>
 
     <v-row>
-      <!-- Left Column: Saved Profiles List -->
+      <!-- Left Column: Saved Profiles List + Simulator -->
       <v-col cols="12" md="3">
         <div class="main-card rounded-2xl overflow-hidden">
           <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 d-flex align-center justify-space-between">
@@ -70,23 +67,24 @@
                 <span>•</span>
                 <span>{{ scopeLabel(prof.scope_mode) }}</span>
               </div>
-              <div class="d-flex align-center gap-1 mt-2">
-                <v-btn
+              <div class="d-flex align-center gap-1 mt-2" @click.stop>
+                <custom-btn
                   v-if="!prof.is_default"
-                  size="x-small"
+                  type="show"
+                  label="تعيين كافتراضي"
                   variant="tonal"
                   color="success"
-                  @click.stop="makeDefault(prof)"
-                >
-                  تعيين كافتراضي
-                </v-btn>
-                <v-btn
-                  v-if="profiles.length > 1"
                   size="x-small"
+                  :click="() => makeDefault(prof)"
+                />
+                <custom-btn
+                  v-if="profiles.length > 1"
+                  type="del"
+                  label="حذف"
                   variant="text"
                   color="error"
-                  icon="mdi-delete-outline"
-                  @click.stop="deleteProfile(prof)"
+                  size="x-small"
+                  :click="() => deleteProfile(prof)"
                 />
               </div>
             </div>
@@ -134,12 +132,12 @@
         </div>
       </v-col>
 
-      <!-- Right Column: 5-Tab Dynamic Settings Form -->
+      <!-- Right Column: 5-Tab Dynamic Settings Form (Unified auto-list + inputs) -->
       <v-col cols="12" md="9">
         <div class="main-card rounded-2xl overflow-hidden">
           <!-- Profile Identity Strip -->
           <div class="pa-4 bg-slate-50 border-b border-slate-200">
-            <v-row dense>
+            <v-row dense class="align-center">
               <v-col cols="12" md="5">
                 <v-text-field
                   v-model="form.name"
@@ -150,19 +148,15 @@
                   hide-details
                 />
               </v-col>
-              <v-col cols="12" md="4">
-                <v-select
-                  v-model="form.scope_mode"
-                  :items="scopeOptions"
-                  item-title="title"
-                  item-value="value"
-                  label="نطاق التطبيق"
-                  density="compact"
-                  variant="outlined"
-                  bg-color="white"
-                  hide-details
-                />
-              </v-col>
+              <auto-list
+                v-model="form.scope_mode"
+                name="LocalTextOption"
+                :objects="scopeOptions"
+                cols="4"
+                label="نطاق التطبيق"
+                icon="layers-triple-outline"
+                :add="false"
+              />
               <v-col cols="12" md="3" class="d-flex align-center">
                 <v-switch
                   v-model="form.is_default"
@@ -186,18 +180,16 @@
           <v-window v-model="activeTab" class="pa-5">
             <!-- TAB 1: ENVELOPES, CAPACITY & PAUSE BOUNDARIES -->
             <v-window-item :value="0">
-              <v-row>
-                <v-col cols="12" md="6">
-                  <v-select
-                    v-model="form.packing_strategy"
-                    :items="packingStrategyOptions"
-                    item-title="title"
-                    item-value="value"
-                    label="معيار تقسيم المظاريف"
-                    variant="outlined"
-                    density="compact"
-                  />
-                </v-col>
+              <v-row dense>
+                <auto-list
+                  v-model="form.packing_strategy"
+                  name="LocalTextOption"
+                  :objects="packingStrategyOptions"
+                  cols="6"
+                  label="معيار تقسيم المظاريف"
+                  icon="package-variant-closed"
+                  :add="false"
+                />
                 <v-col cols="12" md="6">
                   <v-text-field
                     v-model.number="form.envelope_capacity"
@@ -212,40 +204,34 @@
                   />
                 </v-col>
 
-                <v-col cols="12" md="6">
-                  <v-select
-                    v-model="form.center_boundary_mode"
-                    :items="centerBoundaryOptions"
-                    item-title="title"
-                    item-value="value"
-                    label="سلوك الطباعة عند نهاية كل مركز ومظروف"
-                    variant="outlined"
-                    density="compact"
-                  />
-                </v-col>
-                <v-col cols="12" md="6">
-                  <v-select
-                    v-model="form.envelope_cover_timing"
-                    :items="coverTimingOptions"
-                    item-title="title"
-                    item-value="value"
-                    label="متى يُطبع غلاف / ملصق المظروف؟"
-                    variant="outlined"
-                    density="compact"
-                  />
-                </v-col>
+                <auto-list
+                  v-model="form.center_boundary_mode"
+                  name="LocalTextOption"
+                  :objects="centerBoundaryOptions"
+                  cols="6"
+                  label="سلوك الطباعة عند نهاية كل مركز ومظروف"
+                  icon="pause-circle-outline"
+                  :add="false"
+                />
+                <auto-list
+                  v-model="form.envelope_cover_timing"
+                  name="LocalTextOption"
+                  :objects="coverTimingOptions"
+                  cols="6"
+                  label="متى يُطبع غلاف / ملصق المظروف؟"
+                  icon="label-outline"
+                  :add="false"
+                />
 
-                <v-col cols="12" md="6">
-                  <v-select
-                    v-model="form.remainder_policy"
-                    :items="remainderOptions"
-                    item-title="title"
-                    item-value="value"
-                    label="سياسة بقايا المظروف الأخير في المركز"
-                    variant="outlined"
-                    density="compact"
-                  />
-                </v-col>
+                <auto-list
+                  v-model="form.remainder_policy"
+                  name="LocalTextOption"
+                  :objects="remainderOptions"
+                  cols="6"
+                  label="سياسة بقايا المظروف الأخير في المركز"
+                  icon="scale-balance"
+                  :add="false"
+                />
                 <v-col cols="12" md="6" v-if="form.remainder_policy === 'merge_if_small'">
                   <v-text-field
                     v-model.number="form.remainder_merge_threshold"
@@ -258,17 +244,15 @@
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
-                  <v-select
-                    v-model="form.reserve_mode"
-                    :items="reserveModeOptions"
-                    item-title="title"
-                    item-value="value"
-                    label="سياسة أوراق الاحتياط"
-                    variant="outlined"
-                    density="compact"
-                  />
-                </v-col>
+                <auto-list
+                  v-model="form.reserve_mode"
+                  name="LocalTextOption"
+                  :objects="reserveModeOptions"
+                  cols="4"
+                  label="سياسة أوراق الاحتياط"
+                  icon="plus-box-multiple-outline"
+                  :add="false"
+                />
                 <v-col cols="12" md="4" v-if="form.reserve_mode !== 'none'">
                   <v-text-field
                     v-model.number="form.reserve_value"
@@ -290,69 +274,57 @@
                   />
                 </v-col>
 
-                <v-col cols="12" md="6">
-                  <v-select
-                    v-model="form.envelope_numbering_mode"
-                    :items="numberingOptions"
-                    item-title="title"
-                    item-value="value"
-                    label="نظام ترقيم المظاريف"
-                    variant="outlined"
-                    density="compact"
-                  />
-                </v-col>
-                <v-col cols="12" md="6">
-                  <v-select
-                    v-model="form.sheet_order"
-                    :items="sheetOrderOptions"
-                    item-title="title"
-                    item-value="value"
-                    label="ترتيب خروج الأوراق من الطابعة"
-                    variant="outlined"
-                    density="compact"
-                  />
-                </v-col>
+                <auto-list
+                  v-model="form.envelope_numbering_mode"
+                  name="LocalTextOption"
+                  :objects="numberingOptions"
+                  cols="6"
+                  label="نظام ترقيم المظاريف"
+                  icon="format-list-numbered"
+                  :add="false"
+                />
+                <auto-list
+                  v-model="form.sheet_order"
+                  name="LocalTextOption"
+                  :objects="sheetOrderOptions"
+                  cols="6"
+                  label="ترتيب خروج الأوراق من الطابعة"
+                  icon="sort-variant"
+                  :add="false"
+                />
               </v-row>
             </v-window-item>
 
             <!-- TAB 2: QUESTION PAPER -->
             <v-window-item :value="1">
-              <v-row>
-                <v-col cols="12" md="6">
-                  <v-select
-                    v-model="form.question_paper_layout"
-                    :items="questionLayoutOptions"
-                    item-title="title"
-                    item-value="value"
-                    label="مقاس وتخطيط ورقة الأسئلة"
-                    variant="outlined"
-                    density="compact"
-                  />
-                </v-col>
-                <v-col cols="12" md="3">
-                  <v-select
-                    v-model="form.export_dpi"
-                    :items="[300, 600]"
-                    label="دقة التصدير (DPI)"
-                    variant="outlined"
-                    density="compact"
-                  />
-                </v-col>
-                <v-col cols="12" md="3">
-                  <v-select
-                    v-model="form.question_language_mode"
-                    :items="[
-                      { title: 'تلقائي حسب المادة', value: 'auto' },
-                      { title: 'عربي (RTL)', value: 'ar' },
-                      { title: 'إنجليزي (LTR)', value: 'en' },
-                    ]"
-                    item-title="title"
-                    item-value="value"
-                    label="لغة وتوجيه الورقة"
-                    variant="outlined"
-                    density="compact"
-                  />
-                </v-col>
+              <v-row dense>
+                <auto-list
+                  v-model="form.question_paper_layout"
+                  name="LocalTextOption"
+                  :objects="questionLayoutOptions"
+                  cols="6"
+                  label="مقاس وتخطيط ورقة الأسئلة"
+                  icon="file-document-outline"
+                  :add="false"
+                />
+                <auto-list
+                  v-model="form.export_dpi"
+                  name="LocalTextOption"
+                  :objects="dpiOptions"
+                  cols="3"
+                  label="دقة التصدير (DPI)"
+                  icon="image-size-select-large"
+                  :add="false"
+                />
+                <auto-list
+                  v-model="form.question_language_mode"
+                  name="LocalTextOption"
+                  :objects="languageOptions"
+                  cols="3"
+                  label="لغة وتوجيه الورقة"
+                  icon="translate"
+                  :add="false"
+                />
                 <v-col cols="12" md="4">
                   <v-switch v-model="form.personalize_question_paper" label="تخصيص ورقة الأسئلة باسم ورقم جلوس الطالب" color="primary" density="compact" />
                 </v-col>
@@ -373,35 +345,25 @@
 
             <!-- TAB 3: OMR ANSWER SHEET -->
             <v-window-item :value="2">
-              <v-row>
-                <v-col cols="12" md="4">
-                  <v-select
-                    v-model="form.omr_sheet_size"
-                    :items="[
-                      { title: 'A5 أفقي (المعيار الوزاري)', value: 'A5' },
-                      { title: 'A4 عمودي', value: 'A4' },
-                    ]"
-                    item-title="title"
-                    item-value="value"
-                    label="مقاس ورقة الإجابة (OMR)"
-                    variant="outlined"
-                    density="compact"
-                  />
-                </v-col>
-                <v-col cols="12" md="4">
-                  <v-select
-                    v-model="form.omr_template_mode"
-                    :items="[
-                      { title: 'اختيار تلقائي حسب عدد الأسئلة واللغة', value: 'auto' },
-                      { title: 'تحديد يدوي من مكتبة القوالب', value: 'manual' },
-                    ]"
-                    item-title="title"
-                    item-value="value"
-                    label="ربط قالب OMR المعياري"
-                    variant="outlined"
-                    density="compact"
-                  />
-                </v-col>
+              <v-row dense>
+                <auto-list
+                  v-model="form.omr_sheet_size"
+                  name="LocalTextOption"
+                  :objects="omrSizeOptions"
+                  cols="4"
+                  label="مقاس ورقة الإجابة (OMR)"
+                  icon="crop-landscape"
+                  :add="false"
+                />
+                <auto-list
+                  v-model="form.omr_template_mode"
+                  name="LocalTextOption"
+                  :objects="omrTemplateModeOptions"
+                  cols="4"
+                  label="ربط قالب OMR المعياري"
+                  icon="auto-fix"
+                  :add="false"
+                />
                 <v-col cols="12" md="4">
                   <v-text-field
                     v-model="form.omr_qr_pattern"
@@ -423,27 +385,25 @@
 
             <!-- TAB 4: LABELS, SEPARATORS & BUNDLING -->
             <v-window-item :value="3">
-              <v-row>
-                <v-col cols="12" md="8">
-                  <v-select
-                    v-model="form.document_bundling_mode"
-                    :items="bundlingOptions"
-                    item-title="title"
-                    item-value="value"
-                    label="علاقة مظاريف الأسئلة بمظاريف أوراق التظليل (OMR)"
-                    variant="outlined"
-                    density="compact"
-                  />
-                </v-col>
-                <v-col cols="12" md="4">
-                  <v-select
-                    v-model="form.envelope_label_size"
-                    :items="['A5', 'A4']"
-                    label="مقاس ملصق غلاف المظروف"
-                    variant="outlined"
-                    density="compact"
-                  />
-                </v-col>
+              <v-row dense>
+                <auto-list
+                  v-model="form.document_bundling_mode"
+                  name="LocalTextOption"
+                  :objects="bundlingOptions"
+                  cols="8"
+                  label="علاقة مظاريف الأسئلة بمظاريف أوراق التظليل (OMR)"
+                  icon="folder-zip-outline"
+                  :add="false"
+                />
+                <auto-list
+                  v-model="form.envelope_label_size"
+                  name="LocalTextOption"
+                  :objects="labelSizeOptions"
+                  cols="4"
+                  label="مقاس ملصق غلاف المظروف"
+                  icon="label-outline"
+                  :add="false"
+                />
                 <v-col cols="12" md="4">
                   <v-switch v-model="form.include_envelope_label" label="توليد ملصق المظروف الخارجي (مع QR)" color="success" density="compact" />
                 </v-col>
@@ -458,7 +418,7 @@
 
             <!-- TAB 5: GOVERNANCE & HEADER -->
             <v-window-item :value="4">
-              <v-row>
+              <v-row dense>
                 <v-col cols="12" md="4">
                   <v-switch v-model="form.require_reprint_reason" label="إلزامية ذكر السبب عند إعادة طباعة تالف" color="warning" density="compact" />
                 </v-col>
@@ -558,55 +518,76 @@ export default {
       simCenterStudents: 230,
       form: DEFAULT_FORM(),
       scopeOptions: [
-        { title: 'عام (للنماذج الجاهزة وبنك الأسئلة معاً)', value: 'all' },
-        { title: 'الاختبارات المولّدة من بنك الأسئلة فقط', value: 'bank_generated' },
-        { title: 'النماذج الجاهزة المرفوعة (Excel) فقط', value: 'imported_models' },
+        { text: 'عام (للنماذج الجاهزة وبنك الأسئلة معاً)', value: 'all' },
+        { text: 'الاختبارات المولّدة من بنك الأسئلة فقط', value: 'bank_generated' },
+        { text: 'النماذج الجاهزة المرفوعة (Excel) فقط', value: 'imported_models' },
       ],
       packingStrategyOptions: [
-        { title: 'سعة ثابتة لكل مظروف داخل المركز (مثلاً 110 ورقة)', value: 'fixed_capacity' },
-        { title: 'مظروف مستقل لكل لجنة امتحانية', value: 'by_committee' },
-        { title: 'حسب اللجنة مع التقسيم عند تجاوز السعة القصوى', value: 'hybrid' },
+        { text: 'سعة ثابتة لكل مظروف داخل المركز (مثلاً 110 ورقة)', value: 'fixed_capacity' },
+        { text: 'مظروف مستقل لكل لجنة امتحانية', value: 'by_committee' },
+        { text: 'حسب اللجنة مع التقسيم عند تجاوز السعة القصوى', value: 'hybrid' },
       ],
       centerBoundaryOptions: [
-        { title: 'إيقاف الطباعة عند نهاية كل مركز امتحاني (ملف/دفعة لكل مركز)', value: 'pause_at_each_center' },
-        { title: 'إيقاف الطباعة عند نهاية كل مظروف (ملف/دفعة لكل مظروف)', value: 'pause_at_each_envelope' },
-        { title: 'إيقاف الطباعة عند نهاية كل مديرية', value: 'pause_at_each_directorate' },
-        { title: 'طباعة متتالية مع إدراج ورقة فاصلة بين المراكز', value: 'continuous_with_separator' },
+        { text: 'إيقاف الطباعة عند نهاية كل مركز امتحاني (ملف/دفعة لكل مركز)', value: 'pause_at_each_center' },
+        { text: 'إيقاف الطباعة عند نهاية كل مظروف (ملف/دفعة لكل مظروف)', value: 'pause_at_each_envelope' },
+        { text: 'إيقاف الطباعة عند نهاية كل مديرية', value: 'pause_at_each_directorate' },
+        { text: 'طباعة متتالية مع إدراج ورقة فاصلة بين المراكز', value: 'continuous_with_separator' },
       ],
       coverTimingOptions: [
-        { title: 'بعد نهاية كل مظروف (مثلاً بعد كل 110 ورقة)', value: 'after_each_envelope' },
-        { title: 'قبل بداية كل مظروف', value: 'before_each_envelope' },
-        { title: 'في ملف ملصقات مستقل', value: 'separate_file' },
-        { title: 'غلاف داخل التدفق + ملف ملصقات مستقل', value: 'both' },
+        { text: 'بعد نهاية كل مظروف (مثلاً بعد كل 110 ورقة)', value: 'after_each_envelope' },
+        { text: 'قبل بداية كل مظروف', value: 'before_each_envelope' },
+        { text: 'في ملف ملصقات مستقل', value: 'separate_file' },
+        { text: 'غلاف داخل التدفق + ملف ملصقات مستقل', value: 'both' },
       ],
       remainderOptions: [
-        { title: 'مظروف مستقل للباقي (مثلاً 110 + 110 + 10)', value: 'separate_envelope' },
-        { title: 'دمج الباقي الصغير مع المظروف السابق (مثلاً 110 + 120)', value: 'merge_if_small' },
-        { title: 'تقسيم متوازن بين مظاريف المركز (مثلاً 77 + 77 + 76)', value: 'balanced_split' },
+        { text: 'مظروف مستقل للباقي (مثلاً 110 + 110 + 10)', value: 'separate_envelope' },
+        { text: 'دمج الباقي الصغير مع المظروف السابق (مثلاً 110 + 120)', value: 'merge_if_small' },
+        { text: 'تقسيم متوازن بين مظاريف المركز (مثلاً 77 + 77 + 76)', value: 'balanced_split' },
       ],
       reserveModeOptions: [
-        { title: 'بدون احتياط', value: 'none' },
-        { title: 'عدد ثابت لكل مظروف (+2 أو +5)', value: 'fixed_per_envelope' },
-        { title: 'نسبة مئوية لكل مظروف (%)', value: 'percent_per_envelope' },
-        { title: 'عدد ثابت لكل مركز امتحاني', value: 'fixed_per_center' },
+        { text: 'بدون احتياط', value: 'none' },
+        { text: 'عدد ثابت لكل مظروف (+2 أو +5)', value: 'fixed_per_envelope' },
+        { text: 'نسبة مئوية لكل مظروف (%)', value: 'percent_per_envelope' },
+        { text: 'عدد ثابت لكل مركز امتحاني', value: 'fixed_per_center' },
       ],
       numberingOptions: [
-        { title: 'يبدأ من 1 داخل كل مركز امتحاني', value: 'per_center' },
-        { title: 'تسلسلي على مستوى المحافظة', value: 'per_governorate' },
-        { title: 'تسلسلي عام على مستوى الجمهورية', value: 'global' },
+        { text: 'يبدأ من 1 داخل كل مركز امتحاني', value: 'per_center' },
+        { text: 'تسلسلي على مستوى المحافظة', value: 'per_governorate' },
+        { text: 'تسلسلي عام على مستوى الجمهورية', value: 'global' },
       ],
       sheetOrderOptions: [
-        { title: 'تصاعدي (1 ← نهاية المظروف)', value: 'ascending' },
-        { title: 'عكسي (نهاية المظروف ← 1 للمطابع السريعة)', value: 'descending' },
+        { text: 'تصاعدي (1 ← نهاية المظروف)', value: 'ascending' },
+        { text: 'عكسي (نهاية المظروف ← 1 للمطابع السريعة)', value: 'descending' },
       ],
       questionLayoutOptions: [
-        { title: 'A3 عريض عمودين (معيار الوزارة)', value: 'a3' },
-        { title: 'A4 عمودين', value: 'a4_two_col' },
-        { title: 'A4 عمود واحد قياسي', value: 'a4' },
+        { text: 'A3 عريض عمودين (معيار الوزارة)', value: 'a3' },
+        { text: 'A4 عمودين', value: 'a4_two_col' },
+        { text: 'A4 عمود واحد قياسي', value: 'a4' },
+      ],
+      dpiOptions: [
+        { text: '600 DPI (دقة المطبعة السرية)', value: 600 },
+        { text: '300 DPI (قياسي)', value: 300 },
+      ],
+      languageOptions: [
+        { text: 'تلقائي حسب المادة', value: 'auto' },
+        { text: 'عربي (RTL)', value: 'ar' },
+        { text: 'إنجليزي (LTR)', value: 'en' },
+      ],
+      omrSizeOptions: [
+        { text: 'A5 أفقي (المعيار الوزاري)', value: 'A5' },
+        { text: 'A4 عمودي', value: 'A4' },
+      ],
+      omrTemplateModeOptions: [
+        { text: 'اختيار تلقائي حسب عدد الأسئلة واللغة', value: 'auto' },
+        { text: 'تحديد يدوي من مكتبة القوالب', value: 'manual' },
       ],
       bundlingOptions: [
-        { title: 'مظاريف أوراق الأسئلة مستقلة عن مظاريف أوراق التظليل (OMR)', value: 'separate_streams' },
-        { title: 'الأسئلة + أوراق التظليل معاً لكل مظروف', value: 'interleaved_per_envelope' },
+        { text: 'مظاريف أوراق الأسئلة مستقلة عن مظاريف أوراق التظليل (OMR)', value: 'separate_streams' },
+        { text: 'الأسئلة + أوراق التظليل معاً لكل مظروف', value: 'interleaved_per_envelope' },
+      ],
+      labelSizeOptions: [
+        { text: 'A5 أفقي', value: 'A5' },
+        { text: 'A4 عمودي', value: 'A4' },
       ],
     }
   },

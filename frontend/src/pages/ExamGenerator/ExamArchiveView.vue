@@ -24,48 +24,42 @@
         </div>
         <div class="d-flex align-center gap-2 flex-wrap">
           <template v-if="isReadyModelsArchive">
-            <v-btn
-              variant="flat"
+            <custom-btn
+              type="add"
+              label="رفع نماذج جاهزة جديدة"
+              icon="mdi-file-excel-box"
               color="teal-darken-1"
-              rounded="lg"
-              class="font-weight-bold text-white"
-              prepend-icon="mdi-file-excel-box"
-              @click="$router.push({ path: '/question-bank-import', query: { mode: 'ready-models' } })"
-            >
-              رفع نماذج جاهزة جديدة
-            </v-btn>
-            <v-btn
+              class="font-weight-bold"
+              :click="() => $router.push({ path: '/question-bank-import', query: { mode: 'ready-models' } })"
+            />
+            <custom-btn
+              type="show"
+              label="إعدادات الطباعة والمظاريف"
+              icon="mdi-printer-settings"
               variant="outlined"
               color="primary"
-              rounded="lg"
               class="font-weight-bold"
-              prepend-icon="mdi-printer-settings"
-              @click="$router.push('/exam-print-settings')"
-            >
-              إعدادات الطباعة والمظاريف
-            </v-btn>
+              :click="() => $router.push('/exam-print-settings')"
+            />
           </template>
           <template v-else>
-            <v-btn
-              variant="flat"
+            <custom-btn
+              type="add"
+              label="توليد اختبار جديد"
+              icon="mdi-plus-circle-outline"
               color="primary"
-              rounded="lg"
-              class="font-weight-bold text-white"
-              prepend-icon="mdi-plus-circle-outline"
-              @click="$router.push('/exams-create')"
-            >
-              توليد اختبار جديد
-            </v-btn>
-            <v-btn
+              class="font-weight-bold"
+              :click="() => $router.push('/exams-create')"
+            />
+            <custom-btn
+              type="show"
+              label="طباعة أوراق الاختبار والإجابة"
+              icon="mdi-printer-outline"
               variant="tonal"
               color="success"
-              rounded="lg"
               class="font-weight-bold"
-              prepend-icon="mdi-printer-outline"
-              @click="$router.push('/omr-print-registry')"
-            >
-              طباعة أوراق الاختبار والإجابة
-            </v-btn>
+              :click="() => $router.push('/omr-print-registry')"
+            />
           </template>
         </div>
       </div>
@@ -256,8 +250,8 @@
                 { title_ar: 'المظاريف والطباعة والملصقات', title_en: 'Envelopes & Printing', click: () => openDashboard(item, 3) },
               ] : [
                 { title_ar: 'الانتقال لمركز الطباعة', title_en: 'Open Print Center', click: () => $router.push({ path: '/omr-print-registry', query: { examId: item.id } }) },
+                { title_ar: 'توزيع وتصدير الاختبار', title_en: 'Dispatch Exam', click: () => $router.push({ path: '/exam-dispatch', query: { examId: item.id } }) },
               ]),
-              { title_ar: 'توزيع وتصدير الاختبار', title_en: 'Dispatch Exam', click: () => $router.push({ path: '/exam-dispatch', query: { examId: item.id } }) },
               { title_ar: 'إلغاء الاعتماد (إعادة لمسودة)', title_en: 'Unapprove Exam', click: () => confirmUnapproveExam(item) },
             ]),
             { title_ar: 'تفاصيل الاختبار والمناطق', title_en: 'Exam Details', click: () => openExamDetailsModal(item) },
@@ -611,17 +605,18 @@
                       :disabled="activeVersionIndex <= 0"
                       @click="activeVersionIndex = Math.max(0, activeVersionIndex - 1)"
                     />
-                    <v-select
-                      v-model="activeVersionIndex"
-                      :items="modelSelectorItems"
-                      item-title="title"
-                      item-value="value"
-                      density="compact"
-                      variant="outlined"
-                      hide-details
-                      bg-color="white"
-                      style="min-width: 190px; max-width: 240px;"
-                    />
+                    <div style="min-width: 190px; max-width: 240px;">
+                      <auto-list
+                        v-model="activeVersionIndex"
+                        name="LocalTextOption"
+                        :objects="modelSelectorItems"
+                        cols="12"
+                        class="pa-0"
+                        label="النموذج"
+                        icon="file-document-outline"
+                        :add="false"
+                      />
+                    </div>
                     <v-btn
                       icon="mdi-chevron-left"
                       size="x-small"
@@ -1739,7 +1734,7 @@ export default {
     modelSelectorItems() {
       const list = this.selectedExam?.versionsList || []
       return list.map((v, idx) => ({
-        title: `نموذج ${v.versionCode}`,
+        text: `نموذج ${v.versionCode}`,
         value: idx,
       }))
     },
