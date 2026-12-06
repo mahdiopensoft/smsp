@@ -20,6 +20,9 @@ from bank.models.Answer import Answer
 from django.db.models import Q
 from academic.models.universities.UniversityLesson import UniversityLesson as Lesson
 from academic.models.universities.UniversityUnit import UniversityUnit as Unit
+from academic.models.schools.SchoolLesson import SchoolLesson
+from academic.models.schools.SchoolUnit import SchoolUnit
+from academic.models.institutes.InstituteLesson import InstituteLesson
 
 class ExamCreateMVS(AllMVS):
     """
@@ -29,6 +32,77 @@ class ExamCreateMVS(AllMVS):
     """
     queryset = Exam.objects.select_related('subject', 'year', 'examSchedule').prefetch_related('versions')
     serializer_class = ExamSerializer
+
+    @staticmethod
+    def _build_unit_q(unit_ids, inst_type=None):
+        """Match questions belonging to unit_ids across school/institute/university lesson FKs."""
+        if inst_type == 'school':
+            return Q(school_lesson__unit_id__in=unit_ids) | Q(lesson__unit_id__in=unit_ids)
+        if inst_type == 'institute':
+            return Q(institute_lesson__unit_id__in=unit_ids) | Q(lesson__unit_id__in=unit_ids)
+        if inst_type == 'university':
+            return Q(lesson__unit_id__in=unit_ids)
+        return (
+            Q(school_lesson__unit_id__in=unit_ids) |
+            Q(institute_lesson__unit_id__in=unit_ids) |
+            Q(lesson__unit_id__in=unit_ids)
+        )
+
+    @staticmethod
+    def _build_subject_q(subject_id, inst_type=None, class_track_id=None):
+        """Match questions for a subject across school, university, and institute hierarchies."""
+        if inst_type == 'school':
+            if class_track_id:
+                return (
+                    Q(school_lesson__unit__class_subject__class_track_id=class_track_id) & (
+                        Q(school_lesson__unit__class_subject__subject_id=subject_id) |
+                        Q(school_lesson__unit__class_subject__school_subject_id=subject_id)
+                    )
+                ) | (
+                    Q(lesson__unit__class_subject__class_track_id=class_track_id) &
+                    Q(lesson__unit__class_subject__subject_id=subject_id)
+                )
+            return (
+                Q(school_lesson__unit__class_subject__subject_id=subject_id) |
+                Q(school_lesson__unit__class_subject__school_subject_id=subject_id) |
+                Q(school_lesson__unit__school_subject_id=subject_id) |
+                Q(school_lesson__school_subject_id=subject_id) |
+                Q(lesson__unit__class_subject__subject_id=subject_id) |
+                Q(lesson__subject_id=subject_id)
+            )
+        if inst_type == 'university':
+            return (
+                Q(lesson__unit__semester_subject__fk_subject_id=subject_id) |
+                Q(lesson__subject_id=subject_id)
+            )
+        if inst_type == 'institute':
+            return (
+                Q(institute_lesson__unit__subject_id=subject_id) |
+                Q(institute_lesson__subject_id=subject_id) |
+                Q(lesson__subject_id=subject_id)
+            )
+        return (
+            Q(school_lesson__unit__class_subject__subject_id=subject_id) |
+            Q(school_lesson__unit__class_subject__school_subject_id=subject_id) |
+            Q(school_lesson__unit__school_subject_id=subject_id) |
+            Q(school_lesson__school_subject_id=subject_id) |
+            Q(lesson__unit__class_subject__subject_id=subject_id) |
+            Q(lesson__unit__semester_subject__fk_subject_id=subject_id) |
+            Q(institute_lesson__subject_id=subject_id) |
+            Q(lesson__subject_id=subject_id)
+        )
+
+    @staticmethod
+    def _get_question_lesson_and_unit(q):
+        """Resolve (lesson, unit) respecting school_lesson / institute_lesson / lesson."""
+        lesson_obj = (
+            getattr(q, 'target_lesson', None)
+            or getattr(q, 'school_lesson', None)
+            or getattr(q, 'institute_lesson', None)
+            or getattr(q, 'lesson', None)
+        )
+        unit_obj = getattr(lesson_obj, 'unit', None) if lesson_obj else None
+        return lesson_obj, unit_obj
 
     # ═══════════════════════════════════════════════════════════
     # Helper: Build base candidate queryset with exclusions
@@ -52,36 +126,19 @@ class ExamCreateMVS(AllMVS):
             candidate_qs = candidate_qs.filter(institution_type=inst_type)
 
         if active_unit_ids:
-            candidate_qs = candidate_qs.filter(lesson__unit_id__in=active_unit_ids)
+            candidate_qs = candidate_qs.filter(self._build_unit_q(active_unit_ids, inst_type))
         elif semester_subject_id:
             candidate_qs = candidate_qs.filter(lesson__unit__semester_subject_id=semester_subject_id)
         elif institute_subject_id:
-            candidate_qs = candidate_qs.filter(lesson__subject_id=institute_subject_id)
-        elif class_track_id and subject_id:
             candidate_qs = candidate_qs.filter(
-                lesson__unit__class_subject__class_track_id=class_track_id,
-                lesson__unit__class_subject__subject_id=subject_id
+                Q(institute_lesson__subject_id=institute_subject_id) |
+                Q(institute_lesson__unit__subject_id=institute_subject_id) |
+                Q(lesson__subject_id=institute_subject_id)
             )
         elif subject_id:
-            from django.db.models import Q
-            if inst_type == 'university':
-                try:
-                    candidate_qs = candidate_qs.filter(
-                        Q(lesson__unit__semester_subject__fk_subject_id=subject_id) |
-                        Q(lesson__subject_id=subject_id)
-                    )
-                except Exception:
-                    candidate_qs = candidate_qs.filter(lesson__subject_id=subject_id)
-            elif inst_type == 'institute':
-                candidate_qs = candidate_qs.filter(lesson__subject_id=subject_id)
-            else:
-                try:
-                    candidate_qs = candidate_qs.filter(
-                        Q(lesson__unit__class_subject__subject_id=subject_id) |
-                        Q(lesson__subject_id=subject_id)
-                    )
-                except Exception:
-                    candidate_qs = candidate_qs.filter(lesson__subject_id=subject_id)
+            candidate_qs = candidate_qs.filter(
+                self._build_subject_q(subject_id, inst_type=inst_type, class_track_id=class_track_id)
+            )
 
         # Exclude questions from omitted/dropped curriculum units and lessons
         year_id = data.get('year') or data.get('yearId')
@@ -175,14 +232,23 @@ class ExamCreateMVS(AllMVS):
         # Resolve from active units in blueprint
         active_unit_ids = [u.get('id') for u in blueprint.get('units', []) if u.get('percentage', 0) > 0]
         if not subject_id and active_unit_ids:
-            u = Unit.objects.filter(id__in=active_unit_ids).select_related('class_subject', 'semester_subject').first()
-            if u:
-                if u.class_subject_id and u.class_subject:
-                    subject_id = u.class_subject.subject_id
-                elif u.semester_subject_id and u.semester_subject:
-                    subject_id = u.semester_subject.fk_subject_id
-                elif getattr(u, 'subject_id', None):
-                    subject_id = u.subject_id
+            inst_type = data.get('institution_type')
+            if inst_type == 'school':
+                su = SchoolUnit.objects.filter(id__in=active_unit_ids).select_related('class_subject').first()
+                if su:
+                    if su.class_subject_id and su.class_subject:
+                        subject_id = su.class_subject.subject_id or su.class_subject.school_subject_id
+                    elif getattr(su, 'school_subject_id', None):
+                        subject_id = su.school_subject_id
+            if not subject_id:
+                u = Unit.objects.filter(id__in=active_unit_ids).select_related('class_subject', 'semester_subject').first()
+                if u:
+                    if u.class_subject_id and u.class_subject:
+                        subject_id = u.class_subject.subject_id
+                    elif u.semester_subject_id and u.semester_subject:
+                        subject_id = u.semester_subject.fk_subject_id
+                    elif getattr(u, 'subject_id', None):
+                        subject_id = u.subject_id
 
         return subject_id
 
@@ -394,7 +460,8 @@ class ExamCreateMVS(AllMVS):
 
         unit_questions_map = {}
         for q in candidate_questions:
-            uid = getattr(getattr(q, 'lesson', None), 'unit_id', None)
+            _, u_obj = self._get_question_lesson_and_unit(q)
+            uid = getattr(u_obj, 'id', None)
             if uid:
                 unit_questions_map.setdefault(uid, []).append(q)
 
@@ -527,16 +594,11 @@ class ExamCreateMVS(AllMVS):
         except Exception:
             options_data = []
 
-        unit_name = 'عام'
-        unit_id = None
-        lesson_name = 'عام'
-        lesson_id = q.lesson_id
-
-        if q.lesson:
-            lesson_name = getattr(q.lesson, 'name_ar', str(q.lesson))
-            if hasattr(q.lesson, 'unit') and q.lesson.unit:
-                unit_name = getattr(q.lesson.unit, 'name_ar', str(q.lesson.unit))
-                unit_id = q.lesson.unit.id
+        lesson_obj, unit_obj = self._get_question_lesson_and_unit(q)
+        unit_name = getattr(unit_obj, 'name_ar', str(unit_obj)) if unit_obj else 'عام'
+        unit_id = getattr(unit_obj, 'id', None)
+        lesson_name = getattr(lesson_obj, 'name_ar', str(lesson_obj)) if lesson_obj else 'عام'
+        lesson_id = getattr(lesson_obj, 'id', None)
 
         q_img = None
         try:
@@ -698,7 +760,7 @@ class ExamCreateMVS(AllMVS):
             }, status=status.HTTP_400_BAD_REQUEST)
 
         candidate_qs, _ = self._build_candidate_qs(data, blueprint)
-        candidate_qs = candidate_qs.select_related('lesson__unit').prefetch_related('options')
+        candidate_qs = candidate_qs.select_related('lesson__unit', 'school_lesson__unit', 'institute_lesson__unit').prefetch_related('options')
         candidate_questions = list(candidate_qs)
 
         if not candidate_questions:
@@ -922,27 +984,34 @@ class ExamCreateMVS(AllMVS):
         search_query = data.get('searchQuery', '').strip()
         limit = int(data.get('limit', 15))
 
-        qs = Question.objects.filter(status__in=['معتمد', 'approved'], source_origin=Question.SourceOriginChoices.BANK, is_deleted=False).select_related('lesson__unit').prefetch_related('options')
+        qs = Question.objects.filter(
+            status__in=['معتمد', 'approved'],
+            source_origin=Question.SourceOriginChoices.BANK,
+            is_deleted=False,
+        ).select_related('lesson__unit', 'school_lesson__unit', 'institute_lesson__unit').prefetch_related('options')
 
         if inst_type and inst_type != 'all':
             qs = qs.filter(institution_type=inst_type)
 
         if scope == 'lesson' and lesson_id:
-            qs = qs.filter(lesson_id=lesson_id)
-        elif (scope == 'unit' or not scope) and unit_id:
-            qs = qs.filter(lesson__unit_id=unit_id)
-        elif unit_id and scope != 'all':
-            qs = qs.filter(lesson__unit_id=unit_id)
+            if inst_type == 'school':
+                qs = qs.filter(Q(school_lesson_id=lesson_id) | Q(lesson_id=lesson_id))
+            elif inst_type == 'institute':
+                qs = qs.filter(Q(institute_lesson_id=lesson_id) | Q(lesson_id=lesson_id))
+            else:
+                qs = qs.filter(lesson_id=lesson_id)
+        elif ((scope == 'unit' or not scope) and unit_id) or (unit_id and scope != 'all'):
+            qs = qs.filter(self._build_unit_q([unit_id], inst_type))
         elif semester_subject_id:
             qs = qs.filter(lesson__unit__semester_subject_id=semester_subject_id)
         elif institute_subject_id:
-            qs = qs.filter(lesson__subject_id=institute_subject_id)
-        elif subject_id:
             qs = qs.filter(
-                Q(lesson__unit__class_subject__subject_id=subject_id) |
-                Q(lesson__unit__semester_subject__fk_subject_id=subject_id) |
-                Q(lesson__subject_id=subject_id)
+                Q(institute_lesson__subject_id=institute_subject_id) |
+                Q(institute_lesson__unit__subject_id=institute_subject_id) |
+                Q(lesson__subject_id=institute_subject_id)
             )
+        elif subject_id:
+            qs = qs.filter(self._build_subject_q(subject_id, inst_type=inst_type))
 
         if exclude_ids:
             qs = qs.exclude(id__in=exclude_ids)
@@ -991,8 +1060,9 @@ class ExamCreateMVS(AllMVS):
                 status__in=['معتمد', 'approved'],
                 source_origin=Question.SourceOriginChoices.BANK,
                 is_deleted=False,
-                lesson__unit_id=unit_id
-            ).select_related('lesson__unit').prefetch_related('options')
+            ).filter(self._build_unit_q([unit_id], inst_type)).select_related(
+                'lesson__unit', 'school_lesson__unit', 'institute_lesson__unit'
+            ).prefetch_related('options')
             if inst_type and inst_type != 'all':
                 unit_qs = unit_qs.filter(institution_type=inst_type)
             if exclude_ids:
@@ -1010,15 +1080,15 @@ class ExamCreateMVS(AllMVS):
         if not matched_questions and unit_id:
             # Fallback across the whole subject if the specific unit has no unused candidates
             is_relaxed = True
-            fallback_qs = Question.objects.filter(status__in=['معتمد', 'approved'], source_origin=Question.SourceOriginChoices.BANK, is_deleted=False).select_related('lesson__unit').prefetch_related('options')
+            fallback_qs = Question.objects.filter(
+                status__in=['معتمد', 'approved'],
+                source_origin=Question.SourceOriginChoices.BANK,
+                is_deleted=False,
+            ).select_related('lesson__unit', 'school_lesson__unit', 'institute_lesson__unit').prefetch_related('options')
             if inst_type and inst_type != 'all':
                 fallback_qs = fallback_qs.filter(institution_type=inst_type)
             if subject_id:
-                fallback_qs = fallback_qs.filter(
-                    Q(lesson__unit__class_subject__subject_id=subject_id) |
-                    Q(lesson__unit__semester_subject__fk_subject_id=subject_id) |
-                    Q(lesson__subject_id=subject_id)
-                )
+                fallback_qs = fallback_qs.filter(self._build_subject_q(subject_id, inst_type=inst_type))
             if exclude_ids:
                 fallback_qs = fallback_qs.exclude(id__in=exclude_ids)
             if search_query:
@@ -1063,17 +1133,49 @@ class ExamCreateMVS(AllMVS):
         if not content:
             return Response({"success": False, "message": "يجب كتابة نص السؤال"}, status=status.HTTP_400_BAD_REQUEST)
 
-        if not lesson_id and unit_id:
-            lesson = Lesson.objects.filter(unit_id=unit_id, is_deleted=False).first()
-            if not lesson:
-                lesson = Lesson.objects.create(unit_id=unit_id, name_ar='موضوع عام')
-            lesson_id = lesson.id
+        school_lesson_id = None
+        institute_lesson_id = None
+        univ_lesson_id = None
 
-        if not lesson_id:
-            fallback_l = Lesson.objects.filter(is_deleted=False).first()
-            lesson_id = fallback_l.id if fallback_l else None
+        if inst_type == 'school':
+            if lesson_id:
+                school_lesson_id = lesson_id
+            elif unit_id:
+                sl = SchoolLesson.objects.filter(unit_id=unit_id, is_deleted=False).first()
+                if not sl:
+                    su = SchoolUnit.objects.filter(id=unit_id).first()
+                    sl = SchoolLesson.objects.create(
+                        unit_id=unit_id,
+                        school_subject_id=getattr(su, 'school_subject_id', None),
+                        name_ar='موضوع عام',
+                    )
+                school_lesson_id = sl.id
+            if not school_lesson_id:
+                fallback_sl = SchoolLesson.objects.filter(is_deleted=False).first()
+                school_lesson_id = fallback_sl.id if fallback_sl else None
+        elif inst_type == 'institute':
+            if lesson_id:
+                institute_lesson_id = lesson_id
+            elif unit_id:
+                il = InstituteLesson.objects.filter(unit_id=unit_id, is_deleted=False).first()
+                if not il:
+                    il = InstituteLesson.objects.create(unit_id=unit_id, name_ar='موضوع عام')
+                institute_lesson_id = il.id
+            if not institute_lesson_id:
+                fallback_il = InstituteLesson.objects.filter(is_deleted=False).first()
+                institute_lesson_id = fallback_il.id if fallback_il else None
+        else:
+            if not lesson_id and unit_id:
+                lesson = Lesson.objects.filter(unit_id=unit_id, is_deleted=False).first()
+                if not lesson:
+                    lesson = Lesson.objects.create(unit_id=unit_id, name_ar='موضوع عام')
+                lesson_id = lesson.id
+            if not lesson_id:
+                fallback_l = Lesson.objects.filter(is_deleted=False).first()
+                lesson_id = fallback_l.id if fallback_l else None
+            univ_lesson_id = lesson_id
 
-        if not lesson_id:
+        if not (school_lesson_id or institute_lesson_id or univ_lesson_id):
             return Response({"success": False, "message": "تعذر ربط السؤال بوحدة أو موضوع دراسي"}, status=status.HTTP_400_BAD_REQUEST)
 
         if q_type == 'single_choice':
@@ -1103,7 +1205,9 @@ class ExamCreateMVS(AllMVS):
                     defaultMark=default_mark,
                     status='معتمد',
                     institution_type=inst_type,
-                    lesson_id=lesson_id,
+                    lesson_id=univ_lesson_id,
+                    school_lesson_id=school_lesson_id,
+                    institute_lesson_id=institute_lesson_id,
                     createdBy=created_by
                 )
 
@@ -1121,7 +1225,7 @@ class ExamCreateMVS(AllMVS):
                 if answers_to_create:
                     Answer.objects.bulk_create(answers_to_create)
 
-                fresh_q = Question.objects.select_related('lesson__unit').prefetch_related('options').get(id=question.id)
+                fresh_q = Question.objects.select_related('lesson__unit', 'school_lesson__unit', 'institute_lesson__unit').prefetch_related('options').get(id=question.id)
                 serialized = self._serialize_question_for_staging(fresh_q, mark=default_mark)
 
                 return Response({
@@ -1164,6 +1268,8 @@ class ExamCreateMVS(AllMVS):
                 'region'
             ).prefetch_related(
                 'versions__question_orders__question__lesson__unit',
+                'versions__question_orders__question__school_lesson__unit',
+                'versions__question_orders__question__institute_lesson__unit',
                 'target_scopes__country',
                 'target_scopes__governorate',
                 'target_scopes__directorate',
@@ -1270,7 +1376,9 @@ class ExamCreateMVS(AllMVS):
         total_questions_in_v = 0
 
         if first_version:
-            orders = first_version.question_orders.filter(is_deleted=False).select_related('question__lesson__unit')
+            orders = first_version.question_orders.filter(is_deleted=False).select_related(
+                'question__lesson__unit', 'question__school_lesson__unit', 'question__institute_lesson__unit'
+            )
             total_questions_in_v = orders.count()
             for o in orders:
                 q = o.question
@@ -1285,8 +1393,8 @@ class ExamCreateMVS(AllMVS):
                     resolved_type = 'single_choice'
                 types_count[resolved_type] = types_count.get(resolved_type, 0) + 1
 
-                if q.lesson and q.lesson.unit:
-                    u = q.lesson.unit
+                _, u = self._get_question_lesson_and_unit(q)
+                if u:
                     u_name = getattr(u, 'name_ar', None) or getattr(u, 'name_en', None) or getattr(u, 'name', str(u))
                     u_term = getattr(u, 'term', None) or getattr(u, 'semester', 3)
                     if u.id not in units_dict:
@@ -1375,7 +1483,9 @@ class ExamCreateMVS(AllMVS):
         # Staged versions from existing question orders
         staged_versions = []
         for v in versions:
-            v_orders = list(v.question_orders.filter(is_deleted=False).select_related('question__lesson__unit').prefetch_related('question__options').order_by('orderIndex'))
+            v_orders = list(v.question_orders.filter(is_deleted=False).select_related(
+                'question__lesson__unit', 'question__school_lesson__unit', 'question__institute_lesson__unit'
+            ).prefetch_related('question__options').order_by('orderIndex'))
             v_questions = []
             for o in v_orders:
                 q = o.question
@@ -1480,7 +1590,7 @@ class ExamCreateMVS(AllMVS):
 
         # Build candidate questions
         candidate_qs, _ = self._build_candidate_qs(data, blueprint)
-        candidate_qs = candidate_qs.select_related('lesson__unit').prefetch_related('options')
+        candidate_qs = candidate_qs.select_related('lesson__unit', 'school_lesson__unit', 'institute_lesson__unit').prefetch_related('options')
         candidate_questions = list(candidate_qs)
 
         if not candidate_questions:
