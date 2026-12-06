@@ -553,7 +553,34 @@ def update_academic_screens():
                 {"icon": "check-circle-outline", "name": "is_active", "index": 4, "label": "مفعل"}
             ]
         },
+        {
+            "id": None,
+            "route": "exam-centers",
+            "component": "ExamCentersView",
+            "path": "exam-centers",
+            "name_ar": "المراكز الامتحانية",
+            "name_en": "Exam Centers",
+            "icon": "office-building-marker-outline",
+            "view": "ExamCenterMVS",
+            "main_model": "ExamCenter",
+            "order": 11,
+            "fields": [
+                {"icon": "barcode", "name": "code", "index": 1, "label": "رمز المركز", "required": True},
+                {"icon": "office-building-marker-outline", "name": "name_ar", "index": 2, "label": "اسم المركز الامتحاني"},
+                {"icon": "school-outline", "name": "organization", "index": 3, "label": "المدرسة المستضيفة", "required": True},
+                {"icon": "calendar-range", "name": "academic_year", "index": 4, "label": "السنة الدراسية"},
+                {"icon": "map-marker-outline", "name": "governorate", "index": 5, "label": "المحافظة"},
+                {"icon": "map-marker-radius-outline", "name": "directorate", "index": 6, "label": "المديرية"},
+                {"icon": "account-group-outline", "name": "students_capacity", "index": 7, "label": "سعة المركز"},
+                {"icon": "check-circle-outline", "name": "is_active", "index": 8, "label": "مفعل"}
+            ]
+        },
     ]
+
+    from django.apps import apps
+    _ScreenPermission = apps.get_model('screens', 'ScreenPermission')
+    _GroupScreenPermission = apps.get_model('screens', 'GroupScreenPermission')
+    _ref_school_perms = list(_ScreenPermission.objects.filter(fk_screen_id=87))
 
     for cfg in schools_screens:
         screen = None
@@ -615,6 +642,21 @@ def update_academic_screens():
                 screen.main_model = cfg["main_model"]
             screen.save()
             print(f"  ✓ [{cfg['order']}] تم تحديث شاشة: {screen.name_ar} (ID={screen.id}, View={cfg['view']}, Model={cfg['main_model']})")
+
+        # Ensure screen permissions exist (copied from SchoolSectionsView #87) so newly added school screens appear in sidebar
+        if screen and _ref_school_perms and not _ScreenPermission.objects.filter(fk_screen=screen).exists():
+            for ref_perm in _ref_school_perms:
+                new_perm, _ = _ScreenPermission.objects.get_or_create(
+                    fk_screen=screen,
+                    operation_type=ref_perm.operation_type,
+                )
+                for gp in _GroupScreenPermission.objects.filter(fk_screen_permission=ref_perm):
+                    _GroupScreenPermission.objects.get_or_create(
+                        group_id=gp.group_id,
+                        fk_screen_permission=new_perm,
+                        defaults={'is_related': gp.is_related},
+                    )
+            print(f"    🔑 تم نسخ صلاحيات الشاشة: {screen.name_ar} (ID={screen.id})")
 
     # ═══════════════════════════════════════════════════════════════════════════
     # 3. إعداد شاشات الجامعات (fk_parent_screen_id = 72)

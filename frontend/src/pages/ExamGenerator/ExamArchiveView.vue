@@ -499,7 +499,7 @@
                         <!-- Live Geographic Coverage Summary -->
                         <div class="pa-3 rounded-lg bg-slate-50 border border-slate-200">
                           <div class="text-caption font-weight-bold text-medium-emphasis mb-2">التغطية الجغرافية للطلاب المسكّنين:</div>
-                          <div class="d-grid text-center" style="grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;">
+                          <div class="d-grid text-center" style="grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;">
                             <div class="pa-2 rounded-lg bg-white border border-slate-200">
                               <div class="text-subtitle-1 font-weight-black text-primary">{{ backendUniqueGovernoratesCount || 0 }}</div>
                               <div class="text-caption text-medium-emphasis">محافظة</div>
@@ -509,8 +509,12 @@
                               <div class="text-caption text-medium-emphasis">مديرية</div>
                             </div>
                             <div class="pa-2 rounded-lg bg-white border border-slate-200">
+                              <div class="text-subtitle-1 font-weight-black text-indigo">{{ backendUniqueCentersCount || 0 }}</div>
+                              <div class="text-caption text-medium-emphasis">مركز امتحاني</div>
+                            </div>
+                            <div class="pa-2 rounded-lg bg-white border border-slate-200">
                               <div class="text-subtitle-1 font-weight-black text-success">{{ backendUniqueSchoolsCount || 0 }}</div>
-                              <div class="text-caption text-medium-emphasis">مدرسة / مركز</div>
+                              <div class="text-caption text-medium-emphasis">مدرسة</div>
                             </div>
                           </div>
                         </div>
@@ -768,15 +772,15 @@
           <!-- TAB 3: REGISTERED STUDENTS -->
           <v-window-item :value="2">
             <div class="pa-5">
-              <!-- Official 5-Metric Geographic & Seating KPI Strip -->
+              <!-- Official 6-Metric Geographic, Center & Seating KPI Strip -->
               <div
                 v-if="totalStudentsCount > 0 || (studentsTableItems.results && studentsTableItems.results.length > 0)"
                 class="d-grid mb-4 rounded-xl border border-slate-200 overflow-hidden bg-white"
-                style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));"
+                style="grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));"
               >
                 <div class="pa-3 border-e border-slate-200 text-center">
                   <div class="text-h6 font-weight-black text-primary">{{ totalStudentsCount || studentsTableItems.pagination?.count || 0 }}</div>
-                  <div class="text-caption font-weight-bold text-medium-emphasis">إجمالي الطلاب المسكّنين</div>
+                  <div class="text-caption font-weight-bold text-medium-emphasis">إجمالي الطلاب</div>
                 </div>
                 <div class="pa-3 border-e border-slate-200 text-center">
                   <div class="text-h6 font-weight-black text-indigo">{{ backendUniqueGovernoratesCount || 0 }}</div>
@@ -787,8 +791,12 @@
                   <div class="text-caption font-weight-bold text-medium-emphasis">مكاتب المديريات</div>
                 </div>
                 <div class="pa-3 border-e border-slate-200 text-center">
+                  <div class="text-h6 font-weight-black text-purple-darken-1">{{ backendUniqueCentersCount || 0 }}</div>
+                  <div class="text-caption font-weight-bold text-medium-emphasis">المراكز الامتحانية</div>
+                </div>
+                <div class="pa-3 border-e border-slate-200 text-center">
                   <div class="text-h6 font-weight-black text-success">{{ backendUniqueSchoolsCount || 0 }}</div>
-                  <div class="text-caption font-weight-bold text-medium-emphasis">المراكز والمدارس</div>
+                  <div class="text-caption font-weight-bold text-medium-emphasis">المدارس</div>
                 </div>
                 <div class="pa-3 text-center">
                   <div class="text-h6 font-weight-black text-slate-900">{{ (selectedExam.versionsList || []).length }}</div>
@@ -796,7 +804,7 @@
                 </div>
               </div>
 
-              <!-- Collapsible Geographic Breakdown (Governorates / Directorates / Schools & Centers) -->
+              <!-- Collapsible Geographic Breakdown (Governorates / Directorates / Exam Centers / Schools) -->
               <div
                 v-if="geographicBreakdown && geographicBreakdown.length"
                 class="rounded-xl border border-slate-200 overflow-hidden bg-white mb-4"
@@ -808,7 +816,7 @@
                   <div class="d-flex align-center gap-2">
                     <v-icon size="17" color="primary">mdi-map-marker-multiple-outline</v-icon>
                     <span class="text-caption font-weight-black text-slate-800">
-                      ملخص التوزيع الجغرافي (المحافظات / مكاتب المديريات / المراكز والمدارس) — {{ geographicBreakdown.length }} جهة
+                      ملخص التوزيع الجغرافي (المحافظات / المديريات / المراكز الامتحانية / المدارس) — {{ geographicBreakdown.length }} جهة
                     </span>
                   </div>
                   <v-btn
@@ -826,7 +834,8 @@
                     <tr>
                       <th class="font-weight-black">المحافظة</th>
                       <th class="font-weight-black">مكتب المديرية</th>
-                      <th class="font-weight-black">المدرسة / المركز الامتحاني</th>
+                      <th class="font-weight-black">المركز الامتحاني</th>
+                      <th class="font-weight-black">المدرسة</th>
                       <th class="text-center font-weight-black">عدد الطلاب</th>
                       <th class="text-center font-weight-black">النماذج الموزعة</th>
                     </tr>
@@ -835,7 +844,11 @@
                     <tr v-for="(row, gIdx) in geographicBreakdown" :key="gIdx">
                       <td class="font-weight-medium">{{ row.governorateName }}</td>
                       <td>{{ row.directorateName }}</td>
-                      <td class="font-weight-bold text-slate-900">{{ row.schoolName }}</td>
+                      <td class="font-weight-bold text-indigo">
+                        {{ row.examCenterName }}
+                        <span v-if="row.examCenterCode" class="text-caption font-mono text-medium-emphasis">({{ row.examCenterCode }})</span>
+                      </td>
+                      <td class="font-weight-medium text-slate-900">{{ row.schoolName }}</td>
                       <td class="text-center font-mono font-weight-bold text-primary">{{ row.studentsCount }}</td>
                       <td class="text-center font-mono font-weight-bold text-teal-darken-1">{{ row.modelsCount }}</td>
                     </tr>
@@ -948,6 +961,16 @@
                     <!-- Version Code -->
                     <template v-else-if="key === 'versionCode'">
                       <span class="font-mono font-weight-medium text-body-2">نموذج {{ item.versionCode }}</span>
+                    </template>
+
+                    <!-- Exam Center Name -->
+                    <template v-else-if="key === 'examCenterName'">
+                      <div class="text-body-2 font-weight-bold text-indigo">
+                        {{ item.examCenterName || '-' }}
+                        <span v-if="item.committeeName && item.committeeName !== '-'" class="text-caption text-medium-emphasis d-block">
+                          {{ item.committeeName }}
+                        </span>
+                      </div>
                     </template>
 
                     <!-- School Name -->
@@ -1799,6 +1822,7 @@ export default {
       loadingStudents: false,
       studentsFilterVersion: 'all',
       totalStudentsCount: 0,
+      backendUniqueCentersCount: 0,
       backendUniqueSchoolsCount: 0,
       backendUniqueDirectoratesCount: 0,
       backendUniqueGovernoratesCount: 0,
@@ -1811,7 +1835,8 @@ export default {
         { title: 'رقم الجلوس', key: 'seatNumber', align: 'center', sortable: true },
         { title: 'الرقم السري', key: 'secretNumber', align: 'center', sortable: true },
         { title: 'النموذج', key: 'versionCode', align: 'center', sortable: true },
-        { title: 'المدرسة / المركز', key: 'schoolName', sortable: true },
+        { title: 'المركز / اللجنة', key: 'examCenterName', sortable: true },
+        { title: 'المدرسة', key: 'schoolName', sortable: true },
         { title: 'المديرية', key: 'directorateName', sortable: true },
         { title: 'المحافظة', key: 'governorateName', sortable: true },
       ],
@@ -2234,6 +2259,9 @@ export default {
           }
         }
 
+        if (raw.uniqueCentersCount !== undefined) {
+          this.backendUniqueCentersCount = raw.uniqueCentersCount
+        }
         if (raw.uniqueSchoolsCount !== undefined) {
           this.backendUniqueSchoolsCount = raw.uniqueSchoolsCount
         }
@@ -2260,6 +2288,7 @@ export default {
       this.examDashboardData = null
       this.studentsFilterVersion = 'all'
       this.totalStudentsCount = 0
+      this.backendUniqueCentersCount = 0
       this.backendUniqueSchoolsCount = 0
       this.backendUniqueDirectoratesCount = 0
       this.backendUniqueGovernoratesCount = 0

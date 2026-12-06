@@ -389,11 +389,49 @@ class ExamArchiveMVS(AllMVS):
             "studentsCount": 0,
         })
 
+    @staticmethod
+    def _serialize_registered_student(reg):
+        profile = reg.student_profile
+        center = getattr(reg, 'exam_center', None)
+        committee = getattr(reg, 'committee', None)
+        gov_name = (
+            center.governorate.name_ar
+            if center and getattr(center, 'governorate', None)
+            else (
+                profile.directorate.fk_governorate.name_ar
+                if profile and profile.directorate and getattr(profile.directorate, 'fk_governorate', None)
+                else '-'
+            )
+        )
+        dir_name = (
+            center.directorate.name_ar
+            if center and getattr(center, 'directorate', None)
+            else (profile.directorate.name_ar if profile and profile.directorate else '-')
+        )
+        return {
+            "id": reg.id,
+            "seatNumber": reg.seatNumber,
+            "secretNumber": reg.secretNumber,
+            "isPresent": reg.isPresent,
+            "versionCode": reg.examVersion.versionCode if reg.examVersion else '-',
+            "versionId": reg.examVersion_id,
+            "studentName": profile.name_ar if profile else (str(reg.student) if reg.student else '-'),
+            "academicNumber": profile.academic_number if profile else '-',
+            "examCenterId": reg.exam_center_id,
+            "examCenterName": center.name_ar if center else '-',
+            "examCenterCode": center.code if center else '',
+            "committeeName": committee.name if committee else '-',
+            "schoolName": profile.organization.name_ar if profile and profile.organization else '-',
+            "directorateName": dir_name,
+            "governorateName": gov_name,
+            "gender": profile.get_gender_display() if profile else '-',
+        }
+
     @action(detail=True, methods=['get'], url_path='registered-students')
     def registered_students(self, request, pk=None):
         """
         Returns registered students for a specific exam with full backend pagination,
-        search, and version filtering.
+        search, version filtering, and hierarchical geographic/center breakdown.
         """
         try:
             exam = Exam.objects.get(pk=pk, is_deleted=False)
@@ -409,6 +447,10 @@ class ExamArchiveMVS(AllMVS):
             'student_profile__directorate',
             'student_profile__directorate__fk_governorate',
             'student_profile__class_track',
+            'exam_center',
+            'exam_center__governorate',
+            'exam_center__directorate',
+            'committee',
             'examVersion'
         ).defer('is_printed', 'printed_at', 'print_batch')
 
@@ -427,12 +469,21 @@ class ExamArchiveMVS(AllMVS):
                 Q(student_profile__name_ar__icontains=s) |
                 Q(student_profile__name_en__icontains=s) |
                 Q(student_profile__academic_number__icontains=s) |
+                Q(exam_center__name_ar__icontains=s) |
+                Q(exam_center__code__icontains=s) |
+                Q(committee__name__icontains=s) |
                 Q(student_profile__organization__name_ar__icontains=s) |
                 Q(student_profile__directorate__name_ar__icontains=s) |
                 Q(student_profile__directorate__fk_governorate__name_ar__icontains=s)
             )
 
-        # 3. Sorting / Ordering
+        # 3. Sorting / Ordering (Default: Exam Center -> Committee -> School -> Seat Number)
+        default_order = (
+            'exam_center__code',
+            'committee__name',
+            'student_profile__organization__name_ar',
+            'seatNumber',
+        )
         sort_by = request.query_params.get('sort_by')
         if sort_by:
             if sort_by.endswith('__display'):
@@ -448,6 +499,10 @@ class ExamArchiveMVS(AllMVS):
                 '-secretNumber': '-secretNumber',
                 'versionCode': 'examVersion__versionCode',
                 '-versionCode': '-examVersion__versionCode',
+                'examCenterName': 'exam_center__name_ar',
+                '-examCenterName': '-exam_center__name_ar',
+                'committeeName': 'committee__name',
+                '-committeeName': '-committee__name',
                 'schoolName': 'student_profile__organization__name_ar',
                 '-schoolName': '-student_profile__organization__name_ar',
                 'directorateName': 'student_profile__directorate__name_ar',
@@ -459,11 +514,19 @@ class ExamArchiveMVS(AllMVS):
             try:
                 registrations = registrations.order_by(order_field)
             except Exception:
-                registrations = registrations.order_by('examVersion__versionCode', 'seatNumber')
+                registrations = registrations.order_by(*default_order)
         else:
-            registrations = registrations.order_by('examVersion__versionCode', 'seatNumber')
+            registrations = registrations.order_by(*default_order)
 
         total_students_count = registrations.count()
+        unique_centers_count = (
+            registrations.filter(exam_center__isnull=False)
+            .values('exam_center_id').distinct().count()
+        )
+        unique_committees_count = (
+            registrations.filter(committee__isnull=False)
+            .values('committee_id').distinct().count()
+        )
         unique_schools_count = (
             registrations.filter(student_profile__organization__isnull=False)
             .values('student_profile__organization_id').distinct().count()
@@ -477,11 +540,13 @@ class ExamArchiveMVS(AllMVS):
             .values('student_profile__directorate__fk_governorate_id').distinct().count()
         )
 
-        # Geographic breakdown: Governorate -> Directorate -> School/Center (single aggregated query)
+        # Hierarchical breakdown: Governorate -> Directorate -> ExamCenter -> School
         breakdown_qs = (
             registrations.values(
                 'student_profile__directorate__fk_governorate__name_ar',
                 'student_profile__directorate__name_ar',
+                'exam_center__code',
+                'exam_center__name_ar',
                 'student_profile__organization__name_ar',
             )
             .annotate(
@@ -491,6 +556,7 @@ class ExamArchiveMVS(AllMVS):
             .order_by(
                 'student_profile__directorate__fk_governorate__name_ar',
                 'student_profile__directorate__name_ar',
+                'exam_center__code',
                 'student_profile__organization__name_ar',
             )[:100]
         )
@@ -498,6 +564,8 @@ class ExamArchiveMVS(AllMVS):
             {
                 "governorateName": row['student_profile__directorate__fk_governorate__name_ar'] or 'غير محدد',
                 "directorateName": row['student_profile__directorate__name_ar'] or 'غير محدد',
+                "examCenterCode": row['exam_center__code'] or '',
+                "examCenterName": row['exam_center__name_ar'] or '—',
                 "schoolName": row['student_profile__organization__name_ar'] or 'غير محدد',
                 "studentsCount": row['studentsCount'],
                 "modelsCount": row['modelsCount'],
@@ -518,41 +586,25 @@ class ExamArchiveMVS(AllMVS):
         page_size = max(1, min(page_size, 100))
         page_num = max(1, page_num)
 
+        extra_meta = {
+            'examId': exam.id,
+            'examTitle': exam.title,
+            'totalStudents': total_students_count,
+            'uniqueCentersCount': unique_centers_count,
+            'uniqueCommitteesCount': unique_committees_count,
+            'uniqueSchoolsCount': unique_schools_count,
+            'uniqueDirectoratesCount': unique_directorates_count,
+            'uniqueGovernoratesCount': unique_governorates_count,
+            'geographicBreakdown': geographic_breakdown,
+        }
+
         # 4. Backend Pagination
         page = self.paginate_queryset(registrations)
         if page is not None:
-            students_data = []
-            for reg in page:
-                profile = reg.student_profile
-                gov_name = (
-                    profile.directorate.fk_governorate.name_ar
-                    if profile and profile.directorate and getattr(profile.directorate, 'fk_governorate', None)
-                    else '-'
-                )
-                students_data.append({
-                    "id": reg.id,
-                    "seatNumber": reg.seatNumber,
-                    "secretNumber": reg.secretNumber,
-                    "isPresent": reg.isPresent,
-                    "versionCode": reg.examVersion.versionCode if reg.examVersion else '-',
-                    "versionId": reg.examVersion_id,
-                    "studentName": profile.name_ar if profile else (str(reg.student) if reg.student else '-'),
-                    "academicNumber": profile.academic_number if profile else '-',
-                    "schoolName": profile.organization.name_ar if profile and profile.organization else '-',
-                    "directorateName": profile.directorate.name_ar if profile and profile.directorate else '-',
-                    "governorateName": gov_name,
-                    "gender": profile.get_gender_display() if profile else '-',
-                })
-
+            students_data = [self._serialize_registered_student(reg) for reg in page]
             resp = self.get_paginated_response(students_data)
             if isinstance(resp.data, dict):
-                resp.data['examId'] = exam.id
-                resp.data['examTitle'] = exam.title
-                resp.data['totalStudents'] = total_students_count
-                resp.data['uniqueSchoolsCount'] = unique_schools_count
-                resp.data['uniqueDirectoratesCount'] = unique_directorates_count
-                resp.data['uniqueGovernoratesCount'] = unique_governorates_count
-                resp.data['geographicBreakdown'] = geographic_breakdown
+                resp.data.update(extra_meta)
                 resp.data['students'] = students_data
                 if 'pagination' not in resp.data:
                     num_pages = (total_students_count // page_size) + (1 if total_students_count % page_size else 0)
@@ -569,30 +621,7 @@ class ExamArchiveMVS(AllMVS):
         # Fallback slicing: Ensure we NEVER return unpaginated datasets
         start = (page_num - 1) * page_size
         end = start + page_size
-        paged_regs = registrations[start:end]
-
-        students_data = []
-        for reg in paged_regs:
-            profile = reg.student_profile
-            gov_name = (
-                profile.directorate.fk_governorate.name_ar
-                if profile and profile.directorate and getattr(profile.directorate, 'fk_governorate', None)
-                else '-'
-            )
-            students_data.append({
-                "id": reg.id,
-                "seatNumber": reg.seatNumber,
-                "secretNumber": reg.secretNumber,
-                "isPresent": reg.isPresent,
-                "versionCode": reg.examVersion.versionCode if reg.examVersion else '-',
-                "versionId": reg.examVersion_id,
-                "studentName": profile.name_ar if profile else (str(reg.student) if reg.student else '-'),
-                "academicNumber": profile.academic_number if profile else '-',
-                "schoolName": profile.organization.name_ar if profile and profile.organization else '-',
-                "directorateName": profile.directorate.name_ar if profile and profile.directorate else '-',
-                "governorateName": gov_name,
-                "gender": profile.get_gender_display() if profile else '-',
-            })
+        students_data = [self._serialize_registered_student(reg) for reg in registrations[start:end]]
 
         num_pages = (total_students_count // page_size) + (1 if total_students_count % page_size else 0)
         return Response({
@@ -608,12 +637,6 @@ class ExamArchiveMVS(AllMVS):
                 "per_page": page_size,
                 "total": total_students_count,
             },
-            "examId": exam.id,
-            "examTitle": exam.title,
-            "totalStudents": total_students_count,
-            "uniqueSchoolsCount": unique_schools_count,
-            "uniqueDirectoratesCount": unique_directorates_count,
-            "uniqueGovernoratesCount": unique_governorates_count,
-            "geographicBreakdown": geographic_breakdown,
+            **extra_meta,
         })
 
