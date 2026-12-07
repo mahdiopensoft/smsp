@@ -359,6 +359,16 @@
               <!-- خيارات ربط الماسح والمراقبة باستخدام custom-btn -->
               <div class="d-flex align-center gap-2 flex-wrap">
                 <custom-btn
+                  color="indigo"
+                  variant="tonal"
+                  label="مراقبة الأداء والذكاء الاصطناعي"
+                  icon="mdi-speedometer"
+                  density="comfortable"
+                  class="font-weight-bold"
+                  :click="() => (showTelemetryDialog = true)"
+                />
+
+                <custom-btn
                   :color="hotFolderActive ? 'success' : 'grey'"
                   :variant="hotFolderActive ? 'flat' : 'tonal'"
                   :label="hotFolderActive ? 'مجلد الماسح متصل ومراقب' : 'ربط مجلد الماسح (Hot-Folder)'"
@@ -1382,6 +1392,29 @@
         </div>
       </template>
     </custom-dialog>
+
+    <!-- ── نافذة المراقبة الزمنية الحية والعتاد ونماذج الذكاء الاصطناعي ── -->
+    <v-dialog v-model="showTelemetryDialog" max-width="1240" scrollable>
+      <v-card rounded="xl" class="pa-3 pa-md-5">
+        <div class="d-flex align-center justify-space-between pb-3 mb-3 border-b">
+          <div class="d-flex align-center gap-2">
+            <v-icon color="indigo" size="24">mdi-speedometer</v-icon>
+            <span class="text-subtitle-1 font-weight-black">
+              لوحة المراقبة الحية للأداء والعتاد ونماذج الذكاء الاصطناعي
+            </span>
+          </div>
+          <v-btn
+            icon="mdi-close"
+            variant="text"
+            size="small"
+            @click="showTelemetryDialog = false"
+          />
+        </div>
+        <v-card-text class="pa-0">
+          <OMRTelemetryMonitor v-if="showTelemetryDialog" />
+        </v-card-text>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
@@ -1391,13 +1424,18 @@ import { useRoute } from 'vue-router'
 import settings from '../../../settings'
 import api from '@/services/omr/client.js'
 import { submissionsAPI, gradebookAPI } from '@/services/omr/endpoints'
+import OMRTelemetryMonitor from './components/OMRTelemetryMonitor.vue'
 
 export default {
   name: 'OMRScanningView',
+  components: {
+    OMRTelemetryMonitor,
+  },
 
   setup() {
     const route = useRoute()
     const stationNumber = ref('04')
+    const showTelemetryDialog = ref(false)
 
     // Exams
     const loadingExams = ref(false)
@@ -2531,9 +2569,10 @@ export default {
       needsReviewHeaders,
       needsReviewTableItems,
       getNeedsReviewData,
-      // Hot-Folder
+      // Hot-Folder & Telemetry
       hotFolderActive,
       toggleHotFolder,
+      showTelemetryDialog,
       // Preview Dialog
       previewDialog,
       activePreviewSheet,
