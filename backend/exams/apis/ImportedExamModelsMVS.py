@@ -32,6 +32,7 @@ from exams.models.ExamModelImportBatch import ExamModelImportBatch
 from exams.models.ExamQuestionOrder import ExamQuestionOrder
 from exams.models.ExamVersion import ExamVersion
 from exams.services.excel_models_parser import (
+    build_existing_exam_fingerprints,
     build_ready_models_template_xlsx,
     parse_ministry_package_entries,
     parse_uploaded_excel_models,
@@ -99,19 +100,36 @@ def _resolve_exam_subject(institution_type: str, raw_subject_id, raw_semester_su
     into a valid academic.UniversitySubject instance for Exam.subject FK.
     """
     from academic.models.universities.UniversitySubject import UniversitySubject as Subject
+    from django.db.models import Max
+
+    def _next_free_subject_order(preferred=None):
+        active_orders = set(
+            Subject.objects.filter(is_deleted=False).values_list("subject_order", flat=True)
+        )
+        if preferred is not None and preferred not in active_orders and 1 <= int(preferred) <= 1000:
+            return int(preferred)
+        max_order = Subject.objects.filter(is_deleted=False).aggregate(m=Max("subject_order"))["m"] or 0
+        cand = max_order + 1
+        while cand in active_orders:
+            cand += 1
+        return min(cand, 1000)
 
     if institution_type == "school" and raw_subject_id:
         from academic.models.schools.SchoolSubject import SchoolSubject
         ssub = SchoolSubject.objects.filter(id=int(raw_subject_id)).first()
         if ssub:
-            sub = Subject.objects.filter(name_ar=ssub.name_ar).first()
+            sub = Subject.objects.filter(name_ar=ssub.name_ar, is_deleted=False).first()
             if not sub and ssub.subject_code:
-                sub = Subject.objects.filter(subject_code=ssub.subject_code).first()
+                sub = Subject.objects.filter(subject_code=ssub.subject_code, is_deleted=False).first()
             if not sub:
+                candidate_code = ssub.subject_code or f"SCH_{ssub.id}"
+                if Subject.objects.filter(subject_code=candidate_code, is_deleted=False).exists():
+                    candidate_code = f"SCH_{ssub.id}_{uuid.uuid4().hex[:4].upper()}"
                 sub = Subject.objects.create(
                     name_ar=ssub.name_ar,
                     name_en=ssub.name_en or "",
-                    subject_code=ssub.subject_code or f"SCH_{ssub.id}",
+                    subject_code=candidate_code,
+                    subject_order=_next_free_subject_order(getattr(ssub, "subject_order", None)),
                 )
             return sub
 
@@ -126,17 +144,21 @@ def _resolve_exam_subject(institution_type: str, raw_subject_id, raw_semester_su
         iid = raw_institute_subject_id or raw_subject_id
         isub = InstituteSubject.objects.filter(id=int(iid)).first()
         if isub:
-            sub = Subject.objects.filter(name_ar=isub.name_ar).first()
+            sub = Subject.objects.filter(name_ar=isub.name_ar, is_deleted=False).first()
             if not sub:
+                candidate_code = getattr(isub, "subject_code", None) or f"INST_{isub.id}"
+                if Subject.objects.filter(subject_code=candidate_code, is_deleted=False).exists():
+                    candidate_code = f"INST_{isub.id}_{uuid.uuid4().hex[:4].upper()}"
                 sub = Subject.objects.create(
                     name_ar=isub.name_ar,
                     name_en=getattr(isub, "name_en", "") or "",
-                    subject_code=getattr(isub, "subject_code", None) or f"INST_{isub.id}",
+                    subject_code=candidate_code,
+                    subject_order=_next_free_subject_order(getattr(isub, "subject_order", None)),
                 )
             return sub
 
     if raw_subject_id:
-        return Subject.objects.filter(id=int(raw_subject_id)).first()
+        return Subject.objects.filter(id=int(raw_subject_id), is_deleted=False).first()
     return None
 
 
@@ -417,6 +439,7 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
                 pass
 
         exam_id = request.data.get("exam_id")
+        existing_fps = {}
         if exam_id:
             target_exam = Exam.objects.filter(pk=exam_id, is_deleted=False).first()
             if target_exam:
@@ -424,6 +447,7 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
                     expected_marks = float(target_exam.total_marks)
             db_versions = ExamVersion.objects.filter(exam_id=exam_id, is_deleted=False)
             existing_codes.update(db_versions.values_list("versionCode", flat=True))
+            existing_fps = build_existing_exam_fingerprints(exam_id)
             max_seq = db_versions.order_by("-sequence_order").values_list("sequence_order", flat=True).first() or 0
             if start_seq <= max_seq:
                 start_seq = max_seq + 1
@@ -464,6 +488,7 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
                     custom_column_map=custom_col_map,
                     expected_total_marks=expected_marks,
                     existing_version_codes=existing_codes,
+                    existing_content_fingerprints=existing_fps,
                     start_sequence=start_seq,
                 )
                 return Response({"success": True, "effective_import_mode": "ministry_package", **result})
@@ -486,6 +511,7 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
                 custom_column_map=custom_col_map,
                 expected_total_marks=expected_marks,
                 existing_version_codes=existing_codes,
+                existing_content_fingerprints=existing_fps,
                 start_sequence=start_seq,
             )
             return Response({"success": True, "effective_import_mode": import_mode, **result})
@@ -680,10 +706,12 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
             return Response({"success": False, "message": "لا توجد نماذج للإضافة."}, status=status.HTTP_400_BAD_REQUEST)
 
         existing_codes = set(ExamVersion.objects.filter(exam=exam, is_deleted=False).values_list("versionCode", flat=True))
+        existing_fps = build_existing_exam_fingerprints(exam.id)
         report = validate_and_audit_models(
             models_list,
             expected_total_marks=exam.total_marks,
             existing_version_codes=existing_codes,
+            existing_content_fingerprints=existing_fps,
             strict_media_check=True,
         )
         if not report["can_commit"]:

@@ -582,8 +582,34 @@
               >
                 يوجد ({{ auditSummary.question_errors_count }}) خطأ داخل أسئلة النماذج يمنع الحفظ. افتح «معاينة» على النموذج المعني لمراجعة موضع الخلل وتصحيح الملف.
               </v-alert>
+              <!-- Content Duplicate Alert (SHA-256 Match — Cannot be bypassed by Renumbering!) -->
               <v-alert
-                v-if="auditSummary.db_collision_count > 0 || auditSummary.basket_dup_count > 0"
+                v-if="auditSummary.content_dup_count > 0"
+                type="error"
+                variant="tonal"
+                density="compact"
+                class="mb-3 rounded-xl text-caption font-weight-bold"
+                icon="mdi-content-copy"
+              >
+                <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+                  <span>
+                    محتوى مكرّر ({{ auditSummary.content_dup_count }}): يوجد نموذج أسئلته وإجاباته مطابقة 100% لنموذج موجود مسبقاً (فحص بصمة SHA-256). إعادة الترقيم لا تحل تكرار المحتوى — يرجى إزالته من السلة.
+                  </span>
+                  <v-btn
+                    size="x-small"
+                    color="error"
+                    variant="flat"
+                    class="font-weight-bold"
+                    prepend-icon="mdi-delete-sweep-outline"
+                    @click="removeDuplicateContentModels"
+                  >
+                    إزالة النماذج المكررة ({{ auditSummary.content_dup_count }})
+                  </v-btn>
+                </div>
+              </v-alert>
+
+              <v-alert
+                v-if="(auditSummary.db_collision_count > 0 || auditSummary.basket_dup_count > 0) && auditSummary.code_only_collision_count > 0"
                 type="error"
                 variant="tonal"
                 density="compact"
@@ -592,7 +618,7 @@
                 <div class="d-flex align-center justify-space-between flex-wrap gap-2">
                   <span>
                     <template v-if="auditSummary.db_collision_count > 0">
-                      تعارض رموز ({{ auditSummary.db_collision_count }}): الرموز المعلّمة بالأحمر في الجدول موجودة مسبقاً في الاختبار المستهدف.
+                      تعارض رموز ({{ auditSummary.db_collision_count }}): الرموز المعلّمة بالأحمر في الجدول موجودة مسبقاً في الاختبار المستهدف (بمحتوى مختلف).
                     </template>
                     <template v-else>
                       تعارض رموز داخل السلة: يوجد رموز نماذج مكررة — قم بتوحيدها لمنع التكرار.
@@ -684,14 +710,17 @@
                     <template v-else-if="key === 'status'">
                       <v-chip
                         size="x-small"
-                        :color="(item.status === 'error' || isModelCodeColliding(item)) ? 'error' : (item.status === 'warning' ? 'warning' : 'success')"
+                        :color="(item.duplicate_content_of || item.status === 'error' || isModelCodeColliding(item)) ? 'error' : (item.status === 'warning' ? 'warning' : 'success')"
                         variant="tonal"
                         class="font-weight-bold"
                       >
                         <v-icon start size="12">
-                          {{ (item.status === 'error' || isModelCodeColliding(item)) ? 'mdi-alert-circle' : (item.status === 'warning' ? 'mdi-alert' : 'mdi-check-circle') }}
+                          {{ (item.duplicate_content_of || item.status === 'error' || isModelCodeColliding(item)) ? 'mdi-alert-circle' : (item.status === 'warning' ? 'mdi-alert' : 'mdi-check-circle') }}
                         </v-icon>
-                        <template v-if="item.status === 'error'">
+                        <template v-if="item.duplicate_content_of">
+                          محتوى مكرّر ({{ item.duplicate_content_of }})
+                        </template>
+                        <template v-else-if="item.status === 'error'">
                           أخطاء ({{ item.errors.length }})
                         </template>
                         <template v-else-if="isModelCodeColliding(item)">
@@ -1314,14 +1343,35 @@ export default {
         this.existingDbVersions.map(v => String(v.versionCode || '').trim().toUpperCase())
       )
       let existingDbCollisionErrors = 0
+      let contentDupCount = 0
+      let codeOnlyCollisionCount = 0
       const collidedCodes = []
+      const seenFingerprints = new Map()
       for (const m of models) {
         const c = String(m.version_code || '').trim().toUpperCase()
+        const isContentDup = Boolean(
+          m.duplicate_content_of
+          || (m.errors || []).some(e => e.code === 'ERR_DUPLICATE_MODEL_CONTENT' || e.code === 'ERR_DUPLICATE_BASKET_CONTENT')
+        )
+        let localFpDup = false
+        if (!isContentDup && m.content_fingerprint) {
+          if (seenFingerprints.has(m.content_fingerprint)) {
+            localFpDup = true
+          } else {
+            seenFingerprints.set(m.content_fingerprint, m.version_code)
+          }
+        }
+        if (isContentDup || localFpDup) {
+          contentDupCount += 1
+        }
         if (c) {
           codeFreq[c] = (codeFreq[c] || 0) + 1
           if (existingDbCodes.has(c)) {
             existingDbCollisionErrors += 1
             collidedCodes.push(c)
+            if (!isContentDup && !localFpDup) {
+              codeOnlyCollisionCount += 1
+            }
           }
         }
       }
@@ -1331,6 +1381,7 @@ export default {
         if (freq > 1) {
           duplicateCodeErrors += 1
           collidedCodesSet.add(c)
+          codeOnlyCollisionCount += 1
         }
       }
 
@@ -1371,6 +1422,8 @@ export default {
         total_images: totalImages,
         total_errors: totalErrors,
         question_errors_count: questionErrorsCount,
+        content_dup_count: contentDupCount,
+        code_only_collision_count: codeOnlyCollisionCount,
         db_collision_count: existingDbCollisionErrors,
         basket_dup_count: duplicateCodeErrors,
         collided_codes_set: collidedCodesSet,
@@ -1558,6 +1611,27 @@ export default {
       return Boolean(this.auditSummary?.collided_codes_set?.has(code))
     },
 
+    removeDuplicateContentModels() {
+      const before = this.stagedModels.length
+      const seenFps = new Set()
+      this.stagedModels = this.stagedModels.filter((m) => {
+        const hasDupErr = Boolean(
+          m.duplicate_content_of
+          || (m.errors || []).some(e => e.code === 'ERR_DUPLICATE_MODEL_CONTENT' || e.code === 'ERR_DUPLICATE_BASKET_CONTENT')
+        )
+        if (hasDupErr) return false
+        if (m.content_fingerprint) {
+          if (seenFps.has(m.content_fingerprint)) return false
+          seenFps.add(m.content_fingerprint)
+        }
+        return true
+      })
+      const removed = before - this.stagedModels.length
+      if (removed > 0) {
+        this.notify(`تمت إزالة (${removed}) نموذجاً مكرّر المحتوى من السلة.`, 'info')
+      }
+    },
+
     autoRenumberStagedFromNextSequence() {
       const prefix = this.codePrefix || 'M'
       const existingDbCodes = new Set(
@@ -1578,13 +1652,18 @@ export default {
         }
         const label = `نموذج ${String(seq).padStart(2, '0')}`
         seq += 1
+        // Only clear code-collision errors; NEVER clear SHA-256 content-duplicate errors!
+        const remainingErrors = (m.errors || []).filter(e => e.code !== 'ERR_DUPLICATE_MODEL_CODE')
+        const nextStatus = remainingErrors.length ? 'error' : ((m.warnings || []).length ? 'warning' : 'valid')
         return {
           ...m,
           version_code: code,
           display_label: label,
+          errors: remainingErrors,
+          status: nextStatus,
         }
       })
-      this.notify(`تمت إعادة ترقيم (${this.stagedModels.length}) نموذجاً تلقائياً بدون أي تعارض.`, 'success')
+      this.notify(`تمت إعادة ترقيم (${this.stagedModels.length}) نموذجاً تلقائياً.`, 'success')
     },
 
     switchToAppendExam(existingExam) {

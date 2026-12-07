@@ -203,45 +203,6 @@
               <h2 class="text-h5 font-weight-black mb-0">{{ selectedExam.title }}</h2>
             </div>
           </div>
-
-          <!-- Direct Quick Print Actions (Unified custom-btn) -->
-          <div class="d-flex align-center gap-2 flex-wrap">
-            <custom-btn
-              type="add"
-              label="ورقة الأسئلة (600 DPI)"
-              icon="mdi-file-document-outline"
-              variant="tonal"
-              color="primary"
-              class="font-weight-bold"
-              :click="goPrintQuestions"
-            />
-            <custom-btn
-              type="add"
-              label="أوراق التظليل (OMR)"
-              icon="mdi-checkbox-multiple-marked-outline"
-              variant="tonal"
-              color="teal-darken-1"
-              class="font-weight-bold"
-              :click="goPrintOmrSheets"
-            />
-            <custom-btn
-              type="add"
-              label="مفتاح الإجابة"
-              icon="mdi-key-variant"
-              variant="tonal"
-              color="success"
-              class="font-weight-bold"
-              :click="goPrintKey"
-            />
-            <custom-btn
-              type="show"
-              label="التصحيح الآلي (OMR)"
-              icon="mdi-scanner"
-              color="purple-darken-1"
-              class="font-weight-bold text-white"
-              :click="() => $router.push(`/omr-exams?open_exam_id=${selectedExam.id}`)"
-            />
-          </div>
         </div>
       </div>
 

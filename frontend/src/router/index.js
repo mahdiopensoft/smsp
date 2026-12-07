@@ -125,6 +125,18 @@ var routes_paths = {
       meta: { requiresAuth: true, title: "المسح والتصحيح الآلي" },
     },
     {
+      path: "omr-telemetry",
+      name: "omr-telemetry-direct",
+      component: () => import("../pages/OMRSystem/components/OMRTelemetryMonitor.vue"),
+      meta: { requiresAuth: true, title: "مراقبة الأداء والعتاد والذكاء الاصطناعي" },
+    },
+    {
+      path: "omr-external-calibrator",
+      name: "omr-external-calibrator-direct",
+      component: () => import("../pages/OMRSystem/components/ExternalSheetCalibratorPanel.vue"),
+      meta: { requiresAuth: true, title: "معايرة أوراق الوزارة الخارجية" },
+    },
+    {
       path: "reports-rejected-questions",
       name: "reports-rejected-questions",
       component: () => import("../pages/Reports/RejectedQuestionsReportView.vue"),

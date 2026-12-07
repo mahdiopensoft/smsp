@@ -97,8 +97,13 @@ export const examsService = {
         return data
     },
 
-    async unapproveExam(id) {
-        const { data } = await api.post(`${BASE}exam-archive/${id}/unapprove/`)
+    async unapproveExam(id, payload = {}) {
+        const { data } = await api.post(`${BASE}exam-archive/${id}/unapprove/`, payload)
+        return data
+    },
+
+    async safeDeleteExam(id) {
+        const { data } = await api.delete(`${BASE}exam-archive/${id}/safe-delete/`)
         return data
     },
 
@@ -415,15 +420,16 @@ export const examsService = {
         return data
     },
     async getEnvelopeStudents(envelopeId, params = {}) {
-        const { data } = await api.get(`${BASE}envelopes/${envelopeId}/students/`, { params })
+        const query = typeof params === 'string' ? { order: params } : (params || {})
+        const { data } = await api.get(`${BASE}envelopes/${envelopeId}/students/`, { params: query })
         return data
     },
     async markEnvelopePrinted(envelopeId, payload = {}) {
         const { data } = await api.post(`${BASE}envelopes/${envelopeId}/mark-printed/`, payload)
         return data
     },
-    async markEnvelopeSealed(envelopeId) {
-        const { data } = await api.post(`${BASE}envelopes/${envelopeId}/mark-sealed/`)
+    async markEnvelopeSealed(envelopeId, payload = {}) {
+        const { data } = await api.post(`${BASE}envelopes/${envelopeId}/mark-sealed/`, payload)
         return data
     },
     async logExamReprint(payload) {

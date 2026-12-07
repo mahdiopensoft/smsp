@@ -83,6 +83,19 @@
             شامل
           </v-chip>
         </v-tab>
+
+        <v-tab value="external_calibrator" class="font-weight-black py-3 rounded-lg">
+          <v-icon start size="20">mdi-crosshairs-gps</v-icon>
+          معايرة ورقة وزارة خارجية
+          <v-chip
+            size="x-small"
+            color="deep-purple"
+            variant="tonal"
+            class="ms-2 font-weight-bold unified-tab-badge"
+          >
+            الوزارة
+          </v-chip>
+        </v-tab>
       </v-tabs>
     </v-card>
 
@@ -168,6 +181,11 @@
       />
     </div>
 
+    <!-- ── TAB 4: EXTERNAL MINISTRY SHEET CALIBRATOR ─────────────── -->
+    <div v-else-if="pageMode === 'external_calibrator'">
+      <ExternalSheetCalibratorPanel @saved="handleExternalTemplateSaved" />
+    </div>
+
     <!-- ── Preview Modal ─────────────────────────────────────────── -->
     <PreviewSheetModal
       v-model="showPreviewModal"
@@ -247,6 +265,7 @@ import SectionsManager from './panels/SectionsManager.vue'
 import CodesSettings from './panels/CodesSettings.vue'
 import DetectionSettings from './panels/DetectionSettings.vue'
 import OMRAIScoringPolicyView from './panels/OMRAIScoringPolicyView.vue'
+import ExternalSheetCalibratorPanel from '../components/ExternalSheetCalibratorPanel.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -348,6 +367,11 @@ async function importExamById(examId: number) {
   }
 }
 
+async function handleExternalTemplateSaved(res: any) {
+  await fetchSavedTemplates()
+  notify(`تم حفظ وتجميد القالب الخارجي بنجاح (ID #${res?.template_id ?? ''})`)
+}
+
 // ── Navigation ──────────────────────────────────────────────────
 const goBackToExam = () => {
   if (linkedExam.value?.id) {
@@ -388,6 +412,8 @@ onMounted(() => {
   const qMode = String(route.query.mode || route.query.tab || '').toLowerCase()
   if (['scoring', 'settings', 'ai', 'scoring_settings', 'policies'].includes(qMode)) {
     pageMode.value = 'scoring_settings'
+  } else if (['external', 'calibrator', 'external_calibrator', 'ministry'].includes(qMode)) {
+    pageMode.value = 'external_calibrator'
   } else if (['designer', 'builder', 'create', 'new'].includes(qMode)) {
     pageMode.value = 'designer'
   } else if (qMode === 'library') {

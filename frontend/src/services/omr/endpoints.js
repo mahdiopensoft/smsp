@@ -108,7 +108,7 @@ export const omrBubbleSheetsAPI = {
   getQualityAudit: (id) => api.get(`/api/omr/omr-bubble-sheets/${id}/quality-audit/`),
 }
 
-// ── 5. شاشة تصميم القوالب الهندسية (CAD) ──
+// ── 5. شاشة تصميم القوالب الهندسية (CAD) ومعايرة القوالب الخارجية ──
 export const omrTemplatesAPI = {
   list: (params) => api.get('/api/omr/omr-templates/', { params }),
   get: (id) => api.get(`/api/omr/omr-templates/${id}/`),
@@ -117,6 +117,16 @@ export const omrTemplatesAPI = {
   delete: (id) => api.delete(`/api/omr/omr-templates/${id}/`),
   validateLayout: (data) => api.post('/api/omr/omr-templates/validate-layout/', data),
   exportJson: (id) => api.get(`/api/omr/omr-templates/${id}/export-json/`),
+  calibrateExternal: (formData) => api.post('/api/omr/omr-templates/calibrate-external/', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  }),
+}
+
+// ── 5.1 المراقبة الزمنية الحية والعتاد والذكاء الاصطناعي ──
+export const omrTelemetryAPI = {
+  getTelemetry: () => api.get('/api/omr/telemetry/'),
+  resetTelemetry: () => api.post('/api/omr/telemetry/reset/'),
+  getAiMetrics: () => api.get('/api/omr/ai-metrics/'),
 }
 
 // ── 6. شاشة سجل الدرجات والترحيل لنظام الكنترول ──

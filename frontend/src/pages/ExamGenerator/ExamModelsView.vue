@@ -266,64 +266,6 @@
 
       <!-- State 3: Active Exam Models Workspace -->
       <div v-else>
-        <!-- Exam Summary Banner (Clean, Official & Minimal Colors) -->
-        <div class="main-card pa-4 rounded-2xl border-subtle mb-5">
-          <div class="d-flex align-center justify-space-between flex-wrap gap-3">
-            <div class="d-flex align-center gap-3">
-              <v-avatar size="40" color="primary" variant="tonal" class="rounded-xl">
-                <v-icon size="22">{{ isImportedModels ? 'mdi-file-excel-outline' : 'mdi-file-document-multiple-outline' }}</v-icon>
-              </v-avatar>
-              <div>
-                <div class="d-flex align-center gap-2 mb-1 flex-wrap">
-                  <h3 class="text-subtitle-1 font-weight-black mb-0">{{ exam.title }}</h3>
-                  <v-chip
-                    size="x-small"
-                    :color="exam.is_approved ? 'success' : undefined"
-                    variant="tonal"
-                    class="font-weight-bold"
-                  >
-                    {{ exam.is_approved ? 'معتمد' : 'مسودة' }}
-                  </v-chip>
-                </div>
-                <div class="d-flex align-center gap-2 text-caption text-medium-emphasis flex-wrap">
-                  <span v-if="exam.subjectName && exam.subjectName !== exam.title">{{ exam.subjectName }} •</span>
-                  <span>{{ isImportedModels ? 'نماذج جاهزة (Excel)' : 'بنك الأسئلة' }}</span>
-                  <span>•</span>
-                  <span>{{ exam.versions.length }} نموذج</span>
-                  <span>•</span>
-                  <span>{{ questionsCountRangeText }} سؤال / نموذج</span>
-                  <span>•</span>
-                  <span>{{ examTotalMarksDisplay }} درجة</span>
-                  <span v-if="exam.uniqueCode">• {{ exam.uniqueCode }}</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="d-flex align-center gap-2 flex-wrap">
-              <custom-btn
-                v-if="isImportedModels && !exam.is_approved"
-                type="show"
-                label="إضافة نماذج"
-                icon="mdi-file-excel-box"
-                variant="outlined"
-                color="primary"
-                class="font-weight-bold"
-                :click="goToAppendModels"
-              />
-              <custom-btn
-                v-if="!exam.is_approved"
-                type="add"
-                label="اعتماد وتسكين الطلاب"
-                icon="mdi-check-decagram"
-                color="primary"
-                class="font-weight-bold"
-                :loading="approvingExam"
-                :click="() => approveConfirmDialog = true"
-              />
-            </div>
-          </div>
-        </div>
-
         <!-- Hidden Replace Excel / ZIP Input -->
         <input
           ref="replaceFileInput"
@@ -349,8 +291,37 @@
             :editItem="false"
             :actionList="(item) => getVersionActionList(item)"
           >
-            <template v-slot:item-slot="{ item, key }">
-              <template v-if="key === 'versionCode'">
+            <template v-if="!exam.is_approved" #header-actions>
+              <div class="d-flex align-center gap-2 flex-wrap">
+                <custom-btn
+                  v-if="isImportedModels"
+                  type="show"
+                  label="إضافة نماذج"
+                  icon="mdi-file-excel-box"
+                  variant="outlined"
+                  color="primary"
+                  size="small"
+                  class="font-weight-bold"
+                  :click="goToAppendModels"
+                />
+                <custom-btn
+                  type="add"
+                  label="اعتماد وتسكين الطلاب"
+                  icon="mdi-check-decagram"
+                  color="primary"
+                  size="small"
+                  class="font-weight-bold"
+                  :loading="approvingExam"
+                  :click="() => approveConfirmDialog = true"
+                />
+              </div>
+            </template>
+            <template v-slot:item-slot="{ item, key, index }">
+              <template v-if="key === 'numbering'">
+                <span class="font-mono text-caption text-medium-emphasis">{{ index + 1 }}</span>
+              </template>
+
+              <template v-else-if="key === 'versionCode'">
                 <span
                   class="font-weight-black font-mono text-primary cursor-pointer"
                   @click="openPreviewModal(item)"
@@ -407,6 +378,45 @@
                   {{ item.key_status === 'FROZEN' ? 'معتمد' : 'مسودة' }}
                 </v-chip>
               </template>
+
+              <template v-else-if="key === 'actions'">
+                <div class="d-flex align-center justify-center gap-1">
+                  <v-btn
+                    icon="mdi-eye-outline"
+                    size="x-small"
+                    variant="text"
+                    color="primary"
+                    title="معاينة أسئلة النموذج"
+                    @click="openPreviewModal(item)"
+                  />
+                  <v-menu transition="slide-y-transition" location="bottom end" offset="6">
+                    <template v-slot:activator="{ props }">
+                      <v-btn
+                        v-bind="props"
+                        icon="mdi-dots-vertical"
+                        size="x-small"
+                        variant="text"
+                        color="secondary"
+                        title="إجراءات النموذج"
+                      />
+                    </template>
+                    <v-list density="compact" rounded="lg" elevation="10" class="py-1" style="min-width: 210px;">
+                      <v-list-item
+                        v-for="(act, aIdx) in getVersionActionList(item)"
+                        :key="aIdx"
+                        @click="act.click()"
+                      >
+                        <v-list-item-title
+                          class="text-caption font-weight-bold"
+                          :class="{ 'text-error': act.title_en === 'Delete Model' }"
+                        >
+                          {{ act.title_ar }}
+                        </v-list-item-title>
+                      </v-list-item>
+                    </v-list>
+                  </v-menu>
+                </div>
+              </template>
             </template>
           </custom-data-table>
         </div>
@@ -423,121 +433,180 @@
             </span>
           </div>
 
-          <v-table density="comfortable" class="bg-transparent">
-            <thead>
-              <tr>
-                <th class="text-start font-weight-bold">رقم الدفعة</th>
-                <th class="text-start font-weight-bold">تاريخ الرفع</th>
-                <th class="text-start font-weight-bold">بواسطة</th>
-                <th class="text-start font-weight-bold">طريقة الرفع</th>
-                <th class="text-center font-weight-bold">النماذج</th>
-                <th class="text-center font-weight-bold">الأسئلة</th>
-                <th class="text-center font-weight-bold">الحالة</th>
-                <th class="text-center font-weight-bold">إجراء</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="batch in exam.import_batches" :key="batch.id">
-                <td class="font-weight-bold font-mono">#{{ batch.id }}</td>
-                <td class="text-caption">{{ formatDateTime(batch.created_at) }}</td>
-                <td class="text-body-2">{{ batch.uploaded_by_name || '—' }}</td>
-                <td class="text-caption">{{ batch.import_mode_display || batch.import_mode }}</td>
-                <td class="text-center font-weight-bold">{{ batch.models_count }}</td>
-                <td class="text-center">{{ batch.total_questions_count }}</td>
-                <td class="text-center">
-                  <v-chip
-                    size="x-small"
-                    :color="batch.status === 'committed' ? 'success' : 'secondary'"
-                    variant="tonal"
-                    class="font-weight-bold"
+          <custom-data-table
+            :headers="importBatchesHeaders"
+            :items="importBatchesTableItems"
+            :getData="getImportBatchesTableData"
+            :customLoading="loading || rollbackLoading"
+            class="bg-transparent"
+            :hasFilter="false"
+            :log="false"
+            :restore="false"
+            :showSelect="false"
+            :editItem="false"
+            :actions="!exam.is_approved"
+            :actionList="(batch) => (!exam.is_approved && batch.status === 'committed') ? [
+              { title_ar: 'التراجع عن الدفعة', title_en: 'Rollback Batch', click: () => openRollbackBatchDialog(batch) }
+            ] : []"
+          >
+            <template v-slot:item-slot="{ item, key, index }">
+              <template v-if="key === 'numbering'">
+                <span class="font-mono text-caption text-medium-emphasis">{{ index + 1 }}</span>
+              </template>
+              <template v-else-if="key === 'id'">
+                <span class="font-weight-bold text-primary">الدفعة {{ item.batch_seq }}</span>
+                <span class="text-caption font-mono text-medium-emphasis ms-1">(#{{ item.id }})</span>
+              </template>
+              <template v-else-if="key === 'created_at'">
+                <span class="text-caption">{{ formatDateTime(item.created_at) }}</span>
+              </template>
+              <template v-else-if="key === 'uploaded_by_name'">
+                <span class="text-body-2">{{ item.uploaded_by_name || '—' }}</span>
+              </template>
+              <template v-else-if="key === 'import_mode'">
+                <span class="text-caption">{{ item.import_mode_display || item.import_mode }}</span>
+              </template>
+              <template v-else-if="key === 'models_count'">
+                <span class="font-weight-bold font-mono">{{ item.models_count }}</span>
+              </template>
+              <template v-else-if="key === 'total_questions_count'">
+                <span class="font-mono">{{ item.total_questions_count }}</span>
+              </template>
+              <template v-else-if="key === 'status'">
+                <v-chip
+                  size="x-small"
+                  :color="item.status === 'committed' ? 'success' : 'secondary'"
+                  variant="tonal"
+                  class="font-weight-bold"
+                >
+                  {{ item.status === 'committed' ? 'محفوظة' : 'تم التراجع' }}
+                </v-chip>
+              </template>
+              <template v-else-if="key === 'actions'">
+                <div class="d-flex align-center justify-center">
+                  <div
+                    v-if="!exam.is_approved && item.status === 'committed'"
+                    class="d-inline-flex align-center gap-1 pa-1 rounded-lg border border-slate-200 bg-slate-50"
                   >
-                    {{ batch.status === 'committed' ? 'محفوظة' : 'تم التراجع' }}
-                  </v-chip>
-                </td>
-                <td class="text-center">
-                  <v-btn
-                    v-if="!exam.is_approved && batch.status === 'committed'"
-                    size="x-small"
-                    variant="tonal"
-                    color="error"
-                    prepend-icon="mdi-undo-variant"
-                    class="font-weight-bold"
-                    @click="openRollbackBatchDialog(batch)"
-                  >
-                    التراجع عن الدفعة
-                  </v-btn>
+                    <v-btn
+                      size="x-small"
+                      variant="flat"
+                      color="success"
+                      rounded="md"
+                      class="font-weight-bold px-3"
+                      :loading="approvingExam"
+                      @click="approveConfirmDialog = true"
+                    >
+                      قبول
+                    </v-btn>
+                    <v-btn
+                      size="x-small"
+                      variant="outlined"
+                      color="error"
+                      rounded="md"
+                      class="font-weight-bold px-3"
+                      :loading="rollbackLoading"
+                      @click="openRollbackBatchDialog(item)"
+                    >
+                      تراجع
+                    </v-btn>
+                  </div>
                   <span v-else class="text-caption text-medium-emphasis">—</span>
-                </td>
-              </tr>
-            </tbody>
-          </v-table>
+                </div>
+              </template>
+              <template v-else>{{ item[key] }}</template>
+            </template>
+          </custom-data-table>
         </div>
       </div>
 
-    <!-- Model Preview Dialog (Full Questions, Diacritics, Images, Answer Toggle & Next/Prev Navigation) -->
+    <!-- Model Preview Dialog (Spacious, Clean Sectioned Review + Quick Filter + Unified Print Actions) -->
     <CustomDialog
       v-model="previewDialog"
-      width="1040"
+      width="92vw"
+      height="90vh"
       :title="previewVersion ? `معاينة ${previewVersion.display_label || 'نموذج ' + previewVersion.versionCode}` : 'معاينة النموذج'"
       :subTitle="previewVersionSubtitle"
       :showClose="true"
     >
-      <div v-if="previewVersion">
-        <!-- Clean Light Preview Toolbar -->
-        <div class="d-flex flex-wrap align-center justify-space-between gap-3 pa-3 px-4 mb-4 rounded-xl border-subtle preview-toolbar">
-          <div class="d-flex align-center gap-2 flex-wrap text-body-2">
-            <span class="font-weight-black font-mono text-primary">{{ previewVersion.versionCode }}</span>
-            <span class="text-medium-emphasis">•</span>
-            <span class="font-weight-bold">{{ previewVersion.questions_count ?? (previewVersion.questions ? previewVersion.questions.length : 0) }} سؤالاً</span>
-            <span class="text-medium-emphasis">•</span>
-            <span class="font-weight-bold">{{ previewVersion.total_marks ?? calculateTotalScore(previewVersion) }} درجة</span>
+      <div v-if="previewVersion" class="preview-modal-shell">
+        <!-- Sticky Unified Preview Toolbar -->
+        <div class="preview-toolbar-card pa-3 px-4 mb-3 rounded-xl border-subtle">
+          <div class="d-flex flex-wrap align-center justify-space-between gap-3">
+            <!-- Model Summary Chips -->
+            <div class="d-flex align-center gap-2 flex-wrap">
+              <v-chip size="small" color="primary" variant="flat" class="font-weight-black font-mono">
+                {{ previewVersion.versionCode }}
+              </v-chip>
+              <v-chip size="small" color="secondary" variant="tonal" class="font-weight-bold">
+                {{ previewVersion.questions_count ?? (previewVersion.questions ? previewVersion.questions.length : 0) }} سؤالاً
+              </v-chip>
+              <v-chip size="small" color="success" variant="tonal" class="font-weight-bold">
+                {{ previewVersion.total_marks ?? calculateTotalScore(previewVersion) }} درجة
+              </v-chip>
+              <v-chip v-if="previewVersion.key_status === 'FROZEN'" size="small" color="teal-darken-1" variant="tonal" class="font-weight-bold">
+                <v-icon start size="13">mdi-lock-check-outline</v-icon>
+                معتمد
+              </v-chip>
+            </div>
+
+            <!-- Unified Action Buttons -->
+            <div class="d-flex align-center gap-2 flex-wrap">
+              <custom-btn
+                type="show"
+                :label="showAnswers ? 'إخفاء الإجابات' : 'إظهار مفتاح الإجابة'"
+                :icon="showAnswers ? 'mdi-eye-off-outline' : 'mdi-eye-check-outline'"
+                :variant="showAnswers ? 'flat' : 'tonal'"
+                :color="showAnswers ? 'success' : 'primary'"
+                size="small"
+                class="font-weight-bold"
+                :click="() => showAnswers = !showAnswers"
+              />
+            </div>
           </div>
 
-          <div class="d-flex align-center gap-2 flex-wrap">
-            <v-btn
-              size="small"
-              :variant="showAnswers ? 'flat' : 'outlined'"
-              :color="showAnswers ? 'success' : 'primary'"
-              rounded="lg"
-              class="font-weight-bold"
-              prepend-icon="mdi-eye-check-outline"
-              @click="showAnswers = !showAnswers"
-            >
-              {{ showAnswers ? 'إخفاء الإجابات' : 'إظهار مفتاح الإجابة' }}
-            </v-btn>
-            <v-btn
-              size="small"
-              variant="outlined"
-              color="primary"
-              rounded="lg"
-              class="font-weight-bold"
-              prepend-icon="mdi-printer"
-              @click="openPrintQuestionsDialog(previewVersion)"
-            >
-              طباعة النموذج
-            </v-btn>
-            <v-btn
-              size="small"
-              variant="outlined"
-              color="secondary"
-              rounded="lg"
-              class="font-weight-bold"
-              prepend-icon="mdi-key-variant"
-              @click="openPrintKeyDialog(previewVersion)"
-            >
-              مفتاح الإجابة
-            </v-btn>
-            <v-btn
-              size="small"
-              variant="outlined"
-              color="info"
-              rounded="lg"
-              class="font-weight-bold"
-              prepend-icon="mdi-checkbox-marked-circle-outline"
-              @click="openPrintSheetsDialog(previewVersion)"
-            >
-              ورقة OMR
-            </v-btn>
+          <!-- Quick Section Filter & Search Row -->
+          <div class="d-flex flex-wrap align-center justify-space-between gap-2 mt-3 pt-2 border-t border-slate-200">
+            <div class="preview-filter-pills pa-1 rounded-lg">
+              <button
+                type="button"
+                class="preview-filter-pill"
+                :class="{ 'is-active': previewTypeFilter === 'all' }"
+                @click="previewTypeFilter = 'all'"
+              >
+                الكل ({{ previewStats.total }})
+              </button>
+              <button
+                v-if="previewStats.tf > 0"
+                type="button"
+                class="preview-filter-pill"
+                :class="{ 'is-active': previewTypeFilter === 'tf' }"
+                @click="previewTypeFilter = 'tf'"
+              >
+                الصواب والخطأ ({{ previewStats.tf }})
+              </button>
+              <button
+                v-if="previewStats.mcq > 0"
+                type="button"
+                class="preview-filter-pill"
+                :class="{ 'is-active': previewTypeFilter === 'mcq' }"
+                @click="previewTypeFilter = 'mcq'"
+              >
+                الاختيار من متعدد ({{ previewStats.mcq }})
+              </button>
+            </div>
+
+            <div style="width: 260px; max-width: 100%;">
+              <v-text-field
+                v-model="previewSearchQuery"
+                placeholder="بحث برقم السؤال أو النص..."
+                prepend-inner-icon="mdi-magnify"
+                variant="outlined"
+                density="compact"
+                hide-details
+                clearable
+              />
+            </div>
           </div>
         </div>
 
@@ -547,109 +616,127 @@
           <div class="text-body-2 font-weight-bold">جاري تحميل أسئلة النموذج...</div>
         </div>
 
-        <!-- Questions List (Exact Excel / OrderIndex Fidelity) -->
-        <div class="d-flex flex-column gap-3 preview-questions-scroll" v-else-if="previewVersion.questions && previewVersion.questions.length">
-          <div
-            v-for="(question, qIdx) in previewVersion.questions"
-            :key="question.orderId || qIdx"
-            class="pa-4 rounded-xl border-subtle model-question-card"
-          >
-            <!-- Optional Section Header -->
-            <div v-if="question.sectionHeader" class="mb-2 pa-2 px-3 rounded-lg bg-primary-lighten-5 text-primary font-weight-bold text-caption border-subtle">
-              <v-icon size="14" class="me-1">mdi-bookmark-outline</v-icon>
-              {{ question.sectionHeader }}
+        <!-- Questions List (Clean Sectioned Compact Cards) -->
+        <div class="preview-questions-scroll d-flex flex-column gap-2" v-else-if="filteredPreviewQuestions.length">
+          <template v-for="(entry, listIdx) in filteredPreviewQuestions" :key="entry.question.orderId || entry.origIdx">
+            <!-- Standalone Ministerial Section Header (Outside Question Card) -->
+            <div v-if="entry.question.sectionHeader" class="preview-section-banner">
+              <v-icon size="16" color="slate-700" class="flex-shrink-0">mdi-bookmark-outline</v-icon>
+              <span>{{ entry.question.sectionHeader }}</span>
             </div>
 
-            <!-- Question Top Header -->
-            <div class="d-flex align-start justify-space-between gap-3 mb-3">
-              <div class="d-flex align-center gap-2 flex-wrap">
-                <v-avatar color="primary" size="30" class="text-white font-weight-black flex-shrink-0 text-caption">
-                  {{ question.orderIndex || qIdx + 1 }}
-                </v-avatar>
-                <v-chip size="x-small" color="secondary" variant="tonal" class="font-weight-bold">
-                  {{ getTypeText(question.questionType) }}
-                </v-chip>
-                <v-chip v-if="!isImportedModels && question.difficulty" size="x-small" :color="getDifficultyColor(question.difficulty)" variant="tonal" class="font-weight-bold">
-                  {{ getDifficultyText(question.difficulty) }}
-                </v-chip>
-                <v-chip v-if="!isImportedModels && question.bloomLevel" size="x-small" color="info" variant="tonal" class="font-weight-bold">
-                  {{ question.bloomLevel }}
-                </v-chip>
-                <span v-if="question.unitName || question.lessonName" class="text-caption text-medium-emphasis">
-                  {{ question.unitName }} {{ question.lessonName ? `• ${question.lessonName}` : '' }}
-                </span>
+            <!-- Compact Clean Question Card -->
+            <div class="preview-q-card rounded-xl border-subtle pa-3 px-4">
+              <!-- Row 1: Inline Number + Question Text + Compact Mark & Controls -->
+              <div class="d-flex align-start justify-space-between gap-3">
+                <div class="d-flex align-start gap-2 flex-grow-1 min-w-0">
+                  <span class="preview-q-num flex-shrink-0">
+                    {{ entry.question.orderIndex || entry.origIdx + 1 }}
+                  </span>
+                  <div class="flex-grow-1 min-w-0">
+                    <!-- Question Text -->
+                    <div
+                      v-if="entry.question.content"
+                      class="preview-q-text quran-friendly-text"
+                      v-html="parseScientificMarkup(entry.question.content)"
+                    />
+                    <!-- Subtle non-generic metadata tags (hidden when 'عام') -->
+                    <div
+                      v-if="hasMeaningfulQuestionMeta(entry.question)"
+                      class="d-flex align-center gap-2 flex-wrap mt-1"
+                    >
+                      <span v-if="!isImportedModels && entry.question.difficulty" class="preview-meta-tag">
+                        {{ getDifficultyText(entry.question.difficulty) }}
+                      </span>
+                      <span v-if="!isImportedModels && entry.question.bloomLevel" class="preview-meta-tag">
+                        {{ entry.question.bloomLevel }}
+                      </span>
+                      <span v-if="cleanUnitLessonLabel(entry.question)" class="preview-meta-tag">
+                        {{ cleanUnitLessonLabel(entry.question) }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Far Left: Compact Type + Mark + Draft Controls -->
+                <div class="d-flex align-center gap-1 flex-shrink-0">
+                  <span class="preview-type-pill">
+                    {{ getTypeText(entry.question.questionType) }}
+                  </span>
+                  <span class="preview-mark-pill">
+                    {{ entry.question.assignedMark }} درجة
+                  </span>
+
+                  <template v-if="!isImportedModels && !exam.is_approved">
+                    <v-btn
+                      icon="mdi-arrow-up"
+                      size="x-small"
+                      variant="text"
+                      :disabled="entry.origIdx === 0"
+                      title="تحريك لأعلى"
+                      @click="moveQuestion(previewVersionIdx, entry.origIdx, -1)"
+                    />
+                    <v-btn
+                      icon="mdi-arrow-down"
+                      size="x-small"
+                      variant="text"
+                      :disabled="entry.origIdx === previewVersion.questions.length - 1"
+                      title="تحريك لأسفل"
+                      @click="moveQuestion(previewVersionIdx, entry.origIdx, 1)"
+                    />
+                    <v-btn
+                      icon="mdi-delete-outline"
+                      size="x-small"
+                      variant="text"
+                      color="error"
+                      title="حذف من النموذج"
+                      @click="openDeleteQuestionDialog(previewVersionIdx, entry.origIdx)"
+                    />
+                  </template>
+                </div>
               </div>
 
-              <div class="d-flex align-center gap-1 flex-shrink-0">
-                <v-chip size="small" color="primary" variant="tonal" class="font-weight-bold">
-                  {{ question.assignedMark }} درجة
-                </v-chip>
-
-                <!-- Move/Delete Controls ONLY for unapproved Bank-Generated Exams (NEVER for imported_models) -->
-                <template v-if="!isImportedModels && !exam.is_approved">
-                  <v-btn
-                    icon="mdi-arrow-up"
-                    size="x-small"
-                    variant="text"
-                    :disabled="qIdx === 0"
-                    title="تحريك لأعلى"
-                    @click="moveQuestion(previewVersionIdx, qIdx, -1)"
-                  />
-                  <v-btn
-                    icon="mdi-arrow-down"
-                    size="x-small"
-                    variant="text"
-                    :disabled="qIdx === previewVersion.questions.length - 1"
-                    title="تحريك لأسفل"
-                    @click="moveQuestion(previewVersionIdx, qIdx, 1)"
-                  />
-                  <v-btn
-                    icon="mdi-delete-outline"
-                    size="x-small"
-                    variant="text"
-                    color="error"
-                    title="حذف من النموذج"
-                    @click="openDeleteQuestionDialog(previewVersionIdx, qIdx)"
-                  />
-                </template>
+              <!-- Question Embedded / Ministry Image -->
+              <div v-if="entry.question.image" class="mt-2 ps-8">
+                <img
+                  :src="getMediaUrl(entry.question.image)"
+                  alt="صورة السؤال"
+                  class="rounded-lg border-subtle preview-question-img bg-white pa-2"
+                />
               </div>
-            </div>
 
-            <!-- Question Text (Preserves full Quranic diacritics; omitted cleanly for full-image Science questions) -->
-            <div v-if="question.content" class="text-body-1 font-weight-bold mb-3 px-1 quran-friendly-text" v-html="parseScientificMarkup(question.content)" />
-
-            <!-- Question Embedded / Ministry Image (Clean white canvas so black-on-white equations stay crisp) -->
-            <div v-if="question.image" class="mb-3 px-1">
-              <img
-                :src="getMediaUrl(question.image)"
-                alt="صورة السؤال"
-                class="rounded-lg border-subtle preview-question-img bg-white pa-2"
-              />
-            </div>
-
-            <!-- Options / Answers Display -->
-            <div v-if="question.options && question.options.length" class="options-container pt-2">
-              <v-row dense>
-                <v-col
-                  v-for="(opt, optIdx) in question.options"
-                  :key="opt.id || optIdx"
-                  cols="12"
-                  sm="6"
-                >
+              <!-- Options: Compact Inline Pills for True/False OR Crisp 2x2 Grid for MCQ -->
+              <div v-if="entry.question.options && entry.question.options.length" class="mt-2 ps-8">
+                <!-- Compact Inline Row for 2-option True/False -->
+                <div v-if="isPreviewTfQuestion(entry.question)" class="d-flex align-center gap-2 flex-wrap">
                   <div
-                    class="pa-2 rounded-lg border-subtle d-flex align-center gap-2 option-display-item"
+                    v-for="(opt, optIdx) in entry.question.options"
+                    :key="opt.id || optIdx"
+                    class="preview-tf-pill"
                     :class="{ 'is-correct-option': showAnswers && opt.isTrue }"
                   >
-                    <v-avatar
-                      size="24"
-                      :color="showAnswers && opt.isTrue ? 'success' : 'surface-variant'"
-                      :variant="showAnswers && opt.isTrue ? 'flat' : 'tonal'"
-                      class="font-weight-black text-caption flex-shrink-0"
-                      :class="{ 'text-white': showAnswers && opt.isTrue }"
-                    >
+                    <span class="preview-opt-badge" :class="{ 'is-correct-badge': showAnswers && opt.isTrue }">
                       {{ getOptionLetter(optIdx) }}
-                    </v-avatar>
-                    <div class="flex-grow-1">
+                    </span>
+                    <span class="font-weight-bold text-body-2" :class="{ 'text-success': showAnswers && opt.isTrue }">
+                      {{ opt.text }}
+                    </span>
+                    <v-icon v-if="showAnswers && opt.isTrue" size="16" color="success">mdi-check-circle</v-icon>
+                  </div>
+                </div>
+
+                <!-- Compact 2x2 Grid for MCQ -->
+                <div v-else class="preview-mcq-grid">
+                  <div
+                    v-for="(opt, optIdx) in entry.question.options"
+                    :key="opt.id || optIdx"
+                    class="preview-mcq-item"
+                    :class="{ 'is-correct-option': showAnswers && opt.isTrue }"
+                  >
+                    <span class="preview-opt-badge" :class="{ 'is-correct-badge': showAnswers && opt.isTrue }">
+                      {{ getOptionLetter(optIdx) }}
+                    </span>
+                    <div class="flex-grow-1 min-w-0">
                       <span
                         v-if="opt.text"
                         class="text-body-2 quran-friendly-text"
@@ -664,82 +751,78 @@
                         />
                       </div>
                     </div>
-                    <v-icon v-if="showAnswers && opt.isTrue" size="18" color="success">
+                    <v-icon v-if="showAnswers && opt.isTrue" size="16" color="success" class="flex-shrink-0">
                       mdi-check-circle
                     </v-icon>
                   </div>
-                </v-col>
-              </v-row>
-            </div>
-
-            <!-- True / False Display -->
-            <div v-else-if="question.questionType === 'True/False' || question.questionType === 'صح وخطأ'" class="pt-2">
-              <div class="d-flex align-center gap-2">
-                <div
-                  class="pa-2 px-4 rounded-lg border-subtle font-weight-bold text-body-2 option-display-item"
-                  :class="{ 'is-correct-option text-success': showAnswers && question.isTrue }"
-                >
-                  <v-icon start size="16" :color="showAnswers && question.isTrue ? 'success' : undefined">mdi-check</v-icon>
-                  صواب (True)
-                </div>
-                <div
-                  class="pa-2 px-4 rounded-lg border-subtle font-weight-bold text-body-2 option-display-item"
-                  :class="{ 'is-correct-option text-success': showAnswers && !question.isTrue }"
-                >
-                  <v-icon start size="16" :color="showAnswers && !question.isTrue ? 'success' : undefined">mdi-close</v-icon>
-                  خطأ (False)
                 </div>
               </div>
-            </div>
 
-            <!-- Essay / Model Answer Display -->
-            <div v-else-if="showAnswers && question.answerText" class="mt-2 pa-3 rounded-lg border-subtle bg-surface-variant">
-              <span class="text-caption font-weight-bold text-success d-block mb-1">
-                <v-icon start size="14">mdi-text-box-check-outline</v-icon>
-                الإجابة النموذجية المعتمدة:
-              </span>
-              <div class="text-caption text-medium-emphasis" v-html="$sanitizeHtml(question.answerText)" />
+              <!-- Fallback True/False without options array -->
+              <div v-else-if="entry.question.questionType === 'True/False' || entry.question.questionType === 'صح وخطأ'" class="mt-2 ps-8">
+                <div class="d-flex align-center gap-2">
+                  <div class="preview-tf-pill" :class="{ 'is-correct-option': showAnswers && entry.question.isTrue }">
+                    <v-icon size="15" :color="showAnswers && entry.question.isTrue ? 'success' : undefined">mdi-check</v-icon>
+                    <span class="font-weight-bold text-body-2" :class="{ 'text-success': showAnswers && entry.question.isTrue }">صح</span>
+                  </div>
+                  <div class="preview-tf-pill" :class="{ 'is-correct-option': showAnswers && !entry.question.isTrue }">
+                    <v-icon size="15" :color="showAnswers && !entry.question.isTrue ? 'success' : undefined">mdi-close</v-icon>
+                    <span class="font-weight-bold text-body-2" :class="{ 'text-success': showAnswers && !entry.question.isTrue }">خطأ</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Essay / Model Answer Display -->
+              <div v-else-if="showAnswers && entry.question.answerText" class="mt-2 ms-8 pa-2 px-3 rounded-lg border-subtle bg-surface-variant">
+                <span class="text-caption font-weight-bold text-success d-block mb-1">
+                  <v-icon start size="14">mdi-text-box-check-outline</v-icon>
+                  الإجابة النموذجية المعتمدة:
+                </span>
+                <div class="text-caption text-medium-emphasis" v-html="$sanitizeHtml(entry.question.answerText)" />
+              </div>
             </div>
-          </div>
+          </template>
         </div>
 
-        <div v-else class="text-center text-medium-emphasis pa-8">
-          <v-icon size="48" class="mb-2">mdi-file-document-outline</v-icon>
-          <div>لا توجد أسئلة في هذا النموذج</div>
+        <div v-else class="text-center text-medium-emphasis pa-10">
+          <v-icon size="44" class="mb-2">mdi-file-search-outline</v-icon>
+          <div class="font-weight-bold">لا توجد أسئلة مطابقة لخيارات البحث أو التصفية</div>
         </div>
       </div>
 
       <template #actions>
         <div class="d-flex align-center justify-space-between w-100 flex-wrap gap-2">
           <div class="d-flex align-center gap-2">
-            <v-btn
+            <custom-btn
+              type="show"
+              label="النموذج السابق"
+              icon="mdi-chevron-right"
               variant="tonal"
+              color="secondary"
               size="small"
-              prepend-icon="mdi-chevron-right"
               :disabled="previewVersionIdx <= 0"
-              @click="previewVersionIdx = Math.max(0, previewVersionIdx - 1)"
-            >
-              النموذج السابق
-            </v-btn>
-            <span class="text-caption font-weight-bold text-medium-emphasis">
+              :click="() => previewVersionIdx = Math.max(0, previewVersionIdx - 1)"
+            />
+            <v-chip size="small" variant="tonal" color="primary" class="font-mono font-weight-bold">
               {{ previewVersionIdx + 1 }} / {{ exam?.versions?.length || 0 }}
-            </span>
-            <v-btn
+            </v-chip>
+            <custom-btn
+              type="show"
+              label="النموذج التالي"
+              icon="mdi-chevron-left"
               variant="tonal"
+              color="secondary"
               size="small"
-              append-icon="mdi-chevron-left"
               :disabled="!exam || previewVersionIdx >= exam.versions.length - 1"
-              @click="previewVersionIdx = Math.min(exam.versions.length - 1, previewVersionIdx + 1)"
-            >
-              النموذج التالي
-            </v-btn>
+              :click="() => previewVersionIdx = Math.min(exam.versions.length - 1, previewVersionIdx + 1)"
+            />
           </div>
 
           <custom-btn
             label="إغلاق"
             variant="outlined"
             color="secondary"
-            class="font-weight-bold px-4"
+            class="font-weight-bold px-5"
             :click="() => previewDialog = false"
           />
         </div>
@@ -864,7 +947,9 @@
       subTitle="حذف جميع النماذج المرفوعة في هذه الدفعة فقط"
     >
       <p class="text-body-2 text-medium-emphasis mb-3" v-if="targetBatch">
-        سيتم حذف جميع النماذج ({{ targetBatch.models_count }} نموذجاً) المرتبطة بالدفعة رقم <strong>#{{ targetBatch.id }}</strong> وأسئلتها المعزولة، مع الإبقاء على بقية النماذج سليمة تماماً.
+        سيتم حذف جميع النماذج ({{ targetBatch.models_count }} نموذجاً) المرتبطة بـ<strong>الدفعة {{ targetBatch.batch_seq || 1 }}</strong>
+        <span class="font-mono text-caption">(#{{ targetBatch.id }})</span>
+        وأسئلتها المعزولة، مع الإبقاء على بقية النماذج سليمة تماماً.
       </p>
       <template #actions>
         <custom-btn label="إلغاء" variant="text" class="font-weight-bold" :click="() => rollbackBatchDialog = false" />
@@ -965,6 +1050,8 @@ export default {
       printKeyDialog: false,
       printSheetsDialog: false,
       activePrintVersion: null,
+      previewTypeFilter: 'all',
+      previewSearchQuery: '',
 
       // Replace single model file state
       replacingVersionId: null,
@@ -1003,6 +1090,36 @@ export default {
         { title: 'الدرجة', key: 'total_marks', align: 'center', sortable: false },
         { title: 'الحالة', key: 'key_status', align: 'center', sortable: false },
       ]
+    },
+
+    importBatchesHeaders() {
+      return [
+        { title: 'رقم الدفعة', key: 'id', sortable: false },
+        { title: 'تاريخ الرفع', key: 'created_at', sortable: false },
+        { title: 'بواسطة', key: 'uploaded_by_name', sortable: false },
+        { title: 'طريقة الرفع', key: 'import_mode', sortable: false },
+        { title: 'النماذج', key: 'models_count', align: 'center', sortable: false },
+        { title: 'الأسئلة', key: 'total_questions_count', align: 'center', sortable: false },
+        { title: 'الحالة', key: 'status', align: 'center', sortable: false },
+      ]
+    },
+
+    importBatchesTableItems() {
+      const raw = this.exam?.import_batches || []
+      const total = raw.length
+      const list = raw.map((b, idx) => ({
+        ...b,
+        batch_seq: total - idx,
+      }))
+      return {
+        results: list,
+        pagination: {
+          count: list.length,
+          num_pages: 1,
+          current_page: 1,
+          page_size: Math.max(10, list.length),
+        },
+      }
     },
 
     filteredVersions() {
@@ -1050,6 +1167,33 @@ export default {
       if (this.previewVersion.source_sheet_name) parts.push(`الشيت: ${this.previewVersion.source_sheet_name}`)
       if (this.previewVersion.content_hash) parts.push(`SHA-256: ${this.previewVersion.content_hash.slice(0, 16)}…`)
       return parts.join('  •  ') || `الاختبار: ${this.exam?.title || ''}`
+    },
+
+    previewStats() {
+      const qs = this.previewVersion?.questions || []
+      let tf = 0
+      let mcq = 0
+      qs.forEach(q => {
+        if (this.isPreviewTfQuestion(q)) tf += 1
+        else mcq += 1
+      })
+      return { total: qs.length, tf, mcq }
+    },
+
+    filteredPreviewQuestions() {
+      const qs = this.previewVersion?.questions || []
+      const search = (this.previewSearchQuery || '').trim().toLowerCase()
+      return qs
+        .map((question, origIdx) => ({ question, origIdx }))
+        .filter(({ question, origIdx }) => {
+          if (this.previewTypeFilter === 'tf' && !this.isPreviewTfQuestion(question)) return false
+          if (this.previewTypeFilter === 'mcq' && this.isPreviewTfQuestion(question)) return false
+          if (!search) return true
+          const numStr = String(question.orderIndex || origIdx + 1)
+          const contentStr = String(question.content || '').toLowerCase()
+          const optsStr = (question.options || []).map(o => o.text || '').join(' ').toLowerCase()
+          return numStr === search || contentStr.includes(search) || optsStr.includes(search)
+        })
     },
 
     filterInstituteSpecParam() {
@@ -1641,9 +1785,37 @@ export default {
       return version.questions.reduce((sum, q) => sum + (Number(q.assignedMark) || 0), 0)
     },
 
+    async getImportBatchesTableData() {
+      return this.importBatchesTableItems
+    },
+
     getOptionLetter(idx) {
       const letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و']
       return letters[idx] || String.fromCharCode(65 + idx)
+    },
+
+    isPreviewTfQuestion(q) {
+      const t = String(q?.questionType || '').toLowerCase()
+      if (t.includes('true') || t.includes('false') || t.includes('صح') || t.includes('خطأ') || t === 'tf') {
+        return true
+      }
+      const opts = Array.isArray(q?.options) ? q.options : []
+      return opts.length === 2 && opts.some(o => ['صح', 'صواب', 'true'].includes(String(o.text || '').trim().toLowerCase()))
+    },
+
+    cleanUnitLessonLabel(q) {
+      const u = String(q?.unitName || '').trim()
+      const l = String(q?.lessonName || '').trim()
+      const parts = []
+      if (u && u !== 'عام') parts.push(u)
+      if (l && l !== 'عام' && l !== u) parts.push(l)
+      return parts.join(' • ')
+    },
+
+    hasMeaningfulQuestionMeta(q) {
+      if (this.cleanUnitLessonLabel(q)) return true
+      if (!this.isImportedModels && (q?.difficulty || q?.bloomLevel)) return true
+      return false
     },
 
     getDifficultyColor(d) {
@@ -1750,36 +1922,193 @@ export default {
   border-color: rgba(var(--v-theme-primary), 0.3);
 }
 
-.option-display-item {
-  background: rgba(var(--v-theme-background), 0.6);
-  transition: all 0.15s ease;
+.preview-modal-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
-.option-display-item.is-correct-option {
-  background: rgba(var(--v-theme-success), 0.08) !important;
-  border-color: rgb(var(--v-theme-success)) !important;
+.preview-toolbar-card {
+  background: rgba(var(--v-theme-surface), 1);
+  border: 1px solid rgba(var(--v-border-color), 0.16);
 }
 
-.preview-toolbar {
-  background: rgba(var(--v-theme-primary), 0.04);
+.preview-filter-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  border: 1px solid rgba(var(--v-border-color), 0.14);
+}
+
+.preview-filter-pill {
+  padding: 4px 12px;
+  border-radius: 7px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.72);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.preview-filter-pill.is-active {
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-primary));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 
 .preview-questions-scroll {
-  max-height: 62vh;
+  max-height: calc(90vh - 260px);
+  min-height: 360px;
   overflow-y: auto;
-  padding-inline-end: 4px;
+  padding-inline-end: 6px;
+}
+
+.preview-section-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-inline-start: 4px solid #475569;
+  color: #1e293b;
+  font-size: 0.82rem;
+  font-weight: 800;
+  margin-top: 4px;
+}
+
+.preview-q-card {
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(var(--v-border-color), 0.16);
+  transition: border-color 0.15s ease;
+}
+
+.preview-q-card:hover {
+  border-color: rgba(var(--v-theme-primary), 0.35);
+}
+
+.preview-q-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(var(--v-theme-primary), 0.12);
+  color: rgb(var(--v-theme-primary));
+  font-weight: 900;
+  font-size: 0.78rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.preview-q-text {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: rgb(var(--v-theme-on-surface));
+  line-height: 1.75;
+}
+
+.preview-meta-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 1px 7px;
+  border-radius: 5px;
+}
+
+.preview-type-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #475569;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.preview-mark-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), 0.08);
+  padding: 2px 9px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.preview-tf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(var(--v-border-color), 0.2);
+  background: rgba(var(--v-theme-background), 0.65);
+  min-width: 110px;
+}
+
+.preview-mcq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.preview-mcq-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(var(--v-border-color), 0.18);
+  background: rgba(var(--v-theme-background), 0.55);
+}
+
+.preview-opt-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #e2e8f0;
+  color: #334155;
+  font-weight: 900;
+  font-size: 0.72rem;
+  flex-shrink: 0;
+}
+
+.preview-opt-badge.is-correct-badge {
+  background: rgb(var(--v-theme-success));
+  color: #ffffff;
+}
+
+.is-correct-option {
+  background: rgba(var(--v-theme-success), 0.09) !important;
+  border-color: rgb(var(--v-theme-success)) !important;
 }
 
 .quran-friendly-text {
-  line-height: 1.95;
+  line-height: 1.85;
   white-space: pre-wrap;
 }
 
 .preview-question-img {
   max-width: 100%;
-  max-height: 260px;
+  max-height: 240px;
   object-fit: contain;
   display: block;
+}
+
+@media (max-width: 720px) {
+  .preview-mcq-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .preview-option-img {

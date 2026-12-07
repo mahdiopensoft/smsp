@@ -2,6 +2,7 @@ from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import status
+from django.db import transaction
 from django.db.models import Count, Q
 
 from exams.models.Exam import Exam
@@ -360,59 +361,162 @@ class ExamArchiveMVS(AllMVS):
         except Exam.DoesNotExist:
             return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
 
-        # بوابة الأمان العكسية: منع إلغاء الاعتماد إذا دخل الاختبار مرحلة التوزيع أو الطباعة أو التصحيح
+        force = bool(request.data.get('force', False))
+
+        # بوابة الأمان العكسية: منع إلغاء الاعتماد نهائياً فقط إذا تم تصحيح أوراق طلاب فعلياً
+        from omr.models.OMRSheetResult import OMRSheetResult
+        if OMRSheetResult.objects.filter(submission__exam=exam, is_deleted=False).exists():
+            return Response({
+                "success": False,
+                "can_force": False,
+                "message": "لا يمكن إلغاء اعتماد الاختبار بعد البدء في المسح والتصحيح الضوئي لأوراق الإجابة."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
         from exams.models.ExamDistribution import ExamDistribution
         has_active_dist = ExamDistribution.objects.filter(
             exam=exam, is_deleted=False
         ).exclude(status=ExamDistribution.Status.CANCELLED).exists()
-        if has_active_dist:
+        if has_active_dist and not force:
             return Response({
                 "success": False,
-                "message": "لا يمكن إلغاء اعتماد الاختبار لوجود مهمة توزيع نشطة عليه؛ يرجى إلغاء التوزيع أولاً."
+                "can_force": True,
+                "message": "توجد مهمة توزيع نشطة على هذا الاختبار. هل تقبل إلغاء الاعتماد وإلغاء التوزيع المرتبط به؟"
             }, status=status.HTTP_400_BAD_REQUEST)
 
         from omr.models.OMRPrintOrder import OMRPrintOrder
         has_active_print = OMRPrintOrder.objects.filter(
             exam=exam, is_deleted=False
         ).exclude(status=OMRPrintOrder.Status.CANCELLED).exists()
-        if has_active_print:
+
+        from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
+        printed_envelopes_qs = ExamPrintEnvelope.objects.filter(
+            exam=exam, is_deleted=False
+        ).filter(
+            Q(status__in=['printing', 'printed', 'verified_sealed', 'dispatched'])
+            | Q(questions_printed=True)
+            | Q(omr_printed=True)
+            | Q(label_printed=True)
+        )
+        printed_envelopes_count = printed_envelopes_qs.count()
+
+        if (printed_envelopes_count > 0 or has_active_print) and not force:
             return Response({
                 "success": False,
-                "message": "لا يمكن إلغاء اعتماد الاختبار لوجود أمر طباعة مسجل عليه؛ يرجى إلغاء أمر الطباعة أولاً."
+                "can_force": True,
+                "printedEnvelopesCount": printed_envelopes_count,
+                "message": (
+                    f"بدأت الطباعة بالفعل على هذا الاختبار ({printed_envelopes_count} مظروف مطبوع/قيد الطباعة). "
+                    "إذا قبلت إلغاء الاعتماد سيتم إلغاء المظاريف والتسكين المرتبطين به وإعادته لمسودة. هل تؤكد القبول؟"
+                ),
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        from omr.models.OMRSheetResult import OMRSheetResult
-        if OMRSheetResult.objects.filter(submission__exam=exam, is_deleted=False).exists():
-            return Response({
-                "success": False,
-                "message": "لا يمكن إلغاء اعتماد الاختبار بعد البدء في المسح والتصحيح الضوئي لأوراق الإجابة."
-            }, status=status.HTTP_400_BAD_REQUEST)
+        with transaction.atomic():
+            if force:
+                ExamDistribution.objects.filter(exam=exam, is_deleted=False).exclude(
+                    status=ExamDistribution.Status.CANCELLED
+                ).update(status=ExamDistribution.Status.CANCELLED)
+                OMRPrintOrder.objects.filter(exam=exam, is_deleted=False).exclude(
+                    status=OMRPrintOrder.Status.CANCELLED
+                ).update(status=OMRPrintOrder.Status.CANCELLED)
 
-        exam.is_approved = False
-        exam.approved_at = None
-        exam.approved_by = None
-        exam.save(update_fields=['is_approved', 'approved_at', 'approved_by'])
+            exam.is_approved = False
+            exam.approved_at = None
+            exam.approved_by = None
+            exam.save(update_fields=['is_approved', 'approved_at', 'approved_by'])
 
-        # Delete registrations
-        StudentExamRegistration.objects.filter(examVersion__exam=exam).delete()
+            # Soft-delete envelopes since registrations are cleared
+            ExamPrintEnvelope.objects.filter(exam=exam, is_deleted=False).update(is_deleted=True)
 
-        # Unfreeze keys
-        for v in exam.versions.filter(is_deleted=False):
-            if hasattr(v, 'unfreeze_key'):
-                v.unfreeze_key()
-            elif v.key_status == v.KeyStatus.FROZEN:
-                v.key_status = v.KeyStatus.DRAFT
-                v.answer_key_snapshot = None
-                v.answer_key_hash = None
-                v.key_frozen_at = None
-                v.key_frozen_by = None
-                v.save(update_fields=['key_status', 'answer_key_snapshot', 'answer_key_hash', 'key_frozen_at', 'key_frozen_by'])
+            # Delete registrations
+            StudentExamRegistration.objects.filter(examVersion__exam=exam).delete()
+
+            # Unfreeze keys
+            for v in exam.versions.filter(is_deleted=False):
+                if hasattr(v, 'unfreeze_key'):
+                    v.unfreeze_key()
+                elif v.key_status == v.KeyStatus.FROZEN:
+                    v.key_status = v.KeyStatus.DRAFT
+                    v.answer_key_snapshot = None
+                    v.answer_key_hash = None
+                    v.key_frozen_at = None
+                    v.key_frozen_by = None
+                    v.save(update_fields=['key_status', 'answer_key_snapshot', 'answer_key_hash', 'key_frozen_at', 'key_frozen_by'])
 
         return Response({
             "success": True,
             "message": "تم إلغاء اعتماد الاختبار وإعادته لمسودة بنجاح.",
             "is_approved": False,
             "studentsCount": 0,
+        })
+
+    @action(detail=True, methods=['delete'], url_path='safe-delete')
+    def safe_delete(self, request, pk=None):
+        """
+        حذف منطقي آمن للاختبار من الأرشيف مع بوابات حماية وزارية:
+        1. يمنع حذف الاختبار المعتمد مباشرة (يجب إلغاء الاعتماد أولاً).
+        2. يمنع حذف أي اختبار عليه أوراق مصحّحة (OMR) أو مظاريف مطبوعة/مختومة أو توزيع/طباعة نشطة.
+        3. ينظف النماذج والمظاريف غير المطبوعة ويجعل is_deleted=True بشكل ذري.
+        """
+        try:
+            exam = Exam.objects.get(pk=pk, is_deleted=False)
+        except Exam.DoesNotExist:
+            return Response({"success": False, "message": "الاختبار غير موجود أو تم حذفه مسبقاً."}, status=status.HTTP_404_NOT_FOUND)
+
+        if exam.is_approved:
+            return Response({
+                "success": False,
+                "requires_unapprove": True,
+                "message": "لا يمكن حذف اختبار معتمد رسمياً مباشرةً؛ يرجى «إلغاء الاعتماد (إعادة لمسودة)» أولاً ثم حذفه."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        from exams.models.ExamDistribution import ExamDistribution
+        if ExamDistribution.objects.filter(exam=exam, is_deleted=False).exclude(status=ExamDistribution.Status.CANCELLED).exists():
+            return Response({
+                "success": False,
+                "message": "لا يمكن حذف الاختبار لوجود مهمة توزيع نشطة عليه؛ يرجى إلغاء التوزيع أولاً."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        from omr.models.OMRPrintOrder import OMRPrintOrder
+        if OMRPrintOrder.objects.filter(exam=exam, is_deleted=False).exclude(status=OMRPrintOrder.Status.CANCELLED).exists():
+            return Response({
+                "success": False,
+                "message": "لا يمكن حذف الاختبار لوجود أمر طباعة نشط عليه؛ يرجى إلغاء أمر الطباعة أولاً."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        from omr.models.OMRSheetResult import OMRSheetResult
+        if OMRSheetResult.objects.filter(submission__exam=exam, is_deleted=False).exists():
+            return Response({
+                "success": False,
+                "message": "لا يمكن حذف الاختبار لوجود أوراق إجابة مصحّحة أو مسح ضوئي (OMR) مرتبط به."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
+        has_printed_envelopes = ExamPrintEnvelope.objects.filter(
+            exam=exam, is_deleted=False
+        ).filter(
+            Q(status__in=['printing', 'printed', 'verified_sealed', 'dispatched'])
+            | Q(questions_printed=True)
+            | Q(omr_printed=True)
+            | Q(label_printed=True)
+        ).exists()
+        if has_printed_envelopes:
+            return Response({
+                "success": False,
+                "message": "لا يمكن حذف الاختبار لوجود مظاريف مطبوعة أو مختومة مسجلة عليه."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        exam_title = exam.title
+        with transaction.atomic():
+            ExamPrintEnvelope.objects.filter(exam=exam, is_deleted=False).update(is_deleted=True)
+            StudentExamRegistration.objects.filter(examVersion__exam=exam).delete()
+            exam.versions.filter(is_deleted=False).update(is_deleted=True)
+            exam.is_deleted = True
+            exam.save(update_fields=['is_deleted'])
+
+        return Response({
+            "success": True,
+            "message": f"تم حذف الاختبار «{exam_title}» وجميع نماذجه بنجاح.",
+            "deletedExamId": int(pk),
         })
 
     @staticmethod
