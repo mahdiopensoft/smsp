@@ -137,6 +137,12 @@ var routes_paths = {
       meta: { requiresAuth: true, title: "معايرة أوراق الوزارة الخارجية" },
     },
     {
+      path: "omr-model-arena",
+      name: "omr-model-arena-direct",
+      component: () => import("../pages/OMRSystem/components/OMRModelArenaView.vue"),
+      meta: { requiresAuth: true, title: "مختبر مقارنة النماذج الخام (YOLOv8 vs CNN)" },
+    },
+    {
       path: "reports-rejected-questions",
       name: "reports-rejected-questions",
       component: () => import("../pages/Reports/RejectedQuestionsReportView.vue"),

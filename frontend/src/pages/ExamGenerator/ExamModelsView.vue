@@ -316,12 +316,8 @@
                 />
               </div>
             </template>
-            <template v-slot:item-slot="{ item, key, index }">
-              <template v-if="key === 'numbering'">
-                <span class="font-mono text-caption text-medium-emphasis">{{ index + 1 }}</span>
-              </template>
-
-              <template v-else-if="key === 'versionCode'">
+            <template v-slot:item-slot="{ item, key }">
+              <template v-if="key === 'versionCode'">
                 <span
                   class="font-weight-black font-mono text-primary cursor-pointer"
                   @click="openPreviewModal(item)"
@@ -377,45 +373,6 @@
                 >
                   {{ item.key_status === 'FROZEN' ? 'معتمد' : 'مسودة' }}
                 </v-chip>
-              </template>
-
-              <template v-else-if="key === 'actions'">
-                <div class="d-flex align-center justify-center gap-1">
-                  <v-btn
-                    icon="mdi-eye-outline"
-                    size="x-small"
-                    variant="text"
-                    color="primary"
-                    title="معاينة أسئلة النموذج"
-                    @click="openPreviewModal(item)"
-                  />
-                  <v-menu transition="slide-y-transition" location="bottom end" offset="6">
-                    <template v-slot:activator="{ props }">
-                      <v-btn
-                        v-bind="props"
-                        icon="mdi-dots-vertical"
-                        size="x-small"
-                        variant="text"
-                        color="secondary"
-                        title="إجراءات النموذج"
-                      />
-                    </template>
-                    <v-list density="compact" rounded="lg" elevation="10" class="py-1" style="min-width: 210px;">
-                      <v-list-item
-                        v-for="(act, aIdx) in getVersionActionList(item)"
-                        :key="aIdx"
-                        @click="act.click()"
-                      >
-                        <v-list-item-title
-                          class="text-caption font-weight-bold"
-                          :class="{ 'text-error': act.title_en === 'Delete Model' }"
-                        >
-                          {{ act.title_ar }}
-                        </v-list-item-title>
-                      </v-list-item>
-                    </v-list>
-                  </v-menu>
-                </div>
               </template>
             </template>
           </custom-data-table>

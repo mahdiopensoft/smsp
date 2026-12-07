@@ -108,13 +108,17 @@ class OMRTemplatesMVS(AllMVS):
         """
         import base64
         import json
+        import time
         import cv2
         import numpy as np
         from omr.rendering import encode_display_jpeg
         from omr.providers.opencv_omr import OpenCVOMREngine
         from omr.services.external_calibrator import (
+            apply_manifest_offsets,
             build_template_from_grid_blocks,
+            detect_barcodes_with_boxes,
             get_yemen_ministry_50q_ltr_preset,
+            parse_ministry_barcode,
             render_calibration_preview,
         )
 
@@ -140,16 +144,121 @@ class OMRTemplatesMVS(AllMVS):
                 admin_status_bubbles=admin_bubbles,
             )
 
+        # Optional millimeter micro-nudge offsets for press-shift fine-tuning
+        def _safe_float(key, default=0.0):
+            try:
+                return float(request.data.get(key, default) or default)
+            except (TypeError, ValueError):
+                return default
+
+        manifest = apply_manifest_offsets(
+            manifest,
+            offset_x_mm=_safe_float("offset_x_mm", 0.0),
+            offset_y_mm=_safe_float("offset_y_mm", 0.0),
+            admin_offset_x_mm=_safe_float("admin_offset_x_mm", 0.0),
+            admin_offset_y_mm=_safe_float("admin_offset_y_mm", 0.0),
+            radius_delta_mm=_safe_float("radius_delta_mm", 0.0),
+        )
+
         preview_b64 = ""
+        test_read = None
+        run_test_read = str(request.data.get("run_test_read", "true")).strip().lower() not in ("false", "0", "no")
         sample_file = request.FILES.get("file") or request.FILES.get("sheet_image")
         if sample_file is not None:
             arr = np.frombuffer(sample_file.read(), dtype=np.uint8)
             img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
             if img is not None:
                 dpi = int(manifest.get("expected_scan_dpi", 254))
-                aligned = OpenCVOMREngine()._align_image(img, manifest, dpi)
-                preview_img = render_calibration_preview(aligned, manifest, dpi)
-                jpg = encode_display_jpeg(preview_img, max_dim=1600, quality=85)
+                engine = OpenCVOMREngine()
+                t0 = time.perf_counter()
+
+                if run_test_read:
+                    engine_res = engine.process(
+                        {"image": img},
+                        context={
+                            "template": manifest,
+                            "answer_key": {},
+                            "include_choice_crops": "none",
+                        },
+                    )
+                    res_data = engine_res.data or {}
+                    aligned = res_data.get("aligned_image")
+                    if aligned is None:
+                        aligned = engine._align_image(img, manifest, dpi)
+                    q_results = res_data.get("questions", [])
+                    admin_status = res_data.get("admin_status") or {"has_admin_flag": False, "active_flags": [], "details": {}}
+                    barcodes = detect_barcodes_with_boxes(aligned)
+
+                    qr_raw = next((b["value"] for b in barcodes if "QR" in b["type"]), "")
+                    bc_raw = next((b["value"] for b in barcodes if "QR" not in b["type"]), "")
+                    parsed_bc = parse_ministry_barcode(qr_raw, bc_raw)
+
+                    total_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+                    answered_count = sum(1 for q in q_results if (q.get("final_marked_choice") or q.get("marked_choice")))
+                    review_count = sum(1 for q in q_results if q.get("needs_review"))
+                    blank_count = max(0, len(q_results) - answered_count - review_count)
+                    confs = [float(q.get("final_confidence", 0.0)) for q in q_results]
+                    avg_conf_pct = round((sum(confs) / len(confs)) * 100.0, 1) if confs else 0.0
+
+                    formatted_questions = []
+                    for q in q_results:
+                        sel = q.get("final_marked_choice") or q.get("marked_choice")
+                        darkness_map = q.get("choice_confidences") or {}
+                        ai_res_map = q.get("ai_results") or {}
+                        ai_conf_map = q.get("ai_confidence") or {}
+                        choices_detail = []
+                        for ch_lbl in q.get("choices", []):
+                            pred_obj = ai_conf_map.get(ch_lbl) or {}
+                            choices_detail.append({
+                                "label": ch_lbl,
+                                "density_pct": round(float(darkness_map.get(ch_lbl, 0.0)) * 100.0, 1),
+                                "ai_state": ai_res_map.get(ch_lbl, "empty"),
+                                "ai_conf_pct": round(float(pred_obj.get("confidence", 0.0)) * 100.0, 1),
+                                "is_selected": sel is not None and str(sel) == str(ch_lbl),
+                            })
+                        formatted_questions.append({
+                            "question_id": q.get("question_id"),
+                            "selected": sel,
+                            "candidate": q.get("candidate_choice"),
+                            "bubble_state": q.get("bubble_state"),
+                            "confidence_pct": round(float(q.get("final_confidence", 0.0)) * 100.0, 1),
+                            "needs_review": bool(q.get("needs_review")),
+                            "reason_code": q.get("reason_code") or "",
+                            "choices": choices_detail,
+                        })
+
+                    test_read = {
+                        "processing_ms": total_ms,
+                        "timings": res_data.get("timings", {}),
+                        "detected_dpi": res_data.get("detected_dpi", dpi),
+                        "crops_sent_to_ai": res_data.get("crops_sent_to_ai", 0),
+                        "barcodes": barcodes,
+                        "parsed_barcode": parsed_bc,
+                        "admin_status": admin_status,
+                        "summary": {
+                            "total_questions": len(q_results),
+                            "answered_count": answered_count,
+                            "blank_count": blank_count,
+                            "review_count": review_count,
+                            "avg_confidence_pct": avg_conf_pct,
+                        },
+                        "questions": formatted_questions,
+                    }
+
+                    preview_img = render_calibration_preview(
+                        aligned,
+                        manifest,
+                        dpi,
+                        question_results=q_results,
+                        admin_status=admin_status,
+                        barcodes=barcodes,
+                    )
+                else:
+                    aligned = engine._align_image(img, manifest, dpi)
+                    barcodes = detect_barcodes_with_boxes(aligned)
+                    preview_img = render_calibration_preview(aligned, manifest, dpi, barcodes=barcodes)
+
+                jpg = encode_display_jpeg(preview_img, max_dim=1800, quality=88)
                 preview_b64 = "data:image/jpeg;base64," + base64.b64encode(jpg).decode("ascii")
 
         saved_id = None
@@ -178,5 +287,6 @@ class OMRTemplatesMVS(AllMVS):
             "total_questions": manifest.get("total_questions", 0),
             "admin_bubbles_count": len(manifest.get("admin_status_bubbles", [])),
             "preview_b64": preview_b64,
+            "test_read": test_read,
             "template_data": manifest,
         })

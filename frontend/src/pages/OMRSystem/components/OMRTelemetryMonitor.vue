@@ -27,6 +27,15 @@
             class="me-2"
           />
           <v-btn
+            color="deep-orange"
+            variant="tonal"
+            rounded="lg"
+            prepend-icon="mdi-flask-outline"
+            to="/omr-model-arena"
+          >
+            مختبر مقارنة النموذجين الخام
+          </v-btn>
+          <v-btn
             color="primary"
             variant="tonal"
             rounded="lg"

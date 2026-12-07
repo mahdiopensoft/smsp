@@ -463,8 +463,8 @@ class OpenCVOMREngine(BaseEngine):
         with timer.stage("crop_ms"):
             gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if len(image.shape) == 3 else image.copy()
 
-            # Dynamic block size based on DPI to avoid hollowing out solid bubble centers
-            block_size = min(int(scan_dpi / 6) | 1, 101)
+            # Dynamic block size based on DPI (~1.5x bubble diameter) to avoid hollowing solid centers even at 488+ DPI
+            block_size = min(int(scan_dpi / 3.5) | 1, 151)
             block_size = max(block_size, 31)
             binary = cv2.adaptiveThreshold(
                 gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, block_size, 8
@@ -481,6 +481,12 @@ class OpenCVOMREngine(BaseEngine):
             enable_ai_verification = detection_cfg.get("ai_verification", True)
             include_crops_mode = (context or {}).get("include_choice_crops", "review_only")
 
+            # Progressive column-coherent elastic tracking handles 3D paper curves & folds
+            # (up to ±9 mm continuous warp) without ever jumping across rows.
+            row_prior_offsets, row_pitches, precomputed_hits = self._compute_sheet_elastic_offsets(
+                binary, mcq_questions, scan_dpi
+            )
+
             extracted_list = []
             sheet_ai_refs = []   # (q_idx, choice_label)
             sheet_ai_crops = []  # flat list of all candidate crops across entire sheet
@@ -490,6 +496,9 @@ class OpenCVOMREngine(BaseEngine):
                     binary, gray, q["question_id"], q.get("choices", []), scan_dpi,
                     filled_threshold=filled_threshold,
                     empty_threshold=empty_threshold,
+                    prior_offset=row_prior_offsets.get(q_idx, (0, 0)),
+                    row_pitch_px=row_pitches.get(q_idx),
+                    precomputed_centers=precomputed_hits.get(q_idx),
                 )
                 extracted_list.append(extracted)
                 if enable_ai_verification:
@@ -573,11 +582,315 @@ class OpenCVOMREngine(BaseEngine):
             provider_used="opencv"
         )
 
+    def _find_physical_bubble_center(
+        self,
+        binary_image: np.ndarray,
+        pred_cx: int,
+        pred_cy: int,
+        bw: int,
+        bh: int,
+        max_snap_px: int,
+        snap_kernel: np.ndarray,
+    ):
+        """
+        Locate the exact physical center of a printed or filled circular bubble near (pred_cx, pred_cy).
+        Uses filled-contour distanceTransform core centroid instead of boundingRect midpoint so
+        stray pen-lift tails/flicks never shift the bubble center or trick AI into 'crossed'.
+        """
+        img_h, img_w = binary_image.shape[:2]
+        if bw < 6 or bh < 6:
+            return None
+
+        win_pad_x = max(int(bw * 0.85), max_snap_px + int(bw * 0.85) + 4)
+        win_pad_y = max(int(bh * 0.85), max_snap_px + int(bh * 0.85) + 4)
+        wx1 = max(0, pred_cx - win_pad_x)
+        wx2 = min(img_w, pred_cx + win_pad_x)
+        wy1 = max(0, pred_cy - win_pad_y)
+        wy2 = min(img_h, pred_cy + win_pad_y)
+        if wx2 <= wx1 or wy2 <= wy1:
+            return None
+
+        win_roi = binary_image[wy1:wy2, wx1:wx2]
+        closed_roi = cv2.morphologyEx(win_roi, cv2.MORPH_CLOSE, snap_kernel)
+        cnts, _ = cv2.findContours(closed_roi, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+        exp_r = min(bw, bh) * 0.5
+        min_r = max(2.5, exp_r * 0.58)
+        max_r = exp_r * 1.42
+        min_w, max_w = int(bw * 0.65), int(bw * 1.65)
+        min_h, max_h = int(bh * 0.65), int(bh * 1.65)
+        max_snap_sq = max_snap_px * max_snap_px
+
+        best_xy = None
+        best_dist = float("inf")
+        for c in cnts:
+            rx, ry, rw, rh = cv2.boundingRect(c)
+            if not (min_w <= rw <= max_w and min_h <= rh <= max_h):
+                continue
+
+            # Fill the outer contour interior so both empty rings and solid fills become clean disks,
+            # then use distanceTransform to find the true inscribed circle center (immune to pen tails).
+            mask = np.zeros((rh + 4, rw + 4), dtype=np.uint8)
+            shifted = c - np.array([[[rx - 2, ry - 2]]], dtype=c.dtype)
+            cv2.drawContours(mask, [shifted], -1, 255, -1)
+
+            dt = cv2.distanceTransform(mask, cv2.DIST_L2, 5)
+            max_d = float(dt.max())
+            if not (min_r <= max_d <= max_r):
+                continue
+
+            # Verify core circularity (reject merged double-blobs or elongated lines)
+            core_ys, core_xs = np.where(dt >= max_d * 0.50)
+            if core_xs.size == 0:
+                continue
+            core_w = int(core_xs.max() - core_xs.min()) + 1
+            core_h = int(core_ys.max() - core_ys.min()) + 1
+            core_ratio = core_w / float(max(1, core_h))
+            if not (0.68 <= core_ratio <= 1.48):
+                continue
+
+            peak_ys, peak_xs = np.where(dt >= max_d * 0.65)
+            if peak_xs.size == 0:
+                peak_xs, peak_ys = core_xs, core_ys
+            cand_x = int(round(wx1 + rx - 2 + float(np.mean(peak_xs))))
+            cand_y = int(round(wy1 + ry - 2 + float(np.mean(peak_ys))))
+
+            dist = (cand_x - pred_cx) ** 2 + (cand_y - pred_cy) ** 2
+            if dist <= max_snap_sq and dist < best_dist:
+                best_dist = dist
+                best_xy = (cand_x, cand_y)
+
+        return best_xy
+
+    def _compute_sheet_elastic_offsets(
+        self,
+        binary_image: np.ndarray,
+        mcq_questions: list,
+        dpi: int,
+    ) -> tuple:
+        """
+        Sheet-wide Progressive Column-Coherent Elastic Grid Tracker.
+        1. Clusters questions into physical vertical columns automatically (any layout/RTL/LTR).
+        2. Pass A: Locks strictly anchored rows within safe radius (< 0.42 * row_pitch).
+        3. Pass B: Marches 1 row at a time outward from anchored rows using damped linear
+           extrapolation so deep paper folds & 3D curves (up to ±9 mm) track seamlessly
+           without ever jumping across adjacent rows.
+        4. Pass C: Cross-column IDW fallback if an entire short column shifted > 2.4 mm.
+        Returns (row_prior_offsets: dict[q_idx, (dx, dy)], row_pitches: dict[q_idx, int]).
+        """
+        if not mcq_questions:
+            return {}, {}, {}
+
+        k_sz = max(3, int(self._mm_to_px(0.4, dpi)) | 1)
+        snap_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_sz, k_sz))
+
+        # 1. Extract template geometry per question
+        q_geoms = {}
+        for q_idx, q in enumerate(mcq_questions):
+            ch_list = []
+            for ch in q.get("choices", []):
+                b = ch.get("bubble_region", ch.get("region", {}))
+                bx = self._mm_to_px(b.get("dx_mm", 0), dpi)
+                by = self._mm_to_px(b.get("dy_mm", 0), dpi)
+                bw = self._mm_to_px(b.get("width_mm", 0), dpi)
+                bh = self._mm_to_px(b.get("height_mm", 0), dpi)
+                ch_list.append((ch.get("choice"), bx + bw // 2, by + bh // 2, bw, bh))
+            if not ch_list:
+                continue
+            xs = [c[1] for c in ch_list]
+            ys = [c[2] for c in ch_list]
+            q_geoms[q_idx] = {
+                "cx": float(np.mean(xs)),
+                "cy": float(np.mean(ys)),
+                "span_x": float(max(xs) - min(xs)),
+                "choices": ch_list,
+            }
+
+        if not q_geoms:
+            return {}, {}, {}
+
+        # 2. Group into vertical columns by template x-center
+        min_col_gap = self._mm_to_px(8.0, dpi)
+        sorted_q_by_x = sorted(q_geoms.keys(), key=lambda i: q_geoms[i]["cx"])
+        columns = []
+        for q_idx in sorted_q_by_x:
+            g = q_geoms[q_idx]
+            placed = False
+            for col in columns:
+                col_cx = float(np.mean([q_geoms[i]["cx"] for i in col]))
+                tol = max(min_col_gap, g["span_x"] * 0.45)
+                if abs(g["cx"] - col_cx) <= tol:
+                    col.append(q_idx)
+                    placed = True
+                    break
+            if not placed:
+                columns.append([q_idx])
+
+        default_pitch = self._mm_to_px(5.8, dpi)
+        col_pitches = []
+        row_pitches = {}
+        for col in columns:
+            col.sort(key=lambda i: q_geoms[i]["cy"])
+            diffs = [
+                q_geoms[col[k + 1]]["cy"] - q_geoms[col[k]]["cy"]
+                for k in range(len(col) - 1)
+                if q_geoms[col[k + 1]]["cy"] - q_geoms[col[k]]["cy"] > 4
+            ]
+            pitch = int(round(float(np.median(diffs)))) if diffs else default_pitch
+            col_pitches.append(pitch)
+            for q_idx in col:
+                row_pitches[q_idx] = pitch
+
+        spread_tol = self._mm_to_px(1.2, dpi)
+        max_total_shift = self._mm_to_px(9.0, dpi)
+        max_step_delta = self._mm_to_px(1.3, dpi)
+
+        locked_hits = {}  # q_idx -> {choice_label: (cx, cy)}
+
+        def _probe_row(q_idx: int, prior_dx: int, prior_dy: int, radius_px: int):
+            chs = q_geoms[q_idx]["choices"]
+            n_ch = len(chs)
+            dxs, dys = [], []
+            found_map = {}
+            for ch_lbl, ecx, ecy, bw, bh in chs:
+                found = self._find_physical_bubble_center(
+                    binary_image, ecx + prior_dx, ecy + prior_dy, bw, bh, radius_px, snap_kernel
+                )
+                if found is not None:
+                    dxs.append(found[0] - ecx)
+                    dys.append(found[1] - ecy)
+                    found_map[ch_lbl] = found
+
+            min_hits = 2 if n_ch >= 2 else 1
+            if len(dxs) < min_hits:
+                return None
+
+            med_dx = float(np.median(dxs))
+            med_dy = float(np.median(dys))
+            # Check inlier consistency across choices in the row
+            inliers = [
+                (dx, dy) for dx, dy in zip(dxs, dys)
+                if abs(dx - med_dx) <= spread_tol and abs(dy - med_dy) <= spread_tol
+            ]
+            if len(inliers) < min_hits:
+                return None
+
+            final_dx = int(round(float(np.median([p[0] for p in inliers]))))
+            final_dy = int(round(float(np.median([p[1] for p in inliers]))))
+            if (final_dx * final_dx + final_dy * final_dy) > (max_total_shift * max_total_shift):
+                return None
+            locked_hits[q_idx] = found_map
+            return (final_dx, final_dy)
+
+        locked = {}  # q_idx -> (dx, dy)
+
+        # 3. Pass A: Strict initial anchor lock directly around rigid template coords
+        for col, pitch in zip(columns, col_pitches):
+            strict_r = max(6, min(self._mm_to_px(2.4, dpi), int(pitch * 0.42)))
+            for q_idx in col:
+                res = _probe_row(q_idx, 0, 0, strict_r)
+                if res is not None:
+                    locked[q_idx] = res
+
+        # 4. Pass B: Bidirectional 1-row wave propagation inside each column
+        def _propagate_column(col, pitch):
+            prop_r = max(6, min(self._mm_to_px(1.8, dpi), int(pitch * 0.36)))
+            for _ in range(len(col)):
+                progressed = False
+                for pos, q_idx in enumerate(col):
+                    if q_idx in locked:
+                        continue
+                    has_up = pos > 0 and col[pos - 1] in locked
+                    has_dn = pos + 1 < len(col) and col[pos + 1] in locked
+                    if not (has_up or has_dn):
+                        continue
+
+                    if has_up and has_dn:
+                        ux, uy = locked[col[pos - 1]]
+                        dx_n, dy_n = locked[col[pos + 1]]
+                        pred_dx = int(round((ux + dx_n) * 0.5))
+                        pred_dy = int(round((uy + dy_n) * 0.5))
+                    elif has_up:
+                        ux, uy = locked[col[pos - 1]]
+                        if pos >= 2 and col[pos - 2] in locked:
+                            u2x, u2y = locked[col[pos - 2]]
+                            step_x = max(-max_step_delta, min(max_step_delta, ux - u2x))
+                            step_y = max(-max_step_delta, min(max_step_delta, uy - u2y))
+                            pred_dx = int(round(ux + 0.75 * step_x))
+                            pred_dy = int(round(uy + 0.75 * step_y))
+                        else:
+                            pred_dx, pred_dy = ux, uy
+                    else:
+                        dx_n, dy_n = locked[col[pos + 1]]
+                        if pos + 2 < len(col) and col[pos + 2] in locked:
+                            d2x, d2y = locked[col[pos + 2]]
+                            step_x = max(-max_step_delta, min(max_step_delta, dx_n - d2x))
+                            step_y = max(-max_step_delta, min(max_step_delta, dy_n - d2y))
+                            pred_dx = int(round(dx_n + 0.75 * step_x))
+                            pred_dy = int(round(dy_n + 0.75 * step_y))
+                        else:
+                            pred_dx, pred_dy = dx_n, dy_n
+
+                    res = _probe_row(q_idx, pred_dx, pred_dy, prop_r)
+                    if res is not None:
+                        locked[q_idx] = res
+                        progressed = True
+                if not progressed:
+                    break
+
+        for col, pitch in zip(columns, col_pitches):
+            _propagate_column(col, pitch)
+
+        # 5. Pass C: Cross-column IDW seeding if an entire column failed Pass A
+        if locked:
+            for col, pitch in zip(columns, col_pitches):
+                if any(q_idx in locked for q_idx in col):
+                    continue
+                prop_r = max(6, min(self._mm_to_px(2.2, dpi), int(pitch * 0.40)))
+                for q_idx in col:
+                    gx, gy = q_geoms[q_idx]["cx"], q_geoms[q_idx]["cy"]
+                    w_sum, dx_sum, dy_sum = 0.0, 0.0, 0.0
+                    for lk_idx, (ldx, ldy) in locked.items():
+                        d2 = (gx - q_geoms[lk_idx]["cx"]) ** 2 + (gy - q_geoms[lk_idx]["cy"]) ** 2 + 1.0
+                        w = 1.0 / d2
+                        w_sum += w
+                        dx_sum += w * ldx
+                        dy_sum += w * ldy
+                    if w_sum > 0:
+                        res = _probe_row(q_idx, int(round(dx_sum / w_sum)), int(round(dy_sum / w_sum)), prop_r)
+                        if res is not None:
+                            locked[q_idx] = res
+                if any(q_idx in locked for q_idx in col):
+                    _propagate_column(col, pitch)
+
+        # 6. Build final prior map (remaining unlocked rows smoothly inherit nearest locked neighbor)
+        priors = dict(locked)
+        for col in columns:
+            for pos, q_idx in enumerate(col):
+                if q_idx in priors:
+                    continue
+                # Find nearest locked row in the same column
+                best_offset = None
+                best_step = 9999
+                for other_pos, other_idx in enumerate(col):
+                    if other_idx in locked and abs(other_pos - pos) < best_step:
+                        best_step = abs(other_pos - pos)
+                        best_offset = locked[other_idx]
+                if best_offset is not None:
+                    priors[q_idx] = best_offset
+                else:
+                    priors[q_idx] = (0, 0)
+
+        return priors, row_pitches, locked_hits
+
     def _extract_question_candidates(
         self, binary_image: np.ndarray, gray_image: np.ndarray,
         question_id: int, choices: list, dpi: int,
         filled_threshold: float = FILLED_THRESHOLD,
         empty_threshold: float = EMPTY_THRESHOLD,
+        prior_offset: tuple = (0, 0),
+        row_pitch_px: int = None,
+        precomputed_centers: dict = None,
     ) -> dict:
         """Pass 1: Extract physical darkness, classical states, and candidate crops for one question."""
         darkness_values   = {}
@@ -585,6 +898,24 @@ class OpenCVOMREngine(BaseEngine):
         bubble_crops      = {}   # raw gray crops per choice (for UI & AI)
 
         actual_centers = {}
+        img_h, img_w = binary_image.shape[:2]
+        k_sz = max(3, int(self._mm_to_px(0.4, dpi)) | 1)
+        snap_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_sz, k_sz))
+
+        prior_dx, prior_dy = int(prior_offset[0]), int(prior_offset[1])
+        has_prior = (prior_dx != 0 or prior_dy != 0)
+        base_snap_px = self._mm_to_px(1.8 if has_prior else 2.6, dpi)
+        if row_pitch_px and row_pitch_px > 10:
+            max_snap_px = max(6, min(base_snap_px, int(row_pitch_px * 0.42)))
+        else:
+            max_snap_px = base_snap_px
+        consensus_tol_px_sq = self._mm_to_px(1.4, dpi) ** 2
+
+        # ── Pass 1A: Elastic Row-Consensus Local Bubble Snapping ──────
+        # Searches around elastic column prior using distanceTransform core centroids
+        # (immune to stray pen-lift tails that otherwise shift boundingRect upward).
+        row_meta = []
+        matched_pts = []  # (expected_cx, dx, dy)
         for choice_data in choices:
             choice_label = choice_data["choice"]
             safe = choice_data.get("safe_region", choice_data.get("region", {}))
@@ -598,40 +929,52 @@ class OpenCVOMREngine(BaseEngine):
             expected_cx = bx + bw // 2
             expected_cy = by + bh // 2
 
-            # ── Dynamic Local Bubble Snapping ─────────────────────────
-            # Search in a local window around expected position for the true printed circle.
-            # Window must be large enough to contain the complete bubble ring (radius ~2.1mm)
-            # without clipping the top/bottom edges into severed arcs, while remaining safe from adjacent rows (~5.4mm pitch).
-            win_pad_x = max(int(bw * 0.60), self._mm_to_px(2.2, dpi))
-            win_pad_y = max(int(bh * 0.60), self._mm_to_px(2.2, dpi))
-            img_h, img_w = binary_image.shape[:2]
+            if precomputed_centers is not None and choice_label in precomputed_centers:
+                cand_xy = precomputed_centers[choice_label]
+            else:
+                cand_xy = self._find_physical_bubble_center(
+                    binary_image,
+                    expected_cx + prior_dx,
+                    expected_cy + prior_dy,
+                    bw, bh,
+                    max_snap_px,
+                    snap_kernel,
+                )
 
-            wx1 = max(0, expected_cx - win_pad_x)
-            wx2 = min(img_w, expected_cx + win_pad_x)
-            wy1 = max(0, expected_cy - win_pad_y)
-            wy2 = min(img_h, expected_cy + win_pad_y)
+            if cand_xy is not None:
+                matched_pts.append((expected_cx, cand_xy[0] - expected_cx, cand_xy[1] - expected_cy))
 
-            best_cx, best_cy = expected_cx, expected_cy
-            max_snap_px_sq = self._mm_to_px(1.0, dpi) ** 2  # Max allowable snap distance: 1.0 mm
-            if wx2 > wx1 and wy2 > wy1:
-                win_roi = binary_image[wy1:wy2, wx1:wx2]
-                k_sz = max(3, int(self._mm_to_px(0.4, dpi)) | 1)
-                kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_sz, k_sz))
-                closed_roi = cv2.morphologyEx(win_roi, cv2.MORPH_CLOSE, kernel)
-                cnts, _ = cv2.findContours(closed_roi, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-                best_dist = float('inf')
-                for c in cnts:
-                    rx, ry, rw, rh = cv2.boundingRect(c)
-                    # Require full bubble dimensions and circular aspect ratio to prevent snapping to sliced arcs
-                    if int(bw * 0.75) <= rw <= int(bw * 1.35) and int(bh * 0.75) <= rh <= int(bh * 1.35):
-                        ratio = rw / float(max(1, rh))
-                        if 0.80 <= ratio <= 1.25:
-                            c_cand_x = wx1 + rx + rw // 2
-                            c_cand_y = wy1 + ry + rh // 2
-                            dist = (c_cand_x - expected_cx) ** 2 + (c_cand_y - expected_cy) ** 2
-                            if dist <= max_snap_px_sq and dist < best_dist:
-                                best_dist = dist
-                                best_cx, best_cy = c_cand_x, c_cand_y
+            row_meta.append((choice_label, safe, bw, bh, expected_cx, expected_cy, cand_xy))
+
+        if matched_pts:
+            med_dx = int(round(float(np.median([p[1] for p in matched_pts]))))
+            med_dy = int(round(float(np.median([p[2] for p in matched_pts]))))
+        else:
+            med_dx, med_dy = prior_dx, prior_dy
+
+        # Fit gentle linear tilt across row choices when >= 3 choices matched (handles slanted folds)
+        tilt_slope_y = 0.0
+        tilt_ref_x = 0.0
+        if len(matched_pts) >= 3:
+            m_xs = np.array([p[0] for p in matched_pts], dtype=np.float64)
+            m_dys = np.array([p[2] for p in matched_pts], dtype=np.float64)
+            x_var = float(np.var(m_xs))
+            if x_var > 25.0:
+                tilt_ref_x = float(np.mean(m_xs))
+                raw_slope = float(np.mean((m_xs - tilt_ref_x) * (m_dys - float(np.mean(m_dys)))) / x_var)
+                # Clamp slope to physically plausible paper tilt (<= 0.15 rad ~ 8.5 deg)
+                tilt_slope_y = max(-0.15, min(0.15, raw_slope))
+
+        # ── Pass 1B: Extract Darkness & Crops at Consensus-Snapped Centers ──
+        for choice_label, safe, bw, bh, expected_cx, expected_cy, cand_xy in row_meta:
+            row_dy_est = med_dy + int(round(tilt_slope_y * (expected_cx - tilt_ref_x))) if tilt_slope_y != 0.0 else med_dy
+            cons_cx = max(bw // 2, min(img_w - bw // 2, expected_cx + med_dx))
+            cons_cy = max(bh // 2, min(img_h - bh // 2, expected_cy + row_dy_est))
+            if cand_xy is not None:
+                err_sq = (cand_xy[0] - cons_cx) ** 2 + (cand_xy[1] - cons_cy) ** 2
+                best_cx, best_cy = cand_xy if err_sq <= consensus_tol_px_sq else (cons_cx, cons_cy)
+            else:
+                best_cx, best_cy = cons_cx, cons_cy
 
             actual_centers[choice_label] = (best_cx, best_cy)
 
@@ -749,6 +1092,10 @@ class OpenCVOMREngine(BaseEngine):
             elif d_val <= empty_threshold and pred_lbl in ["filled", "crossed"]:
                 ai_lbl = "empty"
                 pred["confidence"] = 0.95
+            # Safeguard 4: Reject ultra-low-confidence (<50%) YOLO "filled" noise on low-ink empty printed letters
+            elif d_val < 0.40 and pred_lbl == "filled" and pred_conf < 0.50:
+                ai_lbl = "empty"
+                pred["confidence"] = 0.90
             else:
                 ai_lbl = pred_lbl
 

@@ -132,6 +132,14 @@ def setup_omr_screens():
             "order": 11,
             "component": "OMRScannerLabView"
         },
+        {
+            "route": "omr-model-arena",
+            "name_ar": "مختبر مقارنة نماذج الذكاء",
+            "name_en": "OMR AI Model Arena",
+            "icon": "scale-balance",
+            "order": 12,
+            "component": "OMRModelArenaView"
+        },
         # شاشات العمليات والربط الفرعية (screen_type: 2 - ديناميكية بدون ظهور في القائمة الرئيسية)
         {
             "route": "omr-full-extraction",
@@ -139,7 +147,7 @@ def setup_omr_screens():
             "name_ar": "محرك الاستخراج والتكامل المباشر",
             "name_en": "OMR Full Extraction",
             "icon": "api",
-            "order": 12,
+            "order": 13,
             "component": "OMRFullExtractionView",
             "screen_type": 2
         }
