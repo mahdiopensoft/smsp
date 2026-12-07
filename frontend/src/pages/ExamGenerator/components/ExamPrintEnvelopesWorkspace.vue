@@ -1,25 +1,12 @@
 <template>
   <div class="exam-envelopes-workspace">
-    <!-- Top Visual Workflow Progress Stepper -->
-    <div class="rounded-xl border border-slate-200 bg-slate-50 pa-3 mb-4">
-      <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-        <div class="d-flex align-center gap-2 flex-wrap">
-          <div
-            v-for="st in workflowSteps"
-            :key="st.value"
-            class="step-pill d-flex align-center gap-2 px-3 py-1.5 rounded-lg cursor-pointer"
-            :class="{
-              'is-active': activeStep === st.value,
-              'is-done': st.done && activeStep !== st.value,
-            }"
-            @click="activeStep = st.value"
-          >
-            <span class="step-num">{{ st.value }}</span>
-            <span class="text-caption font-weight-black">{{ st.label }}</span>
-            <v-icon v-if="st.done" size="14" color="success">mdi-check-circle</v-icon>
-          </div>
+    <!-- Official 4-Stage Interactive Workflow Stepper -->
+    <div class="workflow-stepper-shell rounded-2xl border border-slate-200 bg-white pa-3 mb-5">
+      <div class="d-flex align-center justify-space-between flex-wrap gap-2 pb-3 mb-3 border-b border-slate-200 px-1">
+        <div class="d-flex align-center gap-2">
+          <v-icon size="18" color="primary">mdi-timeline-check-outline</v-icon>
+          <span class="text-subtitle-2 font-weight-black text-slate-800">مراحل التجهيز والمظاريف والطباعة السرية</span>
         </div>
-
         <div class="d-flex align-center gap-2">
           <custom-btn
             type="show"
@@ -27,6 +14,7 @@
             icon="mdi-cog-outline"
             variant="outlined"
             color="primary"
+            size="small"
             class="font-weight-bold"
             :click="() => $router.push('/exam-print-settings')"
           />
@@ -36,10 +24,49 @@
             icon="mdi-refresh"
             variant="tonal"
             color="secondary"
+            size="small"
             :loading="loading"
             :click="loadAll"
           />
         </div>
+      </div>
+
+      <div class="workflow-steps-grid">
+        <button
+          v-for="(st, idx) in workflowSteps"
+          :key="st.value"
+          type="button"
+          class="workflow-step-card"
+          :class="{
+            'is-active': activeStep === st.value,
+            'is-done': st.done && activeStep !== st.value,
+          }"
+          @click="activeStep = st.value"
+        >
+          <div class="d-flex align-center justify-space-between w-100 mb-1.5">
+            <div class="d-flex align-center gap-2">
+              <span class="step-index-badge">
+                <v-icon v-if="st.done && activeStep !== st.value" size="14">mdi-check</v-icon>
+                <span v-else>{{ st.value }}</span>
+              </span>
+              <v-icon size="17" class="step-card-icon">{{ st.icon }}</v-icon>
+            </div>
+            <v-chip
+              v-if="st.badge"
+              size="x-small"
+              :color="activeStep === st.value ? 'primary' : (st.done ? 'success' : 'secondary')"
+              :variant="activeStep === st.value ? 'flat' : 'tonal'"
+              class="font-weight-bold font-mono"
+            >
+              {{ st.badge }}
+            </v-chip>
+          </div>
+          <div class="step-card-title">{{ st.label }}</div>
+          <div class="step-card-sub">{{ st.subtitle }}</div>
+          <v-icon v-if="idx < workflowSteps.length - 1" size="16" class="step-connector-arrow d-none d-lg-inline-flex">
+            mdi-chevron-left
+          </v-icon>
+        </button>
       </div>
     </div>
 
@@ -241,30 +268,56 @@
     <!-- STEP 2: ENVELOPES PLAN PREVIEW & GENERATION             -->
     <!-- ═══════════════════════════════════════════════════════ -->
     <div v-show="activeStep === 2">
-      <!-- KPI Summary Strip -->
-      <div
-        class="d-grid mb-4 rounded-xl border border-slate-200 overflow-hidden bg-white"
-        style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));"
-      >
-        <div class="pa-3 border-e border-slate-200 text-center">
-          <div class="text-h6 font-weight-black text-primary">{{ displaySummary.totalEnvelopes || 0 }}</div>
-          <div class="text-caption font-weight-bold text-medium-emphasis">إجمالي المظاريف</div>
+      <!-- Sleek 5-Card Horizontal KPI Summary Row -->
+      <div class="envelope-kpi-grid mb-4">
+        <div class="envelope-kpi-card">
+          <div class="kpi-icon-box kpi-primary">
+            <v-icon size="20">mdi-package-variant-closed</v-icon>
+          </div>
+          <div>
+            <div class="kpi-value text-primary">{{ displaySummary.totalEnvelopes || 0 }}</div>
+            <div class="kpi-label">إجمالي المظاريف</div>
+          </div>
         </div>
-        <div class="pa-3 border-e border-slate-200 text-center">
-          <div class="text-h6 font-weight-black text-indigo">{{ displaySummary.totalCenters || 0 }}</div>
-          <div class="text-caption font-weight-bold text-medium-emphasis">المراكز الامتحانية</div>
+
+        <div class="envelope-kpi-card">
+          <div class="kpi-icon-box kpi-indigo">
+            <v-icon size="20">mdi-office-building-marker-outline</v-icon>
+          </div>
+          <div>
+            <div class="kpi-value text-indigo">{{ displaySummary.totalCenters || 0 }}</div>
+            <div class="kpi-label">المراكز الامتحانية</div>
+          </div>
         </div>
-        <div class="pa-3 border-e border-slate-200 text-center">
-          <div class="text-h6 font-weight-black text-slate-900">{{ displaySummary.totalStudents || 0 }}</div>
-          <div class="text-caption font-weight-bold text-medium-emphasis">الأوراق الأساسية</div>
+
+        <div class="envelope-kpi-card">
+          <div class="kpi-icon-box kpi-slate">
+            <v-icon size="20">mdi-file-document-multiple-outline</v-icon>
+          </div>
+          <div>
+            <div class="kpi-value text-slate-900">{{ displaySummary.totalStudents || 0 }}</div>
+            <div class="kpi-label">الأوراق الأساسية</div>
+          </div>
         </div>
-        <div class="pa-3 border-e border-slate-200 text-center">
-          <div class="text-h6 font-weight-black text-teal-darken-1">{{ displaySummary.totalReserveSheets || 0 }}</div>
-          <div class="text-caption font-weight-bold text-medium-emphasis">أوراق الاحتياط</div>
+
+        <div class="envelope-kpi-card">
+          <div class="kpi-icon-box kpi-teal">
+            <v-icon size="20">mdi-plus-box-multiple-outline</v-icon>
+          </div>
+          <div>
+            <div class="kpi-value text-teal-darken-1">{{ displaySummary.totalReserveSheets || 0 }}</div>
+            <div class="kpi-label">أوراق الاحتياط</div>
+          </div>
         </div>
-        <div class="pa-3 text-center">
-          <div class="text-h6 font-weight-black text-amber-darken-3">{{ pauseCheckpointsCount }}</div>
-          <div class="text-caption font-weight-bold text-medium-emphasis">نقاط إيقاف الطباعة</div>
+
+        <div class="envelope-kpi-card">
+          <div class="kpi-icon-box kpi-amber">
+            <v-icon size="20">mdi-pause-octagon-outline</v-icon>
+          </div>
+          <div>
+            <div class="kpi-value text-amber-darken-3">{{ pauseCheckpointsCount }}</div>
+            <div class="kpi-label">نقاط إيقاف الطباعة</div>
+          </div>
         </div>
       </div>
 
@@ -896,13 +949,46 @@ export default {
     },
 
     workflowSteps() {
-      const hasEnvs = this.envelopes.length > 0
-      const anyPrinted = this.envelopes.some(e => ['printed', 'verified_sealed', 'dispatched'].includes(e.status))
+      const envCount = this.envelopes.length
+      const hasEnvs = envCount > 0
+      const printedCount = this.envelopes.filter(e => ['printed', 'verified_sealed', 'dispatched'].includes(e.status)).length
+      const anyPrinted = printedCount > 0
+      const centersCount = this.displaySummary?.totalCenters || this.envelopesByCenter.length || 0
+      const reprintsCount = this.reprintLogs.length
+
       return [
-        { value: 1, label: '1. إعدادات الطباعة والمظاريف', done: true },
-        { value: 2, label: '2. خطة وتوزيع المظاريف', done: hasEnvs },
-        { value: 3, label: '3. الطباعة والملصقات والتوقف', done: anyPrinted },
-        { value: 4, label: '4. سجل التالف وإعادة الطباعة', done: false },
+        {
+          value: 1,
+          label: 'إعدادات الطباعة والمظاريف',
+          subtitle: `سعة ${this.settingsForm.envelope_capacity || 110} ورقة • ${this.hasExamOverride ? 'إعداد مخصّص' : 'الافتراضي'}`,
+          icon: 'mdi-tune-variant',
+          badge: `${this.settingsForm.envelope_capacity || 110}/مظروف`,
+          done: true,
+        },
+        {
+          value: 2,
+          label: 'خطة وتوزيع المظاريف',
+          subtitle: hasEnvs ? `${envCount} مظروف على ${centersCount} مركز` : 'معاينة واعتماد التوزيع',
+          icon: 'mdi-package-variant-closed',
+          badge: hasEnvs ? `${envCount} مظروف` : 'بانتظار التوليد',
+          done: hasEnvs,
+        },
+        {
+          value: 3,
+          label: 'الطباعة والملصقات والتوقف',
+          subtitle: hasEnvs ? `طُبع ${printedCount} من ${envCount} مظروف` : 'طباعة متتابعة + ملصقات QR',
+          icon: 'mdi-printer-pos-outline',
+          badge: hasEnvs ? `${printedCount}/${envCount}` : null,
+          done: anyPrinted && printedCount === envCount,
+        },
+        {
+          value: 4,
+          label: 'سجل التالف وإعادة الطباعة',
+          subtitle: reprintsCount ? `${reprintsCount} عملية موثّقة أمنياً` : 'لا توجد أوراق تالفة مسجلة',
+          icon: 'mdi-shield-alert-outline',
+          badge: reprintsCount ? `${reprintsCount}` : null,
+          done: false,
+        },
       ]
     },
 
@@ -1280,39 +1366,184 @@ export default {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03);
 }
 
-.step-pill {
-  background: rgb(var(--v-theme-surface));
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  transition: all 0.15s ease;
+.workflow-stepper-shell {
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
 }
 
-.step-pill.is-active {
-  background: rgb(var(--v-theme-primary));
+.workflow-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.workflow-step-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: right;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  background: #f8fafc;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.workflow-step-card:hover {
+  border-color: rgba(var(--v-theme-primary), 0.45);
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+.workflow-step-card.is-active {
+  background: rgba(var(--v-theme-primary), 0.06);
   border-color: rgb(var(--v-theme-primary));
-  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(var(--v-theme-primary), 0.12);
 }
 
-.step-pill.is-active .step-num {
-  background: rgba(255, 255, 255, 0.25);
-  color: #ffffff;
+.workflow-step-card.is-done {
+  background: #ffffff;
+  border-color: rgba(22, 163, 74, 0.35);
 }
 
-.step-pill.is-done {
-  border-color: rgba(22, 163, 74, 0.45);
-  background: rgba(22, 163, 74, 0.06);
-}
-
-.step-num {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: rgba(148, 163, 184, 0.2);
+.step-index-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: #e2e8f0;
+  color: #334155;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 0.76rem;
   font-weight: 900;
-  font-family: monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  transition: all 0.18s ease;
+}
+
+.workflow-step-card.is-active .step-index-badge {
+  background: rgb(var(--v-theme-primary));
+  color: #ffffff;
+}
+
+.workflow-step-card.is-done .step-index-badge {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.step-card-icon {
+  color: #64748b;
+}
+
+.workflow-step-card.is-active .step-card-icon {
+  color: rgb(var(--v-theme-primary));
+}
+
+.workflow-step-card.is-done .step-card-icon {
+  color: #16a34a;
+}
+
+.step-card-title {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.workflow-step-card.is-active .step-card-title {
+  color: rgb(var(--v-theme-primary));
+}
+
+.step-card-sub {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+  margin-top: 3px;
+  line-height: 1.35;
+}
+
+.step-connector-arrow {
+  position: absolute;
+  left: -13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  z-index: 2;
+  background: #ffffff;
+  border-radius: 50%;
+}
+
+@media (max-width: 960px) {
+  .workflow-steps-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .workflow-steps-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.envelope-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.envelope-kpi-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.kpi-icon-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.kpi-primary { background: rgba(var(--v-theme-primary), 0.1); color: rgb(var(--v-theme-primary)); }
+.kpi-indigo { background: rgba(63, 81, 181, 0.1); color: #3949ab; }
+.kpi-slate { background: rgba(51, 65, 85, 0.09); color: #334155; }
+.kpi-teal { background: rgba(0, 137, 123, 0.1); color: #00897b; }
+.kpi-amber { background: rgba(245, 158, 11, 0.12); color: #d97706; }
+
+.kpi-value {
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1.15;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.kpi-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+@media (max-width: 1100px) {
+  .envelope-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .envelope-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .gap-1 { gap: 4px; }

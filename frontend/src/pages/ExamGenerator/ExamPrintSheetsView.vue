@@ -1,9 +1,9 @@
 <template>
   <div class="qb-print-sheets-v4" :class="dialogMode ? 'pa-2' : 'pa-4 pa-md-8'">
-    <!-- Non-printable Action Header -->
+    <!-- Non-printable Standalone Action Header -->
     <div
       v-if="!dialogMode"
-      class="d-print-none mb-6 d-flex align-center justify-space-between flex-wrap gap-3 pa-4 rounded-2xl main-card"
+      class="d-print-none mb-5 d-flex align-center justify-space-between flex-wrap gap-3 pa-4 rounded-2xl main-card"
     >
       <div class="d-flex align-center">
         <back-to class="me-2" @click="router.back()" />
@@ -11,15 +11,61 @@
           <v-icon size="22">mdi-checkbox-marked-circle-outline</v-icon>
         </v-avatar>
         <div>
-          <h1 class="text-h6 font-weight-black mb-0">طباعة أوراق التظليل (Bubble Sheet)</h1>
-          <span class="text-caption text-medium-emphasis">أوراق الإجابة والمقابلة الآلية المخصصة لأجهزة الماسح الضوئي</span>
+          <h1 class="text-h6 font-weight-black mb-0">طباعة أوراق التظليل الرسمية (OMR)</h1>
+          <span class="text-caption text-medium-emphasis">
+            ورقة الإجابة الوزارية المعتمدة لأجهزة المسح الضوئي (مع الباركود وQR وعلامات المحاذاة)
+          </span>
         </div>
       </div>
 
+      <div class="d-flex align-center gap-2 flex-wrap">
+        <div v-if="versionOptions.length > 1" style="min-width: 170px;">
+          <auto-list
+            v-model="selectedVersionId"
+            name="LocalTextOption"
+            :objects="versionOptions"
+            cols="12"
+            class="pa-0"
+            label="النموذج"
+            icon="format-list-bulleted-type"
+            :add="false"
+            :clearable="false"
+            @update:model-value="onVersionChange"
+          />
+        </div>
+
+        <custom-btn
+          type="show"
+          label="تصدير PDF (600 DPI)"
+          icon="mdi-file-pdf-box"
+          variant="tonal"
+          color="indigo"
+          class="font-weight-bold"
+          :loading="exportingPdf"
+          :disabled="loading || !exam"
+          :click="exportPdf"
+        />
+        <custom-btn
+          type="add"
+          label="طباعة ورقة OMR"
+          icon="mdi-printer"
+          color="primary"
+          class="font-weight-bold px-6"
+          :disabled="loading || !exam"
+          :click="print"
+        />
+      </div>
+    </div>
+
+    <!-- Unified Controls Bar (Blank vs Key + A5 vs A4 + Actions in Dialog Mode) -->
+    <div
+      class="d-print-none mb-4 d-flex align-center justify-space-between flex-wrap gap-3 pa-3 px-4 rounded-xl main-card"
+    >
       <div class="d-flex align-center gap-3 flex-wrap">
-        <!-- Segmented Toggle Mode Button -->
+        <!-- Blank Sheet vs Filled Answer Key -->
         <div class="segmented-mode-bar pa-1 rounded-xl">
           <button
+            type="button"
             class="segmented-mode-btn font-weight-bold"
             :class="{ 'is-active': sheetMode === 'blank' }"
             @click="sheetMode = 'blank'"
@@ -28,6 +74,7 @@
             ورقة الطالب الفارغة
           </button>
           <button
+            type="button"
             class="segmented-mode-btn font-weight-bold"
             :class="{ 'is-active': sheetMode === 'key' }"
             @click="sheetMode = 'key'"
@@ -36,140 +83,88 @@
             مفتاح الإجابة المظلل
           </button>
         </div>
+      </div>
 
+      <div v-if="dialogMode" class="d-flex align-center gap-2 flex-wrap">
+        <custom-btn
+          type="show"
+          label="PDF (600 DPI)"
+          icon="mdi-file-pdf-box"
+          variant="tonal"
+          color="indigo"
+          class="font-weight-bold"
+          :loading="exportingPdf"
+          :disabled="loading || !exam"
+          :click="exportPdf"
+        />
         <custom-btn
           type="add"
-          label="طباعة"
+          label="طباعة ورقة OMR"
           icon="mdi-printer"
           color="primary"
-          class="font-weight-bold px-6"
+          class="font-weight-bold px-5"
+          :disabled="loading || !exam"
           :click="print"
         />
       </div>
-    </div>
 
-    <!-- Compact Dialog Action Bar -->
-    <div
-      v-else
-      class="d-print-none mb-4 d-flex align-center justify-space-between flex-wrap gap-3 pa-3 px-4 rounded-xl main-card"
-    >
-      <div class="segmented-mode-bar pa-1 rounded-xl">
-        <button
-          class="segmented-mode-btn font-weight-bold"
-          :class="{ 'is-active': sheetMode === 'blank' }"
-          @click="sheetMode = 'blank'"
-        >
-          <v-icon start size="16">mdi-file-outline</v-icon>
-          ورقة الطالب الفارغة
-        </button>
-        <button
-          class="segmented-mode-btn font-weight-bold"
-          :class="{ 'is-active': sheetMode === 'key' }"
-          @click="sheetMode = 'key'"
-        >
-          <v-icon start size="16">mdi-key</v-icon>
-          مفتاح الإجابة المظلل
-        </button>
+      <div v-else class="d-flex align-center gap-2 text-caption text-medium-emphasis">
+        <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold font-mono">
+          {{ totalQuestionsCount }} سؤال
+        </v-chip>
+        <v-chip v-if="modelCode" size="x-small" color="teal-darken-1" variant="tonal" class="font-weight-bold font-mono">
+          نموذج {{ modelCode }}
+        </v-chip>
       </div>
-
-      <custom-btn
-        type="add"
-        label="طباعة ورقة OMR"
-        icon="mdi-printer"
-        color="primary"
-        class="font-weight-bold px-5"
-        :disabled="loading || !exam"
-        :click="print"
-      />
     </div>
 
     <!-- Loading State -->
     <div v-if="loading" class="text-center py-12 main-card rounded-2xl">
       <v-progress-circular indeterminate color="primary" size="48" class="mb-3" />
-      <p class="text-subtitle-1 font-weight-bold">جاري تحميل أوراق التظليل...</p>
+      <p class="text-subtitle-1 font-weight-bold">جاري تجهيز ورقة التظليل الوزارية الرسمية...</p>
     </div>
 
-    <!-- Printable Content Paper Container -->
-    <div ref="paperSheetRef" class="print-paper-sheet pa-8 rounded-2xl mx-auto" v-else-if="exam">
-      <!-- Sheet Header -->
-      <div class="exam-header mb-6 pb-4 border-b-2 border-slate-300">
-        <v-row align="center">
-          <v-col cols="8">
-            <div class="text-caption text-medium-emphasis mb-1">نظام بنك الأسئلة - أوراق التظليل الآلية</div>
-            <h1 class="text-h5 font-weight-black mb-1">{{ exam.title }}</h1>
-            <p class="text-body-2 font-weight-bold text-primary mb-0">
-              {{ sheetMode === 'key' ? 'مفتاح الإجابة النموذجية (Bubble Sheet Key)' : 'ورقة إجابة الطالب (Bubble Sheet Answer Sheet)' }}
-            </p>
-          </v-col>
-          <v-col cols="4" class="text-left">
-            <div class="box-border pa-3 text-center rounded-xl">
-              <span class="text-caption font-weight-bold d-block mb-1">رقم الطالب الأكاديمي</span>
-              <div class="id-grid justify-center">
-                <div v-for="n in 6" :key="n" class="id-box"></div>
-              </div>
-            </div>
-          </v-col>
-        </v-row>
-
-        <v-row class="mt-3 info-fields">
-          <v-col cols="8">
-            <div class="d-flex align-center mb-2">
-              <span class="label font-weight-bold me-2">اسم الطالب:</span>
-              <div class="dotted-underline flex-grow-1"></div>
-            </div>
-            <div class="d-flex align-center flex-wrap gap-2">
-              <span class="label font-weight-bold me-1">{{ exam.institution_type === 'institute' ? 'الشعبة / التخصص:' : exam.institution_type === 'university' ? 'الدفعة / القسم:' : 'الشعبة / الصف:' }}</span>
-              <div class="dotted-underline flex-grow-1 me-3"></div>
-              <span class="label font-weight-bold me-1">المادة:</span>
-              <span class="font-weight-black text-primary me-3">{{ subjectName }}</span>
-              <template v-if="modelLabel">
-                <span class="label font-weight-bold me-1">النموذج:</span>
-                <span class="font-weight-black text-primary">{{ modelLabel }}</span>
-              </template>
-            </div>
-          </v-col>
-
-          <v-col cols="4">
-            <div class="box-border pa-3 rounded-xl bg-surface-variant">
-              <p class="text-caption font-weight-bold mb-1">تعليمات التظليل:</p>
-              <ul class="text-caption text-medium-emphasis ps-3 mb-0" style="list-style-type: disc;">
-                <li>استخدم قلم رصاص HB أو جاف أسود.</li>
-                <li>ظلل الدائرة بالكامل ● ولا تخرج عن حدودها.</li>
-              </ul>
-            </div>
-          </v-col>
-        </v-row>
-      </div>
-
-      <!-- Bubble Grid Columns -->
-      <div class="bubble-grid-container py-4">
-        <div class="bubble-column pa-3 rounded-xl border-subtle" v-for="(colQuestions, colIndex) in questionColumns" :key="colIndex">
-          <div v-for="q in colQuestions" :key="q.num" class="bubble-row d-flex align-center mb-2">
-            <span class="q-num font-weight-black me-2">{{ q.num }}</span>
-            <div class="bubbles d-flex gap-2">
-              <div class="bubble-item" v-for="(opt, optIdx) in ['أ', 'ب', 'ج', 'د']" :key="opt">
-                <div
-                  class="bubble-circle font-weight-bold"
-                  :class="{ 'bubble-filled': sheetMode === 'key' && q.correctIndex === optIdx }"
-                >
-                  {{ opt }}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Footer -->
-      <div class="footer mt-8 pt-4 border-t border-slate-200 d-flex justify-space-between text-caption text-medium-emphasis">
-        <span>تاريخ الاختبار: ____ / ____ / ________</span>
-        <span>نظام التصحيح الآلي المعتمد - بنك الأسئلة</span>
+    <!-- REAL Official Yemeni Ministry OMR Sheet -->
+    <div v-else-if="exam" class="d-flex justify-center">
+      <div
+        ref="paperSheetRef"
+        class="official-omr-stage stage-a5 bg-white rounded-2xl pa-3 pa-md-4 mx-auto"
+      >
+        <YemeniMinistrySheet
+          ref="yemeniSheetRef"
+          :key="`omr-${exam.id}-${activeVersionId || 'v0'}-${sheetMode}`"
+          layout-mode="compact_a5"
+          :student-name="sheetMode === 'key' ? `مفتاح الإجابة المعتمد — نموذج ${modelCode}` : '................................'"
+          :seat-number="sheetMode === 'key' ? 'KEY' : '................'"
+          :serial-number="modelCode || '01'"
+          :model-code="modelCode || '01'"
+          :exam-subject="subjectName"
+          :subject-code="subjectCode"
+          :exam-stage-title="stageTitle"
+          :exam-year="examYear"
+          :center-name="centerName"
+          :center-code="centerCode"
+          :governorate="governorateName"
+          :directorate="directorateName"
+          :emblem-type="emblemType"
+          :ministry-name="ministryName"
+          :document-label="sheetMode === 'key' ? 'مفتاح الإجابة المظلل المعتمد' : 'ورقة الإجابة الآلية'"
+          :barcode-value="barcodeValue"
+          :qr-value="qrValue"
+          :total-questions="totalQuestionsCount"
+          :sections="omrSections"
+          :student-answers="sheetMode === 'key' ? answerKeyMap : {}"
+          :answer-key="answerKeyMap"
+          :show-inspection-overlay="false"
+          :interactive="false"
+        />
       </div>
     </div>
 
+    <!-- Empty / Error State -->
     <div v-else class="text-center py-12 main-card rounded-2xl">
       <v-icon size="48" color="error" class="mb-3">mdi-alert-circle-outline</v-icon>
-      <p class="text-h6 font-weight-bold text-error">عذراً، لا توجد بيانات لعرضها. الرجاء العودة للصفحة السابقة.</p>
+      <p class="text-h6 font-weight-bold text-error">عذراً، لا توجد بيانات لعرض ورقة التظليل.</p>
     </div>
   </div>
 </template>
@@ -179,6 +174,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '@/stores/dataStore'
 import { examsService } from '@/services/examsService'
+import YemeniMinistrySheet from '@/components/omr_templates/YemeniMinistrySheet.vue'
 import { printElementInIframe } from './utils/dialogPrintHelper'
 
 const props = defineProps({
@@ -187,6 +183,7 @@ const props = defineProps({
   versionId: { type: [Number, String], default: null },
   examData: { type: Object, default: null },
   versionData: { type: Object, default: null },
+  initialSheetMode: { type: String, default: 'blank' }, // 'blank' | 'key'
 })
 
 const router = useRouter()
@@ -194,29 +191,233 @@ const route = useRoute()
 const store = useDataStore()
 
 const loading = ref(true)
+const exportingPdf = ref(false)
 const exam = ref(null)
-const questionItems = ref([])
-const subjectName = ref('')
-const modelLabel = ref('')
-const sheetMode = ref('key')
+const versionsList = ref([])
+const selectedVersionId = ref(null)
+const activeVersion = ref(null)
+const rawQuestions = ref([])
+const sheetMode = ref(props.initialSheetMode === 'key' ? 'key' : 'blank')
 const paperSheetRef = ref(null)
+const yemeniSheetRef = ref(null)
 
-const mapQuestionsToBubbles = (questions) =>
-  (questions || []).map((q, idx) => {
-    let correctIndex = 0
-    const opts = Array.isArray(q.options) ? q.options : []
-    if (opts.length > 0) {
-      const foundIdx = opts.findIndex(o => o.isTrue || o.is_correct)
-      correctIndex = foundIdx !== -1 ? foundIdx : 0
-    } else if (['صح وخطأ', 'tf', 'True/False', 'true_false'].includes(q.questionType)) {
-      correctIndex = q.isTrue ? 0 : 1
+const isTrueFalseQuestion = (q) => {
+  const typeStr = String(q?.questionType || q?.question_type || q?.type || '').toLowerCase()
+  if (
+    typeStr.includes('true') ||
+    typeStr.includes('false') ||
+    typeStr.includes('صح') ||
+    typeStr.includes('خطأ') ||
+    typeStr === 'tf'
+  ) {
+    return true
+  }
+  const opts = Array.isArray(q?.options) ? q.options : []
+  if (opts.length === 2) {
+    const texts = opts.map(o => String(o.text || o.content || '').trim())
+    if (texts.some(t => ['صح', 'صواب', 'true', 't'].includes(t.toLowerCase()))) {
+      return true
     }
-    return { num: q.orderIndex || idx + 1, correctIndex }
+  }
+  return false
+}
+
+const resolveCorrectAnswerForOmr = (q) => {
+  const isTf = isTrueFalseQuestion(q)
+  const opts = Array.isArray(q?.options) ? q.options : []
+  if (opts.length > 0) {
+    const foundIdx = opts.findIndex(o => o.isTrue || o.is_correct)
+    if (foundIdx !== -1) {
+      if (isTf) {
+        const txt = String(opts[foundIdx]?.text || opts[foundIdx]?.content || '').trim().toLowerCase()
+        if (txt.includes('خطأ') || txt.includes('false') || txt === 'f') return 'خطأ'
+        if (txt.includes('صح') || txt.includes('صواب') || txt.includes('true') || txt === 't') return 'صح'
+        return foundIdx === 0 ? 'صح' : 'خطأ'
+      }
+      return String(foundIdx + 1)
+    }
+  }
+  if (isTf && q?.isTrue !== undefined && q?.isTrue !== null) {
+    return q.isTrue ? 'صح' : 'خطأ'
+  }
+  if (q?.correct_answer) {
+    return String(q.correct_answer)
+  }
+  return isTf ? 'صح' : '1'
+}
+
+const versionOptions = computed(() =>
+  (versionsList.value || []).map(v => ({
+    text: v.display_label || `نموذج ${v.versionCode || v.id}`,
+    value: v.id,
+  }))
+)
+
+const activeVersionId = computed(() => activeVersion.value?.id || selectedVersionId.value || null)
+
+const modelCode = computed(() => {
+  const v = activeVersion.value || props.versionData
+  return String(v?.versionCode || v?.display_label || '01').trim()
+})
+
+const subjectName = computed(() => {
+  const e = exam.value || props.examData || {}
+  return e.subjectName || e.subject_name || 'المادة الدراسية'
+})
+
+const subjectCode = computed(() => {
+  const e = exam.value || props.examData || {}
+  return String(e.subject_id || (typeof e.subject === 'object' ? e.subject?.id : e.subject) || '1')
+})
+
+const stageTitle = computed(() => {
+  const e = exam.value || props.examData || {}
+  if (e.stage_name) return `اختبار ${e.stage_name}`
+  if (e.class_track_name) return `اختبار ${e.class_track_name}`
+  return e.title || 'اختبار الشهادة العامة'
+})
+
+const examYear = computed(() => {
+  const e = exam.value || props.examData || {}
+  const y = e.yearName || e.year_name || (typeof e.year === 'object' ? e.year?.name_ar : '') || ''
+  return y && y !== '-' ? String(y) : ''
+})
+
+const governorateName = computed(() => {
+  const e = exam.value || props.examData || {}
+  return e.governorate_name || e.governorateName || (typeof e.governorate === 'object' ? e.governorate?.name_ar : '') || '................................'
+})
+
+const directorateName = computed(() => {
+  const e = exam.value || props.examData || {}
+  return e.directorate_name || e.directorateName || (typeof e.directorate === 'object' ? e.directorate?.name_ar : '') || '................................'
+})
+
+const centerName = computed(() => {
+  const e = exam.value || props.examData || {}
+  return e.center_name || e.school_name || '................................'
+})
+
+const centerCode = computed(() => {
+  const e = exam.value || props.examData || {}
+  return e.center_code || e.id || ''
+})
+
+const emblemType = computed(() => {
+  const inst = exam.value?.institution_type || props.examData?.institution_type || 'school'
+  if (inst === 'university') return 'university_seal'
+  if (inst === 'institute') return 'institute_seal'
+  return 'republic_eagle'
+})
+
+const ministryName = computed(() => {
+  const inst = exam.value?.institution_type || props.examData?.institution_type || 'school'
+  if (inst === 'university') return 'وزارة التعليم العالي والبحث العلمي'
+  if (inst === 'institute') return 'وزارة التعليم الفني والتدريب المهني'
+  return 'وزارة التربية والتعليم والبحث العلمي'
+})
+
+const barcodeValue = computed(() => {
+  const e = exam.value || props.examData || {}
+  const suffix = sheetMode.value === 'key' ? 'KEY' : 'BLANK'
+  return `EXAM_${e.id || '0'}_VER_${modelCode.value}_${suffix}`
+})
+
+const qrValue = computed(() => {
+  const e = exam.value || props.examData || {}
+  const suffix = sheetMode.value === 'key' ? 'KEY' : 'BLANK'
+  return `${e.uniqueCode || e.id || 'EXAM'}|${modelCode.value}|${suffix}`
+})
+
+const totalQuestionsCount = computed(() => {
+  if (rawQuestions.value.length > 0) return rawQuestions.value.length
+  return activeVersion.value?.questions_count || exam.value?.questions_count || 50
+})
+
+const answerKeyMap = computed(() => {
+  const map = {}
+  rawQuestions.value.forEach((q, idx) => {
+    const qNum = Number(q.orderIndex || idx + 1)
+    map[qNum] = resolveCorrectAnswerForOmr(q)
   })
+  return map
+})
+
+const omrSections = computed(() => {
+  const qs = rawQuestions.value || []
+  if (qs.length === 0) {
+    const total = totalQuestionsCount.value
+    if (total <= 20) {
+      return [{ id: 'sec1', title: 'أسئلة الاختيار من متعدد', type: 'mcq', from_q: 1, to_q: total, choices: ['1', '2', '3', '4'], mark: 1 }]
+    }
+    return [
+      { id: 'sec1', title: 'القسم الأول: أسئلة الصواب والخطأ', type: 'true_false', from_q: 1, to_q: 20, choices: ['صح', 'خطأ'], mark: 1 },
+      { id: 'sec2', title: 'القسم الثاني: أسئلة الاختيار من متعدد', type: 'mcq', from_q: 21, to_q: total, choices: ['1', '2', '3', '4'], mark: 2 },
+    ]
+  }
+
+  // Group contiguous runs of true_false vs mcq questions to match exact exam structure
+  const sorted = [...qs].sort((a, b) => Number(a.orderIndex || 0) - Number(b.orderIndex || 0))
+  const groups = []
+  sorted.forEach((q, idx) => {
+    const qNum = idx + 1
+    const qType = isTrueFalseQuestion(q) ? 'true_false' : 'mcq'
+    const mark = parseFloat(q.assignedMark || q.defaultMark || q.mark) || 1
+    const last = groups[groups.length - 1]
+    if (last && last.type === qType) {
+      last.to_q = qNum
+      last.marksSum += mark
+      last.count += 1
+    } else {
+      groups.push({
+        type: qType,
+        from_q: qNum,
+        to_q: qNum,
+        marksSum: mark,
+        count: 1,
+      })
+    }
+  })
+
+  return groups.map((g, i) => ({
+    id: `sec_${i + 1}`,
+    title: g.type === 'true_false' ? 'أسئلة الصواب والخطأ' : 'أسئلة الاختيار من متعدد',
+    type: g.type,
+    from_q: g.from_q,
+    to_q: g.to_q,
+    choices: g.type === 'true_false' ? ['صح', 'خطأ'] : ['1', '2', '3', '4'],
+    mark: Math.round((g.marksSum / Math.max(1, g.count)) * 10) / 10,
+  }))
+})
+
+const loadVersionQuestions = async (resolvedExamId, targetVersion) => {
+  if (!targetVersion) {
+    rawQuestions.value = []
+    return
+  }
+  activeVersion.value = targetVersion
+  selectedVersionId.value = targetVersion.id
+
+  if (targetVersion.questions_loaded && Array.isArray(targetVersion.questions) && targetVersion.questions.length > 0) {
+    rawQuestions.value = targetVersion.questions
+    return
+  }
+  if (Array.isArray(targetVersion.questions) && targetVersion.questions.length > 0) {
+    rawQuestions.value = targetVersion.questions
+    return
+  }
+  const vRes = await examsService.getExamVersionQuestions(resolvedExamId, targetVersion.id)
+  const qs = vRes?.questions || []
+  targetVersion.questions = qs
+  targetVersion.questions_count = vRes?.questions_count ?? qs.length
+  targetVersion.total_marks = vRes?.total_marks ?? targetVersion.total_marks
+  targetVersion.questions_loaded = true
+  rawQuestions.value = qs
+}
 
 const loadSheetData = async () => {
   loading.value = true
-  questionItems.value = []
+  rawQuestions.value = []
   try {
     const resolvedExamId = Number(props.examId || props.examData?.id || route.query.examId)
     const resolvedVersionId = props.versionId
@@ -224,140 +425,114 @@ const loadSheetData = async () => {
       : (props.versionData?.id ? Number(props.versionData.id) : (route.query.versionId ? Number(route.query.versionId) : null))
     if (!resolvedExamId) return
 
-    // Fast path for Dialog Mode when exam metadata is already available
+    // Fast path for Dialog Mode when exam metadata & target version are passed
     if (props.examData && props.examData.id) {
-      const targetVersion = props.versionData || (props.examData.versions || []).find(v => Number(v.id) === resolvedVersionId) || props.examData.versions?.[0]
+      const incomingVersions = props.examData.versions || props.examData.versions_list || []
+      versionsList.value = incomingVersions
+      const targetVersion =
+        props.versionData ||
+        incomingVersions.find(v => Number(v.id) === resolvedVersionId) ||
+        incomingVersions[0]
       if (targetVersion) {
         exam.value = props.examData
-        subjectName.value = props.examData.subjectName || props.examData.subject_name || 'المادة الدراسية / التدريبية'
-        modelLabel.value = targetVersion.display_label || targetVersion.versionCode || ''
-        if (targetVersion.questions_loaded && Array.isArray(targetVersion.questions)) {
-          questionItems.value = mapQuestionsToBubbles(targetVersion.questions)
-          return
-        }
-        const vRes = await examsService.getExamVersionQuestions(resolvedExamId, targetVersion.id)
-        const qs = vRes?.questions || []
-        targetVersion.questions = qs
-        targetVersion.questions_count = vRes?.questions_count ?? qs.length
-        targetVersion.total_marks = vRes?.total_marks ?? targetVersion.total_marks
-        targetVersion.questions_loaded = true
-        questionItems.value = mapQuestionsToBubbles(qs)
+        await loadVersionQuestions(resolvedExamId, targetVersion)
         return
       }
     }
 
-    // Primary path: Fetch lightweight summary + single requested version's questions
+    // Primary path: Fetch lightweight exam summary + requested version questions
     try {
       const details = await examsService.getExamModelsDetails(resolvedExamId, { include_questions: false })
       if (details && details.id) {
         exam.value = details
-        subjectName.value = details.subjectName || 'المادة الدراسية / التدريبية'
-        const versions = details.versions || []
+        versionsList.value = details.versions || []
         const targetVersion = resolvedVersionId
-          ? (versions.find(v => Number(v.id) === resolvedVersionId) || versions[0])
-          : versions[0]
+          ? (versionsList.value.find(v => Number(v.id) === resolvedVersionId) || versionsList.value[0])
+          : versionsList.value[0]
         if (targetVersion) {
-          modelLabel.value = targetVersion.display_label || targetVersion.versionCode || ''
-          const vRes = await examsService.getExamVersionQuestions(resolvedExamId, targetVersion.id)
-          const qs = vRes?.questions || []
-          if (qs.length > 0) {
-            questionItems.value = mapQuestionsToBubbles(qs)
-            return
-          }
+          await loadVersionQuestions(resolvedExamId, targetVersion)
+          return
         }
       }
     } catch (e) {
       console.warn('ExamPrintSheetsView getExamModelsDetails fallback:', e)
     }
 
-    // 1. Legacy Fallback: Fetch Exam
-    const examId = resolvedExamId
-    let loadedExam = store.getById('exams', examId)
+    // Legacy fallback
+    let loadedExam = store.getById('exams', resolvedExamId)
     if (!loadedExam) {
-      try {
-        const res = await examsService.getExamById(examId)
-        loadedExam = res?.data || res
-      } catch (e) {
-        console.error("Error fetching exam:", e)
-      }
+      const res = await examsService.getExamById(resolvedExamId)
+      loadedExam = res?.data || res
     }
     if (!loadedExam) return
     exam.value = loadedExam
 
-    // 2. Fetch Subjects if needed
-    if (store.getAll('subjects').length === 0) {
-      await store.fetchSubjects()
-    }
-    const subId = loadedExam.subject || loadedExam.subjectId
-    const subject = store.getById('subjects', subId)
-    subjectName.value = loadedExam.subject_name || subject?.name || subject?.name_ar || 'المادة الدراسية / التدريبية'
-
-    // 3. Fetch Versions
-    let versions = []
-    try {
-      const vRes = await examsService.getExamVersions({ exam: examId })
-      versions = Array.isArray(vRes) ? vRes : (vRes?.results || vRes?.data || [])
-    } catch (e) {
-      console.error(e)
-    }
-    if (versions.length === 0) {
-      versions = store.getAll('examVersions').filter(v => (v.examId || v.exam) == examId)
-    }
-
-    // 4. Fetch Question Orders
-    let orders = []
-    if (versions.length > 0) {
-      const version = versions[0]
-      try {
-        const oRes = await examsService.getExamQuestionOrders({ examVersion: version.id })
-        orders = Array.isArray(oRes) ? oRes : (oRes?.results || oRes?.data || [])
-      } catch (e) {
-        console.error(e)
-      }
-      if (orders.length === 0) {
-        orders = store.getAll('examQuestionOrders').filter(o => (o.versionId || o.examVersion) == version.id)
-      }
-    }
-
-    // 5. Fetch Questions & Answers if needed
-    if (store.getAll('questions').length === 0) {
-      await store.fetchQuestions()
-    }
-    if (store.getAll('answers').length === 0) {
-      await store.fetchAnswers()
-    }
-
-    const allQuestions = store.getAll('questions')
-    const allAnswers = store.getAll('answers')
-
-    if (orders.length > 0) {
-      orders.sort((a, b) => (a.orderIndex || a.order || 0) - (b.orderIndex || b.order || 0))
-      questionItems.value = orders.map((order, idx) => {
-        const qId = order.question || order.questionId
-        const question = allQuestions.find(q => q.id == qId)
-        let correctIndex = 0
-
-        if (question) {
-          const answers = allAnswers.filter(a => (a.question || a.questionId) == qId)
-          if (answers.length > 0) {
-            const foundIdx = answers.findIndex(a => a.isTrue || a.is_correct)
-            correctIndex = foundIdx !== -1 ? foundIdx : 0
-          } else if (question.questionType === 'صح وخطأ' || question.questionType === 'tf' || question.questionType === 'True/False') {
-            correctIndex = question.isTrue ? 0 : 1
-          }
-        }
-
-        return { num: idx + 1, correctIndex }
-      })
-    } else {
-      let count = 20
-      questionItems.value = Array.from({ length: count }, (_, i) => ({ num: i + 1, correctIndex: i % 4 }))
+    const vRes = await examsService.getExamVersions({ exam: resolvedExamId })
+    const versions = Array.isArray(vRes) ? vRes : (vRes?.results || vRes?.data || [])
+    versionsList.value = versions
+    const targetVersion = resolvedVersionId
+      ? (versions.find(v => Number(v.id) === resolvedVersionId) || versions[0])
+      : versions[0]
+    if (targetVersion) {
+      await loadVersionQuestions(resolvedExamId, targetVersion)
     }
   } catch (err) {
-    console.error("Error loading bubble sheets view:", err)
+    console.error('Error loading official OMR sheet view:', err)
   } finally {
     loading.value = false
   }
+}
+
+const onVersionChange = async (newVerId) => {
+  if (!exam.value?.id || !newVerId) return
+  const target = versionsList.value.find(v => Number(v.id) === Number(newVerId))
+  if (!target) return
+  loading.value = true
+  try {
+    await loadVersionQuestions(exam.value.id, target)
+  } finally {
+    loading.value = false
+  }
+}
+
+const exportPdf = async () => {
+  if (!yemeniSheetRef.value?.exportOfficialPdf) return
+  exportingPdf.value = true
+  try {
+    await yemeniSheetRef.value.exportOfficialPdf(600)
+  } finally {
+    exportingPdf.value = false
+  }
+}
+
+const print = async () => {
+  if (paperSheetRef.value) {
+    await printElementInIframe(paperSheetRef.value, {
+      title: `ورقة_OMR_${exam.value?.title || ''}_${modelCode.value || ''}`,
+      extraCss: `
+        @page {
+          size: 210mm 148.5mm;
+          margin: 0 !important;
+        }
+        .official-omr-stage {
+          border: none !important;
+          box-shadow: none !important;
+          padding: 0 !important;
+          margin: 0 !important;
+          max-width: none !important;
+          width: 100% !important;
+          border-radius: 0 !important;
+        }
+        .official-omr-stage svg {
+          width: 210mm !important;
+          height: 148.5mm !important;
+          display: block !important;
+        }
+      `,
+    })
+    return
+  }
+  window.print()
 }
 
 onMounted(loadSheetData)
@@ -371,175 +546,82 @@ watch(
   }
 )
 
-const questionColumns = computed(() => {
-  const total = questionItems.value.length
-  if (total === 0) return []
-  
-  const itemsPerCol = 25
-  const numCols = Math.ceil(total / itemsPerCol)
-  
-  const cols = []
-  for (let i = 0; i < numCols; i++) {
-    const start = i * itemsPerCol
-    cols.push(questionItems.value.slice(start, start + itemsPerCol))
+watch(
+  () => props.initialSheetMode,
+  (val) => {
+    if (val === 'blank' || val === 'key') {
+      sheetMode.value = val
+    }
   }
-  return cols
-})
-
-const print = async () => {
-  if (props.dialogMode && paperSheetRef.value) {
-    await printElementInIframe(paperSheetRef.value, {
-      title: `ورقة_OMR_${exam.value?.title || ''}_${modelLabel.value || ''}`,
-    })
-    return
-  }
-  window.print()
-}
+)
 </script>
 
 <style scoped>
-.qb-print-sheets-v4 {
-  color: rgb(var(--v-theme-on-surface));
-}
-
 .main-card {
   background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
+  border: 1px solid rgba(var(--v-border-color), 0.14);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03);
 }
 
-.print-paper-sheet {
-  background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
-  max-width: 950px;
-}
-
-.box-border {
-  border: 1px solid rgba(var(--v-border-color), 0.18);
-  background: rgb(var(--v-theme-background));
-}
-
-.id-grid {
-  display: flex;
-  gap: 4px;
-}
-
-.id-box {
-  width: 24px;
-  height: 28px;
-  border: 1px solid rgba(var(--v-border-color), 0.3);
-  border-radius: 4px;
-  background: rgb(var(--v-theme-surface));
-}
-
-.dotted-underline {
-  border-bottom: 2px dotted rgba(var(--v-border-color), 0.4);
-  height: 18px;
-}
-
-.border-subtle {
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-  background: rgb(var(--v-theme-background));
-}
-
-.bubble-grid-container {
-  display: flex;
-  gap: 16px;
-  justify-content: space-around;
-  flex-wrap: wrap;
-}
-
-.q-num {
-  min-width: 24px;
-  text-align: right;
-}
-
-.bubble-circle {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 1px solid rgba(var(--v-border-color), 0.4);
-  background: rgb(var(--v-theme-surface));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.8rem;
-  transition: all 0.2s ease;
-}
-
-.bubble-filled {
-  background-color: #000 !important;
-  color: #fff !important;
-  border-color: #000 !important;
-}
-
-/* ===== Segmented Control Button Bar ===== */
 .segmented-mode-bar {
-  display: flex;
-  background: rgb(var(--v-theme-background));
-  border: 1px solid rgba(var(--v-border-color), 0.12);
+  display: inline-flex;
+  align-items: center;
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  border: 1px solid rgba(var(--v-border-color), 0.14);
   gap: 4px;
 }
 
 .segmented-mode-btn {
   display: inline-flex;
   align-items: center;
-  padding: 8px 14px;
+  gap: 6px;
+  padding: 6px 14px;
   border-radius: 10px;
-  font-size: 0.85rem;
-  color: rgba(var(--v-theme-on-surface), 0.7);
-  transition: all 0.25s ease;
-  white-space: nowrap;
+  font-size: 0.8rem;
+  color: rgba(var(--v-theme-on-surface), 0.72);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.18s ease;
 }
 
 .segmented-mode-btn.is-active {
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-primary));
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-  border: 1px solid rgba(var(--v-border-color), 0.12);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
+
+.official-omr-stage {
+  width: 100%;
+  border: 1px solid rgba(var(--v-border-color), 0.18);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+  overflow-x: auto;
+}
+
+.stage-a5 {
+  max-width: 920px;
+}
+
+.stage-a4 {
+  max-width: 820px;
+}
+
+.gap-2 { gap: 8px; }
+.gap-3 { gap: 12px; }
 
 @media print {
   .d-print-none {
     display: none !important;
   }
-
   .qb-print-sheets-v4 {
     padding: 0 !important;
-    background: white !important;
-    color: black !important;
+    background: #fff !important;
   }
-
-  .print-paper-sheet {
-    box-shadow: none !important;
+  .official-omr-stage {
     border: none !important;
-    background: white !important;
-    color: black !important;
+    box-shadow: none !important;
     padding: 0 !important;
-    max-width: 100% !important;
-  }
-
-  .box-border, .id-box, .border-subtle {
-    border-color: #000 !important;
-    background: white !important;
-  }
-
-  .bubble-circle {
-    border-color: #000 !important;
-    background: white !important;
-    color: #000 !important;
-  }
-
-  .bubble-filled {
-    background-color: #000 !important;
-    color: #fff !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-
-  :root {
-    color-scheme: light;
+    max-width: none !important;
   }
 }
 </style>

@@ -1,9 +1,9 @@
 <template>
   <div class="qb-print-key-v4" :class="dialogMode ? 'pa-2' : 'pa-4 pa-md-8'">
-    <!-- Non-printable Action Header -->
+    <!-- Non-printable Standalone Action Header -->
     <div
       v-if="!dialogMode"
-      class="d-print-none mb-6 d-flex align-center justify-space-between flex-wrap gap-3 pa-4 rounded-2xl main-card"
+      class="d-print-none mb-5 d-flex align-center justify-space-between flex-wrap gap-3 pa-4 rounded-2xl main-card"
     >
       <div class="d-flex align-center">
         <back-to class="me-2" @click="router.back()" />
@@ -11,110 +11,284 @@
           <v-icon size="22">mdi-key-chain</v-icon>
         </v-avatar>
         <div>
-          <h1 class="text-h6 font-weight-black mb-0">معاينة وطباعة مفتاح الإجابة</h1>
-          <span class="text-caption text-medium-emphasis">نموذج الحلول المعتمدة المخصص للطباعة والمراجعة</span>
+          <h1 class="text-h6 font-weight-black mb-0">مفتاح الإجابة الرسمي المعتمد</h1>
+          <span class="text-caption text-medium-emphasis">
+            وثيقة الكنترول والتصحيح الرسمية — مهيأة للطباعة في صفحة A4 واحدة أو بالصيغة التفصيلية
+          </span>
         </div>
       </div>
 
-      <div class="d-flex align-center gap-2">
-        <custom-btn
-          type="add"
-          label="طباعة النموذج"
-          icon="mdi-printer"
-          color="primary"
-          class="font-weight-bold px-6"
-          :click="print"
-        />
-      </div>
-    </div>
-
-    <!-- Compact Dialog Action Bar -->
-    <div
-      v-else
-      class="d-print-none mb-4 d-flex align-center justify-space-between flex-wrap gap-3 pa-3 px-4 rounded-xl main-card"
-    >
-      <div class="d-flex align-center gap-2 flex-wrap text-body-2">
-        <v-icon size="18" color="primary">mdi-key-variant</v-icon>
-        <span class="font-weight-bold">{{ modelLabel }}</span>
-        <span v-if="enrichedQuestions.length" class="text-caption text-medium-emphasis">
-          • {{ enrichedQuestions.length }} سؤالاً
-        </span>
-      </div>
-      <div class="d-flex align-center gap-2">
+      <div class="d-flex align-center gap-2 flex-wrap">
+        <div v-if="versionOptions.length > 1" style="min-width: 170px;">
+          <auto-list
+            v-model="selectedVersionId"
+            name="LocalTextOption"
+            :objects="versionOptions"
+            cols="12"
+            class="pa-0"
+            label="النموذج"
+            icon="format-list-bulleted-type"
+            :add="false"
+            :clearable="false"
+            @update:model-value="onVersionChange"
+          />
+        </div>
         <custom-btn
           type="add"
           label="طباعة مفتاح الإجابة"
           icon="mdi-printer"
           color="primary"
-          class="font-weight-bold px-5"
+          class="font-weight-bold px-6"
           :disabled="loading || !exam"
           :click="print"
         />
       </div>
     </div>
 
-    <!-- Loading State -->
-    <div v-if="loading" class="text-center py-12 main-card rounded-2xl">
-      <v-progress-circular indeterminate color="primary" size="48" class="mb-3" />
-      <p class="text-subtitle-1 font-weight-bold">جاري تحميل مفتاح الإجابة...</p>
-    </div>
+    <!-- Unified Controls Bar (Compact 1-Page Grid vs Detailed Table + Print in Dialog Mode) -->
+    <div
+      class="d-print-none mb-4 d-flex align-center justify-space-between flex-wrap gap-3 pa-3 px-4 rounded-xl main-card"
+    >
+      <div class="d-flex align-center gap-3 flex-wrap">
+        <div class="segmented-mode-bar pa-1 rounded-xl">
+          <button
+            type="button"
+            class="segmented-mode-btn font-weight-bold"
+            :class="{ 'is-active': viewMode === 'compact' }"
+            @click="viewMode = 'compact'"
+          >
+            <v-icon start size="16">mdi-grid</v-icon>
+            الوثيقة المختصرة (صفحة واحدة)
+          </button>
+          <button
+            type="button"
+            class="segmented-mode-btn font-weight-bold"
+            :class="{ 'is-active': viewMode === 'detailed' }"
+            @click="viewMode = 'detailed'"
+          >
+            <v-icon start size="16">mdi-format-list-numbered</v-icon>
+            الجدول التفصيلي (مع النص)
+          </button>
+        </div>
 
-    <!-- Printable Content Paper Container -->
-    <div ref="paperSheetRef" class="print-paper-sheet pa-8 rounded-2xl mx-auto" v-else-if="exam">
-      <!-- Exam Paper Header -->
-      <div class="text-center mb-8 pb-6 border-b border-slate-200">
-        <div class="text-caption text-medium-emphasis mb-1">{{ ministryHeading }}</div>
-        <h1 class="text-h4 font-weight-black mb-2">{{ exam.title }}</h1>
-        <h2 class="text-h5 font-weight-bold text-primary mb-4">نموذج الإجابة الرسمية المعتمد</h2>
-        <div class="d-flex justify-center flex-wrap gap-4 text-body-1">
-          <span class="paper-badge"><strong>المادة:</strong> {{ subjectName }}</span>
-          <span class="paper-badge"><strong>{{ exam.institution_type === 'institute' ? 'التخصص:' : exam.institution_type === 'university' ? 'القسم:' : 'الصف:' }}</strong> {{ levelName }}</span>
-          <span class="paper-badge"><strong>النموذج:</strong> {{ modelLabel }}</span>
+        <div v-if="!loading && enrichedQuestions.length" class="d-flex align-center gap-2 text-caption">
+          <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold font-mono">
+            {{ modelCode }}
+          </v-chip>
+          <v-chip size="x-small" color="secondary" variant="tonal" class="font-weight-bold">
+            {{ enrichedQuestions.length }} سؤال
+          </v-chip>
+          <v-chip size="x-small" color="success" variant="tonal" class="font-weight-bold">
+            {{ totalMarksDisplay }} درجة
+          </v-chip>
         </div>
       </div>
 
-      <!-- Key Answer Table -->
-      <v-table density="comfortable" class="answer-key-table mb-8">
-        <thead>
-          <tr>
-            <th class="text-center th-styled">رقم السؤال</th>
-            <th class="text-center th-styled">الإجابة الصحيحة المعتمدة</th>
-            <th class="text-center th-styled">الدرجة</th>
-            <th class="text-center th-styled">المستوى المعرفي (بلوم)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(q, index) in enrichedQuestions" :key="q.id">
-            <td class="text-center font-weight-black">{{ index + 1 }}</td>
-            <td class="text-center font-weight-bold text-primary text-body-1">{{ getCorrectAnswer(q) }}</td>
-            <td class="text-center font-weight-bold">{{ q.assignedMark }}</td>
-            <td class="text-center">{{ getBloomText(q.bloomLevel) }}</td>
-          </tr>
-        </tbody>
-      </v-table>
+      <custom-btn
+        v-if="dialogMode"
+        type="add"
+        label="طباعة مفتاح الإجابة"
+        icon="mdi-printer"
+        color="primary"
+        class="font-weight-bold px-5"
+        :disabled="loading || !exam"
+        :click="print"
+      />
+    </div>
 
-      <!-- Signature Section -->
-      <div class="mt-12 pt-6 border-t border-slate-200">
-        <v-row>
-          <v-col cols="4" class="text-center">
-            <p class="font-weight-bold mb-2">توقيع المصحح</p>
-            <div class="signature-line"></div>
-          </v-col>
-          <v-col cols="4" class="text-center">
-            <p class="font-weight-bold mb-2">توقيع المراجع</p>
-            <div class="signature-line"></div>
-          </v-col>
-          <v-col cols="4" class="text-center">
-            <p class="font-weight-bold mb-2">اعتماد مدير الإمتحانات</p>
-            <div class="signature-line"></div>
-          </v-col>
-        </v-row>
+    <!-- Loading State -->
+    <div v-if="loading" class="text-center py-12 main-card rounded-2xl">
+      <v-progress-circular indeterminate color="primary" size="48" class="mb-3" />
+      <p class="text-subtitle-1 font-weight-bold">جاري تجهيز مفتاح الإجابة الرسمي...</p>
+    </div>
+
+    <!-- Printable Official Ministerial Key Sheet -->
+    <div v-else-if="exam" ref="paperSheetRef" class="official-key-sheet mx-auto" dir="rtl">
+      <!-- Double Official Outer Frame -->
+      <div class="key-sheet-frame">
+        <!-- 1. Official 3-Column Ministry Header (Authentic Yemeni Calligraphy & Eagle) -->
+        <div class="key-header-grid">
+          <!-- Right: Authentic Republic Calligraphy + Ministry Lines -->
+          <div class="key-header-right">
+            <img
+              src="/yemen_calligraphy.svg"
+              alt="الجمهورية اليمنية"
+              class="yemen-calligraphy-img"
+            />
+            <div class="gov-line-2">{{ ministryName }}</div>
+            <div class="gov-line-3">{{ sectorName }}</div>
+          </div>
+
+          <!-- Center: Official Republic Eagle + Formal Confidentiality Stamp + Title -->
+          <div class="key-header-center">
+            <img
+              v-if="emblemSrc"
+              :src="emblemSrc"
+              alt="شعار الجمهورية"
+              class="official-emblem"
+            />
+            <div class="doc-official-stamp">سري — مفتاح الإجابة الرسمي المعتمد</div>
+            <h1 class="exam-main-title">{{ exam.title }}</h1>
+          </div>
+
+          <!-- Left: Structured Control Model & QR Verification Card -->
+          <div class="key-header-left">
+            <div class="model-qr-card">
+              <div class="model-qr-header">بطاقة النموذج والتحقق</div>
+              <div class="model-qr-body">
+                <div class="model-box-meta">
+                  <span class="model-box-label">رمز النموذج</span>
+                  <span class="model-box-code">{{ modelCode }}</span>
+                  <span class="model-box-sub">{{ modelLabel }}</span>
+                </div>
+                <div class="model-qr-divider"></div>
+                <img v-if="qrDataUrl" :src="qrDataUrl" alt="QR" class="key-qr-img" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Formal Metadata Strip -->
+        <table class="meta-strip-table">
+          <tbody>
+            <tr>
+              <td class="meta-lbl">المادة</td>
+              <td class="meta-val">{{ subjectName }}</td>
+              <td class="meta-lbl">{{ levelLabel }}</td>
+              <td class="meta-val">{{ levelName }}</td>
+              <td class="meta-lbl">العام الدراسي</td>
+              <td class="meta-val">{{ examYear || '—' }}</td>
+            </tr>
+            <tr>
+              <td class="meta-lbl">النموذج</td>
+              <td class="meta-val font-mono">{{ modelLabel }}</td>
+              <td class="meta-lbl">عدد الأسئلة</td>
+              <td class="meta-val font-mono">{{ enrichedQuestions.length }} سؤال</td>
+              <td class="meta-lbl">الدرجة الكلية</td>
+              <td class="meta-val font-mono">{{ totalMarksDisplay }} درجة</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- 3A. COMPACT 1-PAGE MINISTERIAL MATRIX VIEW -->
+        <div v-if="viewMode === 'compact'" class="compact-sections-wrap">
+          <div
+            v-for="(sec, sIdx) in groupedSections"
+            :key="sec.id"
+            class="key-section-block"
+          >
+            <div class="section-banner">
+              <span class="section-banner-title">
+                {{ sec.title }}
+                <span class="section-range">(من س{{ sec.fromQ }} إلى س{{ sec.toQ }})</span>
+              </span>
+              <span class="section-banner-meta">
+                {{ sec.items.length }} سؤال • {{ formatMark(sec.totalMarks) }} درجة
+              </span>
+            </div>
+
+            <div class="compact-matrix-grid" :class="sec.type === 'true_false' ? 'grid-5-col' : 'grid-5-col'">
+              <div
+                v-for="item in sec.items"
+                :key="item.num"
+                class="matrix-cell"
+              >
+                <span class="cell-qnum">{{ item.num }}</span>
+                <span
+                  class="cell-answer"
+                  :class="item.isTf ? (item.isTrueAns ? 'ans-true' : 'ans-false') : 'ans-mcq'"
+                >
+                  {{ item.compactLabel }}
+                </span>
+                <span class="cell-mark">{{ formatMark(item.mark) }}د</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compact Distribution & Grade Totals Bar -->
+          <div class="summary-totals-bar">
+            <div v-for="sec in groupedSections" :key="`sum-${sec.id}`" class="summary-item">
+              <span>{{ sec.shortTitle }}:</span>
+              <strong>{{ sec.items.length }} سؤال ({{ formatMark(sec.totalMarks) }} درجة)</strong>
+            </div>
+            <div class="summary-item summary-grand">
+              <span>الإجمالي الكلي:</span>
+              <strong>{{ enrichedQuestions.length }} سؤال — {{ totalMarksDisplay }} درجة</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3B. DETAILED TABLE VIEW (WITH OPTION TEXT) -->
+        <div v-else class="detailed-table-wrap">
+          <table class="official-detail-table">
+            <thead>
+              <tr>
+                <th style="width: 58px;">رقم</th>
+                <th style="width: 110px;">نوع السؤال</th>
+                <th style="width: 115px;">الإجابة المعتمدة</th>
+                <th>نص الإجابة الصحيحة</th>
+                <th style="width: 68px;">الدرجة</th>
+                <th v-if="showBloomColumn" style="width: 95px;">المستوى</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in normalizedItems" :key="item.num">
+                <td class="text-center font-mono font-weight-black">{{ item.num }}</td>
+                <td class="text-center text-caption">{{ item.isTf ? 'صواب وخطأ' : 'اختيار من متعدد' }}</td>
+                <td class="text-center">
+                  <span
+                    class="detail-ans-pill"
+                    :class="item.isTf ? (item.isTrueAns ? 'ans-true' : 'ans-false') : 'ans-mcq'"
+                  >
+                    {{ item.compactLabel }}
+                  </span>
+                </td>
+                <td class="detail-ans-text">{{ item.answerText || '—' }}</td>
+                <td class="text-center font-mono font-weight-bold">{{ formatMark(item.mark) }}</td>
+                <td v-if="showBloomColumn" class="text-center text-caption">{{ item.bloomText }}</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td :colspan="showBloomColumn ? 4 : 3" class="text-end font-weight-black">الإجمالي الكلي للنموذج</td>
+                <td class="text-center font-mono font-weight-black">{{ totalMarksDisplay }}</td>
+                <td v-if="showBloomColumn"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- 4. Official Certification & Signatures Block -->
+        <div class="signatures-block">
+          <div class="sig-col">
+            <div class="sig-title">واضع / مراجع النموذج</div>
+            <div class="sig-name">الاسم: ............................</div>
+            <div class="sig-line">التوقيع: ..........................</div>
+          </div>
+          <div class="sig-col">
+            <div class="sig-title">رئيس لجنة التصحيح والكنترول</div>
+            <div class="sig-name">الاسم: ............................</div>
+            <div class="sig-line">التوقيع: ..........................</div>
+          </div>
+          <div class="sig-col">
+            <div class="sig-title">اعتماد مدير عام الاختبارات</div>
+            <div class="sig-name">الختم الرسمي والاعتماد</div>
+            <div class="sig-line">التوقيع: ..........................</div>
+          </div>
+        </div>
+
+        <!-- 5. Verification Footer -->
+        <div class="sheet-footer-meta">
+          <span>رمز الاختبار: <strong class="font-mono">{{ exam.uniqueCode || `#${exam.id}` }}</strong></span>
+          <span>النموذج: <strong class="font-mono">{{ modelCode }}</strong></span>
+          <span>تاريخ الطباعة: <strong class="font-mono">{{ todayFormatted }}</strong></span>
+        </div>
       </div>
     </div>
 
     <div v-else class="text-center py-12 main-card rounded-2xl">
       <v-icon size="48" color="error" class="mb-3">mdi-alert-circle-outline</v-icon>
-      <p class="text-h6 font-weight-bold text-error">عذراً، لا توجد بيانات لعرضها. الرجاء العودة للصفحة السابقة.</p>
+      <p class="text-h6 font-weight-bold text-error">عذراً، لا توجد بيانات لعرض مفتاح الإجابة.</p>
     </div>
   </div>
 </template>
@@ -122,8 +296,10 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import QRCode from 'qrcode'
 import { useDataStore } from '@/stores/dataStore'
 import { examsService } from '@/services/examsService'
+import { resolveEmblemSrc } from '@/assets/omrEmblems'
 import { printElementInIframe } from './utils/dialogPrintHelper'
 
 const props = defineProps({
@@ -140,35 +316,233 @@ const store = useDataStore()
 
 const loading = ref(true)
 const exam = ref(null)
+const versionsList = ref([])
+const selectedVersionId = ref(null)
+const activeVersion = ref(null)
 const enrichedQuestions = ref([])
-const modelLabel = ref('أ')
+const modelLabel = ref('')
+const modelCode = ref('')
 const subjectName = ref('')
 const levelName = ref('')
+const viewMode = ref('compact') // 'compact' | 'detailed'
+const qrDataUrl = ref('')
 const paperSheetRef = ref(null)
 
-const ministryHeading = computed(() => {
-  if (exam.value?.institution_type === 'institute') {
-    return 'الجمهورية اليمنية - وزارة التعليم الفني والتدريب المهني'
-  }
-  if (exam.value?.institution_type === 'university') {
-    return 'الجمهورية اليمنية - وزارة التعليم العالي والبحث العلمي'
-  }
-  return 'الجمهورية اليمنية - وزارة التربية والتعليم'
+const todayFormatted = computed(() => {
+  const now = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 })
 
-const applyExamAndVersion = (details, targetVersion, questionsList) => {
+const ministryName = computed(() => {
+  if (exam.value?.institution_type === 'institute') return 'وزارة التعليم الفني والتدريب المهني'
+  if (exam.value?.institution_type === 'university') return 'وزارة التعليم العالي والبحث العلمي'
+  return 'وزارة التربية والتعليم والبحث العلمي'
+})
+
+const sectorName = computed(() => {
+  if (exam.value?.institution_type === 'institute') return 'الإدارة العامة للاختبارات والمعاهد'
+  if (exam.value?.institution_type === 'university') return 'عمادة شؤون الطلاب والاختبارات'
+  return 'اللجنة العليا للاختبارات — كنترول التصحيح'
+})
+
+const emblemSrc = computed(() => {
+  const inst = exam.value?.institution_type || 'school'
+  if (inst === 'school') return '/yemen_eagle_official.png'
+  const type = inst === 'university' ? 'university_seal' : 'institute_seal'
+  return resolveEmblemSrc(type)
+})
+
+const levelLabel = computed(() => {
+  if (exam.value?.institution_type === 'institute') return 'التخصص'
+  if (exam.value?.institution_type === 'university') return 'القسم'
+  return 'الصف / المسار'
+})
+
+const examYear = computed(() => {
+  const e = exam.value || {}
+  const y = e.yearName || e.year_name || (typeof e.year === 'object' ? e.year?.name_ar : '') || ''
+  return y && y !== '-' ? String(y) : ''
+})
+
+const versionOptions = computed(() =>
+  (versionsList.value || []).map(v => ({
+    text: v.display_label || `نموذج ${v.versionCode || v.id}`,
+    value: v.id,
+  }))
+)
+
+const isTrueFalseQuestion = (q) => {
+  const typeStr = String(q?.questionType || q?.question_type || q?.type || '').toLowerCase()
+  if (typeStr.includes('true') || typeStr.includes('false') || typeStr.includes('صح') || typeStr.includes('خطأ') || typeStr === 'tf') {
+    return true
+  }
+  const opts = Array.isArray(q?.options || q?.answers) ? (q.options || q.answers) : []
+  if (opts.length === 2) {
+    const texts = opts.map(o => String(o.text || o.content || '').trim().toLowerCase())
+    if (texts.some(t => ['صح', 'صواب', 'true', 't'].includes(t))) return true
+  }
+  return false
+}
+
+const getBloomText = (level) => {
+  const map = {
+    1: 'تذكر', 2: 'فهم', 3: 'تطبيق', 4: 'تحليل', 5: 'تركيب', 6: 'تقويم',
+    remember: 'تذكر', understand: 'فهم', apply: 'تطبيق', analyze: 'تحليل', evaluate: 'تقويم', create: 'ابتكار',
+  }
+  return map[level] || (typeof level === 'string' && level.trim() ? level : '—')
+}
+
+const formatMark = (m) => {
+  const num = Number(m || 0)
+  return Number.isInteger(num) ? String(num) : num.toFixed(1)
+}
+
+const normalizedItems = computed(() => {
+  const letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و']
+  const sorted = [...(enrichedQuestions.value || [])].sort(
+    (a, b) => Number(a.orderIndex || 0) - Number(b.orderIndex || 0)
+  )
+
+  return sorted.map((q, idx) => {
+    const num = idx + 1
+    const isTf = isTrueFalseQuestion(q)
+    const opts = Array.isArray(q.options) && q.options.length ? q.options : (q.answers || [])
+    const mark = parseFloat(q.assignedMark ?? q.defaultMark ?? q.mark ?? 1) || 1
+    const bloomText = getBloomText(q.bloomLevel)
+
+    if (isTf) {
+      let isTrueAns = true
+      if (opts.length > 0) {
+        const foundIdx = opts.findIndex(o => o.isTrue || o.is_correct)
+        if (foundIdx !== -1) {
+          const txt = String(opts[foundIdx]?.text || opts[foundIdx]?.content || '').trim().toLowerCase()
+          if (txt.includes('خطأ') || txt.includes('false') || txt === 'f') isTrueAns = false
+          else if (txt.includes('صح') || txt.includes('صواب') || txt.includes('true') || txt === 't') isTrueAns = true
+          else isTrueAns = foundIdx === 0
+        }
+      } else if (q.isTrue !== undefined && q.isTrue !== null) {
+        isTrueAns = Boolean(q.isTrue)
+      }
+      return {
+        num,
+        isTf: true,
+        isTrueAns,
+        compactLabel: isTrueAns ? 'صح ✓' : 'خطأ ✕',
+        answerText: isTrueAns ? 'العبارة صحيحة (صح)' : 'العبارة خاطئة (خطأ)',
+        mark,
+        bloomText,
+      }
+    }
+
+    // MCQ
+    const foundIdx = opts.findIndex(o => o.isTrue || o.is_correct)
+    const choiceNum = foundIdx !== -1 ? foundIdx + 1 : 1
+    const letter = letters[choiceNum - 1] || String(choiceNum)
+    const ansText = foundIdx !== -1 ? String(opts[foundIdx]?.text || opts[foundIdx]?.content || '').trim() : ''
+
+    return {
+      num,
+      isTf: false,
+      isTrueAns: false,
+      compactLabel: `${choiceNum} (${letter})`,
+      answerText: ansText || `الخيار رقم ${choiceNum} (${letter})`,
+      mark,
+      bloomText,
+    }
+  })
+})
+
+const groupedSections = computed(() => {
+  const items = normalizedItems.value
+  if (!items.length) return []
+
+  const groups = []
+  items.forEach(item => {
+    const type = item.isTf ? 'true_false' : 'mcq'
+    const last = groups[groups.length - 1]
+    if (last && last.type === type) {
+      last.toQ = item.num
+      last.totalMarks += item.mark
+      last.items.push(item)
+    } else {
+      groups.push({
+        id: `sec-${groups.length + 1}`,
+        type,
+        fromQ: item.num,
+        toQ: item.num,
+        totalMarks: item.mark,
+        items: [item],
+      })
+    }
+  })
+
+  return groups.map((g, idx) => ({
+    ...g,
+    title:
+      groups.length > 1
+        ? `${idx === 0 ? 'القسم الأول' : idx === 1 ? 'القسم الثاني' : `القسم ${idx + 1}`}: ${g.type === 'true_false' ? 'أسئلة الصواب والخطأ' : 'أسئلة الاختيار من متعدد'}`
+        : (g.type === 'true_false' ? 'أسئلة الصواب والخطأ' : 'أسئلة الاختيار من متعدد'),
+    shortTitle: g.type === 'true_false' ? 'الصواب والخطأ' : 'الاختيار من متعدد',
+  }))
+})
+
+const totalMarksDisplay = computed(() => {
+  const sum = normalizedItems.value.reduce((acc, item) => acc + item.mark, 0)
+  return formatMark(sum)
+})
+
+const showBloomColumn = computed(() => {
+  if (exam.value?.creation_mode === 'imported_models') return false
+  const uniqueBlooms = new Set(normalizedItems.value.map(i => i.bloomText).filter(b => b && b !== '—'))
+  return uniqueBlooms.size > 1
+})
+
+const regenerateQr = async () => {
+  if (!exam.value) return
+  try {
+    const payload = `KEY|${exam.value.uniqueCode || exam.value.id}|${modelCode.value}|Q:${enrichedQuestions.value.length}|M:${totalMarksDisplay.value}`
+    qrDataUrl.value = await QRCode.toDataURL(payload, { width: 96, margin: 1, errorCorrectionLevel: 'M' })
+  } catch {
+    qrDataUrl.value = ''
+  }
+}
+
+const applyExamAndVersion = async (details, targetVersion, questionsList) => {
   exam.value = details
+  activeVersion.value = targetVersion
+  selectedVersionId.value = targetVersion?.id || null
   subjectName.value = details.subjectName || details.subject_name || 'المادة الدراسية'
   levelName.value = details.institution_type === 'institute'
     ? (details.specialization_name || details.curriculum_name || 'التخصص المهني')
     : (details.classTrackName || details.class_track_name || details.level_name || 'الصف العام')
-  modelLabel.value = targetVersion?.display_label || targetVersion?.versionCode || '1'
+  modelCode.value = String(targetVersion?.versionCode || targetVersion?.display_label || '01').trim()
+  modelLabel.value = targetVersion?.display_label || `نموذج ${modelCode.value}`
   enrichedQuestions.value = (questionsList || []).map(q => ({
     ...q,
-    assignedMark: q.assignedMark ?? 1,
-    answers: q.options || [],
-    options: q.options || [],
+    assignedMark: q.assignedMark ?? q.defaultMark ?? 1,
+    answers: q.options || q.answers || [],
+    options: q.options || q.answers || [],
   }))
+  await regenerateQr()
+}
+
+const loadVersionAndApply = async (resolvedExamId, details, targetVersion) => {
+  if (!targetVersion) {
+    await applyExamAndVersion(details, null, [])
+    return
+  }
+  if (targetVersion.questions_loaded && Array.isArray(targetVersion.questions) && targetVersion.questions.length > 0) {
+    await applyExamAndVersion(details, targetVersion, targetVersion.questions)
+    return
+  }
+  const vRes = await examsService.getExamVersionQuestions(resolvedExamId, targetVersion.id)
+  const qs = vRes?.questions || []
+  targetVersion.questions = qs
+  targetVersion.questions_count = vRes?.questions_count ?? qs.length
+  targetVersion.total_marks = vRes?.total_marks ?? targetVersion.total_marks
+  targetVersion.questions_loaded = true
+  await applyExamAndVersion(details, targetVersion, qs)
 }
 
 const loadKeyData = async () => {
@@ -181,156 +555,93 @@ const loadKeyData = async () => {
       : (props.versionData?.id ? Number(props.versionData.id) : (route.query.versionId ? Number(route.query.versionId) : null))
     if (!resolvedExamId) return
 
-    // Fast path for Dialog Mode when exam metadata is already available
+    // Fast path for Dialog Mode
     if (props.examData && props.examData.id) {
-      const targetVersion = props.versionData || (props.examData.versions || []).find(v => Number(v.id) === resolvedVersionId) || props.examData.versions?.[0]
+      const incomingVersions = props.examData.versions || props.examData.versions_list || []
+      versionsList.value = incomingVersions
+      const targetVersion =
+        props.versionData ||
+        incomingVersions.find(v => Number(v.id) === resolvedVersionId) ||
+        incomingVersions[0]
       if (targetVersion) {
-        if (targetVersion.questions_loaded && Array.isArray(targetVersion.questions)) {
-          applyExamAndVersion(props.examData, targetVersion, targetVersion.questions)
-          return
-        }
-        const vRes = await examsService.getExamVersionQuestions(resolvedExamId, targetVersion.id)
-        const qs = vRes?.questions || []
-        targetVersion.questions = qs
-        targetVersion.questions_count = vRes?.questions_count ?? qs.length
-        targetVersion.total_marks = vRes?.total_marks ?? targetVersion.total_marks
-        targetVersion.questions_loaded = true
-        applyExamAndVersion(props.examData, targetVersion, qs)
+        await loadVersionAndApply(resolvedExamId, props.examData, targetVersion)
         return
       }
     }
 
-    // Primary path: Fetch lightweight summary + single requested version's questions
+    // Primary path
     try {
       const details = await examsService.getExamModelsDetails(resolvedExamId, { include_questions: false })
       if (details && details.id) {
-        const versions = details.versions || []
+        versionsList.value = details.versions || []
         const targetVersion = resolvedVersionId
-          ? (versions.find(v => Number(v.id) === resolvedVersionId) || versions[0])
-          : versions[0]
-
+          ? (versionsList.value.find(v => Number(v.id) === resolvedVersionId) || versionsList.value[0])
+          : versionsList.value[0]
         if (targetVersion) {
-          const vRes = await examsService.getExamVersionQuestions(resolvedExamId, targetVersion.id)
-          applyExamAndVersion(details, targetVersion, vRes?.questions || [])
+          await loadVersionAndApply(resolvedExamId, details, targetVersion)
           return
         }
       }
     } catch (e) {
-      console.warn('ExamPrintKeyView details fallback triggered:', e)
+      console.warn('ExamPrintKeyView details fallback:', e)
     }
 
     // Legacy fallback
-    const examId = resolvedExamId
-    let loadedExam = store.getById('exams', examId)
+    let loadedExam = store.getById('exams', resolvedExamId)
     if (!loadedExam) {
-      try {
-        const res = await examsService.getExamById(examId)
-        loadedExam = res?.data || res
-      } catch (e) {
-        console.error("Error fetching exam:", e)
-      }
+      const res = await examsService.getExamById(resolvedExamId)
+      loadedExam = res?.data || res
     }
     if (!loadedExam) return
-    exam.value = loadedExam
 
-    // 2. Fetch Subjects and Levels if needed
-    if (store.getAll('subjects').length === 0) {
-      await store.fetchSubjects()
-    }
-    if (store.getAll('levels').length === 0) {
-      await store.fetchLevels()
-    }
-
-    const subId = loadedExam.subject || loadedExam.subjectId
-    const subject = store.getById('subjects', subId)
-    subjectName.value = loadedExam.subject_name || subject?.name || subject?.name_ar || 'المادة التدريبية / الدراسية'
-
-    const lvlId = loadedExam.level || loadedExam.levelId
-    const level = store.getById('levels', lvlId)
-    levelName.value = loadedExam.institution_type === 'institute'
-      ? (loadedExam.specialization_name || loadedExam.curriculum_name || 'التخصص المهني')
-      : (loadedExam.level_name || level?.name || level?.name_ar || 'الصف العام')
-
-    // 3. Fetch Versions
-    let versions = []
-    try {
-      const vRes = await examsService.getExamVersions({ exam: examId })
-      versions = Array.isArray(vRes) ? vRes : (vRes?.results || vRes?.data || [])
-    } catch (e) {
-      console.error(e)
-    }
-    if (versions.length === 0) {
-      versions = store.getAll('examVersions').filter(v => (v.examId || v.exam) == examId)
-    }
-
-    // 4. Fetch Question Orders
-    let orders = []
-    if (versions.length > 0) {
-      const version = versions[0]
-      modelLabel.value = version.versionCode || version.versionLabel || 'أ'
-      try {
-        const oRes = await examsService.getExamQuestionOrders({ examVersion: version.id })
-        orders = Array.isArray(oRes) ? oRes : (oRes?.results || oRes?.data || [])
-      } catch (e) {
-        console.error(e)
-      }
-      if (orders.length === 0) {
-        orders = store.getAll('examQuestionOrders').filter(o => (o.versionId || o.examVersion) == version.id)
-      }
-    }
-
-    // 5. Fetch Questions & Answers if needed
-    if (store.getAll('questions').length === 0) {
-      await store.fetchQuestions()
-    }
-    if (store.getAll('answers').length === 0) {
-      await store.fetchAnswers()
-    }
-
-    const allQuestions = store.getAll('questions')
-    const allAnswers = store.getAll('answers')
-
-    if (orders.length > 0) {
-      orders.sort((a, b) => (a.orderIndex || a.order || 0) - (b.orderIndex || b.order || 0))
-      enrichedQuestions.value = orders.map((order, idx) => {
-        const qId = order.question || order.questionId
-        const question = allQuestions.find(q => q.id == qId)
-        const answers = allAnswers.filter(a => (a.question || a.questionId) == qId)
-
-        if (!question) {
-          return {
-            id: qId || idx + 1,
-            content: `سؤال رقم ${idx + 1}`,
-            assignedMark: order.assignedMark || 1,
-            bloomLevel: 1,
-            answers: [
-              { id: 1, text: 'الإجابة الأولى (صحيحة)', isTrue: true },
-              { id: 2, text: 'الإجابة الثانية', isTrue: false },
-            ]
-          }
-        }
-
-        return {
-          ...question,
-          assignedMark: order.assignedMark || question.defaultMark || 1,
-          answers,
-          options: answers.map(a => ({ id: a.id, text: a.text || a.answer_text, isTrue: a.isTrue || a.is_correct }))
-        }
-      })
-    } else {
-      const candidateQuestions = allQuestions.filter(q => (q.subject || q.subjectId) == subId)
-      const list = candidateQuestions.length > 0 ? candidateQuestions.slice(0, 10) : []
-      enrichedQuestions.value = list.map((q) => ({
-        ...q,
-        assignedMark: q.defaultMark || 1,
-        answers: allAnswers.filter(a => (a.question || a.questionId) == q.id)
-      }))
-    }
+    const vRes = await examsService.getExamVersions({ exam: resolvedExamId })
+    const versions = Array.isArray(vRes) ? vRes : (vRes?.results || vRes?.data || [])
+    versionsList.value = versions
+    const targetVersion = resolvedVersionId
+      ? (versions.find(v => Number(v.id) === resolvedVersionId) || versions[0])
+      : versions[0]
+    await loadVersionAndApply(resolvedExamId, loadedExam, targetVersion)
   } catch (err) {
-    console.error("Error loading key view:", err)
+    console.error('Error loading official answer key view:', err)
   } finally {
     loading.value = false
   }
+}
+
+const onVersionChange = async (newVerId) => {
+  if (!exam.value?.id || !newVerId) return
+  const target = versionsList.value.find(v => Number(v.id) === Number(newVerId))
+  if (!target) return
+  loading.value = true
+  try {
+    await loadVersionAndApply(exam.value.id, exam.value, target)
+  } finally {
+    loading.value = false
+  }
+}
+
+const print = async () => {
+  if (paperSheetRef.value) {
+    await printElementInIframe(paperSheetRef.value, {
+      title: `مفتاح_الإجابة_${exam.value?.title || ''}_${modelCode.value || ''}`,
+      extraCss: `
+        @page { size: A4 portrait; margin: 8mm; }
+        .official-key-sheet {
+          max-width: none !important;
+          width: 100% !important;
+          box-shadow: none !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          border-radius: 0 !important;
+        }
+        .key-sheet-frame {
+          border: 2px solid #0f172a !important;
+        }
+      `,
+    })
+    return
+  }
+  window.print()
 }
 
 onMounted(loadKeyData)
@@ -343,115 +654,504 @@ watch(
     }
   }
 )
-
-const getCorrectAnswer = (q) => {
-  if (q.answers && q.answers.length > 0) {
-    const correct = q.answers.find(a => a.isTrue || a.is_correct)
-    if (correct) {
-      const idx = q.answers.indexOf(correct)
-      const letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و']
-      const text = correct.text || correct.answer_text || (correct.image ? '[صورة]' : '')
-      return `${letters[idx] || ''} - ${text}`
-    }
-  }
-  if (q.questionType === 'صح وخطأ' || q.questionType === 'tf' || q.questionType === 'True/False') {
-    return q.isTrue ? 'صواب' : 'خطأ'
-  }
-  return 'أ - الخيار الصحيح'
-}
-
-const getBloomText = (level) => {
-  if (typeof level === 'string' && isNaN(parseInt(level))) return level
-  const texts = { 1: 'تذكر', 2: 'فهم', 3: 'تطبيق', 4: 'تحليل', 5: 'تقويم', 6: 'إبداع' }
-  return texts[level] || level || 'تطبيق'
-}
-
-const print = async () => {
-  if (props.dialogMode && paperSheetRef.value) {
-    await printElementInIframe(paperSheetRef.value, {
-      title: `مفتاح_الإجابة_${exam.value?.title || ''}_${modelLabel.value || ''}`,
-    })
-    return
-  }
-  window.print()
-}
 </script>
 
 <style scoped>
-.qb-print-key-v4 {
-  color: rgb(var(--v-theme-on-surface));
-}
-
 .main-card {
   background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
+  border: 1px solid rgba(var(--v-border-color), 0.14);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03);
 }
 
-.print-paper-sheet {
-  background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
-  max-width: 900px;
+.segmented-mode-bar {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  border: 1px solid rgba(var(--v-border-color), 0.14);
+  gap: 4px;
 }
 
-.paper-badge {
-  padding: 4px 12px;
-  border-radius: 8px;
-  background: rgb(var(--v-theme-background));
-  border: 1px solid rgba(var(--v-border-color), 0.12);
+.segmented-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  color: rgba(var(--v-theme-on-surface), 0.72);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.18s ease;
 }
 
-.answer-key-table {
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-  border-radius: 12px;
+.segmented-mode-btn.is-active {
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-primary));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.official-key-sheet {
+  width: 100%;
+  max-width: 840px;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 14px;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+}
+
+.key-sheet-frame {
+  border: 2px solid #0f172a;
+  outline: 1px solid #cbd5e1;
+  outline-offset: -5px;
+  padding: 16px 18px 14px;
+  background: #ffffff;
+}
+
+/* Official 3-Column Header */
+.key-header-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 4px 14px;
+  border-bottom: 2.5px double #0f172a;
+  margin-bottom: 12px;
+}
+
+.key-header-right {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  line-height: 1.5;
+  padding-inline-end: 8px;
+}
+
+.yemen-calligraphy-img {
+  height: 30px;
+  width: auto;
+  max-width: 175px;
+  object-fit: contain;
+  display: block;
+  margin-bottom: 4px;
+  filter: contrast(1.15);
+}
+
+.gov-line-2 {
+  font-family: 'MinistryArabic', 'Traditional Arabic', 'Cairo', sans-serif;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.gov-line-3 {
+  font-family: 'MinistryArabic', 'Traditional Arabic', 'Cairo', sans-serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #475569;
+  margin-top: 1px;
+}
+
+.key-header-center {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-inline: 1px solid #e2e8f0;
+  padding-inline: 12px;
+}
+
+.official-emblem {
+  height: 58px;
+  width: auto;
+  max-width: 78px;
+  object-fit: contain;
+  margin-bottom: 6px;
+  display: block;
+}
+
+.doc-official-stamp {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: #991b1b;
+  background: #fff5f5;
+  border: 1.5px solid #991b1b;
+  outline: 1px solid #fca5a5;
+  outline-offset: -3px;
+  padding: 3px 14px;
+  border-radius: 4px;
+  margin-bottom: 6px;
+  letter-spacing: 0.1px;
+}
+
+.exam-main-title {
+  font-size: 1.18rem;
+  font-weight: 900;
+  color: #0f172a;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.key-header-left {
+  display: flex;
+  justify-content: flex-end;
+  padding-inline-start: 6px;
+}
+
+.model-qr-card {
+  border: 1.5px solid #0f172a;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ffffff;
+  min-width: 162px;
+}
+
+.model-qr-header {
+  background: #e2e8f0;
+  color: #1e293b;
+  border-bottom: 1px solid #94a3b8;
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-align: center;
+  padding: 3px 8px;
+  letter-spacing: 0.2px;
+}
+
+.model-qr-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: #f8fafc;
+}
+
+.model-qr-divider {
+  width: 1px;
+  align-self: stretch;
+  background: #cbd5e1;
+}
+
+.key-qr-img {
+  width: 58px;
+  height: 58px;
+  display: block;
+  background: #ffffff;
+  padding: 2px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+}
+
+.model-box-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  flex: 1;
+}
+
+.model-box-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.model-box-code {
+  font-size: 1.05rem;
+  font-weight: 900;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.model-box-sub {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+
+/* Metadata Table */
+.meta-strip-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 14px;
+  font-size: 0.8rem;
+}
+
+.meta-strip-table td {
+  border: 1px solid #cbd5e1;
+  padding: 5px 8px;
+}
+
+.meta-lbl {
+  background: #f1f5f9;
+  font-weight: 800;
+  color: #334155;
+  width: 11%;
+  white-space: nowrap;
+}
+
+.meta-val {
+  font-weight: 700;
+  color: #0f172a;
+  width: 22%;
+}
+
+/* Section Banner */
+.key-section-block {
+  margin-bottom: 12px;
+}
+
+.section-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #e2e8f0;
+  color: #1e293b;
+  border: 1.5px solid #64748b;
+  padding: 5px 10px;
+  border-radius: 6px 6px 0 0;
+  font-size: 0.8rem;
+  font-weight: 900;
+}
+
+.section-range {
+  font-weight: 700;
+  color: #475569;
+  margin-right: 6px;
+  font-size: 0.74rem;
+}
+
+.section-banner-meta {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #334155;
+}
+
+/* Compact 5-Column Ministerial Key Matrix */
+.compact-matrix-grid {
+  display: grid;
+  border: 1.5px solid #64748b;
+  border-top: none;
+  border-radius: 0 0 6px 6px;
   overflow: hidden;
 }
 
-.th-styled {
-  background: rgb(var(--v-theme-background)) !important;
-  font-weight: 800 !important;
-  font-size: 0.9rem !important;
+.grid-5-col {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
-.signature-line {
-  border-bottom: 2px dotted rgba(var(--v-border-color), 0.4);
-  height: 40px;
-  width: 85%;
-  margin: 0 auto;
+.matrix-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 7px;
+  border-bottom: 1px solid #cbd5e1;
+  border-left: 1px solid #cbd5e1;
+  font-size: 0.78rem;
+  background: #ffffff;
+}
+
+.matrix-cell:nth-child(even) {
+  background: #f8fafc;
+}
+
+.cell-qnum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  border-radius: 5px;
+  background: #e2e8f0;
+  color: #0f172a;
+  font-weight: 900;
+  font-size: 0.74rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.cell-answer,
+.detail-ans-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-weight: 900;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.ans-true {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.ans-false {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.ans-mcq {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.cell-mark {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #64748b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Summary Bar */
+.summary-totals-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1.5px solid #0f172a;
+  border-radius: 6px;
+  background: #f8fafc;
+  font-size: 0.78rem;
+  margin-top: 8px;
+}
+
+.summary-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #334155;
+}
+
+.summary-grand {
+  color: #0f172a;
+  background: #e2e8f0;
+  padding: 3px 10px;
+  border-radius: 5px;
+}
+
+/* Detailed Table */
+.official-detail-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  margin-bottom: 12px;
+}
+
+.official-detail-table th {
+  background: #e2e8f0;
+  color: #1e293b;
+  font-weight: 900;
+  padding: 7px 8px;
+  border: 1px solid #94a3b8;
+  text-align: center;
+}
+
+.official-detail-table td {
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+
+.official-detail-table tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+.official-detail-table tfoot td {
+  background: #f1f5f9;
+  border-top: 2px solid #0f172a;
+  padding: 7px 10px;
+}
+
+.detail-ans-text {
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+/* Signatures */
+.signatures-block {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1.5px dashed #94a3b8;
+}
+
+.sig-col {
+  text-align: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 8px;
+  background: #fafafa;
+}
+
+.sig-title {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+
+.sig-name,
+.sig-line {
+  font-size: 0.72rem;
+  color: #475569;
+  margin-top: 6px;
+}
+
+/* Footer */
+.sheet-footer-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 1px solid #cbd5e1;
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+.gap-2 { gap: 8px; }
+.gap-3 { gap: 12px; }
+
+@media (max-width: 720px) {
+  .grid-5-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .key-header-grid {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .key-header-right,
+  .key-header-left {
+    text-align: center;
+    justify-content: center;
+  }
 }
 
 @media print {
   .d-print-none {
     display: none !important;
   }
-
   .qb-print-key-v4 {
     padding: 0 !important;
-    background: white !important;
-    color: black !important;
   }
-
-  .print-paper-sheet {
+  .official-key-sheet {
     box-shadow: none !important;
-    border: none !important;
-    background: white !important;
-    color: black !important;
     padding: 0 !important;
-    max-width: 100% !important;
-  }
-
-  .th-styled {
-    background: #f1f5f9 !important;
-    color: #000 !important;
-  }
-
-  .signature-line {
-    border-bottom: 2px dotted #000 !important;
-  }
-
-  :root {
-    color-scheme: light;
+    max-width: none !important;
   }
 }
 </style>
