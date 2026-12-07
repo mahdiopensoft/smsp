@@ -849,25 +849,138 @@ def _validate_image_ref_on_disk(image_ref) -> Optional[str]:
     return "مسار الصورة غير مسموح به أمنياً."
 
 
+def _normalize_fingerprint_text(val) -> str:
+    """Normalizes Arabic/Latin whitespace for deterministic SHA-256 content comparison."""
+    s = str(val or "").strip()
+    return " ".join(s.split())
+
+
+def compute_parsed_model_fingerprint(questions: list) -> str:
+    """
+    Computes a deterministic SHA-256 fingerprint of a parsed model's semantic content
+    (question order, type, mark, normalized text, image presence, and ordered options/answers).
+    Independent of uploaded filenames or UUID image paths, so re-uploading the same model
+    under a different filename or code produces the EXACT same SHA-256 hash.
+    """
+    import hashlib
+    import json as _json
+
+    canonical = []
+    for idx, q in enumerate(questions or [], start=1):
+        if not isinstance(q, dict):
+            continue
+        q_type = str(q.get("question_type") or "Single Choice").strip().lower()
+        try:
+            q_mark = round(float(q.get("mark") if q.get("mark") is not None else 1.0), 3)
+        except (TypeError, ValueError):
+            q_mark = 1.0
+        opts = []
+        for opt in (q.get("options") or []):
+            if not isinstance(opt, dict):
+                continue
+            opts.append({
+                "t": _normalize_fingerprint_text(opt.get("text")),
+                "ok": bool(opt.get("is_true")),
+                "img": bool(opt.get("image")),
+            })
+        canonical.append({
+            "i": idx,
+            "tp": q_type,
+            "mk": q_mark,
+            "c": _normalize_fingerprint_text(q.get("content")),
+            "img": bool(q.get("image")),
+            "o": opts,
+        })
+    raw = _json.dumps(canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def compute_exam_version_fingerprint(version) -> str:
+    """
+    Computes the EXACT same canonical SHA-256 semantic fingerprint for an already-persisted
+    ExamVersion in PostgreSQL so uploaded models can be matched 1:1 against saved models.
+    """
+    import hashlib
+    import json as _json
+
+    question_orders = (
+        version.question_orders.filter(is_deleted=False)
+        .order_by("orderIndex", "id")
+        .select_related("question")
+        .prefetch_related("question__options")
+    )
+    canonical = []
+    for idx, qo in enumerate(question_orders, start=1):
+        q = qo.question
+        q_type = str(q.questionType or "Single Choice").strip().lower()
+        try:
+            q_mark = round(float(qo.assigned_mark if qo.assigned_mark is not None else (q.defaultMark or 1.0)), 3)
+        except (TypeError, ValueError):
+            q_mark = 1.0
+        sorted_opts = sorted(
+            [o for o in q.options.all() if not o.is_deleted],
+            key=lambda o: (o.order_index, o.id),
+        )
+        opts = [
+            {
+                "t": _normalize_fingerprint_text(o.text),
+                "ok": bool(o.isTrue),
+                "img": bool(o.image and o.image.name),
+            }
+            for o in sorted_opts
+        ]
+        canonical.append({
+            "i": idx,
+            "tp": q_type,
+            "mk": q_mark,
+            "c": _normalize_fingerprint_text(q.content),
+            "img": bool(q.image and q.image.name),
+            "o": opts,
+        })
+    raw = _json.dumps(canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def build_existing_exam_fingerprints(exam_id) -> dict:
+    """
+    Returns `{ sha256_fingerprint: versionCode }` for all active ExamVersions of an exam.
+    """
+    from exams.models.ExamVersion import ExamVersion
+
+    fp_map = {}
+    if not exam_id:
+        return fp_map
+    versions = ExamVersion.objects.filter(exam_id=exam_id, is_deleted=False).order_by("sequence_order", "id")
+    for v in versions:
+        fp = compute_exam_version_fingerprint(v)
+        if fp and fp not in fp_map:
+            fp_map[fp] = v.versionCode or f"#{v.id}"
+    return fp_map
+
+
 def validate_and_audit_models(
     models: list,
     expected_total_marks: float = None,
     existing_version_codes: set = None,
+    existing_content_fingerprints: dict = None,
     strict_media_check: bool = False,
 ) -> dict:
     """
     Zero-Trust Server-Side Validator & Auditor.
-    Runs strict per-model (code, numbering, duplicates, empty model), independent
+    Runs strict per-model (code, numbering, code & SHA-256 content duplicates, empty model), independent
     per-question structural re-validation (content/image, mark, type, options,
     correct answer consistency, optional staged media existence), and cross-model
     consistency checks.
-    Mutates each model dict with `errors`, `warnings`, `status`, `questions_count`, `total_marks`.
+    Mutates each model dict with `errors`, `warnings`, `status`, `questions_count`, `total_marks`,
+    `content_fingerprint`, `duplicate_content_of`.
     Returns overall `validation_report`.
     """
     import math
 
     existing_codes = {str(c).strip().upper() for c in (existing_version_codes or set())}
+    existing_fp_map = dict(existing_content_fingerprints or {})
     seen_codes = set()
+    seen_fingerprints = {}
     global_errors = []
     global_warnings = []
 
@@ -1096,6 +1209,37 @@ def validate_and_audit_models(
             for q in qs
             if isinstance(q, dict)
         )
+
+        # ── Canonical SHA-256 Semantic Content Duplicate Detection (Immune to Renumbering!) ──
+        m["content_fingerprint"] = None
+        m["duplicate_content_of"] = None
+        if len(qs) > 0:
+            fp = compute_parsed_model_fingerprint(qs)
+            m["content_fingerprint"] = fp
+            if fp in existing_fp_map:
+                matched_code = existing_fp_map[fp]
+                m["duplicate_content_of"] = matched_code
+                m_errors.append({
+                    "code": "ERR_DUPLICATE_MODEL_CONTENT",
+                    "matched_code": matched_code,
+                    "message": (
+                        f"محتوى هذا النموذج مكرّر ومطابق 100% للنموذج الموجود مسبقاً ({matched_code}) "
+                        "— لا يمكن إعادة إدخاله حتى لو تم تغيير الرمز."
+                    ),
+                })
+            elif fp in seen_fingerprints:
+                matched_code = seen_fingerprints[fp]
+                m["duplicate_content_of"] = matched_code
+                m_errors.append({
+                    "code": "ERR_DUPLICATE_BASKET_CONTENT",
+                    "matched_code": matched_code,
+                    "message": (
+                        f"محتوى هذا النموذج مكرّر ومطابق 100% لنموذج آخر في نفس السلة ({matched_code})."
+                    ),
+                })
+            else:
+                seen_fingerprints[fp] = v_code or f"#{len(seen_fingerprints) + 1}"
+
         m["errors"] = m_errors
         m["warnings"] = m_warnings
         m["status"] = "error" if m_errors else ("warning" if m_warnings else "valid")
@@ -1171,6 +1315,7 @@ def parse_uploaded_excel_models(
     custom_column_map: dict = None,
     expected_total_marks: float = None,
     existing_version_codes: set = None,
+    existing_content_fingerprints: dict = None,
     start_sequence: int = 1,
 ) -> dict:
     """
@@ -1419,6 +1564,7 @@ def parse_uploaded_excel_models(
         parsed_models,
         expected_total_marks=expected_total_marks,
         existing_version_codes=existing_version_codes,
+        existing_content_fingerprints=existing_content_fingerprints,
     )
 
     if rejected_files:
@@ -1448,6 +1594,7 @@ def parse_ministry_package_entries(
     custom_column_map: dict = None,
     expected_total_marks: float = None,
     existing_version_codes: set = None,
+    existing_content_fingerprints: dict = None,
     start_sequence: int = 1,
 ) -> dict:
     """
@@ -1595,6 +1742,7 @@ def parse_ministry_package_entries(
         parsed_models,
         expected_total_marks=expected_total_marks,
         existing_version_codes=existing_version_codes,
+        existing_content_fingerprints=existing_content_fingerprints,
     )
 
     # Surface unmatched images explicitly as model warnings (Zero Silent Drops!)

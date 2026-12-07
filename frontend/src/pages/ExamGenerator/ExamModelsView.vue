@@ -316,8 +316,12 @@
                 />
               </div>
             </template>
-            <template v-slot:item-slot="{ item, key }">
-              <template v-if="key === 'versionCode'">
+            <template v-slot:item-slot="{ item, key, index }">
+              <template v-if="key === 'numbering'">
+                <span class="font-mono text-caption text-medium-emphasis">{{ index + 1 }}</span>
+              </template>
+
+              <template v-else-if="key === 'versionCode'">
                 <span
                   class="font-weight-black font-mono text-primary cursor-pointer"
                   @click="openPreviewModal(item)"
@@ -374,6 +378,45 @@
                   {{ item.key_status === 'FROZEN' ? 'معتمد' : 'مسودة' }}
                 </v-chip>
               </template>
+
+              <template v-else-if="key === 'actions'">
+                <div class="d-flex align-center justify-center gap-1">
+                  <v-btn
+                    icon="mdi-eye-outline"
+                    size="x-small"
+                    variant="text"
+                    color="primary"
+                    title="معاينة أسئلة النموذج"
+                    @click="openPreviewModal(item)"
+                  />
+                  <v-menu transition="slide-y-transition" location="bottom end" offset="6">
+                    <template v-slot:activator="{ props }">
+                      <v-btn
+                        v-bind="props"
+                        icon="mdi-dots-vertical"
+                        size="x-small"
+                        variant="text"
+                        color="secondary"
+                        title="إجراءات النموذج"
+                      />
+                    </template>
+                    <v-list density="compact" rounded="lg" elevation="10" class="py-1" style="min-width: 210px;">
+                      <v-list-item
+                        v-for="(act, aIdx) in getVersionActionList(item)"
+                        :key="aIdx"
+                        @click="act.click()"
+                      >
+                        <v-list-item-title
+                          class="text-caption font-weight-bold"
+                          :class="{ 'text-error': act.title_en === 'Delete Model' }"
+                        >
+                          {{ act.title_ar }}
+                        </v-list-item-title>
+                      </v-list-item>
+                    </v-list>
+                  </v-menu>
+                </div>
+              </template>
             </template>
           </custom-data-table>
         </div>
@@ -406,9 +449,13 @@
               { title_ar: 'التراجع عن الدفعة', title_en: 'Rollback Batch', click: () => openRollbackBatchDialog(batch) }
             ] : []"
           >
-            <template v-slot:item-slot="{ item, key }">
-              <template v-if="key === 'id'">
-                <span class="font-weight-bold font-mono text-primary">#{{ item.id }}</span>
+            <template v-slot:item-slot="{ item, key, index }">
+              <template v-if="key === 'numbering'">
+                <span class="font-mono text-caption text-medium-emphasis">{{ index + 1 }}</span>
+              </template>
+              <template v-else-if="key === 'id'">
+                <span class="font-weight-bold text-primary">الدفعة {{ item.batch_seq }}</span>
+                <span class="text-caption font-mono text-medium-emphasis ms-1">(#{{ item.id }})</span>
               </template>
               <template v-else-if="key === 'created_at'">
                 <span class="text-caption">{{ formatDateTime(item.created_at) }}</span>
@@ -434,6 +481,38 @@
                 >
                   {{ item.status === 'committed' ? 'محفوظة' : 'تم التراجع' }}
                 </v-chip>
+              </template>
+              <template v-else-if="key === 'actions'">
+                <div class="d-flex align-center justify-center">
+                  <div
+                    v-if="!exam.is_approved && item.status === 'committed'"
+                    class="d-inline-flex align-center gap-1 pa-1 rounded-lg border border-slate-200 bg-slate-50"
+                  >
+                    <v-btn
+                      size="x-small"
+                      variant="flat"
+                      color="success"
+                      rounded="md"
+                      class="font-weight-bold px-3"
+                      :loading="approvingExam"
+                      @click="approveConfirmDialog = true"
+                    >
+                      قبول
+                    </v-btn>
+                    <v-btn
+                      size="x-small"
+                      variant="outlined"
+                      color="error"
+                      rounded="md"
+                      class="font-weight-bold px-3"
+                      :loading="rollbackLoading"
+                      @click="openRollbackBatchDialog(item)"
+                    >
+                      تراجع
+                    </v-btn>
+                  </div>
+                  <span v-else class="text-caption text-medium-emphasis">—</span>
+                </div>
               </template>
               <template v-else>{{ item[key] }}</template>
             </template>
@@ -868,7 +947,9 @@
       subTitle="حذف جميع النماذج المرفوعة في هذه الدفعة فقط"
     >
       <p class="text-body-2 text-medium-emphasis mb-3" v-if="targetBatch">
-        سيتم حذف جميع النماذج ({{ targetBatch.models_count }} نموذجاً) المرتبطة بالدفعة رقم <strong>#{{ targetBatch.id }}</strong> وأسئلتها المعزولة، مع الإبقاء على بقية النماذج سليمة تماماً.
+        سيتم حذف جميع النماذج ({{ targetBatch.models_count }} نموذجاً) المرتبطة بـ<strong>الدفعة {{ targetBatch.batch_seq || 1 }}</strong>
+        <span class="font-mono text-caption">(#{{ targetBatch.id }})</span>
+        وأسئلتها المعزولة، مع الإبقاء على بقية النماذج سليمة تماماً.
       </p>
       <template #actions>
         <custom-btn label="إلغاء" variant="text" class="font-weight-bold" :click="() => rollbackBatchDialog = false" />
@@ -1024,7 +1105,12 @@ export default {
     },
 
     importBatchesTableItems() {
-      const list = this.exam?.import_batches || []
+      const raw = this.exam?.import_batches || []
+      const total = raw.length
+      const list = raw.map((b, idx) => ({
+        ...b,
+        batch_seq: total - idx,
+      }))
       return {
         results: list,
         pagination: {

@@ -3,7 +3,7 @@
  * using an isolated hidden iframe so modal overlays/scroll containers never clip or
  * bleed into the printed output, and popup blockers are never triggered.
  */
-export async function printElementInIframe(element, { title = 'طباعة', extraCss = '' } = {}) {
+export async function printElementInIframe(element, { title = 'طباعة', extraCss = '', includeHostStyles = true } = {}) {
   if (!element) {
     window.print()
     return
@@ -35,11 +35,26 @@ export async function printElementInIframe(element, { title = 'طباعة', extr
       return
     }
 
-    // Collect stylesheets and inline styles from the host document so Vuetify & scoped CSS apply identically
-    const styleNodes = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
-    const stylesHtml = styleNodes.map(node => node.outerHTML).join('\n')
+    // Collect stylesheets only when needed, stripping any rogue global @page rules (e.g. style.css margin: 10px !important)
+    let stylesHtml = ''
+    if (includeHostStyles) {
+      const styleNodes = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+      stylesHtml = styleNodes
+        .map((node) => {
+          if (node.tagName === 'STYLE') {
+            const cleaned = (node.textContent || '').replace(/@page\s*\{[^}]*\}/gi, '')
+            return `<style>${cleaned}</style>`
+          }
+          return node.outerHTML
+        })
+        .join('\n')
+    }
 
     const safeTitle = String(title || 'طباعة').replace(/[<>]/g, '')
+
+    // Clone and strip non-printable elements (measurement sandboxes, preview toolbars) before serializing
+    const clonedEl = element.cloneNode(true)
+    clonedEl.querySelectorAll('.d-print-none, .measure-sandbox-hidden, .student-preview-strip').forEach((n) => n.remove())
 
     doc.open()
     doc.write(`<!DOCTYPE html>
@@ -100,7 +115,7 @@ export async function printElementInIframe(element, { title = 'طباعة', extr
   </style>
 </head>
 <body>
-  <div id="print-root">${element.outerHTML}</div>
+  <div id="print-root">${clonedEl.outerHTML}</div>
 </body>
 </html>`)
     doc.close()

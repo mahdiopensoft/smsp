@@ -215,6 +215,7 @@
               { title_ar: 'إلغاء الاعتماد (إعادة لمسودة)', title_en: 'Unapprove Exam', click: () => confirmUnapproveExam(item) },
             ]),
             { title_ar: 'تفاصيل الاختبار والمناطق', title_en: 'Exam Details', click: () => openExamDetailsModal(item) },
+            { title_ar: 'حذف الاختبار', title_en: 'Delete Exam', click: () => confirmDeleteExam(item) },
           ]">
           <template v-slot:header-actions>
             <custom-btn
@@ -854,8 +855,11 @@
                   :actions="false"
                   class="bg-transparent"
                 >
-                  <template v-slot:item-slot="{ item, key }">
-                    <template v-if="key === 'examCenterName'">
+                  <template v-slot:item-slot="{ item, key, index }">
+                    <template v-if="key === 'numbering'">
+                      <span class="font-mono text-caption text-medium-emphasis">{{ index + 1 }}</span>
+                    </template>
+                    <template v-else-if="key === 'examCenterName'">
                       <span class="font-weight-bold">{{ item.examCenterName }}</span>
                       <span v-if="item.examCenterCode" class="text-caption font-mono text-medium-emphasis ms-1">({{ item.examCenterCode }})</span>
                     </template>
@@ -1197,49 +1201,114 @@
       </template>
     </CustomDialog>
 
-    <!-- DIALOG: CONFIRM UNAPPROVE MODAL (CustomDialog) -->
+    <!-- DIALOG: CONFIRM UNAPPROVE MODAL (CustomDialog - Simple Accept / Cancel Box) -->
     <CustomDialog
       v-model="unapproveConfirmDialog"
-      width="500"
-      title="إلغاء اعتماد الاختبار"
-      subTitle="إعادة الاختبار لحالة المسودة وإلغاء تسكين الطلاب"
+      width="480"
+      :title="forceUnapprovePrompt ? 'تحذير: بدأت طباعة هذا الاختبار' : 'إلغاء اعتماد الاختبار'"
+      :subTitle="forceUnapprovePrompt ? 'اختر القبول لإلغاء الاعتماد والمظاريف المطبوعة أو التراجع' : 'إعادة الاختبار لحالة المسودة وإلغاء تسكين الطلاب'"
       :showClose="true"
     >
-      <div class="text-center py-2">
-        <v-avatar color="warning" variant="tonal" size="64" class="mb-4 mx-auto">
-          <v-icon size="36" color="warning">mdi-undo-variant</v-icon>
-        </v-avatar>
-
-        <p class="text-body-1 font-weight-bold mb-3 text-slate-800">
-          هل ترغب بإلغاء اعتماد اختبار 
-          <span class="text-warning-darken-2 font-weight-black">"{{ examToUnapprove?.title }}"</span> 
-          وإعادته لمسودة؟
-        </p>
-
-        <v-alert type="warning" variant="tonal" density="compact" class="rounded-xl text-start mb-2 text-caption">
-          <span class="font-weight-bold text-error">
-            تنبيه: سيتم حذف جميع تسجيلات وتسكين الطلاب على هذا الاختبار وإلغاء تجميد مفاتيح الإجابة.
-          </span>
-        </v-alert>
+      <div class="py-2">
+        <div
+          class="rounded-xl pa-4 border mb-2 text-center"
+          :class="forceUnapprovePrompt ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50'"
+        >
+          <p class="text-body-2 font-weight-bold mb-2 text-slate-900">
+            <template v-if="forceUnapprovePrompt">
+              {{ forceUnapproveMessage }}
+            </template>
+            <template v-else>
+              هل ترغب بإلغاء اعتماد اختبار
+              <span class="text-primary font-weight-black">«{{ examToUnapprove?.title }}»</span>
+              وإعادته لمسودة؟
+            </template>
+          </p>
+          <div class="text-caption text-medium-emphasis">
+            <template v-if="forceUnapprovePrompt">
+              تنبيه: القبول سيقوم بإلغاء المظاريف المطبوعة وتسكين الطلاب وإعادة الاختبار لمسوّدة.
+            </template>
+            <template v-else>
+              سيتم حذف تسجيلات التسكين وإلغاء تجميد مفاتيح الإجابة.
+            </template>
+          </div>
+        </div>
       </div>
 
       <template #actions>
         <custom-btn
           label="تراجع"
-          variant="tonal"
+          variant="outlined"
           color="secondary"
-          class="font-weight-bold px-4"
+          class="font-weight-bold px-5"
           :disabled="unapprovingExamId !== null"
-          :click="() => unapproveConfirmDialog = false"
+          :click="closeUnapproveDialog"
         />
         <custom-btn
           type="del"
-          label="نعم، إلغاء الاعتماد"
-          icon="mdi-undo-variant"
-          color="warning"
+          :label="forceUnapprovePrompt ? 'قبول وتنفيذ الإلغاء' : 'قبول'"
+          :color="forceUnapprovePrompt ? 'error' : 'warning'"
           class="font-weight-bold px-5"
           :loading="unapprovingExamId !== null"
-          :click="executeUnapproveExam"
+          :click="() => executeUnapproveExam(forceUnapprovePrompt)"
+        />
+      </template>
+    </CustomDialog>
+
+    <!-- DIALOG: CONFIRM SAFE DELETE EXAM MODAL (CustomDialog - Simple Accept / Cancel Box) -->
+    <CustomDialog
+      v-model="deleteConfirmDialog"
+      width="480"
+      title="حذف الاختبار من الأرشيف"
+      :subTitle="examToDelete?.is_approved ? 'الاختبار معتمد حالياً' : 'تأكيد تنفيذ الحذف الآمن'"
+      :showClose="true"
+    >
+      <div class="py-2" v-if="examToDelete">
+        <div class="rounded-xl pa-4 border border-slate-200 bg-slate-50 text-center">
+          <template v-if="examToDelete.is_approved">
+            <p class="text-body-2 font-weight-bold mb-2 text-slate-900">
+              الاختبار <span class="text-primary font-weight-black">«{{ examToDelete.title }}»</span> معتمد رسمياً.
+            </p>
+            <div class="text-caption text-medium-emphasis">
+              يجب إلغاء الاعتماد أولاً قبل الحذف. هل تريد الانتقال لإلغاء الاعتماد الآن؟
+            </div>
+          </template>
+          <template v-else>
+            <p class="text-body-2 font-weight-bold mb-2 text-slate-900">
+              هل تؤكد حذف اختبار <span class="text-error font-weight-black">«{{ examToDelete.title }}»</span> ونماذجه ({{ examToDelete.versionsList?.length || 0 }})؟
+            </p>
+            <div class="text-caption text-medium-emphasis">
+              سيتم إزالة الاختبار من الأرشيف ومن قوائم الطباعة والتوزيع.
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <template #actions>
+        <custom-btn
+          label="تراجع"
+          variant="outlined"
+          color="secondary"
+          class="font-weight-bold px-5"
+          :disabled="deletingExamId !== null"
+          :click="() => deleteConfirmDialog = false"
+        />
+        <custom-btn
+          v-if="examToDelete?.is_approved"
+          type="show"
+          label="قبول (إلغاء الاعتماد أولاً)"
+          color="warning"
+          class="font-weight-bold px-5"
+          :click="switchDeleteToUnapprove"
+        />
+        <custom-btn
+          v-else
+          type="del"
+          label="قبول وحذف"
+          color="error"
+          class="font-weight-bold px-5"
+          :loading="deletingExamId !== null"
+          :click="executeDeleteExam"
         />
       </template>
     </CustomDialog>
@@ -1717,6 +1786,11 @@ export default {
       unapproveConfirmDialog: false,
       examToUnapprove: null,
       unapprovingExamId: null,
+      forceUnapprovePrompt: false,
+      forceUnapproveMessage: '',
+      deleteConfirmDialog: false,
+      examToDelete: null,
+      deletingExamId: null,
       selectedExam: null,
       dashboardTab: 0,
       activeVersionIndex: 0,
@@ -2001,15 +2075,23 @@ export default {
 
     confirmUnapproveExam(item) {
       this.examToUnapprove = item
+      this.forceUnapprovePrompt = false
+      this.forceUnapproveMessage = ''
       this.unapproveConfirmDialog = true
     },
 
-    async executeUnapproveExam() {
+    closeUnapproveDialog() {
+      this.unapproveConfirmDialog = false
+      this.forceUnapprovePrompt = false
+      this.forceUnapproveMessage = ''
+    },
+
+    async executeUnapproveExam(force = false) {
       if (!this.examToUnapprove) return
       const exam = this.examToUnapprove
       this.unapprovingExamId = exam.id
       try {
-        const res = await examsService.unapproveExam(exam.id)
+        const res = await examsService.unapproveExam(exam.id, force ? { force: true } : {})
         if (res && res.success) {
           exam.is_approved = false
           exam.studentsCount = 0
@@ -2029,14 +2111,20 @@ export default {
               message: res.message || "تمت إعادة الاختبار لحالة المسودة وإلغاء تسكين الطلاب."
             })
           }
-          this.unapproveConfirmDialog = false
+          this.closeUnapproveDialog()
           this.examToUnapprove = null
         } else {
           throw new Error(res?.message || 'فشل إلغاء اعتماد الاختبار')
         }
       } catch (err) {
+        const respData = err.response?.data
+        if (respData?.can_force && !force) {
+          this.forceUnapprovePrompt = true
+          this.forceUnapproveMessage = respData.message || 'بدأت طباعة هذا الاختبار بالفعل. هل تؤكد القبول لإلغاء الاعتماد؟'
+          return
+        }
         console.error('فشل إلغاء اعتماد الاختبار:', err)
-        const errMsg = err.response?.data?.message || err.message || 'حدث خطأ أثناء إلغاء الاعتماد'
+        const errMsg = respData?.message || err.message || 'حدث خطأ أثناء إلغاء الاعتماد'
         if (this.$alert) {
           this.$alert("errorData", {
             title: "خطأ",
@@ -2045,6 +2133,55 @@ export default {
         }
       } finally {
         this.unapprovingExamId = null
+      }
+    },
+
+    confirmDeleteExam(item) {
+      this.examToDelete = item
+      this.deleteConfirmDialog = true
+    },
+
+    switchDeleteToUnapprove() {
+      const target = this.examToDelete
+      this.deleteConfirmDialog = false
+      if (target) {
+        this.confirmUnapproveExam(target)
+      }
+    },
+
+    async executeDeleteExam() {
+      if (!this.examToDelete) return
+      const exam = this.examToDelete
+      this.deletingExamId = exam.id
+      try {
+        const res = await examsService.safeDeleteExam(exam.id)
+        if (res && res.success) {
+          if (this.selectedExam && this.selectedExam.id === exam.id) {
+            this.selectedExam = null
+          }
+          if (this.$alert) {
+            this.$alert("successData", {
+              title: "تم الحذف بنجاح",
+              message: res.message || `تم حذف الاختبار «${exam.title}» بنجاح.`
+            })
+          }
+          this.deleteConfirmDialog = false
+          this.examToDelete = null
+          await this.getData()
+        } else {
+          throw new Error(res?.message || 'فشل حذف الاختبار')
+        }
+      } catch (err) {
+        console.error('فشل حذف الاختبار:', err)
+        const errMsg = err.response?.data?.message || err.message || 'تعذر حذف الاختبار'
+        if (this.$alert) {
+          this.$alert("errorData", {
+            title: "تعذر الحذف",
+            message: errMsg
+          })
+        }
+      } finally {
+        this.deletingExamId = null
       }
     },
 

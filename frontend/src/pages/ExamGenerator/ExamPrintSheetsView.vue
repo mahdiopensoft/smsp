@@ -509,10 +509,36 @@ const print = async () => {
   if (paperSheetRef.value) {
     await printElementInIframe(paperSheetRef.value, {
       title: `ورقة_OMR_${exam.value?.title || ''}_${modelCode.value || ''}`,
+      includeHostStyles: false,
       extraCss: `
+        @font-face {
+          font-family: 'MinistryArabic';
+          src: url('/fonts/MinistryArabic-Regular.ttf') format('truetype');
+          font-weight: 400;
+          font-style: normal;
+        }
+        @font-face {
+          font-family: 'MinistryArabic';
+          src: url('/fonts/MinistryArabic-Bold.ttf') format('truetype');
+          font-weight: 700;
+          font-style: normal;
+        }
         @page {
           size: 210mm 148.5mm;
+          margin: 0;
+        }
+        *, *::before, *::after {
+          box-sizing: border-box !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        html, body, #print-root {
           margin: 0 !important;
+          padding: 0 !important;
+          width: 210mm !important;
+          height: 148.5mm !important;
+          overflow: hidden !important;
+          background: #ffffff !important;
         }
         .official-omr-stage {
           border: none !important;
@@ -520,7 +546,9 @@ const print = async () => {
           padding: 0 !important;
           margin: 0 !important;
           max-width: none !important;
-          width: 100% !important;
+          width: 210mm !important;
+          height: 148.5mm !important;
+          overflow: hidden !important;
           border-radius: 0 !important;
         }
         .official-omr-stage svg {
