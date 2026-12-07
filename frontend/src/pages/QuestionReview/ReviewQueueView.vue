@@ -311,60 +311,46 @@
       </custom-data-table>
     </div>
 
-    <!-- View Question Dialog (Modern Official Dossier) -->
-    <CustomDialog v-model="viewDialog" width="960" :showClose="true">
+    <!-- View Question Dialog (Balanced Official Institutional Dossier) -->
+    <CustomDialog v-model="viewDialog" width="980" height="86vh" :showClose="true">
       <template #title>
-        <div class="d-flex align-center justify-space-between w-100 flex-wrap gap-2">
+        <div class="d-flex align-center justify-space-between w-100 flex-wrap gap-3">
           <div class="d-flex align-center gap-3">
-            <v-avatar color="primary" variant="tonal" size="44" rounded="xl" class="elevation-1">
-              <v-icon size="26" color="primary">mdi-clipboard-check-outline</v-icon>
-            </v-avatar>
-            <div>
-              <div class="d-flex align-center gap-2">
-                <span class="text-h6 font-weight-black" style="color: rgb(var(--v-theme-on-surface));">
-                  بطاقة فحص ومراجعة السؤال الأكاديمي
+            <div class="q-header-emblem">
+              <v-icon size="22" color="primary">mdi-file-document-check-outline</v-icon>
+            </div>
+            <div class="d-flex flex-column gap-1">
+              <div class="d-flex align-center gap-2 flex-wrap">
+                <span class="text-h6 font-weight-bold q-dossier-heading">
+                  استمارة فحص ومراجعة السؤال
                 </span>
-                <v-chip size="x-small" color="primary" variant="flat" class="font-weight-bold">
-                  #{{ selectedQuestion?.id }}
-                </v-chip>
-                <v-chip size="x-small" variant="tonal" color="info" class="font-weight-bold">
-                  v{{ selectedQuestion?.version_number || 1 }}
-                </v-chip>
-                <v-chip v-if="isImportedFromExcel(selectedQuestion)" size="x-small" color="teal" variant="flat" class="font-weight-bold">
-                  <v-icon start size="12">mdi-file-excel</v-icon>
-                  مستورد من إكسل
-                </v-chip>
-                <v-chip v-else size="x-small" color="primary" variant="tonal" class="font-weight-bold">
-                  <v-icon start size="12">mdi-keyboard-outline</v-icon>
-                  إدخال يدوي
-                </v-chip>
+                <span
+                  v-if="selectedQuestion"
+                  class="q-status-tag"
+                  :class="`is-${getStatusColor(selectedQuestion.status)}`"
+                >
+                  {{ getStatusText(selectedQuestion.status) }}
+                </span>
               </div>
-              <div class="text-caption text-medium-emphasis d-flex align-center gap-2 mt-1">
-                <span>{{ getInstitutionLabel(selectedQuestion?.institution_type) }}</span>
-                <span>•</span>
-                <span v-if="selectedQuestion?.subject_name">{{ selectedQuestion.subject_name }}</span>
-                <span v-else>{{ getSubjectName(selectedQuestion) }}</span>
+              <div v-if="selectedQuestion" class="q-title-meta">
+                <span class="q-ref-code font-mono">#{{ selectedQuestion.id }}</span>
+                <span class="q-meta-sep">•</span>
+                <span>الإصدار v{{ selectedQuestion.version_number || 1 }}</span>
+                <span class="q-meta-sep">•</span>
+                <span>{{ getInstitutionLabel(selectedQuestion.institution_type) }}</span>
+                <span class="q-meta-sep">•</span>
+                <span class="font-weight-bold text-primary">{{ selectedQuestion.subject_name || getSubjectName(selectedQuestion) }}</span>
               </div>
             </div>
           </div>
 
-          <div class="d-flex align-center gap-2">
+          <div v-if="selectedQuestion?.parent_version" class="d-flex align-center">
             <custom-btn
-              text="سجل التعديلات والتدقيق"
-              icon="mdi-history"
-              size="small"
-              variant="tonal"
-              color="indigo"
-              class="font-weight-bold"
-              @click="openAuditDialog(selectedQuestion)"
-            />
-            <custom-btn
-              v-if="selectedQuestion?.parent_version"
               text="مقارنة الإصدارات"
               icon="mdi-source-branch"
               size="small"
-              variant="tonal"
-              color="indigo"
+              variant="outlined"
+              color="primary"
               class="font-weight-bold"
               @click="openDiffDialog(selectedQuestion)"
             />
@@ -373,58 +359,85 @@
       </template>
 
       <template v-if="selectedQuestion">
-        <div class="review-details-canvas pa-1">
-          <!-- Specifications Ribbon -->
-          <div class="d-flex flex-wrap align-center gap-2 mb-4">
-            <!-- Current Status Chip -->
-            <v-chip :color="getStatusColor(selectedQuestion.status)" variant="tonal" class="font-weight-bold px-3 py-1">
-              <v-icon start size="16">{{ getStatusIcon(selectedQuestion.status) }}</v-icon>
-              الحالة: {{ getStatusText(selectedQuestion.status) }}
-            </v-chip>
+        <div class="q-dossier-body">
+          <!-- 1. Official Specification Grid & Academic Pathway -->
+          <div class="q-dossier-section mb-4">
+            <div class="q-meta-grid">
+              <div class="q-meta-cell">
+                <div class="q-meta-label">
+                  <v-icon size="13" color="primary">mdi-shape-outline</v-icon>
+                  <span>نوع السؤال</span>
+                </div>
+                <div class="q-meta-val">{{ getTypeText(selectedQuestion.questionType) }}</div>
+              </div>
+              <div class="q-meta-cell">
+                <div class="q-meta-label">
+                  <v-icon size="13" color="primary">mdi-gauge</v-icon>
+                  <span>مستوى الصعوبة</span>
+                </div>
+                <div class="q-meta-val d-flex align-center gap-1">
+                  <span class="q-diff-dot" :class="`is-${getDifficultyColor(selectedQuestion.difficulty)}`"></span>
+                  <span>{{ getDifficultyText(selectedQuestion.difficulty) }}</span>
+                </div>
+              </div>
+              <div class="q-meta-cell">
+                <div class="q-meta-label">
+                  <v-icon size="13" color="primary">mdi-stairs</v-icon>
+                  <span>المستوى المعرفي (بلوم)</span>
+                </div>
+                <div class="q-meta-val">
+                  {{ selectedQuestion.bloomLevel ? getBloomText(selectedQuestion.bloomLevel) : 'غير محدد' }}
+                </div>
+              </div>
+              <div class="q-meta-cell">
+                <div class="q-meta-label">
+                  <v-icon size="13" color="primary">mdi-seal-variant</v-icon>
+                  <span>الدرجة المقررة</span>
+                </div>
+                <div class="q-meta-val">{{ selectedQuestion.defaultMark || 1 }} درجة</div>
+              </div>
+              <div class="q-meta-cell">
+                <div class="q-meta-label">
+                  <v-icon size="13" color="primary">mdi-clock-outline</v-icon>
+                  <span>الزمن المتوقع</span>
+                </div>
+                <div class="q-meta-val">
+                  {{ selectedQuestion.expected_time_minutes ? `${selectedQuestion.expected_time_minutes} دقيقة` : 'غير محدد' }}
+                </div>
+              </div>
+              <div class="q-meta-cell">
+                <div class="q-meta-label">
+                  <v-icon size="13" color="primary">mdi-tray-arrow-down</v-icon>
+                  <span>مصدر الإدخال</span>
+                </div>
+                <div class="q-meta-val">
+                  {{ isImportedFromExcel(selectedQuestion) ? 'ملف إكسل' : 'إدخال يدوي مباشر' }}
+                </div>
+              </div>
+            </div>
 
-            <!-- Question Type -->
-            <v-chip color="primary" variant="tonal" class="font-weight-bold px-3 py-1">
-              <v-icon start size="16">mdi-shape-outline</v-icon>
-              {{ getTypeText(selectedQuestion.questionType) }}
-            </v-chip>
-
-            <!-- Difficulty -->
-            <v-chip :color="getDifficultyColor(selectedQuestion.difficulty)" variant="tonal" class="font-weight-bold px-3 py-1">
-              <v-icon start size="16">{{ getDifficultyIcon(selectedQuestion.difficulty) }}</v-icon>
-              الصعوبة: {{ getDifficultyText(selectedQuestion.difficulty) }}
-            </v-chip>
-
-            <!-- Bloom Level -->
-            <v-chip v-if="selectedQuestion.bloomLevel" variant="tonal" class="font-weight-bold px-3 py-1"
-              :style="`color: ${getBloomColor(selectedQuestion.bloomLevel)}; background-color: ${getBloomColor(selectedQuestion.bloomLevel)}14; border: 1px solid ${getBloomColor(selectedQuestion.bloomLevel)}35;`">
-              <v-icon start size="16">mdi-brain</v-icon>
-              بلوم: {{ getBloomText(selectedQuestion.bloomLevel) }}
-            </v-chip>
-
-            <!-- Default Mark -->
-            <v-chip color="amber-darken-3" variant="tonal" class="font-weight-bold px-3 py-1">
-              <v-icon start size="16">mdi-star-circle-outline</v-icon>
-              الدرجة: {{ selectedQuestion.defaultMark || 1 }} درجات
-            </v-chip>
-
-            <!-- Expected Time -->
-            <v-chip v-if="selectedQuestion.expected_time_minutes" color="teal" variant="tonal" class="font-weight-bold px-3 py-1">
-              <v-icon start size="16">mdi-clock-outline</v-icon>
-              الوقت: {{ selectedQuestion.expected_time_minutes }} دقيقة
-            </v-chip>
-
-            <!-- Question Source Tag (Excel or Manual) -->
-            <v-chip v-if="isImportedFromExcel(selectedQuestion)" color="teal-darken-1" variant="tonal" class="font-weight-bold px-3 py-1">
-              <v-icon start size="16">mdi-file-excel</v-icon>
-              المصدر: مستورد من ملف إكسل
-            </v-chip>
-            <v-chip v-else color="primary" variant="tonal" class="font-weight-bold px-3 py-1">
-              <v-icon start size="16">mdi-keyboard-outline</v-icon>
-              المصدر: إدخال يدوي مباشر
-            </v-chip>
+            <!-- Academic Pathway Bar -->
+            <div
+              v-if="getAcademicHierarchy(selectedQuestion).length"
+              class="q-pathway-bar"
+            >
+              <div class="q-pathway-title d-flex align-center gap-1">
+                <v-icon size="15" color="primary">mdi-sitemap-outline</v-icon>
+                <span>التصنيف الأكاديمي:</span>
+              </div>
+              <div class="q-pathway-items">
+                <template v-for="(item, idx) in getAcademicHierarchy(selectedQuestion)" :key="idx">
+                  <span v-if="idx > 0" class="q-pathway-sep">‹</span>
+                  <span class="q-pathway-item">
+                    <span class="q-pathway-key">{{ item.label }}:</span>
+                    <span class="q-pathway-val">{{ item.value }}</span>
+                  </span>
+                </template>
+              </div>
+            </div>
           </div>
 
-          <!-- Dynamic Multi-Stage Approval Stepper & Return Banner -->
+          <!-- 2. Dynamic Multi-Stage Approval Stepper (Clean Chain & Return Banner) -->
           <ApprovalTrackStepper
             v-if="selectedQuestion.approval_summary"
             class="mb-4"
@@ -433,261 +446,177 @@
             :question-status="selectedQuestion.status"
             :author-name="selectedQuestion.author_name || selectedQuestion.created_by_username || getAuthorName(selectedQuestion)"
             :fallback-reason="selectedQuestion.returned_reason || selectedQuestion.rejectionReason"
+            :show-history="false"
           />
 
-          <!-- Rejection Alert (if rejected) -->
-          <v-alert
+          <!-- 3. Rejection Reason Notice (if returned/rejected) -->
+          <div
             v-if="selectedQuestion.status === 'مرفوض' && (selectedQuestion.rejectionReason || selectedQuestion.rejection_reason)"
-            type="error"
-            variant="tonal"
-            density="comfortable"
-            class="rounded-xl mb-4 border"
-            icon="mdi-alert-octagon-outline"
+            class="q-notice-box is-danger mb-4"
           >
-            <div class="font-weight-bold text-subtitle-2 mb-1">سبب الرفض المدوّن من المراجع:</div>
-            <div class="text-body-2">{{ selectedQuestion.rejectionReason || selectedQuestion.rejection_reason }}</div>
-          </v-alert>
-
-          <!-- Academic Pathway Card (Breadcrumbs) -->
-          <div class="academic-hierarchy-card pa-3 px-4 rounded-xl mb-4 border d-flex align-center flex-wrap gap-2">
-            <div class="d-flex align-center gap-1 text-caption font-weight-bold" style="color: rgb(var(--v-theme-on-surface));">
-              <v-icon size="16" color="primary">mdi-sitemap</v-icon>
-              <span>المسار الأكاديمي:</span>
+            <div class="q-notice-title">سبب الإرجاع / الملاحظات المدوّنة:</div>
+            <div class="q-notice-text">
+              {{ selectedQuestion.rejectionReason || selectedQuestion.rejection_reason }}
             </div>
-            <template v-for="(item, idx) in getAcademicHierarchy(selectedQuestion)" :key="idx">
-              <div class="d-flex align-center gap-1 text-body-2">
-                <span class="text-caption text-disabled" v-if="idx > 0">
-                  <v-icon size="14">mdi-chevron-left</v-icon>
-                </span>
-                <div class="hierarchy-pill d-flex align-center gap-1 px-3 py-1 rounded-lg border text-caption">
-                  <v-icon size="13" color="primary">{{ item.icon }}</v-icon>
-                  <span class="text-medium-emphasis">{{ item.label }}:</span>
-                  <span class="font-weight-bold" style="color: rgb(var(--v-theme-on-surface));">{{ item.value }}</span>
-                </div>
-              </div>
-            </template>
           </div>
 
-          <!-- Question Paper Canvas (Official Exam Card) -->
-          <div class="question-paper-card rounded-2xl mb-4 border overflow-hidden">
-            <div class="question-paper-header px-5 py-3 d-flex align-center justify-space-between border-b">
+          <!-- 4. Official Question & Answers Paper -->
+          <div class="q-exam-sheet mb-4">
+            <div class="q-exam-sheet-head">
               <div class="d-flex align-center gap-2">
-                <v-icon size="18" color="primary">mdi-format-quote-open</v-icon>
-                <span class="text-subtitle-2 font-weight-bold" style="color: rgb(var(--v-theme-on-surface));">
-                  نص السؤال المعروض للطالب
-                </span>
+                <v-icon size="17" color="primary">mdi-text-box-check-outline</v-icon>
+                <span class="q-sheet-title">نص السؤال ومحتواه العلمي</span>
               </div>
-              <v-chip size="x-small" variant="tonal" color="primary" class="font-weight-bold">
-                السؤال الأساسي
-              </v-chip>
+              <span class="q-sheet-badge">الصيغة المعتمدة للعرض في الاختبار</span>
             </div>
 
-            <div class="pa-5">
-              <!-- Description / Educational Idea Box -->
-              <div v-if="selectedQuestion.description"
-                class="question-idea-box pa-3 px-4 rounded-xl mb-4 border d-flex align-center gap-3">
-                <v-avatar size="32" color="amber-lighten-4" class="flex-shrink-0">
-                  <v-icon size="18" color="amber-darken-3">mdi-lightbulb-on</v-icon>
-                </v-avatar>
-                <div class="text-body-2">
-                  <span class="font-weight-bold text-amber-darken-4">فكرة السؤال / المفهوم العلمي: </span>
+            <div class="q-exam-sheet-body">
+              <!-- Description / Educational Note -->
+              <div v-if="selectedQuestion.description" class="q-idea-strip mb-4">
+                <v-icon size="16" color="primary" class="flex-shrink-0">mdi-information-outline</v-icon>
+                <div>
+                  <span class="q-idea-label">المفهوم / الملاحظة التربوية:</span>
                   <span>{{ selectedQuestion.description }}</span>
                 </div>
               </div>
 
               <!-- Question Image Frame -->
-              <div v-if="selectedQuestion.image" class="question-image-frame mb-4 pa-3 rounded-xl text-center border">
-                <v-img :src="selectedQuestion.image" max-height="320" class="rounded-lg mx-auto" contain />
-                <div class="text-caption text-medium-emphasis mt-2">
-                  <v-icon size="14">mdi-image-outline</v-icon> رسم / شكل توضيحي مرفق بالسؤال
+              <div v-if="selectedQuestion.image" class="q-image-box mb-4">
+                <v-img :src="selectedQuestion.image" max-height="300" class="mx-auto" contain />
+                <div class="q-image-caption">شكل توضيحي مرفق بالسؤال</div>
+              </div>
+
+              <!-- Question Stem -->
+              <div
+                class="question-body-rendered"
+                v-html="$sanitizeHtml(selectedQuestion.content)"
+              />
+            </div>
+
+            <!-- Answers Block -->
+            <div class="q-answers-block">
+              <div class="q-answers-head">
+                <div class="d-flex align-center gap-2">
+                  <v-icon size="17" color="primary">mdi-format-list-checks</v-icon>
+                  <span class="q-sheet-title">
+                    {{ getQuestionAnswers(selectedQuestion.id).length > 0 ? 'بدائل الإجابة' : 'الإجابة المعتمدة' }}
+                  </span>
+                </div>
+                <span v-if="getQuestionAnswers(selectedQuestion.id).length > 0" class="q-sheet-sub">
+                  {{ getQuestionAnswers(selectedQuestion.id).length }} بدائل مسجلة
+                </span>
+              </div>
+
+              <!-- A) Multiple Choice / Single Choice Options -->
+              <div v-if="getQuestionAnswers(selectedQuestion.id).length > 0" class="q-options-list">
+                <div
+                  v-for="(answer, i) in getQuestionAnswers(selectedQuestion.id)"
+                  :key="answer.id || i"
+                  class="q-option-row"
+                  :class="{ 'is-correct': answer.isTrue }"
+                >
+                  <div class="q-option-main">
+                    <span class="q-option-letter" :class="{ 'is-correct': answer.isTrue }">
+                      {{ getOptionLetter(i) }}
+                    </span>
+                    <div class="q-option-content">
+                      <div class="q-option-text" v-html="$sanitizeHtml(answer.text)" />
+                      <v-img
+                        v-if="answer.image"
+                        :src="answer.image"
+                        max-height="120"
+                        contain
+                        class="mt-2 q-option-img"
+                      />
+                      <div v-if="answer.latex" class="q-option-latex dir-ltr text-left">
+                        <code>{{ answer.latex }}</code>
+                      </div>
+                    </div>
+                  </div>
+
+                  <span v-if="answer.isTrue" class="q-correct-mark">
+                    <v-icon size="14">mdi-check-circle</v-icon>
+                    <span>الإجابة الصحيحة</span>
+                  </span>
                 </div>
               </div>
 
-              <!-- Question Text Body -->
-              <div class="question-body-rendered text-body-1 font-weight-bold" style="line-height: 2.1; font-size: 1.15rem !important;"
-                v-html="$sanitizeHtml(selectedQuestion.content)" />
+              <!-- B) True / False Grid -->
+              <div
+                v-else-if="selectedQuestion.isTrue !== null && selectedQuestion.isTrue !== undefined"
+                class="q-tf-grid"
+              >
+                <div class="q-tf-cell" :class="{ 'is-correct': selectedQuestion.isTrue }">
+                  <div class="d-flex align-center gap-2">
+                    <span class="q-option-letter" :class="{ 'is-correct': selectedQuestion.isTrue }">
+                      <v-icon size="14">mdi-check</v-icon>
+                    </span>
+                    <span class="font-weight-bold text-body-2">صواب (True)</span>
+                  </div>
+                  <span v-if="selectedQuestion.isTrue" class="q-correct-mark">
+                    <v-icon size="14">mdi-check-circle</v-icon>
+                    <span>الإجابة الصحيحة</span>
+                  </span>
+                </div>
+
+                <div class="q-tf-cell" :class="{ 'is-correct': !selectedQuestion.isTrue }">
+                  <div class="d-flex align-center gap-2">
+                    <span class="q-option-letter" :class="{ 'is-correct': !selectedQuestion.isTrue }">
+                      <v-icon size="14">mdi-close</v-icon>
+                    </span>
+                    <span class="font-weight-bold text-body-2">خطأ (False)</span>
+                  </div>
+                  <span v-if="!selectedQuestion.isTrue" class="q-correct-mark">
+                    <v-icon size="14">mdi-check-circle</v-icon>
+                    <span>الإجابة الصحيحة</span>
+                  </span>
+                </div>
+              </div>
+
+              <!-- C) Essay / Fill in the Blanks Model Answer -->
+              <div v-else-if="selectedQuestion.answerText" class="q-model-answer">
+                <div class="q-model-answer-title">نموذج الإجابة ومعايير التصحيح</div>
+                <div
+                  class="text-body-2"
+                  style="line-height: 1.9;"
+                  v-html="$sanitizeHtml(selectedQuestion.answerText)"
+                />
+              </div>
             </div>
           </div>
 
-          <!-- Answers & Alternatives Section -->
-          <div class="answers-section mb-4">
-            <div class="d-flex align-center justify-space-between mb-3 px-1">
-              <div class="d-flex align-center gap-2">
-                <v-icon size="20" color="success">mdi-format-list-checks</v-icon>
-                <h4 class="text-subtitle-1 font-weight-black" style="color: rgb(var(--v-theme-on-surface));">
-                  {{ (getQuestionAnswers(selectedQuestion.id).length > 0) ? 'بدائل وخيارات الإجابة' : 'نموذج الإجابة المعتمدة' }}
-                </h4>
+          <!-- 5. Official Author & Reviewer Registry Strip -->
+          <div class="q-signoff-grid">
+            <div class="q-signoff-cell">
+              <div class="q-signoff-head">
+                <v-icon size="15" color="primary">mdi-account-edit-outline</v-icon>
+                <span class="q-signoff-role">جهة الإعداد</span>
               </div>
-              <span class="text-caption text-medium-emphasis" v-if="getQuestionAnswers(selectedQuestion.id).length > 0">
-                {{ getQuestionAnswers(selectedQuestion.id).length }} بدائل مسجلة
-              </span>
-            </div>
-
-            <!-- 1. Multiple Choice / Single Choice Options List -->
-            <div v-if="getQuestionAnswers(selectedQuestion.id).length > 0" class="d-flex flex-column gap-2">
-              <div
-                v-for="(answer, i) in getQuestionAnswers(selectedQuestion.id)"
-                :key="answer.id || i"
-                class="option-row-card pa-4 rounded-xl d-flex align-center justify-space-between gap-3 border"
-                :class="{ 'option-row-correct': answer.isTrue, 'option-row-neutral': !answer.isTrue }"
-              >
-                <div class="d-flex align-center gap-3 overflow-hidden flex-grow-1">
-                  <!-- Arabic Letter Avatar (أ، ب، ج، د...) -->
-                  <v-avatar
-                    size="36"
-                    :color="answer.isTrue ? 'success' : 'primary'"
-                    :variant="answer.isTrue ? 'flat' : 'tonal'"
-                    class="font-weight-bold flex-shrink-0"
-                  >
-                    {{ getOptionLetter(i) }}
-                  </v-avatar>
-
-                  <div class="d-flex flex-column flex-grow-1 overflow-hidden">
-                    <div class="text-body-1 font-weight-medium" v-html="$sanitizeHtml(answer.text)" />
-                    <v-img v-if="answer.image" :src="answer.image" max-height="120" contain class="mt-2 rounded-lg border" />
-                    <div v-if="answer.latex" class="text-caption font-weight-medium mt-1 dir-ltr text-left">
-                      <code>{{ answer.latex }}</code>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Correct Indicator Chip -->
-                <div class="flex-shrink-0">
-                  <v-chip
-                    v-if="answer.isTrue"
-                    color="success"
-                    variant="flat"
-                    size="small"
-                    class="font-weight-bold px-3"
-                  >
-                    <v-icon start size="14">mdi-check-decagram</v-icon>
-                    الإجابة الصحيحة
-                  </v-chip>
-                  <v-chip v-else size="x-small" variant="tonal" color="blue-grey" class="text-caption px-2">
-                    بديل غير صحيح
-                  </v-chip>
-                </div>
+              <div class="q-signoff-name">{{ getAuthorName(selectedQuestion) }}</div>
+              <div class="q-signoff-date">
+                تاريخ الإعداد: {{ formatAuditDate(selectedQuestion.created_at || selectedQuestion.createdAt) }}
               </div>
             </div>
-
-            <!-- 2. True / False Dual Showcase -->
-            <div v-else-if="selectedQuestion.isTrue !== null && selectedQuestion.isTrue !== undefined" class="d-flex gap-4">
-              <!-- True Card -->
-              <div
-                class="pa-4 rounded-xl flex-grow-1 border d-flex align-center justify-space-between transition-all"
-                :class="selectedQuestion.isTrue ? 'tf-card-active' : 'tf-card-inactive'"
-              >
-                <div class="d-flex align-center gap-3">
-                  <v-avatar size="38" :color="selectedQuestion.isTrue ? 'success' : 'primary'" :variant="selectedQuestion.isTrue ? 'flat' : 'tonal'">
-                    <v-icon size="22" :color="selectedQuestion.isTrue ? 'white' : 'primary'">mdi-check</v-icon>
-                  </v-avatar>
-                  <div>
-                    <div class="text-subtitle-1 font-weight-bold" :class="selectedQuestion.isTrue ? 'text-success' : 'text-medium-emphasis'">
-                      صواب (True)
-                    </div>
-                    <div class="text-caption text-medium-emphasis">العبارة صحيحة علمياً</div>
-                  </div>
-                </div>
-                <v-chip v-if="selectedQuestion.isTrue" color="success" size="small" variant="flat" class="font-weight-bold">
-                  <v-icon start size="14">mdi-check-decagram</v-icon>
-                  الإجابة الصحيحة
-                </v-chip>
+            <div class="q-signoff-cell">
+              <div class="q-signoff-head">
+                <v-icon size="15" :color="selectedQuestion.approved_at || selectedQuestion.status === 'معتمد' ? 'success' : 'primary'">
+                  mdi-shield-check-outline
+                </v-icon>
+                <span class="q-signoff-role">جهة التحكيم والاعتماد</span>
               </div>
-
-              <!-- False Card -->
-              <div
-                class="pa-4 rounded-xl flex-grow-1 border d-flex align-center justify-space-between transition-all"
-                :class="!selectedQuestion.isTrue ? 'tf-card-active' : 'tf-card-inactive'"
-              >
-                <div class="d-flex align-center gap-3">
-                  <v-avatar size="38" :color="!selectedQuestion.isTrue ? 'success' : 'primary'" :variant="!selectedQuestion.isTrue ? 'flat' : 'tonal'">
-                    <v-icon size="22" :color="!selectedQuestion.isTrue ? 'white' : 'primary'">mdi-close</v-icon>
-                  </v-avatar>
-                  <div>
-                    <div class="text-subtitle-1 font-weight-bold" :class="!selectedQuestion.isTrue ? 'text-success' : 'text-medium-emphasis'">
-                      خطأ (False)
-                    </div>
-                    <div class="text-caption text-medium-emphasis">العبارة خاطئة علمياً</div>
-                  </div>
-                </div>
-                <v-chip v-if="!selectedQuestion.isTrue" color="success" size="small" variant="flat" class="font-weight-bold">
-                  <v-icon start size="14">mdi-check-decagram</v-icon>
-                  الإجابة الصحيحة
-                </v-chip>
+              <div class="q-signoff-name">
+                {{ selectedQuestion.reviewer_name || (selectedQuestion.status === 'معتمد' ? 'اللجنة العلمية المعتمدة' : 'بانتظار استكمال التحكيم') }}
+              </div>
+              <div class="q-signoff-date">
+                <template v-if="selectedQuestion.approved_at">
+                  تاريخ الاعتماد: {{ formatAuditDate(selectedQuestion.approved_at) }}
+                </template>
+                <template v-else-if="selectedQuestion.status === 'قيد المراجعة'">
+                  قيد الفحص والتدقيق حالياً
+                </template>
+                <template v-else>—</template>
               </div>
             </div>
-
-            <!-- 3. Essay / Fill in the blank Model Answer -->
-            <div v-else-if="selectedQuestion.answerText" class="model-answer-box pa-5 rounded-2xl border">
-              <div class="d-flex align-center gap-2 mb-3">
-                <v-icon size="20" color="success">mdi-text-box-check-outline</v-icon>
-                <span class="text-subtitle-2 font-weight-bold text-success-darken-1">معايير الإجابة النموذجية وسلّم التقدير</span>
-              </div>
-              <div class="text-body-1 font-weight-medium" style="line-height: 1.9;" v-html="$sanitizeHtml(selectedQuestion.answerText)" />
-            </div>
-          </div>
-
-          <!-- Author and Reviewer Dossier Card -->
-          <div class="author-dossier-card pa-4 rounded-2xl border mb-2">
-            <div class="d-flex align-center gap-2 mb-3 border-b pb-2">
-              <v-icon size="18" color="primary">mdi-account-details-outline</v-icon>
-              <span class="text-subtitle-2 font-weight-bold" style="color: rgb(var(--v-theme-on-surface));">
-                سجل إسناد ومراجعة السؤال
-              </span>
-            </div>
-
-            <v-row dense>
-              <!-- Author Column -->
-              <v-col cols="12" md="6">
-                <div class="d-flex align-center gap-3 pa-3 rounded-xl border audit-person-tile">
-                  <v-avatar color="primary" variant="tonal" size="44" class="font-weight-black">
-                    {{ getAuthorName(selectedQuestion).charAt(0) }}
-                  </v-avatar>
-                  <div class="overflow-hidden">
-                    <div class="text-caption text-medium-emphasis">مُعدّ ومؤلف السؤال</div>
-                    <div class="text-subtitle-2 font-weight-bold text-truncate" style="color: rgb(var(--v-theme-on-surface));">
-                      {{ getAuthorName(selectedQuestion) }}
-                    </div>
-                    <div class="text-caption text-medium-emphasis d-flex align-center gap-1 mt-1">
-                      <v-icon size="13">mdi-calendar-clock</v-icon>
-                      <span>تاريخ الإعداد: {{ formatAuditDate(selectedQuestion.created_at || selectedQuestion.createdAt) }}</span>
-                    </div>
-                    <div class="mt-1 d-flex align-center gap-1">
-                      <v-chip
-                        size="x-small"
-                        :color="isImportedFromExcel(selectedQuestion) ? 'teal' : 'primary'"
-                        :variant="isImportedFromExcel(selectedQuestion) ? 'flat' : 'tonal'"
-                        class="font-weight-bold"
-                      >
-                        <v-icon start size="12">{{ isImportedFromExcel(selectedQuestion) ? 'mdi-file-excel' : 'mdi-keyboard-outline' }}</v-icon>
-                        {{ isImportedFromExcel(selectedQuestion) ? 'طريقة الإنشاء: مستورد من ملف إكسل' : 'طريقة الإنشاء: إدخال يدوي مباشر' }}
-                      </v-chip>
-                    </div>
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- Reviewer Column -->
-              <v-col cols="12" md="6">
-                <div class="d-flex align-center gap-3 pa-3 rounded-xl border audit-person-tile">
-                  <v-avatar :color="selectedQuestion.reviewer_name || selectedQuestion.approved_at ? 'success' : 'primary'" variant="tonal" size="44" class="font-weight-black">
-                    <v-icon size="22">{{ selectedQuestion.reviewer_name || selectedQuestion.approved_at ? 'mdi-account-check' : 'mdi-account-clock' }}</v-icon>
-                  </v-avatar>
-                  <div class="overflow-hidden">
-                    <div class="text-caption text-medium-emphasis">المراجع الأكاديمي</div>
-                    <div class="text-subtitle-2 font-weight-bold text-truncate" style="color: rgb(var(--v-theme-on-surface));">
-                      {{ selectedQuestion.reviewer_name || (selectedQuestion.status === 'معتمد' ? 'مراجع معتمد' : 'بانتظار المراجعة') }}
-                    </div>
-                    <div class="text-caption text-medium-emphasis d-flex align-center gap-1 mt-1">
-                      <v-icon size="13">mdi-check-decagram-outline</v-icon>
-                      <span v-if="selectedQuestion.approved_at">تاريخ الاعتماد: {{ formatAuditDate(selectedQuestion.approved_at) }}</span>
-                      <span v-else-if="selectedQuestion.status === 'قيد المراجعة'">قيد الفحص والتدقيق حالياً</span>
-                      <span v-else>—</span>
-                    </div>
-                  </div>
-                </div>
-              </v-col>
-            </v-row>
           </div>
         </div>
       </template>
@@ -703,34 +632,32 @@
 
         <div class="d-flex align-center gap-2 ms-auto flex-wrap">
           <template v-if="selectedQuestion && canReviewItem(selectedQuestion)">
-            <!-- Cancel / Return to Previous Stage (or Author) -->
             <custom-btn
               type="del"
               :label="getReturnActionLabel(selectedQuestion)"
               icon="mdi-undo-variant"
               color="error"
-              variant="tonal"
+              variant="outlined"
               class="font-weight-bold"
               :click="() => { openRejectDialog(selectedQuestion); viewDialog = false; }"
             />
 
-            <!-- Optional Quality Checklist Dialog Button -->
             <custom-btn
               label="تدقيق المعايير"
               icon="mdi-checkbox-marked-circle-outline"
               color="primary"
-              variant="tonal"
+              variant="outlined"
               class="font-weight-bold"
               :click="() => { openChecklistDialog(selectedQuestion); viewDialog = false; }"
             />
 
-            <!-- Approve & Advance / Final Approve -->
             <custom-btn
               type="add"
               :label="getApproveActionLabel(selectedQuestion)"
               icon="mdi-check-decagram"
               color="success"
-              class="font-weight-bold btn-glow-success px-5"
+              variant="flat"
+              class="font-weight-bold px-5"
               :loading="approvingDirectId === selectedQuestion.id"
               :click="() => { approveQuestion(selectedQuestion); viewDialog = false; }"
             />
@@ -743,14 +670,13 @@
               label="إلغاء الاعتماد النهائي"
               icon="mdi-undo-variant"
               color="warning"
-              variant="tonal"
+              variant="outlined"
               class="font-weight-bold"
               :click="() => { openRevokeDialog(selectedQuestion); viewDialog = false; }"
             />
-            <v-chip color="success" variant="flat" class="font-weight-bold px-3">
-              <v-icon start size="16">mdi-check-decagram</v-icon>
-              السؤال معتمد رسمياً
-            </v-chip>
+            <span class="q-status-tag is-success px-3 py-1">
+              السؤال معتمد نهائياً
+            </span>
           </template>
         </div>
       </template>
@@ -1823,48 +1749,305 @@ const formatAuditDate = (dateStr) => {
   color: #b45309;
 }
 
-/* ===== Review Details Canvas & Modal Styling ===== */
-.review-details-canvas {
-  font-family: inherit;
+/* ===== Balanced Official Institutional Question Dossier Styling ===== */
+.q-header-emblem {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  background: rgba(var(--v-theme-primary), 0.1);
+  border: 1px solid rgba(var(--v-theme-primary), 0.24);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.q-dossier-heading {
+  color: rgb(var(--v-theme-on-surface));
+  letter-spacing: -0.01em;
+}
+
+.q-title-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: rgba(var(--v-theme-on-surface), 0.68);
+}
+
+.q-ref-code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(var(--v-theme-primary), 0.08);
+  color: rgb(var(--v-theme-primary));
+  font-weight: 700;
+}
+
+.q-meta-sep {
+  color: rgba(var(--v-theme-on-surface), 0.3);
+}
+
+.q-status-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(148, 163, 184, 0.1);
   color: rgb(var(--v-theme-on-surface));
 }
 
-.academic-hierarchy-card {
-  background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.14) !important;
-  box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.02);
+.q-status-tag.is-success {
+  border-color: rgba(22, 163, 74, 0.38);
+  background: rgba(22, 163, 74, 0.11);
+  color: #15803d;
 }
 
-.hierarchy-pill {
-  background: rgba(var(--v-theme-on-surface), 0.03) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.12) !important;
+.q-status-tag.is-warning {
+  border-color: rgba(217, 119, 6, 0.42);
+  background: rgba(217, 119, 6, 0.11);
+  color: #b45309;
+}
+
+.q-status-tag.is-error {
+  border-color: rgba(220, 38, 38, 0.38);
+  background: rgba(220, 38, 38, 0.1);
+  color: #b91c1c;
+}
+
+.q-status-tag.is-info,
+.q-status-tag.is-primary {
+  border-color: rgba(var(--v-theme-primary), 0.35);
+  background: rgba(var(--v-theme-primary), 0.09);
+  color: rgb(var(--v-theme-primary));
+}
+
+.q-dossier-body {
+  padding: 8px 10px;
   color: rgb(var(--v-theme-on-surface));
 }
 
-.question-paper-card {
-  background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.14) !important;
-  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.04);
+.q-dossier-section {
+  border: 1px solid rgba(var(--v-theme-primary), 0.18);
+  border-top: 3px solid rgb(var(--v-theme-primary));
+  border-radius: 8px;
+  background: rgb(var(--v-theme-surface));
+  overflow: hidden;
 }
 
-.question-paper-header {
-  background: rgb(var(--v-theme-surface)) !important;
-  border-bottom: 1px solid rgba(var(--v-border-color), 0.12) !important;
+.q-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
-.question-idea-box {
-  background: rgba(245, 158, 11, 0.07);
-  border: 1px solid rgba(245, 158, 11, 0.28) !important;
+@media (max-width: 820px) {
+  .q-meta-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
-.question-image-frame {
-  background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.14) !important;
+@media (max-width: 520px) {
+  .q-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.q-meta-cell {
+  padding: 11px 13px;
+  border-inline-end: 1px solid rgba(148, 163, 184, 0.2);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.q-meta-cell:last-child {
+  border-inline-end: none;
+}
+
+.q-meta-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.62);
+  margin-bottom: 4px;
+}
+
+.q-meta-val {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.q-diff-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  background: #64748b;
+}
+
+.q-diff-dot.is-success {
+  background: #16a34a;
+}
+
+.q-diff-dot.is-warning {
+  background: #d97706;
+}
+
+.q-diff-dot.is-error {
+  background: #dc2626;
+}
+
+.q-pathway-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(var(--v-theme-primary), 0.055);
+  font-size: 0.8rem;
+}
+
+.q-pathway-title {
+  font-weight: 800;
+  color: rgb(var(--v-theme-primary));
+}
+
+.q-pathway-items {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.q-pathway-sep {
+  color: rgb(var(--v-theme-primary));
+  font-weight: 700;
+  opacity: 0.55;
+}
+
+.q-pathway-key {
+  color: rgba(var(--v-theme-on-surface), 0.62);
+  margin-inline-end: 3px;
+}
+
+.q-pathway-val {
+  font-weight: 700;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.q-notice-box {
+  padding: 11px 15px;
+  border-radius: 7px;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  border-inline-start: 3px solid rgb(var(--v-theme-error));
+  background: rgba(220, 38, 38, 0.055);
+}
+
+.q-notice-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: rgb(var(--v-theme-error));
+  margin-bottom: 3px;
+}
+
+.q-notice-text {
+  font-size: 0.85rem;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.q-exam-sheet {
+  border: 1px solid rgba(var(--v-theme-primary), 0.2);
+  border-radius: 8px;
+  background: rgb(var(--v-theme-surface));
+  overflow: hidden;
+}
+
+.q-exam-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: rgba(var(--v-theme-primary), 0.065);
+  border-bottom: 1px solid rgba(var(--v-theme-primary), 0.16);
+}
+
+.q-answers-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: rgba(var(--v-theme-primary), 0.04);
+  border-top: 1px solid rgba(var(--v-theme-primary), 0.14);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.q-sheet-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.q-sheet-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 5px;
+  background: rgba(var(--v-theme-primary), 0.1);
+  color: rgb(var(--v-theme-primary));
+}
+
+.q-sheet-sub {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.62);
+}
+
+.q-exam-sheet-body {
+  padding: 20px 22px;
+}
+
+.q-idea-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 13px;
+  border-radius: 6px;
+  border: 1px solid rgba(var(--v-theme-primary), 0.2);
+  border-inline-start: 3px solid rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), 0.04);
+  font-size: 0.84rem;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.q-idea-label {
+  font-weight: 800;
+  color: rgb(var(--v-theme-primary));
+  margin-inline-end: 6px;
+}
+
+.q-image-box {
+  padding: 14px;
+  border: 1px solid rgba(var(--v-theme-primary), 0.18);
+  border-radius: 7px;
+  text-align: center;
+  background: rgba(var(--v-theme-primary), 0.02);
+}
+
+.q-image-caption {
+  margin-top: 6px;
+  font-size: 0.74rem;
+  color: rgba(var(--v-theme-on-surface), 0.58);
 }
 
 .question-body-rendered {
   color: rgb(var(--v-theme-on-surface));
-  letter-spacing: -0.01em;
+  font-size: 1.09rem;
+  font-weight: 700;
+  line-height: 2;
 }
 
 .question-body-rendered :deep(p) {
@@ -1874,72 +2057,203 @@ const formatAuditDate = (dateStr) => {
 .question-body-rendered :deep(table) {
   width: 100%;
   border-collapse: collapse;
-  margin: 1rem 0;
+  margin: 0.75rem 0;
 }
 
 .question-body-rendered :deep(th),
 .question-body-rendered :deep(td) {
-  border: 1px solid rgba(var(--v-border-color), 0.2);
-  padding: 8px 12px;
+  border: 1px solid rgba(var(--v-border-color), 0.24);
+  padding: 7px 10px;
 }
 
-.option-row-card {
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+.q-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 16px 20px;
 }
 
-.option-row-correct {
-  background: rgba(16, 185, 129, 0.08) !important;
-  border: 2px solid #10b981 !important;
-  box-shadow: 0 4px 12px -2px rgba(16, 185, 129, 0.18);
+.q-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgb(var(--v-theme-surface));
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.option-row-neutral {
-  background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.14) !important;
+.q-option-row:hover {
+  border-color: rgba(var(--v-theme-primary), 0.35);
+  background: rgba(var(--v-theme-primary), 0.025);
 }
 
-.option-row-neutral:hover {
-  background: rgba(var(--v-theme-primary), 0.03) !important;
-  border-color: rgba(var(--v-theme-primary), 0.35) !important;
+.q-option-row.is-correct {
+  border-color: rgba(22, 163, 74, 0.55);
+  background: rgba(22, 163, 74, 0.07);
 }
 
-.tf-card-active {
-  background: rgba(16, 185, 129, 0.08) !important;
-  border: 2px solid #10b981 !important;
+.q-option-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-grow: 1;
+  min-width: 0;
 }
 
-.tf-card-inactive {
-  background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.14) !important;
-  opacity: 0.8;
+.q-option-letter {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(var(--v-theme-primary), 0.34);
+  background: rgba(var(--v-theme-primary), 0.08);
+  color: rgb(var(--v-theme-primary));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+  font-weight: 800;
+  flex-shrink: 0;
 }
 
-.model-answer-box {
-  background: rgba(16, 185, 129, 0.05);
-  border: 1px solid rgba(16, 185, 129, 0.3) !important;
-  border-right: 5px solid #10b981 !important;
+.q-option-letter.is-correct {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
 }
 
-.author-dossier-card {
-  background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.14) !important;
+.q-option-content {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
 }
 
-.audit-person-tile {
-  background: rgba(var(--v-theme-on-surface), 0.02) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.1) !important;
+.q-option-text {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: rgb(var(--v-theme-on-surface));
 }
 
-.btn-glow-success {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
-  color: #fff !important;
-  box-shadow: 0 4px 14px 0 rgba(16, 185, 129, 0.4) !important;
-  transition: all 0.25s ease !important;
+.q-option-img {
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 6px;
 }
 
-.btn-glow-success:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px 0 rgba(16, 185, 129, 0.55) !important;
+.q-option-latex {
+  font-size: 0.78rem;
+  margin-top: 4px;
+}
+
+.q-correct-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 5px;
+  background: rgba(22, 163, 74, 0.14);
+  border: 1px solid rgba(22, 163, 74, 0.25);
+  color: #15803d;
+  font-size: 0.75rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.q-tf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 16px 20px;
+}
+
+@media (max-width: 600px) {
+  .q-tf-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.q-tf-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgb(var(--v-theme-surface));
+}
+
+.q-tf-cell.is-correct {
+  border-color: rgba(22, 163, 74, 0.55);
+  background: rgba(22, 163, 74, 0.07);
+}
+
+.q-model-answer {
+  margin: 16px 20px;
+  padding: 13px 15px;
+  border-radius: 6px;
+  border: 1px solid rgba(22, 163, 74, 0.3);
+  border-inline-start: 3px solid #16a34a;
+  background: rgba(22, 163, 74, 0.05);
+}
+
+.q-model-answer-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #15803d;
+  margin-bottom: 5px;
+}
+
+.q-signoff-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid rgba(var(--v-theme-primary), 0.18);
+  border-radius: 8px;
+  background: rgba(var(--v-theme-primary), 0.03);
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .q-signoff-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.q-signoff-cell {
+  padding: 12px 16px;
+  border-inline-end: 1px solid rgba(var(--v-theme-primary), 0.14);
+}
+
+.q-signoff-cell:last-child {
+  border-inline-end: none;
+}
+
+.q-signoff-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 3px;
+}
+
+.q-signoff-role {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.65);
+}
+
+.q-signoff-name {
+  font-size: 0.89rem;
+  font-weight: 800;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.q-signoff-date {
+  font-size: 0.74rem;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+  margin-top: 2px;
 }
 
 
