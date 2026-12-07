@@ -1,7 +1,52 @@
 <template>
-  <div>
+  <div class="qb-review-page-v4">
+    <!-- Official Queue Navigation & Reviewer Role Strip -->
+    <div class="main-card rounded-2xl mb-5 overflow-hidden">
+      <div class="d-flex align-center justify-space-between flex-wrap gap-2 px-4 pt-2 border-b">
+        <v-tabs v-model="queueMode" color="primary" align-tabs="start" density="comfortable" @update:model-value="onQueueModeChanged">
+          <v-tab value="my_pending" class="font-weight-bold">
+            بانتظار مراجعتي
+            <span class="rq-count-pill ms-2">{{ reviewStats.my_pending_count || 0 }}</span>
+            <span v-if="reviewStats.returned_to_me_count > 0" class="rq-count-pill is-warn ms-1" title="أسئلة مُعادة إليك من محكّم لاحق">
+              {{ reviewStats.returned_to_me_count }} مُعاد
+            </span>
+          </v-tab>
+          <v-tab value="my_history" class="font-weight-bold">
+            ما قمت بمراجعته
+            <span class="rq-count-pill ms-2">{{ reviewStats.my_history_count || 0 }}</span>
+          </v-tab>
+          <v-tab v-if="reviewStats.is_admin" value="all_monitoring" class="font-weight-bold">
+            مراقبة جميع المسارات
+            <span class="rq-count-pill ms-2">{{ reviewStats.all_pending_count || 0 }}</span>
+          </v-tab>
+        </v-tabs>
+
+        <div v-if="reviewStats.is_admin" class="py-1">
+          <v-btn
+            size="small"
+            variant="outlined"
+            color="primary"
+            rounded="lg"
+            class="font-weight-bold"
+            prepend-icon="mdi-sitemap-outline"
+            @click="goToWorkflowSettings"
+          >
+            إعدادات المسارات والمحكّمين
+          </v-btn>
+        </div>
+      </div>
+
+      <div v-if="reviewStats.my_stages && reviewStats.my_stages.length" class="px-4 py-2 d-flex align-center flex-wrap gap-2 text-caption rq-stages-strip">
+        <v-icon size="15" color="primary">mdi-badge-account-horizontal-outline</v-icon>
+        <span class="font-weight-bold text-medium-emphasis">مراحل التحكيم المُسندة لحسابك:</span>
+        <span v-for="st in reviewStats.my_stages" :key="st.id" class="rq-assigned-tag">
+          {{ st.name }} — <span class="text-medium-emphasis">{{ st.workflow_name }}</span>
+        </span>
+      </div>
+    </div>
+
     <!-- Filters Control Bar (Theme Compatible) -->
-    <filter-fields label="تصفية نتائج المراجعة" class="main-card border-0 pa-5 rounded-2xl">
+    <filter-fields label="تصفية نتائج المراجعة" class="main-card border-0 pa-5 rounded-2xl mb-6">
       <v-row dense class="align-center">
         <!-- Institution Type Selector (مدارس / جامعات / معاهد) -->
         <auto-list
@@ -15,8 +60,9 @@
           @update:model-value="onInstitutionTypeChange"
         />
 
-        <!-- Status Filter -->
+        <!-- Status Filter (shown in History / Monitoring modes) -->
         <auto-list
+          v-if="queueMode !== 'my_pending'"
           v-model="filterStatus"
           name="LocalTextOption"
           :objects="statusOptions"
@@ -50,12 +96,12 @@
             />
             <auto-list
               v-model="filterSubject"
-              name="Subject"
-              :param="filterClassTrack || filterStage"
+              name="SubjectByClassTrack"
+              :param="filterClassTrack"
               label="المادة الدراسية"
               cols="3"
               :add="false"
-              :disabled="!filterClassTrack && !filterStage"
+              :disabled="!filterClassTrack"
               @update:model-value="filterUnit = null"
             />
           </template>
@@ -174,18 +220,9 @@
 
     <!-- Questions Data Table -->
     <div class="main-card rounded-2xl overflow-hidden mb-8">
-      <custom-data-table :items="tableItems" :getData="getData" :headers="headers" :hasFilter="false" :log="false"
-        :restore="false"
-        :actionList="(item) => [
-          { title_ar: 'معاينة التفاصيل', title_en: 'Preview', click: () => viewQuestion(item) },
-          { title_ar: 'سجل التعديلات والتدقيق', title_en: 'Audit Log', click: () => openAuditDialog(item) },
-          ...((item.parent_version || item.version_number > 1) ? [{ title_ar: `مقارنة النسخ (Diff v${item.version_number})`, title_en: 'Compare Versions', click: () => openDiffDialog(item) }] : []),
-          ...(item.status === 'قيد المراجعة' ? [
-            { title_ar: 'تدقيق واعتماد السؤال', title_en: 'Approve Question', click: () => openChecklistDialog(item) },
-            { title_ar: 'إحالة لرئيس القسم', title_en: 'Escalate', click: () => escalateToDeptHead(item) },
-            { title_ar: 'رفض مسبب', title_en: 'Reject', click: () => openRejectDialog(item) },
-          ] : (item.status !== 'معتمد' ? [{ title_ar: 'إعادة اعتماد', title_en: 'Re-approve', click: () => openChecklistDialog(item) }] : [])),
-        ]">
+      <custom-data-table :items="tableItems" :getData="getData" :headers="headers" :customLoading="loading"
+        :hasFilter="false" :log="false" :restore="false"
+        :actionList="getRowActionList">
         <template v-slot:item-slot="{ item, key }">
 
           <!-- Author, Modifier & Excel Import (Same as Question Bank) -->
@@ -235,6 +272,33 @@
           <!-- Difficulty -->
           <div v-else-if="key === 'difficulty'">
             <span class="text-body-2 font-weight-medium">{{ getDifficultyText(item.difficulty) }}</span>
+          </div>
+
+          <!-- Approval Stage & Return Badge -->
+          <div v-else-if="key === 'approval_stage'" class="py-1">
+            <div class="d-flex align-center gap-1 flex-wrap">
+              <span class="text-caption font-weight-bold">
+                {{ item.approval_summary?.stage_badge_text || getStatusText(item.status) }}
+              </span>
+              <span v-if="item.approval_summary?.is_returned" class="rq-returned-tag" :title="item.approval_summary.returned_reason">
+                مُعاد
+              </span>
+            </div>
+            <div
+              v-if="queueMode !== 'my_pending' && item.approval_summary?.current_reviewer_name"
+              class="text-caption text-medium-emphasis"
+              style="font-size: 0.72rem !important;"
+            >
+              عند: {{ item.approval_summary.current_reviewer_name }}
+            </div>
+            <div
+              v-else-if="item.approval_summary?.is_returned && item.approval_summary?.returned_reason"
+              class="text-caption text-warning-darken-2 text-truncate"
+              style="max-width: 195px; font-size: 0.72rem !important;"
+              :title="item.approval_summary.returned_reason"
+            >
+              {{ item.approval_summary.returned_reason }}
+            </div>
           </div>
 
           <!-- Status -->
@@ -359,6 +423,17 @@
               المصدر: إدخال يدوي مباشر
             </v-chip>
           </div>
+
+          <!-- Dynamic Multi-Stage Approval Stepper & Return Banner -->
+          <ApprovalTrackStepper
+            v-if="selectedQuestion.approval_summary"
+            class="mb-4"
+            :summary="selectedQuestion.approval_summary"
+            :history="selectedQuestion.approval_history || []"
+            :question-status="selectedQuestion.status"
+            :author-name="selectedQuestion.author_name || selectedQuestion.created_by_username || getAuthorName(selectedQuestion)"
+            :fallback-reason="selectedQuestion.returned_reason || selectedQuestion.rejectionReason"
+          />
 
           <!-- Rejection Alert (if rejected) -->
           <v-alert
@@ -626,22 +701,22 @@
           :click="() => viewDialog = false"
         />
 
-        <div class="d-flex align-center gap-2 ms-auto">
-          <template v-if="selectedQuestion && selectedQuestion.status === 'قيد المراجعة'">
-            <!-- Reject Button -->
+        <div class="d-flex align-center gap-2 ms-auto flex-wrap">
+          <template v-if="selectedQuestion && canReviewItem(selectedQuestion)">
+            <!-- Cancel / Return to Previous Stage (or Author) -->
             <custom-btn
               type="del"
-              label="رفض السؤال"
-              icon="mdi-close-circle-outline"
+              :label="getReturnActionLabel(selectedQuestion)"
+              icon="mdi-undo-variant"
               color="error"
               variant="tonal"
               class="font-weight-bold"
               :click="() => { openRejectDialog(selectedQuestion); viewDialog = false; }"
             />
 
-            <!-- Review Checklist Dialog Button -->
+            <!-- Optional Quality Checklist Dialog Button -->
             <custom-btn
-              label="فحص المعايير السبعة"
+              label="تدقيق المعايير"
               icon="mdi-checkbox-marked-circle-outline"
               color="primary"
               variant="tonal"
@@ -649,29 +724,29 @@
               :click="() => { openChecklistDialog(selectedQuestion); viewDialog = false; }"
             />
 
-            <!-- Direct Approve Button with Success Glow -->
+            <!-- Approve & Advance / Final Approve -->
             <custom-btn
               type="add"
-              label="اعتماد السؤال"
+              :label="getApproveActionLabel(selectedQuestion)"
               icon="mdi-check-decagram"
               color="success"
               class="font-weight-bold btn-glow-success px-5"
-              :click="() => { approveQuestion(selectedQuestion); viewDialog = false; }"
-            />
-          </template>
-
-          <template v-else-if="selectedQuestion && selectedQuestion.status === 'مرفوض'">
-            <custom-btn
-              type="restore"
-              label="إعادة النظر والاعتماد"
-              icon="mdi-refresh"
-              color="success"
-              class="font-weight-bold btn-glow-success px-5"
+              :loading="approvingDirectId === selectedQuestion.id"
               :click="() => { approveQuestion(selectedQuestion); viewDialog = false; }"
             />
           </template>
 
           <template v-else-if="selectedQuestion && selectedQuestion.status === 'معتمد'">
+            <custom-btn
+              v-if="selectedQuestion.approval_summary?.can_user_revoke_final"
+              type="del"
+              label="إلغاء الاعتماد النهائي"
+              icon="mdi-undo-variant"
+              color="warning"
+              variant="tonal"
+              class="font-weight-bold"
+              :click="() => { openRevokeDialog(selectedQuestion); viewDialog = false; }"
+            />
             <v-chip color="success" variant="flat" class="font-weight-bold px-3">
               <v-icon start size="16">mdi-check-decagram</v-icon>
               السؤال معتمد رسمياً
@@ -798,6 +873,17 @@
             </v-col>
           </v-row>
 
+          <!-- Multi-Stage Approval Track inside Audit Dialog -->
+          <ApprovalTrackStepper
+            v-if="auditQuestion.approval_summary"
+            class="mb-4"
+            :summary="auditQuestion.approval_summary"
+            :history="auditQuestion.approval_history || []"
+            :question-status="auditQuestion.status"
+            :author-name="auditQuestion.author_name || auditQuestion.created_by_username || getAuthorName(auditQuestion)"
+            :fallback-reason="auditQuestion.returned_reason || auditQuestion.rejectionReason"
+          />
+
           <!-- Detailed Audit Timeline Section -->
           <div class="pa-4 rounded-2xl border" style="background: rgba(var(--v-theme-surface), 0.7);">
             <div class="d-flex align-center justify-space-between mb-3 border-b pb-2 flex-wrap gap-2">
@@ -857,23 +943,28 @@
       </template>
     </CustomDialog>
 
-    <!-- Reject Dialog -->
-    <CustomDialog v-model="rejectDialog" width="500" title="رفض السؤال">
+    <!-- Return / Revoke Approval Dialog -->
+    <CustomDialog
+      v-model="rejectDialog"
+      width="540"
+      :title="returnDialogTitle"
+    >
       <div class="d-flex align-center gap-3 mb-4">
-        <v-avatar color="error" variant="tonal" size="48" rounded="xl">
-          <v-icon size="26">mdi-close-circle</v-icon>
+        <v-avatar color="warning" variant="tonal" size="44" rounded="xl">
+          <v-icon size="24">mdi-undo-variant</v-icon>
         </v-avatar>
-        <div>
-          <span class="text-caption text-medium-emphasis">يرجى توضيح سبب عدم الاعتماد للمؤلف</span>
+        <div class="text-body-2">
+          <div class="font-weight-bold">{{ returnDialogSubtitle }}</div>
+          <span class="text-caption text-medium-emphasis">يرجى تدوين سبب الإلغاء / الملاحظة ليظهر بوضوح في سجل التتبع وللمستلم</span>
         </div>
       </div>
 
-      <custom-text-note v-model="rejectReason" placeholder="اكتب سبب الرفض بالتفصيل هنا..." rows="4"
-        :rules="[rules.requiredWithMessage('يرجى كتابة سبب الرفض')]" variant="outlined" density="comfortable"
+      <custom-text-note v-model="rejectReason" placeholder="اكتب سبب الإلغاء أو الملاحظات المطلوبة بالتفصيل هنا..." rows="4"
+        :rules="[rules.requiredWithMessage('يرجى كتابة السبب')]" variant="outlined" density="comfortable"
         rounded="xl" auto-grow hide-details="auto" class="mb-4" />
 
-      <div class="text-caption font-weight-bold text-medium-emphasis mb-2">ردود سريعة:</div>
-      <v-chip-group v-model="selectedRejectReason" class="flex-wrap mb-6">
+      <div class="text-caption font-weight-bold text-medium-emphasis mb-2">ملاحظات سريعة:</div>
+      <v-chip-group v-model="selectedRejectReason" class="flex-wrap mb-4">
         <v-chip v-for="reason in quickRejectReasons" :key="reason" filter variant="tonal" color="primary"
           @click="rejectReason = reason">
           {{ reason }}
@@ -882,8 +973,8 @@
 
       <template #actions>
         <custom-btn label="إلغاء" variant="text" class="font-weight-bold" :click="() => rejectDialog = false" />
-        <custom-btn type="del" label="تأكيد رفض السؤال" color="error" class="font-weight-bold px-6"
-          :disabled="!rejectReason" :click="rejectQuestion" />
+        <custom-btn type="del" :label="returnDialogConfirmLabel" color="error" class="font-weight-bold px-6"
+          :loading="returningLoading" :disabled="!rejectReason" :click="rejectQuestion" />
       </template>
     </CustomDialog>
 
@@ -891,7 +982,20 @@
     <CustomDialog v-model="checklistDialog" width="620" title="قائمة تدقيق معايير المراجعة والاعتماد">
       <div class="mb-4">
         <v-alert type="info" variant="tonal" class="rounded-xl mb-4">
-          يرجى التحقق من معايير الجودة السبعة قبل اعتماد السؤال رسميًا لبنك الأسئلة:
+          <template v-if="questionToApprove?.approval_summary?.is_final_stage">
+            هذه هي <strong>المرحلة النهائية</strong>؛ باعتمادك سيُدرج السؤال رسمياً في بنك الأسئلة المعتمد.
+          </template>
+          <template v-else-if="questionToApprove?.approval_summary?.next_stage_name">
+            باعتماد هذه المرحلة سينتقل السؤال تلقائياً إلى:
+            <strong>{{ questionToApprove.approval_summary.next_stage_name }}</strong>
+            <template v-if="questionToApprove.approval_summary.next_reviewer_name">
+              ({{ questionToApprove.approval_summary.next_reviewer_name }})
+            </template>
+            ويختفي من قائمتك الحالية.
+          </template>
+          <template v-else>
+            يرجى التحقق من معايير الجودة قبل اعتماد السؤال:
+          </template>
         </v-alert>
 
         <v-checkbox v-model="checklist.linguistic_check" label="1. السلامة اللغوية والإملائية وخلو السؤال من الأخطاء النحوية" hide-details density="compact" color="success" class="mb-2" />
@@ -901,12 +1005,18 @@
         <v-checkbox v-model="checklist.curriculum_check" label="5. توافق محتوى السؤال مع الدرس والوحدة المحددة" hide-details density="compact" color="success" class="mb-2" />
         <v-checkbox v-model="checklist.bloom_check" label="6. صحة تصنيف مستوى بلوم المعرفي ودرجة الصعوبة" hide-details density="compact" color="success" class="mb-3" />
 
-        <v-textarea v-model="checklist.notes" label="ملاحظات المراجع (اختياري)" variant="outlined" density="compact" rows="2" hide-details class="mt-3" />
+        <v-textarea v-model="checklist.notes" label="ملاحظات المحكّم (اختياري)" variant="outlined" density="compact" rows="2" hide-details class="mt-3" />
       </div>
 
       <template #actions>
         <custom-btn label="إلغاء" variant="text" :click="() => checklistDialog = false" />
-        <custom-btn label="تأكيد الاعتماد النهائي" color="success" class="font-weight-bold px-6" :loading="approvingWithChecklist" :click="confirmApprovalWithChecklist" />
+        <custom-btn
+          :label="questionToApprove ? getApproveActionLabel(questionToApprove) : 'تأكيد الاعتماد'"
+          color="success"
+          class="font-weight-bold px-6"
+          :loading="approvingWithChecklist"
+          :click="confirmApprovalWithChecklist"
+        />
       </template>
     </CustomDialog>
 
@@ -929,8 +1039,24 @@ import { bankService } from '@/services/bankService'
 import { academicService } from '@/services/academicService'
 import { usersService } from '@/services/usersService'
 import QuestionDiffDialog from './QuestionDiffDialog.vue'
+import ApprovalTrackStepper from './components/ApprovalTrackStepper.vue'
 
 const { proxy } = getCurrentInstance()
+
+// Queue Mode & Stats
+const loading = ref(false)
+const queueMode = ref('my_pending')
+const reviewStats = ref({
+  is_admin: false,
+  my_pending_count: 0,
+  returned_to_me_count: 0,
+  my_history_count: 0,
+  all_pending_count: 0,
+  my_stages: [],
+})
+const approvingDirectId = ref(null)
+const returningLoading = ref(false)
+const returnDialogMode = ref('return_previous') // return_previous | revoke_final
 
 // State
 const filterInstitutionType = ref(null)
@@ -959,12 +1085,19 @@ const filterInstituteSpecParam = computed(() => {
 
 const filterUnitParam = computed(() => {
   if (filterInstitutionType.value === 'university') {
-    return filterSemesterSubject.value ? { semester_subject: filterSemesterSubject.value } : null
+    return filterSemesterSubject.value ? { institution_type: 'university', semester_subject: filterSemesterSubject.value } : null
   }
   if (filterInstitutionType.value === 'institute') {
-    return filterInstituteSubject.value ? { institute_subject: filterInstituteSubject.value } : null
+    return filterInstituteSubject.value ? { institution_type: 'institute', institute_subject: filterInstituteSubject.value } : null
   }
-  return filterSubject.value || null
+  if (filterSubject.value) {
+    return {
+      institution_type: 'school',
+      school_subject: filterSubject.value?.id || filterSubject.value,
+      ...(filterClassTrack.value ? { class_track: filterClassTrack.value?.id || filterClassTrack.value } : {}),
+    }
+  }
+  return null
 })
 
 const filterSubject = ref(null)
@@ -1103,11 +1236,37 @@ const headers = computed(() => [
   { title: 'المادة / المقرر', key: 'subject', sortable: false },
   { title: 'نوع السؤال', key: 'questionType', sortable: false },
   { title: 'الصعوبة', key: 'difficulty', sortable: false },
+  { title: 'مرحلة التحكيم', key: 'approval_stage', sortable: false },
   { title: 'الحالة', key: 'status', sortable: true },
-  { title: 'المؤلف وآخر تعديل', key: 'audit', sortable: false },
+  { title: 'المؤلف وآخر إجراء', key: 'audit', sortable: false },
 ])
 
+const loadReviewStats = async () => {
+  try {
+    const res = await bankService.getReviewStats()
+    if (res) {
+      reviewStats.value = { ...reviewStats.value, ...res }
+    }
+  } catch (e) {
+    console.warn('Could not load review stats:', e)
+  }
+}
+
+const onQueueModeChanged = () => {
+  filterStatus.value = null
+  getData()
+}
+
+const goToWorkflowSettings = () => {
+  try {
+    proxy.$navigateTo({ name: 'approval-workflow-settings', blank: false })
+  } catch {
+    proxy.$router?.push('/approval-workflow-settings')
+  }
+}
+
 onMounted(async () => {
+  loadReviewStats()
   try {
     const [subjectsRes, usersRes] = await Promise.all([
       academicService.getSubjects(),
@@ -1120,7 +1279,10 @@ onMounted(async () => {
   }
 })
 
-const getData = async (params = proxy.$params) => {
+const extractVal = (v) => (v && typeof v === 'object' ? (v.id ?? v.value ?? null) : v)
+
+const getData = async (params = null) => {
+  loading.value = true
   try {
     let queryParams = {}
     if (params && params.params) {
@@ -1129,75 +1291,53 @@ const getData = async (params = proxy.$params) => {
       queryParams = { page: 1, perPage: 10, hasPagination: true }
     }
 
-    let filters = []
+    queryParams.queue_mode = queueMode.value || 'my_pending'
+
     if (filterInstitutionType.value && filterInstitutionType.value !== 'all') {
-      filters.push({ field: "institution_type", value: filterInstitutionType.value })
+      queryParams.institution_type = filterInstitutionType.value
     }
-    if (filterStatus.value) filters.push({ field: "status", value: filterStatus.value })
+    if (queueMode.value !== 'my_pending' && filterStatus.value) {
+      queryParams.status = extractVal(filterStatus.value)
+    }
 
     // School filters
-    const stageId = filterStage.value?.id || filterStage.value
-    if (stageId) filters.push({ field: "lesson__unit__class_subject__class_track__level__stage", value: stageId })
-
-    const classTrackId = filterClassTrack.value?.id || filterClassTrack.value
-    if (classTrackId) filters.push({ field: "lesson__unit__class_subject__class_track", value: classTrackId })
+    const stageId = extractVal(filterStage.value)
+    if (stageId) queryParams.stage = stageId
+    const classTrackId = extractVal(filterClassTrack.value)
+    if (classTrackId) queryParams.class_track = classTrackId
 
     // University filters
-    const semSubjectId = filterSemesterSubject.value?.id || filterSemesterSubject.value
-    const specId = filterSpecialization.value?.id || filterSpecialization.value
-    const deptId = filterDepartment.value?.id || filterDepartment.value
-    const collegeId = filterCollege.value?.id || filterCollege.value
+    const collegeId = extractVal(filterCollege.value)
+    if (collegeId) queryParams.college = collegeId
+    const deptId = extractVal(filterDepartment.value)
+    if (deptId) queryParams.department = deptId
+    const specId = extractVal(filterSpecialization.value)
+    if (specId) queryParams.specialization = specId
+    const semSubjectId = extractVal(filterSemesterSubject.value)
+    if (semSubjectId) queryParams.semester_subject = semSubjectId
 
-    if (semSubjectId) {
-      filters.push({ field: "lesson__unit__semester_subject", value: semSubjectId })
-    } else if (specId) {
-      filters.push({ field: "lesson__unit__semester_subject__fk_specialization", value: specId })
-    } else if (deptId) {
-      filters.push({ field: "lesson__unit__semester_subject__fk_specialization__fk_section", value: deptId })
-    } else if (collegeId) {
-      filters.push({ field: "lesson__unit__semester_subject__fk_specialization__fk_college", value: collegeId })
-    }
+    // Institute filters
+    const instField = extractVal(filterInstituteField.value)
+    if (instField) queryParams.institute_field = instField
+    const instEdu = extractVal(filterInstituteEducationSystem.value)
+    if (instEdu) queryParams.institute_education_system = instEdu
+    const instSpec = extractVal(filterInstituteSpecialization.value)
+    if (instSpec) queryParams.institute_specialization = instSpec
+    const instSubId = extractVal(filterInstituteSubject.value)
+    if (instSubId) queryParams.institute_subject = instSubId
 
-    // Institute filter
-    if (filterInstitutionType.value === 'institute') {
-      const instSubId = filterInstituteSubject.value?.id || filterInstituteSubject.value
-      if (instSubId) {
-        filters.push({ field: "lesson__subject", value: instSubId })
-      }
-    }
+    // Subject & Unit filters
+    const subjectId = extractVal(filterSubject.value)
+    if (subjectId) queryParams.subject = subjectId
+    const unitId = extractVal(filterUnit.value)
+    if (unitId) queryParams.unit = unitId
 
-    // Common Subject Filter
-    const subjectId = filterSubject.value?.id || filterSubject.value
-    if (subjectId) {
-      if (filterInstitutionType.value === 'university') {
-        filters.push({ field: "lesson__unit__semester_subject__fk_subject", value: subjectId })
-      } else if (filterInstitutionType.value === 'school') {
-        filters.push({ field: "lesson__unit__class_subject__subject", value: subjectId })
-      } else {
-        queryParams.subject = subjectId
-      }
-    }
-
-    // Unit Filter
-    const unitId = filterUnit.value?.id || filterUnit.value
-    if (unitId) {
-      filters.push({ field: "lesson__unit", value: unitId })
-    }
-
-    let response
-    if (filters.length > 0) {
-      response = await proxy.$axios.post(
-        "api/bank/question-review/filter-paginate/",
-        { filters },
-        { params: queryParams }
-      )
-    } else {
-      response = await proxy.$axios.get("api/bank/question-review/", { params: queryParams })
-    }
-
+    const response = await proxy.$axios.get("api/bank/question-review/", { params: queryParams })
     tableItems.value = response?.data || response?.data?.data || { results: [], pagination: {} }
   } catch (err) {
     console.error("Failed to fetch review questions:", err)
+  } finally {
+    loading.value = false
   }
 }
 
@@ -1263,19 +1403,117 @@ const getLessonName = (question) => {
   return question?.lesson ? `درس #${question.lesson}` : 'عام'
 }
 
+const canReviewItem = (item) => {
+  if (!item) return false
+  if (item.approval_summary && typeof item.approval_summary.can_user_review === 'boolean') {
+    return item.approval_summary.can_user_review
+  }
+  return item.status === 'قيد المراجعة'
+}
+
+const getApproveActionLabel = (item) => {
+  const s = item?.approval_summary
+  if (!s || s.is_final_stage) {
+    return 'اعتماد نهائي وإدراج في البنك'
+  }
+  if (s.next_stage_name) {
+    return `اعتماد وتحويل إلى (${s.next_stage_name})`
+  }
+  return 'اعتماد المرحلة وتحويل للتالي'
+}
+
+const getReturnActionLabel = (item) => {
+  const s = item?.approval_summary
+  if (!s || s.returns_to_author) {
+    return 'إرجاع إلى المُعدّ للتعديل'
+  }
+  if (s.prev_stage_name) {
+    return `إلغاء الاعتماد وإرجاع إلى (${s.prev_stage_name})`
+  }
+  return 'إلغاء الاعتماد وإرجاع للسابق'
+}
+
+const getRowActionList = (item) => {
+  const actions = [
+    { title_ar: 'معاينة وفحص السؤال', title_en: 'Preview', click: () => viewQuestion(item) },
+    { title_ar: 'سجل الاعتماد والتدقيق', title_en: 'Audit Log', click: () => openAuditDialog(item) },
+  ]
+  if (item.parent_version || item.version_number > 1) {
+    actions.push({
+      title_ar: `مقارنة النسخ (Diff v${item.version_number})`,
+      title_en: 'Compare Versions',
+      click: () => openDiffDialog(item),
+    })
+  }
+  if (canReviewItem(item)) {
+    actions.push({
+      title_ar: getApproveActionLabel(item),
+      title_en: 'Approve Stage',
+      click: () => approveQuestion(item),
+    })
+    actions.push({
+      title_ar: 'اعتماد مع قائمة تدقيق المعايير',
+      title_en: 'Approve with Checklist',
+      click: () => openChecklistDialog(item),
+    })
+    actions.push({
+      title_ar: getReturnActionLabel(item),
+      title_en: 'Return to Previous',
+      click: () => openRejectDialog(item),
+    })
+  } else if (item.status === 'معتمد' && item.approval_summary?.can_user_revoke_final) {
+    actions.push({
+      title_ar: 'إلغاء الاعتماد النهائي وإرجاع للمراجعة',
+      title_en: 'Revoke Final Approval',
+      click: () => openRevokeDialog(item),
+    })
+  }
+  return actions
+}
+
+const returnDialogTitle = computed(() => {
+  if (returnDialogMode.value === 'revoke_final') {
+    return 'إلغاء الاعتماد النهائي للسؤال'
+  }
+  const s = questionToReject.value?.approval_summary
+  if (s && !s.returns_to_author && s.prev_stage_name) {
+    return `إلغاء الاعتماد وإرجاع إلى: ${s.prev_stage_name}`
+  }
+  return 'إرجاع السؤال إلى المُعدّ للتعديل'
+})
+
+const returnDialogSubtitle = computed(() => {
+  if (returnDialogMode.value === 'revoke_final') {
+    return 'سيتم إلغاء الاعتماد النهائي وإعادة السؤال إلى مسار المراجعة'
+  }
+  const s = questionToReject.value?.approval_summary
+  if (s && !s.returns_to_author && s.prev_stage_name) {
+    const rev = s.prev_reviewer_name ? ` (${s.prev_reviewer_name})` : ''
+    return `سينتقل السؤال تلقائياً إلى المرحلة السابقة: ${s.prev_stage_name}${rev} ويختفي من قائمتك`
+  }
+  const author = questionToReject.value?.author_name || questionToReject.value?.created_by_username || 'المُعدّ'
+  return `سيعود السؤال تلقائياً إلى المُعدّ (${author}) لتعديله وإعادة إرساله`
+})
+
+const returnDialogConfirmLabel = computed(() => {
+  if (returnDialogMode.value === 'revoke_final') return 'تأكيد إلغاء الاعتماد النهائي'
+  const s = questionToReject.value?.approval_summary
+  if (s && !s.returns_to_author) return 'تأكيد الإلغاء والإرجاع للمحكّم السابق'
+  return 'تأكيد الإرجاع للمُعدّ'
+})
+
 const viewQuestion = async (question) => {
   if (!question) return
   selectedQuestion.value = { ...question }
   viewDialog.value = true
-  if (!question.options || question.options.length === 0) {
-    try {
-      const res = await proxy.$axios.get(`api/bank/question-review/${question.id}/`)
-      if (res?.data) {
-        selectedQuestion.value = { ...selectedQuestion.value, ...res.data }
-      }
-    } catch (e) {
-      console.warn("Could not fetch detailed question data, using cached item", e)
+  try {
+    const res = await proxy.$axios.get(`api/bank/question-review/${question.id}/`)
+    const full = res?.data?.data || res?.data
+    if (full) {
+      selectedQuestion.value = { ...selectedQuestion.value, ...full }
     }
+  } catch (e) {
+    console.warn("Could not fetch detailed question data, using cached item", e)
   }
 }
 
@@ -1297,15 +1535,15 @@ const confirmApprovalWithChecklist = async () => {
   if (!questionToApprove.value) return
   approvingWithChecklist.value = true
   try {
-    await bankService.approveReviewQuestion(questionToApprove.value.id, {
+    const res = await bankService.approveReviewQuestion(questionToApprove.value.id, {
       checklist: checklist.value
     })
-    questionToApprove.value.status = 'معتمد'
-    proxy.$alert("success", { message: "تم تدقيق واعتماد السؤال بنجاح", title: "عملية ناجحة" })
+    proxy.$alert("success", { message: res?.message || "تم اعتماد المرحلة بنجاح", title: "عملية ناجحة" })
     checklistDialog.value = false
+    await Promise.all([getData(), loadReviewStats()])
   } catch (error) {
-    console.error("Failed to approve question with checklist", error)
-    proxy.$alert("errorData", { message: "حدث خطأ أثناء اعتماد السؤال", title: "فشل الاعتماد" })
+    const msg = error?.response?.data?.message || error?.response?.data?.error || "حدث خطأ أثناء اعتماد السؤال"
+    proxy.$alert("errorData", { message: msg, title: "فشل الاعتماد" })
   } finally {
     approvingWithChecklist.value = false
   }
@@ -1318,22 +1556,39 @@ const openDiffDialog = (question) => {
   diffDialog.value = true
 }
 
-const escalateToDeptHead = async (question) => {
+const executeDirectApprove = async (question) => {
+  if (!question) return
+  approvingDirectId.value = question.id
   try {
-    await bankService.escalateDeptHead(question.id)
-    question.status = 'قيد مراجعة رئيس القسم'
-    proxy.$alert("success", { message: "تمت إحالة السؤال لرئيس القسم بنجاح", title: "تمت الإحالة" })
+    const res = await bankService.approveReviewQuestion(question.id, {})
+    proxy.$alert("success", { message: res?.message || "تم اعتماد المرحلة بنجاح", title: "عملية ناجحة" })
+    await Promise.all([getData(), loadReviewStats()])
   } catch (error) {
-    console.error("Failed to escalate question", error)
-    proxy.$alert("errorData", { message: "حدث خطأ أثناء إحالة السؤال", title: "فشل الإحالة" })
+    const msg = error?.response?.data?.message || error?.response?.data?.error || "حدث خطأ أثناء اعتماد السؤال"
+    proxy.$alert("errorData", { message: msg, title: "فشل الاعتماد" })
+  } finally {
+    approvingDirectId.value = null
   }
 }
 
 const approveQuestion = async (question) => {
-  openChecklistDialog(question)
+  if (question?.approval_summary?.require_checklist) {
+    openChecklistDialog(question)
+    return
+  }
+  await executeDirectApprove(question)
 }
 
 const openRejectDialog = (question) => {
+  returnDialogMode.value = 'return_previous'
+  questionToReject.value = question
+  rejectReason.value = ''
+  selectedRejectReason.value = undefined
+  rejectDialog.value = true
+}
+
+const openRevokeDialog = (question) => {
+  returnDialogMode.value = 'revoke_final'
   questionToReject.value = question
   rejectReason.value = ''
   selectedRejectReason.value = undefined
@@ -1341,22 +1596,26 @@ const openRejectDialog = (question) => {
 }
 
 const rejectQuestion = async () => {
-  if (questionToReject.value) {
-    try {
-      await bankService.rejectReviewQuestion(questionToReject.value.id, {
-        reason: rejectReason.value || selectedRejectReason.value
-      })
-
-      questionToReject.value.status = 'مرفوض'
-
-      proxy.$alert("success", { message: "تم رفض السؤال بنجاح", title: "تم الرفض" })
-
-    } catch (error) {
-      console.error("Failed to reject question", error)
-      proxy.$alert("errorData", { message: "حدث خطأ أثناء رفض السؤال", title: "فشل الرفض" })
+  if (!questionToReject.value) return
+  const reason = (rejectReason.value || selectedRejectReason.value || '').trim()
+  if (!reason) return
+  returningLoading.value = true
+  try {
+    let res
+    if (returnDialogMode.value === 'revoke_final') {
+      res = await bankService.revokeFinalApproval(questionToReject.value.id, { reason })
+    } else {
+      res = await bankService.returnReviewQuestion(questionToReject.value.id, { reason })
     }
+    proxy.$alert("success", { message: res?.message || "تم تنفيذ الإرجاع بنجاح", title: "تم الإرجاع" })
+    rejectDialog.value = false
+    await Promise.all([getData(), loadReviewStats()])
+  } catch (error) {
+    const msg = error?.response?.data?.message || error?.response?.data?.error || "حدث خطأ أثناء تنفيذ الإرجاع"
+    proxy.$alert("errorData", { message: msg, title: "فشل الإجراء" })
+  } finally {
+    returningLoading.value = false
   }
-  rejectDialog.value = false
 }
 
 // Helpers
@@ -1407,8 +1666,8 @@ const getStatusIcon = (status) => {
 const getStatusText = (status) => {
   switch (status) {
     case 'معتمد': return 'معتمد'
-    case 'مرفوض': return 'مرفوض'
-    case 'قيد المراجعة': return 'بانتظار المراجعة'
+    case 'مرفوض': return 'مُعاد للتعديل'
+    case 'قيد المراجعة': return 'قيد المراجعة'
     case 'مسودة': return 'مسودة'
     default: return status || '-'
   }
@@ -1512,6 +1771,56 @@ const formatAuditDate = (dateStr) => {
 <style scoped>
 .qb-review-page-v4 {
   color: rgb(var(--v-theme-on-surface));
+}
+
+.main-card {
+  background: rgb(var(--v-theme-surface)) !important;
+  border: 1px solid rgba(var(--v-border-color), 0.12);
+}
+
+.rq-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgba(148, 163, 184, 0.16);
+  color: rgba(var(--v-theme-on-surface), 0.8);
+}
+
+.rq-count-pill.is-warn {
+  background: rgba(217, 119, 6, 0.15);
+  color: #b45309;
+}
+
+.rq-stages-strip {
+  background: rgba(148, 163, 184, 0.05);
+}
+
+.rq-assigned-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgb(var(--v-theme-surface));
+  font-weight: 700;
+}
+
+.rq-returned-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
 }
 
 /* ===== Review Details Canvas & Modal Styling ===== */

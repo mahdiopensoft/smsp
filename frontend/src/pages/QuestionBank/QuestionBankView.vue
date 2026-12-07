@@ -119,15 +119,43 @@
       <custom-data-table :headers="headers" :items="items" :getData="getData" :customLoading="loading"
         class="bg-transparent" :hasFilter="false" :log="false" :restore="false"
         :actionList="(item) => [
-          { title_ar: 'معاينة التفاصيل', title_en: 'Preview', click: () => viewQuestion(item) },
-          { title_ar: 'سجل التعديلات والتدقيق', title_en: 'Audit Log', click: () => openAuditDialog(item) },
-          ...(item.status !== 'معتمد' ? [{ title_ar: 'تعديل السؤال', title_en: 'Edit Question', click: () => editQuestion(item) }] : []),
+          { title_ar: 'معاينة التفاصيل ومسار الاعتماد', title_en: 'Preview', click: () => viewQuestion(item) },
+          { title_ar: 'سجل الاعتماد والتدقيق', title_en: 'Audit Log', click: () => openAuditDialog(item) },
+          ...(canEditItem(item) ? [{ title_ar: 'تعديل السؤال', title_en: 'Edit Question', click: () => editQuestion(item) }] : []),
+          ...(canSubmitItem(item) ? [{ title_ar: item.status === 'مرفوض' ? 'إعادة الإرسال للمراجعة' : 'تقديم للمراجعة', title_en: 'Submit for Review', click: () => submitForReview(item) }] : []),
           { title_ar: 'استنساخ السؤال', title_en: 'Duplicate', click: () => duplicateQuestion(item) },
           ...(item.status === 'معتمد' ? [{ title_ar: `إنشاء إصدار جديد (v${(item.version_number || 1) + 1})`, title_en: 'New Version', click: () => createQuestionVersion(item) }] : []),
-          ...(item.status === 'مسودة' ? [{ title_ar: 'تقديم للمراجعة', title_en: 'Submit for Review', click: () => updateQuestionStatus(item, 'قيد المراجعة') }] : []),
-          ...(item.status !== 'مؤرشف' ? [{ title_ar: 'أرشفة السؤال', title_en: 'Archive', click: () => archiveQuestion(item) }] : [{ title_ar: 'استعادة من الأرشيف', title_en: 'Restore', click: () => restoreQuestion(item) }]),
-          { title_ar: 'نقل للمهملات', title_en: 'Delete', click: () => openDeleteDialog(item) },
+          ...(!['قيد المراجعة', 'معتمد'].includes(item.status) ? [
+            ...(item.status !== 'مؤرشف' ? [{ title_ar: 'أرشفة السؤال', title_en: 'Archive', click: () => archiveQuestion(item) }] : [{ title_ar: 'استعادة من الأرشيف', title_en: 'Restore', click: () => restoreQuestion(item) }]),
+            { title_ar: 'نقل للمهملات', title_en: 'Delete', click: () => openDeleteDialog(item) },
+          ] : []),
         ]">
+        <template v-slot:header-actions>
+          <div class="d-flex align-center gap-2 flex-wrap">
+            <v-btn-toggle
+              v-if="isAdminUser"
+              v-model="bankScope"
+              mandatory
+              density="compact"
+              color="primary"
+              variant="outlined"
+              rounded="lg"
+              @update:model-value="applyFilters"
+            >
+              <v-btn value="mine" size="small" class="font-weight-bold">أسئلتي فقط</v-btn>
+              <v-btn value="all" size="small" class="font-weight-bold">جميع أسئلة البنك</v-btn>
+            </v-btn-toggle>
+
+            <custom-btn
+              type="add"
+              label="إضافة سؤال جديد"
+              icon="mdi-plus-circle-outline"
+              color="primary"
+              class="font-weight-bold"
+              :click="() => $navigateTo({ name: 'question-bank-new', blank: false })"
+            />
+          </div>
+        </template>
         <template v-slot:item-slot="{ item, key }">
           <!-- Content Snippet -->
           <template v-if="key === 'content'">
@@ -145,8 +173,31 @@
 
           <template v-else-if="key === 'status'">
             <v-chip :color="getStatusColor(item.status)" variant="tonal" size="small" class="font-weight-bold">
-              {{ item.status }}
+              {{ item.status === 'مرفوض' ? 'مُعاد للتعديل' : item.status }}
             </v-chip>
+          </template>
+
+          <template v-else-if="key === 'approval_stage'">
+            <div class="py-1">
+              <div class="text-caption font-weight-bold">
+                {{ item.approval_summary?.stage_badge_text || item.status }}
+              </div>
+              <div
+                v-if="item.status === 'قيد المراجعة' && item.approval_summary?.current_reviewer_name"
+                class="text-caption text-medium-emphasis"
+                style="font-size: 0.72rem !important;"
+              >
+                عند: {{ item.approval_summary.current_reviewer_name }}
+              </div>
+              <div
+                v-else-if="item.status === 'مرفوض' && (item.returned_reason || item.rejectionReason)"
+                class="text-caption text-error text-truncate"
+                style="max-width: 190px; font-size: 0.72rem !important;"
+                :title="item.returned_reason || item.rejectionReason"
+              >
+                {{ item.returned_reason || item.rejectionReason }}
+              </div>
+            </div>
           </template>
 
           <template v-else-if="key === 'difficulty'">
@@ -282,6 +333,17 @@
               المصدر: استيراد من ملف إكسل
             </v-chip>
           </div>
+
+          <!-- Dynamic Multi-Stage Approval Stepper & Return Notes -->
+          <ApprovalTrackStepper
+            v-if="selectedQuestion.approval_summary"
+            class="mb-4"
+            :summary="selectedQuestion.approval_summary"
+            :history="selectedQuestion.approval_history || []"
+            :question-status="selectedQuestion.status"
+            :author-name="selectedQuestion.author_name || selectedQuestion.created_by_username"
+            :fallback-reason="selectedQuestion.returned_reason || selectedQuestion.rejectionReason"
+          />
 
           <!-- Rejection Reason Alert if rejected -->
           <v-alert
@@ -698,6 +760,17 @@
             </v-col>
           </v-row>
 
+          <!-- Multi-Stage Approval Track inside Audit Dialog -->
+          <ApprovalTrackStepper
+            v-if="auditQuestion.approval_summary"
+            class="mb-4"
+            :summary="auditQuestion.approval_summary"
+            :history="auditQuestion.approval_history || []"
+            :question-status="auditQuestion.status"
+            :author-name="auditQuestion.author_name || auditQuestion.created_by_username"
+            :fallback-reason="auditQuestion.returned_reason || auditQuestion.rejectionReason"
+          />
+
           <!-- Detailed Audit Timeline Section -->
           <div class="pa-4 rounded-2xl border" style="background: rgba(var(--v-theme-surface), 0.7);">
             <div class="d-flex align-center justify-space-between mb-3 border-b pb-2 flex-wrap gap-2">
@@ -765,10 +838,13 @@
 
 import { bankService } from "@/services/bankService";
 import { academicService } from "@/services/academicService";
+import ApprovalTrackStepper from "@/pages/QuestionReview/components/ApprovalTrackStepper.vue";
+import shared from "external-components";
 
 export default {
   name: "QuestionBankView",
   components: {
+    ApprovalTrackStepper,
   },
 
   data() {
@@ -777,6 +853,7 @@ export default {
       loading: false,
       items: { results: [], pagination: {} },
       subjects: [],
+      bankScope: "all",
 
       // Filters
       search: "",
@@ -858,12 +935,22 @@ export default {
         { title: "الصعوبة", key: "difficulty", sortable: true },
         { title: "الدرجة", key: "defaultMark", sortable: true, align: "center" },
         { title: "الحالة", key: "status", sortable: true },
+        { title: "مرحلة الاعتماد", key: "approval_stage", sortable: false },
         { title: "المُنشئ وآخر تعديل", key: "audit", sortable: false },
       ],
     };
   },
 
   computed: {
+    isAdminUser() {
+      try {
+        const authStore = shared?.useAuthStore?.();
+        const u = authStore?.user || JSON.parse(localStorage.getItem("user") || "null");
+        return Boolean(u?.is_superuser || u?.is_manager);
+      } catch {
+        return false;
+      }
+    },
     subjectFilterParam() {
       const p = {};
       if (this.filterInstitutionType) {
@@ -960,6 +1047,7 @@ export default {
 
         if (this.search) queryParams.search = this.search;
         if (queryParams.page) this.currentPage = queryParams.page;
+        if (this.isAdminUser && this.bankScope) queryParams.scope = this.bankScope;
 
         if (this.filterInstitutionType) queryParams.institution_type = this.filterInstitutionType;
         if (this.filterStatus) queryParams.status = this.filterStatus;
@@ -1214,7 +1302,42 @@ export default {
       }
     },
 
+    canEditItem(item) {
+      if (!item) return false;
+      if (item.approval_summary && typeof item.approval_summary.can_user_edit === "boolean") {
+        return item.approval_summary.can_user_edit;
+      }
+      return ["مسودة", "مرفوض", "مستورد"].includes(item.status);
+    },
+
+    canSubmitItem(item) {
+      if (!item) return false;
+      if (item.approval_summary && typeof item.approval_summary.can_user_submit === "boolean") {
+        return item.approval_summary.can_user_submit;
+      }
+      return ["مسودة", "مرفوض", "مستورد"].includes(item.status);
+    },
+
+    async submitForReview(question) {
+      if (!question) return;
+      try {
+        const res = await bankService.submitQuestionForReview(question.id);
+        this.$alert("success", { message: res?.message || "تم تقديم السؤال للمراجعة بنجاح" });
+        await this.getData();
+      } catch (err) {
+        const msg =
+          err?.response?.data?.message ||
+          err?.response?.data?.error ||
+          "تعذّر تقديم السؤال للمراجعة";
+        this.$alert("errorData", { message: msg });
+        console.error(err);
+      }
+    },
+
     async updateQuestionStatus(question, newStatus) {
+      if (newStatus === "قيد المراجعة") {
+        return this.submitForReview(question);
+      }
       try {
         await bankService.updateQuestion(question.id, {
           status: newStatus,

@@ -40,6 +40,29 @@
       </div>
     </div>
 
+    <!-- Return / Read-Only Notice Banner in Edit Mode -->
+    <div v-if="isEditMode && editingReturnedReason" class="mb-5">
+      <ApprovalTrackStepper
+        :summary="editingApprovalSummary"
+        :history="editingApprovalHistory"
+        :question-status="editingQuestionStatus"
+        :fallback-reason="editingReturnedReason"
+      />
+    </div>
+
+    <v-alert
+      v-if="isEditMode && !editingCanEdit"
+      type="warning"
+      variant="tonal"
+      class="mb-5 rounded-2xl"
+      icon="mdi-lock-clock"
+    >
+      <div class="font-weight-bold mb-1">السؤال مقفل حالياً ضد التعديل</div>
+      <div class="text-body-2">
+        لا يمكن تعديل السؤال أثناء وجوده قيد المراجعة لدى المحكّمين أو بعد اعتماده النهائي. يُتاح التعديل مجدداً في حال إرجاعه إليك.
+      </div>
+    </v-alert>
+
     <!-- Hidden Single File Input for Helper Images -->
     <input
       type="file"
@@ -910,27 +933,58 @@
             </div>
           </div>
 
-          <!-- 3. Actions Card (الإجراءات) -->
-          <div class="main-card pa-6 rounded-2xl sticky-action-card">
+          <!-- 3. Actions Card (الإجراءات ومسار الاعتماد) -->
+          <div class="main-card pa-5 rounded-2xl sticky-action-card">
+            <!-- Resolved Workflow Preview Strip -->
+            <div class="wf-preview-strip pa-3 rounded-xl mb-4">
+              <div class="d-flex align-center justify-space-between mb-1">
+                <span class="text-caption font-weight-bold d-flex align-center gap-1">
+                  <v-icon size="15" color="primary">mdi-sitemap-outline</v-icon>
+                  مسار التحكيم المطبّق
+                </span>
+                <span v-if="resolvedWorkflow" class="text-caption font-weight-bold text-primary">
+                  {{ resolvedStages.length }} مراحل
+                </span>
+              </div>
+              <div v-if="resolvedWorkflow && resolvedStages.length" class="text-caption text-medium-emphasis">
+                <div class="font-weight-bold text-high-emphasis mb-1">{{ resolvedWorkflow.name }}</div>
+                <div class="d-flex align-center flex-wrap gap-1">
+                  <span class="wf-mini-step">المُعدّ</span>
+                  <template v-for="(st, sIdx) in resolvedStages" :key="st.id || sIdx">
+                    <v-icon size="12">mdi-arrow-left</v-icon>
+                    <span class="wf-mini-step">
+                      {{ st.name }}
+                      <template v-if="st.assigned_user_name">({{ st.assigned_user_name }})</template>
+                    </span>
+                  </template>
+                </div>
+              </div>
+              <div v-else class="text-caption text-warning">
+                لم يتم ضبط مسار اعتماد نشط بعد؛ يمكنك الحفظ كمسودة لحين تهيئة المسار.
+              </div>
+            </div>
+
             <custom-btn
               type="add"
-              :label="isEditMode ? 'حفظ التعديلات' : (questions.length > 1 ? `حفظ جميع الأسئلة (${questions.length})` : 'حفظ وإرسال للمراجعة')"
-              :icon="isEditMode ? 'mdi-check-circle' : 'mdi-send'"
+              :label="isEditMode
+                ? (editingQuestionStatus === 'مرفوض' ? 'حفظ التعديلات وإعادة الإرسال للمراجعة' : 'حفظ وإرسال للمراجعة')
+                : (questions.length > 1 ? `حفظ وإرسال جميع الأسئلة (${questions.length})` : 'حفظ وإرسال للمراجعة')"
+              :icon="isEditMode ? 'mdi-send-check' : 'mdi-send'"
               color="primary"
               class="font-weight-bold mb-3 w-100"
+              :disabled="saving || (isEditMode && !editingCanEdit)"
               :loading="saving"
-              :click="() => submitAllQuestions(isEditMode ? 'قيد المراجعة' : 'قيد المراجعة')"
+              :click="() => submitAllQuestions('قيد المراجعة')"
             />
 
             <custom-btn
-              v-if="!isEditMode"
               type="save"
-              label="حفظ كمسودة"
+              :label="isEditMode ? 'حفظ التعديلات كمسودة' : 'حفظ كمسودة'"
               icon="mdi-content-save-outline"
               color="secondary"
               variant="tonal"
               class="font-weight-bold w-100"
-              :disabled="saving"
+              :disabled="saving || (isEditMode && !editingCanEdit)"
               :click="() => submitAllQuestions('مسودة')"
             />
           </div>
@@ -964,6 +1018,7 @@
 import api from "@/services/api";
 import { bankService } from "@/services/bankService";
 import ScientificFormulaEditor from "@/components/common/ScientificFormulaEditor.vue";
+import ApprovalTrackStepper from "@/pages/QuestionReview/components/ApprovalTrackStepper.vue";
 import { parseScientificMarkup, ensureKaTeXLoaded } from "@/utils/scientificRenderer";
 
 export default {
@@ -971,6 +1026,7 @@ export default {
 
   components: {
     ScientificFormulaEditor,
+    ApprovalTrackStepper,
   },
 
   data() {
@@ -979,6 +1035,13 @@ export default {
       isLoadingQuestion: false,
       isEditMode: false,
       editId: null,
+      editingQuestionStatus: "",
+      editingReturnedReason: "",
+      editingApprovalSummary: null,
+      editingApprovalHistory: [],
+      editingCanEdit: true,
+      resolvedWorkflow: null,
+      resolvedStages: [],
 
       activeQuestionIndex: 0,
       activeImageQuestionIndex: null,
@@ -1222,6 +1285,7 @@ export default {
       await this.loadQuestionForEdit(this.editId);
     } else {
       this.restorePersistedAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     }
   },
 
@@ -1675,6 +1739,7 @@ export default {
       this._lastUnitId = this.academicContext.unitId;
 
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
     onStageChange() {
@@ -1687,6 +1752,7 @@ export default {
       this.academicContext.lessonId = null;
       this.academicContext.learningOutcomeId = null;
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
     onClassTrackChange() {
@@ -1698,6 +1764,7 @@ export default {
       this.academicContext.lessonId = null;
       this.academicContext.learningOutcomeId = null;
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
     onSubjectChange() {
@@ -1708,6 +1775,7 @@ export default {
       this.academicContext.lessonId = null;
       this.academicContext.learningOutcomeId = null;
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
     onSemesterChange() {
@@ -1718,6 +1786,7 @@ export default {
       this.academicContext.lessonId = null;
       this.academicContext.learningOutcomeId = null;
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
     onCollegeChange() {
@@ -1731,6 +1800,7 @@ export default {
       this.academicContext.lessonId = null;
       this.academicContext.learningOutcomeId = null;
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
     onDepartmentChange() {
@@ -1743,6 +1813,7 @@ export default {
       this.academicContext.lessonId = null;
       this.academicContext.learningOutcomeId = null;
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
     onSpecializationChange() {
@@ -1754,6 +1825,7 @@ export default {
       this.academicContext.lessonId = null;
       this.academicContext.learningOutcomeId = null;
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
     onSemesterSubjectChange() {
@@ -1765,6 +1837,7 @@ export default {
       this.academicContext.lessonId = null;
       this.academicContext.learningOutcomeId = null;
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
     onInstituteFieldChange() {
@@ -1778,6 +1851,7 @@ export default {
       this.academicContext.lessonId = null;
       this.academicContext.learningOutcomeId = null;
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
     onInstituteEducationSystemChange() {
@@ -1790,12 +1864,14 @@ export default {
       this.academicContext.lessonId = null;
       this.academicContext.learningOutcomeId = null;
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
     onInstituteSpecializationChange() {
       if (this.isLoadingQuestion || this.isPreservingState) return;
       this.academicContext.instituteCurriculumId = null;
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
     onInstituteSubjectChange() {
@@ -1805,6 +1881,7 @@ export default {
       this.academicContext.lessonId = null;
       this.academicContext.learningOutcomeId = null;
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
     onUnitChange() {
@@ -1814,14 +1891,37 @@ export default {
       this.academicContext.lessonId = null;
       this.academicContext.learningOutcomeId = null;
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
     onLessonChange() {
       if (this.isLoadingQuestion || this.isPreservingState) return;
       this.persistAcademicAndSpecs();
+      this.refreshResolvedWorkflow();
     },
 
-    // === PERSISTENCE HELPERS ===
+    // === PERSISTENCE & WORKFLOW RESOLUTION HELPERS ===
+    async refreshResolvedWorkflow() {
+      try {
+        const inst = this.academicContext.institution_type || "school";
+        const subj =
+          inst === "university"
+            ? (this.academicContext.semesterSubjectId || this.academicContext.subjectId)
+            : inst === "institute"
+              ? (this.academicContext.instituteSubjectId || this.academicContext.subjectId)
+              : this.academicContext.subjectId;
+        const res = await bankService.resolveApprovalWorkflow({
+          institution_type: inst,
+          ...(subj ? { subject: subj } : {}),
+        });
+        this.resolvedWorkflow = res?.has_workflow ? res.workflow : null;
+        this.resolvedStages = res?.stages || [];
+      } catch (e) {
+        this.resolvedWorkflow = null;
+        this.resolvedStages = [];
+      }
+    },
+
     persistAcademicAndSpecs() {
       if (this.isEditMode) return;
       try {
@@ -1936,6 +2036,15 @@ export default {
       try {
         const data = await bankService.getQuestionDetails(id);
         const q = data?.data || data;
+
+        this.editingQuestionStatus = q.status || "";
+        this.editingReturnedReason = q.returned_reason || q.rejectionReason || "";
+        this.editingApprovalSummary = q.approval_summary || null;
+        this.editingApprovalHistory = q.approval_history || [];
+        this.editingCanEdit =
+          q.approval_summary && typeof q.approval_summary.can_user_edit === "boolean"
+            ? q.approval_summary.can_user_edit
+            : !["قيد المراجعة", "معتمد"].includes(q.status);
 
         const firstQ = this.questions[0];
         firstQ.text = q.content || "";
@@ -2062,6 +2171,8 @@ export default {
           institution_type: this.academicContext.institution_type,
         } : null;
 
+        this.refreshResolvedWorkflow();
+
         const answers = q.answers || q.options || [];
         if (answers.length > 0) {
           if (firstQ.type === "single_choice") {
@@ -2155,6 +2266,7 @@ export default {
             content: q.text,
             questionType: this.mapQuestionType(q.type),
             status: status,
+            submit_for_review: status === "قيد المراجعة",
             institution_type: this.academicContext.institution_type || "school",
             lesson: this.academicContext.lessonId,
             difficulty: q.difficulty,
@@ -2165,8 +2277,13 @@ export default {
             options: optionsPayload,
           };
 
-          await bankService.updateQuestion(this.editId, payload);
-          this.$alert("success", { message: "تم تحديث السؤال بنجاح" });
+          const updated = await bankService.updateQuestion(this.editId, payload);
+          const stageInfo = updated?.approval_summary;
+          const editMsg =
+            status === "قيد المراجعة" && stageInfo?.current_stage_name
+              ? `تم حفظ التعديلات وإرسال السؤال إلى: ${stageInfo.current_stage_name}${stageInfo.current_reviewer_name ? ` (${stageInfo.current_reviewer_name})` : ""}`
+              : "تم تحديث السؤال بنجاح";
+          this.$alert("success", { message: editMsg });
           this.$navigateTo({ name: "question-bank", blank: false });
           return;
         }
@@ -2223,13 +2340,22 @@ export default {
         await bankService.fastBulkCreateQuestions(bulkPayload);
 
         this.persistAcademicAndSpecs();
+        const firstStage = this.resolvedStages?.[0];
+        const stageHint =
+          status === "قيد المراجعة" && firstStage
+            ? ` وإرساله إلى ${firstStage.name}${firstStage.assigned_user_name ? ` (${firstStage.assigned_user_name})` : ""}`
+            : "";
         const successMsg = this.questions.length === 1
-          ? "تم حفظ السؤال بنجاح"
-          : `تم حفظ جميع الأسئلة (${this.questions.length}) بنجاح`;
+          ? `تم حفظ السؤال بنجاح${stageHint}`
+          : `تم حفظ جميع الأسئلة (${this.questions.length}) بنجاح${stageHint}`;
         this.$alert("success", { message: successMsg });
         this.$navigateTo({ name: "question-bank", blank: false });
       } catch (err) {
-        this.$alert("errorData", { message: "حدث خطأ أثناء حفظ السؤال" });
+        const backendMsg =
+          err?.response?.data?.message ||
+          err?.response?.data?.detail ||
+          "حدث خطأ أثناء حفظ السؤال";
+        this.$alert("errorData", { message: backendMsg });
         console.error(err);
       } finally {
         this.saving = false;
@@ -2242,6 +2368,20 @@ export default {
 <style scoped>
 .qb-new-page-v4 {
   color: rgb(var(--v-theme-on-surface));
+}
+
+.wf-preview-strip {
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(148, 163, 184, 0.05);
+}
+
+.wf-mini-step {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: rgba(var(--v-theme-primary), 0.09);
+  color: rgb(var(--v-theme-on-surface));
+  font-weight: 700;
 }
 
 /* ===== Main Cards ===== */

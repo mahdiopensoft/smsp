@@ -76,6 +76,7 @@ class QuestionFastEntryMVS(AllMVS):
                     else:
                         extra_lesson_kwargs['lesson_id'] = lesson_id
 
+                    requested_status = q_data.get('status', 'قيد المراجعة')
                     q = Question.objects.create(
                         content=q_data.get('content', ''),
                         image=image_file,
@@ -84,11 +85,14 @@ class QuestionFastEntryMVS(AllMVS):
                         bloomLevel=q_data.get('bloomLevel') or q_data.get('bloom_level', 'تطبيق'),
                         defaultMark=q_data.get('defaultMark') or q_data.get('default_mark', 1),
                         expected_time_minutes=q_data.get('expected_time_minutes') or q_data.get('expectedTimeMinutes', 1),
-                        status=q_data.get('status', 'قيد المراجعة'),
+                        status=Question.StatusChoices.DRAFT,
                         institution_type=institution_type,
                         createdBy=created_by,
                         **extra_lesson_kwargs
                     )
+                    if requested_status == Question.StatusChoices.PENDING and created_by:
+                        from bank.services.approval_workflow_service import submit_question_for_review
+                        submit_question_for_review(q, actor=created_by, allow_from_create=True)
                     
                     # Prepare answers
                     answers_data = q_data.get('answers') or q_data.get('options', [])

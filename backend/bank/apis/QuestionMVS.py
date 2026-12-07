@@ -6,7 +6,16 @@ from bank.models.QuestionVersion import QuestionVersion
 from bank.models.AuditLog import AuditLog
 from bank.serializers.Question import QuestionSerializer, QuestionListSerializer
 from bank.serializers.Answer import AnswerSerializer
+from bank.services.approval_workflow_service import (
+    ApprovalWorkflowError,
+    build_question_workflow_summary,
+    can_user_edit_question,
+    is_workflow_admin,
+    serialize_question_approval_history,
+    submit_question_for_review,
+)
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework import status
 from django.db import transaction
@@ -61,6 +70,12 @@ class QuestionMVS(AllMVS):
                 'lesson__unit__semester_subject__course',
                 'createdBy',
                 'reviewer',
+                'approval_workflow',
+                'current_approval_stage',
+                'current_approval_stage__assigned_user',
+                'current_approval_stage__backup_user',
+                'current_reviewer',
+                'returned_by',
                 'metrics',
             )
         return qs.select_related(
@@ -89,11 +104,18 @@ class QuestionMVS(AllMVS):
             'institute_lesson__unit__curriculum__specialization',
             'createdBy',
             'reviewer',
+            'approval_workflow',
+            'current_approval_stage',
+            'current_approval_stage__assigned_user',
+            'current_approval_stage__backup_user',
+            'current_reviewer',
+            'returned_by',
             'metrics',
         ).prefetch_related('options', 'distractor_analyses')
 
     def perform_create(self, serializer):
         user = self.request.user if (self.request and self.request.user and self.request.user.is_authenticated) else None
+        serializer.validated_data['status'] = Question.StatusChoices.DRAFT
         question = serializer.save(createdBy=user)
         QuestionMetrics.objects.get_or_create(question=question)
         AuditLog.objects.create(
@@ -106,9 +128,25 @@ class QuestionMVS(AllMVS):
 
     def perform_update(self, serializer):
         user = self.request.user if (self.request and self.request.user and self.request.user.is_authenticated) else None
-        if serializer.validated_data.get('status') == Question.StatusChoices.APPROVED:
-            serializer.validated_data['reviewer'] = user
-            serializer.validated_data['approved_at'] = timezone.now()
+        instance = serializer.instance
+        if not can_user_edit_question(instance, user):
+            raise PermissionDenied("لا يمكن تعديل هذا السؤال أثناء وجوده قيد المراجعة أو بعد الاعتماد النهائي.")
+
+        requested_status = serializer.validated_data.get('status')
+        if requested_status in (Question.StatusChoices.APPROVED, Question.StatusChoices.DEPT_HEAD_REVIEW):
+            raise ValidationError({'status': 'لا يمكن اعتماد السؤال مباشرة؛ يجب مروره عبر مسار المحكّمين المعتمد.'})
+
+        submit_via_patch = (
+            requested_status == Question.StatusChoices.PENDING
+            and instance.status in (
+                Question.StatusChoices.DRAFT,
+                Question.StatusChoices.REJECTED,
+                Question.StatusChoices.IMPORTED,
+            )
+        )
+        if submit_via_patch:
+            serializer.validated_data['status'] = instance.status
+
         question = serializer.save()
         metrics, _ = QuestionMetrics.objects.get_or_create(question=question)
         metrics.edit_count += 1
@@ -120,6 +158,17 @@ class QuestionMVS(AllMVS):
             resource_id=str(question.id),
             description=f"تعديل بيانات السؤال #{question.id}"
         )
+        if submit_via_patch:
+            try:
+                submit_question_for_review(question, actor=user)
+            except ApprovalWorkflowError as exc:
+                raise ValidationError({'detail': exc.message, 'message': exc.message})
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance.status in (Question.StatusChoices.PENDING, Question.StatusChoices.APPROVED) and not is_workflow_admin(request.user):
+            raise PermissionDenied("لا يمكن حذف سؤال قيد المراجعة أو معتمد نهائياً.")
+        return super().destroy(request, *args, **kwargs)
     filterset_fields = {
         'status': ['exact', 'in'],
         'difficulty': ['exact', 'in'],
@@ -234,6 +283,25 @@ class QuestionMVS(AllMVS):
     def get_queryset(self):
         qs = self._with_optimized_relations(super().get_queryset())
         params = self.request.query_params
+        user = getattr(self.request, 'user', None)
+
+        # 0. Strict Author Ownership Scoping:
+        # Standard authors strictly see ONLY their own questions (createdBy = request.user).
+        # Superusers/Managers can toggle between scope=mine and scope=all (default all), or filter by created_by.
+        if user and user.is_authenticated:
+            if not is_workflow_admin(user):
+                qs = qs.filter(createdBy=user)
+            else:
+                scope = (params.get('scope') or '').strip().lower()
+                created_by_param = params.get('created_by') or params.get('author')
+                if scope == 'mine':
+                    qs = qs.filter(createdBy=user)
+                elif created_by_param and str(created_by_param).isdigit():
+                    qs = qs.filter(createdBy_id=int(created_by_param))
+
+        stage_order_param = params.get('stage_order')
+        if stage_order_param not in (None, '') and str(stage_order_param).isdigit():
+            qs = qs.filter(current_stage_order=int(stage_order_param))
 
         # 1. Institution Type Filter
         inst_type = params.get('institution_type')
@@ -391,7 +459,42 @@ class QuestionMVS(AllMVS):
         serializer = self.get_serializer(question)
         return Response({
             "success": True,
-            "data": serializer.data.get('audit_trail', [])
+            "data": serializer.data.get('audit_trail', []),
+            "approval_summary": build_question_workflow_summary(question, user=request.user),
+            "approval_history": serialize_question_approval_history(question),
+        })
+
+    @action(detail=True, methods=['post'], url_path='submit-for-review')
+    def submit_for_review(self, request, pk=None):
+        """Submit or resubmit an author's draft/returned question to Stage 1 of the dynamic workflow."""
+        question = self.get_object()
+        comment = request.data.get('comment') or ''
+        try:
+            updated = submit_question_for_review(question, actor=request.user, comment=comment)
+        except ApprovalWorkflowError as exc:
+            return Response(
+                {'success': False, 'message': exc.message, 'error': exc.message},
+                status=exc.status_code,
+            )
+
+        summary = build_question_workflow_summary(updated, user=request.user)
+        reviewer_txt = f" ({summary['current_reviewer_name']})" if summary.get('current_reviewer_name') else ''
+        stage_txt = summary.get('current_stage_name') or 'المرحلة الأولى'
+        return Response({
+            'success': True,
+            'message': f"تم إرسال السؤال للمراجعة إلى: {stage_txt}{reviewer_txt}",
+            'approval_summary': summary,
+            'data': QuestionListSerializer(updated, context={'request': request}).data,
+        })
+
+    @action(detail=True, methods=['get'], url_path='approval-history')
+    def approval_history(self, request, pk=None):
+        """Return full multi-stage approval & return tracking history for a question."""
+        question = self.get_object()
+        return Response({
+            'success': True,
+            'approval_summary': build_question_workflow_summary(question, user=request.user),
+            'approval_history': serialize_question_approval_history(question),
         })
 
     @action(detail=False, methods=['get'])

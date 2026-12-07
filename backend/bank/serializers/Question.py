@@ -34,6 +34,7 @@ class QuestionListSerializer(serializers.ModelSerializer):
     edit_count = serializers.SerializerMethodField(read_only=True)
     is_imported = serializers.SerializerMethodField(read_only=True)
     import_source = serializers.SerializerMethodField(read_only=True)
+    approval_summary = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = Question
@@ -61,6 +62,11 @@ class QuestionListSerializer(serializers.ModelSerializer):
             'last_action',
             'reviewer_name',
             'edit_count',
+            'rejectionReason',
+            'returned_reason',
+            'returned_at',
+            'current_stage_order',
+            'approval_summary',
             'created_at',
             'approved_at',
         ]
@@ -191,6 +197,28 @@ class QuestionListSerializer(serializers.ModelSerializer):
             return 'إكسل'
         return 'يدوي'
 
+    def _get_preloaded_stages_map(self, obj):
+        if hasattr(self, '_stages_map_cache'):
+            return self._stages_map_cache
+        from bank.services.approval_workflow_service import preload_workflow_stages_map
+
+        parent = getattr(self, 'parent', None)
+        if parent and hasattr(parent, 'instance') and isinstance(parent.instance, (list, tuple)):
+            wf_ids = [getattr(i, 'approval_workflow_id', None) for i in parent.instance]
+            self._stages_map_cache = preload_workflow_stages_map(wf_ids)
+        else:
+            wf_id = getattr(obj, 'approval_workflow_id', None)
+            self._stages_map_cache = preload_workflow_stages_map([wf_id] if wf_id else [])
+        return self._stages_map_cache
+
+    def get_approval_summary(self, obj):
+        from bank.services.approval_workflow_service import build_question_workflow_summary
+
+        request = self.context.get('request') if isinstance(self.context, dict) else None
+        user = request.user if (request and getattr(request.user, 'is_authenticated', False)) else None
+        stages_map = self._get_preloaded_stages_map(obj)
+        return build_question_workflow_summary(obj, user=user, stages_map=stages_map)
+
 class QuestionSerializer(serializers.ModelSerializer):
     image = Base64ImageField(required=False, allow_null=True)
     options = AnswerSerializer(many=True, required=False)
@@ -211,6 +239,8 @@ class QuestionSerializer(serializers.ModelSerializer):
     is_imported = serializers.SerializerMethodField(read_only=True)
     import_source = serializers.SerializerMethodField(read_only=True)
     audit_trail = serializers.SerializerMethodField(read_only=True)
+    approval_summary = serializers.SerializerMethodField(read_only=True)
+    approval_history = serializers.SerializerMethodField(read_only=True)
 
     # School Hierarchy
     stage_name = serializers.SerializerMethodField(read_only=True)
@@ -550,6 +580,28 @@ class QuestionSerializer(serializers.ModelSerializer):
             return 'إكسل'
         return 'يدوي'
 
+    def _get_preloaded_stages_map(self, obj):
+        if hasattr(self, '_stages_map_cache'):
+            return self._stages_map_cache
+        from bank.services.approval_workflow_service import preload_workflow_stages_map
+
+        parent = getattr(self, 'parent', None)
+        if parent and hasattr(parent, 'instance') and isinstance(parent.instance, (list, tuple)):
+            wf_ids = [getattr(i, 'approval_workflow_id', None) for i in parent.instance]
+            self._stages_map_cache = preload_workflow_stages_map(wf_ids)
+        else:
+            wf_id = getattr(obj, 'approval_workflow_id', None)
+            self._stages_map_cache = preload_workflow_stages_map([wf_id] if wf_id else [])
+        return self._stages_map_cache
+
+    def get_approval_summary(self, obj):
+        from bank.services.approval_workflow_service import build_question_workflow_summary
+
+        request = self.context.get('request') if isinstance(self.context, dict) else None
+        user = request.user if (request and getattr(request.user, 'is_authenticated', False)) else None
+        stages_map = self._get_preloaded_stages_map(obj)
+        return build_question_workflow_summary(obj, user=user, stages_map=stages_map)
+
     def get_stage_name(self, obj):
         try:
             lesson = getattr(obj, 'school_lesson', None) or getattr(obj, 'lesson', None)
@@ -661,3 +713,36 @@ class QuestionSerializer(serializers.ModelSerializer):
 
     def get_institute_specialization_id(self, obj):
         return None
+
+    def _get_preloaded_stages_map(self, obj):
+        if hasattr(self, '_stages_map_cache'):
+            return self._stages_map_cache
+        from bank.services.approval_workflow_service import preload_workflow_stages_map
+
+        parent = getattr(self, 'parent', None)
+        if parent and hasattr(parent, 'instance') and isinstance(parent.instance, (list, tuple)):
+            wf_ids = [getattr(i, 'approval_workflow_id', None) for i in parent.instance]
+            self._stages_map_cache = preload_workflow_stages_map(wf_ids)
+        else:
+            wf_id = getattr(obj, 'approval_workflow_id', None)
+            self._stages_map_cache = preload_workflow_stages_map([wf_id] if wf_id else [])
+        return self._stages_map_cache
+
+    def get_approval_summary(self, obj):
+        from bank.services.approval_workflow_service import build_question_workflow_summary
+
+        request = self.context.get('request') if isinstance(self.context, dict) else None
+        user = request.user if (request and getattr(request.user, 'is_authenticated', False)) else None
+        stages_map = self._get_preloaded_stages_map(obj)
+        return build_question_workflow_summary(obj, user=user, stages_map=stages_map)
+
+    def get_approval_history(self, obj):
+        # Avoid per-row history queries on list responses unless explicitly requested
+        parent = getattr(self, 'parent', None)
+        if parent and hasattr(parent, 'instance') and isinstance(parent.instance, (list, tuple)):
+            include_hist = bool(self.context.get('include_approval_history')) if isinstance(self.context, dict) else False
+            if not include_hist:
+                return []
+        from bank.services.approval_workflow_service import serialize_question_approval_history
+
+        return serialize_question_approval_history(obj)

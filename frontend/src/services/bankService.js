@@ -12,8 +12,18 @@ export const bankService = {
         return data.results || data
     },
 
-    async getQuestionStats() {
-        const { data } = await api.get(`${BASE}questions/stats/`)
+    async getQuestionStats(params = {}) {
+        const { data } = await api.get(`${BASE}questions/stats/`, { params })
+        return data
+    },
+
+    async submitQuestionForReview(id, payload = {}) {
+        const { data } = await api.post(`${BASE}questions/${id}/submit-for-review/`, payload)
+        return data
+    },
+
+    async getQuestionApprovalHistory(id) {
+        const { data } = await api.get(`${BASE}questions/${id}/approval-history/`)
         return data
     },
 
@@ -161,8 +171,28 @@ export const bankService = {
         return data
     },
 
+    async returnReviewQuestion(id, payload = {}) {
+        const { data } = await api.post(`${BASE}question-review/${id}/return-previous/`, payload)
+        return data
+    },
+
     async rejectReviewQuestion(id, payload = {}) {
         const { data } = await api.post(`${BASE}question-review/${id}/reject/`, payload)
+        return data
+    },
+
+    async revokeFinalApproval(id, payload = {}) {
+        const { data } = await api.post(`${BASE}question-review/${id}/revoke-final/`, payload)
+        return data
+    },
+
+    async reassignReviewQuestion(id, payload = {}) {
+        const { data } = await api.post(`${BASE}question-review/${id}/reassign/`, payload)
+        return data
+    },
+
+    async getReviewApprovalHistory(id) {
+        const { data } = await api.get(`${BASE}question-review/${id}/approval-history/`)
         return data
     },
 
@@ -216,5 +246,49 @@ export const bankService = {
 
     async deleteAnswer(id) {
         await api.delete(`${BASE}answers/${id}/`)
+    },
+
+    // ==============================================================
+    // 7. مسارات الاعتماد متعدد المراحل والمحكّمين (Approval Workflows)
+    // Endpoint: api/bank/approval-workflows/
+    // ==============================================================
+    async getApprovalWorkflows(params = {}) {
+        const { data } = await api.get(`${BASE}approval-workflows/`, { params })
+        return data
+    },
+
+    async getApprovalWorkflowById(id) {
+        const { data } = await api.get(`${BASE}approval-workflows/${id}/`)
+        return data
+    },
+
+    async createApprovalWorkflow(payload) {
+        const { data } = await api.post(`${BASE}approval-workflows/`, payload)
+        return data
+    },
+
+    async updateApprovalWorkflow(id, payload) {
+        const { data } = await api.patch(`${BASE}approval-workflows/${id}/`, payload)
+        return data
+    },
+
+    async deleteApprovalWorkflow(id) {
+        const { data } = await api.delete(`${BASE}approval-workflows/${id}/`)
+        return data
+    },
+
+    async resolveApprovalWorkflow(params = {}) {
+        const { data } = await api.get(`${BASE}approval-workflows/resolve/`, { params })
+        return data
+    },
+
+    async getEligibleReviewers(params = {}) {
+        const { data } = await api.get(`${BASE}approval-workflows/eligible-reviewers/`, { params })
+        return data?.results || data || []
+    },
+
+    async createReviewerUser(payload) {
+        const { data } = await api.post(`${BASE}approval-workflows/create-reviewer-user/`, payload)
+        return data
     },
 }

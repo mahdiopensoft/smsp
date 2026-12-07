@@ -16,6 +16,7 @@ from bank.apis.QuestionsDetailReportMVS import QuestionsDetailReportMVS
 from bank.apis.RejectedQuestionsReportMVS import RejectedQuestionsReportMVS
 from bank.apis.AuditLogMVS import AuditLogMVS
 from bank.apis.AnswerMVS import AnswerMVS
+from bank.apis.ApprovalWorkflowMVS import ApprovalWorkflowMVS
 
 router = DefaultRouter()
 
@@ -38,8 +39,9 @@ router.register(r'bulk-complete', QuestionBulkCompleteMVS, basename='bulk-comple
 # 6. شاشة مقارنة النسخ (Question Diff View)
 router.register(r'question-diff', QuestionDiffMVS, basename='question-diff')
 
-# 7. شاشة طابور المراجعة (Question Review Queue Screen)
+# 7. شاشة طابور المراجعة ومسارات الاعتماد والمحكّمين (Question Review & Dynamic Multi-Stage Approval)
 router.register(r'question-review', QuestionReviewMVS, basename='question-review')
+router.register(r'approval-workflows', ApprovalWorkflowMVS, basename='approval-workflow')
 
 # 8. شاشة تقرير أداء المؤلفين (Authors Performance Report Screen)
 router.register(r'authors-report', AuthorsReportMVS, basename='authors-report')

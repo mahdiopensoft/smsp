@@ -6,7 +6,17 @@ from bank.models.AdvancedQuestionStructures import MatchingPair, OrderingItem, B
 from bank.serializers.Question import QuestionSerializer
 from bank.serializers.Answer import AnswerSerializer
 from bank.utils.similarity_checker import check_question_similarity
+from bank.services.approval_workflow_service import (
+    ApprovalWorkflowError,
+    build_question_workflow_summary,
+    can_user_edit_question,
+    get_user_display_name,
+    is_workflow_admin,
+    serialize_question_approval_history,
+    submit_question_for_review,
+)
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework import status
 from django.db import transaction
@@ -34,41 +44,115 @@ class QuestionNewMVS(AllMVS):
         'institute_lesson__unit',
         'institute_lesson__unit__subject__field',
         'createdBy',
-        'reviewer'
+        'reviewer',
+        'approval_workflow',
+        'current_approval_stage',
+        'current_approval_stage__assigned_user',
+        'current_approval_stage__backup_user',
+        'current_reviewer',
+        'returned_by',
     ).prefetch_related('options', 'matching_pairs', 'ordering_items', 'blank_answers', 'case_study_sub_questions')
     serializer_class = QuestionSerializer
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+        user = getattr(self.request, 'user', None)
+        if user and user.is_authenticated and not is_workflow_admin(user):
+            # Authors can retrieve/edit their own questions, or reviewers with can_edit_question
+            from django.db.models import Q
+
+            qs = qs.filter(
+                Q(createdBy=user)
+                | Q(current_reviewer=user, current_approval_stage__can_edit_question=True)
+                | Q(current_approval_stage__backup_user=user, current_approval_stage__can_edit_question=True)
+            )
+        return qs
+
     def perform_create(self, serializer):
         user = self.request.user if self.request.user.is_authenticated else None
-        question = serializer.save(createdBy=user)
-        # Create blank metrics
-        QuestionMetrics.objects.get_or_create(question=question)
-        
-        # Log audit
-        AuditLog.objects.create(
-            user=user,
-            action=AuditLog.ActionChoices.CREATE,
-            resource_type='Question',
-            resource_id=str(question.id),
-            description=f"إنشاء سؤال جديد #{question.id} ({question.questionType})"
+        requested_status = serializer.validated_data.get('status') or self.request.data.get('status')
+        submit_now = (
+            bool(self.request.data.get('submit_for_review'))
+            or requested_status == Question.StatusChoices.PENDING
         )
+
+        # Never allow creating a question directly as APPROVED; always start as DRAFT and route through workflow
+        serializer.validated_data['status'] = Question.StatusChoices.DRAFT
+
+        with transaction.atomic():
+            question = serializer.save(createdBy=user)
+            QuestionMetrics.objects.get_or_create(question=question)
+
+            AuditLog.objects.create(
+                user=user,
+                action=AuditLog.ActionChoices.CREATE,
+                resource_type='Question',
+                resource_id=str(question.id),
+                description=f"إنشاء سؤال جديد #{question.id} ({question.questionType})",
+            )
+
+            if submit_now:
+                try:
+                    submit_question_for_review(question, actor=user, allow_from_create=True)
+                    question.refresh_from_db()
+                except ApprovalWorkflowError as exc:
+                    raise ValidationError({'detail': exc.message, 'message': exc.message})
 
     def perform_update(self, serializer):
         user = self.request.user if self.request.user.is_authenticated else None
-        question = serializer.save()
-        
-        # Increment edit count on metrics
-        metrics, _ = QuestionMetrics.objects.get_or_create(question=question)
-        metrics.edit_count += 1
-        metrics.save(update_fields=['edit_count'])
-        
-        AuditLog.objects.create(
-            user=user,
-            action=AuditLog.ActionChoices.UPDATE,
-            resource_type='Question',
-            resource_id=str(question.id),
-            description=f"تعديل بيانات السؤال #{question.id}"
+        instance = serializer.instance
+
+        if not can_user_edit_question(instance, user):
+            if instance.status == Question.StatusChoices.APPROVED or getattr(instance, 'is_locked', False):
+                raise PermissionDenied("لا يمكن تعديل سؤال معتمد نهائياً؛ يمكنك إنشاء إصدار جديد منه.")
+            if instance.status == Question.StatusChoices.PENDING:
+                raise PermissionDenied("لا يمكن تعديل السؤال أثناء وجوده قيد المراجعة لدى المحكّمين.")
+            raise PermissionDenied("لا تملك صلاحية تعديل هذا السؤال.")
+
+        requested_status = serializer.validated_data.get('status') or self.request.data.get('status')
+        should_submit = (
+            bool(self.request.data.get('submit_for_review'))
+            or (
+                requested_status == Question.StatusChoices.PENDING
+                and instance.status in (
+                    Question.StatusChoices.DRAFT,
+                    Question.StatusChoices.REJECTED,
+                    Question.StatusChoices.IMPORTED,
+                )
+            )
         )
+
+        # Prevent raw status tampering to APPROVED or unauthorized status jumps
+        if 'status' in serializer.validated_data:
+            if serializer.validated_data['status'] == Question.StatusChoices.DRAFT and instance.status in (
+                Question.StatusChoices.DRAFT,
+                Question.StatusChoices.REJECTED,
+            ):
+                pass
+            else:
+                serializer.validated_data['status'] = instance.status
+
+        with transaction.atomic():
+            question = serializer.save()
+
+            metrics, _ = QuestionMetrics.objects.get_or_create(question=question)
+            metrics.edit_count += 1
+            metrics.save(update_fields=['edit_count'])
+
+            AuditLog.objects.create(
+                user=user,
+                action=AuditLog.ActionChoices.UPDATE,
+                resource_type='Question',
+                resource_id=str(question.id),
+                description=f"تعديل بيانات السؤال #{question.id}",
+            )
+
+            if should_submit:
+                try:
+                    submit_question_for_review(question, actor=user)
+                    question.refresh_from_db()
+                except ApprovalWorkflowError as exc:
+                    raise ValidationError({'detail': exc.message, 'message': exc.message})
 
     @action(detail=False, methods=['post'])
     def check_similarity(self, request):
@@ -111,6 +195,12 @@ class QuestionNewMVS(AllMVS):
             'image': question.image.url if getattr(question, 'image', None) and hasattr(question.image, 'url') else (question.image if isinstance(question.image, str) else None),
             'questionType': question.questionType,
             'status': question.status,
+            'rejectionReason': question.rejectionReason,
+            'returned_reason': question.returned_reason or question.rejectionReason,
+            'returned_by_name': get_user_display_name(getattr(question, 'returned_by', None)),
+            'returned_at': question.returned_at,
+            'approval_summary': build_question_workflow_summary(question, user=request.user),
+            'approval_history': serialize_question_approval_history(question),
             'institution_type': question.institution_type or 'school',
             'answers': answers,
             'matching_pairs': [
