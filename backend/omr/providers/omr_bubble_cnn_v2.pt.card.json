@@ -1,40 +1,44 @@
 {
-  "model_name": "BubbleClassifierCNN_v4",
-  "format": "PyTorch State Dict (Compiled Binary)",
-  "export_file": "omr_bubble_cnn_certified_v4.pt",
-  "file_size_mb": 1.53,
-  "sha256": "83c405b9a54e64a7a3630f6463a5beb576e3ca6ec30da49a0a8c11383bcbc6b3",
-  "exported_at": "2026-11-08T14:25:32Z",
-  "input_contract": {
-    "shape": [
-      1,
-      1,
-      48,
-      48
-    ],
-    "dtype": "float32",
-    "range": [
-      0.0,
-      1.0
-    ],
-    "channels": 1
+  "model_name": "ResNet_CNN_v5_Real_Certified",
+  "export_file": "omr_bubble_cnn_v2.pt",
+  "version": "5.0_real_multidomain",
+  "sha256": "66cda069fffaebdb4d14e9c4e442c5e6fc7fa4538b1d39bc00324cce009fbacf",
+  "trained_on": "Project_MASTER_Unified_OMR (7 real-world datasets, 40,112 train samples, zero-skew v5 standardizer)",
+  "real_test_3class": {
+    "total_samples": 5392,
+    "overall_accuracy_pct": 98.57,
+    "per_class": {
+      "empty": {
+        "support": 2016,
+        "precision": 99.05,
+        "recall": 98.16,
+        "f1": 98.6
+      },
+      "filled": {
+        "support": 3000,
+        "precision": 98.77,
+        "recall": 98.67,
+        "f1": 98.72
+      },
+      "crossed": {
+        "support": 376,
+        "precision": 97.41,
+        "recall": 100.0,
+        "f1": 98.69
+      }
+    }
   },
-  "classes": [
-    "empty",
-    "filled",
-    "half_filled",
-    "erased",
-    "crossed"
-  ],
-  "metadata": {
-    "test_metrics": {
-      "accuracy": 0.9973,
-      "macro_f1": 0.9974,
-      "weighted_f1": 0.9973,
-      "cohen_kappa": 0.9967,
-      "mcc": 0.9967,
-      "total_samples": 1500
-    },
-    "status": "APPROVED"
-  }
+  "ministry_zeroshot_320": {
+    "total_samples": 320,
+    "overall_accuracy_pct": 97.81,
+    "empty_accuracy_pct": 96.83,
+    "filled_accuracy_pct": 100.0,
+    "pred_counts": {
+      "filled": 99,
+      "empty": 214,
+      "half_filled": 7
+    }
+  },
+  "valid_5class_macro_f1_pct": 98.96,
+  "status": "DEPLOYED_WITH_V4_BACKUP"
 }

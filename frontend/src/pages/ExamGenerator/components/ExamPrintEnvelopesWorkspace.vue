@@ -377,15 +377,11 @@
           :showSelect="false"
           :actions="!previewMode"
           :editItem="false"
+          :actionList="(item) => getPlanRowActionList(item)"
           class="bg-transparent"
         >
-          <template v-slot:item-slot="{ item, key, index }">
-            <template v-if="key === 'numbering'">
-              <span class="font-mono text-caption text-medium-emphasis">
-                {{ previewMode ? index + 1 : ((planPagination.current_page - 1) * planPagination.page_size) + index + 1 }}
-              </span>
-            </template>
-            <template v-else-if="key === 'envelope_code'">
+          <template v-slot:item-slot="{ item, key }">
+            <template v-if="key === 'envelope_code'">
               <button
                 v-if="!previewMode && item.id"
                 type="button"
@@ -434,54 +430,6 @@
                 {{ item.status_display || 'مُخطّط' }}
               </v-chip>
             </template>
-            <template v-else-if="key === 'actions'">
-              <div class="d-flex align-center justify-center gap-1">
-                <v-btn
-                  icon="mdi-account-group-outline"
-                  size="x-small"
-                  variant="text"
-                  color="primary"
-                  title="استعراض طلاب المظروف"
-                  @click="inspectEnvelopeStudents(item)"
-                />
-                <v-menu transition="slide-y-transition" location="bottom end" offset="6">
-                  <template v-slot:activator="{ props }">
-                    <v-btn
-                      v-bind="props"
-                      icon="mdi-dots-vertical"
-                      size="x-small"
-                      variant="text"
-                      color="secondary"
-                      title="إجراءات المظروف"
-                    />
-                  </template>
-                  <v-list density="compact" rounded="lg" elevation="10" class="py-1" style="min-width: 220px;">
-                    <v-list-item @click="inspectEnvelopeStudents(item)">
-                      <template #prepend><v-icon size="17" color="primary" class="me-2">mdi-account-group-outline</v-icon></template>
-                      <v-list-item-title class="text-caption font-weight-bold">استعراض طلاب المظروف</v-list-item-title>
-                    </v-list-item>
-                    <v-list-item @click="openPacketDialog(item, 'questions')">
-                      <template #prepend><v-icon size="17" color="indigo" class="me-2">mdi-file-document-outline</v-icon></template>
-                      <v-list-item-title class="text-caption font-weight-bold">طباعة أوراق الأسئلة للمظروف</v-list-item-title>
-                    </v-list-item>
-                    <v-list-item @click="openPacketDialog(item, 'omr_sheets')">
-                      <template #prepend><v-icon size="17" color="teal-darken-1" class="me-2">mdi-checkbox-marked-circle-outline</v-icon></template>
-                      <v-list-item-title class="text-caption font-weight-bold">طباعة أوراق OMR للمظروف</v-list-item-title>
-                    </v-list-item>
-                    <v-list-item @click="printOneLabelAndConfirm(item)">
-                      <template #prepend><v-icon size="17" color="primary" class="me-2">mdi-label-outline</v-icon></template>
-                      <v-list-item-title class="text-caption font-weight-bold">طباعة ليبل المظروف (QR)</v-list-item-title>
-                    </v-list-item>
-                    <v-divider class="my-1" />
-                    <v-list-item @click="goToStage3ForEnvelope(item)">
-                      <template #prepend><v-icon size="17" color="success" class="me-2">mdi-printer-pos-outline</v-icon></template>
-                      <v-list-item-title class="text-caption font-weight-bold">الانتقال للطباعة</v-list-item-title>
-                    </v-list-item>
-                  </v-list>
-                </v-menu>
-              </div>
-            </template>
-            <template v-else>{{ item[key] }}</template>
           </template>
         </custom-data-table>
       </div>
@@ -670,16 +618,11 @@
           :showSelect="false"
           :actions="true"
           :editItem="false"
+          :actionList="(item) => getStage3RowActionList(item)"
           class="bg-transparent"
         >
-          <template v-slot:item-slot="{ item, key, index }">
-            <template v-if="key === 'numbering'">
-              <span class="font-mono text-caption text-medium-emphasis">
-                {{ ((stage3Pagination.current_page - 1) * stage3Pagination.page_size) + index + 1 }}
-              </span>
-            </template>
-
-            <template v-else-if="key === 'envelope_code'">
+          <template v-slot:item-slot="{ item, key }">
+            <template v-if="key === 'envelope_code'">
               <button
                 type="button"
                 class="envelope-code-link font-mono font-weight-black text-primary"
@@ -764,75 +707,6 @@
                 {{ item.status_display }}
               </v-chip>
             </template>
-
-            <!-- Full Row Actions Menu (⋮) + Quick Inspect Icon -->
-            <template v-else-if="key === 'actions'">
-              <div class="d-flex align-center justify-center gap-1">
-                <v-btn
-                  icon="mdi-account-group-outline"
-                  size="x-small"
-                  variant="text"
-                  color="primary"
-                  title="استعراض طلاب المظروف"
-                  @click="inspectEnvelopeStudents(item)"
-                />
-                <v-menu transition="slide-y-transition" location="bottom end" offset="6">
-                  <template v-slot:activator="{ props }">
-                    <v-btn
-                      v-bind="props"
-                      icon="mdi-dots-vertical"
-                      size="x-small"
-                      variant="text"
-                      color="secondary"
-                      title="إجراءات الطباعة والتوثيق"
-                    />
-                  </template>
-                  <v-list density="compact" rounded="lg" elevation="10" class="py-1" style="min-width: 245px;">
-                    <v-list-subheader class="text-caption font-weight-black text-primary px-3" style="min-height: 28px;">
-                      المظروف {{ item.envelope_code }}
-                    </v-list-subheader>
-                    <v-list-item @click="openPacketDialog(item, 'questions')">
-                      <template #prepend><v-icon size="17" color="indigo" class="me-2">mdi-file-document-outline</v-icon></template>
-                      <v-list-item-title class="text-caption font-weight-bold">طباعة أوراق الأسئلة للمظروف</v-list-item-title>
-                      <template #append v-if="item.questions_printed"><v-icon size="15" color="success">mdi-check-circle</v-icon></template>
-                    </v-list-item>
-                    <v-list-item @click="openPacketDialog(item, 'omr_sheets')">
-                      <template #prepend><v-icon size="17" color="teal-darken-1" class="me-2">mdi-checkbox-marked-circle-outline</v-icon></template>
-                      <v-list-item-title class="text-caption font-weight-bold">طباعة أوراق OMR للمظروف</v-list-item-title>
-                      <template #append v-if="item.omr_printed"><v-icon size="15" color="success">mdi-check-circle</v-icon></template>
-                    </v-list-item>
-                    <v-list-item @click="printOneLabelAndConfirm(item)">
-                      <template #prepend><v-icon size="17" color="primary" class="me-2">mdi-label-outline</v-icon></template>
-                      <v-list-item-title class="text-caption font-weight-bold">طباعة ليبل المظروف وتأكيده</v-list-item-title>
-                      <template #append v-if="item.label_printed"><v-icon size="15" color="success">mdi-check-circle</v-icon></template>
-                    </v-list-item>
-                    <v-divider class="my-1" />
-                    <v-list-item @click="inspectEnvelopeStudents(item)">
-                      <template #prepend><v-icon size="17" color="slate" class="me-2">mdi-account-group-outline</v-icon></template>
-                      <v-list-item-title class="text-caption font-weight-bold">استعراض طلاب المظروف ({{ item.students_count }})</v-list-item-title>
-                    </v-list-item>
-                    <v-list-item @click="printCenterManifestForEnvelope(item)">
-                      <template #prepend><v-icon size="17" color="indigo" class="me-2">mdi-clipboard-list-outline</v-icon></template>
-                      <v-list-item-title class="text-caption font-weight-bold">كشف تسليم المركز</v-list-item-title>
-                    </v-list-item>
-                    <v-divider class="my-1" />
-                    <v-list-item
-                      :disabled="item.status === 'verified_sealed' || item.status === 'dispatched'"
-                      @click="confirmSealed(item)"
-                    >
-                      <template #prepend><v-icon size="17" color="success" class="me-2">mdi-seal</v-icon></template>
-                      <v-list-item-title class="text-caption font-weight-bold">اعتماد التغليف والختم</v-list-item-title>
-                    </v-list-item>
-                    <v-list-item @click="openReprintDialog(item)">
-                      <template #prepend><v-icon size="17" color="warning" class="me-2">mdi-printer-alert</v-icon></template>
-                      <v-list-item-title class="text-caption font-weight-bold">إعادة طباعة تالف / مفقود</v-list-item-title>
-                    </v-list-item>
-                  </v-list>
-                </v-menu>
-              </div>
-            </template>
-
-            <template v-else>{{ item[key] }}</template>
           </template>
         </custom-data-table>
       </div>
@@ -1576,6 +1450,33 @@ export default {
   },
 
   methods: {
+    getPlanRowActionList(item) {
+      if (!item?.id) return []
+      return [
+        { title_ar: 'استعراض طلاب المظروف', title_en: 'Inspect Students', click: () => this.inspectEnvelopeStudents(item) },
+        { title_ar: 'طباعة أوراق الأسئلة للمظروف', title_en: 'Print Questions', click: () => this.openPacketDialog(item, 'questions') },
+        { title_ar: 'طباعة أوراق OMR للمظروف', title_en: 'Print OMR', click: () => this.openPacketDialog(item, 'omr_sheets') },
+        { title_ar: 'طباعة ليبل المظروف (QR)', title_en: 'Print Label', click: () => this.printOneLabelAndConfirm(item) },
+        { title_ar: 'الانتقال لتنفيذ الطباعة', title_en: 'Go To Print', click: () => this.goToStage3ForEnvelope(item) },
+      ]
+    },
+
+    getStage3RowActionList(item) {
+      if (!item?.id) return []
+      const list = [
+        { title_ar: `طباعة أوراق الأسئلة للمظروف${item.questions_printed ? ' ✓' : ''}`, title_en: 'Print Questions', click: () => this.openPacketDialog(item, 'questions') },
+        { title_ar: `طباعة أوراق OMR للمظروف${item.omr_printed ? ' ✓' : ''}`, title_en: 'Print OMR', click: () => this.openPacketDialog(item, 'omr_sheets') },
+        { title_ar: `طباعة ليبل المظروف وتأكيده${item.label_printed ? ' ✓' : ''}`, title_en: 'Print Label', click: () => this.printOneLabelAndConfirm(item) },
+        { title_ar: `استعراض طلاب المظروف (${item.students_count || 0})`, title_en: 'Inspect Students', click: () => this.inspectEnvelopeStudents(item) },
+        { title_ar: 'كشف تسليم المركز', title_en: 'Center Manifest', click: () => this.printCenterManifestForEnvelope(item) },
+      ]
+      if (item.status !== 'verified_sealed' && item.status !== 'dispatched') {
+        list.push({ title_ar: 'اعتماد التغليف والختم', title_en: 'Mark Sealed', click: () => this.confirmSealed(item) })
+      }
+      list.push({ title_ar: 'إعادة طباعة تالف / مفقود', title_en: 'Log Reprint', click: () => this.openReprintDialog(item) })
+      return list
+    },
+
     switchWorkflowStep(stepNum) {
       this.activeStep = stepNum
       if (stepNum === 3 && this.exam?.id && !this.stage3Envelopes.length && (this.summary?.totalEnvelopes || 0) > 0) {

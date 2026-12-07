@@ -2144,3 +2144,158 @@ def get_ai_metrics_api(request):
     })
 
 
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def compare_models_arena_api(request):
+    """
+    مختبر مقارنة النماذج الخام (Developer Model Arena — YOLOv8 vs ResNet CNN v4 vs OpenCV):
+    يعزل النموذجين بالكامل دون أي صمامات أمان أو مجاملة ويعيد الصور الفعلية التي رآها كل نموذج
+    مع التوزيع الاحتمالي الكامل وزمن الاستنتاج ونقاط الاختلاف.
+    """
+    import cv2
+    import numpy as np
+    from templates_engine.models.ExamTemplate import ExamTemplate
+    from omr.services.model_arena import run_raw_model_comparison
+
+    mode = str(request.data.get("mode", "sheet")).strip().lower()
+    if mode not in ("sheet", "crops"):
+        mode = "sheet"
+    scope = str(request.data.get("scope", "all")).strip().lower()
+    if scope not in ("all", "ink_only"):
+        scope = "all"
+    include_gradcam = str(request.data.get("include_gradcam", "disagreements")).strip().lower()
+    if include_gradcam not in ("none", "disagreements", "all"):
+        include_gradcam = "disagreements"
+
+    try:
+        if mode == "crops":
+            uploaded = request.FILES.getlist("files") or request.FILES.getlist("file")
+            if not uploaded:
+                return Response({"error": "يرجى رفع صورة واحدة على الأقل (قصاصة دائرة)"}, status=400)
+            direct_crops = []
+            for f in uploaded[:50]:
+                arr = np.frombuffer(f.read(), dtype=np.uint8)
+                img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+                if img is not None:
+                    direct_crops.append({"name": f.name, "image": img})
+            if not direct_crops:
+                return Response({"error": "تعذر فك تشفير الصور المرفوعة"}, status=400)
+            result = run_raw_model_comparison(
+                mode="crops",
+                direct_crops=direct_crops,
+                include_gradcam=include_gradcam,
+            )
+            return Response({"status": "success", **result})
+
+        # Full sheet mode (supports JPG/PNG/TIFF AND PDF directly!)
+        sample = request.FILES.get("file") or (request.FILES.getlist("files")[0] if request.FILES.getlist("files") else None)
+        if sample is None:
+            return Response({"error": "يرجى رفع صورة أو ملف PDF لورقة إجابة للاختبار"}, status=400)
+
+        raw_bytes = sample.read()
+        fname_lower = (sample.name or "").lower()
+        sheet_img = None
+        if fname_lower.endswith(".pdf") or raw_bytes[:4] == b"%PDF":
+            import fitz
+            doc = fitz.open(stream=raw_bytes, filetype="pdf")
+            if len(doc) > 0:
+                pix = doc[0].get_pixmap(dpi=254)
+                arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
+                sheet_img = cv2.cvtColor(arr, cv2.COLOR_RGB2BGR) if pix.n == 3 else cv2.cvtColor(arr, cv2.COLOR_RGBA2BGR)
+            doc.close()
+        else:
+            arr = np.frombuffer(raw_bytes, dtype=np.uint8)
+            sheet_img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+
+        if sheet_img is None:
+            return Response({"error": "تعذر قراءة صورة أو ملف PDF الورقة المرفوعة"}, status=400)
+
+        # Smart Template Resolution: explicit DB ID / preset / AUTO from QR & CODE128
+        from templates_engine.builder import TemplateBuilderService
+        from omr.services.external_calibrator import get_yemen_ministry_50q_ltr_preset, detect_barcodes_with_boxes, parse_ministry_barcode
+        import re as _re
+
+        def _materialize_db_template(tpl_obj):
+            td_raw = tpl_obj.template_data
+            if isinstance(td_raw, dict) and "fiducial_marks" in td_raw and "mcq_questions" in td_raw and "questions" not in td_raw:
+                return td_raw
+            built = TemplateBuilderService().build_from_designer_config(td_raw)
+            return built.model_dump() if hasattr(built, "model_dump") else built
+
+        template_manifest = None
+        resolved_template_name = ""
+        tpl_sel = str(request.data.get("template_id") or "auto").strip()
+
+        if tpl_sel == "yemen_ministry_50q_ltr":
+            template_manifest = get_yemen_ministry_50q_ltr_preset()
+            resolved_template_name = "قالب الوزارة الخارجي — 50 سؤال إنجليزي (LTR)"
+        elif tpl_sel == "yemen_ministry_50q_rtl":
+            built = TemplateBuilderService().build_yemeni_ministry_50_template(template_id="YEMEN_MINISTRY_50", paper_size="A5")
+            template_manifest = built.model_dump() if hasattr(built, "model_dump") else built
+            resolved_template_name = "قالب النظام العربي الرسمي — 50 سؤال (RTL A5)"
+        elif tpl_sel.isdigit():
+            tpl = ExamTemplate.objects.filter(id=int(tpl_sel)).first()
+            if tpl and isinstance(tpl.template_data, dict):
+                template_manifest = _materialize_db_template(tpl)
+                resolved_template_name = tpl.name
+        else:
+            # AUTO-DETECT: 1) Check QR / CODE128 barcodes  2) Deterministic RTL vs LTR geometric ink layout check!
+            from omr.providers.opencv_omr import OpenCVOMREngine
+            bcs = detect_barcodes_with_boxes(sheet_img)
+            all_vals = " ".join(b.get("value", "") for b in bcs)
+            qr_val = next((b.get("value", "") for b in bcs if "QR" in b.get("type", "")), "")
+            bc_val = next((b.get("value", "") for b in bcs if "QR" not in b.get("type", "")), "")
+            parsed = parse_ministry_barcode(qr_val, bc_val)
+
+            m_exam = _re.search(r"EXAM_(\d+)", all_vals)
+            is_strict_ministry_ltr_qr = parsed.get("format") == "yemen_ministry"
+
+            if m_exam or "IMP-" in all_vals or parsed.get("format") == "internal_questionbank":
+                if m_exam:
+                    try:
+                        from exams.models.Exam import Exam
+                        ex_obj = Exam.objects.filter(id=int(m_exam.group(1))).select_related("omr_template").first()
+                        if ex_obj and getattr(ex_obj, "omr_template", None):
+                            template_manifest = _materialize_db_template(ex_obj.omr_template)
+                            resolved_template_name = f"{ex_obj.omr_template.name} (تلقائي من باركود الاختبار #{ex_obj.id})"
+                    except Exception:
+                        pass
+                if template_manifest is None:
+                    built = TemplateBuilderService().build_yemeni_ministry_50_template(template_id="YEMEN_MINISTRY_50", paper_size="A5")
+                    template_manifest = built.model_dump() if hasattr(built, "model_dump") else built
+                    resolved_template_name = "قالب النظام العربي الرسمي — 50 سؤال (تلقائي RTL)"
+            elif is_strict_ministry_ltr_qr:
+                template_manifest = get_yemen_ministry_50q_ltr_preset()
+                resolved_template_name = "قالب الوزارة الخارجي — 50 سؤال إنجليزي (تلقائي LTR من QR)"
+            else:
+                # Geometric RTL vs LTR detection (works even with ZERO barcodes or numeric seat barcodes like 94101!)
+                ltr_probe = get_yemen_ministry_50q_ltr_preset()
+                aligned_probe = OpenCVOMREngine()._align_image(sheet_img, ltr_probe, 254)
+                g_probe = cv2.cvtColor(aligned_probe, cv2.COLOR_BGR2GRAY) if aligned_probe.ndim == 3 else aligned_probe
+                _, bin_probe = cv2.threshold(g_probe, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+                ph, pw = bin_probe.shape[:2]
+                bl_ink = cv2.countNonZero(bin_probe[int(ph * 0.58):int(ph * 0.77), int(pw * 0.08):int(pw * 0.28)])
+                br_ink = cv2.countNonZero(bin_probe[int(ph * 0.58):int(ph * 0.77), int(pw * 0.36):int(pw * 0.62)])
+                if bl_ink > br_ink * 1.25:
+                    built = TemplateBuilderService().build_yemeni_ministry_50_template(template_id="YEMEN_MINISTRY_50", paper_size="A5")
+                    template_manifest = built.model_dump() if hasattr(built, "model_dump") else built
+                    resolved_template_name = "قالب النظام العربي الرسمي — 50 سؤال (تلقائي هندسياً RTL)"
+                else:
+                    template_manifest = ltr_probe
+                    resolved_template_name = "قالب الوزارة الخارجي — 50 سؤال إنجليزي (تلقائي هندسياً LTR)"
+
+        result = run_raw_model_comparison(
+            mode="sheet",
+            sheet_image=sheet_img,
+            template_manifest=template_manifest,
+            scope=scope,
+            include_gradcam=include_gradcam,
+        )
+        result["resolved_template_name"] = resolved_template_name
+        return Response({"status": "success", **result})
+    except Exception as e:
+        logger.exception("Model Arena comparison failed")
+        return Response({"error": f"فشل تشغيل مختبر مقارنة النماذج: {e}"}, status=500)
+
+
+

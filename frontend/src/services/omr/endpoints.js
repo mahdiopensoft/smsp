@@ -127,6 +127,10 @@ export const omrTelemetryAPI = {
   getTelemetry: () => api.get('/api/omr/telemetry/'),
   resetTelemetry: () => api.post('/api/omr/telemetry/reset/'),
   getAiMetrics: () => api.get('/api/omr/ai-metrics/'),
+  runModelArena: (formData) => api.post('/api/omr/model-arena/', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 120000,
+  }),
 }
 
 // ── 6. شاشة سجل الدرجات والترحيل لنظام الكنترول ──
