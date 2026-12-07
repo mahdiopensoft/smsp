@@ -1,62 +1,6 @@
 <template>
   <div class="exam-models-page">
 
-    <!-- Page Header (Always mounted) -->
-      <div class="d-flex align-center justify-space-between flex-wrap gap-4 mb-6">
-        <div>
-          <div class="d-flex align-center gap-2 mb-1">
-            <v-btn
-              icon="mdi-arrow-right"
-              variant="text"
-              size="small"
-              class="me-1"
-              title="العودة لأرشيف الاختبارات"
-              @click="goToArchive"
-            />
-            <h2 class="text-h5 font-weight-black mb-0 d-flex align-center gap-2">
-              <v-icon color="primary" size="28">mdi-file-document-multiple-outline</v-icon>
-              إدارة نماذج ورقة الاختبار
-            </h2>
-          </div>
-          <p class="text-caption text-medium-emphasis mb-0 ms-10">
-            استعراض، فحص، وإعادة ترتيب أسئلة نماذج ورقة الاختبار المعتمدة وطباعتها
-          </p>
-        </div>
-
-        <div class="d-flex align-center gap-2 flex-wrap" v-if="hasSelectedExam">
-          <v-btn
-            variant="tonal"
-            color="secondary"
-            size="small"
-            class="font-weight-bold"
-            prepend-icon="mdi-key-variant"
-            @click="goToPrintKey()"
-          >
-            مفاتيح الإجابة
-          </v-btn>
-          <v-btn
-            variant="tonal"
-            color="info"
-            size="small"
-            class="font-weight-bold"
-            prepend-icon="mdi-checkbox-marked-circle-outline"
-            @click="goToPrintSheets()"
-          >
-            أوراق OMR
-          </v-btn>
-          <v-btn
-            variant="tonal"
-            color="primary"
-            size="small"
-            class="font-weight-bold px-4"
-            prepend-icon="mdi-printer"
-            @click="goToPrintQuestions()"
-          >
-            طباعة جميع النماذج
-          </v-btn>
-        </div>
-      </div>
-
       <!-- Exam Selector & Filters Card -->
       <filter-fields label="اختيار وتصفية الاختبار لعرض وإدارة نماذجه" class="main-card border-0 pa-5 rounded-2xl mb-6">
         <v-row dense class="align-center">
@@ -92,13 +36,16 @@
                 cols="3"
                 :add="false"
                 :disabled="!filterStage"
+                @update:model-value="() => { filterSubject = null; selectedExamId = null; }"
               />
               <auto-list
                 v-model="filterSubject"
-                name="Subject"
+                name="SubjectByClassTrack"
+                :param="filterClassTrack"
                 placeholder="المادة الدراسية"
                 cols="3"
                 :add="false"
+                :disabled="!filterClassTrack"
                 @update:model-value="selectedExamId = null"
               />
             </template>
@@ -392,6 +339,7 @@
             :headers="modelsTableHeaders"
             :items="versionsTableItems"
             :getData="getVersionsTableData"
+            :pagination="true"
             :customLoading="loading || replacingVersionId !== null"
             class="bg-transparent"
             :hasFilter="false"
@@ -540,7 +488,7 @@
           <div class="d-flex align-center gap-2 flex-wrap text-body-2">
             <span class="font-weight-black font-mono text-primary">{{ previewVersion.versionCode }}</span>
             <span class="text-medium-emphasis">•</span>
-            <span class="font-weight-bold">{{ previewVersion.questions ? previewVersion.questions.length : 0 }} سؤالاً</span>
+            <span class="font-weight-bold">{{ previewVersion.questions_count ?? (previewVersion.questions ? previewVersion.questions.length : 0) }} سؤالاً</span>
             <span class="text-medium-emphasis">•</span>
             <span class="font-weight-bold">{{ previewVersion.total_marks ?? calculateTotalScore(previewVersion) }} درجة</span>
           </div>
@@ -564,26 +512,43 @@
               rounded="lg"
               class="font-weight-bold"
               prepend-icon="mdi-printer"
-              @click="goToPrintQuestions(previewVersion.id)"
+              @click="openPrintQuestionsDialog(previewVersion)"
             >
-              طباعة الأسئلة
+              طباعة النموذج
             </v-btn>
             <v-btn
               size="small"
               variant="outlined"
-              color="primary"
+              color="secondary"
               rounded="lg"
               class="font-weight-bold"
               prepend-icon="mdi-key-variant"
-              @click="goToPrintKey(previewVersion.id)"
+              @click="openPrintKeyDialog(previewVersion)"
             >
               مفتاح الإجابة
+            </v-btn>
+            <v-btn
+              size="small"
+              variant="outlined"
+              color="info"
+              rounded="lg"
+              class="font-weight-bold"
+              prepend-icon="mdi-checkbox-marked-circle-outline"
+              @click="openPrintSheetsDialog(previewVersion)"
+            >
+              ورقة OMR
             </v-btn>
           </div>
         </div>
 
+        <!-- Loading state for lazy-loaded version questions -->
+        <div v-if="loadingPreviewQuestions" class="text-center pa-10">
+          <v-progress-circular indeterminate color="primary" size="36" class="mb-3" />
+          <div class="text-body-2 font-weight-bold">جاري تحميل أسئلة النموذج...</div>
+        </div>
+
         <!-- Questions List (Exact Excel / OrderIndex Fidelity) -->
-        <div class="d-flex flex-column gap-3 preview-questions-scroll" v-if="previewVersion.questions && previewVersion.questions.length">
+        <div class="d-flex flex-column gap-3 preview-questions-scroll" v-else-if="previewVersion.questions && previewVersion.questions.length">
           <div
             v-for="(question, qIdx) in previewVersion.questions"
             :key="question.orderId || qIdx"
@@ -781,6 +746,93 @@
       </template>
     </CustomDialog>
 
+    <!-- Print Model (Question Paper) Dialog -->
+    <CustomDialog
+      v-model="printQuestionsDialog"
+      width="95vw"
+      height="92vh"
+      :title="activePrintVersion ? `طباعة النموذج — ${activePrintVersion.display_label || 'نموذج ' + activePrintVersion.versionCode}` : 'طباعة النموذج'"
+      :subTitle="exam ? `${exam.title}${exam.subjectName && exam.subjectName !== exam.title ? ' • ' + exam.subjectName : ''}` : ''"
+      :showClose="true"
+    >
+      <ExamPrintQuestionsView
+        v-if="printQuestionsDialog && exam && activePrintVersion"
+        :key="`pq-${exam.id}-${activePrintVersion.id}`"
+        :dialog-mode="true"
+        :exam-id="exam.id"
+        :version-id="activePrintVersion.id"
+        :exam-data="exam"
+        :version-data="activePrintVersion"
+      />
+      <template #actions>
+        <custom-btn
+          label="إغلاق"
+          variant="outlined"
+          color="secondary"
+          class="font-weight-bold px-5"
+          :click="() => printQuestionsDialog = false"
+        />
+      </template>
+    </CustomDialog>
+
+    <!-- Print Answer Key Dialog -->
+    <CustomDialog
+      v-model="printKeyDialog"
+      width="1020"
+      height="90vh"
+      :title="activePrintVersion ? `مفتاح الإجابة — ${activePrintVersion.display_label || 'نموذج ' + activePrintVersion.versionCode}` : 'مفتاح الإجابة'"
+      :subTitle="exam ? `${exam.title}${exam.subjectName && exam.subjectName !== exam.title ? ' • ' + exam.subjectName : ''}` : ''"
+      :showClose="true"
+    >
+      <ExamPrintKeyView
+        v-if="printKeyDialog && exam && activePrintVersion"
+        :key="`pk-${exam.id}-${activePrintVersion.id}`"
+        :dialog-mode="true"
+        :exam-id="exam.id"
+        :version-id="activePrintVersion.id"
+        :exam-data="exam"
+        :version-data="activePrintVersion"
+      />
+      <template #actions>
+        <custom-btn
+          label="إغلاق"
+          variant="outlined"
+          color="secondary"
+          class="font-weight-bold px-5"
+          :click="() => printKeyDialog = false"
+        />
+      </template>
+    </CustomDialog>
+
+    <!-- Print OMR Bubble Sheet Dialog -->
+    <CustomDialog
+      v-model="printSheetsDialog"
+      width="1060"
+      height="90vh"
+      :title="activePrintVersion ? `ورقة التظليل (OMR) — ${activePrintVersion.display_label || 'نموذج ' + activePrintVersion.versionCode}` : 'ورقة التظليل (OMR)'"
+      :subTitle="exam ? `${exam.title}${exam.subjectName && exam.subjectName !== exam.title ? ' • ' + exam.subjectName : ''}` : ''"
+      :showClose="true"
+    >
+      <ExamPrintSheetsView
+        v-if="printSheetsDialog && exam && activePrintVersion"
+        :key="`ps-${exam.id}-${activePrintVersion.id}`"
+        :dialog-mode="true"
+        :exam-id="exam.id"
+        :version-id="activePrintVersion.id"
+        :exam-data="exam"
+        :version-data="activePrintVersion"
+      />
+      <template #actions>
+        <custom-btn
+          label="إغلاق"
+          variant="outlined"
+          color="secondary"
+          class="font-weight-bold px-5"
+          :click="() => printSheetsDialog = false"
+        />
+      </template>
+    </CustomDialog>
+
     <!-- Approve, Seat & Freeze Confirmation Dialog -->
     <CustomDialog
       v-model="approveConfirmDialog"
@@ -859,9 +911,17 @@
 import { examsService } from '@/services/examsService'
 import { parseScientificMarkup, ensureKaTeXLoaded } from '@/utils/scientificRenderer'
 import settings from '../../../settings'
+import ExamPrintQuestionsView from './ExamPrintQuestionsView.vue'
+import ExamPrintKeyView from './ExamPrintKeyView.vue'
+import ExamPrintSheetsView from './ExamPrintSheetsView.vue'
 
 export default {
   name: 'ExamModelsView',
+  components: {
+    ExamPrintQuestionsView,
+    ExamPrintKeyView,
+    ExamPrintSheetsView,
+  },
 
   data() {
     return {
@@ -893,11 +953,18 @@ export default {
       // Unified Models Table state (supports 2..100+ models)
       versionSearch: '',
       versionsPage: 1,
-      versionsPerPage: 15,
+      versionsPerPage: 10,
 
       // Preview Modal state
       previewDialog: false,
       previewVersionIdx: 0,
+      loadingPreviewQuestions: false,
+
+      // Per-Model Print Dialogs state (Model Paper, Answer Key, OMR Sheet)
+      printQuestionsDialog: false,
+      printKeyDialog: false,
+      printSheetsDialog: false,
+      activePrintVersion: null,
 
       // Replace single model file state
       replacingVersionId: null,
@@ -956,7 +1023,7 @@ export default {
 
     versionsTableItems() {
       const all = this.filteredVersions
-      const perPage = Math.max(1, Number(this.versionsPerPage) || 15)
+      const perPage = Math.max(1, Number(this.versionsPerPage) || 10)
       const numPages = Math.max(1, Math.ceil(all.length / perPage))
       const currentPage = Math.min(Math.max(1, Number(this.versionsPage) || 1), numPages)
       const start = (currentPage - 1) * perPage
@@ -1058,6 +1125,14 @@ export default {
     },
   },
 
+  watch: {
+    previewVersionIdx() {
+      if (this.previewDialog && this.previewVersion) {
+        this.ensureVersionQuestionsLoaded(this.previewVersion)
+      }
+    },
+  },
+
   async created() {
     await this.loadData()
   },
@@ -1119,8 +1194,15 @@ export default {
             this.versionsPage = 1
           }
         }
+        const incomingPageSize = p.page_size || p.perPage
+        if (incomingPageSize) {
+          const nextSize = Number(incomingPageSize)
+          if (nextSize > 0 && nextSize !== this.versionsPerPage) {
+            this.versionsPerPage = nextSize
+            this.versionsPage = 1
+          }
+        }
         if (p.page) this.versionsPage = Number(p.page)
-        if (p.perPage) this.versionsPerPage = Number(p.perPage)
       }
       return this.versionsTableItems
     },
@@ -1128,8 +1210,9 @@ export default {
     getVersionActionList(item) {
       const actions = [
         { title_ar: 'معاينة أسئلة وبيانات النموذج', title_en: 'Preview Model', click: () => this.openPreviewModal(item) },
-        { title_ar: 'طباعة كراسة الأسئلة', title_en: 'Print Questions', click: () => this.goToPrintQuestions(item.id) },
-        { title_ar: 'طباعة مفتاح الإجابة', title_en: 'Print Answer Key', click: () => this.goToPrintKey(item.id) },
+        { title_ar: 'طباعة النموذج', title_en: 'Print Model', click: () => this.openPrintQuestionsDialog(item) },
+        { title_ar: 'مفتاح الإجابة', title_en: 'Answer Key', click: () => this.openPrintKeyDialog(item) },
+        { title_ar: 'أوراق OMR', title_en: 'OMR Sheet', click: () => this.openPrintSheetsDialog(item) },
       ]
       if (!this.exam?.is_approved) {
         if (this.isImportedModels) {
@@ -1154,10 +1237,59 @@ export default {
       return actions
     },
 
-    openPreviewModal(item) {
+    resolveCanonicalVersion(item) {
+      if (!item) return null
+      return (this.exam?.versions || []).find(v => Number(v.id) === Number(item.id)) || item
+    },
+
+    openPrintQuestionsDialog(item) {
+      const version = this.resolveCanonicalVersion(item)
+      if (!this.exam?.id || !version) return
+      this.activePrintVersion = version
+      this.printQuestionsDialog = true
+    },
+
+    openPrintKeyDialog(item) {
+      const version = this.resolveCanonicalVersion(item)
+      if (!this.exam?.id || !version) return
+      this.activePrintVersion = version
+      this.printKeyDialog = true
+    },
+
+    openPrintSheetsDialog(item) {
+      const version = this.resolveCanonicalVersion(item)
+      if (!this.exam?.id || !version) return
+      this.activePrintVersion = version
+      this.printSheetsDialog = true
+    },
+
+    async ensureVersionQuestionsLoaded(version, force = false) {
+      if (!version || !this.exam?.id) return
+      if (!force && version.questions_loaded) return
+      this.loadingPreviewQuestions = true
+      try {
+        const res = await examsService.getExamVersionQuestions(this.exam.id, version.id)
+        if (res?.success) {
+          version.questions = res.questions || []
+          version.questions_count = res.questions_count ?? version.questions.length
+          version.total_marks = res.total_marks ?? version.total_marks
+          version.questions_loaded = true
+        }
+      } catch (err) {
+        console.error('فشل تحميل أسئلة النموذج:', err)
+      } finally {
+        this.loadingPreviewQuestions = false
+      }
+    },
+
+    async openPreviewModal(item) {
       const idx = (this.exam?.versions || []).findIndex(v => v.id === item.id)
       this.previewVersionIdx = idx >= 0 ? idx : 0
       this.previewDialog = true
+      const target = this.exam?.versions?.[this.previewVersionIdx]
+      if (target) {
+        await this.ensureVersionQuestionsLoaded(target)
+      }
     },
 
     goToAppendModels() {
@@ -1280,6 +1412,7 @@ export default {
 
     onStageChange() {
       this.filterClassTrack = null
+      this.filterSubject = null
       this.selectedExamId = null
       this.exam = null
     },
@@ -1314,10 +1447,13 @@ export default {
     // ── LOAD ─────────────────────────────────────────
     async refreshExamDetails() {
       if (!this.exam?.id) return
-      const updated = await examsService.getExamModelsDetails(this.exam.id)
+      const updated = await examsService.getExamModelsDetails(this.exam.id, { include_questions: false })
       this.exam = updated
       if (this.previewVersionIdx >= (updated?.versions?.length || 0)) {
         this.previewVersionIdx = Math.max(0, (updated?.versions?.length || 1) - 1)
+      }
+      if (this.previewDialog && this.previewVersion) {
+        await this.ensureVersionQuestionsLoaded(this.previewVersion, true)
       }
     },
 
@@ -1351,7 +1487,7 @@ export default {
       }
 
       try {
-        const examDetails = await examsService.getExamModelsDetails(examId)
+        const examDetails = await examsService.getExamModelsDetails(examId, { include_questions: false })
         this.exam = examDetails
         this.versionSearch = ''
         this.versionsPage = 1
@@ -1473,41 +1609,7 @@ export default {
       }
     },
 
-    // ── PRINT & NAVIGATION ───────────────────────────
-    goToPrintQuestions(versionId = null) {
-      if (!this.exam || !this.exam.id) return
-      const query = { examId: this.exam.id }
-      if (versionId) query.versionId = versionId
-      try {
-        const routeData = this.$router.resolve({ name: 'exams-print-questions', query })
-        window.open(routeData.href, '_blank')
-      } catch (e) {
-        this.$router.push({ path: '/exams-print-questions', query })
-      }
-    },
-
-    goToPrintKey(versionId = null) {
-      if (!this.exam || !this.exam.id) return
-      const query = { examId: this.exam.id }
-      if (versionId) query.versionId = versionId
-      try {
-        const routeData = this.$router.resolve({ name: 'exams-print-key', query })
-        window.open(routeData.href, '_blank')
-      } catch (e) {
-        this.$router.push({ path: '/exams-print-key', query })
-      }
-    },
-
-    goToPrintSheets() {
-      if (!this.exam || !this.exam.id) return
-      try {
-        const routeData = this.$router.resolve({ name: 'exams-print-sheets', query: { examId: this.exam.id } })
-        window.open(routeData.href, '_blank')
-      } catch (e) {
-        this.$router.push({ path: '/exams-print-sheets', query: { examId: this.exam.id } })
-      }
-    },
-
+    // ── NAVIGATION ───────────────────────────────────
     goToArchive() {
       this.$router.push('/exams-archive').catch(() => {
         this.$router.push({ name: 'exams-archive' })

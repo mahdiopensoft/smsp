@@ -160,6 +160,58 @@ class Question(SoftDeleteModel):
         verbose_name=_("المراجع")
     )
 
+    # Dynamic Multi-Stage Approval Workflow Tracking
+    approval_workflow = models.ForeignKey(
+        'bank.QuestionApprovalWorkflow',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='questions',
+        db_index=True,
+        verbose_name=_("مسار الاعتماد"),
+    )
+    current_approval_stage = models.ForeignKey(
+        'bank.QuestionApprovalStage',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='current_questions',
+        db_index=True,
+        verbose_name=_("مرحلة التحكيم الحالية"),
+    )
+    current_stage_order = models.PositiveIntegerField(
+        default=0,
+        db_index=True,
+        verbose_name=_("رقم المرحلة الحالية"),
+    )
+    current_reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='pending_review_questions',
+        db_index=True,
+        verbose_name=_("المحكّم الحالي"),
+    )
+    returned_reason = models.TextField(
+        null=True,
+        blank=True,
+        verbose_name=_("ملاحظة / سبب الإرجاع"),
+    )
+    returned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='+',
+        verbose_name=_("أُعيد بواسطة"),
+    )
+    returned_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name=_("تاريخ الإرجاع"),
+    )
+
     class Meta:
         ordering = ['-created_at']
         verbose_name = _('سؤال')

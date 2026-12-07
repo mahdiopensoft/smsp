@@ -1,7 +1,10 @@
 <template>
-  <div class="qb-print-sheets-v4 pa-4 pa-md-8">
+  <div class="qb-print-sheets-v4" :class="dialogMode ? 'pa-2' : 'pa-4 pa-md-8'">
     <!-- Non-printable Action Header -->
-    <div class="d-print-none mb-6 d-flex align-center justify-space-between flex-wrap gap-3 pa-4 rounded-2xl main-card">
+    <div
+      v-if="!dialogMode"
+      class="d-print-none mb-6 d-flex align-center justify-space-between flex-wrap gap-3 pa-4 rounded-2xl main-card"
+    >
       <div class="d-flex align-center">
         <back-to class="me-2" @click="router.back()" />
         <v-avatar size="40" color="primary" variant="tonal" class="me-3 rounded-xl">
@@ -45,6 +48,41 @@
       </div>
     </div>
 
+    <!-- Compact Dialog Action Bar -->
+    <div
+      v-else
+      class="d-print-none mb-4 d-flex align-center justify-space-between flex-wrap gap-3 pa-3 px-4 rounded-xl main-card"
+    >
+      <div class="segmented-mode-bar pa-1 rounded-xl">
+        <button
+          class="segmented-mode-btn font-weight-bold"
+          :class="{ 'is-active': sheetMode === 'blank' }"
+          @click="sheetMode = 'blank'"
+        >
+          <v-icon start size="16">mdi-file-outline</v-icon>
+          ورقة الطالب الفارغة
+        </button>
+        <button
+          class="segmented-mode-btn font-weight-bold"
+          :class="{ 'is-active': sheetMode === 'key' }"
+          @click="sheetMode = 'key'"
+        >
+          <v-icon start size="16">mdi-key</v-icon>
+          مفتاح الإجابة المظلل
+        </button>
+      </div>
+
+      <custom-btn
+        type="add"
+        label="طباعة ورقة OMR"
+        icon="mdi-printer"
+        color="primary"
+        class="font-weight-bold px-5"
+        :disabled="loading || !exam"
+        :click="print"
+      />
+    </div>
+
     <!-- Loading State -->
     <div v-if="loading" class="text-center py-12 main-card rounded-2xl">
       <v-progress-circular indeterminate color="primary" size="48" class="mb-3" />
@@ -52,7 +90,7 @@
     </div>
 
     <!-- Printable Content Paper Container -->
-    <div class="print-paper-sheet pa-8 rounded-2xl mx-auto" v-else-if="exam">
+    <div ref="paperSheetRef" class="print-paper-sheet pa-8 rounded-2xl mx-auto" v-else-if="exam">
       <!-- Sheet Header -->
       <div class="exam-header mb-6 pb-4 border-b-2 border-slate-300">
         <v-row align="center">
@@ -79,11 +117,15 @@
               <span class="label font-weight-bold me-2">اسم الطالب:</span>
               <div class="dotted-underline flex-grow-1"></div>
             </div>
-            <div class="d-flex align-center">
-              <span class="label font-weight-bold me-2">{{ exam.institution_type === 'institute' ? 'الشعبة / التخصص:' : exam.institution_type === 'university' ? 'الدفعة / القسم:' : 'الشعبة / الصف:' }}</span>
-              <div class="dotted-underline flex-grow-1 me-4"></div>
-              <span class="label font-weight-bold me-2">المادة:</span>
-              <span class="font-weight-black text-primary">{{ subjectName }}</span>
+            <div class="d-flex align-center flex-wrap gap-2">
+              <span class="label font-weight-bold me-1">{{ exam.institution_type === 'institute' ? 'الشعبة / التخصص:' : exam.institution_type === 'university' ? 'الدفعة / القسم:' : 'الشعبة / الصف:' }}</span>
+              <div class="dotted-underline flex-grow-1 me-3"></div>
+              <span class="label font-weight-bold me-1">المادة:</span>
+              <span class="font-weight-black text-primary me-3">{{ subjectName }}</span>
+              <template v-if="modelLabel">
+                <span class="label font-weight-bold me-1">النموذج:</span>
+                <span class="font-weight-black text-primary">{{ modelLabel }}</span>
+              </template>
             </div>
           </v-col>
 
@@ -133,10 +175,19 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '@/stores/dataStore'
 import { examsService } from '@/services/examsService'
+import { printElementInIframe } from './utils/dialogPrintHelper'
+
+const props = defineProps({
+  dialogMode: { type: Boolean, default: false },
+  examId: { type: [Number, String], default: null },
+  versionId: { type: [Number, String], default: null },
+  examData: { type: Object, default: null },
+  versionData: { type: Object, default: null },
+})
 
 const router = useRouter()
 const route = useRoute()
@@ -146,38 +197,73 @@ const loading = ref(true)
 const exam = ref(null)
 const questionItems = ref([])
 const subjectName = ref('')
+const modelLabel = ref('')
 const sheetMode = ref('key')
+const paperSheetRef = ref(null)
 
-onMounted(async () => {
+const mapQuestionsToBubbles = (questions) =>
+  (questions || []).map((q, idx) => {
+    let correctIndex = 0
+    const opts = Array.isArray(q.options) ? q.options : []
+    if (opts.length > 0) {
+      const foundIdx = opts.findIndex(o => o.isTrue || o.is_correct)
+      correctIndex = foundIdx !== -1 ? foundIdx : 0
+    } else if (['صح وخطأ', 'tf', 'True/False', 'true_false'].includes(q.questionType)) {
+      correctIndex = q.isTrue ? 0 : 1
+    }
+    return { num: q.orderIndex || idx + 1, correctIndex }
+  })
+
+const loadSheetData = async () => {
   loading.value = true
+  questionItems.value = []
   try {
-    const examId = Number(route.query.examId)
-    const requestedVersionId = route.query.versionId ? Number(route.query.versionId) : null
-    if (!examId) return
+    const resolvedExamId = Number(props.examId || props.examData?.id || route.query.examId)
+    const resolvedVersionId = props.versionId
+      ? Number(props.versionId)
+      : (props.versionData?.id ? Number(props.versionData.id) : (route.query.versionId ? Number(route.query.versionId) : null))
+    if (!resolvedExamId) return
 
-    // Primary path: Load directly from ExamModelsMVS.details (supports isolated imported_models + specific versionId)
+    // Fast path for Dialog Mode when exam metadata is already available
+    if (props.examData && props.examData.id) {
+      const targetVersion = props.versionData || (props.examData.versions || []).find(v => Number(v.id) === resolvedVersionId) || props.examData.versions?.[0]
+      if (targetVersion) {
+        exam.value = props.examData
+        subjectName.value = props.examData.subjectName || props.examData.subject_name || 'المادة الدراسية / التدريبية'
+        modelLabel.value = targetVersion.display_label || targetVersion.versionCode || ''
+        if (targetVersion.questions_loaded && Array.isArray(targetVersion.questions)) {
+          questionItems.value = mapQuestionsToBubbles(targetVersion.questions)
+          return
+        }
+        const vRes = await examsService.getExamVersionQuestions(resolvedExamId, targetVersion.id)
+        const qs = vRes?.questions || []
+        targetVersion.questions = qs
+        targetVersion.questions_count = vRes?.questions_count ?? qs.length
+        targetVersion.total_marks = vRes?.total_marks ?? targetVersion.total_marks
+        targetVersion.questions_loaded = true
+        questionItems.value = mapQuestionsToBubbles(qs)
+        return
+      }
+    }
+
+    // Primary path: Fetch lightweight summary + single requested version's questions
     try {
-      const details = await examsService.getExamModelsDetails(examId)
+      const details = await examsService.getExamModelsDetails(resolvedExamId, { include_questions: false })
       if (details && details.id) {
         exam.value = details
         subjectName.value = details.subjectName || 'المادة الدراسية / التدريبية'
         const versions = details.versions || []
-        const targetVersion = requestedVersionId
-          ? (versions.find(v => Number(v.id) === requestedVersionId) || versions[0])
+        const targetVersion = resolvedVersionId
+          ? (versions.find(v => Number(v.id) === resolvedVersionId) || versions[0])
           : versions[0]
-        if (targetVersion && Array.isArray(targetVersion.questions) && targetVersion.questions.length > 0) {
-          questionItems.value = targetVersion.questions.map((q, idx) => {
-            let correctIndex = 0
-            const opts = Array.isArray(q.options) ? q.options : []
-            if (opts.length > 0) {
-              const foundIdx = opts.findIndex(o => o.isTrue || o.is_correct)
-              correctIndex = foundIdx !== -1 ? foundIdx : 0
-            } else if (['صح وخطأ', 'tf', 'True/False', 'true_false'].includes(q.questionType)) {
-              correctIndex = q.isTrue ? 0 : 1
-            }
-            return { num: q.orderIndex || idx + 1, correctIndex }
-          })
-          return
+        if (targetVersion) {
+          modelLabel.value = targetVersion.display_label || targetVersion.versionCode || ''
+          const vRes = await examsService.getExamVersionQuestions(resolvedExamId, targetVersion.id)
+          const qs = vRes?.questions || []
+          if (qs.length > 0) {
+            questionItems.value = mapQuestionsToBubbles(qs)
+            return
+          }
         }
       }
     } catch (e) {
@@ -185,6 +271,7 @@ onMounted(async () => {
     }
 
     // 1. Legacy Fallback: Fetch Exam
+    const examId = resolvedExamId
     let loadedExam = store.getById('exams', examId)
     if (!loadedExam) {
       try {
@@ -271,7 +358,18 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(loadSheetData)
+
+watch(
+  () => [props.examId, props.versionId, props.versionData?.id],
+  () => {
+    if (props.dialogMode) {
+      loadSheetData()
+    }
+  }
+)
 
 const questionColumns = computed(() => {
   const total = questionItems.value.length
@@ -288,7 +386,13 @@ const questionColumns = computed(() => {
   return cols
 })
 
-const print = () => {
+const print = async () => {
+  if (props.dialogMode && paperSheetRef.value) {
+    await printElementInIframe(paperSheetRef.value, {
+      title: `ورقة_OMR_${exam.value?.title || ''}_${modelLabel.value || ''}`,
+    })
+    return
+  }
   window.print()
 }
 </script>

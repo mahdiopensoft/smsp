@@ -6,39 +6,18 @@
       <!-- Dedicated Official Screen Header (Ready Models Archive Only) -->
       <div
         v-if="isReadyModelsArchive"
-        class="main-card rounded-2xl pa-4 px-5 mb-5 d-flex flex-column flex-md-row align-start align-md-center justify-space-between gap-3"
+        class="main-card rounded-2xl pa-4 px-5 mb-5 d-flex align-center gap-3"
       >
-        <div class="d-flex align-center gap-3">
-          <v-avatar color="teal-darken-1" variant="tonal" size="44" class="rounded-xl">
-            <v-icon size="24">mdi-file-excel-box</v-icon>
-          </v-avatar>
-          <div>
-            <h1 class="text-h6 font-weight-black mb-0">
-              أرشيف وإدارة النماذج الجاهزة (Excel / حزم الوزارة)
-            </h1>
-            <div class="text-caption text-medium-emphasis mt-0.5">
-              إدارة كاملة للنماذج الوزارية المرفوعة: مراجعة النماذج، الاعتماد والتسكين، توزيع المظاريف، الطباعة والملصقات، والتوزيع.
-            </div>
+        <v-avatar color="teal-darken-1" variant="tonal" size="44" class="rounded-xl">
+          <v-icon size="24">mdi-file-excel-box</v-icon>
+        </v-avatar>
+        <div>
+          <h1 class="text-h6 font-weight-black mb-0">
+            أرشيف وإدارة النماذج الجاهزة (Excel / حزم الوزارة)
+          </h1>
+          <div class="text-caption text-medium-emphasis mt-0.5">
+            إدارة كاملة للنماذج الوزارية المرفوعة: مراجعة النماذج، الاعتماد والتسكين، توزيع المظاريف، الطباعة والملصقات، والتوزيع.
           </div>
-        </div>
-        <div class="d-flex align-center gap-2 flex-wrap">
-          <custom-btn
-            type="add"
-            label="رفع نماذج جاهزة جديدة"
-            icon="mdi-file-excel-box"
-            color="teal-darken-1"
-            class="font-weight-bold"
-            :click="() => $router.push({ path: '/question-bank-import', query: { mode: 'ready-models' } })"
-          />
-          <custom-btn
-            type="show"
-            label="إعدادات الطباعة والمظاريف"
-            icon="mdi-printer-settings"
-            variant="outlined"
-            color="primary"
-            class="font-weight-bold"
-            :click="() => $router.push('/exam-print-settings')"
-          />
         </div>
       </div>
 
@@ -247,13 +226,22 @@
               class="font-weight-bold"
               :click="() => $router.push('/exams-create')"
             />
+            <custom-btn
+              v-else
+              type="add"
+              label="رفع نماذج جاهزة جديدة"
+              icon="mdi-file-excel-box"
+              color="teal-darken-1"
+              class="font-weight-bold"
+              :click="() => $router.push({ path: '/question-bank-import', query: { mode: 'ready-models' } })"
+            />
           </template>
           <template v-slot:item-slot="{ item, key }">
 
             <template v-if="key === 'title'">
-              <div class="py-1 cursor-pointer" @click="$router.push({ path: '/exams-models', query: { examId: item.id } })">
+              <div class="py-1">
                 <div class="d-flex align-center gap-2 flex-wrap">
-                  <span class="font-weight-bold text-subtitle-2 text-primary">{{ item.title }}</span>
+                  <span class="font-weight-bold text-subtitle-2">{{ item.title }}</span>
                   <v-chip
                     size="x-small"
                     :color="item.creation_mode === 'imported_models' ? 'teal-darken-1' : 'indigo'"
@@ -320,92 +308,159 @@
       </div>
     </div>
 
-    <!-- VIEW 2: DASHBOARD -->
-    <div v-else>
-      <div class="main-card mb-6 pa-5 rounded-2xl">
-        <div class="d-flex flex-column flex-md-row align-start align-md-center justify-space-between gap-4">
-          <div class="d-flex align-center gap-3">
-            <back-to class="rounded-xl" @click="closeDashboard" />
-            <div>
-              <div class="d-flex align-center gap-2 mb-1">
-                <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">{{
-                  selectedExam.subjectName
-                }}</v-chip>
-                <v-chip
-                  size="x-small"
-                  :color="selectedExam.is_approved ? 'success' : 'amber-darken-2'"
-                  variant="flat"
-                  class="font-weight-bold"
-                >
-                  <v-icon start size="12">{{ selectedExam.is_approved ? 'mdi-check-decagram' : 'mdi-clock-outline' }}</v-icon>
-                  {{ selectedExam.is_approved ? 'معتمد رسمياً' : 'مسودة بانتظار الاعتماد' }}
-                </v-chip>
-              </div>
-              <h1 class="text-h4 font-weight-black mb-0">{{ selectedExam.title }}</h1>
+    <!-- VIEW 2: OFFICIAL EXAM WORKSPACE & SEATING ROSTER -->
+    <div v-else class="dash-workspace">
+      <!-- Top Official Workspace Header -->
+      <div class="dash-header-card mb-5">
+        <!-- Breadcrumb & Status Row -->
+        <div class="dash-breadcrumb-bar">
+          <div class="d-flex align-center gap-2 flex-wrap">
+            <button type="button" class="dash-back-link" @click="closeDashboard">
+              <v-icon size="16">mdi-arrow-right</v-icon>
+              <span>{{ isReadyModelsArchive ? 'أرشيف النماذج الجاهزة' : 'أرشيف الاختبارات' }}</span>
+            </button>
+            <span class="dash-crumb-sep">/</span>
+            <span class="dash-crumb-code font-mono">{{ selectedExam.uniqueCode || `#${selectedExam.id}` }}</span>
+            <span
+              class="exam-status-pill ms-1"
+              :class="selectedExam.is_approved ? 'is-approved' : 'is-draft'"
+            >
+              <span class="exam-status-dot" />
+              {{ selectedExam.is_approved ? 'معتمد رسمياً' : 'مسودة' }}
+            </span>
+          </div>
+
+          <span class="dash-mode-text">
+            {{ selectedExam.creation_mode === 'imported_models' ? 'نماذج جاهزة (Excel)' : 'مولّد من بنك الأسئلة' }}
+          </span>
+        </div>
+
+        <!-- Title & Restrained Actions Row -->
+        <div class="dash-header-main">
+          <div class="min-w-0">
+            <h1 class="dash-title">{{ selectedExam.title }}</h1>
+            <div class="dash-meta-line">
+              <span>{{ selectedExam.subjectName || '—' }}</span>
+              <template v-if="examDashboardData?.classTrack?.name || selectedExam.classTrackName">
+                <span class="dash-meta-dot">•</span>
+                <span>{{ examDashboardData?.classTrack?.name || selectedExam.classTrackName }}</span>
+              </template>
+              <template v-if="selectedExam.yearName && selectedExam.yearName !== '-'">
+                <span class="dash-meta-dot">•</span>
+                <span>{{ selectedExam.yearName }}</span>
+              </template>
+              <span class="dash-meta-dot">•</span>
+              <span>{{ (selectedExam.versionsList || []).length }} نموذج</span>
+              <span class="dash-meta-dot">•</span>
+              <span>{{ totalStudentsCount || studentsTableItems.pagination?.count || 0 }} طالب مسكّن</span>
             </div>
           </div>
-          <div class="d-flex align-center gap-2 flex-wrap">
+
+          <div class="d-flex align-center gap-2 flex-wrap flex-shrink-0">
             <v-btn
               v-if="!selectedExam.is_approved"
               variant="flat"
-              color="success"
+              color="primary"
+              size="small"
               rounded="lg"
-              class="font-weight-bold text-white shadow-sm"
-              prepend-icon="mdi-check-decagram"
+              class="font-weight-bold px-4"
+              prepend-icon="mdi-check-decagram-outline"
               :loading="approvingExamId === selectedExam.id"
               @click="confirmApproveExam(selectedExam)"
             >
-              اعتماد الاختبار وتسكين الطلاب
+              اعتماد وتسكين الطلاب
             </v-btn>
-              <v-btn
-                v-if="!selectedExam.is_approved"
-                variant="tonal"
-                color="warning"
-                rounded="lg"
-                class="font-weight-bold shadow-sm"
-                :loading="loadingEditId === selectedExam.id"
-                prepend-icon="mdi-pencil-outline"
-                @click="editExam(selectedExam)"
-              >
-                تعديل الاختبار ومسودته
-              </v-btn>
 
-            <custom-btn type="add" label="طباعة الأسئلة" icon="mdi-file-document-outline" variant="tonal" color="primary"
-              class="font-weight-bold" :click="() => openPrintDialog('questions')" />
-            <custom-btn type="add" label="مفتاح الإجابة" icon="mdi-key-variant" variant="tonal" color="success"
-              class="font-weight-bold" :click="() => openPrintDialog('key')" />
-            <custom-btn type="add" label="أوراق التظليل" icon="mdi-printer" color="emerald"
-              class="font-weight-bold text-white" :click="() => openPrintDialog('sheets')" />
             <v-btn
-              variant="flat"
-              color="purple-darken-1"
+              v-if="!selectedExam.is_approved && selectedExam.creation_mode !== 'imported_models'"
+              variant="outlined"
+              color="secondary"
+              size="small"
               rounded="lg"
-              class="font-weight-bold text-white shadow-sm"
+              class="font-weight-bold"
+              :loading="loadingEditId === selectedExam.id"
+              prepend-icon="mdi-pencil-outline"
+              @click="editExam(selectedExam)"
+            >
+              تعديل المسودة
+            </v-btn>
+
+            <v-menu location="bottom end">
+              <template v-slot:activator="{ props }">
+                <v-btn
+                  v-bind="props"
+                  variant="outlined"
+                  color="secondary"
+                  size="small"
+                  rounded="lg"
+                  class="font-weight-bold dash-neutral-btn"
+                  prepend-icon="mdi-printer-outline"
+                  append-icon="mdi-chevron-down"
+                >
+                  طباعة ومعاينة
+                </v-btn>
+              </template>
+              <v-list density="compact" class="rounded-lg py-1" min-width="200">
+                <v-list-item prepend-icon="mdi-file-document-outline" @click="openPrintDialog('questions')">
+                  <v-list-item-title class="text-body-2 font-weight-medium">ورقة الأسئلة</v-list-item-title>
+                </v-list-item>
+                <v-list-item prepend-icon="mdi-key-variant" @click="openPrintDialog('key')">
+                  <v-list-item-title class="text-body-2 font-weight-medium">مفتاح الإجابة الرسمي</v-list-item-title>
+                </v-list-item>
+                <v-list-item prepend-icon="mdi-checkbox-marked-circle-outline" @click="openPrintDialog('sheets')">
+                  <v-list-item-title class="text-body-2 font-weight-medium">أوراق التظليل (OMR)</v-list-item-title>
+                </v-list-item>
+              </v-list>
+            </v-menu>
+
+            <v-btn
+              variant="tonal"
+              color="primary"
+              size="small"
+              rounded="lg"
+              class="font-weight-bold"
               prepend-icon="mdi-scanner"
               :to="`/omr-exams?open_exam_id=${selectedExam.id}`"
             >
-              الانتقال للتصحيح الآلي (OMR)
+              التصحيح الآلي (OMR)
             </v-btn>
           </div>
         </div>
       </div>
 
-      <div class="main-card rounded-2xl overflow-hidden">
-        <v-tabs v-model="dashboardTab" color="primary" align-tabs="center" class="border-b border-slate-100">
-          <v-tab :value="0" class="font-weight-bold"><v-icon start>mdi-information-outline</v-icon>معلومات
-            الاختبار</v-tab>
-          <v-tab :value="1" class="font-weight-bold"><v-icon start>mdi-file-document-multiple-outline</v-icon>النماذج
-            والأسئلة</v-tab>
-          <v-tab :value="2" class="font-weight-bold">
-            <v-icon start>mdi-account-group</v-icon>
-            الطلاب المسجلون
-            <v-chip v-if="(totalStudentsCount || studentsTableItems.pagination?.count || 0) > 0" size="x-small" color="success" variant="tonal" class="font-weight-bold ms-2">
-              {{ totalStudentsCount || studentsTableItems.pagination?.count || 0 }}
-            </v-chip>
+      <!-- Main Workspace Card with Clean Underline Tabs -->
+      <div class="dash-workspace-card">
+        <v-tabs
+          v-model="dashboardTab"
+          color="primary"
+          align-tabs="start"
+          density="comfortable"
+          class="dash-tabs-bar px-4"
+        >
+          <v-tab :value="0" class="dash-tab-item">
+            معلومات الاختبار
           </v-tab>
-          <v-tab v-if="isReadyModelsArchive || selectedExam?.creation_mode === 'imported_models'" :value="3" class="font-weight-bold">
-            <v-icon start>mdi-package-variant-closed</v-icon>
-            المظاريف والطباعة والملصقات
+          <v-tab :value="1" class="dash-tab-item">
+            النماذج والأسئلة
+            <span v-if="(selectedExam.versionsList || []).length" class="dash-tab-count">
+              {{ (selectedExam.versionsList || []).length }}
+            </span>
+          </v-tab>
+          <v-tab :value="2" class="dash-tab-item">
+            كشف التسكين والطلاب
+            <span
+              v-if="(totalStudentsCount || studentsTableItems.pagination?.count || 0) > 0"
+              class="dash-tab-count"
+            >
+              {{ totalStudentsCount || studentsTableItems.pagination?.count || 0 }}
+            </span>
+          </v-tab>
+          <v-tab
+            v-if="isReadyModelsArchive || selectedExam?.creation_mode === 'imported_models'"
+            :value="3"
+            class="dash-tab-item"
+          >
+            المظاريف والطباعة
           </v-tab>
         </v-tabs>
 
@@ -417,57 +472,43 @@
               <v-row>
                 <!-- Official Specification Card -->
                 <v-col cols="12" lg="7">
-                  <div class="rounded-xl border border-slate-200 overflow-hidden bg-white h-100">
-                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 d-flex align-center justify-space-between">
-                      <div class="d-flex align-center gap-2">
-                        <v-icon color="primary" size="18">mdi-file-certificate-outline</v-icon>
-                        <span class="text-subtitle-2 font-weight-black text-slate-900">البطاقة الرسمية للاختبار</span>
-                      </div>
-                      <v-chip
-                        size="x-small"
-                        :color="selectedExam.creation_mode === 'imported_models' ? 'teal-darken-1' : 'indigo'"
-                        variant="tonal"
-                        class="font-weight-bold"
-                      >
+                  <div class="exam-doc-card h-100">
+                    <div class="exam-doc-card-head">
+                      <span class="exam-doc-card-title">
+                        <v-icon size="16" class="me-1">mdi-file-certificate-outline</v-icon>
+                        البطاقة الرسمية للاختبار
+                      </span>
+                      <span class="exam-doc-card-subtitle">
                         {{ selectedExam.creation_mode === 'imported_models' ? 'نماذج جاهزة (Excel)' : 'مولّد من بنك الأسئلة' }}
-                      </v-chip>
+                      </span>
                     </div>
 
                     <v-table density="compact" class="official-spec-table bg-transparent">
                       <tbody>
                         <tr>
                           <td class="spec-label">المادة الدراسية</td>
-                          <td class="spec-value font-weight-bold text-slate-900">{{ selectedExam.subjectName || '—' }}</td>
+                          <td class="spec-value font-weight-bold">{{ selectedExam.subjectName || '—' }}</td>
                           <td class="spec-label">الصف والمسار</td>
-                          <td class="spec-value font-weight-bold text-slate-900">
+                          <td class="spec-value font-weight-bold">
                             {{ examDashboardData?.classTrack?.name || selectedExam.classTrackName || '—' }}
                           </td>
                         </tr>
                         <tr>
                           <td class="spec-label">عدد النماذج</td>
-                          <td class="spec-value font-weight-bold text-slate-900">
+                          <td class="spec-value font-weight-bold">
                             {{ (selectedExam.versionsList || []).length }} نموذج
                             <span v-if="(selectedExam.versionsList || []).length" class="text-caption font-mono text-medium-emphasis ms-1">
                               ({{ formatVersionsRange(selectedExam) }})
                             </span>
                           </td>
                           <td class="spec-label">الأسئلة / النموذج</td>
-                          <td class="spec-value font-weight-bold text-slate-900">{{ selectedExam.questionsCount || 0 }} سؤال</td>
+                          <td class="spec-value font-weight-bold">{{ selectedExam.questionsCount || 0 }} سؤال</td>
                         </tr>
                         <tr>
                           <td class="spec-label">الطلاب المسكّنون</td>
-                          <td class="spec-value">
-                            <v-chip
-                              size="x-small"
-                              :color="totalStudentsCount > 0 ? 'success' : 'warning'"
-                              variant="tonal"
-                              class="font-weight-bold"
-                            >
-                              {{ totalStudentsCount }} طالب
-                            </v-chip>
-                          </td>
+                          <td class="spec-value font-weight-bold">{{ totalStudentsCount }} طالب</td>
                           <td class="spec-label">حالة الاعتماد</td>
-                          <td class="spec-value font-weight-bold" :class="selectedExam.is_approved ? 'text-success' : 'text-amber-darken-3'">
+                          <td class="spec-value font-weight-bold">
                             {{ selectedExam.is_approved ? 'معتمد ومجمّد (SHA-256)' : 'مسوّدة بانتظار الاعتماد' }}
                           </td>
                         </tr>
@@ -486,88 +527,75 @@
 
                 <!-- Right Card: Difficulty Distribution (Bank) OR Governance & Geographic Readiness (Ready Models) -->
                 <v-col cols="12" lg="5">
-                  <div class="rounded-xl border border-slate-200 overflow-hidden bg-white h-100">
-                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 d-flex align-center justify-space-between">
-                      <div class="d-flex align-center gap-2">
-                        <v-icon :color="selectedSetting ? 'secondary' : 'success'" size="18">
+                  <div class="exam-doc-card h-100">
+                    <div class="exam-doc-card-head">
+                      <span class="exam-doc-card-title">
+                        <v-icon size="16" class="me-1">
                           {{ selectedSetting ? 'mdi-chart-bar' : 'mdi-shield-check-outline' }}
                         </v-icon>
-                        <span class="text-subtitle-2 font-weight-black text-slate-900">
-                          {{ selectedSetting ? 'توزيع مستويات الصعوبة' : 'جاهزية التسكين والتغطية الجغرافية' }}
-                        </span>
-                      </div>
+                        {{ selectedSetting ? 'توزيع مستويات الصعوبة' : 'جاهزية التسكين والتغطية الجغرافية' }}
+                      </span>
                     </div>
 
                     <div v-if="selectedSetting" class="pa-4">
                       <div class="mb-4" v-for="diff in difficultyBars" :key="diff.label">
                         <div class="d-flex justify-space-between mb-1">
                           <span class="text-body-2 font-weight-bold">{{ diff.label }}</span>
-                          <span class="text-body-2 font-weight-black">{{ diff.pct }}%</span>
+                          <span class="text-body-2 font-weight-bold font-mono">{{ diff.pct }}%</span>
                         </div>
-                        <v-progress-linear :model-value="diff.pct" :color="diff.color" height="10" rounded />
+                        <v-progress-linear :model-value="diff.pct" color="primary" height="8" rounded />
                       </div>
                     </div>
 
                     <div v-else class="pa-4">
-                      <div class="d-flex flex-column gap-2.5">
-                        <div class="d-flex align-center justify-space-between pa-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                          <div class="d-flex align-center gap-2 text-body-2 font-weight-bold">
-                            <v-icon size="17" :color="selectedExam.is_approved ? 'success' : 'amber-darken-2'">
-                              {{ selectedExam.is_approved ? 'mdi-check-circle' : 'mdi-clock-outline' }}
-                            </v-icon>
-                            <span>تجميد مفاتيح الإجابة (SHA-256)</span>
-                          </div>
-                          <span class="text-caption font-weight-black" :class="selectedExam.is_approved ? 'text-success' : 'text-amber-darken-3'">
+                      <div class="d-flex flex-column gap-3">
+                        <div class="dash-check-row">
+                          <span class="dash-check-label">تجميد مفاتيح الإجابة (SHA-256)</span>
+                          <span class="dash-check-val">
+                            <span class="exam-status-dot" :class="selectedExam.is_approved ? 'is-ok' : 'is-wait'" />
                             {{ selectedExam.is_approved ? `${(selectedExam.versionsList || []).length} نموذج مجمّد` : 'بانتظار الاعتماد' }}
                           </span>
                         </div>
 
-                        <div class="d-flex align-center justify-space-between pa-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                          <div class="d-flex align-center gap-2 text-body-2 font-weight-bold">
-                            <v-icon size="17" :color="totalStudentsCount > 0 ? 'success' : 'warning'">
-                              {{ totalStudentsCount > 0 ? 'mdi-account-check' : 'mdi-account-clock-outline' }}
-                            </v-icon>
-                            <span>تسكين الطلاب على النماذج</span>
-                          </div>
-                          <span class="text-caption font-weight-black" :class="totalStudentsCount > 0 ? 'text-primary' : 'text-warning'">
+                        <div class="dash-check-row">
+                          <span class="dash-check-label">تسكين الطلاب على النماذج</span>
+                          <span class="dash-check-val">
+                            <span class="exam-status-dot" :class="totalStudentsCount > 0 ? 'is-ok' : 'is-wait'" />
                             {{ totalStudentsCount > 0 ? `${totalStudentsCount} طالب مسكّن` : 'غير مسكّن' }}
                           </span>
                         </div>
 
-                        <!-- Live Geographic Coverage Summary -->
-                        <div class="pa-3 rounded-lg bg-slate-50 border border-slate-200">
-                          <div class="text-caption font-weight-bold text-medium-emphasis mb-2">التغطية الجغرافية للطلاب المسكّنين:</div>
-                          <div class="d-grid text-center" style="grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;">
-                            <div class="pa-2 rounded-lg bg-white border border-slate-200">
-                              <div class="text-subtitle-1 font-weight-black text-primary">{{ backendUniqueGovernoratesCount || 0 }}</div>
-                              <div class="text-caption text-medium-emphasis">محافظة</div>
-                            </div>
-                            <div class="pa-2 rounded-lg bg-white border border-slate-200">
-                              <div class="text-subtitle-1 font-weight-black text-teal-darken-1">{{ backendUniqueDirectoratesCount || 0 }}</div>
-                              <div class="text-caption text-medium-emphasis">مديرية</div>
-                            </div>
-                            <div class="pa-2 rounded-lg bg-white border border-slate-200">
-                              <div class="text-subtitle-1 font-weight-black text-indigo">{{ backendUniqueCentersCount || 0 }}</div>
-                              <div class="text-caption text-medium-emphasis">مركز امتحاني</div>
-                            </div>
-                            <div class="pa-2 rounded-lg bg-white border border-slate-200">
-                              <div class="text-subtitle-1 font-weight-black text-success">{{ backendUniqueSchoolsCount || 0 }}</div>
-                              <div class="text-caption text-medium-emphasis">مدرسة</div>
-                            </div>
+                        <!-- Clean Geographic Coverage Mini Strip -->
+                        <div class="dash-mini-geo-grid">
+                          <div class="dash-mini-geo-cell">
+                            <div class="dash-mini-geo-val">{{ backendUniqueGovernoratesCount || 0 }}</div>
+                            <div class="dash-mini-geo-lbl">محافظة</div>
+                          </div>
+                          <div class="dash-mini-geo-cell">
+                            <div class="dash-mini-geo-val">{{ backendUniqueDirectoratesCount || 0 }}</div>
+                            <div class="dash-mini-geo-lbl">مديرية</div>
+                          </div>
+                          <div class="dash-mini-geo-cell">
+                            <div class="dash-mini-geo-val">{{ backendUniqueCentersCount || 0 }}</div>
+                            <div class="dash-mini-geo-lbl">مركز امتحاني</div>
+                          </div>
+                          <div class="dash-mini-geo-cell">
+                            <div class="dash-mini-geo-val">{{ backendUniqueSchoolsCount || 0 }}</div>
+                            <div class="dash-mini-geo-lbl">مدرسة</div>
                           </div>
                         </div>
 
                         <div class="d-flex justify-end pt-1" v-if="totalStudentsCount > 0">
                           <v-btn
                             size="small"
-                            variant="tonal"
+                            variant="outlined"
                             color="primary"
                             rounded="lg"
                             class="font-weight-bold"
-                            prepend-icon="mdi-map-marker-radius"
+                            prepend-icon="mdi-account-group-outline"
                             @click="dashboardTab = 2"
                           >
-                            عرض كشف التسكين والتوزيع الجغرافي
+                            الانتقال إلى كشف التسكين
                           </v-btn>
                         </div>
                       </div>
@@ -584,11 +612,11 @@
               <!-- Official Model Switcher Bar (Zero Overflow — scales from 2 to 100+ models) -->
               <div
                 v-if="selectedExam.versionsList && selectedExam.versionsList.length"
-                class="rounded-xl border border-slate-200 bg-slate-50 pa-3 mb-4"
+                class="dash-subbar mb-4"
               >
                 <div class="d-flex align-center justify-space-between flex-wrap gap-3">
                   <div class="d-flex align-center gap-2 flex-wrap">
-                    <span class="text-caption font-weight-bold text-medium-emphasis">اختر النموذج:</span>
+                    <span class="text-caption font-weight-bold text-medium-emphasis">النموذج:</span>
                     <v-btn
                       icon="mdi-chevron-right"
                       size="x-small"
@@ -597,18 +625,16 @@
                       :disabled="activeVersionIndex <= 0"
                       @click="activeVersionIndex = Math.max(0, activeVersionIndex - 1)"
                     />
-                    <div style="min-width: 190px; max-width: 240px;">
-                      <auto-list
-                        v-model="activeVersionIndex"
-                        name="LocalTextOption"
-                        :objects="modelSelectorItems"
-                        cols="12"
-                        class="pa-0"
-                        label="النموذج"
-                        icon="file-document-outline"
-                        :add="false"
-                      />
-                    </div>
+                    <v-select
+                      v-model="activeVersionIndex"
+                      :items="modelSelectorItems"
+                      item-title="text"
+                      item-value="value"
+                      density="compact"
+                      variant="outlined"
+                      hide-details
+                      style="min-width: 170px; max-width: 220px;"
+                    />
                     <v-btn
                       icon="mdi-chevron-left"
                       size="x-small"
@@ -618,27 +644,25 @@
                       @click="activeVersionIndex = Math.min(selectedExam.versionsList.length - 1, activeVersionIndex + 1)"
                     />
                     <span class="text-caption font-mono text-medium-emphasis">
-                      ({{ activeVersionIndex + 1 }} / {{ selectedExam.versionsList.length }})
+                      {{ activeVersionIndex + 1 }} / {{ selectedExam.versionsList.length }}
                     </span>
                   </div>
 
-                  <!-- Sub-tab switch + Print action -->
+                  <!-- Sub-tab switch -->
                   <div class="d-flex align-center gap-2 flex-wrap">
                     <v-btn-toggle v-model="versionSubTab" mandatory density="compact" color="primary" variant="outlined" rounded="lg">
                       <v-btn :value="0" size="small" class="font-weight-bold">
-                        <v-icon start size="15">mdi-file-document-outline</v-icon>
                         ورقة الأسئلة
                       </v-btn>
                       <v-btn :value="1" size="small" class="font-weight-bold">
-                        <v-icon start size="15">mdi-key-variant</v-icon>
                         مفتاح الإجابة
                       </v-btn>
                     </v-btn-toggle>
                   </div>
                 </div>
 
-                <!-- Bounded Horizontal Quick-Jump Rail (strictly contained inside card width) -->
-                <div class="model-pills-rail mt-3 pt-2.5 border-t border-slate-200">
+                <!-- Bounded Horizontal Quick-Jump Rail -->
+                <div class="model-pills-rail mt-3 pt-2.5 dash-border-t">
                   <button
                     v-for="(v, idx) in selectedExam.versionsList"
                     :key="v.id || v.versionCode"
@@ -653,34 +677,24 @@
               </div>
 
               <!-- Model Formal Summary Strip -->
-              <div class="d-flex align-center justify-space-between flex-wrap gap-2 px-4 py-3 mb-4 rounded-xl border border-slate-200 bg-white">
+              <div class="dash-model-summary mb-4">
                 <div class="d-flex align-center gap-3 flex-wrap">
-                  <div class="d-flex align-center gap-2">
-                    <v-icon color="primary" size="20">
-                      {{ versionSubTab === 0 ? 'mdi-file-document-check-outline' : 'mdi-key-chain-variant' }}
-                    </v-icon>
-                    <h4 class="text-subtitle-1 font-weight-black mb-0 text-slate-900">
-                      {{ versionSubTab === 0 ? 'ورقة الأسئلة الرسمية' : 'مفتاح الإجابة المعتمد' }} — نموذج {{ activeVersion?.versionCode || '—' }}
-                    </h4>
-                  </div>
-                  <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">
-                    {{ activeVersionQuestions.length }} سؤال
-                  </v-chip>
-                  <v-chip size="x-small" color="secondary" variant="tonal" class="font-weight-bold">
-                    {{ versionTotalScore }} درجة
-                  </v-chip>
-                  <v-chip v-if="selectedExam.is_approved" size="x-small" color="success" variant="tonal" class="font-weight-bold">
-                    <v-icon start size="12">mdi-lock-check</v-icon>
-                    مُجمّد SHA-256
-                  </v-chip>
+                  <h4 class="text-subtitle-2 font-weight-bold mb-0">
+                    {{ versionSubTab === 0 ? 'ورقة الأسئلة' : 'مفتاح الإجابة المعتمد' }} — نموذج {{ activeVersion?.versionCode || '—' }}
+                  </h4>
+                  <span class="dash-inline-meta">
+                    {{ activeVersion?.questions_count ?? activeVersionQuestions.length }} سؤال
+                    • {{ activeVersion?.total_marks ?? versionTotalScore }} درجة
+                    <template v-if="selectedExam.is_approved"> • مجمّد SHA-256</template>
+                  </span>
                 </div>
 
                 <div class="d-flex align-center gap-2 flex-wrap">
                   <v-btn
                     v-if="versionSubTab === 0"
                     size="small"
-                    :variant="showCorrectInQuestions ? 'flat' : 'outlined'"
-                    :color="showCorrectInQuestions ? 'success' : 'secondary'"
+                    :variant="showCorrectInQuestions ? 'tonal' : 'outlined'"
+                    :color="showCorrectInQuestions ? 'primary' : 'secondary'"
                     rounded="lg"
                     class="font-weight-bold"
                     :prepend-icon="showCorrectInQuestions ? 'mdi-eye-check-outline' : 'mdi-eye-outline'"
@@ -688,21 +702,29 @@
                   >
                     {{ showCorrectInQuestions ? 'إخفاء الإجابات' : 'إظهار الإجابات الصحيحة' }}
                   </v-btn>
-                  <custom-btn
-                    type="add"
-                    label="معاينة وطباعة"
-                    icon="mdi-printer"
-                    variant="tonal"
+                  <v-btn
+                    size="small"
+                    variant="outlined"
                     color="primary"
-                    :click="() => openPrintDialog(versionSubTab === 0 ? 'questions' : 'key')"
-                  />
+                    rounded="lg"
+                    class="font-weight-bold"
+                    prepend-icon="mdi-printer-outline"
+                    @click="openPrintDialog(versionSubTab === 0 ? 'questions' : 'key')"
+                  >
+                    معاينة وطباعة
+                  </v-btn>
                 </div>
               </div>
 
-              <v-window v-model="versionSubTab">
+              <div v-if="loadingDashboardVersion" class="exam-doc-card pa-10 text-center">
+                <v-progress-circular indeterminate color="primary" size="34" class="mb-3" />
+                <div class="text-body-2 font-weight-medium text-medium-emphasis">جاري تحميل أسئلة النموذج...</div>
+              </div>
+
+              <v-window v-else v-model="versionSubTab">
                 <!-- Question Paper: Clean Formal Ministerial List -->
                 <v-window-item :value="0">
-                  <div class="official-paper-sheet rounded-xl border border-slate-200 bg-white overflow-hidden">
+                  <div class="exam-doc-card">
                     <div
                       v-for="(q, idx) in activeVersionQuestions"
                       :key="q.id || idx"
@@ -757,10 +779,10 @@
 
                 <!-- Answer Key: Quick Reference Grid + Detailed Table -->
                 <v-window-item :value="1">
-                  <div class="rounded-xl border border-slate-200 bg-white overflow-hidden">
+                  <div class="exam-doc-card">
                     <!-- Quick Control Answer Matrix -->
-                    <div v-if="activeVersionQuestions.length" class="pa-4 bg-slate-50 border-b border-slate-200">
-                      <div class="text-caption font-weight-black text-slate-700 mb-2">
+                    <div v-if="activeVersionQuestions.length" class="pa-4 dash-tinted-head dash-border-b">
+                      <div class="text-caption font-weight-bold text-medium-emphasis mb-2">
                         ملخص مفتاح التصحيح السريع — نموذج {{ activeVersion?.versionCode }}
                       </div>
                       <div class="answer-key-matrix">
@@ -774,28 +796,26 @@
                     <v-table density="compact" class="official-key-table bg-transparent">
                       <thead>
                         <tr>
-                          <th class="text-center font-weight-black" style="width: 72px;">رقم السؤال</th>
-                          <th class="text-center font-weight-black" style="width: 120px;">الرمز الصحيح</th>
-                          <th class="font-weight-black">نص الإجابة المعتمدة</th>
-                          <th class="text-center font-weight-black" style="width: 90px;">الدرجة</th>
+                          <th class="text-center font-weight-bold" style="width: 72px;">رقم السؤال</th>
+                          <th class="text-center font-weight-bold" style="width: 120px;">الرمز الصحيح</th>
+                          <th class="font-weight-bold">نص الإجابة المعتمدة</th>
+                          <th class="text-center font-weight-bold" style="width: 90px;">الدرجة</th>
                         </tr>
                       </thead>
                       <tbody>
                         <tr v-for="(q, idx) in activeVersionQuestions" :key="q.id || idx">
-                          <td class="text-center font-mono font-weight-bold text-slate-700">{{ idx + 1 }}</td>
+                          <td class="text-center font-mono font-weight-bold">{{ idx + 1 }}</td>
                           <td class="text-center">
-                            <v-chip size="x-small" color="success" variant="flat" class="font-weight-black px-3">
-                              {{ getCorrectOptionLabel(q) }}
-                            </v-chip>
+                            <span class="dash-model-tag">{{ getCorrectOptionLabel(q) }}</span>
                           </td>
-                          <td class="font-weight-medium text-slate-800">{{ getCorrectOptionText(q) }}</td>
-                          <td class="text-center font-mono font-weight-bold text-primary">{{ q.assignedMark }}</td>
+                          <td class="font-weight-medium">{{ getCorrectOptionText(q) }}</td>
+                          <td class="text-center font-mono font-weight-bold">{{ q.assignedMark }}</td>
                         </tr>
                       </tbody>
                       <tfoot v-if="activeVersionQuestions.length">
-                        <tr class="bg-slate-50">
-                          <td colspan="3" class="text-end font-weight-black text-slate-800">إجمالي درجات النموذج</td>
-                          <td class="text-center font-mono font-weight-black text-primary">{{ versionTotalScore }}</td>
+                        <tr class="dash-tinted-head">
+                          <td colspan="3" class="text-end font-weight-bold">إجمالي درجات النموذج</td>
+                          <td class="text-center font-mono font-weight-bold">{{ versionTotalScore }}</td>
                         </tr>
                       </tfoot>
                     </v-table>
@@ -808,132 +828,98 @@
             </div>
           </v-window-item>
 
-          <!-- TAB 3: REGISTERED STUDENTS -->
+          <!-- TAB 3: REGISTERED STUDENTS (OFFICIAL SEATING ROSTER) -->
           <v-window-item :value="2">
             <div class="pa-5">
-              <!-- Official 6-Metric Geographic, Center & Seating KPI Strip -->
+              <!-- Unified 6-Metric Official Registry Strip (Calm Neutral Ink — Zero Rainbow Colors) -->
               <div
                 v-if="totalStudentsCount > 0 || (studentsTableItems.results && studentsTableItems.results.length > 0)"
-                class="d-grid mb-4 rounded-xl border border-slate-200 overflow-hidden bg-white"
-                style="grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));"
+                class="dash-kpi-strip mb-5"
               >
-                <div class="pa-3 border-e border-slate-200 text-center">
-                  <div class="text-h6 font-weight-black text-primary">{{ totalStudentsCount || studentsTableItems.pagination?.count || 0 }}</div>
-                  <div class="text-caption font-weight-bold text-medium-emphasis">إجمالي الطلاب</div>
+                <div class="dash-kpi-cell is-primary">
+                  <div class="dash-kpi-label">إجمالي المسكّنين</div>
+                  <div class="dash-kpi-val">{{ totalStudentsCount || studentsTableItems.pagination?.count || 0 }}</div>
                 </div>
-                <div class="pa-3 border-e border-slate-200 text-center">
-                  <div class="text-h6 font-weight-black text-indigo">{{ backendUniqueGovernoratesCount || 0 }}</div>
-                  <div class="text-caption font-weight-bold text-medium-emphasis">المحافظات</div>
+                <div class="dash-kpi-cell">
+                  <div class="dash-kpi-label">المحافظات</div>
+                  <div class="dash-kpi-val">{{ backendUniqueGovernoratesCount || 0 }}</div>
                 </div>
-                <div class="pa-3 border-e border-slate-200 text-center">
-                  <div class="text-h6 font-weight-black text-teal-darken-1">{{ backendUniqueDirectoratesCount || 0 }}</div>
-                  <div class="text-caption font-weight-bold text-medium-emphasis">مكاتب المديريات</div>
+                <div class="dash-kpi-cell">
+                  <div class="dash-kpi-label">المديريات</div>
+                  <div class="dash-kpi-val">{{ backendUniqueDirectoratesCount || 0 }}</div>
                 </div>
-                <div class="pa-3 border-e border-slate-200 text-center">
-                  <div class="text-h6 font-weight-black text-purple-darken-1">{{ backendUniqueCentersCount || 0 }}</div>
-                  <div class="text-caption font-weight-bold text-medium-emphasis">المراكز الامتحانية</div>
+                <div class="dash-kpi-cell">
+                  <div class="dash-kpi-label">المراكز الامتحانية</div>
+                  <div class="dash-kpi-val">{{ backendUniqueCentersCount || 0 }}</div>
                 </div>
-                <div class="pa-3 border-e border-slate-200 text-center">
-                  <div class="text-h6 font-weight-black text-success">{{ backendUniqueSchoolsCount || 0 }}</div>
-                  <div class="text-caption font-weight-bold text-medium-emphasis">المدارس</div>
+                <div class="dash-kpi-cell">
+                  <div class="dash-kpi-label">المدارس</div>
+                  <div class="dash-kpi-val">{{ backendUniqueSchoolsCount || 0 }}</div>
                 </div>
-                <div class="pa-3 text-center">
-                  <div class="text-h6 font-weight-black text-slate-900">{{ (selectedExam.versionsList || []).length }}</div>
-                  <div class="text-caption font-weight-bold text-medium-emphasis">النماذج الموزعة</div>
+                <div class="dash-kpi-cell">
+                  <div class="dash-kpi-label">النماذج الموزعة</div>
+                  <div class="dash-kpi-val">{{ (selectedExam.versionsList || []).length }}</div>
                 </div>
               </div>
 
-              <!-- Collapsible Geographic Breakdown (Governorates / Directorates / Exam Centers / Schools) -->
+              <!-- Collapsible Geographic Distribution Table -->
               <div
                 v-if="geographicBreakdown && geographicBreakdown.length"
-                class="rounded-xl border border-slate-200 overflow-hidden bg-white mb-4"
+                class="exam-doc-card mb-5"
               >
                 <div
-                  class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 d-flex align-center justify-space-between cursor-pointer"
+                  class="exam-doc-card-head cursor-pointer"
                   @click="showGeoBreakdown = !showGeoBreakdown"
                 >
-                  <div class="d-flex align-center gap-2">
-                    <v-icon size="17" color="primary">mdi-map-marker-multiple-outline</v-icon>
-                    <span class="text-caption font-weight-black text-slate-800">
-                      ملخص التوزيع الجغرافي (المحافظات / المديريات / المراكز الامتحانية / المدارس) — {{ geographicBreakdown.length }} جهة
-                    </span>
-                  </div>
+                  <span class="exam-doc-card-title">
+                    <v-icon size="16" class="me-1">mdi-map-marker-multiple-outline</v-icon>
+                    التوزيع الجغرافي على المراكز والمدارس
+                    <span class="dash-count-pill ms-2">{{ geographicBreakdown.length }} جهة</span>
+                  </span>
                   <v-btn
                     size="x-small"
                     variant="text"
-                    color="primary"
+                    color="secondary"
+                    class="font-weight-bold"
                     :append-icon="showGeoBreakdown ? 'mdi-chevron-up' : 'mdi-chevron-down'"
                   >
-                    {{ showGeoBreakdown ? 'إخفاء' : 'عرض التفاصيل' }}
+                    {{ showGeoBreakdown ? 'إخفاء الجدول' : 'عرض التوزيع' }}
                   </v-btn>
                 </div>
 
-                <v-table v-if="showGeoBreakdown" density="compact" class="official-key-table bg-transparent">
+                <v-table v-if="showGeoBreakdown" density="compact" class="official-key-table dash-geo-table bg-transparent">
                   <thead>
                     <tr>
-                      <th class="font-weight-black">المحافظة</th>
-                      <th class="font-weight-black">مكتب المديرية</th>
-                      <th class="font-weight-black">المركز الامتحاني</th>
-                      <th class="font-weight-black">المدرسة</th>
-                      <th class="text-center font-weight-black">عدد الطلاب</th>
-                      <th class="text-center font-weight-black">النماذج الموزعة</th>
+                      <th class="font-weight-bold">المحافظة</th>
+                      <th class="font-weight-bold">مكتب المديرية</th>
+                      <th class="font-weight-bold">المركز الامتحاني</th>
+                      <th class="font-weight-bold">المدرسة</th>
+                      <th class="text-center font-weight-bold">الطلاب</th>
+                      <th class="text-center font-weight-bold">النماذج</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr v-for="(row, gIdx) in geographicBreakdown" :key="gIdx">
-                      <td class="font-weight-medium">{{ row.governorateName }}</td>
-                      <td>{{ row.directorateName }}</td>
-                      <td class="font-weight-bold text-indigo">
+                      <td class="text-body-2">{{ row.governorateName }}</td>
+                      <td class="text-body-2 text-medium-emphasis">{{ row.directorateName }}</td>
+                      <td class="text-body-2 font-weight-bold">
                         {{ row.examCenterName }}
-                        <span v-if="row.examCenterCode" class="text-caption font-mono text-medium-emphasis">({{ row.examCenterCode }})</span>
+                        <span v-if="row.examCenterCode" class="text-caption font-mono text-medium-emphasis ms-1">({{ row.examCenterCode }})</span>
                       </td>
-                      <td class="font-weight-medium text-slate-900">{{ row.schoolName }}</td>
-                      <td class="text-center font-mono font-weight-bold text-primary">{{ row.studentsCount }}</td>
-                      <td class="text-center font-mono font-weight-bold text-teal-darken-1">{{ row.modelsCount }}</td>
+                      <td class="text-body-2">{{ row.schoolName }}</td>
+                      <td class="text-center font-mono font-weight-bold">{{ row.studentsCount }}</td>
+                      <td class="text-center font-mono text-medium-emphasis">{{ row.modelsCount }}</td>
                     </tr>
                   </tbody>
                 </v-table>
               </div>
 
-              <!-- Controls Toolbar: Title + Filter by Version + Refresh -->
-              <div class="d-flex align-center justify-space-between mb-4 flex-wrap gap-2">
-                <h4 class="text-subtitle-1 font-weight-black d-flex align-center gap-2">
-                  <v-icon size="20" color="primary">mdi-format-list-bulleted</v-icon>
-                  قائمة الطلاب المسجلين
-                </h4>
-                <div class="d-flex align-center gap-2">
-                  <div
-                    v-if="totalStudentsCount > 0 || (studentsTableItems.results && studentsTableItems.results.length > 0)"
-                    style="min-width: 190px; max-width: 240px;"
-                  >
-                    <auto-list
-                      v-model="studentsFilterVersion"
-                      name="LocalTextOption"
-                      :objects="studentsVersionOptions"
-                      cols="12"
-                      class="pa-0"
-                      label="تصفية بالنموذج"
-                      icon="filter-variant"
-                      :add="false"
-                    />
-                  </div>
-                  <custom-btn
-                    label="تحديث"
-                    icon="mdi-refresh"
-                    variant="tonal"
-                    color="primary"
-                    :loading="loadingStudents"
-                    :click="() => fetchRegisteredStudents()"
-                  />
-                </div>
-              </div>
-
-              <!-- Empty state alert if loaded and count is 0 -->
+              <!-- Empty state banner if not approved or 0 students -->
               <v-alert
                 v-if="!loadingStudents && totalStudentsCount === 0 && (!studentsTableItems.results || studentsTableItems.results.length === 0)"
                 :type="selectedExam.is_approved ? 'info' : 'warning'"
                 variant="tonal"
-                class="rounded-xl mb-4"
+                class="rounded-xl mb-5"
                 :icon="selectedExam.is_approved ? 'mdi-account-off-outline' : 'mdi-alert-circle-outline'"
               >
                 <div class="font-weight-bold mb-1">
@@ -950,11 +936,11 @@
                 <v-btn
                   v-if="!selectedExam.is_approved || totalStudentsCount === 0"
                   variant="flat"
-                  color="success"
+                  color="primary"
                   size="small"
                   rounded="lg"
-                  class="font-weight-bold text-white mt-1"
-                  prepend-icon="mdi-check-decagram"
+                  class="font-weight-bold mt-1"
+                  prepend-icon="mdi-check-decagram-outline"
                   :loading="approvingExamId === selectedExam.id"
                   @click="confirmApproveExam(selectedExam)"
                 >
@@ -962,8 +948,48 @@
                 </v-btn>
               </v-alert>
 
-              <!-- Custom Data Table -->
-              <div class="main-card rounded-2xl overflow-hidden mb-4">
+              <!-- Unified Registered Students Roster Card (Single Clean Frame — No Nested Double Borders) -->
+              <div class="exam-doc-card">
+                <div class="exam-doc-card-head flex-wrap gap-3 py-3">
+                  <div class="d-flex align-center gap-2">
+                    <v-icon size="17">mdi-account-details-outline</v-icon>
+                    <span class="exam-doc-card-title">كشف الطلاب المسكّنين وأرقام الجلوس</span>
+                    <span
+                      v-if="studentsTableItems.pagination?.count"
+                      class="dash-count-pill"
+                    >
+                      {{ studentsTableItems.pagination.count }} سجل
+                    </span>
+                  </div>
+
+                  <div class="d-flex align-center gap-2 flex-wrap">
+                    <v-select
+                      v-if="totalStudentsCount > 0 || (studentsTableItems.results && studentsTableItems.results.length > 0)"
+                      v-model="studentsFilterVersion"
+                      :items="studentsVersionOptions"
+                      item-title="text"
+                      item-value="value"
+                      label="تصفية بالنموذج"
+                      density="compact"
+                      variant="outlined"
+                      hide-details
+                      style="min-width: 175px; max-width: 210px;"
+                    />
+                    <v-btn
+                      variant="outlined"
+                      color="secondary"
+                      size="small"
+                      rounded="lg"
+                      class="font-weight-bold dash-neutral-btn"
+                      prepend-icon="mdi-refresh"
+                      :loading="loadingStudents"
+                      @click="fetchRegisteredStudents()"
+                    >
+                      تحديث
+                    </v-btn>
+                  </div>
+                </div>
+
                 <custom-data-table
                   :headers="studentsHeaders"
                   :items="studentsTableItems"
@@ -979,52 +1005,52 @@
                   <template v-slot:item-slot="{ item, key }">
                     <!-- Student Name -->
                     <template v-if="key === 'studentName'">
-                      <span class="font-weight-bold text-subtitle-2">{{ item.studentName }}</span>
+                      <span class="font-weight-bold text-body-2">{{ item.studentName }}</span>
                     </template>
 
                     <!-- Academic Number -->
                     <template v-else-if="key === 'academicNumber'">
-                      <span class="font-mono text-body-2">{{ item.academicNumber || '-' }}</span>
+                      <span class="font-mono text-body-2 text-medium-emphasis">{{ item.academicNumber || '—' }}</span>
                     </template>
 
                     <!-- Seat Number -->
                     <template v-else-if="key === 'seatNumber'">
-                      <span class="font-mono font-weight-bold text-body-2">{{ item.seatNumber || '-' }}</span>
+                      <span class="font-mono font-weight-bold text-body-2">{{ item.seatNumber || '—' }}</span>
                     </template>
 
                     <!-- Secret Number -->
                     <template v-else-if="key === 'secretNumber'">
-                      <span class="font-mono text-caption text-medium-emphasis">{{ item.secretNumber || '-' }}</span>
+                      <span class="font-mono text-caption text-medium-emphasis">{{ item.secretNumber || '—' }}</span>
                     </template>
 
                     <!-- Version Code -->
                     <template v-else-if="key === 'versionCode'">
-                      <span class="font-mono font-weight-medium text-body-2">نموذج {{ item.versionCode }}</span>
+                      <span class="dash-model-tag">{{ item.versionCode }}</span>
                     </template>
 
                     <!-- Exam Center Name -->
                     <template v-else-if="key === 'examCenterName'">
-                      <div class="text-body-2 font-weight-bold text-indigo">
-                        {{ item.examCenterName || '-' }}
-                        <span v-if="item.committeeName && item.committeeName !== '-'" class="text-caption text-medium-emphasis d-block">
+                      <div class="py-1">
+                        <div class="text-body-2 font-weight-bold">{{ item.examCenterName || '—' }}</div>
+                        <div v-if="item.committeeName && item.committeeName !== '-'" class="text-caption text-medium-emphasis">
                           {{ item.committeeName }}
-                        </span>
+                        </div>
                       </div>
                     </template>
 
                     <!-- School Name -->
                     <template v-else-if="key === 'schoolName'">
-                      <span class="text-body-2 font-weight-medium">{{ item.schoolName || '-' }}</span>
+                      <span class="text-body-2">{{ item.schoolName || '—' }}</span>
                     </template>
 
                     <!-- Directorate Name -->
                     <template v-else-if="key === 'directorateName'">
-                      <span class="text-body-2 text-medium-emphasis">{{ item.directorateName || '-' }}</span>
+                      <span class="text-body-2 text-medium-emphasis">{{ item.directorateName || '—' }}</span>
                     </template>
 
                     <!-- Governorate Name -->
                     <template v-else-if="key === 'governorateName'">
-                      <span class="text-body-2 font-weight-medium">{{ item.governorateName || '-' }}</span>
+                      <span class="text-body-2 text-medium-emphasis">{{ item.governorateName || '—' }}</span>
                     </template>
 
                     <template v-else>
@@ -1838,6 +1864,21 @@ export default {
     studentsFilterVersion() {
       this.fetchRegisteredStudents({ params: { page: 1 } })
     },
+    dashboardTab(val) {
+      if (val === 1) {
+        this.ensureDashboardVersionQuestions(this.activeVersionIndex)
+      }
+    },
+    activeVersionIndex(idx) {
+      if (this.dashboardTab === 1) {
+        this.ensureDashboardVersionQuestions(idx)
+      }
+    },
+    printVersionIndex(idx) {
+      if (this.printPreviewDialog) {
+        this.ensureDashboardVersionQuestions(idx)
+      }
+    },
   },
 
   data() {
@@ -1893,6 +1934,7 @@ export default {
       dashboardTab: 0,
       activeVersionIndex: 0,
       versionSubTab: 0,
+      loadingDashboardVersion: false,
       showCorrectInQuestions: false,
       // Students
       studentsTableItems: { results: [], pagination: { count: 0, num_pages: 1, current_page: 1, page_size: 10 } },
@@ -2269,6 +2311,27 @@ export default {
       }
     },
 
+    async ensureDashboardVersionQuestions(versionIdx = 0) {
+      const versions = this.examDetails?.versions
+      if (!this.selectedExam?.id || !Array.isArray(versions) || !versions.length) return
+      const target = versions[versionIdx] || versions[0]
+      if (!target || target.questions_loaded) return
+      this.loadingDashboardVersion = true
+      try {
+        const res = await examsService.getExamVersionQuestions(this.selectedExam.id, target.id)
+        if (res?.success) {
+          target.questions = res.questions || []
+          target.questions_count = res.questions_count ?? target.questions.length
+          target.total_marks = res.total_marks ?? target.total_marks
+          target.questions_loaded = true
+        }
+      } catch (err) {
+        console.error('Failed to lazy-load dashboard version questions:', err)
+      } finally {
+        this.loadingDashboardVersion = false
+      }
+    },
+
     async openDashboard(exam, initialTab = 0) {
       this.selectedExam = exam
       this.dashboardTab = initialTab
@@ -2279,31 +2342,37 @@ export default {
       this.totalStudentsCount = exam.students_count ?? exam.studentsCount ?? 0
       this.backendUniqueSchoolsCount = 0
       this.studentsTableItems = { results: [], pagination: { count: 0, num_pages: 1, current_page: 1, page_size: 10 } }
-      
-      try {
-        const details = await examsService.getExamModelsDetails(exam.id)
-        this.examDetails = details
-      } catch (err) {
-        console.error("Failed to load exam details for dashboard", err)
-      }
 
-      // Load registered students via backend pagination
-      await this.fetchRegisteredStudents()
-
-      // Load dashboard data (for classTrack info etc.)
-      try {
-        const dashData = await examsService.getArchivedExamDashboard(exam.id)
-        this.examDashboardData = dashData
-        if (dashData && dashData.isApproved !== undefined) {
-          this.selectedExam.is_approved = dashData.isApproved
-          if (dashData.studentsCount !== undefined) {
-            this.selectedExam.studentsCount = dashData.studentsCount
-            this.totalStudentsCount = dashData.studentsCount
+      // Fetch lightweight summary, registered students, and dashboard metadata in parallel
+      const detailsPromise = examsService.getExamModelsDetails(exam.id, { include_questions: false })
+        .then(details => {
+          this.examDetails = details
+          if (initialTab === 1) {
+            return this.ensureDashboardVersionQuestions(0)
           }
-        }
-      } catch (err) {
-        console.error("Failed to load dashboard data", err)
-      }
+        })
+        .catch(err => {
+          console.error("Failed to load exam details for dashboard", err)
+        })
+
+      const studentsPromise = this.fetchRegisteredStudents()
+
+      const dashPromise = examsService.getArchivedExamDashboard(exam.id)
+        .then(dashData => {
+          this.examDashboardData = dashData
+          if (dashData && dashData.isApproved !== undefined) {
+            this.selectedExam.is_approved = dashData.isApproved
+            if (dashData.studentsCount !== undefined) {
+              this.selectedExam.studentsCount = dashData.studentsCount
+              this.totalStudentsCount = dashData.studentsCount
+            }
+          }
+        })
+        .catch(err => {
+          console.error("Failed to load dashboard data", err)
+        })
+
+      await Promise.all([detailsPromise, studentsPromise, dashPromise])
     },
 
     async fetchRegisteredStudents(tableParams = null) {
@@ -2386,16 +2455,19 @@ export default {
       this.printPreviewDialog = false
     },
 
-    openPrintDialog(type = 'questions') {
+    async openPrintDialog(type = 'questions') {
       this.printModalType = type
       this.printVersionIndex = this.activeVersionIndex || 0
       this.printSheetMode = type === 'key' ? 'key' : 'blank'
       this.printPreviewDialog = true
       if (!this.examDetails && this.selectedExam?.id) {
-        examsService.getExamModelsDetails(this.selectedExam.id).then(details => {
-          this.examDetails = details
-        }).catch(err => console.error("Error loading exam details:", err))
+        try {
+          this.examDetails = await examsService.getExamModelsDetails(this.selectedExam.id, { include_questions: false })
+        } catch (err) {
+          console.error("Error loading exam details:", err)
+        }
       }
+      await this.ensureDashboardVersionQuestions(this.printVersionIndex)
     },
 
     triggerPrint() {
@@ -2977,6 +3049,339 @@ export default {
 .official-key-table th {
   background: rgba(148, 163, 184, 0.08) !important;
   font-size: 0.8rem !important;
+}
+
+/* ── Official Exam Workspace & Seating Roster (Calm Institutional Design) ── */
+.dash-header-card {
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.dash-breadcrumb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 18px;
+  background: rgba(148, 163, 184, 0.06);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.dash-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 10px;
+  margin-inline-start: -8px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: rgb(var(--v-theme-primary));
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.dash-back-link:hover {
+  background: rgba(var(--v-theme-primary), 0.08);
+}
+
+.dash-crumb-sep {
+  color: rgba(var(--v-theme-on-surface), 0.35);
+  font-size: 0.8rem;
+}
+
+.dash-crumb-code {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.65);
+}
+
+.dash-mode-text {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.58);
+}
+
+.dash-header-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px 18px;
+}
+
+.dash-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: rgb(var(--v-theme-on-surface));
+  margin: 0 0 4px 0;
+}
+
+.dash-meta-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: rgba(var(--v-theme-on-surface), 0.64);
+}
+
+.dash-meta-dot {
+  color: rgba(var(--v-theme-on-surface), 0.3);
+}
+
+.dash-neutral-btn {
+  border-color: rgba(148, 163, 184, 0.42) !important;
+  color: rgb(var(--v-theme-on-surface)) !important;
+}
+
+.dash-workspace-card {
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.dash-tabs-bar {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(148, 163, 184, 0.03);
+}
+
+.dash-tab-item {
+  font-weight: 700 !important;
+  font-size: 0.85rem !important;
+  letter-spacing: 0 !important;
+  min-height: 46px !important;
+}
+
+.dash-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  margin-inline-start: 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(148, 163, 184, 0.16);
+  color: rgba(var(--v-theme-on-surface), 0.78);
+}
+
+.dash-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
+  overflow: hidden;
+}
+
+.dash-kpi-cell {
+  padding: 13px 16px;
+  border-inline-end: 1px solid rgba(148, 163, 184, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dash-kpi-cell:last-child {
+  border-inline-end: none;
+}
+
+.dash-kpi-cell.is-primary {
+  background: rgba(var(--v-theme-primary), 0.04);
+}
+
+.dash-kpi-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.62);
+}
+
+.dash-kpi-val {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: rgb(var(--v-theme-on-surface));
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-kpi-cell.is-primary .dash-kpi-val {
+  color: rgb(var(--v-theme-primary));
+}
+
+.dash-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(148, 163, 184, 0.14);
+  color: rgba(var(--v-theme-on-surface), 0.72);
+}
+
+.dash-model-tag {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: rgba(148, 163, 184, 0.08);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.dash-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(148, 163, 184, 0.04);
+}
+
+.dash-check-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.dash-check-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.78);
+}
+
+.exam-status-dot.is-ok {
+  background: #16a34a;
+}
+
+.exam-status-dot.is-wait {
+  background: #d97706;
+}
+
+.dash-mini-geo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgb(var(--v-theme-surface));
+}
+
+.dash-mini-geo-cell {
+  padding: 9px 6px;
+  text-align: center;
+  border-inline-end: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.dash-mini-geo-cell:last-child {
+  border-inline-end: none;
+}
+
+.dash-mini-geo-val {
+  font-size: 1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.dash-mini-geo-lbl {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.58);
+}
+
+.dash-subbar {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgba(148, 163, 184, 0.05);
+}
+
+.dash-border-t {
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.dash-border-b {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.dash-tinted-head {
+  background: rgba(148, 163, 184, 0.06);
+}
+
+.dash-model-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgb(var(--v-theme-surface));
+}
+
+.dash-inline-meta {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+
+.dash-geo-table tbody tr:hover {
+  background: rgba(148, 163, 184, 0.05);
+}
+
+@media (max-width: 960px) {
+  .dash-kpi-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dash-kpi-cell:nth-child(3) {
+    border-inline-end: none;
+  }
+  .dash-kpi-cell:nth-child(1),
+  .dash-kpi-cell:nth-child(2),
+  .dash-kpi-cell:nth-child(3) {
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  }
+}
+
+@media (max-width: 600px) {
+  .dash-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dash-kpi-cell:nth-child(even) {
+    border-inline-end: none;
+  }
+  .dash-kpi-cell:nth-child(3) {
+    border-inline-end: 1px solid rgba(148, 163, 184, 0.22);
+  }
+  .dash-kpi-cell:nth-child(1),
+  .dash-kpi-cell:nth-child(2),
+  .dash-kpi-cell:nth-child(3),
+  .dash-kpi-cell:nth-child(4) {
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  }
 }
 
 @media print {

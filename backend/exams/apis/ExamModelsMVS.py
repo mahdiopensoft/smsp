@@ -3,8 +3,11 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import status
 from django.db import models, transaction
+from django.db.models import Count, Prefetch, Q, Sum, Value, FloatField
+from django.db.models.functions import Coalesce
 import random
 
+from bank.models.Answer import Answer
 from exams.models.Exam import Exam
 from exams.models.ExamVersion import ExamVersion
 from exams.models.ExamQuestionOrder import ExamQuestionOrder
@@ -21,80 +24,137 @@ class ExamModelsMVS(AllMVS):
     queryset = Exam.objects.select_related('subject', 'year').prefetch_related('versions')
     serializer_class = ExamSerializer
 
+    @staticmethod
+    def _serialize_version_questions(q_orders):
+        """Serialize prefetched ExamQuestionOrder rows without triggering N+1 queries."""
+        questions_data = []
+        version_total_marks = 0.0
+        for qo in q_orders:
+            q = qo.question
+            raw_opts = [
+                opt for opt in q.options.all()
+                if not getattr(opt, 'is_deleted', False)
+            ]
+            raw_opts.sort(key=lambda o: (o.order_index if o.order_index is not None else 0, o.id))
+            options_data = [
+                {
+                    "id": opt.id,
+                    "orderIndex": opt.order_index,
+                    "text": opt.text,
+                    "isTrue": opt.isTrue,
+                    "image": opt.image.url if opt.image else None,
+                    "latex": opt.latex,
+                }
+                for opt in raw_opts
+            ]
+
+            unit_name = 'عام'
+            lesson_name = 'عام'
+            if q.lesson_id and q.lesson:
+                lesson_name = q.lesson.name_ar
+                if getattr(q.lesson, 'unit_id', None) and q.lesson.unit:
+                    unit_name = q.lesson.unit.name_ar
+            elif getattr(q, 'school_lesson_id', None) and q.school_lesson:
+                lesson_name = q.school_lesson.name_ar
+                if getattr(q.school_lesson, 'unit_id', None) and q.school_lesson.unit:
+                    unit_name = q.school_lesson.unit.name_ar
+
+            assigned_mark = float(
+                qo.assigned_mark if qo.assigned_mark is not None else (q.defaultMark or 1.0)
+            )
+            version_total_marks += assigned_mark
+
+            questions_data.append({
+                "id": q.id,
+                "orderId": qo.id,
+                "orderIndex": qo.orderIndex,
+                "content": q.content,
+                "image": q.image.url if q.image else None,
+                "sectionHeader": getattr(q, 'section_header', None) or "",
+                "questionType": q.questionType,
+                "difficulty": q.difficulty,
+                "bloomLevel": q.bloomLevel,
+                "assignedMark": assigned_mark,
+                "unitName": unit_name,
+                "lessonName": lesson_name,
+                "options": options_data,
+                "isTrue": q.isTrue,
+                "answerText": q.answerText,
+                "sourceOrigin": getattr(q, 'source_origin', 'bank'),
+                "isLocked": bool(getattr(q, 'is_locked', False)),
+            })
+
+        return questions_data, round(version_total_marks, 2)
+
     @action(detail=True, methods=['get'])
     def details(self, request, pk=None):
         """
-        Get full detailed structure of an exam and its models (versions)
-        with all question orders, options, correct answers, images, marks,
-        cryptographic hashes, and import batch audit records.
+        Get detailed structure of an exam and its models (versions).
+        Supports `?include_questions=false` for fast lightweight table loading
+        (uses DB-level Count/Sum aggregation instead of serializing thousands of questions).
         """
         try:
             exam = Exam.objects.select_related('subject', 'year', 'class_track').get(pk=pk, is_deleted=False)
         except Exam.DoesNotExist:
             return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
 
-        versions = ExamVersion.objects.filter(
-            exam=exam,
-            is_deleted=False
-        ).select_related('import_batch').prefetch_related(
-            'question_orders__question__options',
-            'question_orders__question__lesson__unit'
-        ).order_by('sequence_order', 'versionCode', 'id')
+        include_questions_param = str(request.query_params.get('include_questions', 'true')).strip().lower()
+        include_questions = include_questions_param not in ('false', '0', 'no')
+
+        if include_questions:
+            active_options_prefetch = Prefetch(
+                'question__options',
+                queryset=Answer.objects.filter(is_deleted=False).order_by('order_index', 'id'),
+            )
+            active_orders_prefetch = Prefetch(
+                'question_orders',
+                queryset=ExamQuestionOrder.objects.filter(is_deleted=False)
+                .select_related('question', 'question__lesson__unit', 'question__school_lesson__unit')
+                .prefetch_related(active_options_prefetch)
+                .order_by('orderIndex', 'id'),
+                to_attr='active_question_orders',
+            )
+            versions = ExamVersion.objects.filter(
+                exam=exam,
+                is_deleted=False,
+            ).select_related('import_batch').prefetch_related(
+                active_orders_prefetch,
+            ).order_by('sequence_order', 'versionCode', 'id')
+        else:
+            versions = ExamVersion.objects.filter(
+                exam=exam,
+                is_deleted=False,
+            ).select_related('import_batch').annotate(
+                agg_questions_count=Count(
+                    'question_orders',
+                    filter=Q(question_orders__is_deleted=False),
+                ),
+                agg_total_marks=Coalesce(
+                    Sum(
+                        Coalesce(
+                            'question_orders__assigned_mark',
+                            'question_orders__question__defaultMark',
+                            Value(1.0),
+                            output_field=FloatField(),
+                        ),
+                        filter=Q(question_orders__is_deleted=False),
+                        output_field=FloatField(),
+                    ),
+                    Value(0.0),
+                    output_field=FloatField(),
+                ),
+            ).order_by('sequence_order', 'versionCode', 'id')
 
         enriched_versions = []
         for v in versions:
-            q_orders = v.question_orders.filter(is_deleted=False).order_by('orderIndex', 'id')
-            questions_data = []
-            version_total_marks = 0.0
-            for qo in q_orders:
-                q = qo.question
-                options_data = [
-                    {
-                        "id": opt.id,
-                        "orderIndex": opt.order_index,
-                        "text": opt.text,
-                        "isTrue": opt.isTrue,
-                        "image": opt.image.url if opt.image else None,
-                        "latex": opt.latex,
-                    }
-                    for opt in q.options.filter(is_deleted=False).order_by('order_index', 'id')
-                ]
-
-                unit_name = 'عام'
-                lesson_name = 'عام'
-                if q.lesson:
-                    lesson_name = q.lesson.name_ar
-                    if hasattr(q.lesson, 'unit') and q.lesson.unit:
-                        unit_name = q.lesson.unit.name_ar
-                elif getattr(q, 'school_lesson', None):
-                    lesson_name = q.school_lesson.name_ar
-                    if getattr(q.school_lesson, 'unit', None):
-                        unit_name = q.school_lesson.unit.name_ar
-
-                assigned_mark = float(
-                    qo.assigned_mark if qo.assigned_mark is not None else (q.defaultMark or 1.0)
-                )
-                version_total_marks += assigned_mark
-
-                questions_data.append({
-                    "id": q.id,
-                    "orderId": qo.id,
-                    "orderIndex": qo.orderIndex,
-                    "content": q.content,
-                    "image": q.image.url if q.image else None,
-                    "sectionHeader": getattr(q, 'section_header', None) or "",
-                    "questionType": q.questionType,
-                    "difficulty": q.difficulty,
-                    "bloomLevel": q.bloomLevel,
-                    "assignedMark": assigned_mark,
-                    "unitName": unit_name,
-                    "lessonName": lesson_name,
-                    "options": options_data,
-                    "isTrue": q.isTrue,
-                    "answerText": q.answerText,
-                    "sourceOrigin": getattr(q, 'source_origin', 'bank'),
-                    "isLocked": bool(getattr(q, 'is_locked', False)),
-                })
+            if include_questions:
+                q_orders = getattr(v, 'active_question_orders', [])
+                questions_data, version_total_marks = self._serialize_version_questions(q_orders)
+                q_count = len(questions_data)
+            else:
+                questions_data = []
+                q_count = int(getattr(v, 'agg_questions_count', 0) or 0)
+                version_total_marks = round(float(getattr(v, 'agg_total_marks', 0.0) or 0.0), 2)
 
             enriched_versions.append({
                 "id": v.id,
@@ -107,8 +167,9 @@ class ExamModelsMVS(AllMVS):
                 "key_status": getattr(v, 'key_status', 'DRAFT'),
                 "answer_key_hash": getattr(v, 'answer_key_hash', None),
                 "import_batch_id": v.import_batch_id,
-                "questions_count": len(questions_data),
-                "total_marks": round(version_total_marks, 2),
+                "questions_count": q_count,
+                "total_marks": version_total_marks,
+                "questions_loaded": include_questions,
                 "model_group_index": getattr(v, 'model_group_index', 0),
                 "difficulty_profile": getattr(v, 'difficulty_profile', 'mixed'),
                 "difficulty_profile_display": v.get_difficulty_profile_display() if hasattr(v, 'get_difficulty_profile_display') else getattr(v, 'difficulty_profile', 'mixed'),
@@ -116,10 +177,10 @@ class ExamModelsMVS(AllMVS):
                 "questions": questions_data
             })
 
-        batches_qs = ExamModelImportBatch.objects.filter(
+        batches_qs = list(ExamModelImportBatch.objects.filter(
             exam=exam,
             is_deleted=False
-        ).select_related('uploaded_by').order_by('-created_at')
+        ).select_related('uploaded_by').order_by('-created_at'))
         import_batches = [
             {
                 "id": b.id,
@@ -162,6 +223,44 @@ class ExamModelsMVS(AllMVS):
             "auxiliary_assets": auxiliary_assets,
             "import_batches": import_batches,
             "versions": enriched_versions
+        })
+
+    @action(detail=True, methods=['get'], url_path='version-questions')
+    def version_questions(self, request, pk=None):
+        """
+        Lazy-load the ordered questions and options of a single ExamVersion on demand
+        (used when opening or navigating inside the Model Preview dialog).
+        """
+        version_id = request.query_params.get('version_id') or request.query_params.get('versionId')
+        if not version_id:
+            return Response({"success": False, "message": "يجب تحديد معرف النموذج"}, status=status.HTTP_400_BAD_REQUEST)
+
+        version = ExamVersion.objects.filter(
+            pk=version_id,
+            exam_id=pk,
+            is_deleted=False,
+        ).first()
+        if not version:
+            return Response({"success": False, "message": "النموذج غير موجود"}, status=status.HTTP_404_NOT_FOUND)
+
+        active_options_prefetch = Prefetch(
+            'question__options',
+            queryset=Answer.objects.filter(is_deleted=False).order_by('order_index', 'id'),
+        )
+        q_orders = list(
+            ExamQuestionOrder.objects.filter(examVersion=version, is_deleted=False)
+            .select_related('question', 'question__lesson__unit', 'question__school_lesson__unit')
+            .prefetch_related(active_options_prefetch)
+            .order_by('orderIndex', 'id')
+        )
+        questions_data, version_total_marks = self._serialize_version_questions(q_orders)
+
+        return Response({
+            "success": True,
+            "version_id": version.id,
+            "questions_count": len(questions_data),
+            "total_marks": version_total_marks,
+            "questions": questions_data,
         })
 
     @action(detail=False, methods=['post'], url_path='shuffle')

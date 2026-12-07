@@ -1,7 +1,10 @@
 <template>
-  <div class="qb-print-key-v4 pa-4 pa-md-8">
+  <div class="qb-print-key-v4" :class="dialogMode ? 'pa-2' : 'pa-4 pa-md-8'">
     <!-- Non-printable Action Header -->
-    <div class="d-print-none mb-6 d-flex align-center justify-space-between flex-wrap gap-3 pa-4 rounded-2xl main-card">
+    <div
+      v-if="!dialogMode"
+      class="d-print-none mb-6 d-flex align-center justify-space-between flex-wrap gap-3 pa-4 rounded-2xl main-card"
+    >
       <div class="d-flex align-center">
         <back-to class="me-2" @click="router.back()" />
         <v-avatar size="40" color="primary" variant="tonal" class="me-3 rounded-xl">
@@ -25,6 +28,31 @@
       </div>
     </div>
 
+    <!-- Compact Dialog Action Bar -->
+    <div
+      v-else
+      class="d-print-none mb-4 d-flex align-center justify-space-between flex-wrap gap-3 pa-3 px-4 rounded-xl main-card"
+    >
+      <div class="d-flex align-center gap-2 flex-wrap text-body-2">
+        <v-icon size="18" color="primary">mdi-key-variant</v-icon>
+        <span class="font-weight-bold">{{ modelLabel }}</span>
+        <span v-if="enrichedQuestions.length" class="text-caption text-medium-emphasis">
+          • {{ enrichedQuestions.length }} سؤالاً
+        </span>
+      </div>
+      <div class="d-flex align-center gap-2">
+        <custom-btn
+          type="add"
+          label="طباعة مفتاح الإجابة"
+          icon="mdi-printer"
+          color="primary"
+          class="font-weight-bold px-5"
+          :disabled="loading || !exam"
+          :click="print"
+        />
+      </div>
+    </div>
+
     <!-- Loading State -->
     <div v-if="loading" class="text-center py-12 main-card rounded-2xl">
       <v-progress-circular indeterminate color="primary" size="48" class="mb-3" />
@@ -32,7 +60,7 @@
     </div>
 
     <!-- Printable Content Paper Container -->
-    <div class="print-paper-sheet pa-8 rounded-2xl mx-auto" v-else-if="exam">
+    <div ref="paperSheetRef" class="print-paper-sheet pa-8 rounded-2xl mx-auto" v-else-if="exam">
       <!-- Exam Paper Header -->
       <div class="text-center mb-8 pb-6 border-b border-slate-200">
         <div class="text-caption text-medium-emphasis mb-1">{{ ministryHeading }}</div>
@@ -92,10 +120,19 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '@/stores/dataStore'
 import { examsService } from '@/services/examsService'
+import { printElementInIframe } from './utils/dialogPrintHelper'
+
+const props = defineProps({
+  dialogMode: { type: Boolean, default: false },
+  examId: { type: [Number, String], default: null },
+  versionId: { type: [Number, String], default: null },
+  examData: { type: Object, default: null },
+  versionData: { type: Object, default: null },
+})
 
 const router = useRouter()
 const route = useRoute()
@@ -107,6 +144,7 @@ const enrichedQuestions = ref([])
 const modelLabel = ref('أ')
 const subjectName = ref('')
 const levelName = ref('')
+const paperSheetRef = ref(null)
 
 const ministryHeading = computed(() => {
   if (exam.value?.institution_type === 'institute') {
@@ -118,36 +156,62 @@ const ministryHeading = computed(() => {
   return 'الجمهورية اليمنية - وزارة التربية والتعليم'
 })
 
-onMounted(async () => {
+const applyExamAndVersion = (details, targetVersion, questionsList) => {
+  exam.value = details
+  subjectName.value = details.subjectName || details.subject_name || 'المادة الدراسية'
+  levelName.value = details.institution_type === 'institute'
+    ? (details.specialization_name || details.curriculum_name || 'التخصص المهني')
+    : (details.classTrackName || details.class_track_name || details.level_name || 'الصف العام')
+  modelLabel.value = targetVersion?.display_label || targetVersion?.versionCode || '1'
+  enrichedQuestions.value = (questionsList || []).map(q => ({
+    ...q,
+    assignedMark: q.assignedMark ?? 1,
+    answers: q.options || [],
+    options: q.options || [],
+  }))
+}
+
+const loadKeyData = async () => {
   loading.value = true
+  enrichedQuestions.value = []
   try {
-    const examId = Number(route.query.examId)
-    const requestedVersionId = route.query.versionId ? Number(route.query.versionId) : null
-    if (!examId) return
+    const resolvedExamId = Number(props.examId || props.examData?.id || route.query.examId)
+    const resolvedVersionId = props.versionId
+      ? Number(props.versionId)
+      : (props.versionData?.id ? Number(props.versionData.id) : (route.query.versionId ? Number(route.query.versionId) : null))
+    if (!resolvedExamId) return
 
-    // Primary path: Fetch directly from ExamModelsMVS.details (supports both bank_generated & isolated imported_models + specific versionId)
+    // Fast path for Dialog Mode when exam metadata is already available
+    if (props.examData && props.examData.id) {
+      const targetVersion = props.versionData || (props.examData.versions || []).find(v => Number(v.id) === resolvedVersionId) || props.examData.versions?.[0]
+      if (targetVersion) {
+        if (targetVersion.questions_loaded && Array.isArray(targetVersion.questions)) {
+          applyExamAndVersion(props.examData, targetVersion, targetVersion.questions)
+          return
+        }
+        const vRes = await examsService.getExamVersionQuestions(resolvedExamId, targetVersion.id)
+        const qs = vRes?.questions || []
+        targetVersion.questions = qs
+        targetVersion.questions_count = vRes?.questions_count ?? qs.length
+        targetVersion.total_marks = vRes?.total_marks ?? targetVersion.total_marks
+        targetVersion.questions_loaded = true
+        applyExamAndVersion(props.examData, targetVersion, qs)
+        return
+      }
+    }
+
+    // Primary path: Fetch lightweight summary + single requested version's questions
     try {
-      const details = await examsService.getExamModelsDetails(examId)
+      const details = await examsService.getExamModelsDetails(resolvedExamId, { include_questions: false })
       if (details && details.id) {
-        exam.value = details
-        subjectName.value = details.subjectName || 'المادة الدراسية'
-        levelName.value = details.institution_type === 'institute'
-          ? (details.specialization_name || details.curriculum_name || 'التخصص المهني')
-          : (details.class_track_name || details.level_name || 'الصف العام')
-
         const versions = details.versions || []
-        const targetVersion = requestedVersionId
-          ? (versions.find(v => Number(v.id) === requestedVersionId) || versions[0])
+        const targetVersion = resolvedVersionId
+          ? (versions.find(v => Number(v.id) === resolvedVersionId) || versions[0])
           : versions[0]
 
         if (targetVersion) {
-          modelLabel.value = targetVersion.display_label || targetVersion.versionCode || '1'
-          enrichedQuestions.value = (targetVersion.questions || []).map(q => ({
-            ...q,
-            assignedMark: q.assignedMark ?? 1,
-            answers: q.options || [],
-            options: q.options || [],
-          }))
+          const vRes = await examsService.getExamVersionQuestions(resolvedExamId, targetVersion.id)
+          applyExamAndVersion(details, targetVersion, vRes?.questions || [])
           return
         }
       }
@@ -156,6 +220,7 @@ onMounted(async () => {
     }
 
     // Legacy fallback
+    const examId = resolvedExamId
     let loadedExam = store.getById('exams', examId)
     if (!loadedExam) {
       try {
@@ -266,7 +331,18 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(loadKeyData)
+
+watch(
+  () => [props.examId, props.versionId, props.versionData?.id],
+  () => {
+    if (props.dialogMode) {
+      loadKeyData()
+    }
+  }
+)
 
 const getCorrectAnswer = (q) => {
   if (q.answers && q.answers.length > 0) {
@@ -290,7 +366,13 @@ const getBloomText = (level) => {
   return texts[level] || level || 'تطبيق'
 }
 
-const print = () => {
+const print = async () => {
+  if (props.dialogMode && paperSheetRef.value) {
+    await printElementInIframe(paperSheetRef.value, {
+      title: `مفتاح_الإجابة_${exam.value?.title || ''}_${modelLabel.value || ''}`,
+    })
+    return
+  }
   window.print()
 }
 </script>

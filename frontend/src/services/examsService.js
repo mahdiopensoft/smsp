@@ -41,8 +41,15 @@ export const examsService = {
     // 2. شاشة إدارة النماذج (Exam Models Management Screen)
     // Endpoint: api/exams/exam-models/
     // ========================================================
-    async getExamModelsDetails(examId) {
-        const { data } = await api.get(`${BASE}exam-models/${examId}/details/`)
+    async getExamModelsDetails(examId, params = {}) {
+        const { data } = await api.get(`${BASE}exam-models/${examId}/details/`, { params })
+        return data
+    },
+
+    async getExamVersionQuestions(examId, versionId) {
+        const { data } = await api.get(`${BASE}exam-models/${examId}/version-questions/`, {
+            params: { version_id: versionId },
+        })
         return data
     },
 

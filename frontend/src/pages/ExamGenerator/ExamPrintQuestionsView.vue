@@ -1,9 +1,9 @@
 <template>
-  <div class="qb-print-questions-v4 pa-4 pa-md-6">
+  <div class="qb-print-questions-v4" :class="dialogMode ? 'pa-2' : 'pa-4 pa-md-6'">
     <!-- Non-printable Action Header -->
-    <div class="d-print-none mb-4 pa-4 rounded-2xl main-card">
+    <div class="d-print-none mb-4 pa-3 px-4 rounded-2xl main-card">
       <div class="d-flex align-center justify-space-between flex-wrap gap-3">
-        <div class="d-flex align-center">
+        <div v-if="!dialogMode" class="d-flex align-center">
           <back-to class="me-2" @click="router.back()" />
           <v-avatar size="40" color="primary" variant="tonal" class="me-3 rounded-xl">
             <v-icon size="22">mdi-file-document-edit-outline</v-icon>
@@ -16,10 +16,17 @@
             </span>
           </div>
         </div>
+        <div v-else class="d-flex align-center gap-2 text-body-2">
+          <v-icon size="18" color="primary">mdi-file-document-edit-outline</v-icon>
+          <span class="font-weight-bold">{{ activeVersionLabel || activeVersionCode }}</span>
+          <span v-if="enrichedQuestions.length" class="text-caption text-medium-emphasis">
+            • {{ enrichedQuestions.length }} سؤالاً • {{ totalScore }} درجة
+          </span>
+        </div>
 
         <div class="d-flex align-center gap-2 flex-wrap">
-          <!-- Model Switcher (when exam has multiple models) -->
-          <div v-if="allVersions.length > 1" class="d-flex align-center gap-1">
+          <!-- Model Switcher (only in standalone page mode when exam has multiple models) -->
+          <div v-if="!dialogMode && allVersions.length > 1" class="d-flex align-center gap-1">
             <v-btn
               icon="mdi-chevron-right"
               size="x-small"
@@ -201,7 +208,7 @@
     </div>
 
     <!-- ═══ MODE 2: CLASSIC CARD PRINT SHEET (Preserved Legacy Option) ═══ -->
-    <div class="print-paper-sheet pa-8 rounded-2xl mx-auto" v-else-if="exam">
+    <div ref="classicPaperRef" class="print-paper-sheet pa-8 rounded-2xl mx-auto" v-else-if="exam">
       <div class="exam-paper-header mb-8 pb-6 border-b-2 border-slate-300 text-center">
         <div class="text-caption text-medium-emphasis mb-1">{{ ministryHeading }}</div>
         <h1 class="text-h4 font-weight-black mb-3">{{ exam.title }}</h1>
@@ -287,6 +294,15 @@ import { useDataStore } from '@/stores/dataStore'
 import { examsService } from '@/services/examsService'
 import YemeniOfficialQuestionPaper from '@/components/omr_templates/YemeniOfficialQuestionPaper.vue'
 import { resolvePaperMediaUrl } from '@/components/omr_templates/questionPaperEngine'
+import { printElementInIframe } from './utils/dialogPrintHelper'
+
+const props = defineProps({
+  dialogMode: { type: Boolean, default: false },
+  examId: { type: [Number, String], default: null },
+  versionId: { type: [Number, String], default: null },
+  examData: { type: Object, default: null },
+  versionData: { type: Object, default: null },
+})
 
 const router = useRouter()
 const route = useRoute()
@@ -302,6 +318,7 @@ const levelName = ref('')
 
 // Print layout controls
 const officialPaperRef = ref(null)
+const classicPaperRef = ref(null)
 const viewMode = ref('official_a3')
 const showStudentBar = ref(true)
 const calculatorPolicy = ref('none')
@@ -364,21 +381,77 @@ function stepVersion(delta) {
   }
 }
 
-watch(activeVersionId, (newId) => {
-  if (newId && Number(route.query.versionId) !== Number(newId)) {
+function detectCalculatorPolicy(subName, examTitle) {
+  const subLow = `${subName || ''} ${examTitle || ''}`.toLowerCase()
+  if (/(كيمياء|فيزياء|chemistry|physics)/i.test(subLow)) {
+    calculatorPolicy.value = 'allowed'
+  } else if (/(تفاضل|جبر|رياضيات|calculus|algebra|math)/i.test(subLow)) {
+    calculatorPolicy.value = 'prohibited'
+  } else {
+    calculatorPolicy.value = 'none'
+  }
+}
+
+async function ensureActiveVersionQuestionsLoaded(targetVersion, resolvedExamId) {
+  if (!targetVersion || !resolvedExamId) return
+  if (targetVersion.questions_loaded && Array.isArray(targetVersion.questions)) return
+  const vRes = await examsService.getExamVersionQuestions(resolvedExamId, targetVersion.id)
+  const qs = vRes?.questions || []
+  targetVersion.questions = qs
+  targetVersion.questions_count = vRes?.questions_count ?? qs.length
+  targetVersion.total_marks = vRes?.total_marks ?? targetVersion.total_marks
+  targetVersion.questions_loaded = true
+}
+
+watch(activeVersionId, async (newId) => {
+  if (!newId) return
+  if (!props.dialogMode && Number(route.query.versionId) !== Number(newId)) {
     router.replace({ query: { ...route.query, versionId: String(newId) } }).catch(() => {})
+  }
+  const target = allVersions.value.find(v => Number(v.id) === Number(newId))
+  if (target && exam.value?.id && !target.questions_loaded) {
+    loading.value = true
+    try {
+      await ensureActiveVersionQuestionsLoaded(target, exam.value.id)
+    } finally {
+      loading.value = false
+    }
   }
 })
 
-onMounted(async () => {
+async function loadQuestionsPrintData() {
   loading.value = true
   try {
-    const examId = Number(route.query.examId)
-    const requestedVersionId = route.query.versionId ? Number(route.query.versionId) : null
-    if (!examId) return
+    const resolvedExamId = Number(props.examId || props.examData?.id || route.query.examId)
+    const requestedVersionId = props.versionId
+      ? Number(props.versionId)
+      : (props.versionData?.id ? Number(props.versionData.id) : (route.query.versionId ? Number(route.query.versionId) : null))
+    if (!resolvedExamId) return
+
+    // Fast path for Dialog Mode when exam metadata is already loaded
+    if (props.examData && props.examData.id) {
+      exam.value = props.examData
+      subjectName.value = props.examData.subjectName || props.examData.subject_name || 'المادة الدراسية'
+      levelName.value = props.examData.institution_type === 'institute'
+        ? (props.examData.specialization_name || props.examData.curriculum_name || 'التخصص المهني')
+        : (props.examData.classTrackName || props.examData.class_track_name || props.examData.level_name || 'الصف العام')
+      auxiliaryAssets.value = Array.isArray(props.examData.auxiliary_assets) ? props.examData.auxiliary_assets : []
+      detectCalculatorPolicy(subjectName.value, props.examData.title)
+
+      const targetVersion = props.versionData
+        || (props.examData.versions || []).find(v => Number(v.id) === requestedVersionId)
+        || props.examData.versions?.[0]
+
+      if (targetVersion) {
+        await ensureActiveVersionQuestionsLoaded(targetVersion, resolvedExamId)
+        allVersions.value = [targetVersion]
+        activeVersionId.value = targetVersion.id
+        return
+      }
+    }
 
     try {
-      const details = await examsService.getExamModelsDetails(examId)
+      const details = await examsService.getExamModelsDetails(resolvedExamId, { include_questions: false })
       if (details && details.id) {
         exam.value = details
         subjectName.value = details.subjectName || 'المادة الدراسية'
@@ -387,22 +460,15 @@ onMounted(async () => {
           : (details.classTrackName || details.level_name || 'الصف العام')
         auxiliaryAssets.value = Array.isArray(details.auxiliary_assets) ? details.auxiliary_assets : []
         allVersions.value = details.versions || []
-
-        // Auto-detect authentic Ministry calculator policy (Chemistry/Physics -> allowed, Calculus/Algebra/Math -> prohibited)
-        const subLow = `${subjectName.value} ${details.title || ''}`.toLowerCase()
-        if (/(كيمياء|فيزياء|chemistry|physics)/i.test(subLow)) {
-          calculatorPolicy.value = 'allowed'
-        } else if (/(تفاضل|جبر|رياضيات|calculus|algebra|math)/i.test(subLow)) {
-          calculatorPolicy.value = 'prohibited'
-        } else {
-          calculatorPolicy.value = 'none'
-        }
+        detectCalculatorPolicy(subjectName.value, details.title)
 
         if (allVersions.value.length > 0) {
           const matched = requestedVersionId
             ? allVersions.value.find(v => Number(v.id) === requestedVersionId)
             : null
-          activeVersionId.value = (matched || allVersions.value[0]).id
+          const target = matched || allVersions.value[0]
+          await ensureActiveVersionQuestionsLoaded(target, resolvedExamId)
+          activeVersionId.value = target.id
           return
         }
       }
@@ -411,6 +477,7 @@ onMounted(async () => {
     }
 
     // Legacy fallback
+    const examId = resolvedExamId
     let loadedExam = store.getById('exams', examId)
     if (!loadedExam) {
       const res = await examsService.getExamById(examId)
@@ -425,11 +492,28 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(loadQuestionsPrintData)
+
+watch(
+  () => [props.examId, props.versionId, props.versionData?.id],
+  () => {
+    if (props.dialogMode) {
+      loadQuestionsPrintData()
+    }
+  }
+)
 
 const print = async () => {
   if (viewMode.value !== 'classic' && officialPaperRef.value?.printOfficialPaper) {
     await officialPaperRef.value.printOfficialPaper()
+    return
+  }
+  if (props.dialogMode && classicPaperRef.value) {
+    await printElementInIframe(classicPaperRef.value, {
+      title: `ورقة_الأسئلة_${exam.value?.title || ''}_${activeVersionCode.value || ''}`,
+    })
     return
   }
   window.print()
