@@ -578,12 +578,12 @@ def run_organization():
     print("\n🔄 جاري تحديث الشاشات والـ JSON Fields في قاعدة البيانات...")
     try:
         import django
+        from django.core.management import call_command
         os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
         django.setup()
-        from update_academic_screens import update_academic_screens
-        update_academic_screens()
+        call_command("sync_all_screens")
     except Exception as e:
-        print(f"⚠️ ملاحظة عند استدعاء update_academic_screens: {e}")
+        print(f"⚠️ ملاحظة عند استدعاء sync_all_screens: {e}")
 
 if __name__ == "__main__":
     run_organization()
