@@ -3,7 +3,9 @@ import sys
 import django
 
 # Setup Django Environment
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 django.setup()
 
@@ -12,7 +14,7 @@ from OpenSoftCoreV41.screens.models.screen import Screen
 def fix_students_screen():
     print("🚀 Updating / Registering Students Screen in Database...\n")
 
-    student_screens = Screen.objects.filter(route__in=['students', 'student'])
+    student_screens = Screen.objects.filter(route__in=['students', 'student', 'students-master'])
 
     fields_def = [
         {
