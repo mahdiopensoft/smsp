@@ -165,16 +165,29 @@
             />
           </v-col>
 
-          <!-- الديانة -->
+          <!-- الديانة (قائمة مرجعية متزامنة مع الكنترول) -->
           <v-col cols="12" sm="6" md="4">
-            <v-text-field
-              v-model="data.religion"
+            <auto-list
+              v-model="data.religion_fk"
+              name="Religion"
+              placeholder="اختر الديانة"
               label="الديانة"
-              placeholder="مثال: مسلم"
-              prepend-inner-icon="mdi-book-cross"
-              density="compact"
-              variant="outlined"
-              hide-details
+              cols="12"
+              :add="false"
+            />
+          </v-col>
+
+          <!-- تصنيفات الطالب -->
+          <v-col cols="12" sm="6" md="4">
+            <auto-list
+              v-model="data.classifications"
+              name="StudentClassification"
+              placeholder="تصنيفات الطالب (اختياري)"
+              label="تصنيفات الطالب"
+              cols="12"
+              multiple
+              chips
+              :add="false"
             />
           </v-col>
         </v-row>
@@ -188,6 +201,18 @@
         </div>
 
         <v-row dense class="mb-4">
+          <!-- ربط ولي أمر مرجعي (متزامن مع الكنترول) -->
+          <v-col cols="12" sm="6" md="4">
+            <auto-list
+              v-model="data.guardian"
+              name="Guardian"
+              placeholder="اختر ولي أمر مسجل (اختياري)"
+              label="ولي الأمر المسجل (مرجعي)"
+              cols="12"
+              :add="false"
+            />
+          </v-col>
+
           <!-- اسم ولي الأمر -->
           <v-col cols="12" sm="6" md="4">
             <v-text-field

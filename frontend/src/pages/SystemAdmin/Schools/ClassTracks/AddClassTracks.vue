@@ -2,7 +2,25 @@
   <drawer :data="data" :getData="getData" click="api/academic/class-tracks/" :items="items">
     <template v-slot>
       <v-row>
-        <fields :data="data" url="class-tracks" :attr="{}" />
+        <fields
+          :data="data"
+          url="class-tracks"
+          :attr="{
+            level: {
+              name_list: 'SchoolLevel',
+              add: false,
+            },
+            track: {
+              name_list: 'SchoolTrack',
+            },
+            is_default: {
+              default: false,
+            },
+            is_active: {
+              default: true,
+            },
+          }"
+        />
       </v-row>
     </template>
   </drawer>

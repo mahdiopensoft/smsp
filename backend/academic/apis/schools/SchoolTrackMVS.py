@@ -1,4 +1,5 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from academic.choices.school_choices import normalize_stage_value
 from academic.models.schools.SchoolTrack import SchoolTrack
 from academic.serializers.schools.SchoolTrack import SchoolTrackSerializer
 from django.db.models import Q
@@ -9,7 +10,7 @@ class SchoolTrackMVS(AllMVS):
     select_serializer_fields = ['id', 'name_ar']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update'
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull',
     ]
     filterset_fields = {
         'is_active': ['exact'],
@@ -22,9 +23,9 @@ class SchoolTrackMVS(AllMVS):
         qs = super().get_queryset()
 
         # Stage filter
-        stage_id = self.request.query_params.get('stage') or self.request.query_params.get('stage_id')
-        if stage_id:
-            qs = qs.filter(track_classes__level__stage_id=stage_id)
+        stage_val = normalize_stage_value(self.request.query_params.get('stage') or self.request.query_params.get('stage_id'))
+        if stage_val is not None:
+            qs = qs.filter(track_classes__level__stage=stage_val)
 
         # Level filter
         level_id = self.request.query_params.get('level') or self.request.query_params.get('level_id')

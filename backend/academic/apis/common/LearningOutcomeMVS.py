@@ -1,4 +1,5 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from academic.choices.school_choices import normalize_stage_value
 from academic.models.common.LearningOutcome import LearningOutcome
 from academic.serializers.common.LearningOutcome import LearningOutcomeSerializer
 from django.db.models import Q
@@ -34,9 +35,9 @@ class LearningOutcomeMVS(AllMVS):
         qs = super().get_queryset()
 
         # Direct parameter filtering
-        stage_id = self.request.query_params.get('stage') or self.request.query_params.get('stage_id')
-        if stage_id:
-            qs = qs.filter(unit__class_subject__class_track__level__stage_id=stage_id)
+        stage_val = normalize_stage_value(self.request.query_params.get('stage') or self.request.query_params.get('stage_id'))
+        if stage_val is not None:
+            qs = qs.filter(unit__class_subject__class_track__level__stage=stage_val)
 
         class_track_id = self.request.query_params.get('class_track') or self.request.query_params.get('class_track_id')
         if class_track_id:

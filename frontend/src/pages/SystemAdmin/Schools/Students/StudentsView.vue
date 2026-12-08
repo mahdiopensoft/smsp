@@ -244,6 +244,22 @@
           :add="false"
         />
 
+        <auto-list
+          v-model="filterReligion"
+          name="Religion"
+          cols="3"
+          label="الديانة"
+          :add="false"
+        />
+
+        <auto-list
+          v-model="filterClassification"
+          name="StudentClassification"
+          cols="3"
+          label="التصنيف"
+          :add="false"
+        />
+
         <!-- أزرار الإجراءات -->
         <v-col cols="auto" class="d-flex align-center gap-2">
           <custom-btn
@@ -306,6 +322,18 @@
               {{ item.name_ar }}
             </div>
             <div class="text-caption text-medium-emphasis font-mono text-truncate" v-if="item.name_en">{{ item.name_en }}</div>
+            <div class="d-flex flex-wrap gap-1 mt-1" v-if="item.classification_details && item.classification_details.length">
+              <v-chip
+                v-for="cls in item.classification_details"
+                :key="cls.id"
+                size="x-small"
+                :color="cls.color || 'primary'"
+                variant="tonal"
+                class="font-weight-bold"
+              >
+                {{ cls.name }}
+              </v-chip>
+            </div>
           </div>
         </template>
 
@@ -580,7 +608,7 @@
                 <div class="info-card pa-3 rounded-xl border">
                   <div class="text-caption text-medium-emphasis">الديانة</div>
                   <div class="text-body-1 font-weight-bold mt-1">
-                    {{ selectedStudent.religion || 'غير محدد' }}
+                    {{ selectedStudent.religion_name || selectedStudent.religion || 'غير محدد' }}
                   </div>
                 </div>
               </v-col>
@@ -615,7 +643,7 @@
                 <div class="info-card pa-3 rounded-xl border">
                   <div class="text-caption text-medium-emphasis">اسم ولي الأمر</div>
                   <div class="text-body-1 font-weight-bold text-primary mt-1">
-                    {{ selectedStudent.parent_name || 'غير مسجل' }}
+                    {{ (selectedStudent.guardian_details && selectedStudent.guardian_details.name) || selectedStudent.parent_name || 'غير مسجل' }}
                   </div>
                 </div>
               </v-col>
@@ -629,6 +657,40 @@
                   </div>
                 </div>
               </v-col>
+
+              <!-- هوية ووظيفة ولي الأمر (عند توفر سجل ولي الأمر المرجعي) -->
+              <template v-if="selectedStudent.guardian_details">
+                <v-col cols="12" sm="6" md="4">
+                  <div class="info-card pa-3 rounded-xl border">
+                    <div class="text-caption text-medium-emphasis">هوية ولي الأمر</div>
+                    <div class="text-body-1 font-weight-bold font-mono mt-1">
+                      {{ selectedStudent.guardian_details.identity_number || '-' }}
+                      <span v-if="selectedStudent.guardian_details.identity_type_display" class="text-caption text-medium-emphasis ms-1">
+                        ({{ selectedStudent.guardian_details.identity_type_display }})
+                      </span>
+                    </div>
+                  </div>
+                </v-col>
+                <v-col cols="12" sm="6" md="4">
+                  <div class="info-card pa-3 rounded-xl border">
+                    <div class="text-caption text-medium-emphasis">هاتف / وظيفة ولي الأمر</div>
+                    <div class="text-body-1 font-weight-bold mt-1">
+                      {{ selectedStudent.guardian_details.phone_number || '-' }}
+                      <span v-if="selectedStudent.guardian_details.job" class="text-caption text-medium-emphasis ms-1">
+                        - {{ selectedStudent.guardian_details.job }}
+                      </span>
+                    </div>
+                  </div>
+                </v-col>
+                <v-col cols="12" sm="6" md="4">
+                  <div class="info-card pa-3 rounded-xl border">
+                    <div class="text-caption text-medium-emphasis">عنوان ولي الأمر</div>
+                    <div class="text-body-1 font-weight-bold mt-1">
+                      {{ selectedStudent.guardian_details.address || '-' }}
+                    </div>
+                  </div>
+                </v-col>
+              </template>
 
               <!-- الهاتف المحمول -->
               <v-col cols="12" sm="6" md="6">
@@ -992,6 +1054,8 @@ export default {
       filterOrganization: null,
       filterGender: null,
       filterActive: null,
+      filterReligion: null,
+      filterClassification: null,
 
       // ── فلاتر المدارس ──
       filterStage: null,
@@ -1122,6 +1186,8 @@ export default {
       if (this.filterOrganization) queryParams.organization = this.filterOrganization;
       if (this.filterGender) queryParams.gender = this.filterGender;
       if (this.filterActive !== null && this.filterActive !== undefined) queryParams.is_active = this.filterActive;
+      if (this.filterReligion) queryParams.religion_fk = this.filterReligion;
+      if (this.filterClassification) queryParams.classifications = this.filterClassification;
 
       // School params
       if (this.filterInstitutionType === 'school') {
@@ -1216,6 +1282,8 @@ export default {
       this.filterOrganization = null;
       this.filterGender = null;
       this.filterActive = null;
+      this.filterReligion = null;
+      this.filterClassification = null;
 
       this.filterStage = null;
       this.filterClassTrack = null;

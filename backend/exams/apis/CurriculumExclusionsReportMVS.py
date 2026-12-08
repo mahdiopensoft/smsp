@@ -1,5 +1,6 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from django.db.models import Q
+from academic.choices.school_choices import get_stage_name, normalize_stage_value
 from exams.models.CurriculumExclusion import CurriculumExclusion
 from exams.serializers.CurriculumExclusion import CurriculumExclusionSerializer
 from utils.report_pagination import paginate_records, paginated_report_response
@@ -12,7 +13,7 @@ class CurriculumExclusionsReportMVS(AllMVS):
     Used by: CurriculumExclusionsReportView.vue
     """
     queryset = CurriculumExclusion.objects.filter(is_deleted=False).select_related(
-        'stage', 'class_track', 'subject', 'unit', 'lesson', 'academic_year',
+        'class_track', 'subject', 'school_subject', 'class_subject__school_subject', 'unit', 'lesson', 'academic_year',
     ).order_by('-created_at')
     serializer_class = CurriculumExclusionSerializer
 
@@ -32,10 +33,15 @@ class CurriculumExclusionsReportMVS(AllMVS):
 
         if academic_year_id:
             qs = qs.filter(academic_year_id=academic_year_id)
-        if stage_id:
-            qs = qs.filter(stage_id=stage_id)
+        stage_val = normalize_stage_value(stage_id)
+        if stage_val is not None:
+            qs = qs.filter(stage=stage_val)
         if subject_id:
-            qs = qs.filter(subject_id=subject_id)
+            qs = qs.filter(
+                Q(school_subject_id=subject_id)
+                | Q(class_subject__school_subject_id=subject_id)
+                | Q(subject_id=subject_id)
+            )
         if exclusion_type:
             qs = qs.filter(exclusion_type=exclusion_type)
         if is_active is not None and is_active != '':
@@ -43,6 +49,8 @@ class CurriculumExclusionsReportMVS(AllMVS):
         if search:
             qs = qs.filter(
                 Q(reason__icontains=search) |
+                Q(school_subject__name_ar__icontains=search) |
+                Q(class_subject__school_subject__name_ar__icontains=search) |
                 Q(subject__name_ar__icontains=search) |
                 Q(unit__name_ar__icontains=search) |
                 Q(lesson__name_ar__icontains=search)
@@ -55,8 +63,16 @@ class CurriculumExclusionsReportMVS(AllMVS):
             year_name = ''
             if ex.academic_year:
                 year_name = getattr(ex.academic_year, 'name', '') or getattr(ex.academic_year, 'name_ar', '') or str(ex.academic_year)
-            stage_name = (ex.stage.name_ar or ex.stage.name_en) if ex.stage else ''
-            subject_name = (ex.subject.name_ar or ex.subject.name_en) if ex.subject else ''
+            stage_name = get_stage_name(ex.stage) or ''
+            if getattr(ex, 'school_subject', None):
+                subject_name = ex.school_subject.name_ar or ex.school_subject.name_en or ''
+            elif getattr(ex, 'class_subject', None) and getattr(ex.class_subject, 'school_subject', None):
+                ss = ex.class_subject.school_subject
+                subject_name = ss.name_ar or ss.name_en or ''
+            elif ex.subject:
+                subject_name = ex.subject.name_ar or ex.subject.name_en or ''
+            else:
+                subject_name = ''
             unit_name = (ex.unit.name_ar or ex.unit.name_en) if ex.unit else ''
             lesson_name = (ex.lesson.name_ar or ex.lesson.name_en) if ex.lesson else ''
 

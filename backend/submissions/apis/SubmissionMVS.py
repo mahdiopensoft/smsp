@@ -1,4 +1,5 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from academic.choices.school_choices import normalize_stage_value
 from submissions.models.Submission import Submission
 from submissions.serializers.Submission import SubmissionSerializer
 from bank.models.AuditLog import AuditLog
@@ -140,11 +141,11 @@ class SubmissionMVS(AllMVS):
                 qs = qs.filter(registration__student_profile__organization__name_ar__icontains=school_id)
 
         # School Filters
-        stage_id = self.request.query_params.get('stage') or self.request.query_params.get('stage_id')
-        if stage_id:
+        stage_val = normalize_stage_value(self.request.query_params.get('stage') or self.request.query_params.get('stage_id'))
+        if stage_val is not None:
             qs = qs.filter(
-                Q(exam__class_track__level__stage_id=stage_id) |
-                Q(exam__subject__class_subjects__class_track__level__stage_id=stage_id)
+                Q(exam__class_track__level__stage=stage_val) |
+                Q(exam__subject__class_subjects__class_track__level__stage=stage_val)
             ).distinct()
 
         class_track_id = self.request.query_params.get('class_track') or self.request.query_params.get('class_track_id')

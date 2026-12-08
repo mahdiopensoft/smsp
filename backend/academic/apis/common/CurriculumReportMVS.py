@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from django.db.models import Count, Q
 from utils.report_pagination import paginate_records, paginated_report_response
 
+from academic.choices.school_choices import normalize_stage_value
 from academic.models.universities.UniversityLesson import UniversityLesson as UniLesson
 from academic.models.schools.SchoolLesson import SchoolLesson
 from academic.serializers.universities.UniversityLesson import UniversityLessonSerializer as LessonSerializer
@@ -117,12 +118,12 @@ class CurriculumReportMVS(AllMVS):
                 'unit__class_subject',
                 'unit__class_subject__class_track',
                 'unit__class_subject__class_track__level',
-                'unit__class_subject__class_track__level__stage',
                 'unit__class_subject__class_track__track',
             ).order_by('unit__order', 'order')
 
-            if stage_id:
-                school_qs = school_qs.filter(unit__class_subject__class_track__level__stage_id=stage_id)
+            stage_val = normalize_stage_value(stage_id)
+            if stage_val is not None:
+                school_qs = school_qs.filter(unit__class_subject__class_track__level__stage=stage_val)
             if class_track_id:
                 school_qs = school_qs.filter(unit__class_subject__class_track_id=class_track_id)
             if subject_id:

@@ -17,7 +17,7 @@ class SchoolClassTrack(BaseSyncModel):
         on_delete=models.PROTECT, 
         verbose_name=_("المسار")
     )
-    is_default = models.BooleanField(default=True, verbose_name=_("مسار افتراضي"))
+    is_default = models.BooleanField(default=False, db_index=True, verbose_name=_("مسار افتراضي"))
     is_active = models.BooleanField(default=True, db_index=True, verbose_name=_("نشط"))
     note = models.TextField(max_length=250, null=True, blank=True, verbose_name=_("الملاحظة"))
     control_id = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("معرف الكنترول"))
@@ -33,6 +33,11 @@ class SchoolClassTrack(BaseSyncModel):
                 name='unique_active_school_level_track',
             ),
             models.UniqueConstraint(
+                fields=['level'],
+                condition=models.Q(is_deleted=False, is_default=True),
+                name='unique_default_school_class_track_per_level',
+            ),
+            models.UniqueConstraint(
                 fields=['control_id'],
                 condition=models.Q(is_deleted=False, control_id__isnull=False),
                 name='unique_school_class_track_control_id_no_deleted',
@@ -41,6 +46,9 @@ class SchoolClassTrack(BaseSyncModel):
 
     def clean(self):
         super().clean()
+        if isinstance(self.note, str):
+            self.note = self.note.strip() or None
+
         validate_unique_sync_field(self, 'control_id', _("معرف الكنترول مسجل مسبقاً لمسار صف آخر."))
         if self.level_id and self.track_id:
             qs = SchoolClassTrack.objects.filter(
@@ -52,6 +60,33 @@ class SchoolClassTrack(BaseSyncModel):
                 qs = qs.exclude(pk=self.pk)
             if qs.exists():
                 raise ValidationError(_("مسار الصف هذا مسجل مسبقاً (تم ربط هذا الصف الدراسي بهذا المسار التعليمي بالفعل، يرجى اختيار مسار آخر أو صف آخر)."))
+
+        if self.is_default and self.level_id:
+            default_qs = SchoolClassTrack.objects.filter(
+                level_id=self.level_id,
+                is_default=True,
+                is_deleted=False,
+            )
+            if self.pk:
+                default_qs = default_qs.exclude(pk=self.pk)
+            if default_qs.exists():
+                raise ValidationError({'is_default': _("يوجد مسار افتراضي آخر لهذا الصف.")})
+
+    @property
+    def fk_class_id(self):
+        return self.level_id
+
+    @property
+    def fk_track_id(self):
+        return self.track_id
+
+    @property
+    def sync_key(self):
+        level_code = getattr(self.level, 'code', None) if self.level else None
+        track_code = getattr(self.track, 'code', None) if self.track else None
+        if level_code and track_code:
+            return f"{level_code}__{track_code}"
+        return None
 
     @property
     def full_name(self):

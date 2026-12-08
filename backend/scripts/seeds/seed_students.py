@@ -26,8 +26,8 @@ from OpenSoftCoreV41.common.models.Governorate import Governorate
 from OpenSoftCoreV41.common.models.Directorate import Directorate
 from OpenSoftCoreV41.usermanager.models.UserType import UserType
 
+from academic.choices.school_choices import ClassPhaseChoice
 from academic.utils.organization_helpers import filter_core_orgs_by_institution_type
-from academic.models.schools.SchoolStage import SchoolStage
 from academic.models.schools.SchoolLevel import SchoolLevel
 from academic.models.schools.SchoolTrack import SchoolTrack
 from academic.models.schools.SchoolClassTrack import SchoolClassTrack
@@ -116,14 +116,6 @@ def seed_students():
         active_class_tracks = existing_tracks
     else:
         print("  ⚠️ لا توجد مسارات مسبقة، سيتم إنشاء المسارات القياسية...")
-        stage_basic, _ = SchoolStage.objects.get_or_create(
-            name_ar="المرحلة الأساسية",
-            defaults={"name_en": "Basic Education", "order": 1, "is_active": True}
-        )
-        stage_secondary, _ = SchoolStage.objects.get_or_create(
-            name_ar="المرحلة الثانوية",
-            defaults={"name_en": "Secondary Education", "order": 2, "is_active": True}
-        )
         track_general, _ = SchoolTrack.objects.get_or_create(
             code="general",
             defaults={"name_ar": "عام", "name_en": "General", "is_active": True}
@@ -134,11 +126,11 @@ def seed_students():
         )
         level_grade9, _ = SchoolLevel.objects.get_or_create(
             name_ar="الصف التاسع الأساسي",
-            defaults={"name_en": "9th Grade", "stage": stage_basic, "order": 9, "is_active": True}
+            defaults={"name_en": "9th Grade", "stage": ClassPhaseChoice.PRIMARY, "order": 9, "is_active": True}
         )
         level_grade12, _ = SchoolLevel.objects.get_or_create(
             name_ar="الثالث الثانوي",
-            defaults={"name_en": "12th Grade", "stage": stage_secondary, "order": 12, "is_active": True}
+            defaults={"name_en": "12th Grade", "stage": ClassPhaseChoice.SECONDARY, "order": 12, "is_active": True}
         )
         ct9, _ = SchoolClassTrack.objects.get_or_create(level=level_grade9, track=track_general, defaults={"is_active": True})
         ct12, _ = SchoolClassTrack.objects.get_or_create(level=level_grade12, track=track_scientific, defaults={"is_active": True})

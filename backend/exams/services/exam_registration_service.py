@@ -129,10 +129,11 @@ def resolve_registration_seat_and_center(
     return seat_number, secret_number, exam_center_id, committee_id
 
 
-def get_eligible_students_queryset(exam):
+def get_eligible_students_queryset(exam, respect_control_exclusions=True):
     """
     Returns the queryset of active students eligible to be seated for the given exam,
-    filtered by class track / university specialization and geographic scope.
+    filtered by class track / university specialization, geographic scope, and optional
+    Control subject deprivation / infraction exclusions.
     """
     from academic.models.common.Student import Student
     from academic.utils.organization_helpers import resolve_gov_and_dir_ids
@@ -205,6 +206,61 @@ def get_eligible_students_queryset(exam):
                 Q(organization__fk_governorate_id=exam.governorate_id)
             )
 
+    if respect_control_exclusions and getattr(exam, 'institution_type', 'school') == 'school':
+        student_qs = _exclude_control_barred_students(student_qs, exam)
+
+    return student_qs
+
+
+def _exclude_control_barred_students(student_qs, exam):
+    """
+    Exclude students barred from this subject/exam in synced Control records
+    (status 0.3 cheating / 0.4 deprived / 0.5 exempt, or enforced barring sanctions).
+    If no subject enrollment records exist yet for this (year, class_subject),
+    only enforced global/subject sanctions are checked so non-Control exams stay unaffected.
+    """
+    from academic.choices.school_choices import InfractionSanctionTypeChoice, StudentSubjectStatusChoice
+    from academic.models.schools.StudentInfractionRecord import StudentInfractionRecord
+    from academic.models.schools.StudentSubjectEnrollment import StudentSubjectEnrollment
+
+    excluded_ids = set()
+    year_id = getattr(exam, 'year_id', None)
+    class_subject_id = getattr(exam, 'class_subject_id', None)
+
+    if class_subject_id:
+        subj_qs = StudentSubjectEnrollment.objects.filter(
+            class_subject_id=class_subject_id,
+            is_deleted=False,
+        )
+        if year_id:
+            subj_qs = subj_qs.filter(academic_year_id=year_id)
+        if subj_qs.exists():
+            barred_statuses = list(StudentSubjectStatusChoice.BARRED_CODES)
+            excluded_ids.update(
+                subj_qs.filter(status__in=barred_statuses).values_list('student_id', flat=True)
+            )
+
+    global_sanctions = [
+        InfractionSanctionTypeChoice.DEPRIVATION_ROUND,
+        InfractionSanctionTypeChoice.TWO_YEARS_BAN,
+    ]
+    inf_qs = StudentInfractionRecord.objects.filter(
+        is_deleted=False,
+        is_enforced=True,
+    )
+    if year_id:
+        inf_qs = inf_qs.filter(academic_year_id=year_id)
+    if class_subject_id:
+        inf_qs = inf_qs.filter(
+            (Q(class_subject_id=class_subject_id) & Q(sanction_type__in=list(StudentInfractionRecord.BARRING_SANCTIONS)))
+            | Q(sanction_type__in=global_sanctions)
+        )
+    else:
+        inf_qs = inf_qs.filter(sanction_type__in=global_sanctions)
+
+    excluded_ids.update(inf_qs.values_list('student_id', flat=True))
+    if excluded_ids:
+        student_qs = student_qs.exclude(id__in=excluded_ids)
     return student_qs
 
 

@@ -30,23 +30,31 @@ class TableOfSpecificationsSerializer(serializers.ModelSerializer):
         inst_type = mutable.get('institution_type') or (getattr(self.instance, 'institution_type', None) or 'school')
 
         if inst_type == 'school':
-            school_sub_id = mutable.get('school_subject')
+            school_sub_id = mutable.get('school_subject') or mutable.get('subject')
             if school_sub_id:
                 from academic.models.schools.SchoolSubject import SchoolSubject
+                from academic.models.schools.SchoolClassSubject import SchoolClassSubject
                 from academic.models.universities.UniversitySubject import UniversitySubject as Subject
                 try:
-                    ssub = SchoolSubject.objects.filter(id=int(school_sub_id)).first()
+                    ssub = SchoolSubject.objects.filter(id=int(school_sub_id), is_deleted=False).first()
                     if ssub:
-                        sub = Subject.objects.filter(name_ar=ssub.name_ar).first()
-                        if not sub and ssub.subject_code:
-                            sub = Subject.objects.filter(subject_code=ssub.subject_code).first()
-                        if not sub:
-                            sub = Subject.objects.create(
-                                name_ar=ssub.name_ar,
-                                name_en=ssub.name_en or '',
-                                subject_code=ssub.subject_code or f"SCH_{ssub.id}",
-                            )
-                        mutable['subject'] = sub.id
+                        mutable['school_subject'] = ssub.id
+                        mutable.pop('subject', None)
+                        legacy_sub = (
+                            Subject.objects.filter(name_ar=ssub.name_ar, is_deleted=False).first()
+                            or (Subject.objects.filter(subject_code=ssub.subject_code, is_deleted=False).first() if ssub.subject_code else None)
+                        )
+                        if legacy_sub:
+                            mutable['subject'] = legacy_sub.id
+                        class_track_id = mutable.get('class_track')
+                        if class_track_id and not mutable.get('class_subject'):
+                            cs = SchoolClassSubject.objects.filter(
+                                class_track_id=int(class_track_id),
+                                school_subject_id=ssub.id,
+                                is_deleted=False,
+                            ).first()
+                            if cs:
+                                mutable['class_subject'] = cs.id
                 except Exception:
                     pass
 
@@ -63,9 +71,7 @@ class TableOfSpecificationsSerializer(serializers.ModelSerializer):
         return super().to_internal_value(mutable)
 
     def get_subject_name(self, obj):
-        if obj.subject:
-            return getattr(obj.subject, 'name_ar', None) or getattr(obj.subject, 'name_en', None) or str(obj.subject_id)
-        return ""
+        return obj.resolved_subject_name or ""
 
     def get_level_name(self, obj):
         if obj.level:
@@ -100,7 +106,7 @@ class TableOfSpecificationsSerializer(serializers.ModelSerializer):
             'department_id': None,
             'specialization_id': None,
             'semester_subject': None,
-            'stage_id': getattr(obj.level, 'stage_id', None) if obj.level else None,
+            'stage_id': getattr(obj.level, 'stage', None) if obj.level else None,
             'class_track_id': None,
             'school_subject_id': None,
             'institute_field_id': None,
@@ -150,6 +156,17 @@ class TableOfSpecificationsSerializer(serializers.ModelSerializer):
                 from academic.models.schools.SchoolUnit import SchoolUnit
                 from academic.models.schools.SchoolSubject import SchoolSubject
 
+                if obj.school_subject_id:
+                    res['school_subject_id'] = obj.school_subject_id
+                if getattr(obj, 'class_subject', None):
+                    res['class_subject_id'] = obj.class_subject_id
+                    if not res['school_subject_id'] and obj.class_subject.school_subject_id:
+                        res['school_subject_id'] = obj.class_subject.school_subject_id
+                    if obj.class_subject.class_track:
+                        res['class_track_id'] = obj.class_subject.class_track_id
+                        if not res['stage_id'] and obj.class_subject.class_track.level:
+                            res['stage_id'] = obj.class_subject.class_track.level.stage
+
                 if unit_ids:
                     su = (
                         SchoolUnit.objects
@@ -158,11 +175,12 @@ class TableOfSpecificationsSerializer(serializers.ModelSerializer):
                         .first()
                     )
                     if su:
-                        res['school_subject_id'] = su.school_subject_id or (su.class_subject.school_subject_id if su.class_subject else None)
-                        if su.class_subject and su.class_subject.class_track:
+                        if not res['school_subject_id']:
+                            res['school_subject_id'] = su.school_subject_id or (su.class_subject.school_subject_id if su.class_subject else None)
+                        if not res['class_track_id'] and su.class_subject and su.class_subject.class_track:
                             res['class_track_id'] = su.class_subject.class_track_id
                             if not res['stage_id'] and su.class_subject.class_track.level:
-                                res['stage_id'] = su.class_subject.class_track.level.stage_id
+                                res['stage_id'] = su.class_subject.class_track.level.stage
 
                 if not res['school_subject_id'] and obj.subject:
                     ssub = (

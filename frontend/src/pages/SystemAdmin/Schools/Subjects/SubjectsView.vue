@@ -16,12 +16,23 @@
           :add="false"
         />
 
+        <!-- Detailed Status Filter -->
+        <auto-list
+          v-model="filterDetailed"
+          name="LocalTextOption"
+          :objects="detailedOptions"
+          cols="3"
+          label="تفصيلية (تُفصّل درجاتها)"
+          icon="text-box-check-outline"
+          :add="false"
+        />
+
         <!-- Active Status Filter -->
         <auto-list
           v-model="filterActive"
           name="LocalTextOption"
           :objects="activeOptions"
-          cols="3"
+          cols="2"
           label="حالة التفعيل"
           icon="check-circle-outline"
           :add="false"
@@ -71,6 +82,18 @@
           </span>
         </template>
 
+        <!-- Detailed Chip -->
+        <template v-else-if="key === 'is_detailed'">
+          <v-chip
+            size="small"
+            :color="item.is_detailed !== false ? 'info' : 'grey'"
+            variant="tonal"
+            class="font-weight-bold"
+          >
+            {{ item.is_detailed !== false ? 'تفصيلي' : 'إجمالي' }}
+          </v-chip>
+        </template>
+
         <!-- Is Active Status -->
         <template v-else-if="key === 'is_active'">
           <v-chip
@@ -104,12 +127,18 @@ export default {
 
       // Filters
       filterMinisterial: null,
+      filterDetailed: null,
       filterActive: null,
 
       ministerialOptions: [
         { text: "الكل", value: null },
         { text: "وزارية فقط", value: true },
         { text: "مدرسية / غير وزارية", value: false },
+      ],
+      detailedOptions: [
+        { text: "الكل", value: null },
+        { text: "تفصيلية", value: true },
+        { text: "غير تفصيلية", value: false },
       ],
       activeOptions: [
         { text: "الكل", value: null },
@@ -124,6 +153,7 @@ export default {
         ...(params?.params || params || {}),
       };
       if (this.filterMinisterial !== null && this.filterMinisterial !== undefined) queryParams.is_ministerial = this.filterMinisterial;
+      if (this.filterDetailed !== null && this.filterDetailed !== undefined) queryParams.is_detailed = this.filterDetailed;
       if (this.filterActive !== null && this.filterActive !== undefined) queryParams.is_active = this.filterActive;
 
       return await this.$axios
@@ -142,6 +172,7 @@ export default {
 
     resetFilters() {
       this.filterMinisterial = null;
+      this.filterDetailed = null;
       this.filterActive = null;
       this.getData();
     },
@@ -159,7 +190,9 @@ export default {
         { title: "كود المادة", key: "subject_code" },
         { title: "الترتيب", key: "subject_order" },
         { title: "مادة وزارية", key: "is_ministerial" },
+        { title: "تفصيلي", key: "is_detailed" },
         { title: "الحالة", key: "is_active" },
+        { title: "ملاحظات", key: "note" },
       ];
     },
   },

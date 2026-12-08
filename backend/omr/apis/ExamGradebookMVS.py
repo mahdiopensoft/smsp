@@ -16,6 +16,7 @@ from django.db import transaction
 import uuid
 import hashlib
 
+from academic.choices.school_choices import normalize_stage_value
 from exams.models.Exam import Exam
 from exams.models.ExamVersion import ExamVersion
 from exams.models.StudentExamRegistration import StudentExamRegistration
@@ -219,11 +220,11 @@ class ExamGradebookMVS(ViewSet):
             qs = qs.filter(off_q)
 
         # School Filters
-        stage_id = request.query_params.get('stage')
-        if stage_id:
+        stage_val = normalize_stage_value(request.query_params.get('stage') or request.query_params.get('stage_id'))
+        if stage_val is not None:
             qs = qs.filter(
-                Q(class_track__level__stage_id=stage_id) |
-                Q(subject__class_subjects__class_track__level__stage_id=stage_id)
+                Q(class_track__level__stage=stage_val) |
+                Q(subject__class_subjects__class_track__level__stage=stage_val)
             ).distinct()
 
         class_track_id = request.query_params.get('class_track')
@@ -861,6 +862,7 @@ class ExamGradebookMVS(ViewSet):
         قائمة المواد الدراسية المعتمدة بالاختبارات المصدرة لفلترة شاشات الطباعة والرصد،
         مع دعم التصفية الدقيقة حسب نوع المؤسسة (مدرسي / جامعي / معاهد) والمحافظات والمديريات.
         """
+        from academic.choices.school_choices import normalize_stage_value
         from exams.models.Exam import Exam
         institution_type = request.query_params.get('institution_type')
         office_id = request.query_params.get('office_id')

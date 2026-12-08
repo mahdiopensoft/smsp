@@ -16,7 +16,6 @@ from .common.Lesson import LessonSerializer
 from .common.LearningOutcome import LearningOutcomeSerializer
 
 # 2. المدارس (Schools)
-from .schools.SchoolStage import SchoolStageSerializer
 from .schools.SchoolLevel import SchoolLevelSerializer
 from .schools.SchoolTrack import SchoolTrackSerializer
 from .schools.SchoolClassTrack import SchoolClassTrackSerializer
@@ -28,7 +27,6 @@ from .schools.SchoolLearningOutcome import SchoolLearningOutcomeSerializer
 from .schools.SchoolSection import SchoolSectionSerializer
 
 # Schools Aliases
-EducationalStageSerializer = SchoolStageSerializer
 LevelSerializer = SchoolLevelSerializer
 TrackSerializer = SchoolTrackSerializer
 ClassTrackSerializer = SchoolClassTrackSerializer
@@ -84,7 +82,6 @@ __all__ = [
     'LearningOutcomeSerializer',
 
     # Schools (New Standard)
-    'SchoolStageSerializer',
     'SchoolLevelSerializer',
     'SchoolTrackSerializer',
     'SchoolClassTrackSerializer',
@@ -95,7 +92,6 @@ __all__ = [
     'SchoolLearningOutcomeSerializer',
     'SchoolSectionSerializer',
     # Schools (Aliases)
-    'EducationalStageSerializer',
     'LevelSerializer',
     'TrackSerializer',
     'ClassTrackSerializer',

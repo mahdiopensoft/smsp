@@ -5,6 +5,7 @@ from rest_framework import status
 from django.db import transaction
 from django.db.models import Count, Q
 
+from academic.choices.school_choices import normalize_stage_value
 from exams.models.Exam import Exam
 from exams.models.ExamVersion import ExamVersion
 from exams.models.StudentExamRegistration import StudentExamRegistration
@@ -17,7 +18,10 @@ class ExamArchiveMVS(AllMVS):
     Used by: ExamArchiveView.vue
     """
     queryset = Exam.objects.select_related(
-        'subject', 
+        'subject',
+        'school_subject',
+        'class_subject',
+        'class_subject__school_subject',
         'year', 
         'examSchedule',
         'examGenerationSetting',
@@ -27,7 +31,6 @@ class ExamArchiveMVS(AllMVS):
         'country',
         'class_track',
         'class_track__level',
-        'class_track__level__stage',
         'approved_by',
     ).prefetch_related(
         'versions__question_orders',
@@ -83,15 +86,33 @@ class ExamArchiveMVS(AllMVS):
         subject_id = self.request.query_params.get('subject') or self.request.query_params.get('subject_id') or self.request.query_params.get('institute_subject')
         if subject_id:
             from academic.models.schools.SchoolSubject import SchoolSubject
-            subj_q = (
-                Q(subject_id=subject_id) |
-                Q(subject__class_subjects__school_subject_id=subject_id) |
-                Q(versions__question_orders__question__lesson__unit__school_subject_id=subject_id) |
-                Q(versions__question_orders__question__lesson__unit__class_subject__school_subject_id=subject_id) |
-                Q(versions__question_orders__question__lesson__unit__class_subject__subject_id=subject_id) |
-                Q(versions__question_orders__question__lesson__unit__semester_subject__fk_subject_id=subject_id) |
-                Q(versions__question_orders__question__lesson__subject_id=subject_id)
+            from academic.models.schools.SchoolClassSubject import SchoolClassSubject
+            from exams.models.ExamQuestionOrder import ExamQuestionOrder
+            matched_univ_ids = list(
+                SchoolClassSubject.objects.filter(
+                    school_subject_id=subject_id,
+                    is_deleted=False,
+                    subject_id__isnull=False,
+                ).values_list('subject_id', flat=True).distinct()
             )
+            q_exam_ids = list(
+                ExamQuestionOrder.objects.filter(is_deleted=False).filter(
+                    Q(question__school_lesson__unit__school_subject_id=subject_id) |
+                    Q(question__school_lesson__unit__class_subject__school_subject_id=subject_id) |
+                    Q(question__school_lesson__school_subject_id=subject_id) |
+                    Q(question__lesson__unit__semester_subject__fk_subject_id=subject_id) |
+                    Q(question__lesson__subject_id=subject_id)
+                ).values_list('examVersion__exam_id', flat=True).distinct()
+            )
+            subj_q = (
+                Q(school_subject_id=subject_id) |
+                Q(class_subject__school_subject_id=subject_id) |
+                Q(subject_id=subject_id)
+            )
+            if matched_univ_ids:
+                subj_q |= Q(subject_id__in=matched_univ_ids)
+            if q_exam_ids:
+                subj_q |= Q(id__in=q_exam_ids)
             ss = SchoolSubject.objects.filter(id=subject_id).first()
             if ss and ss.name_ar:
                 subj_q |= Q(subject__name_ar=ss.name_ar)
@@ -127,11 +148,11 @@ class ExamArchiveMVS(AllMVS):
             )
 
         # School Filters
-        stage_id = self.request.query_params.get('stage') or self.request.query_params.get('stage_id')
-        if stage_id:
+        stage_val = normalize_stage_value(self.request.query_params.get('stage') or self.request.query_params.get('stage_id'))
+        if stage_val is not None:
             qs = qs.filter(
-                Q(class_track__level__stage_id=stage_id) |
-                Q(subject__class_subjects__class_track__level__stage_id=stage_id)
+                Q(class_track__level__stage=stage_val) |
+                Q(subject__class_subjects__class_track__level__stage=stage_val)
             ).distinct()
 
         class_track_id = self.request.query_params.get('class_track') or self.request.query_params.get('class_track_id')

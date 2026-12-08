@@ -5,6 +5,16 @@
     <!-- Filters Bar -->
     <filter-fields label="خيارات التصفية والبحث" class="main-card border-0 pa-5 rounded-2xl mb-6">
       <v-row dense class="align-center">
+        <!-- Academic Year Filter -->
+        <auto-list
+          v-model="filterAcademicYear"
+          name="AcademicYear"
+          cols="3"
+          label="السنة الدراسية"
+          icon="calendar-clock"
+          :add="false"
+        />
+
         <!-- Active Status Filter -->
         <auto-list
           v-model="filterActive"
@@ -85,6 +95,7 @@ export default {
       url: "api/academic/school-exam-periods/",
 
       // Filters
+      filterAcademicYear: null,
       filterActive: null,
       activeOptions: [
         { text: "مفعل", value: true },
@@ -97,6 +108,7 @@ export default {
       const queryParams = {
         ...(params?.params || params || {}),
       };
+      if (this.filterAcademicYear) queryParams.academic_year = this.filterAcademicYear;
       if (this.filterActive !== null && this.filterActive !== undefined) queryParams.is_active = this.filterActive;
 
       return await this.$axios
@@ -109,6 +121,7 @@ export default {
     },
 
     resetFilters() {
+      this.filterAcademicYear = null;
       this.filterActive = null;
       this.getData();
     },
@@ -123,8 +136,12 @@ export default {
   computed: {
     headers() {
       return [
+        { title: "كود الفترة", key: "code", align: "center" },
         { title: "الاسم (عربي)", key: "name_ar" },
         { title: "الاسم (إنجليزي)", key: "name_en" },
+        { title: "السنة الدراسية", key: "academic_year_name" },
+        { title: "وقت البداية", key: "start_at", align: "center" },
+        { title: "وقت النهاية", key: "end_at", align: "center" },
         { title: "الترتيب", key: "order", align: "center" },
         { title: "الحالة", key: "is_active", align: "center" },
       ];

@@ -6,6 +6,7 @@ from django.db.models import Count, Avg, Q
 
 from rest_framework import permissions
 
+from academic.choices.school_choices import normalize_stage_value
 from exams.models.Exam import Exam
 from exams.models.ExamVersion import ExamVersion
 from exams.models.ExamQuestionOrder import ExamQuestionOrder
@@ -210,11 +211,11 @@ class ExamLinkingMVS(ViewSet):
             qs = qs.filter(off_q)
 
         # School Filters
-        stage_id = request.query_params.get('stage')
-        if stage_id:
+        stage_val = normalize_stage_value(request.query_params.get('stage') or request.query_params.get('stage_id'))
+        if stage_val is not None:
             qs = qs.filter(
-                Q(class_track__level__stage_id=stage_id) |
-                Q(subject__class_subjects__class_track__level__stage_id=stage_id)
+                Q(class_track__level__stage=stage_val) |
+                Q(subject__class_subjects__class_track__level__stage=stage_val)
             )
         class_track_id = request.query_params.get('class_track')
         if class_track_id:

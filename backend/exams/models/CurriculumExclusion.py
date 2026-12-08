@@ -2,6 +2,7 @@ from django.db import models
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from OpenSoftCoreV41.utils.abstract_models.soft_delete_model import SoftDeleteModel
+from academic.choices.school_choices import ClassPhaseChoice
 
 class CurriculumExclusion(SoftDeleteModel):
     """
@@ -32,13 +33,12 @@ class CurriculumExclusion(SoftDeleteModel):
     )
 
     # 1. School Hierarchy Fields (المدارس)
-    stage = models.ForeignKey(
-        'academic.SchoolStage',
-        on_delete=models.CASCADE,
+    stage = models.PositiveSmallIntegerField(
+        choices=ClassPhaseChoice.choices,
         null=True,
         blank=True,
-        related_name='curriculum_exclusions',
-        verbose_name=_("المرحلة الدراسية")
+        db_index=True,
+        verbose_name=_("المرحلة الدراسية"),
     )
     class_track = models.ForeignKey(
         'academic.SchoolClassTrack',
@@ -55,6 +55,14 @@ class CurriculumExclusion(SoftDeleteModel):
         blank=True,
         related_name='curriculum_exclusions',
         verbose_name=_("المادة الدراسية")
+    )
+    school_subject = models.ForeignKey(
+        'academic.SchoolSubject',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='curriculum_exclusions',
+        verbose_name=_("المادة الدراسية المدرسية")
     )
     class_subject = models.ForeignKey(
         'academic.SchoolClassSubject',

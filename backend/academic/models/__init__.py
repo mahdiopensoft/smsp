@@ -9,6 +9,9 @@
 # 1. المشتركات (Common)
 from .common.BaseSyncModel import BaseSyncModel
 from .common.AcademicYear import AcademicYear
+from .common.Religion import Religion
+from .common.StudentClassification import StudentClassification
+from .common.Guardian import Guardian
 from .common.Student import Student
 from .common.LearningOutcome import LearningOutcome
 
@@ -25,7 +28,6 @@ Lesson = UniversityLesson
 ExamPeriod = UniversityExamPeriod
 
 # 2. المدارس (Schools)
-from .schools.SchoolStage import SchoolStage
 from .schools.SchoolLevel import SchoolLevel
 from .schools.SchoolTrack import SchoolTrack
 from .schools.SchoolClassTrack import SchoolClassTrack
@@ -41,9 +43,13 @@ from .schools.ExamCommittee import ExamCommittee
 from .schools.SchoolCenterDistribution import SchoolCenterDistribution
 from .schools.StudentEnrollment import StudentEnrollment
 from .schools.StudentSeatAssignment import StudentSeatAssignment
+from .schools.StudentSubjectEnrollment import StudentSubjectEnrollment
+from .schools.SpecialCaseType import SpecialCaseType
+from .schools.StudentSpecialCaseRecord import StudentSpecialCaseRecord
+from .schools.StudentInfractionRecord import StudentInfractionRecord
+from .schools.SchoolResultApproval import SchoolResultApproval
 
 # Aliases for Schools
-EducationalStage = SchoolStage
 Level = SchoolLevel
 Track = SchoolTrack
 ClassTrack = SchoolClassTrack
@@ -92,6 +98,9 @@ __all__ = [
     # Common
     'BaseSyncModel',
     'AcademicYear',
+    'Religion',
+    'StudentClassification',
+    'Guardian',
     'Student',
     'LearningOutcome',
 
@@ -107,7 +116,6 @@ __all__ = [
     'Lesson',
 
     # Schools (New Standard)
-    'SchoolStage',
     'SchoolLevel',
     'SchoolTrack',
     'SchoolClassTrack',
@@ -123,8 +131,12 @@ __all__ = [
     'SchoolCenterDistribution',
     'StudentEnrollment',
     'StudentSeatAssignment',
+    'StudentSubjectEnrollment',
+    'SpecialCaseType',
+    'StudentSpecialCaseRecord',
+    'StudentInfractionRecord',
+    'SchoolResultApproval',
     # Schools (Aliases)
-    'EducationalStage',
     'Level',
     'Track',
     'ClassTrack',

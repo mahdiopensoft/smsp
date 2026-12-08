@@ -1,4 +1,3 @@
-from .SchoolStage import SchoolStage
 from .SchoolLevel import SchoolLevel
 from .SchoolTrack import SchoolTrack
 from .SchoolClassTrack import SchoolClassTrack
@@ -16,7 +15,6 @@ from .StudentEnrollment import StudentEnrollment
 from .StudentSeatAssignment import StudentSeatAssignment
 
 # Compatibility aliases
-EducationalStage = SchoolStage
 Level = SchoolLevel
 Track = SchoolTrack
 ClassTrack = SchoolClassTrack
@@ -24,7 +22,6 @@ ClassSubject = SchoolClassSubject
 
 __all__ = [
     # New School standard names
-    'SchoolStage',
     'SchoolLevel',
     'SchoolTrack',
     'SchoolClassTrack',
@@ -41,7 +38,6 @@ __all__ = [
     'StudentEnrollment',
     'StudentSeatAssignment',
     # Aliases
-    'EducationalStage',
     'Level',
     'Track',
     'ClassTrack',

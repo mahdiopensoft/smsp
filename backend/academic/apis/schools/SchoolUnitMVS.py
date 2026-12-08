@@ -1,4 +1,5 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from academic.choices.school_choices import normalize_stage_value
 from academic.models.schools.SchoolUnit import SchoolUnit
 from academic.serializers.schools.SchoolUnit import SchoolUnitSerializer
 from django.db.models import Q
@@ -18,9 +19,9 @@ class SchoolUnitMVS(AllMVS):
     def get_queryset(self):
         qs = super().get_queryset()
 
-        stage_id = self.request.query_params.get('stage') or self.request.query_params.get('stage_id')
-        if stage_id:
-            qs = qs.filter(class_subject__class_track__level__stage_id=stage_id)
+        stage_val = normalize_stage_value(self.request.query_params.get('stage') or self.request.query_params.get('stage_id'))
+        if stage_val is not None:
+            qs = qs.filter(class_subject__class_track__level__stage=stage_val)
 
         subject_id = self.request.query_params.get('school_subject') or self.request.query_params.get('subject') or self.request.query_params.get('subject_id')
         if subject_id:

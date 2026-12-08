@@ -8,9 +8,29 @@
         <!-- Stage Filter -->
         <auto-list
           v-model="filterStage"
-          name="Stage"
+          name="ClassPhase"
           placeholder="المرحلة الدراسية"
           cols="3"
+          :add="false"
+        />
+
+        <!-- Level Type Filter -->
+        <auto-list
+          v-model="filterLevelType"
+          name="ClassType"
+          placeholder="نوع الصف"
+          cols="2"
+          :add="false"
+        />
+
+        <!-- Ministerial Filter -->
+        <auto-list
+          v-model="filterMinisterial"
+          name="LocalTextOption"
+          :objects="ministerialOptions"
+          cols="2"
+          label="صف وزاري"
+          icon="shield-check-outline"
           :add="false"
         />
 
@@ -19,7 +39,7 @@
           v-model="filterActive"
           name="LocalTextOption"
           :objects="activeOptions"
-          cols="3"
+          cols="2"
           label="حالة التفعيل"
           icon="check-circle-outline"
           :add="false"
@@ -62,14 +82,43 @@
       :restore="false"
     >
       <template v-slot:item-slot="{ item, key }">
+        <!-- Level Code -->
+        <template v-if="key === 'code'">
+          <span class="font-mono">{{ item.code || '-' }}</span>
+        </template>
+
         <!-- Level Name -->
-        <template v-if="key === 'name_ar'">
+        <template v-else-if="key === 'name_ar'">
           <span>{{ item.name_ar || '-' }}</span>
         </template>
 
         <!-- Stage Name -->
         <template v-else-if="key === 'stage_name'">
           <span>{{ item.stage_name || '-' }}</span>
+        </template>
+
+        <!-- Level Type Name -->
+        <template v-else-if="key === 'level_type_name'">
+          <v-chip
+            size="small"
+            :color="item.level_type === 2 ? 'warning' : 'info'"
+            variant="tonal"
+            class="font-weight-bold"
+          >
+            {{ item.level_type_name || '-' }}
+          </v-chip>
+        </template>
+
+        <!-- Ministerial Status -->
+        <template v-else-if="key === 'ministerial'">
+          <v-chip
+            size="small"
+            :color="item.ministerial ? 'primary' : 'grey'"
+            variant="tonal"
+            class="font-weight-bold"
+          >
+            {{ item.ministerial ? 'وزاري' : 'غير وزاري' }}
+          </v-chip>
         </template>
 
         <!-- Is Active Status -->
@@ -105,8 +154,14 @@ export default {
 
       // Filters
       filterStage: null,
+      filterLevelType: null,
+      filterMinisterial: null,
       filterActive: null,
 
+      ministerialOptions: [
+        { text: "وزاري", value: true },
+        { text: "غير وزاري", value: false },
+      ],
       activeOptions: [
         { text: "مفعل", value: true },
         { text: "غير مفعل", value: false },
@@ -119,6 +174,10 @@ export default {
         ...(params?.params || params || {}),
       };
       if (this.filterStage) queryParams.stage = this.filterStage;
+      if (this.filterLevelType) queryParams.level_type = this.filterLevelType;
+      if (this.filterMinisterial !== null && this.filterMinisterial !== undefined) {
+        queryParams.ministerial = this.filterMinisterial;
+      }
       if (this.filterActive !== null && this.filterActive !== undefined) queryParams.is_active = this.filterActive;
 
       return await this.$axios
@@ -132,6 +191,8 @@ export default {
 
     resetFilters() {
       this.filterStage = null;
+      this.filterLevelType = null;
+      this.filterMinisterial = null;
       this.filterActive = null;
       this.getData();
     },
@@ -144,11 +205,15 @@ export default {
   computed: {
     headers() {
       return [
+        { title: "رمز الصف", key: "code" },
         { title: "الاسم (عربي)", key: "name_ar" },
         { title: "الاسم (إنجليزي)", key: "name_en" },
         { title: "المرحلة التعليمية", key: "stage_name" },
+        { title: "نوع الصف", key: "level_type_name" },
         { title: "الترتيب", key: "order" },
+        { title: "وزاري", key: "ministerial" },
         { title: "الحالة", key: "is_active" },
+        { title: "ملاحظات", key: "note" },
       ];
     },
   },

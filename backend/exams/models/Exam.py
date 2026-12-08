@@ -25,8 +25,26 @@ class Exam(SoftDeleteModel):
     )
     subject = models.ForeignKey(
         'academic.UniversitySubject', 
-        on_delete=models.CASCADE, 
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         verbose_name=_("المادة")
+    )
+    school_subject = models.ForeignKey(
+        'academic.SchoolSubject',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='exams',
+        verbose_name=_("المادة المدرسية")
+    )
+    class_subject = models.ForeignKey(
+        'academic.SchoolClassSubject',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='exams',
+        verbose_name=_("مادة مسار الصف")
     )
     examSchedule = models.ForeignKey(
         'exams.ExamSchedule', 
@@ -168,6 +186,17 @@ class Exam(SoftDeleteModel):
     class Meta:
         verbose_name = _('اختبار')
         verbose_name_plural = _('الاختبارات')
+
+    @property
+    def resolved_subject_name(self):
+        if self.school_subject:
+            return getattr(self.school_subject, 'name_ar', None) or getattr(self.school_subject, 'name_en', None)
+        if self.class_subject and getattr(self.class_subject, 'school_subject', None):
+            ss = self.class_subject.school_subject
+            return getattr(ss, 'name_ar', None) or getattr(ss, 'name_en', None)
+        if self.subject:
+            return getattr(self.subject, 'name_ar', None) or getattr(self.subject, 'name_en', None)
+        return None
 
     def __str__(self):
         return f"{self.title} ({self.uniqueCode})"

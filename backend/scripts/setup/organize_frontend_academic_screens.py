@@ -24,7 +24,6 @@ COMMON_DIR = os.path.join(FRONTEND_PAGES_SYSADMIN, "Common")
 
 # 1. قائمة شاشات المدارس المراد نقلها من Academics إلى Schools
 SCHOOL_SCREENS = [
-    "EducationalStages",
     "Levels",
     "Tracks",
     "ClassTracks",

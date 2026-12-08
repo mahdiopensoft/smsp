@@ -1,4 +1,3 @@
-from .SchoolStage import SchoolStageSerializer
 from .SchoolLevel import SchoolLevelSerializer
 from .SchoolTrack import SchoolTrackSerializer
 from .SchoolClassTrack import SchoolClassTrackSerializer
@@ -16,7 +15,6 @@ from .StudentEnrollment import StudentEnrollmentSerializer
 from .StudentSeatAssignment import StudentSeatAssignmentSerializer
 
 # Compatibility aliases
-EducationalStageSerializer = SchoolStageSerializer
 LevelSerializer = SchoolLevelSerializer
 TrackSerializer = SchoolTrackSerializer
 ClassTrackSerializer = SchoolClassTrackSerializer
@@ -24,7 +22,6 @@ ClassSubjectSerializer = SchoolClassSubjectSerializer
 
 __all__ = [
     # New School standard names
-    'SchoolStageSerializer',
     'SchoolLevelSerializer',
     'SchoolTrackSerializer',
     'SchoolClassTrackSerializer',
@@ -41,7 +38,6 @@ __all__ = [
     'StudentEnrollmentSerializer',
     'StudentSeatAssignmentSerializer',
     # Aliases
-    'EducationalStageSerializer',
     'LevelSerializer',
     'TrackSerializer',
     'ClassTrackSerializer',

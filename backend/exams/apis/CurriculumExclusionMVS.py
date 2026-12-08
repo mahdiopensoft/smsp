@@ -1,6 +1,7 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from exams.models.CurriculumExclusion import CurriculumExclusion
 from exams.serializers.CurriculumExclusion import CurriculumExclusionSerializer
+from academic.choices.school_choices import normalize_stage_value
 from academic.models.common.AcademicYear import AcademicYear
 from academic.models.universities.UniversityUnit import UniversityUnit
 from academic.models.universities.UniversityLesson import UniversityLesson
@@ -21,9 +22,9 @@ class CurriculumExclusionMVS(AllMVS):
     """
     queryset = CurriculumExclusion.objects.select_related(
         'academic_year',
-        'stage',
         'class_track',
         'subject',
+        'school_subject',
         'class_subject',
         'class_subject__school_subject',
         'college',
@@ -52,6 +53,7 @@ class CurriculumExclusionMVS(AllMVS):
         'stage': ['exact'],
         'class_track': ['exact'],
         'subject': ['exact'],
+        'school_subject': ['exact'],
         'class_subject': ['exact'],
         'college': ['exact'],
         'department': ['exact'],
@@ -85,15 +87,16 @@ class CurriculumExclusionMVS(AllMVS):
         subject_id = self.request.query_params.get('subject_id') or self.request.query_params.get('subject')
         if subject_id:
             qs = qs.filter(
+                Q(school_subject_id=subject_id) |
                 Q(subject_id=subject_id) |
                 Q(class_subject__school_subject_id=subject_id) |
                 Q(semester_subject__fk_subject_id=subject_id) |
                 Q(institute_subject_id=subject_id)
             )
 
-        stage_id = self.request.query_params.get('stage_id') or self.request.query_params.get('stage')
-        if stage_id:
-            qs = qs.filter(stage_id=stage_id)
+        stage_val = normalize_stage_value(self.request.query_params.get('stage_id') or self.request.query_params.get('stage'))
+        if stage_val is not None:
+            qs = qs.filter(stage=stage_val)
 
         class_track_id = self.request.query_params.get('class_track_id') or self.request.query_params.get('class_track')
         if class_track_id:
@@ -122,6 +125,7 @@ class CurriculumExclusionMVS(AllMVS):
                 Q(unit__name_ar__icontains=search) |
                 Q(lesson__name_ar__icontains=search) |
                 Q(subject__name_ar__icontains=search) |
+                Q(school_subject__name_ar__icontains=search) |
                 Q(class_subject__school_subject__name_ar__icontains=search)
             )
 
@@ -319,7 +323,7 @@ class CurriculumExclusionMVS(AllMVS):
         general_reason = data.get('reason', '').strip()
 
         # Hierarchy Fields
-        stage_id = data.get('stage_id')
+        stage_val = normalize_stage_value(data.get('stage_id') if 'stage_id' in data else data.get('stage'))
         class_track_id = data.get('class_track_id')
         subject_id = data.get('subject_id')
         class_subject_id = data.get('class_subject_id')
@@ -334,15 +338,24 @@ class CurriculumExclusionMVS(AllMVS):
         institute_subject_id = data.get('institute_subject_id')
 
         # Model resolution based on inst_type
+        school_subject_id = None
         if inst_type == 'school':
             LessonModel = SchoolLesson
             if not class_subject_id and class_track_id and subject_id:
                 from academic.models.schools.SchoolClassSubject import SchoolClassSubject
-                cs = SchoolClassSubject.objects.filter(class_track_id=class_track_id).filter(
+                cs = SchoolClassSubject.objects.filter(class_track_id=class_track_id, is_deleted=False).filter(
                     Q(school_subject_id=subject_id) | Q(subject_id=subject_id)
                 ).first()
                 if cs:
                     class_subject_id = cs.id
+                    school_subject_id = cs.school_subject_id or subject_id
+            if not school_subject_id and subject_id:
+                school_subject_id = subject_id
+            elif not school_subject_id and class_subject_id:
+                from academic.models.schools.SchoolClassSubject import SchoolClassSubject
+                cs_obj = SchoolClassSubject.objects.filter(id=class_subject_id).first()
+                if cs_obj:
+                    school_subject_id = cs_obj.school_subject_id
         else:
             LessonModel = UniversityLesson
 
@@ -375,9 +388,10 @@ class CurriculumExclusionMVS(AllMVS):
                     created_records.append(CurriculumExclusion(
                         academic_year_id=year_id,
                         institution_type=inst_type,
-                        stage_id=stage_id,
+                        stage=stage_val,
                         class_track_id=class_track_id,
-                        subject_id=subject_id,
+                        subject_id=None if inst_type == 'school' else subject_id,
+                        school_subject_id=school_subject_id if inst_type == 'school' else None,
                         class_subject_id=class_subject_id,
                         college_id=college_id,
                         department_id=department_id,
@@ -405,9 +419,10 @@ class CurriculumExclusionMVS(AllMVS):
                         created_records.append(CurriculumExclusion(
                             academic_year_id=year_id,
                             institution_type=inst_type,
-                            stage_id=stage_id,
+                            stage=stage_val,
                             class_track_id=class_track_id,
-                            subject_id=subject_id,
+                            subject_id=None if inst_type == 'school' else subject_id,
+                            school_subject_id=school_subject_id if inst_type == 'school' else None,
                             class_subject_id=class_subject_id,
                             college_id=college_id,
                             department_id=department_id,
@@ -466,6 +481,7 @@ class CurriculumExclusionMVS(AllMVS):
         subject_id = request.query_params.get('subject_id')
         if subject_id:
             qs = qs.filter(
+                Q(school_subject_id=subject_id) |
                 Q(subject_id=subject_id) |
                 Q(class_subject__school_subject_id=subject_id) |
                 Q(semester_subject__fk_subject_id=subject_id) |

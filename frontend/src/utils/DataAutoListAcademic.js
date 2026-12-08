@@ -1,5 +1,30 @@
 import shared from "external-components";
 
+const DEFAULT_CLASS_PHASES = [
+  { id: 1, name: "أساسي", name_ar: "أساسي", name_en: "Primary" },
+  { id: 2, name: "إعدادي", name_ar: "إعدادي", name_en: "Preparatory" },
+  { id: 3, name: "ثانوي", name_ar: "ثانوي", name_en: "Secondary" },
+];
+
+const DEFAULT_CLASS_TYPES = [
+  { id: 1, name: "منتظم", name_ar: "منتظم", name_en: "Regular" },
+  { id: 2, name: "مخصص", name_ar: "مخصص", name_en: "Special" },
+];
+
+function fetchClassPhases() {
+  return shared
+    .getData({ path: "choices/ClassPhaseChoice/" })
+    .then((res) => (Array.isArray(res) && res.length ? res : DEFAULT_CLASS_PHASES))
+    .catch(() => DEFAULT_CLASS_PHASES);
+}
+
+function fetchClassTypes() {
+  return shared
+    .getData({ path: "choices/ClassTypeChoice/" })
+    .then((res) => (Array.isArray(res) && res.length ? res : DEFAULT_CLASS_TYPES))
+    .catch(() => DEFAULT_CLASS_TYPES);
+}
+
 function fetchCoreBranches(raw) {
   if (!raw) return Promise.resolve([]);
 
@@ -279,13 +304,38 @@ export default function DataAutoListAcademic(param) {
       value: "id",
     },
 
+    ClassPhase: {
+      label: "المرحلة الدراسية",
+      icon: "school",
+      add: false,
+      method: () => fetchClassPhases(),
+      title: "name_ar",
+      value: "id",
+    },
+
+    ClassType: {
+      label: "نوع الصف",
+      icon: "star",
+      add: false,
+      method: () => fetchClassTypes(),
+      title: "name_ar",
+      value: "id",
+    },
+
+    ClassTypeChoice: {
+      label: "نوع الصف",
+      icon: "star",
+      add: false,
+      method: () => fetchClassTypes(),
+      title: "name_ar",
+      value: "id",
+    },
+
     EducationalStage: {
       label: "المرحلة الدراسية",
       icon: "school",
-      method: () =>
-        shared.getData({
-          path: "api/academic/educational-stages/all/",
-        }),
+      add: false,
+      method: () => fetchClassPhases(),
       title: "name_ar",
       value: "id",
     },
@@ -293,10 +343,8 @@ export default function DataAutoListAcademic(param) {
     Stage: {
       label: "المرحلة الدراسية",
       icon: "school",
-      method: () =>
-        shared.getData({
-          path: "api/academic/educational-stages/all/",
-        }),
+      add: false,
+      method: () => fetchClassPhases(),
       title: "name_ar",
       value: "id",
     },
@@ -954,7 +1002,14 @@ export default function DataAutoListAcademic(param) {
     SchoolExamPeriod: {
       label: "الفترة الامتحانية المدرسية",
       icon: "calendar-range",
-      method: () => shared.getData({ path: "api/academic/school-exam-periods/all/" }),
+      method: (p) => {
+        const raw = (p !== undefined && p !== null) ? p : param;
+        const yearId = (raw && typeof raw === 'object') ? (raw.academic_year || raw.year || raw.fk_year || raw.id) : raw;
+        return shared.getData({
+          path: "api/academic/school-exam-periods/all/",
+          params: yearId ? { academic_year: yearId } : undefined,
+        });
+      },
       title: "name_ar",
       value: "id",
     },
@@ -1429,10 +1484,8 @@ export default function DataAutoListAcademic(param) {
     SchoolStage: {
       label: "المرحلة الدراسية",
       icon: "school",
-      method: () =>
-        shared.getData({
-          path: "api/academic/educational-stages/all/",
-        }),
+      add: false,
+      method: () => fetchClassPhases(),
       title: "name_ar",
       value: "id",
     },
@@ -1518,6 +1571,57 @@ export default function DataAutoListAcademic(param) {
         });
       },
       title: "name_ar",
+      value: "id",
+    },
+
+    Religion: {
+      label: "الديانة",
+      icon: "book-cross",
+      method: () => shared.getData({ path: "api/academic/religions/all/" }),
+      title: "name_ar",
+      value: "id",
+    },
+
+    StudentClassification: {
+      label: "تصنيف الطالب",
+      icon: "tag-multiple-outline",
+      method: () => shared.getData({ path: "api/academic/student-classifications/all/" }),
+      title: "name",
+      value: "id",
+    },
+
+    Guardian: {
+      label: "ولي الأمر",
+      icon: "account-tie",
+      method: () => shared.getData({ path: "api/academic/guardians/all/" }),
+      title: "name",
+      value: "id",
+    },
+
+    SpecialCaseType: {
+      label: "نوع الحالة الخاصة",
+      icon: "account-alert-outline",
+      method: () => shared.getData({ path: "api/academic/special-case-types/all/" }),
+      title: "name",
+      value: "id",
+    },
+
+    ExamSchedule: {
+      label: "جدول الامتحانات",
+      icon: "calendar-clock-outline",
+      method: (p) => {
+        const raw = (p !== undefined && p !== null) ? p : param;
+        const queryParams = {};
+        if (raw && typeof raw === "object") {
+          if (raw.academic_year || raw.year) queryParams.academic_year = raw.academic_year || raw.year;
+          if (raw.class_subject) queryParams.class_subject = raw.class_subject;
+        }
+        return shared.getData({
+          path: "api/exams/exam-schedules/all/",
+          params: Object.keys(queryParams).length ? queryParams : undefined,
+        });
+      },
+      title: "name",
       value: "id",
     },
   };

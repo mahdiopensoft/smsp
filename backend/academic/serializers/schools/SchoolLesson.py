@@ -57,7 +57,7 @@ class SchoolLessonSerializer(DynamicFieldsModelSerializer):
             obj.unit.class_subject and 
             getattr(obj.unit.class_subject, 'class_track', None) and 
             getattr(obj.unit.class_subject.class_track, 'level', None) and 
-            getattr(obj.unit.class_subject.class_track.level, 'stage_id', None)
+            getattr(obj.unit.class_subject.class_track.level, 'stage', None)
         ):
-            return obj.unit.class_subject.class_track.level.stage_id
+            return obj.unit.class_subject.class_track.level.stage
         return None

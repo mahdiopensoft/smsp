@@ -1,40 +1,64 @@
-from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
-from academic.models.schools.SchoolStage import SchoolStage
-from academic.serializers.schools.SchoolStage import SchoolStageSerializer
-from django.db.models import Q
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from OpenSoftCoreV41.utils.helpers.exceptions.response_handler import ResponseHandler
+from academic.choices.school_choices import get_stage_choices_payload, normalize_stage_value
 
-class SchoolStageMVS(AllMVS):
-    queryset = SchoolStage.objects.all()
-    serializer_class = SchoolStageSerializer
-    select_serializer_fields = ['id', 'name_ar']
-    enable_actions = [
-        'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update'
-    ]
-    filterset_fields = {
-        'is_active': ['exact'],
-        'order': ['exact'],
-    }
 
-    def get_queryset(self):
-        qs = super().get_queryset()
+class SchoolStageMVS(viewsets.ViewSet):
+    """
+    Read-only ViewSet serving fixed ClassPhaseChoice stages (1=أساسي, 2=إعدادي, 3=ثانوي)
+    to match Control without maintaining a separate database table.
+    """
+    permission_classes = []
 
-        # Active filter
-        is_active = self.request.query_params.get('is_active')
-        if is_active is not None and is_active != '':
-            if is_active in [True, 'true', 'True', 1, '1']:
-                qs = qs.filter(is_active=True)
-            elif is_active in [False, 'false', 'False', 0, '0']:
-                qs = qs.filter(is_active=False)
-
-        # Search Query
-        search = self.request.query_params.get('search')
+    def _filtered_items(self, request):
+        items = get_stage_choices_payload()
+        is_active = request.query_params.get('is_active')
+        if is_active in [False, 'false', 'False', 0, '0']:
+            return []
+        search = (request.query_params.get('search') or '').strip().lower()
         if search:
-            qs = qs.filter(
-                Q(name_ar__icontains=search) |
-                Q(name_en__icontains=search)
-            )
+            items = [
+                item for item in items
+                if search in item['name_ar'].lower()
+                or search in item['name_en'].lower()
+                or search == item['code']
+            ]
+        return items
 
-        return qs.order_by('order', 'id')
+    def list(self, request):
+        items = self._filtered_items(request)
+        if request.query_params.get('hasPagination') in ['true', 'True', '1', True]:
+            count = len(items)
+            return Response({
+                'results': items,
+                'count': count,
+                'pagination': {
+                    'count': count,
+                    'current_page': 1,
+                    'num_pages': 1 if count else 0,
+                    'page_size': 10,
+                    'links': {'next': None, 'previous': None},
+                },
+            })
+        return Response({'results': items, 'count': len(items)})
+
+    def retrieve(self, request, pk=None):
+        val = normalize_stage_value(pk)
+        for item in get_stage_choices_payload():
+            if item['id'] == val:
+                return Response(item)
+        return Response({'detail': 'غير موجود.'}, status=status.HTTP_404_NOT_FOUND)
+
+    @action(detail=False, methods=['get'], url_path='all', url_name='all')
+    def all(self, request):
+        return ResponseHandler.success(data=self._filtered_items(request))
+
+    @action(detail=False, methods=['get'], url_path='select', url_name='select')
+    def select(self, request):
+        items = [{'id': item['id'], 'name_ar': item['name_ar']} for item in self._filtered_items(request)]
+        return ResponseHandler.success(data=items)
+
 
 EducationalStageMVS = SchoolStageMVS

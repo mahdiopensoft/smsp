@@ -1,10 +1,11 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from academic.choices.school_choices import normalize_stage_value
 from exams.models.Exam import Exam
 from exams.serializers.Exam import ExamSerializer
 from django.db.models import Q
 
 class ExamMVS(AllMVS):
-    queryset = Exam.objects.select_related('subject', 'year', 'examSchedule', 'examGenerationSetting').all().distinct()
+    queryset = Exam.objects.select_related('subject', 'school_subject', 'class_subject', 'year', 'examSchedule', 'examGenerationSetting').all().distinct()
     serializer_class = ExamSerializer
     enable_actions = ['all', 'select', 'list', 'second_list', 'filter', 'filter_paginate', 'create', 'update', 'destroy', 'retrieve']
     filterset_fields = {
@@ -27,23 +28,32 @@ class ExamMVS(AllMVS):
         subject_id = self.request.query_params.get('subject') or self.request.query_params.get('subject_id') or self.request.query_params.get('institute_subject')
         if subject_id:
             from academic.models.schools.SchoolSubject import SchoolSubject
-            matched_subj_q = (
-                Q(subject_id=subject_id) |
-                Q(subject__class_subjects__id=subject_id) |
-                Q(subject__class_subjects__subject_id=subject_id) |
-                Q(subject__class_subjects__school_subject_id=subject_id)
+            from academic.models.schools.SchoolClassSubject import SchoolClassSubject
+            matched_univ_ids = list(
+                SchoolClassSubject.objects.filter(
+                    Q(id=subject_id) | Q(subject_id=subject_id) | Q(school_subject_id=subject_id),
+                    is_deleted=False,
+                    subject_id__isnull=False,
+                ).values_list('subject_id', flat=True).distinct()
             )
+            matched_subj_q = (
+                Q(school_subject_id=subject_id) |
+                Q(class_subject__school_subject_id=subject_id) |
+                Q(subject_id=subject_id)
+            )
+            if matched_univ_ids:
+                matched_subj_q |= Q(subject_id__in=matched_univ_ids)
             ss = SchoolSubject.objects.filter(id=subject_id).first()
             if ss and ss.name_ar:
                 matched_subj_q |= Q(subject__name_ar=ss.name_ar)
             qs = qs.filter(matched_subj_q)
 
         # School Filters
-        stage_id = self.request.query_params.get('stage') or self.request.query_params.get('stage_id')
-        if stage_id:
+        stage_val = normalize_stage_value(self.request.query_params.get('stage') or self.request.query_params.get('stage_id'))
+        if stage_val is not None:
             qs = qs.filter(
-                Q(class_track__level__stage_id=stage_id) |
-                Q(subject__class_subjects__class_track__level__stage_id=stage_id)
+                Q(class_track__level__stage=stage_val) |
+                Q(subject__class_subjects__class_track__level__stage=stage_val)
             )
 
         class_track_id = self.request.query_params.get('class_track') or self.request.query_params.get('class_track_id')
@@ -101,6 +111,7 @@ class ExamMVS(AllMVS):
             qs = qs.filter(
                 Q(title__icontains=search) |
                 Q(uniqueCode__icontains=search) |
+                Q(school_subject__name_ar__icontains=search) |
                 Q(subject__name_ar__icontains=search)
             )
 

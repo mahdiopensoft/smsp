@@ -39,7 +39,7 @@ class QuestionNewMVS(AllMVS):
         'school_lesson',
         'school_lesson__unit',
         'school_lesson__unit__class_subject__subject',
-        'school_lesson__unit__class_subject__class_track__level__stage',
+        'school_lesson__unit__class_subject__class_track__level',
         'institute_lesson',
         'institute_lesson__unit',
         'institute_lesson__unit__subject__field',
@@ -266,7 +266,7 @@ class QuestionNewMVS(AllMVS):
                         if getattr(class_sub, 'class_track', None):
                             data['class_track_id'] = class_sub.class_track_id
                             if getattr(class_sub.class_track, 'level', None):
-                                data['stage_id'] = class_sub.class_track.level.stage_id
+                                data['stage_id'] = class_sub.class_track.level.stage
                     elif school_sub:
                         data['fk_subject'] = school_sub.id
                         data['subject_id'] = school_sub.id
@@ -321,7 +321,7 @@ class QuestionNewMVS(AllMVS):
             if sub_id:
                 from academic.models.schools.SchoolClassSubject import SchoolClassSubject
                 cs = SchoolClassSubject.objects.filter(subject_id=sub_id).select_related(
-                    'class_track__level__stage'
+                    'class_track__level'
                 ).first()
                 if cs:
                     data['subject_id'] = cs.subject_id
@@ -331,7 +331,7 @@ class QuestionNewMVS(AllMVS):
                     if cs.class_track:
                         data['class_track_id'] = cs.class_track_id
                         if cs.class_track.level:
-                            data['stage_id'] = cs.class_track.level.stage_id
+                            data['stage_id'] = cs.class_track.level.stage
 
         # Final check on institution_type
         if getattr(question, 'institution_type', None) == 'institute' or target_inst == 'institute':

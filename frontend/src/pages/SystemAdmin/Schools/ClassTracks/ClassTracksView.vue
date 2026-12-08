@@ -8,9 +8,49 @@
         <!-- Stage Filter -->
         <auto-list
           v-model="filterStage"
-          name="Stage"
+          name="ClassPhase"
           placeholder="المرحلة الدراسية"
+          cols="2"
+          :add="false"
+        />
+
+        <!-- Level Filter -->
+        <auto-list
+          v-model="filterLevel"
+          name="SchoolLevel"
+          placeholder="الصف الدراسي"
           cols="3"
+          :add="false"
+        />
+
+        <!-- Track Filter -->
+        <auto-list
+          v-model="filterTrack"
+          name="SchoolTrack"
+          placeholder="المسار التعليمي"
+          cols="2"
+          :add="false"
+        />
+
+        <!-- Is Default Filter -->
+        <auto-list
+          v-model="filterDefault"
+          name="LocalTextOption"
+          :objects="defaultOptions"
+          cols="2"
+          label="المسار الافتراضي"
+          icon="star-outline"
+          :add="false"
+        />
+
+        <!-- Active Status Filter -->
+        <auto-list
+          v-model="filterActive"
+          name="LocalTextOption"
+          :objects="activeOptions"
+          cols="2"
+          label="الحالة"
+          icon="check-circle-outline"
           :add="false"
         />
 
@@ -51,8 +91,13 @@
       :restore="false"
     >
       <template v-slot:item-slot="{ item, key }">
+        <!-- Stage Name -->
+        <template v-if="key === 'level_stage_name'">
+          <span>{{ item.level_stage_name || '-' }}</span>
+        </template>
+
         <!-- Level Name -->
-        <template v-if="key === 'level_name'">
+        <template v-else-if="key === 'level_name'">
           <span>{{ item.level_name || '-' }}</span>
         </template>
 
@@ -63,7 +108,14 @@
 
         <!-- Is Default -->
         <template v-else-if="key === 'is_default'">
-          <span>{{ item.is_default ? 'افتراضي' : 'فرعي / اختياري' }}</span>
+          <v-chip
+            size="small"
+            :color="item.is_default ? 'primary' : 'grey'"
+            variant="tonal"
+            class="font-weight-bold"
+          >
+            {{ item.is_default ? 'افتراضي' : 'فرعي / اختياري' }}
+          </v-chip>
         </template>
 
         <!-- Is Active Status -->
@@ -99,6 +151,19 @@ export default {
 
       // Filters
       filterStage: null,
+      filterLevel: null,
+      filterTrack: null,
+      filterDefault: null,
+      filterActive: null,
+
+      defaultOptions: [
+        { text: "افتراضي", value: true },
+        { text: "فرعي / اختياري", value: false },
+      ],
+      activeOptions: [
+        { text: "مفعل", value: true },
+        { text: "معطل", value: false },
+      ],
     };
   },
   methods: {
@@ -107,6 +172,10 @@ export default {
         ...(params?.params || params || {}),
       };
       if (this.filterStage) queryParams.stage = this.filterStage;
+      if (this.filterLevel) queryParams.level = this.filterLevel;
+      if (this.filterTrack) queryParams.track = this.filterTrack;
+      if (this.filterDefault !== null && this.filterDefault !== undefined) queryParams.is_default = this.filterDefault;
+      if (this.filterActive !== null && this.filterActive !== undefined) queryParams.is_active = this.filterActive;
 
       return await this.$axios
         .get(this.url, { params: queryParams })
@@ -119,6 +188,10 @@ export default {
 
     resetFilters() {
       this.filterStage = null;
+      this.filterLevel = null;
+      this.filterTrack = null;
+      this.filterDefault = null;
+      this.filterActive = null;
       this.getData();
     },
 
@@ -130,6 +203,7 @@ export default {
   computed: {
     headers() {
       return [
+        { title: "المرحلة الدراسية", key: "level_stage_name" },
         { title: "الصف الدراسي", key: "level_name" },
         { title: "المسار التعليمي", key: "track_name" },
         { title: "المسار الافتراضي", key: "is_default" },

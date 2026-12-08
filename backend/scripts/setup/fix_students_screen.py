@@ -131,8 +131,6 @@ def fix_students_screen():
     all_academic_models = {
         'academic-years': 'AcademicYear',
         'academic-year': 'AcademicYear',
-        'educational-stages': 'EducationalStage',
-        'educational-stage': 'EducationalStage',
         'levels': 'Level',
         'level': 'Level',
         'tracks': 'Track',

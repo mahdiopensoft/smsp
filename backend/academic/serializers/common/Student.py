@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from django.utils.translation import gettext_lazy as _
+from academic.choices.school_choices import get_stage_name
 from academic.models.common.Student import Student
 from academic.utils.sync_validators import strip_sync_unique_validators, validate_drf_unique_sync_field
 
@@ -18,6 +19,9 @@ class StudentSerializer(serializers.ModelSerializer):
     institution_type = serializers.CharField(read_only=True)
     gender_display = serializers.CharField(source='get_gender_display', read_only=True)
     academic_info = serializers.SerializerMethodField(read_only=True)
+    religion_name = serializers.SerializerMethodField(read_only=True)
+    guardian_details = serializers.SerializerMethodField(read_only=True)
+    classification_details = serializers.SerializerMethodField(read_only=True)
 
     # تفاصيل المدارس
     stage_id = serializers.SerializerMethodField(read_only=True)
@@ -42,13 +46,13 @@ class StudentSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at', 'updated_at', 'deleted_at', 'is_deleted']
 
     def get_stage_id(self, obj):
-        if obj.class_track and getattr(obj.class_track, 'level', None) and getattr(obj.class_track.level, 'stage_id', None):
-            return obj.class_track.level.stage_id
+        if obj.class_track and getattr(obj.class_track, 'level', None):
+            return getattr(obj.class_track.level, 'stage', None)
         return None
 
     def get_stage_name(self, obj):
-        if obj.class_track and getattr(obj.class_track, 'level', None) and getattr(obj.class_track.level, 'stage', None):
-            return obj.class_track.level.stage.name_ar
+        if obj.class_track and getattr(obj.class_track, 'level', None):
+            return get_stage_name(getattr(obj.class_track.level, 'stage', None))
         return None
 
     def get_governorate_id(self, obj):
@@ -105,6 +109,68 @@ class StudentSerializer(serializers.ModelSerializer):
                         if d:
                             ret['directorate_name'] = d.name_ar
         return ret
+
+    def to_internal_value(self, data):
+        self._raw_sync_payload = data.copy() if hasattr(data, 'copy') else dict(data)
+        return super().to_internal_value(data)
+
+    def create(self, validated_data):
+        classifications = validated_data.pop('classifications', None)
+        instance = super().create(validated_data)
+        if classifications is not None:
+            instance.classifications.set(classifications)
+        from academic.utils.student_metadata_sync import sync_student_metadata
+        raw = getattr(self, '_raw_sync_payload', {}) or {}
+        if any(k in raw for k in ('religion', 'religion_fk', 'fk_religion', 'religion_code', 'guardian', 'fk_guardian', 'guardian_identity_number', 'parent_name', 'classifications')):
+            sync_student_metadata(instance, raw)
+        return instance
+
+    def update(self, instance, validated_data):
+        classifications = validated_data.pop('classifications', None)
+        instance = super().update(instance, validated_data)
+        if classifications is not None:
+            instance.classifications.set(classifications)
+        from academic.utils.student_metadata_sync import sync_student_metadata
+        raw = getattr(self, '_raw_sync_payload', {}) or {}
+        if any(k in raw for k in ('religion', 'religion_fk', 'fk_religion', 'religion_code', 'guardian', 'fk_guardian', 'guardian_identity_number', 'classifications')):
+            sync_student_metadata(instance, raw)
+        return instance
+
+    def get_religion_name(self, obj):
+        if obj.religion_fk_id and obj.religion_fk:
+            return obj.religion_fk.name_ar
+        return obj.religion
+
+    def get_guardian_details(self, obj):
+        if not obj.guardian_id or not obj.guardian:
+            return None
+        g = obj.guardian
+        return {
+            'id': g.id,
+            'name': g.name,
+            'identity_type': g.identity_type,
+            'identity_type_display': g.get_identity_type_display() if g.identity_type else None,
+            'identity_number': g.identity_number,
+            'phone_number': g.phone_number,
+            'home_number': g.home_number,
+            'job': g.job,
+            'address': g.address,
+            'control_id': g.control_id,
+        }
+
+    def get_classification_details(self, obj):
+        items = getattr(obj, 'prefetched_classifications', None)
+        if items is None:
+            items = obj.classifications.filter(is_deleted=False)
+        return [
+            {
+                'id': item.id,
+                'name': item.name,
+                'color': item.color,
+            }
+            for item in items
+            if not getattr(item, 'is_deleted', False)
+        ]
 
     def get_registration_year_name(self, obj):
         if obj.registration_date:

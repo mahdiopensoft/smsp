@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from django.db.models import Count, Sum, Q
 
+from academic.choices.school_choices import normalize_stage_value
 from exams.models.StudentExamRegistration import StudentExamRegistration
 from exams.serializers.StudentExamRegistration import StudentExamRegistrationSerializer
 from utils.report_pagination import paginate_records, paginated_report_response
@@ -37,11 +38,11 @@ class ExamQualityReportMVS(AllMVS):
         if inst_type and inst_type != 'all':
             qs = qs.filter(examVersion__exam__institution_type=inst_type)
 
-        stage_id = request.query_params.get('stageId') or request.query_params.get('stage')
-        if stage_id:
+        stage_val = normalize_stage_value(request.query_params.get('stageId') or request.query_params.get('stage'))
+        if stage_val is not None:
             qs = qs.filter(
-                Q(examVersion__question_orders__question__lesson__unit__class_subject__class_track__level__stage_id=stage_id) |
-                Q(examVersion__exam__subject__class_subjects__class_track__level__stage_id=stage_id)
+                Q(examVersion__question_orders__question__lesson__unit__class_subject__class_track__level__stage=stage_val) |
+                Q(examVersion__exam__subject__class_subjects__class_track__level__stage=stage_val)
             )
 
         level_id = request.query_params.get('levelId') or request.query_params.get('level')

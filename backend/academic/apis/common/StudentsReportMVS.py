@@ -1,5 +1,6 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from django.db.models import Q
+from academic.choices.school_choices import normalize_stage_value
 from academic.models.common.Student import Student
 from academic.serializers.common.Student import StudentSerializer
 from utils.report_pagination import paginate_records, paginated_report_response
@@ -13,7 +14,7 @@ class StudentsReportMVS(AllMVS):
     """
     queryset = Student.objects.filter(is_deleted=False).select_related(
         'organization', 'directorate', 'directorate__fk_governorate',
-        'class_track', 'class_track__level', 'class_track__level__stage',
+        'class_track', 'class_track__level',
         'university_college',
     ).order_by('name_ar')
     serializer_class = StudentSerializer
@@ -42,8 +43,9 @@ class StudentsReportMVS(AllMVS):
             qs = qs.filter(organization_id=organization_id)
         if college_id:
             qs = qs.filter(university_college_id=college_id)
-        if stage_id:
-            qs = qs.filter(class_track__level__stage_id=stage_id)
+        stage_val = normalize_stage_value(stage_id)
+        if stage_val is not None:
+            qs = qs.filter(class_track__level__stage=stage_val)
         if search:
             qs = qs.filter(
                 Q(name_ar__icontains=search) |

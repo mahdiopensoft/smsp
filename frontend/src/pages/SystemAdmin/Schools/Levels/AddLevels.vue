@@ -2,7 +2,21 @@
   <drawer :data="data" :getData="getData" click="api/academic/levels/" :items="items">
     <template v-slot>
       <v-row>
-        <fields :data="data" url="levels" :attr="{}" />
+        <fields
+          :data="data"
+          url="levels"
+          :attr="{
+            stage: {
+              name_list: 'ClassPhase',
+              add: false,
+            },
+            level_type: {
+              name_list: 'ClassType',
+              add: false,
+              default: 1,
+            },
+          }"
+        />
       </v-row>
     </template>
   </drawer>

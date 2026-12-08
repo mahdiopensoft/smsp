@@ -16,7 +16,6 @@ class Command(BaseCommand):
 
         Organization = apps.get_model('common', 'Organization')
         AcademicYear = apps.get_model('academic', 'AcademicYear')
-        EducationalStage = apps.get_model('academic', 'EducationalStage')
         Level = apps.get_model('academic', 'Level')
         Track = apps.get_model('academic', 'Track')
         ClassTrack = apps.get_model('academic', 'ClassTrack')
@@ -50,20 +49,7 @@ class Command(BaseCommand):
             name_ar="2025-2026", defaults={**common_defaults, 'is_current': True}
         )
 
-        # 3. Educational Stages
-        stages_data = [
-            ("المرحلة الابتدائية", "Primary Stage", 1),
-            ("المرحلة الإعدادية", "Middle Stage", 2),
-            ("المرحلة الثانوية", "High Stage", 3),
-        ]
-        stages = {}
-        for ar, en, order in stages_data:
-            stage, _ = EducationalStage.objects.get_or_create(
-                name_ar=ar, defaults={**common_defaults, 'name_en': en, 'order': order}
-            )
-            stages[order] = stage
-
-        # 4. Tracks
+        # 3. Tracks
         tracks_data = [
             ("عام", "General", "GEN"),
             ("علمي", "Science", "SCI"),
@@ -87,11 +73,12 @@ class Command(BaseCommand):
         class_tracks = []
         for stage_order, ar, en, order in levels_data:
             level, _ = Level.objects.get_or_create(
-                name_ar=ar, defaults={**common_defaults, 'name_en': en, 'stage': stages[stage_order], 'order': order}
+                name_ar=ar, defaults={**common_defaults, 'name_en': en, 'stage': stage_order, 'order': order}
             )
+            has_default = ClassTrack.objects.filter(level=level, is_default=True, is_deleted=False).exists()
             ct, _ = ClassTrack.objects.get_or_create(
                 level=level, track=tracks["عام"],
-                defaults={**common_defaults, 'is_default': True, 'is_active': True}
+                defaults={**common_defaults, 'is_default': not has_default, 'is_active': True}
             )
             class_tracks.append(ct)
 

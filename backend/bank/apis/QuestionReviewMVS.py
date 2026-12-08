@@ -59,7 +59,6 @@ class QuestionReviewMVS(AllMVS):
             'school_lesson__unit__class_subject__school_subject',
             'school_lesson__unit__class_subject__class_track',
             'school_lesson__unit__class_subject__class_track__level',
-            'school_lesson__unit__class_subject__class_track__level__stage',
             'institute_lesson',
             'institute_lesson__subject',
             'institute_lesson__unit',
@@ -100,13 +99,15 @@ class QuestionReviewMVS(AllMVS):
         if not stage and not class_track:
             return qs
 
+        from academic.choices.school_choices import normalize_stage_value
         from academic.models.schools.SchoolClassSubject import SchoolClassSubject
         from academic.models.schools.SchoolLesson import SchoolLesson
         from academic.models.universities.UniversityLesson import UniversityLesson
 
         scs_qs = SchoolClassSubject.objects.filter(is_deleted=False)
-        if stage:
-            scs_qs = scs_qs.filter(class_track__level__stage_id=stage)
+        stage_val = normalize_stage_value(stage)
+        if stage_val is not None:
+            scs_qs = scs_qs.filter(class_track__level__stage=stage_val)
         if class_track:
             scs_qs = scs_qs.filter(class_track_id=class_track)
 

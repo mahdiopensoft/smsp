@@ -6,7 +6,7 @@
         <!-- Educational Stage Filter (المرحلة الدراسية) -->
         <auto-list
           v-model="filterStage"
-          name="Stage"
+          name="ClassPhase"
           placeholder="المرحلة الدراسية"
           cols="3"
           :add="false"
@@ -136,6 +136,8 @@ export default {
                 if (field_data.is_active == null) field_data.is_active = true;
                 if (field_data.added_to_total == null) field_data.added_to_total = true;
                 if (field_data.optional == null) field_data.optional = false;
+                if (field_data.is_core_subject == null) field_data.is_core_subject = false;
+                if (field_data.priority_weight == null) field_data.priority_weight = 1;
               }
             },
           }),
@@ -179,7 +181,7 @@ export default {
             name: "min_score",
             type: "PositiveIntegerField",
             icon: "number",
-            null: false,
+            null: true,
             width: "120",
           },
         },
@@ -190,7 +192,7 @@ export default {
             name: "max_score",
             type: "PositiveIntegerField",
             icon: "number",
-            null: false,
+            null: true,
             width: "120",
           },
         },
@@ -212,6 +214,37 @@ export default {
             type: "BooleanField",
             null: false,
             width: "90",
+          },
+        },
+        {
+          title: "رسوب كلي",
+          key: "is_core_subject",
+          field: {
+            name: "is_core_subject",
+            type: "BooleanField",
+            null: false,
+            width: "95",
+          },
+        },
+        {
+          title: "وزن الرأفة",
+          key: "priority_weight",
+          field: {
+            name: "priority_weight",
+            type: "PositiveIntegerField",
+            icon: "number",
+            null: false,
+            width: "95",
+          },
+        },
+        {
+          title: "إدخال مزدوج",
+          key: "requires_double_entry",
+          field: {
+            name: "requires_double_entry",
+            type: "BooleanField",
+            null: true,
+            width: "105",
           },
         },
         {
@@ -381,10 +414,13 @@ export default {
             subject_name: s.name_ar,
             is_assigned: !!cs,
             grading_system_id: null,
-            min_score: cs?.min_score ?? 50,
-            max_score: cs?.max_score ?? 100,
+            min_score: cs?.min_score ?? null,
+            max_score: cs?.max_score ?? null,
             added_to_total: cs?.added_to_total ?? true,
             optional: cs?.optional ?? false,
+            is_core_subject: cs?.is_core_subject ?? false,
+            priority_weight: cs?.priority_weight ?? 1,
+            requires_double_entry: cs?.requires_double_entry ?? null,
             is_active: cs?.is_active ?? true,
             note: cs?.note || "",
           };
@@ -414,6 +450,8 @@ export default {
           if (item.is_active == null) item.is_active = true;
           if (item.added_to_total == null) item.added_to_total = true;
           if (item.optional == null) item.optional = false;
+          if (item.is_core_subject == null) item.is_core_subject = false;
+          if (item.priority_weight == null) item.priority_weight = 1;
         }
       });
     },

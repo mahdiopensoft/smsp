@@ -10,6 +10,24 @@ from .organization_helpers import (
     filter_core_orgs_by_geo,
     generate_core_org_identifiers,
 )
+from .school_level_sync import (
+    normalize_level_name,
+    resolve_school_level,
+    upsert_school_level,
+)
+from .school_class_track_sync import (
+    resolve_school_track,
+    resolve_school_class_track,
+    upsert_school_class_track,
+)
+from .school_subject_sync import (
+    resolve_school_subject,
+    upsert_school_subject,
+)
+from .school_class_subject_sync import (
+    resolve_school_class_subject,
+    upsert_school_class_subject,
+)
 
 __all__ = [
     'SYSTEM_BY_INSTITUTION_TYPE',
@@ -22,4 +40,14 @@ __all__ = [
     'resolve_core_org_geo_ids',
     'filter_core_orgs_by_geo',
     'generate_core_org_identifiers',
+    'normalize_level_name',
+    'resolve_school_level',
+    'upsert_school_level',
+    'resolve_school_track',
+    'resolve_school_class_track',
+    'upsert_school_class_track',
+    'resolve_school_subject',
+    'upsert_school_subject',
+    'resolve_school_class_subject',
+    'upsert_school_class_subject',
 ]

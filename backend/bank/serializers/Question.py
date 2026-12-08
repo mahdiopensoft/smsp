@@ -604,15 +604,16 @@ class QuestionSerializer(serializers.ModelSerializer):
 
     def get_stage_name(self, obj):
         try:
+            from academic.choices.school_choices import get_stage_name as _resolve_stage_name
             lesson = getattr(obj, 'school_lesson', None) or getattr(obj, 'lesson', None)
-            return lesson.unit.class_subject.class_track.level.stage.name_ar
+            return _resolve_stage_name(lesson.unit.class_subject.class_track.level.stage)
         except Exception:
             return None
 
     def get_stage_id(self, obj):
         try:
             lesson = getattr(obj, 'school_lesson', None) or getattr(obj, 'lesson', None)
-            return lesson.unit.class_subject.class_track.level.stage_id
+            return lesson.unit.class_subject.class_track.level.stage
         except Exception:
             return None
 

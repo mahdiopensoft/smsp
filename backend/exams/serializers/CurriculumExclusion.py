@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from academic.choices.school_choices import get_stage_name
 from exams.models.CurriculumExclusion import CurriculumExclusion
 from academic.models.schools.SchoolUnit import SchoolUnit
 from academic.models.schools.SchoolLesson import SchoolLesson
@@ -34,7 +35,7 @@ class CurriculumExclusionSerializer(serializers.ModelSerializer):
         return ""
 
     def get_stage_name(self, obj):
-        return getattr(obj.stage, 'name_ar', '') if obj.stage else ""
+        return get_stage_name(obj.stage) or ""
 
     def get_class_track_name(self, obj):
         if obj.class_track:
@@ -42,12 +43,14 @@ class CurriculumExclusionSerializer(serializers.ModelSerializer):
         return ""
 
     def get_subject_name(self, obj):
-        if obj.subject:
-            return getattr(obj.subject, 'name_ar', '')
+        if getattr(obj, 'school_subject', None):
+            return obj.school_subject.name_ar or obj.school_subject.name_en or ''
         if obj.class_subject:
             if hasattr(obj.class_subject, 'school_subject') and obj.class_subject.school_subject:
                 return obj.class_subject.school_subject.name_ar
             return getattr(obj.class_subject, 'name_ar', '')
+        if obj.subject:
+            return getattr(obj.subject, 'name_ar', '')
         return ""
 
     def get_college_name(self, obj):

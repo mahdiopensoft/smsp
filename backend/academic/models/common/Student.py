@@ -28,13 +28,35 @@ class Student(BaseSyncModel):
     birthdate = models.DateField(null=True, blank=True, verbose_name=_("تاريخ الميلاد"))
     birth_place = models.CharField(max_length=100, null=True, blank=True, verbose_name=_("مكان الميلاد"))
     religion = models.CharField(max_length=50, null=True, blank=True, verbose_name=_("الديانة"))
+    religion_fk = models.ForeignKey(
+        'academic.Religion',
+        related_name='students',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("الديانة (مرجعي)"),
+    )
     address = models.CharField(max_length=255, null=True, blank=True, verbose_name=_("العنوان"))
     phone_number = models.CharField(max_length=20, null=True, blank=True, verbose_name=_("رقم الهاتف"))
     home_number = models.CharField(max_length=20, null=True, blank=True, verbose_name=_("رقم المنزل / الهاتف الثابت"))
-    
-    # ── بيانات ولي الأمر ──
+
+    # ── بيانات ولي الأمر والتصنيفات ──
+    guardian = models.ForeignKey(
+        'academic.Guardian',
+        related_name='students',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("ولي الأمر (مرجعي)"),
+    )
     parent_name = models.CharField(max_length=150, null=True, blank=True, verbose_name=_("ولي الأمر"))
     parent_relation = models.CharField(max_length=100, null=True, blank=True, verbose_name=_("صلة القرابة"))
+    classifications = models.ManyToManyField(
+        'academic.StudentClassification',
+        blank=True,
+        related_name='students',
+        verbose_name=_("تصنيفات الطالب"),
+    )
 
     # ── الوثائق والصور ──
     student_image = models.ImageField(upload_to='students/photos/', null=True, blank=True, max_length=255, verbose_name=_("صورة الطالب"))
@@ -198,6 +220,16 @@ class Student(BaseSyncModel):
                 name='unique_student_ex_id_no_deleted',
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        if self.religion_fk_id and not (self.religion and self.religion.strip()):
+            self.religion = (self.religion_fk.name_ar or '')[:50]
+        if self.guardian_id:
+            if not (self.parent_name and self.parent_name.strip()):
+                self.parent_name = (self.guardian.name or '')[:150]
+            if not (self.home_number and self.home_number.strip()) and self.guardian.home_number:
+                self.home_number = self.guardian.home_number[:20]
+        super().save(*args, **kwargs)
 
     def clean(self):
         super().clean()

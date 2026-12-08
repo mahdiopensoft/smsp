@@ -21,7 +21,7 @@ class ExamModelsMVS(AllMVS):
     Endpoint: /api/exams/exam-models/
     Used by: ExamModelsView.vue
     """
-    queryset = Exam.objects.select_related('subject', 'year').prefetch_related('versions')
+    queryset = Exam.objects.select_related('subject', 'school_subject', 'class_subject', 'year').prefetch_related('versions')
     serializer_class = ExamSerializer
 
     @staticmethod

@@ -34,7 +34,6 @@ from django.apps import apps
 
 # Models
 AcademicYear = apps.get_model('academic', 'AcademicYear')
-SchoolStage = apps.get_model('academic', 'SchoolStage')
 SchoolLevel = apps.get_model('academic', 'SchoolLevel')
 SchoolClassTrack = apps.get_model('academic', 'SchoolClassTrack')
 Subject = apps.get_model('academic', 'Subject')

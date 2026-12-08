@@ -30,3 +30,9 @@ class GenderChoice(BaseIntegerChoices):
 class ActiveStatusChoice(BaseIntegerChoices):
     INACTIVE = 0, _('غير نشط')
     ACTIVE = 1, _('نشط')
+
+
+class IdentifyTypeChoice(BaseIntegerChoices):
+    ID_CARD = 1, _('شخصية')
+    PASSPORT = 2, _('جواز')
+    BIRTH_CERTIFICATE = 3, _('شهادة ميلاد')

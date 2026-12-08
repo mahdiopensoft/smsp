@@ -94,10 +94,28 @@ def _decode_data_uri_to_content_file(image_ref: str, filename_prefix: str):
         return None
 
 
+def _resolve_school_and_legacy_subject(raw_subject_id):
+    """Resolve SchoolSubject directly without fabricating new UniversitySubject rows."""
+    if not raw_subject_id:
+        return None, None
+    from academic.models.schools.SchoolSubject import SchoolSubject
+    from academic.models.universities.UniversitySubject import UniversitySubject as Subject
+
+    ssub = SchoolSubject.objects.filter(id=int(raw_subject_id), is_deleted=False).first()
+    if not ssub:
+        return None, None
+
+    legacy_sub = (
+        Subject.objects.filter(name_ar=ssub.name_ar, is_deleted=False).first()
+        or (Subject.objects.filter(subject_code=ssub.subject_code, is_deleted=False).first() if ssub.subject_code else None)
+    )
+    return ssub, legacy_sub
+
+
 def _resolve_exam_subject(institution_type: str, raw_subject_id, raw_semester_subject_id=None, raw_institute_subject_id=None):
     """
     Resolves SchoolSubject / InstituteSubject / UniversitySemesterSubject / UniversitySubject
-    into a valid academic.UniversitySubject instance for Exam.subject FK.
+    into a valid academic.UniversitySubject instance for Exam.subject FK (or None for school).
     """
     from academic.models.universities.UniversitySubject import UniversitySubject as Subject
     from django.db.models import Max
@@ -115,23 +133,8 @@ def _resolve_exam_subject(institution_type: str, raw_subject_id, raw_semester_su
         return min(cand, 1000)
 
     if institution_type == "school" and raw_subject_id:
-        from academic.models.schools.SchoolSubject import SchoolSubject
-        ssub = SchoolSubject.objects.filter(id=int(raw_subject_id)).first()
-        if ssub:
-            sub = Subject.objects.filter(name_ar=ssub.name_ar, is_deleted=False).first()
-            if not sub and ssub.subject_code:
-                sub = Subject.objects.filter(subject_code=ssub.subject_code, is_deleted=False).first()
-            if not sub:
-                candidate_code = ssub.subject_code or f"SCH_{ssub.id}"
-                if Subject.objects.filter(subject_code=candidate_code, is_deleted=False).exists():
-                    candidate_code = f"SCH_{ssub.id}_{uuid.uuid4().hex[:4].upper()}"
-                sub = Subject.objects.create(
-                    name_ar=ssub.name_ar,
-                    name_en=ssub.name_en or "",
-                    subject_code=candidate_code,
-                    subject_order=_next_free_subject_order(getattr(ssub, "subject_order", None)),
-                )
-            return sub
+        _, legacy_sub = _resolve_school_and_legacy_subject(raw_subject_id)
+        return legacy_sub
 
     if institution_type == "university" and raw_semester_subject_id:
         from academic.models.universities.UniversitySemesterSubject import UniversitySemesterSubject
@@ -329,22 +332,30 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
         if not year_id or not (subject_id or semester_subject_id or institute_subject_id):
             return Response({"success": True, "matches": []})
 
-        resolved_subject = _resolve_exam_subject(
-            institution_type=institution_type,
-            raw_subject_id=subject_id,
-            raw_semester_subject_id=semester_subject_id,
-            raw_institute_subject_id=institute_subject_id,
-        )
-        if not resolved_subject:
-            return Response({"success": True, "matches": []})
+        if institution_type == "school":
+            school_sub_obj, resolved_subject = _resolve_school_and_legacy_subject(subject_id)
+            if not school_sub_obj:
+                return Response({"success": True, "matches": []})
+            subj_q = Q(school_subject=school_sub_obj)
+            if resolved_subject:
+                subj_q |= Q(subject=resolved_subject)
+        else:
+            resolved_subject = _resolve_exam_subject(
+                institution_type=institution_type,
+                raw_subject_id=subject_id,
+                raw_semester_subject_id=semester_subject_id,
+                raw_institute_subject_id=institute_subject_id,
+            )
+            if not resolved_subject:
+                return Response({"success": True, "matches": []})
+            subj_q = Q(subject=resolved_subject)
 
         qs = Exam.objects.filter(
             is_deleted=False,
             creation_mode="imported_models",
             institution_type=institution_type,
             year_id=year_id,
-            subject=resolved_subject,
-        ).select_related("subject", "year", "class_track").order_by("-created_at")
+        ).filter(subj_q).select_related("subject", "school_subject", "year", "class_track").order_by("-created_at")
 
         if institution_type == "school" and class_track_id:
             qs = qs.filter(class_track_id=class_track_id)
@@ -538,14 +549,22 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
         if not year_id:
             return Response({"success": False, "message": "يرجى تحديد العام الدراسي."}, status=status.HTTP_400_BAD_REQUEST)
 
-        subject_obj = _resolve_exam_subject(
-            institution_type=institution_type,
-            raw_subject_id=data.get("subject") or data.get("subject_id"),
-            raw_semester_subject_id=data.get("semester_subject") or data.get("semester_subject_id"),
-            raw_institute_subject_id=data.get("institute_subject") or data.get("institute_subject_id"),
-        )
-        if not subject_obj:
-            return Response({"success": False, "message": "يرجى تحديد المادة الدراسية."}, status=status.HTTP_400_BAD_REQUEST)
+        school_sub_obj = None
+        if institution_type == "school":
+            school_sub_obj, subject_obj = _resolve_school_and_legacy_subject(
+                data.get("school_subject") or data.get("subject") or data.get("subject_id")
+            )
+            if not school_sub_obj:
+                return Response({"success": False, "message": "يرجى تحديد المادة الدراسية."}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            subject_obj = _resolve_exam_subject(
+                institution_type=institution_type,
+                raw_subject_id=data.get("subject") or data.get("subject_id"),
+                raw_semester_subject_id=data.get("semester_subject") or data.get("semester_subject_id"),
+                raw_institute_subject_id=data.get("institute_subject") or data.get("institute_subject_id"),
+            )
+            if not subject_obj:
+                return Response({"success": False, "message": "يرجى تحديد المادة الدراسية."}, status=status.HTTP_400_BAD_REQUEST)
 
         expected_marks = data.get("total_marks")
         try:
@@ -570,14 +589,26 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        display_subj_name = (school_sub_obj.name_ar if school_sub_obj else None) or (subject_obj.name_ar if subject_obj else "")
+        subj_id_token = (school_sub_obj.id if school_sub_obj else None) or (subject_obj.id if subject_obj else 0)
         final_total_marks = expected_marks or report.get("computed_total_marks") or 50.0
         title = (data.get("title") or "").strip()
         if not title:
-            title = f"اختبار {subject_obj.name_ar} (نماذج جاهزة)"
+            title = f"اختبار {display_subj_name} (نماذج جاهزة)"
 
         class_track_id = data.get("class_track") or data.get("class_track_id") or None
+        class_subject_id = None
+        if institution_type == "school" and class_track_id and school_sub_obj:
+            from academic.models.schools.SchoolClassSubject import SchoolClassSubject
+            cs = SchoolClassSubject.objects.filter(
+                class_track_id=int(class_track_id),
+                school_subject_id=school_sub_obj.id,
+                is_deleted=False,
+            ).first()
+            if cs:
+                class_subject_id = cs.id
         import_mode = data.get("import_mode") or ExamModelImportBatch.ImportModeChoices.SEPARATE_FILES
-        unique_code = f"IMP-{subject_obj.id}-{uuid.uuid4().hex[:8].upper()}"
+        unique_code = f"IMP-{subj_id_token}-{uuid.uuid4().hex[:8].upper()}"
         user = request.user if request.user.is_authenticated else None
 
         with transaction.atomic():
@@ -587,6 +618,8 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
                 institution_type=institution_type,
                 year_id=int(year_id),
                 subject=subject_obj,
+                school_subject=school_sub_obj,
+                class_subject_id=class_subject_id,
                 class_track_id=int(class_track_id) if class_track_id else None,
                 bloom_enabled=False,
                 models_mode="uniform",

@@ -12,7 +12,7 @@ class ExamsGeneratedReportMVS(AllMVS):
     Used by: ExamsGeneratedReportView.vue
     """
     queryset = Exam.objects.filter(is_deleted=False).select_related(
-        'subject', 'class_track', 'year', 'governorate', 'directorate', 'approved_by',
+        'subject', 'school_subject', 'class_subject__school_subject', 'class_track', 'year', 'governorate', 'directorate', 'approved_by',
     ).prefetch_related('versions', 'versions__question_orders').order_by('-created_at')
     serializer_class = ExamSerializer
 
@@ -36,7 +36,11 @@ class ExamsGeneratedReportMVS(AllMVS):
         if year_id:
             qs = qs.filter(year_id=year_id)
         if subject_id:
-            qs = qs.filter(subject_id=subject_id)
+            qs = qs.filter(
+                Q(school_subject_id=subject_id)
+                | Q(class_subject__school_subject_id=subject_id)
+                | Q(subject_id=subject_id)
+            )
         if class_track_id:
             qs = qs.filter(class_track_id=class_track_id)
         if is_approved is not None and is_approved != '':
@@ -53,6 +57,7 @@ class ExamsGeneratedReportMVS(AllMVS):
             qs = qs.filter(
                 Q(title__icontains=search) |
                 Q(uniqueCode__icontains=search) |
+                Q(school_subject__name_ar__icontains=search) |
                 Q(subject__name_ar__icontains=search)
             )
 
@@ -61,9 +66,7 @@ class ExamsGeneratedReportMVS(AllMVS):
         results = []
         for exam in paginated_qs:
             versions_count = exam.versions.count() if hasattr(exam, 'versions') else 0
-            subject_name = ''
-            if exam.subject:
-                subject_name = exam.subject.name_ar or exam.subject.name_en or ''
+            subject_name = exam.resolved_subject_name or ''
             class_track_name = ''
             if exam.class_track:
                 class_track_name = getattr(exam.class_track, 'full_name', '') or getattr(exam.class_track, 'name_ar', '') or str(exam.class_track)

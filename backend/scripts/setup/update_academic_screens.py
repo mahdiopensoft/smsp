@@ -354,24 +354,6 @@ def update_academic_screens():
 
     schools_screens = [
         {
-            "id": 42,
-            "route": "educational-stages",
-            "component": "EducationalStagesView",
-            "path": "educational-stages",
-            "name_ar": "المراحل الدراسية",
-            "name_en": "Educational Stages",
-            "icon": "stairs",
-            "view": "SchoolStageMVS",
-            "main_model": "SchoolStage",
-            "order": 1,
-            "fields": [
-                {"icon": "abjad-arabic", "name": "name_ar", "index": 1, "label": "اسم المرحلة (عربي)", "required": True},
-                {"icon": "alpha-e", "name": "name_en", "index": 2, "label": "اسم المرحلة (إنجليزي)"},
-                {"icon": "sort-numeric-ascending", "name": "order", "index": 3, "label": "الترتيب"},
-                {"icon": "check-circle-outline", "name": "is_active", "index": 4, "label": "مفعل"}
-            ]
-        },
-        {
             "id": 41,
             "route": "levels",
             "component": "LevelsView",
@@ -381,13 +363,17 @@ def update_academic_screens():
             "icon": "bookshelf",
             "view": "SchoolLevelMVS",
             "main_model": "SchoolLevel",
-            "order": 2,
+            "order": 1,
             "fields": [
-                {"icon": "school", "name": "stage", "index": 1, "label": "المرحلة الدراسية", "name_list": "SchoolStage", "required": True},
-                {"icon": "abjad-arabic", "name": "name_ar", "index": 2, "label": "اسم الصف (عربي)", "required": True},
-                {"icon": "alpha-e", "name": "name_en", "index": 3, "label": "اسم الصف (إنجليزي)"},
-                {"icon": "sort-numeric-ascending", "name": "order", "index": 4, "label": "الترتيب"},
-                {"icon": "check-circle-outline", "name": "is_active", "index": 5, "label": "مفعل"}
+                {"icon": "school", "name": "stage", "index": 1, "label": "المرحلة الدراسية", "name_list": "ClassPhase", "required": True},
+                {"icon": "code-tags", "name": "code", "index": 2, "label": "رمز الصف"},
+                {"icon": "abjad-arabic", "name": "name_ar", "index": 3, "label": "اسم الصف (عربي)", "required": True},
+                {"icon": "alpha-e", "name": "name_en", "index": 4, "label": "اسم الصف (إنجليزي)"},
+                {"icon": "star", "name": "level_type", "index": 5, "label": "نوع الصف", "name_list": "ClassType", "required": True},
+                {"icon": "sort-numeric-ascending", "name": "order", "index": 6, "label": "ترتيب الصف", "required": True},
+                {"icon": "bank", "name": "ministerial", "index": 7, "label": "صف وزاري"},
+                {"icon": "check-circle-outline", "name": "is_active", "index": 8, "label": "مفعل"},
+                {"icon": "note-text", "name": "note", "index": 9, "label": "ملاحظات"},
             ]
         },
         {
@@ -445,8 +431,9 @@ def update_academic_screens():
                 {"icon": "barcode", "name": "subject_code", "index": 3, "label": "كود المادة الوزاري"},
                 {"icon": "sort-numeric-ascending", "name": "subject_order", "index": 4, "label": "ترتيب المادة"},
                 {"icon": "bank", "name": "is_ministerial", "index": 5, "label": "مادة وزارية"},
-                {"icon": "note-text", "name": "note", "index": 6, "label": "ملاحظات"},
-                {"icon": "check-circle-outline", "name": "is_active", "index": 7, "label": "حالة التفعيل"}
+                {"icon": "text-box-check-outline", "name": "is_detailed", "index": 6, "label": "تفصيلي (تُفصّل درجاته)"},
+                {"icon": "note-text", "name": "note", "index": 7, "label": "ملاحظات"},
+                {"icon": "check-circle-outline", "name": "is_active", "index": 8, "label": "حالة التفعيل"}
             ]
         },
         {
@@ -462,14 +449,17 @@ def update_academic_screens():
             "order": 6,
             "fields": [
                 {"icon": "routes", "name": "class_track", "index": 1, "label": "مسار الصف", "name_list": "SchoolClassTrack", "required": True},
-                {"icon": "book-open-page-variant", "name": "school_subject", "index": 2, "label": "المادة الدراسية المدرسية", "name_list": "SchoolSubject"},
-                {"icon": "book-open-outline", "name": "subject", "index": 3, "label": "المادة (تاريخي)", "name_list": "Subject"},
+                {"icon": "book-open-page-variant", "name": "school_subject", "index": 2, "label": "المادة الدراسية المدرسية", "name_list": "SchoolSubject", "required": True},
+                {"icon": "school-outline", "name": "grading_system", "index": 3, "label": "نظام الدرجات", "name_list": "GradingSystem"},
                 {"icon": "numeric-1-box-outline", "name": "min_score", "index": 4, "label": "درجة الصغرى (الرسوب)"},
                 {"icon": "numeric-9-plus-box-outline", "name": "max_score", "index": 5, "label": "الدرجة الكبرى"},
                 {"icon": "plus-box-outline", "name": "added_to_total", "index": 6, "label": "مضاف إلى المجموع"},
                 {"icon": "checkbox-blank-outline", "name": "optional", "index": 7, "label": "اختياري"},
-                {"icon": "note-text", "name": "note", "index": 8, "label": "ملاحظات"},
-                {"icon": "check-circle-outline", "name": "is_active", "index": 9, "label": "نشط"}
+                {"icon": "alert-octagon-outline", "name": "is_core_subject", "index": 8, "label": "مادة رسوب كلي"},
+                {"icon": "sort-ascending", "name": "priority_weight", "index": 9, "label": "وزن الأولوية للرأفة"},
+                {"icon": "check-all", "name": "requires_double_entry", "index": 10, "label": "يتطلب إدخال مزدوج"},
+                {"icon": "note-text", "name": "note", "index": 11, "label": "ملاحظات"},
+                {"icon": "check-circle-outline", "name": "is_active", "index": 12, "label": "نشط"}
             ]
         },
         {
@@ -547,10 +537,14 @@ def update_academic_screens():
             "main_model": "SchoolExamPeriod",
             "order": 10,
             "fields": [
-                {"icon": "abjad-arabic", "name": "name_ar", "index": 1, "label": "اسم الفترة الامتحانية (عربي)", "required": True},
-                {"icon": "alpha-e", "name": "name_en", "index": 2, "label": "اسم الفترة الامتحانية (إنجليزي)"},
-                {"icon": "sort-numeric-ascending", "name": "order", "index": 3, "label": "الترتيب"},
-                {"icon": "check-circle-outline", "name": "is_active", "index": 4, "label": "مفعل"}
+                {"icon": "calendar-clock", "name": "academic_year", "index": 1, "label": "السنة الدراسية (اختياري)"},
+                {"icon": "pound", "name": "code", "index": 2, "label": "رقم / كود الفترة (1..8)"},
+                {"icon": "abjad-arabic", "name": "name_ar", "index": 3, "label": "اسم الفترة الامتحانية (عربي)", "required": True},
+                {"icon": "alpha-e", "name": "name_en", "index": 4, "label": "اسم الفترة الامتحانية (إنجليزي)"},
+                {"icon": "clock-start", "name": "start_at", "index": 5, "label": "وقت البداية (HH:MM)"},
+                {"icon": "clock-end", "name": "end_at", "index": 6, "label": "وقت النهاية (HH:MM)"},
+                {"icon": "sort-numeric-ascending", "name": "order", "index": 7, "label": "الترتيب"},
+                {"icon": "check-circle-outline", "name": "is_active", "index": 8, "label": "مفعل"}
             ]
         },
         {
@@ -1272,9 +1266,30 @@ def update_academic_screens():
         print(f"\n✨ تم تنظيف البادئات من {cleaned} شاشة.")
 
     # ═══════════════════════════════════════════════════════════════════════════
-    # 6. حذف شاشات مخرجات التعلم المحذوفة
+    # 6. حذف شاشات مخرجات التعلم وشاشة المراحل الدراسية (بعد توحيدها كقائمة منسدلة)
     # ═══════════════════════════════════════════════════════════════════════════
     deleted_count, _ = Screen.objects.filter(route__in=['learning-outcomes', 'reports-alignment-matrix']).delete()
+    try:
+        from django.db import connections
+        with connections['screen'].cursor() as cur:
+            cur.execute(
+                "SELECT id FROM screens_screen WHERE id = 42 OR route = 'educational-stages' OR path = 'educational-stages' OR component = 'EducationalStagesView'"
+            )
+            stage_screen_ids = [r[0] for r in cur.fetchall()]
+            if stage_screen_ids:
+                cur.execute("SELECT id FROM screens_screenpermission WHERE fk_screen_id = ANY(%s)", [stage_screen_ids])
+                perm_ids = [r[0] for r in cur.fetchall()]
+                if perm_ids:
+                    cur.execute("DELETE FROM screens_groupscreenpermission WHERE fk_screen_permission_id = ANY(%s) OR fk_related_for_screen_permission_id = ANY(%s)", [perm_ids, perm_ids])
+                    cur.execute("DELETE FROM screens_userscreenpermission WHERE fk_screen_permission_id = ANY(%s)", [perm_ids])
+                    cur.execute("DELETE FROM screens_relatedscreenpermission WHERE fk_screen_permission_id = ANY(%s) OR fk_related_permission_id = ANY(%s)", [perm_ids, perm_ids])
+                    cur.execute("DELETE FROM screens_screenpermission WHERE id = ANY(%s)", [perm_ids])
+                for tbl in ("screens_screensystemuser", "screens_screensystemgroup", "screens_usertypescreens", "gate_sync_syncscreen"):
+                    cur.execute(f'DELETE FROM "{tbl}" WHERE fk_screen_id = ANY(%s)', [stage_screen_ids])
+                cur.execute("UPDATE screens_screen SET fk_parent_screen_id = NULL WHERE fk_parent_screen_id = ANY(%s)", [stage_screen_ids])
+                cur.execute("DELETE FROM screens_screen WHERE id = ANY(%s)", [stage_screen_ids])
+    except Exception as e:
+        print(f"  ⚠️ تعذر الحذف الكلي لشاشة المراحل الدراسية: {e}")
     sc39 = Screen.objects.filter(id=39).first()
     if sc39:
         sc39.delete()

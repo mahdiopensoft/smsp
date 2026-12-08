@@ -5,6 +5,7 @@ from rest_framework import status
 from django.db.models import Avg, Count, Q
 from exams.models.Exam import Exam
 from exams.models.StudentExamRegistration import StudentExamRegistration
+from academic.choices.school_choices import normalize_stage_value
 from submissions.models.Submission import Submission
 from utils.report_pagination import paginate_records, paginated_report_response
 
@@ -70,8 +71,9 @@ class RegionalReportMVS(AllMVS):
                 Q(exam__subject_id=subject_id) |
                 Q(exam__subject__semester_subjects__id=subject_id)
             )
-        if stage_id:
-            submissions_qs = submissions_qs.filter(exam__class_track__level__stage_id=stage_id)
+        stage_val = normalize_stage_value(stage_id)
+        if stage_val is not None:
+            submissions_qs = submissions_qs.filter(exam__class_track__level__stage=stage_val)
         if level_id:
             submissions_qs = submissions_qs.filter(exam__class_track__level_id=level_id)
         if class_track_id:

@@ -149,6 +149,12 @@ var routes_paths = {
       meta: { requiresAuth: true, title: "تقرير الأسئلة المرفوضة" },
     },
     {
+      path: "control-gate-sync",
+      name: "control-gate-sync",
+      component: () => import("../pages/SystemAdmin/Schools/Sync/ControlGateSyncView.vue"),
+      meta: { requiresAuth: true, title: "المزامنة الشبكية المباشرة مع الكنترول" },
+    },
+    {
       path: "/:pathMatch(.*)*",
       name: "NotFound",
       component: DashBoard,

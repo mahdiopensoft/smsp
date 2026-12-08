@@ -17,11 +17,25 @@ PLATFORM_SYNC_RETRY_DELAY = 0.5       # seconds between retry attempts
 PLATFORM_SYNC_TIMESTAMP_TOLERANCE = 600  # seconds (10 min) — reject older requests
 
 # =============================================================================
-# Gate Sync Settings (SYNC_*) — COMPLETELY SEPARATE, DO NOT MIX
+# Gate Sync Settings (SYNC_*) — Direct Control <-> SMSP & Portal Sync
 # =============================================================================
-SYNC_REMOTE_BASE_URL = config("PORTAL_BACKEND_URL", default="http://localhost:33364")
-SYNC_SYSTEM_ID = "school-001"
-SYNC_SECRET_KEY = config("SYNC_SECRET_KEY", default="")
+CONTROL_BACKEND_URL = config("CONTROL_BACKEND_URL", default="http://127.0.0.1:8000")
+CONTROL_SYNC_SYSTEM_ID = config("CONTROL_SYNC_SYSTEM_ID", default="uds-001")
+CONTROL_SYNC_SECRET_KEY = config(
+    "CONTROL_SYNC_SECRET_KEY",
+    default="b30d1f4437513f44f498d19464c5a348efda2cd4ed645d8b8be15b610c848b7f",
+)
+
+SYNC_REMOTE_BASE_URL = config("SYNC_REMOTE_BASE_URL", default=CONTROL_BACKEND_URL)
+SYNC_SYSTEM_ID = config("SYNC_SYSTEM_ID", default="smsp-001")
+SYNC_SECRET_KEY = config("SYNC_SECRET_KEY", default=CONTROL_SYNC_SECRET_KEY)
+SYNC_ALLOWED_SYSTEMS = {
+    CONTROL_SYNC_SYSTEM_ID: CONTROL_SYNC_SECRET_KEY,
+    "control-001": CONTROL_SYNC_SECRET_KEY,
+    "uds-001": CONTROL_SYNC_SECRET_KEY,
+    "smsp-001": SYNC_SECRET_KEY,
+    "school-001": SYNC_SECRET_KEY,
+}
 FACTORIES_PATH = "sync/factories"
 SYNC_IGNORED_APPS = ['gate_sync', 'screens']
 SYNC_IGNORED_MODELS = [

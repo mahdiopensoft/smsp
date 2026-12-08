@@ -172,7 +172,7 @@ class ExamCreateMVS(AllMVS):
         if exclude_previously_used and subject_id and year_id:
             used_question_ids = list(
                 ExamQuestionOrder.objects.filter(
-                    examVersion__exam__subject_id=subject_id,
+                    Q(examVersion__exam__school_subject_id=subject_id) | Q(examVersion__exam__subject_id=subject_id),
                     examVersion__exam__year_id=year_id,
                     is_deleted=False
                 ).values_list('question_id', flat=True).distinct()
@@ -224,8 +224,9 @@ class ExamCreateMVS(AllMVS):
             from exams.models.ExamSchedule import ExamSchedule
             try:
                 esch = ExamSchedule.objects.get(id=schedule_id)
-                if not subject_id and esch.subject_id:
-                    subject_id = esch.subject_id
+                resolved_sub_id = getattr(esch, 'school_subject_id', None) or getattr(esch, 'subject_id', None)
+                if not subject_id and resolved_sub_id:
+                    subject_id = resolved_sub_id
             except Exception:
                 pass
 
@@ -264,8 +265,9 @@ class ExamCreateMVS(AllMVS):
             from exams.models.ExamSchedule import ExamSchedule
             try:
                 esch = ExamSchedule.objects.get(id=schedule_id)
-                if hasattr(esch, 'year_id') and esch.year_id:
-                    year_id = esch.year_id
+                resolved_year_id = getattr(esch, 'academic_year_id', None) or getattr(esch, 'year_id', None)
+                if resolved_year_id:
+                    year_id = resolved_year_id
             except Exception:
                 pass
 
@@ -1260,7 +1262,6 @@ class ExamCreateMVS(AllMVS):
                 'examSchedule',
                 'class_track',
                 'class_track__level',
-                'class_track__level__stage',
                 'examGenerationSetting',
                 'country',
                 'governorate',
@@ -1295,7 +1296,7 @@ class ExamCreateMVS(AllMVS):
         # Academic IDs (School)
         class_track_id = exam.class_track_id
         level_id = exam.class_track.level_id if exam.class_track else None
-        stage_id = exam.class_track.level.stage_id if (exam.class_track and exam.class_track.level) else None
+        stage_id = exam.class_track.level.stage if (exam.class_track and exam.class_track.level) else None
 
         # Academic IDs (University / Higher Education)
         semester_subject_id = None
@@ -1507,9 +1508,11 @@ class ExamCreateMVS(AllMVS):
                 "uniqueCode": exam.uniqueCode,
                 "institution_type": exam.institution_type,
                 "yearId": exam.year_id,
-                "subjectId": exam.subject_id,
+                "subjectId": exam.school_subject_id or exam.subject_id if exam.institution_type == 'school' else exam.subject_id,
+                "schoolSubjectId": exam.school_subject_id,
+                "classSubjectId": exam.class_subject_id,
                 "examScheduleId": exam.examSchedule_id,
-                "examPeriodId": exam.examSchedule.exam_period_id if exam.examSchedule else None,
+                "examPeriodId": getattr(exam.examSchedule, 'school_exam_period_id', None) if exam.examSchedule else None,
                 "stageId": stage_id,
                 "levelId": level_id,
                 "classTrackId": class_track_id,
@@ -1627,6 +1630,30 @@ class ExamCreateMVS(AllMVS):
                 }, target_scope_level)
 
                 total_marks = float(data.get('total_marks') or data.get('totalMarks') or blueprint.get('total_marks') or 100.0)
+                school_subject_id = None
+                class_subject_id = None
+                exam_subject_id = subject_id
+                if inst_type == 'school' and subject_id:
+                    from academic.models.schools.SchoolSubject import SchoolSubject
+                    from academic.models.schools.SchoolClassSubject import SchoolClassSubject
+                    from academic.models.universities.UniversitySubject import UniversitySubject as Subject
+                    ssub = SchoolSubject.objects.filter(id=subject_id, is_deleted=False).first()
+                    if ssub:
+                        school_subject_id = ssub.id
+                        if class_track_id:
+                            cs = SchoolClassSubject.objects.filter(
+                                class_track_id=class_track_id,
+                                school_subject_id=ssub.id,
+                                is_deleted=False,
+                            ).first()
+                            if cs:
+                                class_subject_id = cs.id
+                        legacy_sub = (
+                            Subject.objects.filter(name_ar=ssub.name_ar, is_deleted=False).first()
+                            or (Subject.objects.filter(subject_code=ssub.subject_code, is_deleted=False).first() if ssub.subject_code else None)
+                        )
+                        exam_subject_id = legacy_sub.id if legacy_sub else None
+
                 exam_id = data.get('exam_id') or data.get('id')
                 exam = None
                 if exam_id:
@@ -1643,7 +1670,9 @@ class ExamCreateMVS(AllMVS):
                         exam.total_marks = total_marks
                         exam.examGenerationSetting = setting
                         exam.year_id = year_id
-                        exam.subject_id = subject_id
+                        exam.subject_id = exam_subject_id
+                        exam.school_subject_id = school_subject_id
+                        exam.class_subject_id = class_subject_id
                         exam.examSchedule_id = schedule_id
                         exam.country_id = exam_geo.get('country_id')
                         exam.governorate_id = exam_geo.get('governorate_id')
@@ -1678,7 +1707,9 @@ class ExamCreateMVS(AllMVS):
                         total_marks=total_marks,
                         examGenerationSetting=setting,
                         year_id=year_id,
-                        subject_id=subject_id,
+                        subject_id=exam_subject_id,
+                        school_subject_id=school_subject_id,
+                        class_subject_id=class_subject_id,
                         examSchedule_id=schedule_id,
                         country_id=exam_geo.get('country_id'),
                         governorate_id=exam_geo.get('governorate_id'),

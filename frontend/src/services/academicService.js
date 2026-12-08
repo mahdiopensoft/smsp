@@ -69,20 +69,37 @@ export const academicService = {
         await api.delete(`${BASE}tracks/${id}/`)
     },
 
-    // Stages (المراحل الدراسية)
+    // Stages (المراحل الدراسية — قائمة منسدلة ثابتة متطابقة مع الكنترول)
     async getStages() {
-        return await fetchAllPages(`${BASE}educational-stages/`)
+        try {
+            const { data } = await api.get('/choices/ClassPhaseChoice/')
+            return data?.data || data || [
+                { id: 1, name: 'أساسي', name_ar: 'أساسي', name_en: 'Primary' },
+                { id: 2, name: 'إعدادي', name_ar: 'إعدادي', name_en: 'Preparatory' },
+                { id: 3, name: 'ثانوي', name_ar: 'ثانوي', name_en: 'Secondary' },
+            ]
+        } catch {
+            return [
+                { id: 1, name: 'أساسي', name_ar: 'أساسي', name_en: 'Primary' },
+                { id: 2, name: 'إعدادي', name_ar: 'إعدادي', name_en: 'Preparatory' },
+                { id: 3, name: 'ثانوي', name_ar: 'ثانوي', name_en: 'Secondary' },
+            ]
+        }
     },
-    async createStage(payload) {
-        const { data } = await api.post(`${BASE}educational-stages/`, payload)
-        return data
-    },
-    async updateStage(id, payload) {
-        const { data } = await api.patch(`${BASE}educational-stages/${id}/`, payload)
-        return data
-    },
-    async deleteStage(id) {
-        await api.delete(`${BASE}educational-stages/${id}/`)
+
+    async getClassTypes() {
+        try {
+            const { data } = await api.get('/choices/ClassTypeChoice/')
+            return data?.data || data || [
+                { id: 1, name: 'منتظم', name_ar: 'منتظم', name_en: 'Regular' },
+                { id: 2, name: 'مخصص', name_ar: 'مخصص', name_en: 'Special' },
+            ]
+        } catch {
+            return [
+                { id: 1, name: 'منتظم', name_ar: 'منتظم', name_en: 'Regular' },
+                { id: 2, name: 'مخصص', name_ar: 'مخصص', name_en: 'Special' },
+            ]
+        }
     },
 
     // Levels (الصفوف الدراسية)
@@ -293,5 +310,23 @@ export const academicService = {
     // Exam Periods
     async getExamPeriods(params = {}) {
         return await fetchAllPages(`${BASE}exam-periods/`, params)
+    },
+    async getSchoolExamPeriods(params = {}) {
+        return await fetchAllPages(`${BASE}school-exam-periods/`, params)
+    },
+    async getReligions(params = {}) {
+        return await fetchAllPages(`${BASE}religions/`, params)
+    },
+    async getStudentClassifications(params = {}) {
+        return await fetchAllPages(`${BASE}student-classifications/`, params)
+    },
+    async getGuardians(params = {}) {
+        return await fetchAllPages(`${BASE}guardians/`, params)
+    },
+    async getSpecialCaseTypes(params = {}) {
+        return await fetchAllPages(`${BASE}special-case-types/`, params)
+    },
+    async getExamSchedules(params = {}) {
+        return await fetchAllPages('exams/exam-schedules/', params)
     },
 }

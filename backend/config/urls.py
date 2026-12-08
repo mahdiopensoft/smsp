@@ -24,24 +24,34 @@ def dynamic_choices_view(request, choice_name):
         return JsonResponse({"data": cached})
 
     import OpenSoftCoreV41
-    # البحث عن الكلاس المطلوب في جميع ملفات choices داخل OpenSoftCoreV41
-    for importer, modname, ispkg in pkgutil.walk_packages(OpenSoftCoreV41.__path__, OpenSoftCoreV41.__name__ + '.', onerror=lambda n: None):
-        if modname.endswith('.choices'):
+    import academic.choices as academic_choices_pkg
+
+    packages_to_scan = [
+        (academic_choices_pkg, False),
+        (OpenSoftCoreV41, True),
+    ]
+    for pkg, suffix_only in packages_to_scan:
+        for _importer, modname, _ispkg in pkgutil.walk_packages(
+            pkg.__path__, pkg.__name__ + '.', onerror=lambda n: None
+        ):
+            if suffix_only and not modname.endswith('.choices'):
+                continue
             try:
                 module = importlib.import_module(modname)
                 if hasattr(module, choice_name):
                     choice_class = getattr(module, choice_name)
-                    choices = [
-                        {
-                            "id": item[0], 
-                            "name": str(item[1]), 
-                            "name_ar": str(item[1]), 
-                            "name_en": str(item[1])
-                        } 
-                        for item in choice_class.choices
-                    ]
-                    _CHOICES_CACHE[choice_name] = choices
-                    return JsonResponse({"data": choices})
+                    if hasattr(choice_class, 'choices'):
+                        choices = [
+                            {
+                                "id": item[0],
+                                "name": str(item[1]),
+                                "name_ar": str(item[1]),
+                                "name_en": str(item[1]),
+                            }
+                            for item in choice_class.choices
+                        ]
+                        _CHOICES_CACHE[choice_name] = choices
+                        return JsonResponse({"data": choices})
             except Exception:
                 pass
     _CHOICES_CACHE[choice_name] = None

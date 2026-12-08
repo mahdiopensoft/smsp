@@ -1,5 +1,7 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from academic.choices.school_choices import normalize_stage_value
 from academic.models.common.Student import Student
+from academic.models.common.StudentClassification import StudentClassification
 from academic.models.schools.StudentSeatAssignment import StudentSeatAssignment
 from academic.serializers.common.Student import StudentSerializer
 from academic.utils.organization_helpers import (
@@ -11,7 +13,8 @@ from django.db.models import Prefetch, Q
 class StudentMVS(AllMVS):
     queryset = Student.objects.select_related(
         'country', 'nationality', 'registration_date', 'governorate', 'directorate', 'directorate__fk_governorate',
-        'organization', 'organization__fk_parent_organization', 'organization__fk_governorate', 'organization__fk_directorate', 'exam_center', 'user',
+        'organization', 'organization__fk_parent_organization', 'organization__fk_governorate', 'organization__fk_directorate',
+        'exam_center', 'user', 'religion_fk', 'guardian',
         'class_track', 'class_track__level', 'class_track__track',
         'university_college', 'university_department', 'university_specialization', 'university_level',
         'institute_field', 'institute_education_system', 'institute_specialization', 'institute_level'
@@ -20,12 +23,17 @@ class StudentMVS(AllMVS):
             'seat_assignments',
             queryset=StudentSeatAssignment.objects.filter(is_deleted=False).select_related('committee').order_by('-academic_year_id', 'is_retake', '-exam_round', '-id'),
             to_attr='prefetched_seat_assignments',
-        )
+        ),
+        Prefetch(
+            'classifications',
+            queryset=StudentClassification.objects.filter(is_deleted=False),
+            to_attr='prefetched_classifications',
+        ),
     ).all()
     serializer_class = StudentSerializer
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update'
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull',
     ]
     filterset_fields = {
         'is_active': ['exact'],
@@ -37,6 +45,9 @@ class StudentMVS(AllMVS):
         'directorate': ['exact'],
         'control_id': ['exact'],
         'ex_id': ['exact'],
+        'religion_fk': ['exact'],
+        'guardian': ['exact'],
+        'classifications': ['exact'],
         'class_track': ['exact'],
         'university_college': ['exact'],
         'university_department': ['exact'],
@@ -106,9 +117,17 @@ class StudentMVS(AllMVS):
         if class_track_id:
             qs = qs.filter(class_track_id=class_track_id)
 
-        stage_id = self.request.query_params.get('stage') or self.request.query_params.get('stage_id')
-        if stage_id:
-            qs = qs.filter(class_track__level__stage_id=stage_id)
+        stage_val = normalize_stage_value(self.request.query_params.get('stage') or self.request.query_params.get('stage_id'))
+        if stage_val is not None:
+            qs = qs.filter(class_track__level__stage=stage_val)
+
+        religion_id = self.request.query_params.get('religion_fk') or self.request.query_params.get('religion_id')
+        if religion_id:
+            qs = qs.filter(religion_fk_id=religion_id)
+
+        classification_id = self.request.query_params.get('classification') or self.request.query_params.get('classifications')
+        if classification_id:
+            qs = qs.filter(classifications__id=classification_id).distinct()
 
         # ── University Filters ──
         college_id = self.request.query_params.get('college') or self.request.query_params.get('university_college')

@@ -1,4 +1,5 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from academic.choices.school_choices import normalize_stage_value
 from exams.models.TableOfSpecifications import TableOfSpecifications
 from exams.serializers.TableOfSpecifications import TableOfSpecificationsSerializer
 from bank.models.AuditLog import AuditLog
@@ -14,9 +15,11 @@ class TableOfSpecificationsMVS(AllMVS):
     Endpoint: /api/exams/table-of-specifications/
     Used by: TableOfSpecificationsView.vue / ExamCreateView.vue
     """
-    queryset = TableOfSpecifications.objects.select_related('subject', 'level', 'level__stage', 'createdBy').filter(is_deleted=False)
+    queryset = TableOfSpecifications.objects.select_related(
+        'subject', 'school_subject', 'class_subject', 'class_subject__school_subject', 'level', 'createdBy'
+    ).filter(is_deleted=False)
     serializer_class = TableOfSpecificationsSerializer
-    fields_4_search = ['name', 'subject__name_ar', 'subject__name_en', 'level__name_ar']
+    fields_4_search = ['name', 'school_subject__name_ar', 'school_subject__subject_code', 'subject__name_ar', 'subject__name_en', 'level__name_ar']
     filterset_fields = {
         'level': ['exact'],
         'institution_type': ['exact'],
@@ -37,9 +40,9 @@ class TableOfSpecificationsMVS(AllMVS):
         elif is_active in ('false', 'False', '0'):
             qs = qs.filter(is_active=False)
 
-        stage_id = params.get('stage') or params.get('stage_id')
-        if stage_id:
-            qs = qs.filter(level__stage_id=stage_id)
+        stage_val = normalize_stage_value(params.get('stage') or params.get('stage_id'))
+        if stage_val is not None:
+            qs = qs.filter(level__stage=stage_val)
 
         level_id = params.get('level') or params.get('level_id')
         if level_id:
@@ -55,7 +58,7 @@ class TableOfSpecificationsMVS(AllMVS):
             except Exception:
                 pass
 
-        subject_id = params.get('subject') or params.get('subject_id')
+        subject_id = params.get('school_subject') or params.get('subject') or params.get('subject_id')
         if subject_id:
             if inst_type == 'school' or not inst_type:
                 from academic.models.schools.SchoolSubject import SchoolSubject
@@ -70,10 +73,12 @@ class TableOfSpecificationsMVS(AllMVS):
                             resolved_ids.update(Subject.objects.filter(subject_code=ssub.subject_code).values_list('id', flat=True))
                 except Exception:
                     pass
+                q_sub = Q(school_subject_id=subject_id) | Q(class_subject__school_subject_id=subject_id)
                 if resolved_ids:
-                    qs = qs.filter(subject_id__in=list(resolved_ids))
+                    q_sub |= Q(subject_id__in=list(resolved_ids))
                 else:
-                    qs = qs.filter(subject_id=subject_id)
+                    q_sub |= Q(subject_id=subject_id)
+                qs = qs.filter(q_sub)
             else:
                 qs = qs.filter(subject_id=subject_id)
 
@@ -127,7 +132,7 @@ class TableOfSpecificationsMVS(AllMVS):
             action=AuditLog.ActionChoices.CREATE,
             resource_type='TableOfSpecifications',
             resource_id=str(instance.id),
-            description=f"إنشاء جدول مواصفات جديد: '{instance.name}' لمادة ({instance.subject_id})"
+            description=f"إنشاء جدول مواصفات جديد: '{instance.name}' لمادة ({instance.school_subject_id or instance.subject_id})"
         )
 
     def perform_update(self, serializer):
@@ -222,7 +227,7 @@ class TableOfSpecificationsMVS(AllMVS):
         return Response({
             "tos_id": tos.id,
             "tos_name": tos.name,
-            "subject_name": tos.subject.name_ar if tos.subject else '',
+            "subject_name": tos.resolved_subject_name or '',
             "total_questions": total_questions,
             "total_marks": tos.total_marks,
             "bloom_totals": bloom_totals_display,

@@ -4,7 +4,9 @@ from exams.models.Exam import Exam
 class ExamSerializer(serializers.ModelSerializer):
     name = serializers.SerializerMethodField(read_only=True)
     name_ar = serializers.SerializerMethodField(read_only=True)
-    subject_name = serializers.CharField(source='subject.name_ar', read_only=True, default='عام')
+    subject_name = serializers.SerializerMethodField(read_only=True)
+    school_subject_name = serializers.CharField(source='school_subject.name_ar', read_only=True, default=None)
+    school_subject_code = serializers.CharField(source='school_subject.subject_code', read_only=True, default=None)
     year_name = serializers.CharField(source='year.name_ar', read_only=True, default='-')
     governorate_name = serializers.SerializerMethodField(read_only=True)
     directorate_name = serializers.SerializerMethodField(read_only=True)
@@ -45,6 +47,9 @@ class ExamSerializer(serializers.ModelSerializer):
         if hasattr(obj, 'model_region_assignments'):
             return ExamModelRegionAssignmentSerializer(obj.model_region_assignments.filter(is_deleted=False), many=True).data
         return []
+
+    def get_subject_name(self, obj):
+        return obj.resolved_subject_name or 'عام'
 
     def get_name(self, obj):
         return str(obj)
@@ -135,9 +140,10 @@ class ExamSerializer(serializers.ModelSerializer):
 
     def get_stage_name(self, obj):
         if obj.class_track and hasattr(obj.class_track, 'level') and obj.class_track.level:
+            from academic.choices.school_choices import get_stage_name as _resolve_stage_name
             stage = getattr(obj.class_track.level, 'stage', None)
-            if stage:
-                return getattr(stage, 'name_ar', None) or getattr(stage, 'name', None) or str(stage)
+            if stage is not None:
+                return _resolve_stage_name(stage) or str(stage)
         return None
 
     def get_class_track_name(self, obj):

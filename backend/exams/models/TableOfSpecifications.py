@@ -13,9 +13,27 @@ class TableOfSpecifications(SoftDeleteModel):
     )
     subject = models.ForeignKey(
         'academic.UniversitySubject',
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name='specification_tables',
         verbose_name=_("المادة الدراسية")
+    )
+    school_subject = models.ForeignKey(
+        'academic.SchoolSubject',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='specification_tables',
+        verbose_name=_("المادة الدراسية المدرسية")
+    )
+    class_subject = models.ForeignKey(
+        'academic.SchoolClassSubject',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='specification_tables',
+        verbose_name=_("مادة مسار الصف")
     )
     level = models.ForeignKey(
         'academic.SchoolLevel',
@@ -47,5 +65,16 @@ class TableOfSpecifications(SoftDeleteModel):
         verbose_name_plural = _('جداول المواصفات')
         ordering = ['-created_at']
 
+    @property
+    def resolved_subject_name(self):
+        if self.school_subject:
+            return getattr(self.school_subject, 'name_ar', None) or getattr(self.school_subject, 'name_en', None)
+        if self.class_subject and getattr(self.class_subject, 'school_subject', None):
+            ss = self.class_subject.school_subject
+            return getattr(ss, 'name_ar', None) or getattr(ss, 'name_en', None)
+        if self.subject:
+            return getattr(self.subject, 'name_ar', None) or getattr(self.subject, 'name_en', None)
+        return str(self.subject_id or self.school_subject_id or '')
+
     def __str__(self):
-        return f"{self.name} - ({self.subject.name_ar if hasattr(self.subject, 'name_ar') else self.subject_id})"
+        return f"{self.name} - ({self.resolved_subject_name})"
