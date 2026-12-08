@@ -14,16 +14,10 @@
 - `seed_yemen_educational_hierarchy.py`: بذر الهيكلية التعليمية اليمنية (المراحل، الصفوف، المسارات، المواد).
 
 ### 2. `setup/` (سكربتات تسجيل وتهيئة الشاشات)
-- `setup_omr_screens.py`: تسجيل شاشات التصحيح الضوئي في جدول الشاشات.
-- `apply_common_setup_screen.py`: تهيئة شاشات الإعداد المشترك.
-- `register_curriculum_exclusions_screen.py`: تسجيل شاشة الحذف من المنهج.
-- `register_exam_dispatch_screen.py`: تسجيل شاشة ترحيل وإرسال الاختبارات.
-- `register_separated_screens.py`: تسجيل الشاشات المستقلة.
-- `setup_school_and_university_sidebar.py`: ترتيب عناصر القائمة الجانبية.
-- `update_academic_screens.py`: تحديث بيانات شاشات القطاع الأكاديمي.
-- `cleanup_learning_outcomes_screen.py` & `cleanup_unneeded_institute_screens.py`: تنظيف الشاشات الملغاة.
-- `fix_academic_screens_fields.py` & `fix_students_screen.py`: تصحيح حقول شاشات معينة.
-- `organize_frontend_academic_screens.py`: تنظيم ربط شاشات الواجهة الأمامية.
+- **`sync_all_screens.py`** *(الأمر الموحد الشامل — يستدعي `python3 backend/manage.py sync_all_screens`)*:
+  المصدر الوحيد لتسجيل وتحديث وترتيب كافة شاشات المنصة (المدارس، الجامعات، المعاهد، الاختبارات والطباعة، التصحيح الآلي OMR، مسارات الاعتماد، التقارير، ومزامنة بوابة الكنترول) وتنظيف الشاشات الملغاة وإزالة أي تكرارات تلقائياً.
+- `organize_frontend_academic_screens.py`: أداة توليد/تنظيم ملفات شاشات الواجهة الأمامية.
+- `create_grade9_sanaa_history_exam.py` & `seed_history_submissions.py`: سكربتات بذر اختبار تجريبي.
 
 ### 3. `maintenance/` (سكربتات الصيانة والترحيل)
 - `fix_schema.py`: تصحيحات على بنية ومخطط الجداول.
