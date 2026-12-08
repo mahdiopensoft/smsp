@@ -173,7 +173,7 @@ def run_raw_model_comparison(
         aligned_bgr = aligned if aligned.ndim == 3 else cv2.cvtColor(aligned, cv2.COLOR_GRAY2BGR)
 
         gray_sheet = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY) if aligned.ndim == 3 else aligned
-        block_size = max(31, min(int(dpi / 6) | 1, 101))
+        block_size = max(31, min(int(dpi / 3.5) | 1, 151))
         binary_sheet = cv2.adaptiveThreshold(
             gray_sheet, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, block_size, 8
         )
@@ -182,10 +182,22 @@ def run_raw_model_comparison(
         aligned_preview_b64 = "data:image/jpeg;base64," + base64.b64encode(jpg).decode("ascii")
         px_per_mm = float(dpi) / 25.4
 
-        for q in manifest.get("mcq_questions", []):
+        mcq_questions = manifest.get("mcq_questions", [])
+        row_prior_offsets, row_pitches, precomputed_hits = eng._compute_sheet_elastic_offsets(
+            binary_sheet, mcq_questions, dpi
+        )
+
+        for q_idx, q in enumerate(mcq_questions):
             qid = int(q["question_id"])
             extracted = eng._extract_question_candidates(
-                binary_sheet, gray_sheet, qid, q.get("choices", []), dpi
+                binary_sheet,
+                gray_sheet,
+                qid,
+                q.get("choices", []),
+                dpi,
+                prior_offset=row_prior_offsets.get(q_idx, (0, 0)),
+                row_pitch_px=row_pitches.get(q_idx),
+                precomputed_centers=precomputed_hits.get(q_idx),
             )
             actual_centers = extracted.get("actual_centers") or {}
             for ch_idx, ch in enumerate(q.get("choices", [])):

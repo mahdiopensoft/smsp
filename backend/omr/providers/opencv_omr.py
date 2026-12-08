@@ -553,9 +553,13 @@ class OpenCVOMREngine(BaseEngine):
 
             # Optional 5-bubble official control status detection (غائب / غش / شغب / تلفون / أخرى)
             admin_status = {"has_admin_flag": False, "active_flags": [], "details": {}}
-            if template.get("admin_status_bubbles"):
+            admin_bubbles_cfg = template.get("admin_status_bubbles")
+            if not admin_bubbles_cfg and "A5" in str(template.get("paper_size", "")).upper() and len(mcq_questions) in (40, 50, 60):
+                from omr.services.external_calibrator import get_internal_rtl_admin_bubbles
+                admin_bubbles_cfg = get_internal_rtl_admin_bubbles()
+            if admin_bubbles_cfg:
                 from omr.services.external_calibrator import detect_admin_status_bubbles
-                admin_status = detect_admin_status_bubbles(gray, template["admin_status_bubbles"], scan_dpi)
+                admin_status = detect_admin_status_bubbles(gray, admin_bubbles_cfg, scan_dpi)
 
         t_dict = timer.to_dict()
         t_dict["grid_and_ai_ms"] = round(
@@ -1014,9 +1018,9 @@ class OpenCVOMREngine(BaseEngine):
                     cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
                 fill_ratio = cv2.countNonZero(bubble_otsu) / bubble_otsu.size
 
-                if fill_ratio > filled_threshold:
+                if fill_ratio > filled_threshold or darkness >= filled_threshold:
                     classical_results[choice_label] = "filled"
-                elif fill_ratio < empty_threshold:
+                elif fill_ratio < empty_threshold and darkness < empty_threshold:
                     classical_results[choice_label] = "empty"
                 else:
                     # Ambiguous zone — use safe-region darkness to distinguish

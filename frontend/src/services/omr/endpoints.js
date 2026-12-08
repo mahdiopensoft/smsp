@@ -131,6 +131,13 @@ export const omrTelemetryAPI = {
     headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 120000,
   }),
+  getHotFolderStatus: () => api.get('/api/omr/hotfolder/status/'),
+  saveHotFolderConfig: (data) => api.post('/api/omr/hotfolder/config/', data),
+  triggerHotFolderScan: (data = {}) => api.post('/api/omr/hotfolder/scan-now/', data, { timeout: 180000 }),
+  runRemarkAudit: (formData) => api.post('/api/omr/remark-audit/', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 120000,
+  }),
 }
 
 // ── 6. شاشة سجل الدرجات والترحيل لنظام الكنترول ──

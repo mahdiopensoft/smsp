@@ -19,7 +19,8 @@ from omr.apis.OMRVerificationMVS import OMRVerificationMVS
 from omr.api import (
     grade_sheet, get_result, get_annotated_image, detect_template_api,
     batch_scan_api, get_ai_metrics_api, get_telemetry_api, reset_telemetry_api,
-    compare_models_arena_api,
+    compare_models_arena_api, hotfolder_status_api, hotfolder_config_api,
+    hotfolder_scan_now_api, remark_audit_api,
 )
 
 router = DefaultRouter()
@@ -68,6 +69,10 @@ urlpatterns = [
     path('telemetry/', get_telemetry_api, name='omr-telemetry'),
     path('telemetry/reset/', reset_telemetry_api, name='omr-telemetry-reset'),
     path('model-arena/', compare_models_arena_api, name='omr-model-arena'),
+    path('hotfolder/status/', hotfolder_status_api, name='omr-hotfolder-status'),
+    path('hotfolder/config/', hotfolder_config_api, name='omr-hotfolder-config'),
+    path('hotfolder/scan-now/', hotfolder_scan_now_api, name='omr-hotfolder-scan-now'),
+    path('remark-audit/', remark_audit_api, name='omr-remark-audit'),
     path('grade/', grade_sheet, name='omr-grade'),
     path('batch-scan/', batch_scan_api, name='omr-batch-scan'),
     path('results/<str:result_id>/', get_result, name='omr-result'),

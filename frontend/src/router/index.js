@@ -143,6 +143,12 @@ var routes_paths = {
       meta: { requiresAuth: true, title: "مختبر مقارنة النماذج الخام (YOLOv8 vs CNN)" },
     },
     {
+      path: "omr-remark-auditor",
+      name: "omr-remark-auditor-direct",
+      component: () => import("../pages/OMRSystem/components/OMRRemarkAuditorView.vue"),
+      meta: { requiresAuth: true, title: "مدقّق Remark والمجلد الصناعي" },
+    },
+    {
       path: "reports-rejected-questions",
       name: "reports-rejected-questions",
       component: () => import("../pages/Reports/RejectedQuestionsReportView.vue"),

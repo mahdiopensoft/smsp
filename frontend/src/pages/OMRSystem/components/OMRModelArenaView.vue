@@ -4,8 +4,8 @@
     <v-card class="main-card pa-4 pa-md-5 rounded-2xl border mb-5" elevation="0">
       <div class="d-flex flex-column flex-md-row align-start align-md-center justify-space-between gap-3">
         <div class="d-flex align-center gap-3">
-          <v-avatar size="48" color="deep-orange" variant="tonal" class="rounded-xl">
-            <v-icon size="28">mdi-flask-outline</v-icon>
+          <v-avatar size="48" color="primary" variant="tonal" class="rounded-lg">
+            <v-icon size="26">mdi-flask-outline</v-icon>
           </v-avatar>
           <div>
             <h2 class="text-h6 font-weight-black mb-1">
@@ -18,11 +18,11 @@
         </div>
 
         <div class="d-flex align-center gap-2 flex-wrap">
-          <v-chip color="warning" variant="tonal" size="small" class="font-weight-bold">
+          <v-chip label color="primary" variant="tonal" size="small" class="font-weight-bold">
             <v-icon start size="14">mdi-shield-off-outline</v-icon>
             خام بلا صمامات أمان (Raw Output)
           </v-chip>
-          <v-chip color="primary" variant="tonal" size="small" class="font-weight-bold">
+          <v-chip label color="primary" variant="outlined" size="small" class="font-weight-bold">
             <v-icon start size="14">mdi-eye-outline</v-icon>
             يعرض الصور الفعلية + Grad-CAM
           </v-chip>
@@ -113,10 +113,10 @@
           هذا المختبر لا يحفظ شيئاً في قاعدة البيانات ولا يغيّر أي إعداد في نظام التصحيح الإنتاجي.
         </div>
         <v-btn
-          color="deep-orange"
+          color="primary"
           variant="flat"
           size="large"
-          rounded="xl"
+          rounded="lg"
           class="font-weight-black px-6"
           prepend-icon="mdi-play-circle-outline"
           :loading="isRunning"
@@ -142,7 +142,7 @@
 
     <!-- ── Loading State ───────────────────────────────────────────── -->
     <v-card v-if="isRunning" class="main-card pa-12 rounded-2xl border text-center mb-5" elevation="0">
-      <v-progress-circular indeterminate color="deep-orange" size="54" class="mb-4" />
+      <v-progress-circular indeterminate color="primary" size="54" class="mb-4" />
       <div class="text-subtitle-1 font-weight-black mb-1">
         جاري تشغيل YOLOv8 الخام و ResNet CNN v4 الخام بالتوازي على نفس القصاصات...
       </div>
@@ -158,11 +158,22 @@
         type="info"
         variant="tonal"
         density="compact"
-        rounded="xl"
+        rounded="lg"
         class="mb-4"
         icon="mdi-file-check-outline"
       >
         <strong>القالب المُطبّق على الورقة:</strong> {{ arenaResult.resolved_template_name }}
+      </v-alert>
+      <v-alert
+        v-if="arenaResult.layout_warning"
+        type="warning"
+        variant="tonal"
+        density="compact"
+        rounded="lg"
+        class="mb-4"
+        icon="mdi-alert-outline"
+      >
+        {{ arenaResult.layout_warning }}
       </v-alert>
       <!-- Row 1: Brutally Honest 3-Card Scorecard -->
       <v-row dense class="mb-5">
@@ -171,10 +182,10 @@
           <v-card class="main-card pa-4 rounded-2xl border h-100" elevation="0">
             <div class="d-flex align-center justify-space-between mb-2">
               <div class="d-flex align-center gap-2">
-                <v-icon color="success" size="22">mdi-target</v-icon>
+                <v-icon color="primary" size="22">mdi-target</v-icon>
                 <span class="text-subtitle-2 font-weight-black">1. YOLOv8 الخام</span>
               </div>
-              <v-chip size="x-small" color="success" variant="tonal" class="font-mono font-weight-bold">
+              <v-chip label size="x-small" color="primary" variant="tonal" class="font-mono font-weight-bold">
                 {{ yoloInfo.inference_ms }} ms ({{ yoloInfo.ms_per_crop }} ms/دائرة)
               </v-chip>
             </div>
@@ -185,9 +196,10 @@
               <v-chip
                 v-for="(cnt, lbl) in yoloInfo.class_counts"
                 :key="lbl"
+                label
                 size="x-small"
                 :color="labelColor(lbl)"
-                variant="flat"
+                variant="tonal"
                 class="font-weight-bold"
               >
                 {{ labelAr(lbl) }}: <span class="ms-1 font-mono">{{ cnt }}</span>
@@ -204,10 +216,10 @@
           <v-card class="main-card pa-4 rounded-2xl border h-100" elevation="0">
             <div class="d-flex align-center justify-space-between mb-2">
               <div class="d-flex align-center gap-2">
-                <v-icon color="indigo" size="22">mdi-brain</v-icon>
+                <v-icon color="primary" size="22">mdi-brain</v-icon>
                 <span class="text-subtitle-2 font-weight-black">2. ResNet CNN v5 الخام</span>
               </div>
-              <v-chip size="x-small" color="indigo" variant="tonal" class="font-mono font-weight-bold">
+              <v-chip label size="x-small" color="primary" variant="tonal" class="font-mono font-weight-bold">
                 {{ cnnInfo.inference_ms }} ms ({{ cnnInfo.ms_per_crop }} ms/دائرة)
               </v-chip>
             </div>
@@ -218,9 +230,10 @@
               <v-chip
                 v-for="(cnt, lbl) in cnnInfo.class_counts"
                 :key="lbl"
+                label
                 size="x-small"
                 :color="labelColor(lbl)"
-                variant="flat"
+                variant="tonal"
                 class="font-weight-bold"
               >
                 {{ labelAr(lbl) }}: <span class="ms-1 font-mono">{{ cnt }}</span>
@@ -243,9 +256,10 @@
                 <span class="text-subtitle-2 font-weight-black">تطابق واختلاف النموذجين</span>
               </div>
               <v-chip
+                label
                 size="small"
                 :color="summary.agreement_rate_pct >= 95 ? 'success' : 'warning'"
-                variant="flat"
+                variant="tonal"
                 class="font-mono font-weight-black"
               >
                 {{ summary.agreement_rate_pct }}% تطابق
@@ -288,7 +302,7 @@
 
       <!-- Main Tabs: Full Sheet Visual View | Bubble Lab | Question Table -->
       <v-card class="main-card rounded-2xl border pa-4" elevation="0">
-        <v-tabs v-model="activeTab" color="deep-orange" class="mb-4 border-b">
+        <v-tabs v-model="activeTab" color="primary" class="mb-4 border-b">
           <v-tab v-if="hasSheetOverlays" value="sheets" class="font-weight-black">
             <v-icon start size="18">mdi-file-eye-outline</v-icon>
             الورقة كاملة وكل دوائرها برؤية كل نموذج
@@ -306,7 +320,7 @@
         <!-- ── TAB 0: FULL SHEET OVERLAYS (DIFF / SIDE-BY-SIDE / YOLO / CNN) ── -->
         <div v-if="activeTab === 'sheets' && hasSheetOverlays">
           <div class="d-flex flex-wrap align-center justify-space-between gap-2 mb-4">
-            <v-btn-toggle v-model="sheetViewMode" mandatory density="compact" rounded="lg" color="deep-orange">
+            <v-btn-toggle v-model="sheetViewMode" mandatory density="compact" rounded="lg" color="primary">
               <v-btn value="diff" size="small" prepend-icon="mdi-compare">ورقة الاختلافات المدمجة (Diff)</v-btn>
               <v-btn value="split" size="small" prepend-icon="mdi-view-split-vertical">جنباً إلى جنب (YOLO | CNN v5)</v-btn>
               <v-btn value="yolo" size="small" prepend-icon="mdi-target">ورقة YOLOv8 الخام</v-btn>
@@ -326,7 +340,7 @@
             <v-col cols="12" lg="6">
               <div class="rounded-xl border pa-2 bg-surface">
                 <div class="d-flex align-center justify-space-between px-2 pb-2 mb-2 border-b">
-                  <span class="text-subtitle-2 font-weight-black text-success">1. رؤية YOLOv8 الخام ({{ yoloInfo.inference_ms }} ms)</span>
+                  <span class="text-subtitle-2 font-weight-black text-primary">1. رؤية YOLOv8 الخام ({{ yoloInfo.inference_ms }} ms)</span>
                   <v-btn size="x-small" variant="tonal" color="primary" prepend-icon="mdi-magnify-plus-outline" @click="openSheetZoom(sheetOverlays.yolo_sheet_b64, 'رؤية YOLOv8 الخام — الورقة كاملة')">تكبير</v-btn>
                 </div>
                 <v-img
@@ -341,7 +355,7 @@
             <v-col cols="12" lg="6">
               <div class="rounded-xl border pa-2 bg-surface">
                 <div class="d-flex align-center justify-space-between px-2 pb-2 mb-2 border-b">
-                  <span class="text-subtitle-2 font-weight-black text-indigo">2. رؤية ResNet CNN v5 الخام ({{ cnnInfo.inference_ms }} ms)</span>
+                  <span class="text-subtitle-2 font-weight-black text-primary">2. رؤية ResNet CNN v5 الخام ({{ cnnInfo.inference_ms }} ms)</span>
                   <v-btn size="x-small" variant="tonal" color="primary" prepend-icon="mdi-magnify-plus-outline" @click="openSheetZoom(sheetOverlays.cnn_sheet_b64, 'رؤية ResNet CNN v5 الخام — الورقة كاملة')">تكبير</v-btn>
                 </div>
                 <v-img
@@ -356,7 +370,7 @@
           </v-row>
 
           <!-- Single Interactive High-Res Full Sheet Mode + Live Arabic Inspector Panel -->
-          <v-row v-else dense>
+          <v-row v-else dense class="align-start">
             <v-col cols="12" lg="8">
               <div class="rounded-xl border pa-3 bg-surface h-100">
                 <div class="d-flex flex-wrap align-center justify-space-between gap-2 mb-2">
@@ -409,11 +423,26 @@
 
             <!-- Live Arabic Bubble Inspector Side Panel -->
             <v-col cols="12" lg="4">
-              <v-card class="pa-4 rounded-xl border h-100 inspector-panel" elevation="0">
-                <div class="d-flex align-center justify-space-between pb-2 mb-3 border-b">
+              <v-card class="pa-4 rounded-xl border inspector-panel sticky-inspector" elevation="0">
+                <!-- Inspector Top Bar -->
+                <div class="d-flex align-center justify-space-between pb-3 mb-3 border-b gap-2">
                   <div class="d-flex align-center gap-2">
-                    <v-icon color="deep-orange" size="20">mdi-microscope</v-icon>
+                    <v-avatar size="28" color="primary" variant="tonal" class="rounded-lg">
+                      <v-icon size="16">mdi-microscope</v-icon>
+                    </v-avatar>
                     <span class="text-subtitle-2 font-weight-black">مفحص الدائرة الحيّ</span>
+                    <v-chip
+                      v-if="selectedBubble"
+                      label
+                      size="x-small"
+                      color="primary"
+                      variant="tonal"
+                      closable
+                      class="font-weight-bold"
+                      @click:close="selectedBubble = null"
+                    >
+                      مثبّتة
+                    </v-chip>
                   </div>
                   <v-btn
                     v-if="summary.disagree_count > 0"
@@ -422,72 +451,118 @@
                     variant="tonal"
                     rounded="lg"
                     prepend-icon="mdi-skip-next"
+                    class="font-weight-bold"
                     @click="selectNextDisagreement"
                   >
-                    الانتقال للخلاف التالي
+                    الخلاف التالي
                   </v-btn>
                 </div>
 
                 <div v-if="!inspectedBubble" class="py-12 text-center text-medium-emphasis">
-                  <v-icon size="44" color="primary" class="mb-2">mdi-gesture-tap</v-icon>
+                  <v-icon size="42" color="primary" class="mb-2">mdi-gesture-tap</v-icon>
                   <div class="text-subtitle-2 font-weight-bold mb-1">اختر أي دائرة على الورقة</div>
                   <div class="text-caption">
-                    مرّر أو اضغط على أي دائرة (خضراء أو زرقاء أو حمراء) لمعرفة: هل هي مظللة، فارغة، ملغية (مشطوبة)، نصف مظللة، أو ممسوحة، مع نسبة الثقة والصور التي رآها كل نموذج.
+                    مرّر الفأرة للمعاينة السريعة، أو اضغط على الدائرة لتثبيتها وفحص قصاصاتها وتوزيع احتمالاتها.
                   </div>
                 </div>
 
                 <template v-else>
-                  <!-- Active Bubble Title & Status -->
-                  <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
-                    <div>
-                      <span class="text-subtitle-1 font-weight-black text-primary">
-                        السؤال Q{{ inspectedBubble.question_id }} — الخيار {{ inspectedBubble.choice }}
+                  <!-- Active Bubble Header & Match Badge -->
+                  <div class="d-flex align-center justify-space-between gap-2 mb-2">
+                    <div class="d-flex align-center gap-2">
+                      <v-chip label size="small" color="primary" variant="tonal" class="font-mono font-weight-black">
+                        Q{{ inspectedBubble.question_id }}
+                      </v-chip>
+                      <span class="text-subtitle-2 font-weight-black">
+                        الخيار {{ inspectedBubble.choice }}
                       </span>
-                      <div class="text-caption text-medium-emphasis">
-                        السواد الفيزيائي (OpenCV): <strong class="font-mono">{{ inspectedBubble.opencv.darkness_pct }}%</strong> ({{ labelAr(inspectedBubble.opencv.raw_label) }})
-                      </div>
                     </div>
                     <v-chip
+                      label
                       size="small"
                       :color="inspectedBubble.disagrees ? 'error' : 'success'"
-                      variant="flat"
+                      variant="tonal"
                       class="font-weight-black"
                     >
-                      {{ inspectedBubble.disagrees ? 'اختلف النموذجان!' : 'متطابقان 100%' }}
+                      <v-icon start size="14">
+                        {{ inspectedBubble.disagrees ? 'mdi-alert-circle-outline' : 'mdi-check-circle-outline' }}
+                      </v-icon>
+                      {{ inspectedBubble.disagrees ? 'اختلاف' : 'متطابقان 100%' }}
                     </v-chip>
                   </div>
 
-                  <!-- 4 Real Visual Crops -->
-                  <div class="d-flex flex-wrap justify-space-between gap-2 mb-3 pa-2 rounded-lg border bg-surface">
-                    <div class="mini-crop-box text-center">
-                      <img :src="inspectedBubble.images.raw_crop_b64" class="mini-crop-img rounded border" />
-                      <div class="crop-caption">القصاصة</div>
-                    </div>
-                    <div class="mini-crop-box text-center">
-                      <img :src="inspectedBubble.images.yolo_input_b64" class="mini-crop-img rounded border" />
-                      <div class="crop-caption">مدخل YOLO</div>
-                    </div>
-                    <div class="mini-crop-box text-center">
-                      <img :src="inspectedBubble.images.cnn_input_b64" class="mini-crop-img rounded border" />
-                      <div class="crop-caption">مدخل CNN</div>
-                    </div>
-                    <div v-if="inspectedBubble.images.gradcam_b64" class="mini-crop-box text-center">
-                      <img :src="inspectedBubble.images.gradcam_b64" class="mini-crop-img rounded border" />
-                      <div class="crop-caption text-deep-orange font-weight-bold">Grad-CAM</div>
+                  <!-- OpenCV Physical Darkness Strip -->
+                  <div class="d-flex align-center justify-space-between px-3 py-2 rounded-lg border mb-3 bg-surface">
+                    <span class="text-caption font-weight-bold text-medium-emphasis">
+                      السواد الفيزيائي (OpenCV)
+                    </span>
+                    <div class="d-flex align-center gap-2">
+                      <strong class="text-caption font-mono">{{ inspectedBubble.opencv.darkness_pct }}%</strong>
+                      <v-chip
+                        label
+                        size="x-small"
+                        :color="labelColor(inspectedBubble.opencv.raw_label)"
+                        variant="tonal"
+                        class="font-weight-bold"
+                      >
+                        {{ labelAr(inspectedBubble.opencv.raw_label) }}
+                      </v-chip>
                     </div>
                   </div>
 
-                  <!-- YOLOv8 Arabic Verdict -->
-                  <v-sheet rounded="xl" class="pa-3 mb-3 border" style="background: rgba(var(--v-theme-success), 0.05);">
-                    <div class="d-flex align-center justify-space-between mb-1">
-                      <span class="text-caption font-weight-black text-success">1. حكم YOLOv8 الخام:</span>
-                      <v-chip size="small" :color="labelColor(inspectedBubble.yolo_raw.raw_label)" variant="flat" class="font-weight-black">
-                        {{ labelAr(inspectedBubble.yolo_raw.raw_label) }}
-                      </v-chip>
+                  <!-- Balanced Visual Crops Grid (clickable to zoom) -->
+                  <div
+                    class="inspector-crops-grid pa-2 rounded-xl border bg-surface mb-3"
+                    :class="inspectedBubble.images.gradcam_b64 ? 'cols-4' : 'cols-3'"
+                  >
+                    <div class="text-center">
+                      <img
+                        :src="inspectedBubble.images.raw_crop_b64"
+                        class="mini-crop-img rounded-lg border cursor-pointer"
+                        title="اضغط للتكبير"
+                        @click="openZoom(inspectedBubble)"
+                      />
+                      <div class="crop-caption">القصاصة</div>
                     </div>
-                    <div class="d-flex align-center justify-space-between text-caption mb-1">
-                      <span>نسبة الثقة:</span>
-                      <strong class="font-mono">{{ inspectedBubble.yolo_raw.raw_conf_pct }}%</strong>
+                    <div class="text-center">
+                      <img
+                        :src="inspectedBubble.images.yolo_input_b64"
+                        class="mini-crop-img rounded-lg border cursor-pointer"
+                        title="اضغط للتكبير"
+                        @click="openZoom(inspectedBubble)"
+                      />
+                      <div class="crop-caption">مدخل YOLO</div>
+                    </div>
+                    <div class="text-center">
+                      <img
+                        :src="inspectedBubble.images.cnn_input_b64"
+                        class="mini-crop-img rounded-lg border cursor-pointer"
+                        title="اضغط للتكبير"
+                        @click="openZoom(inspectedBubble)"
+                      />
+                      <div class="crop-caption">مدخل CNN</div>
+                    </div>
+                    <div v-if="inspectedBubble.images.gradcam_b64" class="text-center">
+                      <img
+                        :src="inspectedBubble.images.gradcam_b64"
+                        class="mini-crop-img rounded-lg border cursor-pointer"
+                        title="اضغط للتكبير"
+                        @click="openZoom(inspectedBubble)"
+                      />
+                      <div class="crop-caption text-primary font-weight-bold">Grad-CAM</div>
+                    </div>
+                  </div>
+
+                  <!-- 1. YOLOv8 Verdict -->
+                  <v-sheet rounded="lg" class="pa-3 mb-3 border verdict-box-unified">
+                    <div class="d-flex align-center justify-space-between mb-2">
+                      <span class="text-caption font-weight-black text-primary">1. حكم YOLOv8 الخام</span>
+                      <div class="d-flex align-center gap-2">
+                        <strong class="text-caption font-mono">{{ inspectedBubble.yolo_raw.raw_conf_pct }}%</strong>
+                        <v-chip label size="x-small" :color="labelColor(inspectedBubble.yolo_raw.raw_label)" variant="tonal" class="font-weight-black">
+                          {{ labelAr(inspectedBubble.yolo_raw.raw_label) }}
+                        </v-chip>
+                      </div>
                     </div>
                     <v-progress-linear
                       :model-value="inspectedBubble.yolo_raw.raw_conf_pct"
@@ -497,55 +572,80 @@
                     />
                   </v-sheet>
 
-                  <!-- ResNet CNN v5 Arabic Verdict + All 5 Probabilities -->
-                  <v-sheet rounded="xl" class="pa-3 mb-3 border" style="background: rgba(var(--v-theme-indigo), 0.05);">
+                  <!-- 2. ResNet CNN Verdict + Clean 5-Class Probabilities -->
+                  <v-sheet rounded="lg" class="pa-3 mb-3 border verdict-box-unified">
                     <div class="d-flex align-center justify-space-between mb-2">
-                      <span class="text-caption font-weight-black text-indigo">2. حكم ResNet CNN v5 الخام:</span>
-                      <v-chip size="small" :color="labelColor(inspectedBubble.cnn_raw.raw_label)" variant="flat" class="font-weight-black">
-                        {{ labelAr(inspectedBubble.cnn_raw.raw_label) }} ({{ inspectedBubble.cnn_raw.raw_conf_pct }}%)
-                      </v-chip>
+                      <span class="text-caption font-weight-black text-primary">2. حكم ResNet CNN v5 الخام</span>
+                      <div class="d-flex align-center gap-2">
+                        <strong class="text-caption font-mono">{{ inspectedBubble.cnn_raw.raw_conf_pct }}%</strong>
+                        <v-chip label size="x-small" :color="labelColor(inspectedBubble.cnn_raw.raw_label)" variant="tonal" class="font-weight-black">
+                          {{ labelAr(inspectedBubble.cnn_raw.raw_label) }}
+                        </v-chip>
+                      </div>
                     </div>
 
                     <div class="d-flex flex-column gap-1">
                       <div
                         v-for="clsKey in ['filled', 'empty', 'crossed', 'half_filled', 'erased']"
                         :key="clsKey"
-                        class="d-flex align-center gap-2"
+                        class="d-flex align-center gap-2 prob-row"
+                        :class="{ 'prob-row-muted': clsKey !== inspectedBubble.cnn_raw.raw_label && (inspectedBubble.cnn_raw.distribution?.[clsKey] || 0) < 5 }"
                       >
-                        <span class="text-caption font-weight-bold" style="width: 96px;">
+                        <span class="text-caption" :class="clsKey === inspectedBubble.cnn_raw.raw_label ? 'font-weight-black' : 'font-weight-medium'" style="width: 82px;">
                           {{ labelAr(clsKey) }}
                         </span>
                         <v-progress-linear
                           :model-value="inspectedBubble.cnn_raw.distribution?.[clsKey] || 0"
                           :color="labelColor(clsKey)"
-                          height="7"
+                          height="6"
                           rounded
                           class="flex-grow-1"
                         />
-                        <span class="text-caption font-mono font-weight-bold text-left" style="width: 44px;">
+                        <span class="text-caption font-mono text-left" :class="clsKey === inspectedBubble.cnn_raw.raw_label ? 'font-weight-black' : ''" style="width: 44px;">
                           {{ inspectedBubble.cnn_raw.distribution?.[clsKey] || 0 }}%
                         </span>
                       </div>
                     </div>
 
-                    <div class="text-caption text-medium-emphasis font-mono mt-2">
-                      مؤشر الحيرة (Entropy H): {{ inspectedBubble.cnn_raw.entropy }}
+                    <div class="d-flex align-center justify-space-between mt-2 pt-2 border-t text-caption">
+                      <span class="text-medium-emphasis">
+                        مؤشر الحيرة (Entropy H): <strong class="font-mono text-on-surface">{{ inspectedBubble.cnn_raw.entropy }}</strong>
+                      </span>
+                      <v-chip
+                        label
+                        size="x-small"
+                        :color="entropyMeta(inspectedBubble.cnn_raw.entropy).color"
+                        variant="tonal"
+                        class="font-weight-bold"
+                      >
+                        {{ entropyMeta(inspectedBubble.cnn_raw.entropy).label }}
+                      </v-chip>
                     </div>
                   </v-sheet>
 
-                  <!-- Full Question Verdict Summary -->
-                  <v-sheet v-if="inspectedQuestionRow" rounded="xl" class="pa-3 border" style="background: rgba(var(--v-theme-surface-variant), 0.12);">
-                    <div class="text-caption font-weight-black mb-1">
-                      قرار السؤال الكامل (Q{{ inspectedQuestionRow.question_id }}):
+                  <!-- 3. Full Question Verdict Summary (Crisp 2-Column Strip) -->
+                  <v-sheet v-if="inspectedQuestionRow" rounded="lg" class="pa-3 border bg-surface">
+                    <div class="text-caption font-weight-black text-medium-emphasis mb-2">
+                      قرار السؤال الكامل (Q{{ inspectedQuestionRow.question_id }})
                     </div>
-                    <div class="text-caption d-flex justify-space-between">
-                      <span>YOLOv8 وحده:</span>
-                      <strong class="font-mono">{{ inspectedQuestionRow.yolo.detail }}</strong>
-                    </div>
-                    <div class="text-caption d-flex justify-space-between">
-                      <span>CNN v5 وحده:</span>
-                      <strong class="font-mono">{{ inspectedQuestionRow.cnn.detail }}</strong>
-                    </div>
+                    <v-row dense>
+                      <v-col cols="6">
+                        <div class="pa-2 rounded-lg border text-center verdict-box-unified">
+                          <div class="text-caption text-medium-emphasis mb-1">YOLOv8 وحده</div>
+                          <v-chip label size="x-small" :color="qStatusColor(inspectedQuestionRow.yolo.status)" variant="tonal" class="font-mono font-weight-black">
+                            {{ inspectedQuestionRow.yolo.detail }}
+                          </v-chip>
+                        </div>
+                      </v-col>
+                      <v-col cols="6">
+                        <div class="pa-2 rounded-lg border text-center verdict-box-unified">
+                          <div class="text-caption text-medium-emphasis mb-1">CNN v5 وحده</div>
+                          <v-chip label size="x-small" :color="qStatusColor(inspectedQuestionRow.cnn.status)" variant="tonal" class="font-mono font-weight-black">
+                            {{ inspectedQuestionRow.cnn.detail }}
+                          </v-chip>
+                        </div>
+                      </v-col>
+                    </v-row>
                   </v-sheet>
                 </template>
               </v-card>
@@ -555,7 +655,7 @@
 
         <!-- ── TAB 1: BUBBLE-BY-BUBBLE VISUAL INSPECTOR ──────────────── -->
         <div v-else-if="activeTab === 'bubbles'">
-          <div class="d-flex flex-wrap align-center justify-space-between gap-2 mb-4">
+          <div class="d-flex flex-wrap align-center justify-space-between gap-2 mb-3">
             <div class="d-flex flex-wrap gap-2">
               <v-btn
                 size="small"
@@ -575,27 +675,27 @@
                 class="font-weight-bold"
                 @click="bubbleFilter = 'disagree'"
               >
-                الاختلافات فقط ({{ summary.disagree_count }})
+                الاختلافات ({{ summary.disagree_count }})
               </v-btn>
               <v-btn
                 size="small"
                 rounded="lg"
-                :color="bubbleFilter === 'yolo_filled' ? 'success' : 'grey'"
+                :color="bubbleFilter === 'yolo_filled' ? 'primary' : 'grey'"
                 :variant="bubbleFilter === 'yolo_filled' ? 'flat' : 'tonal'"
                 class="font-weight-bold"
                 @click="bubbleFilter = 'yolo_filled'"
               >
-                YOLO = filled
+                YOLO مظللة ({{ bubbleFilterCounts.yoloFilled }})
               </v-btn>
               <v-btn
                 size="small"
                 rounded="lg"
-                :color="bubbleFilter === 'cnn_filled' ? 'indigo' : 'grey'"
+                :color="bubbleFilter === 'cnn_filled' ? 'primary' : 'grey'"
                 :variant="bubbleFilter === 'cnn_filled' ? 'flat' : 'tonal'"
                 class="font-weight-bold"
                 @click="bubbleFilter = 'cnn_filled'"
               >
-                CNN = filled
+                CNN مظللة ({{ bubbleFilterCounts.cnnFilled }})
               </v-btn>
               <v-btn
                 size="small"
@@ -605,20 +705,20 @@
                 class="font-weight-bold"
                 @click="bubbleFilter = 'special'"
               >
-                مشطوب / ممسوح / نصف مظلل / فشل
+                حالات خاصة ({{ bubbleFilterCounts.special }})
               </v-btn>
             </div>
 
             <v-text-field
               v-model="searchQuery"
-              placeholder="بحث: Q24 أو Q6..."
+              placeholder="بحث: Q24 أو Q1_T..."
               variant="outlined"
               density="compact"
               rounded="lg"
               prepend-inner-icon="mdi-magnify"
               hide-details
               clearable
-              style="max-width: 220px;"
+              style="max-width: 230px;"
             />
           </div>
 
@@ -626,121 +726,193 @@
             لا توجد دوائر مطابقة للفلتر المختار.
           </div>
 
-          <v-row v-else dense>
-            <v-col v-for="b in filteredBubbles" :key="b.id + '_' + b.index" cols="12" lg="6">
-              <v-card
-                class="pa-3 rounded-xl border h-100"
-                :class="b.disagrees ? 'disagree-card' : 'agree-card'"
-                elevation="0"
-              >
-                <!-- Bubble Header -->
-                <div class="d-flex align-center justify-space-between mb-3 pb-2 border-b">
-                  <div class="d-flex align-center gap-2">
-                    <v-chip size="small" color="primary" variant="flat" class="font-mono font-weight-black">
-                      {{ b.id }}
-                    </v-chip>
-                    <span class="text-caption font-mono text-medium-emphasis">
-                      OpenCV سواد: <strong>{{ b.opencv.darkness_pct }}%</strong> ({{ b.opencv.raw_label }})
-                    </span>
+          <template v-else>
+            <div class="d-flex align-center justify-space-between text-caption text-medium-emphasis mb-3">
+              <span>عرض <strong class="font-mono">{{ pagedBubbles.length }}</strong> من أصل <strong class="font-mono">{{ filteredBubbles.length }}</strong> دائرة</span>
+              <span v-if="totalBubblePages > 1" class="font-mono">صفحة {{ bubblePage }} / {{ totalBubblePages }}</span>
+            </div>
+
+            <v-row dense>
+              <v-col v-for="b in pagedBubbles" :key="b.id + '_' + b.index" cols="12" lg="6">
+                <v-card
+                  class="pa-3 rounded-xl border h-100 d-flex flex-column"
+                  :class="b.disagrees ? 'disagree-card' : 'agree-card'"
+                  elevation="0"
+                >
+                  <!-- Bubble Header -->
+                  <div class="d-flex align-center justify-space-between mb-3 pb-2 border-b gap-2">
+                    <div class="d-flex align-center flex-wrap gap-2">
+                      <v-chip label size="small" color="primary" variant="tonal" class="font-mono font-weight-black">
+                        {{ b.id }}
+                      </v-chip>
+                      <span class="text-caption text-medium-emphasis">
+                        سواد OpenCV: <strong class="font-mono text-on-surface">{{ b.opencv.darkness_pct }}%</strong>
+                      </span>
+                      <v-chip
+                        label
+                        size="x-small"
+                        :color="labelColor(b.opencv.raw_label)"
+                        variant="tonal"
+                        class="font-weight-bold"
+                      >
+                        {{ labelAr(b.opencv.raw_label) }}
+                      </v-chip>
+                    </div>
+                    <div class="d-flex align-center gap-1">
+                      <v-chip
+                        label
+                        size="x-small"
+                        :color="b.disagrees ? 'error' : 'success'"
+                        variant="tonal"
+                        class="font-weight-black"
+                      >
+                        {{ b.disagrees ? 'اختلاف' : 'متطابق' }}
+                      </v-chip>
+                      <v-btn
+                        icon="mdi-magnify-plus-outline"
+                        size="x-small"
+                        variant="text"
+                        color="primary"
+                        title="فحص مكبّر"
+                        @click="openZoom(b)"
+                      />
+                    </div>
                   </div>
-                  <v-chip
-                    size="x-small"
-                    :color="b.disagrees ? 'error' : 'success'"
-                    variant="flat"
-                    class="font-weight-black"
+
+                  <!-- Balanced Full-Width Visual Strip (Zero Dead Space) -->
+                  <div
+                    class="bubble-crops-grid pa-2 rounded-lg border mb-3"
+                    :class="b.images.gradcam_b64 ? 'cols-4' : 'cols-3'"
                   >
-                    {{ b.disagrees ? 'مختلف بين النموذجين!' : 'متطابق' }}
-                  </v-chip>
-                </div>
+                    <div class="text-center">
+                      <img
+                        v-if="b.images.raw_crop_b64"
+                        :src="b.images.raw_crop_b64"
+                        class="crop-img rounded-lg border cursor-pointer"
+                        title="اضغط للتكبير"
+                        @click="openZoom(b)"
+                      />
+                      <div class="crop-caption">القصاصة الأصلية</div>
+                    </div>
 
-                <!-- Exact Images Each Model Saw -->
-                <div class="d-flex flex-wrap align-start gap-3 mb-3">
-                  <div class="crop-tile text-center">
-                    <img
-                      v-if="b.images.raw_crop_b64"
-                      :src="b.images.raw_crop_b64"
-                      class="crop-img rounded-lg border cursor-pointer"
-                      @click="openZoom(b)"
-                    />
-                    <div class="crop-caption">القصاصة الأصلية</div>
+                    <div class="text-center">
+                      <img
+                        v-if="b.images.yolo_input_b64"
+                        :src="b.images.yolo_input_b64"
+                        class="crop-img rounded-lg border cursor-pointer"
+                        title="اضغط للتكبير"
+                        @click="openZoom(b)"
+                      />
+                      <div class="crop-caption">ما رآه YOLOv8</div>
+                    </div>
+
+                    <div class="text-center">
+                      <img
+                        v-if="b.images.cnn_input_b64"
+                        :src="b.images.cnn_input_b64"
+                        class="crop-img rounded-lg border cursor-pointer"
+                        title="اضغط للتكبير"
+                        @click="openZoom(b)"
+                      />
+                      <div class="crop-caption">ما رآه CNN (48×48)</div>
+                    </div>
+
+                    <div v-if="b.images.gradcam_b64" class="text-center">
+                      <img
+                        :src="b.images.gradcam_b64"
+                        class="crop-img rounded-lg border cursor-pointer"
+                        title="اضغط للتكبير"
+                        @click="openZoom(b)"
+                      />
+                      <div class="crop-caption text-primary font-weight-bold">Grad-CAM</div>
+                    </div>
                   </div>
 
-                  <div class="crop-tile text-center">
-                    <img
-                      v-if="b.images.yolo_input_b64"
-                      :src="b.images.yolo_input_b64"
-                      class="crop-img rounded-lg border cursor-pointer"
-                      @click="openZoom(b)"
-                    />
-                    <div class="crop-caption">ما رآه YOLOv8</div>
-                  </div>
+                  <!-- Symmetric Side-by-Side Raw Verdicts -->
+                  <v-row dense class="flex-grow-1">
+                    <v-col cols="12" sm="6">
+                      <v-sheet rounded="lg" class="pa-3 border h-100 d-flex flex-column justify-space-between verdict-box-unified">
+                        <div>
+                          <div class="d-flex align-center justify-space-between mb-2">
+                            <span class="text-caption font-weight-black text-primary">YOLOv8 الخام</span>
+                            <v-chip label size="x-small" :color="labelColor(b.yolo_raw.raw_label)" variant="tonal" class="font-weight-black">
+                              {{ labelAr(b.yolo_raw.raw_label) }} ({{ b.yolo_raw.raw_conf_pct }}%)
+                            </v-chip>
+                          </div>
+                          <div class="d-flex align-center justify-space-between text-caption text-medium-emphasis mb-1">
+                            <span>نسبة الثقة</span>
+                            <strong class="font-mono text-on-surface">{{ b.yolo_raw.raw_conf_pct }}%</strong>
+                          </div>
+                          <v-progress-linear
+                            :model-value="b.yolo_raw.raw_conf_pct"
+                            :color="labelColor(b.yolo_raw.raw_label)"
+                            height="6"
+                            rounded
+                            class="mb-2"
+                          />
+                        </div>
+                        <div>
+                          <div class="text-caption text-medium-emphasis" style="font-size: 11px;">
+                            {{ decisionReasonAr(b.yolo_raw.decision_reason) }}
+                          </div>
+                          <div v-if="b.yolo_raw.review_reasons?.length" class="text-caption text-warning mt-1" style="font-size: 10px;">
+                            {{ b.yolo_raw.review_reasons.join(' • ') }}
+                          </div>
+                        </div>
+                      </v-sheet>
+                    </v-col>
 
-                  <div class="crop-tile text-center">
-                    <img
-                      v-if="b.images.cnn_input_b64"
-                      :src="b.images.cnn_input_b64"
-                      class="crop-img rounded-lg border cursor-pointer"
-                      @click="openZoom(b)"
-                    />
-                    <div class="crop-caption">ما رآه CNN (48×48)</div>
-                  </div>
+                    <v-col cols="12" sm="6">
+                      <v-sheet rounded="lg" class="pa-3 border h-100 d-flex flex-column justify-space-between verdict-box-unified">
+                        <div>
+                          <div class="d-flex align-center justify-space-between mb-2">
+                            <span class="text-caption font-weight-black text-primary">CNN v5 الخام</span>
+                            <v-chip label size="x-small" :color="labelColor(b.cnn_raw.raw_label)" variant="tonal" class="font-weight-black">
+                              {{ labelAr(b.cnn_raw.raw_label) }} ({{ b.cnn_raw.raw_conf_pct }}%)
+                            </v-chip>
+                          </div>
+                          <div class="cnn-dist-grid">
+                            <div
+                              v-for="clsKey in ['filled', 'empty', 'crossed', 'half_filled', 'erased']"
+                              :key="clsKey"
+                              class="cnn-dist-cell d-flex align-center justify-space-between"
+                              :class="{ 'cnn-dist-cell-top': clsKey === b.cnn_raw.raw_label }"
+                            >
+                              <span>{{ labelAr(clsKey) }}</span>
+                              <span class="font-mono">{{ b.cnn_raw.distribution?.[clsKey] ?? 0 }}%</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="d-flex align-center justify-space-between mt-2 pt-2 border-t text-caption" style="font-size: 11px;">
+                          <span class="text-medium-emphasis">الحيرة H = <strong class="font-mono text-on-surface">{{ b.cnn_raw.entropy }}</strong></span>
+                          <v-chip
+                            label
+                            size="x-small"
+                            :color="entropyMeta(b.cnn_raw.entropy).color"
+                            variant="tonal"
+                            class="font-weight-bold"
+                          >
+                            {{ entropyMeta(b.cnn_raw.entropy).label }}
+                          </v-chip>
+                        </div>
+                      </v-sheet>
+                    </v-col>
+                  </v-row>
+                </v-card>
+              </v-col>
+            </v-row>
 
-                  <div v-if="b.images.gradcam_b64" class="crop-tile text-center">
-                    <img
-                      :src="b.images.gradcam_b64"
-                      class="crop-img rounded-lg border cursor-pointer"
-                      @click="openZoom(b)"
-                    />
-                    <div class="crop-caption text-deep-orange font-weight-bold">Grad-CAM</div>
-                  </div>
-                </div>
-
-                <!-- Side-by-Side Raw Verdicts -->
-                <v-row dense>
-                  <v-col cols="12" sm="6">
-                    <v-sheet rounded="lg" class="pa-2 border h-100" style="background: rgba(var(--v-theme-success), 0.04);">
-                      <div class="d-flex align-center justify-space-between mb-1">
-                        <span class="text-caption font-weight-black text-success">YOLOv8 الخام</span>
-                        <v-chip size="x-small" :color="labelColor(b.yolo_raw.raw_label)" variant="flat" class="font-mono font-weight-black">
-                          {{ b.yolo_raw.raw_label }} ({{ b.yolo_raw.raw_conf_pct }}%)
-                        </v-chip>
-                      </div>
-                      <div class="text-caption font-mono text-medium-emphasis" style="font-size: 11px;">
-                        {{ b.yolo_raw.decision_reason }}
-                      </div>
-                      <div v-if="b.yolo_raw.review_reasons?.length" class="text-caption text-warning mt-1" style="font-size: 10px;">
-                        {{ b.yolo_raw.review_reasons.join(' • ') }}
-                      </div>
-                    </v-sheet>
-                  </v-col>
-
-                  <v-col cols="12" sm="6">
-                    <v-sheet rounded="lg" class="pa-2 border h-100" style="background: rgba(var(--v-theme-indigo), 0.04);">
-                      <div class="d-flex align-center justify-space-between mb-1">
-                        <span class="text-caption font-weight-black text-indigo">CNN v5 الخام</span>
-                        <v-chip size="x-small" :color="labelColor(b.cnn_raw.raw_label)" variant="flat" class="font-mono font-weight-black">
-                          {{ b.cnn_raw.raw_label }} ({{ b.cnn_raw.raw_conf_pct }}%)
-                        </v-chip>
-                      </div>
-                      <div class="d-flex flex-wrap gap-1 mt-1">
-                        <span
-                          v-for="(pct, clsName) in b.cnn_raw.distribution"
-                          :key="clsName"
-                          class="prob-pill font-mono"
-                          :class="{ 'prob-top': clsName === b.cnn_raw.raw_label }"
-                        >
-                          {{ clsName }}: {{ pct }}%
-                        </span>
-                      </div>
-                      <div class="text-caption font-mono text-medium-emphasis mt-1" style="font-size: 10px;">
-                        Entropy H = {{ b.cnn_raw.entropy }}
-                      </div>
-                    </v-sheet>
-                  </v-col>
-                </v-row>
-              </v-card>
-            </v-col>
-          </v-row>
+            <div v-if="totalBubblePages > 1" class="d-flex justify-center mt-5">
+              <v-pagination
+                v-model="bubblePage"
+                :length="totalBubblePages"
+                :total-visible="7"
+                color="primary"
+                rounded="lg"
+                density="comfortable"
+              />
+            </div>
+          </template>
         </div>
 
         <!-- ── TAB 2: 50-QUESTION RAW DECISION COMPARISON ────────────── -->
@@ -778,17 +950,17 @@
                 <td class="font-mono font-weight-black">Q{{ row.question_id }}</td>
                 <td class="text-center font-mono text-caption">{{ row.opencv.detail }}</td>
                 <td class="text-center">
-                  <v-chip size="x-small" :color="qStatusColor(row.yolo.status)" variant="tonal" class="font-mono font-weight-bold">
+                  <v-chip label size="x-small" :color="qStatusColor(row.yolo.status)" variant="tonal" class="font-mono font-weight-bold">
                     {{ row.yolo.detail }}
                   </v-chip>
                 </td>
                 <td class="text-center">
-                  <v-chip size="x-small" :color="qStatusColor(row.cnn.status)" variant="tonal" class="font-mono font-weight-bold">
+                  <v-chip label size="x-small" :color="qStatusColor(row.cnn.status)" variant="tonal" class="font-mono font-weight-bold">
                     {{ row.cnn.detail }}
                   </v-chip>
                 </td>
                 <td class="text-center">
-                  <v-chip size="x-small" :color="row.disagrees ? 'error' : 'success'" variant="flat" class="font-weight-bold">
+                  <v-chip label size="x-small" :color="row.disagrees ? 'error' : 'success'" variant="tonal" class="font-weight-bold">
                     {{ row.disagrees ? 'اختلاف' : 'تطابق' }}
                   </v-chip>
                 </td>
@@ -834,7 +1006,7 @@
           </v-col>
           <v-col v-if="zoomBubble.images.gradcam_b64" cols="6" sm="3">
             <img :src="zoomBubble.images.gradcam_b64" class="zoom-img rounded-lg border" />
-            <div class="text-caption font-weight-bold text-deep-orange mt-1">Grad-CAM</div>
+            <div class="text-caption font-weight-bold text-primary mt-1">Grad-CAM</div>
           </v-col>
         </v-row>
         <pre class="json-pre rounded-lg pa-3 font-mono text-caption" dir="ltr">{{ JSON.stringify({ opencv: zoomBubble.opencv, yolo_raw: zoomBubble.yolo_raw, cnn_raw: zoomBubble.cnn_raw }, null, 2) }}</pre>
@@ -861,7 +1033,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { omrTelemetryAPI, omrTemplatesAPI } from '@/services/omr/endpoints'
 
 const modeOptions = [
@@ -907,6 +1079,8 @@ const activeTab = ref('sheets')
 const sheetViewMode = ref('diff')
 const bubbleFilter = ref('all')
 const searchQuery = ref('')
+const bubblePage = ref(1)
+const BUBBLES_PER_PAGE = 24
 const onlyQuestionDisagreements = ref(false)
 const zoomDialog = ref(false)
 const zoomBubble = ref(null)
@@ -928,7 +1102,7 @@ const yoloInfo = computed(() => arenaResult.value?.models_info?.yolo || {})
 const cnnInfo = computed(() => arenaResult.value?.models_info?.cnn || {})
 const bubbles = computed(() => arenaResult.value?.bubbles || [])
 const bubblesWithCoords = computed(() => bubbles.value.filter((b) => Array.isArray(b.center_px) && b.center_px.length === 2))
-const inspectedBubble = computed(() => hoveredBubble.value || selectedBubble.value || null)
+const inspectedBubble = computed(() => selectedBubble.value || hoveredBubble.value || null)
 const inspectedQuestionRow = computed(() => {
   if (!inspectedBubble.value) return null
   return (arenaResult.value?.question_comparison || []).find(
@@ -976,6 +1150,29 @@ const filteredBubbles = computed(() => {
   return list
 })
 
+const bubbleFilterCounts = computed(() => {
+  const specialSet = new Set(['crossed', 'half_filled', 'erased', 'no_detection', 'unknown'])
+  let yoloFilled = 0
+  let cnnFilled = 0
+  let special = 0
+  for (const b of bubbles.value) {
+    if (b.yolo_raw?.raw_label === 'filled') yoloFilled += 1
+    if (b.cnn_raw?.raw_label === 'filled') cnnFilled += 1
+    if (specialSet.has(b.yolo_raw?.raw_label) || specialSet.has(b.cnn_raw?.raw_label)) special += 1
+  }
+  return { yoloFilled, cnnFilled, special }
+})
+
+const totalBubblePages = computed(() => Math.max(1, Math.ceil(filteredBubbles.value.length / BUBBLES_PER_PAGE)))
+const pagedBubbles = computed(() => {
+  const start = (bubblePage.value - 1) * BUBBLES_PER_PAGE
+  return filteredBubbles.value.slice(start, start + BUBBLES_PER_PAGE)
+})
+
+watch([bubbleFilter, searchQuery, bubbles], () => {
+  bubblePage.value = 1
+})
+
 const filteredQuestions = computed(() => {
   const list = arenaResult.value?.question_comparison || []
   return onlyQuestionDisagreements.value ? list.filter((r) => r.disagrees) : list
@@ -986,7 +1183,7 @@ function labelAr(lbl) {
   const map = {
     filled: 'مظللة',
     empty: 'فارغة',
-    crossed: 'ملغية (مشطوبة)',
+    crossed: 'مشطوبة',
     half_filled: 'نصف مظللة',
     erased: 'ممسوحة',
     no_detection: 'لم يُكتشف',
@@ -996,13 +1193,30 @@ function labelAr(lbl) {
   return map[v] || lbl
 }
 
+function entropyMeta(h) {
+  const val = Number(h ?? 0)
+  if (val < 0.45) return { label: 'يقين عالٍ', color: 'success' }
+  if (val < 1.0) return { label: 'ثقة متوسطة', color: 'warning' }
+  return { label: 'حيرة عالية', color: 'error' }
+}
+
+function decisionReasonAr(reason) {
+  const r = String(reason || '').trim()
+  const map = {
+    YOLO_OBJECT_DETECTION: 'كشف مباشر عبر YOLOv8',
+    YOLO_FOUND_ZERO_BOUNDING_BOXES: 'لم يكتشف YOLOv8 أي إطار دائرة',
+    YOLO_MODEL_NOT_INITIALIZED_OR_UNAVAILABLE: 'نموذج YOLOv8 غير محمّل',
+  }
+  return map[r] || r || 'تنبؤ خام'
+}
+
 function labelColor(lbl) {
   const v = String(lbl || '').toLowerCase()
   if (v === 'filled') return 'success'
   if (v === 'empty') return 'grey'
   if (v === 'crossed') return 'error'
   if (v === 'half_filled' || v === 'erased') return 'warning'
-  return 'deep-purple'
+  return 'secondary'
 }
 
 function isActiveBubble(b) {
@@ -1154,7 +1368,7 @@ onMounted(async () => {
 }
 
 .prob-top {
-  background: rgba(var(--v-theme-indigo), 0.18);
+  background: rgba(var(--v-theme-primary), 0.14);
   font-weight: 800;
 }
 
@@ -1204,15 +1418,84 @@ onMounted(async () => {
   border-color: rgba(var(--v-border-color), 0.18) !important;
 }
 
-.mini-crop-box {
-  width: 64px;
+.sticky-inspector {
+  position: sticky;
+  top: 16px;
+}
+
+.inspector-crops-grid {
+  display: grid;
+  gap: 8px;
+  align-items: center;
+}
+
+.inspector-crops-grid.cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.inspector-crops-grid.cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.bubble-crops-grid {
+  display: grid;
+  gap: 10px;
+  align-items: center;
+  background: rgba(var(--v-theme-surface-variant), 0.05);
+}
+
+.bubble-crops-grid.cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.bubble-crops-grid.cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.cnn-dist-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+
+.cnn-dist-cell {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(var(--v-theme-surface), 0.8);
+  border: 1px solid rgba(var(--v-border-color), 0.12);
+  color: rgba(var(--v-theme-on-surface), 0.72);
+}
+
+.cnn-dist-cell-top {
+  background: rgba(var(--v-theme-primary), 0.10);
+  border-color: rgba(var(--v-theme-primary), 0.35);
+  color: rgb(var(--v-theme-primary));
+  font-weight: 800;
+}
+
+.verdict-box-unified {
+  background: rgba(var(--v-theme-primary), 0.03);
+}
+
+:deep(.v-chip--label) {
+  border-radius: 6px !important;
+}
+
+.prob-row-muted {
+  opacity: 0.58;
 }
 
 .mini-crop-img {
-  width: 58px;
-  height: 58px;
+  width: 64px;
+  height: 64px;
   object-fit: contain;
   background: #f8fafc;
   image-rendering: pixelated;
+  transition: transform 0.15s ease;
+}
+
+.mini-crop-img:hover {
+  transform: scale(1.06);
 }
 </style>

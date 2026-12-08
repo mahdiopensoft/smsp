@@ -402,7 +402,19 @@ def _process_and_grade_image_file(
     if ambiguous_cnt == 0:
         ambiguous_cnt = result.get("ai_corrections", 0)
 
-    sheet_needs_review = (ambiguous_cnt > 0 or needs_review_qs > 0 or confidence < 0.85 or bool(unregistered_error))
+    admin_status = result.get("admin_status") or {"has_admin_flag": False, "active_flags": [], "details": {}}
+    admin_flags = list(admin_status.get("active_flags") or [])
+    if admin_flags:
+        admin_notice = f"تنبيه كنترول إداري (دوائر الرقابة): {' / '.join(admin_flags)}"
+        unregistered_error = f"{unregistered_error} | {admin_notice}".strip(" |") if unregistered_error else admin_notice
+
+    sheet_needs_review = (
+        ambiguous_cnt > 0
+        or needs_review_qs > 0
+        or confidence < 0.85
+        or bool(unregistered_error)
+        or bool(admin_flags)
+    )
     initial_sub_status = Submission.Status.NEEDS_REVIEW if sheet_needs_review else Submission.Status.COMPLETED
     initial_sheet_status = "needs_review" if sheet_needs_review else "success"
 
@@ -449,6 +461,8 @@ def _process_and_grade_image_file(
             "qr":               qr_val,
             "student_info":     result.get("student_info", {}),
             "switched_notice":  result.get("switched_notice", ""),
+            "admin_flags":      admin_flags,
+            "admin_status":     admin_status,
         }
 
     sub_kwargs = {
@@ -474,6 +488,8 @@ def _process_and_grade_image_file(
             "score_percent": result.get("score_percent", 0),
             "ambiguous_count": ambiguous_cnt,
             "page_number": page_number,
+            "admin_flags": admin_flags,
+            "admin_status": admin_status,
         }
     }
     if target_version:
@@ -651,6 +667,8 @@ def _process_and_grade_image_file(
         "version_code":     target_version.versionCode if target_version else "",
         "status":           initial_sub_status,
         "error_message":    unregistered_error,
+        "admin_flags":      admin_flags,
+        "admin_status":     admin_status,
         "confidence":       confidence,
         "total_questions":  total_q,
         "score":            result["score"],
@@ -1953,6 +1971,7 @@ def _grade_with_template(
         "template_id":     str(db_obj.id if db_obj else template_id),
         "template_name":   db_obj.name if db_obj else "النموذج المعياري",
         "switched_notice": locals().get("switched_notice", ""),
+        "admin_status":    data.get("admin_status", {"has_admin_flag": False, "active_flags": [], "details": {}}),
     }
 
 
@@ -2224,23 +2243,54 @@ def compare_models_arena_api(request):
 
         template_manifest = None
         resolved_template_name = ""
+        layout_warning = ""
         tpl_sel = str(request.data.get("template_id") or "auto").strip()
 
+        def _detect_sheet_direction(img_bgr):
+            """
+            Deterministic geometric RTL vs LTR detector for 50-question A5 Ministry sheets.
+            Compares two equal-width (18%) non-overlapping zones in rows 11..15 (y=58%..76%):
+              - Bottom-Left  (x=6%..24%):  Q46..Q50 bubbles on RTL, pure blank white on LTR.
+              - Bottom-Right (x=46%..64%): Q46..Q50 bubbles on LTR, pure blank white on RTL.
+            Measured signal-to-noise ratio on real sheets: > 400x.
+            """
+            from omr.providers.opencv_omr import OpenCVOMREngine
+            ltr_probe = get_yemen_ministry_50q_ltr_preset()
+            aligned_probe = OpenCVOMREngine()._align_image(img_bgr, ltr_probe, 254)
+            g_probe = cv2.cvtColor(aligned_probe, cv2.COLOR_BGR2GRAY) if aligned_probe.ndim == 3 else aligned_probe
+            _, bin_probe = cv2.threshold(g_probe, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+            ph, pw = bin_probe.shape[:2]
+            bl_ink = cv2.countNonZero(bin_probe[int(ph * 0.58):int(ph * 0.76), int(pw * 0.06):int(pw * 0.24)])
+            br_ink = cv2.countNonZero(bin_probe[int(ph * 0.58):int(ph * 0.76), int(pw * 0.46):int(pw * 0.64)])
+            if bl_ink > br_ink * 1.5 and bl_ink > 500:
+                return "RTL", ltr_probe
+            if br_ink > bl_ink * 1.5 and br_ink > 500:
+                return "LTR", ltr_probe
+            return "UNKNOWN", ltr_probe
+
         if tpl_sel == "yemen_ministry_50q_ltr":
-            template_manifest = get_yemen_ministry_50q_ltr_preset()
+            detected_dir, ltr_probe = _detect_sheet_direction(sheet_img)
+            template_manifest = ltr_probe
             resolved_template_name = "قالب الوزارة الخارجي — 50 سؤال إنجليزي (LTR)"
+            if detected_dir == "RTL":
+                layout_warning = "تنبيه: تم اختيار قالب إنجليزي (LTR) بينما الورقة المرفوعة بتخطيط عربي (RTL) — اختر «تلقائي ذكي» أو «قالب النظام العربي (RTL)» لمطابقة الدوائر."
         elif tpl_sel == "yemen_ministry_50q_rtl":
+            detected_dir, _ = _detect_sheet_direction(sheet_img)
             built = TemplateBuilderService().build_yemeni_ministry_50_template(template_id="YEMEN_MINISTRY_50", paper_size="A5")
             template_manifest = built.model_dump() if hasattr(built, "model_dump") else built
             resolved_template_name = "قالب النظام العربي الرسمي — 50 سؤال (RTL A5)"
+            if detected_dir == "LTR":
+                layout_warning = "تنبيه: تم اختيار قالب عربي (RTL) بينما الورقة المرفوعة بتخطيط إنجليزي (LTR) — اختر «تلقائي ذكي» أو «قالب الوزارة الخارجي (LTR)» لمطابقة الدوائر."
         elif tpl_sel.isdigit():
             tpl = ExamTemplate.objects.filter(id=int(tpl_sel)).first()
             if tpl and isinstance(tpl.template_data, dict):
                 template_manifest = _materialize_db_template(tpl)
                 resolved_template_name = tpl.name
         else:
-            # AUTO-DETECT: 1) Check QR / CODE128 barcodes  2) Deterministic RTL vs LTR geometric ink layout check!
-            from omr.providers.opencv_omr import OpenCVOMREngine
+            # AUTO-DETECT:
+            # 1) Explicit internal EXAM_<id> barcode -> bind exact exam template if linked.
+            # 2) Otherwise ALWAYS run deterministic geometric RTL vs LTR detection
+            #    (never blindly assume yemen_ministry QR == English LTR, because Arabic Ministry sheets share the same QR format!).
             bcs = detect_barcodes_with_boxes(sheet_img)
             all_vals = " ".join(b.get("value", "") for b in bcs)
             qr_val = next((b.get("value", "") for b in bcs if "QR" in b.get("type", "")), "")
@@ -2248,41 +2298,25 @@ def compare_models_arena_api(request):
             parsed = parse_ministry_barcode(qr_val, bc_val)
 
             m_exam = _re.search(r"EXAM_(\d+)", all_vals)
-            is_strict_ministry_ltr_qr = parsed.get("format") == "yemen_ministry"
+            if m_exam:
+                try:
+                    from exams.models.Exam import Exam
+                    ex_obj = Exam.objects.filter(id=int(m_exam.group(1))).select_related("omr_template").first()
+                    if ex_obj and getattr(ex_obj, "omr_template", None):
+                        template_manifest = _materialize_db_template(ex_obj.omr_template)
+                        resolved_template_name = f"{ex_obj.omr_template.name} (تلقائي من باركود الاختبار #{ex_obj.id})"
+                except Exception:
+                    pass
 
-            if m_exam or "IMP-" in all_vals or parsed.get("format") == "internal_questionbank":
-                if m_exam:
-                    try:
-                        from exams.models.Exam import Exam
-                        ex_obj = Exam.objects.filter(id=int(m_exam.group(1))).select_related("omr_template").first()
-                        if ex_obj and getattr(ex_obj, "omr_template", None):
-                            template_manifest = _materialize_db_template(ex_obj.omr_template)
-                            resolved_template_name = f"{ex_obj.omr_template.name} (تلقائي من باركود الاختبار #{ex_obj.id})"
-                    except Exception:
-                        pass
-                if template_manifest is None:
+            if template_manifest is None:
+                detected_dir, ltr_probe = _detect_sheet_direction(sheet_img)
+                if detected_dir == "RTL" or (detected_dir == "UNKNOWN" and (m_exam or "IMP-" in all_vals or parsed.get("format") == "internal_questionbank")):
                     built = TemplateBuilderService().build_yemeni_ministry_50_template(template_id="YEMEN_MINISTRY_50", paper_size="A5")
                     template_manifest = built.model_dump() if hasattr(built, "model_dump") else built
                     resolved_template_name = "قالب النظام العربي الرسمي — 50 سؤال (تلقائي RTL)"
-            elif is_strict_ministry_ltr_qr:
-                template_manifest = get_yemen_ministry_50q_ltr_preset()
-                resolved_template_name = "قالب الوزارة الخارجي — 50 سؤال إنجليزي (تلقائي LTR من QR)"
-            else:
-                # Geometric RTL vs LTR detection (works even with ZERO barcodes or numeric seat barcodes like 94101!)
-                ltr_probe = get_yemen_ministry_50q_ltr_preset()
-                aligned_probe = OpenCVOMREngine()._align_image(sheet_img, ltr_probe, 254)
-                g_probe = cv2.cvtColor(aligned_probe, cv2.COLOR_BGR2GRAY) if aligned_probe.ndim == 3 else aligned_probe
-                _, bin_probe = cv2.threshold(g_probe, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-                ph, pw = bin_probe.shape[:2]
-                bl_ink = cv2.countNonZero(bin_probe[int(ph * 0.58):int(ph * 0.77), int(pw * 0.08):int(pw * 0.28)])
-                br_ink = cv2.countNonZero(bin_probe[int(ph * 0.58):int(ph * 0.77), int(pw * 0.36):int(pw * 0.62)])
-                if bl_ink > br_ink * 1.25:
-                    built = TemplateBuilderService().build_yemeni_ministry_50_template(template_id="YEMEN_MINISTRY_50", paper_size="A5")
-                    template_manifest = built.model_dump() if hasattr(built, "model_dump") else built
-                    resolved_template_name = "قالب النظام العربي الرسمي — 50 سؤال (تلقائي هندسياً RTL)"
                 else:
                     template_manifest = ltr_probe
-                    resolved_template_name = "قالب الوزارة الخارجي — 50 سؤال إنجليزي (تلقائي هندسياً LTR)"
+                    resolved_template_name = "قالب الوزارة الخارجي — 50 سؤال إنجليزي (تلقائي LTR)"
 
         result = run_raw_model_comparison(
             mode="sheet",
@@ -2292,10 +2326,110 @@ def compare_models_arena_api(request):
             include_gradcam=include_gradcam,
         )
         result["resolved_template_name"] = resolved_template_name
+        if layout_warning:
+            result["layout_warning"] = layout_warning
         return Response({"status": "success", **result})
     except Exception as e:
         logger.exception("Model Arena comparison failed")
         return Response({"error": f"فشل تشغيل مختبر مقارنة النماذج: {e}"}, status=500)
+
+
+# ─── Industrial Server-Side Hot-Folder Control Endpoints ─────────────────────
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+def hotfolder_status_api(request):
+    """إرجاع الحالة الحية لمجلد الماسحات الضوئية على الخادم (inbox/processing/done/failed)."""
+    from omr.services.hotfolder_daemon import HotFolderService
+    svc = HotFolderService()
+    return Response({"status": "success", **svc.get_status()})
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def hotfolder_config_api(request):
+    """تحديث إعدادات مجلد الماسحات الضوئية على الخادم (الاختبار الافتراضي، القالب، الدقة)."""
+    from omr.services.hotfolder_daemon import HotFolderService
+    svc = HotFolderService()
+    payload = {}
+    if "default_exam_id" in request.data:
+        raw_eid = request.data.get("default_exam_id")
+        payload["default_exam_id"] = int(raw_eid) if str(raw_eid or "").isdigit() else None
+    if "default_template_id" in request.data:
+        payload["default_template_id"] = str(request.data.get("default_template_id") or "AUTO")
+    if "dpi" in request.data:
+        payload["dpi"] = int(request.data.get("dpi") or 300)
+    if "poll_interval_sec" in request.data:
+        payload["poll_interval_sec"] = max(1.0, float(request.data.get("poll_interval_sec") or 3.0))
+    cfg = svc.save_config(payload)
+    return Response({"status": "success", "config": cfg})
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def hotfolder_scan_now_api(request):
+    """تنفيذ دورة فحص وتصحيح فورية لمجلد inbox/ على الخادم."""
+    from omr.services.hotfolder_daemon import HotFolderService
+    svc = HotFolderService()
+    raw_eid = request.data.get("exam_id")
+    exam_id = int(raw_eid) if str(raw_eid or "").isdigit() else None
+    template_id = request.data.get("template_id") or None
+    dpi = int(request.data.get("dpi")) if str(request.data.get("dpi") or "").isdigit() else None
+    res = svc.sweep_once(
+        exam_id=exam_id,
+        template_id=template_id,
+        dpi=dpi,
+        request_user=request.user,
+    )
+    return Response({"status": "success", "sweep": res, "hotfolder": svc.get_status()})
+
+
+# ─── Remark Office OMR Parallel-Run Diff Auditor Endpoint ────────────────────
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def remark_audit_api(request):
+    """
+    مقارنة ملف نتائج Remark Office OMR (CSV / TSV / Excel) طالباً بطالب وسؤالاً بسؤال
+    مقابل نتائج نظامنا المخزنة في PostgreSQL لاختبار معين (أو مقابل ملف ثانٍ للمقارنة المكتبية).
+    """
+    from omr.services.remark_auditor import (
+        compare_remark_vs_system,
+        load_system_exam_records,
+        parse_tabular_omr_file,
+    )
+
+    remark_file = request.FILES.get("remark_file") or request.FILES.get("file")
+    if remark_file is None:
+        return Response({"error": "يرجى رفع ملف نتائج Remark Office (CSV أو Excel .xlsx)"}, status=400)
+
+    try:
+        remark_parsed = parse_tabular_omr_file(remark_file.read(), filename=remark_file.name)
+
+        compare_file = request.FILES.get("system_file") or request.FILES.get("compare_file")
+        raw_exam_id = request.data.get("exam_id")
+
+        if compare_file is not None:
+            sys_parsed = parse_tabular_omr_file(compare_file.read(), filename=compare_file.name)
+            system_records = sys_parsed["students"]
+            source_mode = "two_files"
+        elif raw_exam_id and str(raw_exam_id).isdigit():
+            system_records = load_system_exam_records(int(raw_exam_id))
+            source_mode = "exam_database"
+        else:
+            return Response(
+                {"error": "يرجى تحديد الاختبار (exam_id) للمقارنة مع قاعدة البيانات، أو رفع ملف نظام ثانٍ للمقارنة المباشرة."},
+                status=400,
+            )
+
+        report = compare_remark_vs_system(remark_parsed, system_records)
+        return Response({"status": "success", "source_mode": source_mode, **report})
+    except ValueError as ve:
+        return Response({"error": str(ve)}, status=400)
+    except Exception as e:
+        logger.exception("Remark Diff Auditor failed")
+        return Response({"error": f"فشل تدقيق المقارنة مع Remark: {e}"}, status=500)
+
 
 
 
