@@ -32,17 +32,16 @@
             </div>
           </div>
         </div>
-        <v-btn
+        <custom-btn
+          type="show"
+          label="إعادة المحاولة"
+          icon="mdi-refresh"
           color="error"
           variant="flat"
-          size="small"
-          prepend-icon="mdi-refresh"
           :loading="loadingMaster"
           class="font-weight-bold"
-          @click="$emit('load-master-data')"
-        >
-          إعادة المحاولة
-        </v-btn>
+          :click="() => { $emit('load-master-data') }"
+        />
       </div>
     </v-alert>
 

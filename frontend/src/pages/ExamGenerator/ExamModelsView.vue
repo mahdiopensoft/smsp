@@ -239,28 +239,26 @@
           تم تسجيل بيانات الاختبار الأساسية ولكن لا توجد نماذج محفوظة حالياً.
         </p>
         <div class="d-flex justify-center gap-2 flex-wrap">
-          <v-btn
-            v-if="isImportedModels"
+          <custom-btn
+            type="show"
+            label="استيراد نماذج جاهزة (Excel)"
+            icon="mdi-file-excel-box"
             color="teal-darken-1"
             variant="flat"
-            size="small"
-            prepend-icon="mdi-file-excel-box"
+            v-if="isImportedModels"
             class="font-weight-bold px-4 text-white"
-            @click="goToAppendModels"
-          >
-            استيراد نماذج جاهزة (Excel)
-          </v-btn>
-          <v-btn
-            v-else
+            :click="goToAppendModels"
+          />
+          <custom-btn
+            type="show"
+            label="الانتقال لتوليد نماذج جديدة"
+            icon="mdi-plus-circle"
             color="primary"
             variant="tonal"
-            size="small"
-            prepend-icon="mdi-plus-circle"
+            v-else
             class="font-weight-bold px-4"
-            @click="$router.push('/exams-create')"
-          >
-            الانتقال لتوليد نماذج جديدة
-          </v-btn>
+            :click="() => { $router.push('/exams-create') }"
+          />
         </div>
       </div>
 
@@ -445,28 +443,26 @@
                     v-if="!exam.is_approved && item.status === 'committed'"
                     class="d-inline-flex align-center gap-1 pa-1 rounded-lg border border-slate-200 bg-slate-50"
                   >
-                    <v-btn
-                      size="x-small"
-                      variant="flat"
+                    <custom-btn
+                      type="show"
+                      label="قبول"
+                      icon=""
                       color="success"
-                      rounded="md"
+                      variant="flat"
                       class="font-weight-bold px-3"
                       :loading="approvingExam"
-                      @click="approveConfirmDialog = true"
-                    >
-                      قبول
-                    </v-btn>
-                    <v-btn
-                      size="x-small"
-                      variant="outlined"
+                      :click="() => { approveConfirmDialog = true }"
+                    />
+                    <custom-btn
+                      type="show"
+                      label="تراجع"
+                      icon="mdi-close"
                       color="error"
-                      rounded="md"
+                      variant="outlined"
                       class="font-weight-bold px-3"
                       :loading="rollbackLoading"
-                      @click="openRollbackBatchDialog(item)"
-                    >
-                      تراجع
-                    </v-btn>
+                      :click="() => { openRollbackBatchDialog(item) }"
+                    />
                   </div>
                   <span v-else class="text-caption text-medium-emphasis">—</span>
                 </div>
@@ -625,29 +621,35 @@
                   </span>
 
                   <template v-if="!isImportedModels && !exam.is_approved">
-                    <v-btn
+                    <custom-btn
+                      type="show"
+                      :isIcon="true"
+                      label="تحريك لأعلى"
                       icon="mdi-arrow-up"
-                      size="x-small"
                       variant="text"
                       :disabled="entry.origIdx === 0"
                       title="تحريك لأعلى"
-                      @click="moveQuestion(previewVersionIdx, entry.origIdx, -1)"
+                      :click="() => { moveQuestion(previewVersionIdx, entry.origIdx, -1) }"
                     />
-                    <v-btn
+                    <custom-btn
+                      type="show"
+                      :isIcon="true"
+                      label="تحريك لأسفل"
                       icon="mdi-arrow-down"
-                      size="x-small"
                       variant="text"
                       :disabled="entry.origIdx === previewVersion.questions.length - 1"
                       title="تحريك لأسفل"
-                      @click="moveQuestion(previewVersionIdx, entry.origIdx, 1)"
+                      :click="() => { moveQuestion(previewVersionIdx, entry.origIdx, 1) }"
                     />
-                    <v-btn
+                    <custom-btn
+                      type="show"
+                      :isIcon="true"
+                      label="حذف من النموذج"
                       icon="mdi-delete-outline"
-                      size="x-small"
-                      variant="text"
                       color="error"
+                      variant="text"
                       title="حذف من النموذج"
-                      @click="openDeleteQuestionDialog(previewVersionIdx, entry.origIdx)"
+                      :click="() => { openDeleteQuestionDialog(previewVersionIdx, entry.origIdx) }"
                     />
                   </template>
                 </div>

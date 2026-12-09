@@ -7,54 +7,46 @@
         <span class="text-subtitle-1 font-weight-bold editor-title-text">{{ label || 'نص السؤال' }}</span>
 
         <!-- Toggle Button for Scientific Formula Toolbar (Collapsible: Only shows symbols when clicked) -->
-        <v-btn
-          size="small"
-          :variant="showToolbar ? 'flat' : 'tonal'"
+        <custom-btn
+          type="show"
+          :label="showToolbar ? 'إخفاء شريط الأدوات' : 'شريط الأدوات والرموز العلمية'"
+          :icon="showToolbar ? 'mdi-close-circle-outline' : 'mdi-function-variant'"
           color="primary"
+          :variant="showToolbar ? 'flat' : 'tonal'"
           class="font-weight-bold rounded-lg ms-1 formula-toggle-btn"
-          :prepend-icon="showToolbar ? 'mdi-close-circle-outline' : 'mdi-function-variant'"
-          @click="showToolbar = !showToolbar"
-        >
-          {{ showToolbar ? 'إخفاء شريط الأدوات' : 'شريط الأدوات والرموز العلمية' }}
-          <v-icon end size="16">{{ showToolbar ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
-        </v-btn>
+          :click="() => { showToolbar = !showToolbar }"
+        />
       </div>
 
       <!-- View Modes: Edit / Split / Preview (Theme Compatible) -->
       <div class="view-mode-toggle d-flex align-center gap-1 pa-1 rounded-lg">
-        <v-btn
-          size="x-small"
-          :variant="viewMode === 'edit' ? 'flat' : 'text'"
+        <custom-btn
+          type="show"
+          label="تحرير"
+          icon="mdi-pencil-outline"
           :color="viewMode === 'edit' ? 'primary' : undefined"
+          :variant="viewMode === 'edit' ? 'flat' : 'text'"
           class="font-weight-bold view-toggle-btn"
-          rounded="md"
-          prepend-icon="mdi-pencil-outline"
-          @click="viewMode = 'edit'"
-        >
-          تحرير
-        </v-btn>
-        <v-btn
-          size="x-small"
-          :variant="viewMode === 'split' ? 'flat' : 'text'"
+          :click="() => { viewMode = 'edit' }"
+        />
+        <custom-btn
+          type="show"
+          label="منقسم"
+          icon="mdi-view-split-vertical"
           :color="viewMode === 'split' ? 'primary' : undefined"
+          :variant="viewMode === 'split' ? 'flat' : 'text'"
           class="font-weight-bold view-toggle-btn"
-          rounded="md"
-          prepend-icon="mdi-view-split-vertical"
-          @click="viewMode = 'split'"
-        >
-          منقسم
-        </v-btn>
-        <v-btn
-          size="x-small"
-          :variant="viewMode === 'preview' ? 'flat' : 'text'"
+          :click="() => { viewMode = 'split' }"
+        />
+        <custom-btn
+          type="show"
+          label="معاينة ورقة الامتحان"
+          icon="mdi-eye-check-outline"
           :color="viewMode === 'preview' ? 'primary' : undefined"
+          :variant="viewMode === 'preview' ? 'flat' : 'text'"
           class="font-weight-bold view-toggle-btn"
-          rounded="md"
-          prepend-icon="mdi-eye-check-outline"
-          @click="viewMode = 'preview'"
-        >
-          معاينة ورقة الامتحان
-        </v-btn>
+          :click="() => { viewMode = 'preview' }"
+        />
       </div>
     </div>
 
@@ -121,16 +113,15 @@
 
           <!-- Helper Actions -->
           <div class="d-flex align-center gap-1">
-            <v-btn
-              size="x-small"
-              variant="tonal"
+            <custom-btn
+              type="show"
+              label="دليل الصيغ"
+              icon="mdi-help-circle-outline"
               color="secondary"
+              variant="tonal"
               class="font-weight-bold"
-              prepend-icon="mdi-help-circle-outline"
-              @click="helpDialog = true"
-            >
-              دليل الصيغ
-            </v-btn>
+              :click="() => { helpDialog = true }"
+            />
           </div>
         </div>
 
@@ -275,9 +266,15 @@
       </v-table>
 
       <template #actions>
-        <v-btn color="primary" class="font-weight-bold" rounded="lg" @click="helpDialog = false">
-          فهمت ذلك
-        </v-btn>
+        <custom-btn
+          type="show"
+          label="فهمت ذلك"
+          icon=""
+          color="primary"
+          variant="flat"
+          class="font-weight-bold"
+          :click="() => { helpDialog = false }"
+        />
       </template>
     </custom-dialog>
   </div>

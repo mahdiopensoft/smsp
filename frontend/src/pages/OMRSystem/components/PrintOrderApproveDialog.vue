@@ -182,29 +182,27 @@
 
     <template #actions>
       <div class="d-flex align-center justify-space-between w-100">
-        <v-btn
-          variant="tonal"
+        <custom-btn
+          type="show"
+          label="إلغاء"
+          icon="mdi-close"
           color="secondary"
-          rounded="lg"
+          variant="tonal"
           class="font-weight-bold px-4"
-          prepend-icon="mdi-close"
           :disabled="loading"
-          @click="close"
-        >
-          إلغاء
-        </v-btn>
+          :click="close"
+        />
 
-        <v-btn
+        <custom-btn
+          type="show"
+          label="تأكيد الاعتماد والجدولة الرسمية"
+          icon="mdi-printer-clock"
           color="primary"
           variant="flat"
-          rounded="lg"
           class="font-weight-bold px-6 text-white"
-          prepend-icon="mdi-printer-clock"
           :loading="loading"
-          @click="confirm"
-        >
-          تأكيد الاعتماد والجدولة الرسمية
-        </v-btn>
+          :click="confirm"
+        />
       </div>
     </template>
   </custom-dialog>

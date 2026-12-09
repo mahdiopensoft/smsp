@@ -27,14 +27,16 @@
         <div class="d-flex align-center gap-2 flex-wrap">
           <!-- Model Switcher (only in standalone page mode when exam has multiple models) -->
           <div v-if="!dialogMode && allVersions.length > 1" class="d-flex align-center gap-1">
-            <v-btn
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              label="النموذج السابق"
               icon="mdi-chevron-right"
-              size="x-small"
-              variant="tonal"
               color="primary"
+              variant="tonal"
               :disabled="activeVersionIdx <= 0"
               title="النموذج السابق"
-              @click="stepVersion(-1)"
+              :click="() => { stepVersion(-1) }"
             />
             <v-select
               v-model="activeVersionId"
@@ -46,14 +48,16 @@
               hide-details
               style="min-width: 150px;"
             />
-            <v-btn
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              label="النموذج التالي"
               icon="mdi-chevron-left"
-              size="x-small"
-              variant="tonal"
               color="primary"
+              variant="tonal"
               :disabled="activeVersionIdx >= allVersions.length - 1"
               title="النموذج التالي"
-              @click="stepVersion(1)"
+              :click="() => { stepVersion(1) }"
             />
           </div>
 
@@ -77,37 +81,33 @@
             </v-btn>
           </v-btn-toggle>
 
-          <v-btn
-            v-if="viewMode !== 'classic' && exam"
+          <custom-btn
+            type="show"
+            label="تنزيل صورة (600 DPI)"
+            icon="mdi-image-outline"
             color="teal"
             variant="tonal"
-            size="small"
-            rounded="lg"
+            v-if="viewMode !== 'classic' && exam"
             class="font-weight-bold px-3"
-            prepend-icon="mdi-image-outline"
             :loading="exportingImage"
             :disabled="exportingPdf || loading"
             title="تنزيل الورقة كصورة PNG فائقة الدقة 300 DPI جاهزة للإرسال والطباعة"
-            @click="downloadHighResImage"
-          >
-            تنزيل صورة (600 DPI)
-          </v-btn>
+            :click="downloadHighResImage"
+          />
 
-          <v-btn
-            v-if="viewMode !== 'classic' && exam"
+          <custom-btn
+            type="show"
+            label="تنزيل PDF"
+            icon="mdi-file-pdf-box"
             color="deep-orange"
             variant="tonal"
-            size="small"
-            rounded="lg"
+            v-if="viewMode !== 'classic' && exam"
             class="font-weight-bold px-3"
-            prepend-icon="mdi-file-pdf-box"
             :loading="exportingPdf"
             :disabled="exportingImage || loading"
             title="تنزيل ملف PDF مطابق لمقاس الورقة الفعلي (A3 عرضي أو A4 طولي) جاهز للطباعة"
-            @click="downloadOfficialPdf"
-          >
-            تنزيل PDF
-          </v-btn>
+            :click="downloadOfficialPdf"
+          />
 
           <custom-btn
             type="add"

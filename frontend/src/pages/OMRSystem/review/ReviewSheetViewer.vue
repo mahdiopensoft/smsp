@@ -27,57 +27,57 @@
 
       <!-- أدوات التكبير والتدوير والتباين للصورة الحقيقية -->
       <div class="d-flex align-center gap-1.5">
-        <v-btn
+        <custom-btn
+          type="show"
+          :isIcon="true"
+          label="تصغير (-15%)"
           icon="mdi-magnify-minus-outline"
-          size="x-small"
           variant="tonal"
-          density="comfortable"
-          rounded="lg"
           title="تصغير (-15%)"
           :disabled="imageZoom <= 0.4"
-          @click="zoomImage(-0.15)"
+          :click="() => { zoomImage(-0.15) }"
         />
         <div class="center-count-badge unified-badge-primary px-2.5 py-0.5 text-caption font-mono font-weight-black" style="min-width: 48px;">
           {{ Math.round(imageZoom * 100) }}%
         </div>
-        <v-btn
+        <custom-btn
+          type="show"
+          :isIcon="true"
+          label="تكبير (+15%)"
           icon="mdi-magnify-plus-outline"
-          size="x-small"
           variant="tonal"
-          density="comfortable"
-          rounded="lg"
           title="تكبير (+15%)"
           :disabled="imageZoom >= 3.0"
-          @click="zoomImage(0.15)"
+          :click="() => { zoomImage(0.15) }"
         />
-        <v-btn
+        <custom-btn
+          type="show"
+          :isIcon="true"
+          label="إعادة ضبط الحجم والتدوير"
           icon="mdi-restore"
-          size="x-small"
           variant="tonal"
-          density="comfortable"
-          rounded="lg"
           title="إعادة ضبط الحجم والتدوير"
-          @click="resetImageControls"
+          :click="resetImageControls"
         />
         <v-divider vertical class="mx-1" />
-        <v-btn
+        <custom-btn
+          type="show"
+          :isIcon="true"
+          label="تدوير 90 درجة مع عقارب الساعة"
           icon="mdi-rotate-right"
-          size="x-small"
           variant="tonal"
-          density="comfortable"
-          rounded="lg"
           title="تدوير 90 درجة مع عقارب الساعة"
-          @click="rotateImage(90)"
+          :click="() => { rotateImage(90) }"
         />
-        <v-btn
+        <custom-btn
+          type="show"
+          :isIcon="true"
+          label="تعزيز تباين الرصاص الخافت (High Contrast)"
           :icon="isHighContrast ? 'mdi-contrast-circle' : 'mdi-contrast'"
-          size="x-small"
           :color="isHighContrast ? 'primary' : undefined"
           variant="tonal"
-          density="comfortable"
-          rounded="lg"
           title="تعزيز تباين الرصاص الخافت (High Contrast)"
-          @click="isHighContrast = !isHighContrast"
+          :click="() => { isHighContrast = !isHighContrast }"
         />
         <v-btn
           v-if="sheetImageUrl"
@@ -123,15 +123,14 @@
           المسار المطلوب: {{ attemptedUrl }}
         </div>
         <div class="d-flex align-center justify-center gap-2">
-          <v-btn
-            size="small"
-            variant="tonal"
+          <custom-btn
+            type="show"
+            label="إعادة محاولة التحميل"
+            icon="mdi-refresh"
             color="primary"
-            prepend-icon="mdi-refresh"
-            @click="retryLoadImage"
-          >
-            إعادة محاولة التحميل
-          </v-btn>
+            variant="tonal"
+            :click="retryLoadImage"
+          />
           <v-chip size="small" variant="tonal" color="indigo" class="font-weight-bold">
             معرف التسليم: #{{ activeReviewSheet?.submission || activeReviewSheet?.id }}
           </v-chip>

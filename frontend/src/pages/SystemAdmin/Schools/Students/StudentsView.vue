@@ -699,13 +699,15 @@
                   <div class="text-body-1 font-weight-bold font-mono mt-1 d-flex align-center gap-2" dir="ltr">
                     <v-icon size="16" color="teal">mdi-phone</v-icon>
                     <span>{{ selectedStudent.phone_number || '-' }}</span>
-                    <v-btn
-                      v-if="selectedStudent.phone_number"
+                    <custom-btn
+                      type="show"
+                      :isIcon="true"
+                      label="نسخ الرقم"
                       icon="mdi-content-copy"
-                      size="x-small"
                       variant="text"
-                      @click="copyToClipboard(selectedStudent.phone_number)"
+                      v-if="selectedStudent.phone_number"
                       title="نسخ الرقم"
+                      :click="() => { copyToClipboard(selectedStudent.phone_number) }"
                     />
                   </div>
                 </div>
@@ -718,13 +720,15 @@
                   <div class="text-body-1 font-weight-bold font-mono mt-1 d-flex align-center gap-2" dir="ltr">
                     <v-icon size="16" color="primary">mdi-deskphone</v-icon>
                     <span>{{ selectedStudent.home_number || '-' }}</span>
-                    <v-btn
-                      v-if="selectedStudent.home_number"
+                    <custom-btn
+                      type="show"
+                      :isIcon="true"
+                      label="نسخ الرقم"
                       icon="mdi-content-copy"
-                      size="x-small"
                       variant="text"
-                      @click="copyToClipboard(selectedStudent.home_number)"
+                      v-if="selectedStudent.home_number"
                       title="نسخ الرقم"
+                      :click="() => { copyToClipboard(selectedStudent.home_number) }"
                     />
                   </div>
                 </div>
@@ -888,22 +892,24 @@
                     <span class="font-mono font-weight-bold text-body-1">
                       {{ showPlainPassword ? (selectedStudent.plain_password || 'غير محددة') : '••••••••' }}
                     </span>
-                    <v-btn
-                      icon
-                      size="x-small"
+                    <custom-btn
+                      type="show"
+                      :isIcon="true"
+                      :label="showPlainPassword ? 'إخفاء' : 'إظهار'"
+                      :icon="showPlainPassword ? 'mdi-eye-off' : 'mdi-eye'"
                       variant="text"
-                      @click="showPlainPassword = !showPlainPassword"
                       :title="showPlainPassword ? 'إخفاء' : 'إظهار'"
-                    >
-                      <v-icon size="18">{{ showPlainPassword ? 'mdi-eye-off' : 'mdi-eye' }}</v-icon>
-                    </v-btn>
-                    <v-btn
-                      v-if="selectedStudent.plain_password"
+                      :click="() => { showPlainPassword = !showPlainPassword }"
+                    />
+                    <custom-btn
+                      type="show"
+                      :isIcon="true"
+                      label="نسخ كلمة المرور"
                       icon="mdi-content-copy"
-                      size="x-small"
                       variant="text"
-                      @click="copyToClipboard(selectedStudent.plain_password)"
+                      v-if="selectedStudent.plain_password"
                       title="نسخ كلمة المرور"
+                      :click="() => { copyToClipboard(selectedStudent.plain_password) }"
                     />
                   </div>
                 </div>
@@ -954,23 +960,24 @@
 
         <!-- Dialog Actions Footer -->
         <div class="d-flex align-center justify-end gap-2 mt-6 pt-4 border-t">
-          <v-btn
-            variant="tonal"
+          <custom-btn
+            type="show"
+            label="تعديل بيانات الطالب"
+            icon="mdi-pencil-outline"
             color="primary"
-            prepend-icon="mdi-pencil-outline"
+            variant="tonal"
             class="font-weight-bold px-4"
-            @click="editStudentFromDetails"
-          >
-            تعديل بيانات الطالب
-          </v-btn>
-          <v-btn
-            variant="outlined"
+            :click="editStudentFromDetails"
+          />
+          <custom-btn
+            type="show"
+            label="إغلاق"
+            icon="mdi-close"
             color="secondary"
+            variant="outlined"
             class="font-weight-bold px-4"
-            @click="detailsDialog = false"
-          >
-            إغلاق
-          </v-btn>
+            :click="() => { detailsDialog = false }"
+          />
         </div>
       </div>
     </custom-dialog>
@@ -991,22 +998,24 @@
           {{ studentToDelete.name_ar }} (رقم القيد: {{ studentToDelete.academic_number || '-' }})
         </div>
         <div class="d-flex justify-center gap-2">
-          <v-btn
+          <custom-btn
+            type="show"
+            label="نعم، حذف"
+            icon="mdi-delete-outline"
             color="error"
             variant="flat"
             :loading="deletingLoading"
             class="font-weight-bold px-5"
-            @click="executeDeleteStudent"
-          >
-            نعم، حذف
-          </v-btn>
-          <v-btn
-            variant="tonal"
+            :click="executeDeleteStudent"
+          />
+          <custom-btn
+            type="show"
+            label="إلغاء"
+            icon="mdi-close"
             color="secondary"
-            @click="deleteConfirmDialog = false"
-          >
-            إلغاء
-          </v-btn>
+            variant="tonal"
+            :click="() => { deleteConfirmDialog = false }"
+          />
         </div>
       </div>
     </custom-dialog>

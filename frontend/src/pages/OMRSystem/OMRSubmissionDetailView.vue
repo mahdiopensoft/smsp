@@ -76,26 +76,28 @@
 
             <!-- Sheet Pagination Between Submissions -->
             <div class="d-flex align-center border rounded-lg px-1 py-0.5 bg-surface">
-              <v-btn
+              <custom-btn
+                type="show"
+                :isIcon="true"
+                label="الورقة السابقة"
                 icon="mdi-chevron-right"
                 variant="text"
-                size="small"
-                density="comfortable"
                 title="الورقة السابقة"
                 :disabled="!submission || Number(submission.id) <= 1"
-                @click="goToPreviousSubmission"
+                :click="goToPreviousSubmission"
               />
               <span class="text-caption font-mono font-weight-bold px-1 text-medium-emphasis">
                 <bdi>#{{ submission ? submission.id : '—' }}</bdi>
               </span>
-              <v-btn
+              <custom-btn
+                type="show"
+                :isIcon="true"
+                label="الورقة التالية"
                 icon="mdi-chevron-left"
                 variant="text"
-                size="small"
-                density="comfortable"
                 title="الورقة التالية"
                 :disabled="!submission"
-                @click="goToNextSubmission"
+                :click="goToNextSubmission"
               />
             </div>
 
@@ -233,16 +235,15 @@
                     تم إنشاء درجات وسجلات هذه الورقة ضمن بيانات المحاكاة التجريبية (Seeder) لاختبار مادة التاريخ دون رفع صورة ماسح ضوئي.
                   </p>
                   <div class="d-flex align-center justify-center gap-2">
-                    <v-btn
+                    <custom-btn
+                      type="show"
+                      label="استعراض ورقة مصححة ومفحوصة بالذكاء الاصطناعي (رقم 36)"
+                      icon="mdi-file-eye-outline"
                       color="primary"
                       variant="elevated"
-                      size="small"
-                      prepend-icon="mdi-file-eye-outline"
                       class="font-weight-bold"
-                      @click="$router.push('/omr-submissions/36')"
-                    >
-                      استعراض ورقة مصححة ومفحوصة بالذكاء الاصطناعي (رقم 36)
-                    </v-btn>
+                      :click="() => { $router.push('/omr-submissions/36') }"
+                    />
                   </div>
                 </div>
               </div>
@@ -539,16 +540,15 @@
       </div>
 
       <template #actions>
-        <v-btn
+        <custom-btn
+          type="show"
+          label="تم الفحص وإغلاق"
+          icon="mdi-check"
           color="primary"
           variant="flat"
-          rounded="lg"
           class="font-weight-bold px-6"
-          prepend-icon="mdi-check"
-          @click="cropDialog = false"
-        >
-          تم الفحص وإغلاق
-        </v-btn>
+          :click="() => { cropDialog = false }"
+        />
       </template>
     </custom-dialog>
   </div>

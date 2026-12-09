@@ -9,9 +9,15 @@
         <span class="text-caption font-weight-black">نموذج التصحيح والتدقيق الإلكتروني المعتمد — وزارة التربية والتعليم</span>
       </div>
       <div class="d-flex gap-2">
-        <v-btn color="primary" size="x-small" rounded="lg" prepend-icon="mdi-printer" class="font-weight-bold" @click="printReport">
-          طباعة الوثيقة الرسمية
-        </v-btn>
+        <custom-btn
+          type="show"
+          label="طباعة الوثيقة الرسمية"
+          icon="mdi-printer"
+          color="primary"
+          variant="flat"
+          class="font-weight-bold"
+          :click="printReport"
+        />
       </div>
     </div>
 

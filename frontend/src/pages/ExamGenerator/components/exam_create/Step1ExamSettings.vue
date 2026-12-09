@@ -409,17 +409,16 @@
                                   </v-icon>
                                   {{ (group.questions_variation || 'same_scrambled') === 'different_questions' ? 'أسئلة مستقلة' : 'خلط وترتيب' }}
                                 </v-chip>
-                                <v-btn
-                                  v-if="modelGroups.length > 1"
-                                  variant="tonal"
-                                  size="small"
+                                <custom-btn
+                                  type="show"
+                                  label="حذف المجموعة"
+                                  icon="mdi-trash-can-outline"
                                   color="error"
+                                  variant="tonal"
+                                  v-if="modelGroups.length > 1"
                                   class="rounded-lg font-weight-bold px-3 ms-md-2"
-                                  prepend-icon="mdi-trash-can-outline"
-                                  @click="removeModelGroup(gIdx)"
-                                >
-                                  حذف المجموعة
-                                </v-btn>
+                                  :click="() => { removeModelGroup(gIdx) }"
+                                />
                               </div>
                             </div>
 
@@ -585,16 +584,15 @@
                                   </div>
 
                                   <div class="d-flex align-center gap-2">
-                                    <v-btn
-                                      icon
-                                      size="x-small"
-                                      variant="tonal"
+                                    <custom-btn
+                                      type="show"
+                                      :isIcon="true"
+                                      icon="mdi-minus"
                                       :color="diff.color"
+                                      variant="tonal"
                                       :disabled="(group.difficulty_distribution[diff.key] || 0) <= 0"
-                                      @click="stepGroupDiff(group, diff.key, -5)"
-                                    >
-                                      <v-icon size="14">mdi-minus</v-icon>
-                                    </v-btn>
+                                      :click="() => { stepGroupDiff(group, diff.key, -5) }"
+                                    />
 
                                     <v-slider
                                       :model-value="group.difficulty_distribution[diff.key]"
@@ -609,16 +607,15 @@
                                       @update:model-value="(val) => updateGroupDiff(group, diff.key, val)"
                                     />
 
-                                    <v-btn
-                                      icon
-                                      size="x-small"
-                                      variant="tonal"
+                                    <custom-btn
+                                      type="show"
+                                      :isIcon="true"
+                                      icon="mdi-plus"
                                       :color="diff.color"
+                                      variant="tonal"
                                       :disabled="groupDiffTotal(group) >= 100"
-                                      @click="stepGroupDiff(group, diff.key, 5)"
-                                    >
-                                      <v-icon size="14">mdi-plus</v-icon>
-                                    </v-btn>
+                                      :click="() => { stepGroupDiff(group, diff.key, 5) }"
+                                    />
                                   </div>
                                 </div>
                               </v-col>

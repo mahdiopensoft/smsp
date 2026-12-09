@@ -23,18 +23,24 @@
     />
 
     <template #actions>
-      <v-btn variant="text" rounded="lg" class="font-weight-bold" @click="$emit('update:modelValue', false)">
-        إلغاء
-      </v-btn>
-      <v-btn
+      <custom-btn
+        type="show"
+        label="إلغاء"
+        icon="mdi-close"
+        variant="text"
+        class="font-weight-bold"
+        :click="() => { $emit('update:modelValue', false) }"
+      />
+      <custom-btn
+        type="show"
+        label="استيراد وتوليد القالب"
+        icon=""
         color="primary"
-        rounded="lg"
+        variant="flat"
         class="font-weight-bold px-6"
         :disabled="!selectedExamId"
-        @click="confirmSelection"
-      >
-        استيراد وتوليد القالب
-      </v-btn>
+        :click="confirmSelection"
+      />
     </template>
   </custom-dialog>
 </template>

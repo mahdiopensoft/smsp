@@ -38,17 +38,17 @@
             >
               العام الحالي
             </v-chip>
-            <v-btn
-              v-else
-              variant="tonal"
+            <custom-btn
+              type="show"
+              label="تعيين كعام حالي"
+              icon=""
               color="primary"
-              size="x-small"
+              variant="tonal"
+              v-else
               class="font-weight-bold text-caption rounded-pill px-3"
               :loading="togglingId === item.id"
-              @click.stop="promptSetCurrentYear(item)"
-            >
-              تعيين كعام حالي
-            </v-btn>
+              :click="() => { promptSetCurrentYear(item) }"
+            />
           </div>
         </template>
 

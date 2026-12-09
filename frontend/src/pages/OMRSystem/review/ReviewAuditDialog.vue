@@ -73,41 +73,48 @@
 
           <!-- التنقل بين الأوراق السابقة والتالية -->
           <v-btn-group density="comfortable" rounded="lg" variant="outlined" class="me-2">
-            <v-btn
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              label="الورقة السابقة (K)"
               icon="mdi-chevron-right"
               :disabled="!hasPrevSheet"
               title="الورقة السابقة (K)"
-              @click="$emit('prev-sheet')"
+              :click="() => { $emit('prev-sheet') }"
             />
-            <v-btn
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              label="الورقة التالية (J)"
               icon="mdi-chevron-left"
               :disabled="!hasNextSheet"
               title="الورقة التالية (J)"
-              @click="$emit('next-sheet')"
+              :click="() => { $emit('next-sheet') }"
             />
           </v-btn-group>
 
           <!-- زر ملء الشاشة -->
-          <v-btn
+          <custom-btn
+            type="show"
+            :isIcon="true"
+            label="تبديل وضع ملء الشاشة"
             :icon="isFullScreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
             variant="tonal"
-            density="comfortable"
             title="تبديل وضع ملء الشاشة"
-            @click="isFullScreen = !isFullScreen"
+            :click="() => { isFullScreen = !isFullScreen }"
           />
 
           <!-- زر الاعتماد السريع -->
-          <v-btn
+          <custom-btn
+            type="show"
+            label="اعتماد النتيجة"
+            icon="mdi-check-decagram"
             color="primary"
             variant="flat"
-            rounded="lg"
-            prepend-icon="mdi-check-decagram"
             :loading="approvingLoading"
             class="font-weight-bold"
-            @click="$emit('approve-sheet', activeReviewSheet)"
-          >
-            اعتماد النتيجة
-          </v-btn>
+            :click="() => { $emit('approve-sheet', activeReviewSheet) }"
+          />
         </div>
       </div>
 
@@ -147,26 +154,25 @@
         </div>
 
         <div class="d-flex align-center gap-2">
-          <v-btn
-            variant="text"
+          <custom-btn
+            type="show"
+            label="إغلاق"
+            icon="mdi-close"
             color="secondary"
-            rounded="lg"
+            variant="text"
             class="font-weight-bold"
-            @click="$emit('update:modelValue', false)"
-          >
-            إغلاق
-          </v-btn>
-          <v-btn
+            :click="() => { $emit('update:modelValue', false) }"
+          />
+          <custom-btn
+            type="show"
+            label="اعتماد ومصادقة"
+            icon="mdi-check-all"
             color="primary"
             variant="flat"
-            rounded="lg"
-            prepend-icon="mdi-check-all"
             :loading="approvingLoading"
             class="font-weight-bold px-5"
-            @click="$emit('approve-sheet', activeReviewSheet)"
-          >
-            اعتماد ومصادقة
-          </v-btn>
+            :click="() => { $emit('approve-sheet', activeReviewSheet) }"
+          />
         </div>
       </div>
     </template>

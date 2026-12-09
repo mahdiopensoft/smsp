@@ -226,18 +226,16 @@
           <v-icon color="white">{{ toastType === 'error' ? 'mdi-alert-circle' : 'mdi-check-circle' }}</v-icon>
           <span class="font-weight-bold text-white">{{ toastMsg }}</span>
         </div>
-        <v-btn
-          v-if="toastType === 'success'"
-          variant="tonal"
+        <custom-btn
+          type="show"
+          label="عرض في المكتبة"
+          icon="mdi-folder-open"
           color="white"
-          size="small"
-          rounded="lg"
+          variant="tonal"
+          v-if="toastType === 'success'"
           class="font-weight-bold"
-          prepend-icon="mdi-folder-open"
-          @click="pageMode = 'library'"
-        >
-          عرض في المكتبة
-        </v-btn>
+          :click="() => { pageMode = 'library' }"
+        />
       </div>
     </v-snackbar>
   </div>

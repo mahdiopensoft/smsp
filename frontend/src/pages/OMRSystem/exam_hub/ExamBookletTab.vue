@@ -14,36 +14,32 @@
       >
         <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-2">
           <div class="d-flex align-center gap-2">
-            <span class="text-subtitle-2 font-weight-black text-warning-darken-3">
+            <span class="text-body-2 font-weight-bold text-warning-darken-3">
               تنبيه: تم رصد نواقص في بيانات هذا الاختبار قبل الطباعة الرسمية
             </span>
-            <v-chip size="x-small" color="warning" variant="flat" class="font-weight-black">
+            <v-chip label size="x-small" color="warning" variant="tonal">
               {{ auditFindings.issues.length }} ملاحظات
             </v-chip>
           </div>
           <div class="d-flex align-center gap-2 flex-wrap">
-            <v-btn
-              v-if="auditFindings.issues.some(i => i.actionTab === 'roster')"
-              size="x-small"
+            <custom-btn
+              type="show"
+              label="الانتقال لكشف الطلاب"
+              icon="mdi-account-plus"
               color="warning"
               variant="flat"
-              class="font-weight-bold"
-              prepend-icon="mdi-account-plus"
-              @click="$emit('switch-tab', 'roster')"
-            >
-              الانتقال لكشف الطلاب
-            </v-btn>
-            <v-btn
-              v-if="auditFindings.issues.some(i => i.actionTab === 'keys')"
-              size="x-small"
+              v-if="auditFindings.issues.some(i => i.actionTab === 'roster')"
+              :click="() => { $emit('switch-tab', 'roster') }"
+            />
+            <custom-btn
+              type="show"
+              label="معاينة مفاتيح الحل"
+              icon="mdi-key-variant"
               color="secondary"
-              variant="flat"
-              class="font-weight-bold"
-              prepend-icon="mdi-key-variant"
-              @click="$emit('switch-tab', 'keys')"
-            >
-              معاينة مفاتيح الحل
-            </v-btn>
+              variant="tonal"
+              v-if="auditFindings.issues.some(i => i.actionTab === 'keys')"
+              :click="() => { $emit('switch-tab', 'keys') }"
+            />
           </div>
         </div>
         <v-divider class="my-2 opacity-20" />
@@ -51,10 +47,10 @@
           <div
             v-for="(issue, idx) in auditFindings.issues"
             :key="`issue-${idx}`"
-            class="d-flex align-center gap-2 text-caption font-weight-bold"
+            class="d-flex align-center gap-2 text-caption"
           >
             <v-icon size="14" color="warning">mdi-alert-outline</v-icon>
-            <span class="font-weight-black text-warning-darken-4">{{ issue.title }}:</span>
+            <span class="font-weight-bold text-warning-darken-4">{{ issue.title }}:</span>
             <span class="text-medium-emphasis">{{ issue.desc }}</span>
           </div>
         </div>
@@ -62,18 +58,18 @@
     </div>
 
     <!-- 2. شريط التصفية الجغرافية (اختياري - مخفي افتراضياً) -->
-    <div class="mb-3">
-      <v-btn
-        variant="text"
-        size="small"
-        :color="showGeoFilter ? 'primary' : 'medium-emphasis'"
-        :prepend-icon="showGeoFilter ? 'mdi-filter-remove-outline' : 'mdi-filter-outline'"
-        class="font-weight-bold"
-        @click="showGeoFilter = !showGeoFilter"
-      >
-        {{ showGeoFilter ? 'إخفاء التصفية الجغرافية' : 'تصفية جغرافية / مدرسة' }}
-        <v-chip v-if="filterSchool || filterDirectorate || filterGovernorate" size="x-small" color="primary" class="ms-1">مفعّل</v-chip>
-      </v-btn>
+    <div class="mb-3 d-flex align-center gap-2">
+      <custom-btn
+        type="show"
+        :label="showGeoFilter ? 'إخفاء التصفية الجغرافية' : 'تصفية جغرافية / مدرسة'"
+        :icon="showGeoFilter ? 'mdi-filter-remove-outline' : 'mdi-filter-outline'"
+        :color="showGeoFilter ? 'primary' : 'secondary'"
+        variant="tonal"
+        :click="() => { showGeoFilter = !showGeoFilter }"
+      />
+      <v-chip v-if="filterSchool || filterDirectorate || filterGovernorate" label size="x-small" color="primary" variant="tonal">
+        تصفية مفعّلة
+      </v-chip>
     </div>
     <v-expand-transition>
     <filter-fields v-if="showGeoFilter" :label="filterCardLabel" class="main-card border-0 pa-4 rounded-2xl mb-4">

@@ -284,9 +284,14 @@
               <v-icon size="48" color="primary" class="mb-3">mdi-file-excel-outline</v-icon>
               <h4 class="text-subtitle-1 font-weight-bold mb-1">انقر لاختيار ملف الإكسل أو اسحبه هنا</h4>
               <p class="text-caption text-medium-emphasis mb-3">الملفات المدعومة: XLSX, XLS, CSV</p>
-              <v-btn variant="outlined" size="small" color="primary" class="font-weight-bold">
-                تصفح الملفات
-              </v-btn>
+              <custom-btn
+                type="show"
+                label="تصفح الملفات"
+                icon=""
+                color="primary"
+                variant="outlined"
+                class="font-weight-bold"
+              />
             </div>
 
             <!-- Loaded File Header Info Bar -->
@@ -299,12 +304,21 @@
                 </div>
               </div>
               <div class="d-flex align-center gap-2">
-                <v-btn size="small" variant="text" prepend-icon="mdi-refresh" @click="reparseFile">
-                  إعادة قراءة الملف
-                </v-btn>
-                <v-btn size="small" variant="text" color="error" prepend-icon="mdi-close" @click="removeFile">
-                  تغيير الملف
-                </v-btn>
+                <custom-btn
+                  type="show"
+                  label="إعادة قراءة الملف"
+                  icon="mdi-refresh"
+                  variant="text"
+                  :click="reparseFile"
+                />
+                <custom-btn
+                  type="show"
+                  label="تغيير الملف"
+                  icon="mdi-close"
+                  color="error"
+                  variant="text"
+                  :click="removeFile"
+                />
               </div>
             </div>
 
@@ -327,27 +341,25 @@
                     <v-btn value="error" size="small" class="text-caption" color="error">تحتاج إكمال ({{ parsedPreview.errorCount }})</v-btn>
                   </v-btn-toggle>
 
-                  <v-btn
-                    v-if="parsedPreview.errorCount > 0"
-                    size="small"
-                    variant="tonal"
+                  <custom-btn
+                    type="show"
+                    label="استبعاد الأسئلة غير المكتملة"
+                    icon="mdi-filter-minus-outline"
                     color="warning"
-                    prepend-icon="mdi-filter-minus-outline"
+                    variant="tonal"
+                    v-if="parsedPreview.errorCount > 0"
                     class="text-caption font-weight-bold"
-                    @click="excludeInvalidRows"
-                  >
-                    استبعاد الأسئلة غير المكتملة
-                  </v-btn>
+                    :click="excludeInvalidRows"
+                  />
 
-                  <v-btn
-                    size="small"
+                  <custom-btn
+                    type="show"
+                    label="إضافة سؤال"
+                    icon="mdi-plus"
                     variant="outlined"
-                    prepend-icon="mdi-plus"
                     class="text-caption"
-                    @click="addNewRow"
-                  >
-                    إضافة سؤال
-                  </v-btn>
+                    :click="addNewRow"
+                  />
                 </div>
               </div>
 
@@ -610,20 +622,48 @@
                         <td class="text-center">
                           <div class="d-flex align-center justify-center gap-1">
                             <template v-if="editingUid === row.uid">
-                              <v-btn icon size="x-small" variant="flat" color="success" title="حفظ التعديل" @click="saveInlineEdit(row)">
-                                <v-icon size="16">mdi-check</v-icon>
-                              </v-btn>
-                              <v-btn icon size="x-small" variant="text" color="grey" title="إلغاء" @click="cancelInlineEdit">
-                                <v-icon size="16">mdi-close</v-icon>
-                              </v-btn>
+                              <custom-btn
+                                type="show"
+                                :isIcon="true"
+                                label="حفظ التعديل"
+                                icon="mdi-check"
+                                color="success"
+                                variant="flat"
+                                title="حفظ التعديل"
+                                :click="() => { saveInlineEdit(row) }"
+                              />
+                              <custom-btn
+                                type="show"
+                                :isIcon="true"
+                                label="إلغاء"
+                                icon="mdi-close"
+                                color="grey"
+                                variant="text"
+                                title="إلغاء"
+                                :click="cancelInlineEdit"
+                              />
                             </template>
                             <template v-else>
-                              <v-btn icon size="x-small" variant="text" color="primary" title="تعديل هذا السطر مباشرة" @click="startInlineEdit(row)">
-                                <v-icon size="16">mdi-pencil-outline</v-icon>
-                              </v-btn>
-                              <v-btn icon size="x-small" variant="text" color="error" title="حذف هذا السؤال" @click="deleteRow(row)">
-                                <v-icon size="16">mdi-delete-outline</v-icon>
-                              </v-btn>
+                              <custom-btn
+                                type="show"
+                                :isIcon="true"
+                                label="تعديل هذا السطر مباشرة"
+                                icon="mdi-pencil-outline"
+                                color="primary"
+                                variant="text"
+                                title="تعديل هذا السطر مباشرة"
+                                :click="() => { startInlineEdit(row) }"
+                              />
+                              <custom-btn
+                                type="show"
+                                :isIcon="true"
+                                label="حذف هذا السؤال"
+                                icon="mdi-delete-outline"
+                                color="error"
+                                variant="text"
+                                title="حذف هذا السؤال"
+                                :click="() => { deleteRow(row) }"
+                              />
                             </template>
                           </div>
                         </td>

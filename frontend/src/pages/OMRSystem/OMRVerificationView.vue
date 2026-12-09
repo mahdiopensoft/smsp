@@ -187,17 +187,16 @@
           <v-icon v-if="masterActiveFilter === chip.key" start size="14">mdi-check</v-icon>
           <span>{{ chip.label }}: {{ chip.countText }}</span>
         </v-chip>
-        <v-btn
-          v-if="masterActiveFilter !== 'all'"
-          size="x-small"
-          variant="text"
+        <custom-btn
+          type="show"
+          label="إلغاء التصفية"
+          icon="mdi-close-circle"
           color="teal"
+          variant="text"
+          v-if="masterActiveFilter !== 'all'"
           class="font-weight-bold ms-1"
-          prepend-icon="mdi-close-circle"
-          @click="toggleMasterFilter('all')"
-        >
-          إلغاء التصفية
-        </v-btn>
+          :click="() => { toggleMasterFilter('all') }"
+        />
       </div>
 
       <!-- 3. تبويبات الاستعراض الهيكلي (Master Tabs) -->
@@ -494,16 +493,15 @@
         <div class="d-flex align-center justify-space-between flex-wrap gap-3">
           <!-- زر العودة والمسار الأكاديمي -->
           <div class="d-flex align-center gap-3 flex-wrap">
-            <v-btn
+            <custom-btn
+              type="show"
+              label="العودة للهيكل الإداري"
+              icon="mdi-arrow-right"
               color="primary"
               variant="tonal"
-              rounded="lg"
               class="font-weight-bold"
-              prepend-icon="mdi-arrow-right"
-              @click="returnToMaster"
-            >
-              العودة للهيكل الإداري
-            </v-btn>
+              :click="returnToMaster"
+            />
 
             <v-divider vertical class="mx-1" />
 
@@ -530,42 +528,36 @@
 
           <!-- أزرار التصدير والطباعة والتحديث -->
           <div class="d-flex align-center gap-2 flex-wrap">
-            <v-btn
+            <custom-btn
+              type="show"
+              label="تحديث الكشف"
+              icon="mdi-refresh"
               color="secondary"
               variant="tonal"
-              size="small"
-              rounded="lg"
               class="font-weight-bold"
-              prepend-icon="mdi-refresh"
               :loading="loadingRecords"
-              @click="refreshExamRoster"
-            >
-              تحديث الكشف
-            </v-btn>
+              :click="refreshExamRoster"
+            />
 
-            <v-btn
+            <custom-btn
+              type="show"
+              label="تصدير Excel"
+              icon="mdi-file-excel-outline"
               color="success"
               variant="flat"
-              size="small"
-              rounded="lg"
               class="font-weight-bold"
-              prepend-icon="mdi-file-excel-outline"
-              @click="exportAuditToExcel"
-            >
-              تصدير Excel
-            </v-btn>
+              :click="exportAuditToExcel"
+            />
 
-            <v-btn
+            <custom-btn
+              type="show"
+              label="طباعة كشف الرقابة"
+              icon="mdi-printer-outline"
               color="primary"
               variant="flat"
-              size="small"
-              rounded="lg"
               class="font-weight-bold"
-              prepend-icon="mdi-printer-outline"
-              @click="printAuditSheet"
-            >
-              طباعة كشف الرقابة
-            </v-btn>
+              :click="printAuditSheet"
+            />
           </div>
         </div>
       </div>
@@ -587,17 +579,16 @@
           <v-icon v-if="detailActiveFilter === chip.key" start size="14">mdi-check</v-icon>
           <span>{{ chip.label }}: {{ chip.countText }}</span>
         </v-chip>
-        <v-btn
-          v-if="detailActiveFilter !== 'all'"
-          size="x-small"
-          variant="text"
+        <custom-btn
+          type="show"
+          label="إلغاء التصفية"
+          icon="mdi-close-circle"
           color="teal"
+          variant="text"
+          v-if="detailActiveFilter !== 'all'"
           class="font-weight-bold ms-1"
-          prepend-icon="mdi-close-circle"
-          @click="toggleDetailFilter('all')"
-        >
-          إلغاء التصفية
-        </v-btn>
+          :click="() => { toggleDetailFilter('all') }"
+        />
       </div>
 
       <!-- شريط فلاتر التدقيق التفصيلي للطلاب -->

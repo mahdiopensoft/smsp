@@ -71,9 +71,14 @@
       <div v-if="form.questionType === 'Single Choice'" class="mt-3">
         <div class="d-flex align-center justify-space-between mb-2">
           <span class="font-weight-bold text-subtitle-2">خيارات الإجابة (حدد الإجابة الصحيحة):</span>
-          <v-btn size="x-small" color="primary" variant="tonal" prepend-icon="mdi-plus" @click="addOption">
-            إضافة خيار
-          </v-btn>
+          <custom-btn
+            type="show"
+            label="إضافة خيار"
+            icon="mdi-plus"
+            color="primary"
+            variant="tonal"
+            :click="addOption"
+          />
         </div>
         <div class="d-flex flex-column gap-2">
           <div
@@ -100,13 +105,14 @@
               hide-details
               class="flex-grow-1"
             />
-            <v-btn
-              v-if="form.options && form.options.length > 2"
-              size="x-small"
+            <custom-btn
+              type="show"
+              :isIcon="true"
               icon="mdi-trash-can-outline"
-              variant="text"
               color="error"
-              @click="removeOption(optIdx)"
+              variant="text"
+              v-if="form.options && form.options.length > 2"
+              :click="() => { removeOption(optIdx) }"
             />
           </div>
         </div>
@@ -123,19 +129,25 @@
     </div>
 
     <template #actions>
-      <v-btn variant="text" color="medium-emphasis" class="font-weight-bold" @click="$emit('update:modelValue', false)">
-        إلغاء
-      </v-btn>
-      <v-btn
+      <custom-btn
+        type="show"
+        label="إلغاء"
+        icon="mdi-close"
+        color="medium-emphasis"
+        variant="text"
+        class="font-weight-bold"
+        :click="() => { $emit('update:modelValue', false) }"
+      />
+      <custom-btn
+        type="show"
+        label="حفظ وتضمين في النموذج فوراً"
+        icon="mdi-content-save-check"
         color="success"
         variant="flat"
         class="font-weight-bold rounded-lg"
         :loading="loading"
-        @click="$emit('submit')"
-      >
-        <v-icon start size="16">mdi-content-save-check</v-icon>
-        حفظ وتضمين في النموذج فوراً
-      </v-btn>
+        :click="() => { $emit('submit') }"
+      />
     </template>
   </CustomDialog>
 </template>

@@ -160,17 +160,17 @@
                   title="حذف هذا السؤال"
                   :click="(e) => { if (e) e.stopPropagation(); removeQuestion(qIndex); }"
                 />
-                <v-btn
-                  v-if="questions.length > 1"
-                  icon
-                  variant="text"
-                  density="compact"
+                <custom-btn
+                  type="show"
+                  :isIcon="true"
+                  :label="q.isCollapsed ? 'توسيع السؤال' : 'طي السؤال'"
+                  :icon="q.isCollapsed ? 'mdi-chevron-down' : 'mdi-chevron-up'"
                   color="medium-emphasis"
+                  variant="text"
+                  v-if="questions.length > 1"
                   :title="q.isCollapsed ? 'توسيع السؤال' : 'طي السؤال'"
-                  @click.stop="q.isCollapsed = !q.isCollapsed"
-                >
-                  <v-icon>{{ q.isCollapsed ? 'mdi-chevron-down' : 'mdi-chevron-up' }}</v-icon>
-                </v-btn>
+                  :click="() => { q.isCollapsed = !q.isCollapsed }"
+                />
               </div>
             </div>
 
@@ -188,10 +188,14 @@
                   v-html="$sanitizeHtml(renderSnippet(q.text)) || 'سؤال بدون عنوان... اضغط للتوسيع والكتابة'"
                 ></span>
               </div>
-              <v-btn size="x-small" variant="tonal" color="primary" class="font-weight-bold">
-                تعديل وتوسيع
-                <v-icon end size="14">mdi-pencil</v-icon>
-              </v-btn>
+              <custom-btn
+                type="show"
+                label="تعديل وتوسيع"
+                icon="mdi-pencil"
+                color="primary"
+                variant="tonal"
+                class="font-weight-bold"
+              />
             </div>
 
             <!-- ======================================================== -->
@@ -428,14 +432,16 @@
                   </div>
 
                   <!-- Quick fx button to activate symbols for this option -->
-                  <v-btn
-                    size="small"
-                    :variant="q.activeTarget?.id === `q_${qIndex}_opt_${oIndex}` ? 'flat' : 'tonal'"
-                    :color="q.activeTarget?.id === `q_${qIndex}_opt_${oIndex}` ? 'primary' : undefined"
+                  <custom-btn
+                    type="show"
+                    :isIcon="true"
+                    :label="q.activeTarget?.id === `q_${qIndex}_opt_${oIndex}` ? 'هذا الخيار هو الوجهة النشطة لشريط الرموز' : 'إدراج رموز ومعادلات لهذا الخيار'"
                     icon="mdi-function-variant"
+                    :color="q.activeTarget?.id === `q_${qIndex}_opt_${oIndex}` ? 'primary' : undefined"
+                    :variant="q.activeTarget?.id === `q_${qIndex}_opt_${oIndex}` ? 'flat' : 'tonal'"
                     class="rounded-lg"
                     :title="q.activeTarget?.id === `q_${qIndex}_opt_${oIndex}` ? 'هذا الخيار هو الوجهة النشطة لشريط الرموز' : 'إدراج رموز ومعادلات لهذا الخيار'"
-                    @click.stop="activateOptionFormula(qIndex, oIndex)"
+                    :click="() => { activateOptionFormula(qIndex, oIndex) }"
                   />
 
                   <!-- Correct Answer Badge -->
@@ -516,16 +522,15 @@
                     <v-icon color="primary">mdi-text-box-check-outline</v-icon>
                     الإجابة النموذجية (للمصحح)
                   </h3>
-                  <v-btn
-                    size="small"
-                    :variant="q.activeTarget?.id === `q_${qIndex}_essay` ? 'flat' : 'tonal'"
+                  <custom-btn
+                    type="show"
+                    label="استخدام شريط الرموز للإجابة النموذجية"
+                    icon="mdi-function-variant"
                     :color="q.activeTarget?.id === `q_${qIndex}_essay` ? 'primary' : undefined"
-                    prepend-icon="mdi-function-variant"
+                    :variant="q.activeTarget?.id === `q_${qIndex}_essay` ? 'flat' : 'tonal'"
                     class="font-weight-bold rounded-lg"
-                    @click.stop="activateEssayFormula(qIndex)"
-                  >
-                    استخدام شريط الرموز للإجابة النموذجية
-                  </v-btn>
+                    :click="() => { activateEssayFormula(qIndex) }"
+                  />
                 </div>
                 <div
                   class="option-row-wrap"

@@ -458,28 +458,24 @@
             </div>
 
             <div class="d-flex align-center gap-2">
-              <v-btn
-                size="small"
-                variant="tonal"
+              <custom-btn
+                type="show"
+                label="استبعاد كافة الوحدات"
+                icon="mdi-folder-remove-outline"
                 color="error"
-                prepend-icon="mdi-folder-remove-outline"
-                class="font-weight-bold"
-                rounded="lg"
-                @click="excludeAll"
-              >
-                استبعاد كافة الوحدات
-              </v-btn>
-              <v-btn
-                size="small"
                 variant="tonal"
-                color="success"
-                prepend-icon="mdi-check-all"
                 class="font-weight-bold"
-                rounded="lg"
-                @click="includeAll"
-              >
-                تضمين الكل (إلغاء الاستبعاد)
-              </v-btn>
+                :click="excludeAll"
+              />
+              <custom-btn
+                type="show"
+                label="تضمين الكل (إلغاء الاستبعاد)"
+                icon="mdi-check-all"
+                color="success"
+                variant="tonal"
+                class="font-weight-bold"
+                :click="includeAll"
+              />
             </div>
           </div>
 

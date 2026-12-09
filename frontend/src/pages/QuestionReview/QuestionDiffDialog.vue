@@ -106,9 +106,14 @@
     </div>
 
     <template #actions>
-      <v-btn color="primary" variant="tonal" rounded="lg" @click="$emit('update:modelValue', false)">
-        إغلاق
-      </v-btn>
+      <custom-btn
+        type="show"
+        label="إغلاق"
+        icon="mdi-close"
+        color="primary"
+        variant="tonal"
+        :click="() => { $emit('update:modelValue', false) }"
+      />
     </template>
   </custom-dialog>
 </template>

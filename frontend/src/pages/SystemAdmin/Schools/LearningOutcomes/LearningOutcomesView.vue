@@ -6,9 +6,14 @@
       <p class="text-body-1 text-medium-emphasis mb-6">
         تمت إزالة نظام مخرجات التعلم من بنك الأسئلة والتهيئة الأكاديمية بالكامل.
       </p>
-      <v-btn color="primary" rounded="lg" to="/" prepend-icon="mdi-home">
-        العودة إلى الرئيسية
-      </v-btn>
+      <custom-btn
+        type="show"
+        label="العودة إلى الرئيسية"
+        icon="mdi-home"
+        color="primary"
+        variant="flat"
+        :click="() => $router.push('/')"
+      />
     </div>
   </div>
 </template>

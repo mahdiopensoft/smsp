@@ -104,29 +104,27 @@
 
     <template #actions>
       <div class="d-flex align-center justify-space-between w-100">
-        <v-btn
-          variant="tonal"
+        <custom-btn
+          type="show"
+          label="تراجع"
+          icon="mdi-arrow-right"
           color="secondary"
-          rounded="lg"
+          variant="tonal"
           class="font-weight-bold px-4"
-          prepend-icon="mdi-arrow-right"
           :disabled="loading"
-          @click="close"
-        >
-          تراجع
-        </v-btn>
+          :click="close"
+        />
 
-        <v-btn
+        <custom-btn
+          type="show"
+          label="تأكيد إلغاء أمر الطباعة"
+          icon="mdi-cancel"
           color="error"
           variant="flat"
-          rounded="lg"
           class="font-weight-bold px-6 text-white"
-          prepend-icon="mdi-cancel"
           :loading="loading"
-          @click="submit"
-        >
-          تأكيد إلغاء أمر الطباعة
-        </v-btn>
+          :click="submit"
+        />
       </div>
     </template>
   </custom-dialog>

@@ -83,19 +83,24 @@
           يمكنك اختيار اختبار معين للطباعة أو فتح استوديو الطباعة الشامل للمركز
         </div>
         <div class="d-flex gap-2">
-          <v-btn variant="tonal" color="grey" rounded="lg" class="font-weight-bold px-4" @click="$emit('update:modelValue', false)">
-            إغلاق
-          </v-btn>
-          <v-btn
+          <custom-btn
+            type="show"
+            label="إغلاق"
+            icon="mdi-close"
+            color="grey"
+            variant="tonal"
+            class="font-weight-bold px-4"
+            :click="() => { $emit('update:modelValue', false) }"
+          />
+          <custom-btn
+            type="show"
+            label="فتح استوديو الطباعة الشامل للمركز"
+            icon="mdi-printer-check"
             color="primary"
             variant="flat"
-            rounded="lg"
-            prepend-icon="mdi-printer-check"
             class="font-weight-bold px-4"
-            @click="$emit('open-studio', school); $emit('update:modelValue', false);"
-          >
-            فتح استوديو الطباعة الشامل للمركز
-          </v-btn>
+            :click="() => { $emit('open-studio', school); $emit('update:modelValue', false); }"
+          />
         </div>
       </div>
     </template>

@@ -62,21 +62,18 @@
                   >
                     {{ metric.unsyncedCount }} New
                   </v-chip> -->
-                  <v-btn
-                    variant="tonal"
-                    size="x-small"
+                  <custom-btn
+                    type="show"
+                    :isIcon="true"
+                    :label="$t(&quot;syncNewScreens&quot;)"
+                    icon="mdi-sync"
                     color="primary"
-                    icon
-                    @click="syncAllNewScreens"
+                    variant="tonal"
                     :disabled="loading?.groups && !loading?.sync_screen"
                     :loading="loading?.sync_screen"
                     class="sync-pulse-btn"
-                  >
-                    <v-icon icon="mdi-sync" size="16"></v-icon>
-                    <v-tooltip activator="parent" location="top">{{
-                      $t("syncNewScreens")
-                    }}</v-tooltip>
-                  </v-btn>
+                    :click="syncAllNewScreens"
+                  />
                 </div>
               </div>
             </div>
@@ -125,15 +122,15 @@
               }}</v-tooltip>
             </v-text-field>
             <div class="d-flex gap-3">
-              <v-btn
-                variant="tonal"
+              <custom-btn
+                type="show"
+                :label="$t(&quot;newPipeline&quot;)"
+                icon="mdi-plus"
                 color="primary"
+                variant="tonal"
                 class="action-btn-premium group-btn-primary"
-                @click="(showAddGroup = true), (group_data = {})"
-              >
-                <v-icon icon="mdi-plus" start></v-icon>
-                {{ $t("newPipeline") }}
-              </v-btn>
+                :click="() => { (showAddGroup = true), (group_data = {}) }"
+              />
             </div>
           </div>
         </v-col>
@@ -231,33 +228,24 @@
                 </div>
               </div>
               <div class="d-flex align-center gap-1">
-                <v-btn
-                  icon
+                <custom-btn
+                  type="show"
+                  :isIcon="true"
+                  :label="$t(&quot;toggleCompact&quot;)"
+                  :icon="!isCompact(group?.id) ? 'mdi-view-headline' : 'mdi-view-sequential'"
                   variant="text"
-                  size="x-small"
                   class="opacity-50 header-action-btn"
-                  @click="toggleCompact(group?.id)"
-                >
-                  <v-icon
-                    :icon="
-                      !isCompact(group?.id) ? 'mdi-view-headline' : 'mdi-view-sequential'
-                    "
-                    size="18"
-                  ></v-icon>
-                  <v-tooltip activator="parent" location="top">{{
-                    $t("toggleCompact")
-                  }}</v-tooltip>
-                </v-btn>
-                <v-btn
-                  variant="tonal"
-                  size="small"
+                  :click="() => { toggleCompact(group?.id) }"
+                />
+                <custom-btn
+                  type="show"
+                  :label="$t(&quot;add&quot;)"
+                  icon="mdi-plus"
                   color="primary"
+                  variant="tonal"
                   class="action-btn-premium px-3 ms-1"
-                  @click="showBulkScreenDialog(group)"
-                >
-                  {{ $t("add") }}
-                  <v-icon icon="mdi-plus" end size="14"></v-icon>
-                </v-btn>
+                  :click="() => { showBulkScreenDialog(group) }"
+                />
                 <v-menu location="bottom end" :close-on-content-click="true">
                   <template v-slot:activator="{ props }">
                     <v-btn
@@ -417,66 +405,52 @@
                     </div>
 
                     <div class="node-actions d-flex align-center">
-                      <v-btn
+                      <custom-btn
+                        type="show"
+                        :isIcon="true"
+                        :label="$t(&quot;download&quot;)"
+                        icon="mdi-cloud-download-outline"
+                        color="secondary"
+                        variant="text"
                         v-if="element?.settings?.can_pull"
-                        variant="text"
-                        color="secondary"
-                        size="x-small"
                         class="node-action-btn"
-                        icon
-                        @click="syncScreen(element, 'pull')"
                         :loading="element?.pull?.loading"
-                      >
-                        <v-icon icon="mdi-cloud-download-outline" size="16"></v-icon>
-                        <v-tooltip activator="parent" location="top" open-delay="300">
-                          {{ $t("download") }}
-                        </v-tooltip>
-                      </v-btn>
-                      <v-btn
-                        variant="text"
+                        :click="() => { syncScreen(element, 'pull') }"
+                      />
+                      <custom-btn
+                        type="show"
+                        :isIcon="true"
+                        :label="$t(&quot;setting_edit&quot;)"
+                        icon="mdi-cog-outline"
                         color="secondary"
-                        size="x-small"
+                        variant="text"
                         class="node-action-btn"
-                        icon
-                        @click="
-                          OpenDialogSettingEdit(element.group_id, element, 'setting_edit')
-                        "
                         :loading="element?.setting_edit?.loading"
-                      >
-                        <v-icon icon="mdi-cog-outline" size="16"></v-icon>
-                        <v-tooltip activator="parent" location="top" open-delay="300">
-                          {{ $t("setting_edit") }}
-                        </v-tooltip>
-                      </v-btn>
-                      <v-btn
-                        v-if="element?.status != 2"
-                        variant="text"
+                        :click="() => { OpenDialogSettingEdit(element.group_id, element, 'setting_edit') }"
+                      />
+                      <custom-btn
+                        type="show"
+                        :isIcon="true"
+                        :label="$t(&quot;upload&quot;)"
+                        icon="mdi-cloud-upload-outline"
                         color="primary"
-                        size="x-small"
-                        class="node-action-btn"
-                        icon
-                        @click="syncScreen(element, 'push')"
-                        :loading="element?.push?.loading"
-                      >
-                        <v-icon icon="mdi-cloud-upload-outline" size="16"></v-icon>
-                        <v-tooltip activator="parent" location="top" open-delay="300">
-                          {{ $t("upload") }}
-                        </v-tooltip>
-                      </v-btn>
-
-                      <v-btn
                         variant="text"
-                        size="x-small"
-                        color="error"
+                        v-if="element?.status != 2"
                         class="node-action-btn"
-                        icon
-                        @click="openScreenDialog(element, group)"
-                      >
-                        <v-icon icon="mdi-close" size="14"></v-icon>
-                        <v-tooltip activator="parent" location="top" open-delay="300">
-                          {{ $t("remove_screen") }}
-                        </v-tooltip>
-                      </v-btn>
+                        :loading="element?.push?.loading"
+                        :click="() => { syncScreen(element, 'push') }"
+                      />
+
+                      <custom-btn
+                        type="show"
+                        :isIcon="true"
+                        :label="$t(&quot;remove_screen&quot;)"
+                        icon="mdi-close"
+                        color="error"
+                        variant="text"
+                        class="node-action-btn"
+                        :click="() => { openScreenDialog(element, group) }"
+                      />
                     </div>
                   </div>
                 </template>
@@ -492,16 +466,15 @@
                 <div class="text-caption opacity-25 mb-4">
                   {{ $t("addScreensToSync") }}
                 </div>
-                <v-btn
-                  variant="tonal"
-                  size="small"
+                <custom-btn
+                  type="show"
+                  :label="$t(&quot;attachScreens&quot;)"
+                  icon="mdi-plus"
                   color="primary"
+                  variant="tonal"
                   class="text-none action-btn-premium"
-                  @click="showBulkScreenDialog(group)"
-                  prepend-icon="mdi-plus"
-                >
-                  {{ $t("attachScreens") }}
-                </v-btn>
+                  :click="() => { showBulkScreenDialog(group) }"
+                />
               </div>
             </div>
 
@@ -514,32 +487,30 @@
                     stop_group_sequence
                   "
                 >
-                  <v-btn
-                    v-if="!appliedSearch"
-                    variant="tonal"
-                    size="small"
+                  <custom-btn
+                    type="show"
+                    :label="$t(&quot;downloadAll&quot;)"
+                    icon="mdi-cloud-download-outline"
                     color="secondary"
+                    variant="tonal"
+                    v-if="!appliedSearch"
                     class="action-btn-premium px-4"
                     :loading="loading[`pull_${group?.id}`]"
                     :disabled="isGrroupEmpty(group, 'pull')"
-                    @click="confirmAndRunGroupSequence(group, 'pull')"
-                  >
-                    <v-icon icon="mdi-cloud-download-outline" start size="16"></v-icon>
-                    {{ $t("downloadAll") }}
-                  </v-btn>
-                  <v-btn
-                    v-if="!appliedSearch"
-                    variant="tonal"
-                    size="small"
+                    :click="() => { confirmAndRunGroupSequence(group, 'pull') }"
+                  />
+                  <custom-btn
+                    type="show"
+                    :label="$t(&quot;uploadAll&quot;)"
+                    icon="mdi-cloud-upload-outline"
                     color="primary"
+                    variant="tonal"
+                    v-if="!appliedSearch"
                     class="action-btn-premium px-4"
                     :loading="loading[`push_${group?.id}`]"
                     :disabled="isGrroupEmpty(group, 'push')"
-                    @click="confirmAndRunGroupSequence(group, 'push')"
-                  >
-                    <v-icon icon="mdi-cloud-upload-outline" start size="16"></v-icon>
-                    {{ $t("uploadAll") }}
-                  </v-btn>
+                    :click="() => { confirmAndRunGroupSequence(group, 'push') }"
+                  />
                 </template>
                 <template v-else>
                   <div class="d-flex w-100 justify-space-between">
@@ -555,16 +526,15 @@
                         color="primary"
                       ></v-progress-circular>
                     </div>
-                    <v-btn
-                      variant="tonal"
-                      size="small"
+                    <custom-btn
+                      type="show"
+                      :label="$t(&quot;stop&quot;)"
+                      icon="mdi-stop"
                       color="error"
+                      variant="tonal"
                       class="action-btn-premium px-4"
-                      @click="stop_group_sequence = true"
-                    >
-                      <v-icon icon="mdi-stop" start size="16"></v-icon>
-                      {{ $t("stop") }}
-                    </v-btn>
+                      :click="() => { stop_group_sequence = true }"
+                    />
                   </div>
                 </template>
               </div>
@@ -584,27 +554,26 @@
             <p class="text-body-2 opacity-50 mb-8 mx-auto" style="max-width: 360px">
               {{ appliedSearch ? $t("adjustSearch") : $t("buildFirstWorkflow") }}
             </p>
-            <v-btn
+            <custom-btn
+              type="show"
+              :label="$t(&quot;createFirstPipeline&quot;)"
+              icon="mdi-plus"
+              color="primary"
+              variant="tonal"
               v-if="!appliedSearch"
-              variant="tonal"
-              size="large"
-              color="primary"
               class="action-btn-premium group-btn-primary px-10"
-              @click="showAddGroup = true"
-            >
-              <v-icon icon="mdi-plus" start></v-icon>
-              {{ $t("createFirstPipeline") }}
-            </v-btn>
-            <v-btn
-              v-else
-              variant="tonal"
+              :click="() => { showAddGroup = true }"
+            />
+            <custom-btn
+              type="show"
+              :label="$t(&quot;clearSearch&quot;)"
+              icon="mdi-close"
               color="primary"
+              variant="tonal"
+              v-else
               class="action-btn-premium"
-              @click="handleClearSearch"
-            >
-              <v-icon icon="mdi-close" start></v-icon>
-              {{ $t("clearSearch") }}
-            </v-btn>
+              :click="handleClearSearch"
+            />
           </div>
         </v-col>
       </v-row>
@@ -645,22 +614,24 @@
           </div>
 
           <div class="d-flex gap-3 mt-7">
-            <v-btn
+            <custom-btn
+              type="show"
+              :label="$t(&quot;syncCancel&quot;)"
+              icon=""
               variant="tonal"
               class="flex-grow-1 action-btn-premium"
-              @click="assignDialog.show = false"
-              >{{ $t("syncCancel") }}</v-btn
-            >
-            <v-btn
-              variant="tonal"
+              :click="() => { assignDialog.show = false }"
+            />
+            <custom-btn
+              type="show"
+              :label="$t(&quot;syncConfirm&quot;)"
+              icon="mdi-check"
               color="primary"
+              variant="tonal"
               class="flex-grow-1 action-btn-premium"
               :loading="assignDialog?.loading"
-              @click="confirmAssignment"
-            >
-              <v-icon icon="mdi-check" start></v-icon>
-              {{ $t("syncConfirm") }}
-            </v-btn>
+              :click="confirmAssignment"
+            />
           </div>
         </v-container>
       </template>
@@ -688,34 +659,36 @@
           </v-form>
 
           <div class="d-flex gap-3 mt-7">
-            <v-btn
+            <custom-btn
+              type="show"
+              :label="$t(&quot;syncCancel&quot;)"
+              icon=""
               variant="tonal"
               class="flex-grow-1 action-btn-premium"
-              @click="showAddGroup = false"
-              >{{ $t("syncCancel") }}</v-btn
-            >
-            <v-btn
-              v-if="!group_data?.id"
-              variant="tonal"
+              :click="() => { showAddGroup = false }"
+            />
+            <custom-btn
+              type="show"
+              :label="$t(&quot;createPipeline&quot;)"
+              icon="mdi-check"
               color="primary"
-              class="flex-grow-1 action-btn-premium"
-              :loading="loading?.group_btn"
-              @click="createGroup"
-            >
-              <v-icon icon="mdi-check" start></v-icon>
-              {{ $t("createPipeline") }}
-            </v-btn>
-            <v-btn
-              v-else
               variant="tonal"
-              color="success"
+              v-if="!group_data?.id"
               class="flex-grow-1 action-btn-premium"
               :loading="loading?.group_btn"
-              @click="editGroup"
-            >
-              <v-icon icon="mdi-pencil" start></v-icon>
-              {{ $t("edit_group") }}
-            </v-btn>
+              :click="createGroup"
+            />
+            <custom-btn
+              type="show"
+              :label="$t(&quot;edit_group&quot;)"
+              icon="mdi-pencil"
+              color="success"
+              variant="tonal"
+              v-else
+              class="flex-grow-1 action-btn-premium"
+              :loading="loading?.group_btn"
+              :click="editGroup"
+            />
           </div>
           <!-- <v-text-field
             v-model="newGroupName"
@@ -762,22 +735,24 @@
         <p class="text-body-2 opacity-70 mb-0">{{ confirmDialog.message }}</p>
       </div>
       <template #actions>
-        <v-btn
+        <custom-btn
+          type="show"
+          :label="$t(&quot;syncCancel&quot;)"
+          icon=""
           variant="tonal"
           class="action-btn-premium"
-          @click="confirmDialog.show = false"
-        >
-          {{ $t("syncCancel") }}
-        </v-btn>
-        <v-btn
-          variant="tonal"
-          class="action-btn-premium"
+          :click="() => { confirmDialog.show = false }"
+        />
+        <custom-btn
+          type="show"
+          :label="$t(&quot;syncConfirm&quot;)"
+          icon=""
           :color="confirmDialog.type || 'error'"
+          variant="tonal"
+          class="action-btn-premium"
           :loading="confirmDialog?.loading"
-          @click="confirmDialog.onConfirm()"
-        >
-          {{ $t("syncConfirm") }}
-        </v-btn>
+          :click="() => { confirmDialog.onConfirm() }"
+        />
       </template>
     </custom-dialog>
   </div>
@@ -817,24 +792,24 @@
       </div>
     </div>
     <template #actions>
-      <v-btn
-        variant="tonal"
+      <custom-btn
+        type="show"
+        :label="$t(&quot;errorDialog.stop&quot;)"
+        icon="mdi-stop-circle-outline"
         color="error"
-        class="action-btn-premium"
-        @click="resolveErrorDialog(false)"
-      >
-        <v-icon icon="mdi-stop-circle-outline" start></v-icon>
-        {{ $t("errorDialog.stop") }}
-      </v-btn>
-      <v-btn
         variant="tonal"
-        color="primary"
         class="action-btn-premium"
-        @click="resolveErrorDialog(true)"
-      >
-        <v-icon icon="mdi-play-circle-outline" start></v-icon>
-        {{ $t("errorDialog.continue") }}
-      </v-btn>
+        :click="() => { resolveErrorDialog(false) }"
+      />
+      <custom-btn
+        type="show"
+        :label="$t(&quot;errorDialog.continue&quot;)"
+        icon="mdi-play-circle-outline"
+        color="primary"
+        variant="tonal"
+        class="action-btn-premium"
+        :click="() => { resolveErrorDialog(true) }"
+      />
     </template>
   </custom-dialog>
 
@@ -858,20 +833,24 @@
     >
     </json-field>
     <template #actions>
-      <v-btn
+      <custom-btn
+        type="show"
+        :label="$t(&quot;cancel&quot;)"
+        icon=""
         color="grey-darken-1"
         variant="text"
-        @click="dialog_setting_edit = false"
-        >{{ $t("cancel") }}</v-btn
-      >
-      <v-btn
+        :click="() => { dialog_setting_edit = false }"
+      />
+      <custom-btn
+        type="show"
+        :label="$t(&quot;save&quot;)"
+        icon=""
         color="success"
         variant="text"
         :disabled="!isValidJson"
-        @click="saveSettingEdit"
         :loading="loading_save"
-        >{{ $t("save") }}
-      </v-btn>
+        :click="saveSettingEdit"
+      />
     </template>
   </custom-dialog>
 

@@ -260,19 +260,16 @@
                 <!-- Select Button / Radio -->
                 <template v-if="key === 'select'">
                   <div class="text-center py-1">
-                    <v-btn
-                      size="small"
-                      :variant="selectedExam?.id === item.id ? 'flat' : 'outlined'"
+                    <custom-btn
+                      type="show"
+                      :label="selectedExam?.id === item.id ? 'محدد' : 'تحديد'"
+                      :icon="selectedExam?.id === item.id ? 'mdi-radiobox-marked' : 'mdi-radiobox-blank'"
                       :color="selectedExam?.id === item.id ? 'primary' : 'slate-500'"
+                      :variant="selectedExam?.id === item.id ? 'flat' : 'outlined'"
                       class="font-weight-bold rounded-lg"
                       :disabled="!!getExamActiveDistribution(item)"
-                      @click.stop="selectExam(item)"
-                    >
-                      <v-icon start size="16">
-                        {{ selectedExam?.id === item.id ? 'mdi-radiobox-marked' : 'mdi-radiobox-blank' }}
-                      </v-icon>
-                      {{ selectedExam?.id === item.id ? 'محدد' : 'تحديد' }}
-                    </v-btn>
+                      :click="() => { selectExam(item) }"
+                    />
                   </div>
                 </template>
 
@@ -403,16 +400,15 @@
                 </div>
               </div>
               <div class="d-flex align-center gap-2">
-                <v-btn
-                  size="small"
+                <custom-btn
+                  type="show"
+                  label="فتح شاشة المتابعة الحية"
+                  icon="mdi-monitor-dashboard"
                   color="amber-darken-4"
                   variant="flat"
                   class="font-weight-bold text-white rounded-lg px-4"
-                  prepend-icon="mdi-monitor-dashboard"
-                  @click="openLiveMonitorFromActiveDist(getExamActiveDistribution(selectedExam))"
-                >
-                  فتح شاشة المتابعة الحية
-                </v-btn>
+                  :click="() => { openLiveMonitorFromActiveDist(getExamActiveDistribution(selectedExam)) }"
+                />
               </div>
             </div>
           </v-alert>
@@ -440,17 +436,15 @@
               </div>
 
               <div v-if="step2FilterGovernorate || step2FilterDirectorate" class="d-flex align-center">
-                <v-btn
-                  size="small"
-                  variant="text"
+                <custom-btn
+                  type="show"
+                  label="إعادة ضبط الفلاتر"
+                  icon="mdi-filter-remove-outline"
                   color="error"
-                  density="compact"
+                  variant="text"
                   class="font-weight-bold"
-                  @click="resetStep2Filters"
-                >
-                  <v-icon start size="16">mdi-filter-remove-outline</v-icon>
-                  إعادة ضبط الفلاتر
-                </v-btn>
+                  :click="resetStep2Filters"
+                />
               </div>
             </div>
 
@@ -640,15 +634,33 @@
                     <span>اختصارات التوقيت القياسية:</span>
                   </div>
                   <div class="d-flex align-center gap-2 flex-wrap">
-                    <v-btn size="x-small" variant="flat" color="primary" class="font-weight-bold rounded-lg" @click="applyTimingPreset('tomorrow_morning')">
-                      <v-icon start size="14">mdi-weather-sunset-up</v-icon> صباح الغد (08:00 ص)
-                    </v-btn>
-                    <v-btn size="x-small" variant="tonal" color="teal" class="font-weight-bold rounded-lg" @click="applyTimingPreset('2hours')">
-                      <v-icon start size="14">mdi-timer-outline</v-icon> بعد ساعتين
-                    </v-btn>
-                    <v-btn size="x-small" variant="tonal" color="indigo" class="font-weight-bold rounded-lg" @click="applyTimingPreset('now')">
-                      <v-icon start size="14">mdi-play-circle-outline</v-icon> الآن (تجربة فورية)
-                    </v-btn>
+                    <custom-btn
+                      type="show"
+                      label="صباح الغد (08:00 ص)"
+                      icon="mdi-weather-sunset-up"
+                      color="primary"
+                      variant="flat"
+                      class="font-weight-bold rounded-lg"
+                      :click="() => { applyTimingPreset('tomorrow_morning') }"
+                    />
+                    <custom-btn
+                      type="show"
+                      label="بعد ساعتين"
+                      icon="mdi-timer-outline"
+                      color="teal"
+                      variant="tonal"
+                      class="font-weight-bold rounded-lg"
+                      :click="() => { applyTimingPreset('2hours') }"
+                    />
+                    <custom-btn
+                      type="show"
+                      label="الآن (تجربة فورية)"
+                      icon="mdi-play-circle-outline"
+                      color="indigo"
+                      variant="tonal"
+                      class="font-weight-bold rounded-lg"
+                      :click="() => { applyTimingPreset('now') }"
+                    />
                   </div>
                 </div>
 
@@ -872,27 +884,25 @@
               <v-btn value="pending" size="small">بانتظار السحب</v-btn>
             </v-btn-toggle>
 
-            <v-btn
-              size="small"
-              :variant="showSimulatorPanel ? 'flat' : 'tonal'"
+            <custom-btn
+              type="show"
+              :label="showSimulatorPanel ? 'إخفاء المحاكي' : 'محاكي تفاعل المدارس'"
+              icon="mdi-flask-outline"
               color="indigo"
+              :variant="showSimulatorPanel ? 'flat' : 'tonal'"
               class="font-weight-bold rounded-lg"
-              prepend-icon="mdi-flask-outline"
-              @click="showSimulatorPanel = !showSimulatorPanel"
-            >
-              {{ showSimulatorPanel ? 'إخفاء المحاكي' : 'محاكي تفاعل المدارس' }}
-            </v-btn>
+              :click="() => { showSimulatorPanel = !showSimulatorPanel }"
+            />
 
-            <v-btn
-              size="small"
-              variant="tonal"
+            <custom-btn
+              type="show"
+              label="تصدير CSV"
+              icon="mdi-file-delimited-outline"
               color="teal"
+              variant="tonal"
               class="font-weight-bold rounded-lg"
-              prepend-icon="mdi-file-delimited-outline"
-              @click="exportLiveMonitorCsv"
-            >
-              تصدير CSV
-            </v-btn>
+              :click="exportLiveMonitorCsv"
+            />
           </div>
         </div>
 
@@ -1211,7 +1221,13 @@
         <span>{{ snackbar.text }}</span>
       </div>
       <template #actions>
-        <v-btn icon="mdi-close" variant="text" size="small" @click="snackbar.show = false" />
+        <custom-btn
+          type="show"
+          :isIcon="true"
+          icon="mdi-close"
+          variant="text"
+          :click="() => { snackbar.show = false }"
+        />
       </template>
     </v-snackbar>
   </div>

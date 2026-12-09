@@ -104,7 +104,7 @@
 
           <!-- Attendance -->
           <template v-else-if="key === 'is_present'">
-            <v-chip size="x-small" :color="item.is_present ? 'success' : 'grey'" variant="tonal" class="font-weight-bold">
+            <v-chip label size="x-small" :color="item.is_present ? 'success' : 'secondary'" variant="tonal">
               {{ item.is_present ? 'حاضر' : 'غائب' }}
             </v-chip>
           </template>

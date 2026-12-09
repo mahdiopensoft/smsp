@@ -201,16 +201,16 @@
         <p class="text-caption text-medium-emphasis mb-4">
           {{ examDetailsError?.message || 'حدث خطأ أثناء محاولة جلب تفاصيل الاختبار وقائمة الطلاب ونماذج الأسئلة، أو انقطع الاتصال بالخادم.' }}
         </p>
-        <v-btn
+        <custom-btn
+          type="show"
+          label="إعادة المحاولة"
+          icon="mdi-refresh"
           color="primary"
           variant="elevated"
-          prepend-icon="mdi-refresh"
           :loading="loadingExamDetails"
           class="font-weight-bold px-4"
-          @click="$emit('exam-selected', selectedExamId)"
-        >
-          إعادة المحاولة
-        </v-btn>
+          :click="() => { $emit('exam-selected', selectedExamId) }"
+        />
       </div>
     </div>
 

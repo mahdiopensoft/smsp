@@ -112,19 +112,17 @@
           <v-icon size="15" color="info" class="me-1">mdi-information-outline</v-icon>
           هذا المختبر لا يحفظ شيئاً في قاعدة البيانات ولا يغيّر أي إعداد في نظام التصحيح الإنتاجي.
         </div>
-        <v-btn
+        <custom-btn
+          type="show"
+          label="تشغيل المقارنة الخام بين النموذجين الآن"
+          icon="mdi-play-circle-outline"
           color="primary"
           variant="flat"
-          size="large"
-          rounded="lg"
           class="font-weight-black px-6"
-          prepend-icon="mdi-play-circle-outline"
           :loading="isRunning"
           :disabled="!hasFiles"
-          @click="runArena"
-        >
-          تشغيل المقارنة الخام بين النموذجين الآن
-        </v-btn>
+          :click="runArena"
+        />
       </div>
     </v-card>
 
@@ -283,19 +281,17 @@
               </div>
             </div>
 
-            <v-btn
-              v-if="summary.disagree_count > 0"
-              size="small"
+            <custom-btn
+              type="show"
+              :label="`اعرض الـ ${summary.disagree_count} اختلافات بين النموذجين فوراً`"
+              icon="mdi-filter-outline"
               color="error"
               variant="tonal"
-              rounded="lg"
+              v-if="summary.disagree_count > 0"
               block
               class="font-weight-bold mt-2"
-              prepend-icon="mdi-filter-outline"
-              @click="jumpToDisagreements"
-            >
-              اعرض الـ {{ summary.disagree_count }} اختلافات بين النموذجين فوراً
-            </v-btn>
+              :click="jumpToDisagreements"
+            />
           </v-card>
         </v-col>
       </v-row>
@@ -341,7 +337,14 @@
               <div class="rounded-xl border pa-2 bg-surface">
                 <div class="d-flex align-center justify-space-between px-2 pb-2 mb-2 border-b">
                   <span class="text-subtitle-2 font-weight-black text-primary">1. رؤية YOLOv8 الخام ({{ yoloInfo.inference_ms }} ms)</span>
-                  <v-btn size="x-small" variant="tonal" color="primary" prepend-icon="mdi-magnify-plus-outline" @click="openSheetZoom(sheetOverlays.yolo_sheet_b64, 'رؤية YOLOv8 الخام — الورقة كاملة')">تكبير</v-btn>
+                  <custom-btn
+                    type="show"
+                    label="تكبير"
+                    icon="mdi-magnify-plus-outline"
+                    color="primary"
+                    variant="tonal"
+                    :click="() => { openSheetZoom(sheetOverlays.yolo_sheet_b64, 'رؤية YOLOv8 الخام — الورقة كاملة') }"
+                  />
                 </div>
                 <v-img
                   :src="sheetOverlays.yolo_sheet_b64"
@@ -356,7 +359,14 @@
               <div class="rounded-xl border pa-2 bg-surface">
                 <div class="d-flex align-center justify-space-between px-2 pb-2 mb-2 border-b">
                   <span class="text-subtitle-2 font-weight-black text-primary">2. رؤية ResNet CNN v5 الخام ({{ cnnInfo.inference_ms }} ms)</span>
-                  <v-btn size="x-small" variant="tonal" color="primary" prepend-icon="mdi-magnify-plus-outline" @click="openSheetZoom(sheetOverlays.cnn_sheet_b64, 'رؤية ResNet CNN v5 الخام — الورقة كاملة')">تكبير</v-btn>
+                  <custom-btn
+                    type="show"
+                    label="تكبير"
+                    icon="mdi-magnify-plus-outline"
+                    color="primary"
+                    variant="tonal"
+                    :click="() => { openSheetZoom(sheetOverlays.cnn_sheet_b64, 'رؤية ResNet CNN v5 الخام — الورقة كاملة') }"
+                  />
                 </div>
                 <v-img
                   :src="sheetOverlays.cnn_sheet_b64"
@@ -378,16 +388,14 @@
                     <v-icon size="16">mdi-cursor-default-click-outline</v-icon>
                     مرّر الفأرة أو اضغط على أي دائرة من الـ 160 على الورقة لعرض تفاصيل التنبؤ والدقة والاحتمالات الخمس فوراً
                   </div>
-                  <v-btn
-                    size="small"
-                    variant="tonal"
+                  <custom-btn
+                    type="show"
+                    label="تكبير"
+                    icon="mdi-magnify-plus-outline"
                     color="primary"
-                    rounded="lg"
-                    prepend-icon="mdi-magnify-plus-outline"
-                    @click="openSheetZoom(activeSingleSheetSrc, activeSingleSheetTitle)"
-                  >
-                    تكبير
-                  </v-btn>
+                    variant="tonal"
+                    :click="() => { openSheetZoom(activeSingleSheetSrc, activeSingleSheetTitle) }"
+                  />
                 </div>
 
                 <!-- Pixel-Exact Interactive SVG Overlay on Full Sheet -->
@@ -444,18 +452,16 @@
                       مثبّتة
                     </v-chip>
                   </div>
-                  <v-btn
-                    v-if="summary.disagree_count > 0"
-                    size="x-small"
+                  <custom-btn
+                    type="show"
+                    label="الخلاف التالي"
+                    icon="mdi-skip-next"
                     color="error"
                     variant="tonal"
-                    rounded="lg"
-                    prepend-icon="mdi-skip-next"
+                    v-if="summary.disagree_count > 0"
                     class="font-weight-bold"
-                    @click="selectNextDisagreement"
-                  >
-                    الخلاف التالي
-                  </v-btn>
+                    :click="selectNextDisagreement"
+                  />
                 </div>
 
                 <div v-if="!inspectedBubble" class="py-12 text-center text-medium-emphasis">
@@ -657,56 +663,51 @@
         <div v-else-if="activeTab === 'bubbles'">
           <div class="d-flex flex-wrap align-center justify-space-between gap-2 mb-3">
             <div class="d-flex flex-wrap gap-2">
-              <v-btn
-                size="small"
-                rounded="lg"
+              <custom-btn
+                type="show"
+                :label="`الكل ( ${bubbles.length} )`"
+                icon=""
                 :color="bubbleFilter === 'all' ? 'primary' : 'grey'"
                 :variant="bubbleFilter === 'all' ? 'flat' : 'tonal'"
                 class="font-weight-bold"
-                @click="bubbleFilter = 'all'"
-              >
-                الكل ({{ bubbles.length }})
-              </v-btn>
-              <v-btn
-                size="small"
-                rounded="lg"
+                :click="() => { bubbleFilter = 'all' }"
+              />
+              <custom-btn
+                type="show"
+                :label="`الاختلافات ( ${summary.disagree_count} )`"
+                icon=""
                 :color="bubbleFilter === 'disagree' ? 'error' : 'grey'"
                 :variant="bubbleFilter === 'disagree' ? 'flat' : 'tonal'"
                 class="font-weight-bold"
-                @click="bubbleFilter = 'disagree'"
-              >
-                الاختلافات ({{ summary.disagree_count }})
-              </v-btn>
-              <v-btn
-                size="small"
-                rounded="lg"
+                :click="() => { bubbleFilter = 'disagree' }"
+              />
+              <custom-btn
+                type="show"
+                :label="`YOLO مظللة ( ${bubbleFilterCounts.yoloFilled} )`"
+                icon=""
                 :color="bubbleFilter === 'yolo_filled' ? 'primary' : 'grey'"
                 :variant="bubbleFilter === 'yolo_filled' ? 'flat' : 'tonal'"
                 class="font-weight-bold"
-                @click="bubbleFilter = 'yolo_filled'"
-              >
-                YOLO مظللة ({{ bubbleFilterCounts.yoloFilled }})
-              </v-btn>
-              <v-btn
-                size="small"
-                rounded="lg"
+                :click="() => { bubbleFilter = 'yolo_filled' }"
+              />
+              <custom-btn
+                type="show"
+                :label="`CNN مظللة ( ${bubbleFilterCounts.cnnFilled} )`"
+                icon=""
                 :color="bubbleFilter === 'cnn_filled' ? 'primary' : 'grey'"
                 :variant="bubbleFilter === 'cnn_filled' ? 'flat' : 'tonal'"
                 class="font-weight-bold"
-                @click="bubbleFilter = 'cnn_filled'"
-              >
-                CNN مظللة ({{ bubbleFilterCounts.cnnFilled }})
-              </v-btn>
-              <v-btn
-                size="small"
-                rounded="lg"
+                :click="() => { bubbleFilter = 'cnn_filled' }"
+              />
+              <custom-btn
+                type="show"
+                :label="`حالات خاصة ( ${bubbleFilterCounts.special} )`"
+                icon=""
                 :color="bubbleFilter === 'special' ? 'warning' : 'grey'"
                 :variant="bubbleFilter === 'special' ? 'flat' : 'tonal'"
                 class="font-weight-bold"
-                @click="bubbleFilter = 'special'"
-              >
-                حالات خاصة ({{ bubbleFilterCounts.special }})
-              </v-btn>
+                :click="() => { bubbleFilter = 'special' }"
+              />
             </div>
 
             <v-text-field
@@ -768,13 +769,15 @@
                       >
                         {{ b.disagrees ? 'اختلاف' : 'متطابق' }}
                       </v-chip>
-                      <v-btn
+                      <custom-btn
+                        type="show"
+                        :isIcon="true"
+                        label="فحص مكبّر"
                         icon="mdi-magnify-plus-outline"
-                        size="x-small"
-                        variant="text"
                         color="primary"
+                        variant="text"
                         title="فحص مكبّر"
-                        @click="openZoom(b)"
+                        :click="() => { openZoom(b) }"
                       />
                     </div>
                   </div>
@@ -965,15 +968,14 @@
                   </v-chip>
                 </td>
                 <td class="text-center">
-                  <v-btn
-                    size="x-small"
-                    variant="tonal"
+                  <custom-btn
+                    type="show"
+                    :label="`عرض قصاصات Q ${row.question_id}`"
+                    icon=""
                     color="primary"
-                    rounded="lg"
-                    @click="inspectQuestionBubbles(row.question_id)"
-                  >
-                    عرض قصاصات Q{{ row.question_id }}
-                  </v-btn>
+                    variant="tonal"
+                    :click="() => { inspectQuestionBubbles(row.question_id) }"
+                  />
                 </td>
               </tr>
             </tbody>
@@ -989,7 +991,13 @@
           <div class="text-subtitle-1 font-weight-black font-mono">
             فحص مكبّر للدائرة {{ zoomBubble.id }}
           </div>
-          <v-btn icon="mdi-close" variant="text" size="small" @click="zoomDialog = false" />
+          <custom-btn
+            type="show"
+            :isIcon="true"
+            icon="mdi-close"
+            variant="text"
+            :click="() => { zoomDialog = false }"
+          />
         </div>
         <v-row dense class="text-center mb-3">
           <v-col cols="6" sm="3">
@@ -1018,7 +1026,13 @@
       <v-card rounded="xl" class="pa-3">
         <div class="d-flex align-center justify-space-between px-2 pb-2 mb-2 border-b">
           <div class="text-subtitle-2 font-weight-black">{{ sheetZoomTitle }}</div>
-          <v-btn icon="mdi-close" variant="text" size="small" @click="sheetZoomDialog = false" />
+          <custom-btn
+            type="show"
+            :isIcon="true"
+            icon="mdi-close"
+            variant="text"
+            :click="() => { sheetZoomDialog = false }"
+          />
         </div>
         <v-img
           v-if="sheetZoomSrc"

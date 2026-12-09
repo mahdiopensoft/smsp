@@ -208,28 +208,24 @@
               سلسلة المحكّمين والمراحل التسلسلية ({{ form.stages.length }} محكّمين)
             </span>
             <div class="d-flex align-center gap-2 flex-wrap">
-              <v-btn
-                size="small"
-                variant="outlined"
+              <custom-btn
+                type="show"
+                label="إنشاء حساب محكّم جديد"
+                icon="mdi-account-plus-outline"
                 color="secondary"
-                rounded="lg"
+                variant="outlined"
                 class="font-weight-bold"
-                prepend-icon="mdi-account-plus-outline"
-                @click="openCreateUserDialog(null)"
-              >
-                إنشاء حساب محكّم جديد
-              </v-btn>
-              <v-btn
-                size="small"
-                variant="flat"
+                :click="() => { openCreateUserDialog(null) }"
+              />
+              <custom-btn
+                type="show"
+                label="إضافة مرحلة محكّم"
+                icon="mdi-plus"
                 color="primary"
-                rounded="lg"
+                variant="flat"
                 class="font-weight-bold"
-                prepend-icon="mdi-plus"
-                @click="addStage"
-              >
-                إضافة مرحلة محكّم
-              </v-btn>
+                :click="addStage"
+              />
             </div>
           </div>
 
@@ -257,30 +253,36 @@
                   </div>
 
                   <div class="d-flex align-center gap-1">
-                    <v-btn
+                    <custom-btn
+                      type="show"
+                      :isIcon="true"
+                      label="تحريك لأعلى"
                       icon="mdi-arrow-up"
-                      size="x-small"
                       variant="text"
                       :disabled="idx === 0"
                       title="تحريك لأعلى"
-                      @click="moveStage(idx, -1)"
+                      :click="() => { moveStage(idx, -1) }"
                     />
-                    <v-btn
+                    <custom-btn
+                      type="show"
+                      :isIcon="true"
+                      label="تحريك لأسفل"
                       icon="mdi-arrow-down"
-                      size="x-small"
                       variant="text"
                       :disabled="idx === form.stages.length - 1"
                       title="تحريك لأسفل"
-                      @click="moveStage(idx, 1)"
+                      :click="() => { moveStage(idx, 1) }"
                     />
-                    <v-btn
+                    <custom-btn
+                      type="show"
+                      :isIcon="true"
+                      :label="(st.pending_questions_count || 0) > 0 ? 'لا يمكن حذف مرحلة عليها أسئلة معلّقة' : 'حذف المرحلة'"
                       icon="mdi-delete-outline"
-                      size="x-small"
-                      variant="text"
                       color="error"
+                      variant="text"
                       :disabled="form.stages.length <= 1 || (st.pending_questions_count || 0) > 0"
                       :title="(st.pending_questions_count || 0) > 0 ? 'لا يمكن حذف مرحلة عليها أسئلة معلّقة' : 'حذف المرحلة'"
-                      @click="removeStage(idx)"
+                      :click="() => { removeStage(idx) }"
                     />
                   </div>
                 </div>
@@ -311,14 +313,15 @@
                         class="flex-grow-1"
                         :loading="loadingReviewers"
                       />
-                      <v-btn
+                      <custom-btn
+                        type="show"
+                        :isIcon="true"
+                        label="إنشاء مستخدم محكّم جديد وإسناده لهذه المرحلة"
                         icon="mdi-account-plus-outline"
-                        size="small"
-                        variant="tonal"
                         color="primary"
-                        rounded="lg"
+                        variant="tonal"
                         title="إنشاء مستخدم محكّم جديد وإسناده لهذه المرحلة"
-                        @click="openCreateUserDialog(idx)"
+                        :click="() => { openCreateUserDialog(idx) }"
                       />
                     </div>
                   </v-col>

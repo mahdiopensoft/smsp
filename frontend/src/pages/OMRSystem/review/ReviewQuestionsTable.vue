@@ -95,20 +95,19 @@
           <!-- أزرار التعديل السريع -->
           <template v-else-if="key === 'quick_override'">
             <div class="d-inline-flex align-center justify-center gap-1 py-1" @click.stop>
-              <v-btn
+              <custom-btn
+                type="show"
+                :label="opt"
+                icon=""
+                :color="getOptionBtnColor(item, opt)"
+                variant="flat"
                 v-for="opt in item.options"
                 :key="opt"
-                size="x-small"
-                density="compact"
-                variant="flat"
-                :color="getOptionBtnColor(item, opt)"
                 :loading="overridingLoading === `${item.question_number}-${opt}`"
                 class="font-weight-black px-2 min-width-0"
                 style="min-width: 34px; height: 26px; border-radius: 6px !important;"
-                @click="onOverrideClick(item, opt)"
-              >
-                {{ opt }}
-              </v-btn>
+                :click="() => { onOverrideClick(item, opt) }"
+              />
             </div>
           </template>
 
@@ -160,18 +159,16 @@
                   {{ emptyStateConfig.desc }}
                 </p>
               </div>
-              <v-btn
-                v-if="searchQuery || activeFilter !== 'all'"
-                size="small"
-                variant="tonal"
+              <custom-btn
+                type="show"
+                label="إعادة ضبط الفلترة"
+                icon="mdi-filter-remove-outline"
                 color="primary"
-                rounded="lg"
-                prepend-icon="mdi-filter-remove-outline"
+                variant="tonal"
+                v-if="searchQuery || activeFilter !== 'all'"
                 class="mt-1 font-weight-bold"
-                @click="activeFilter = 'all'; searchQuery = ''"
-              >
-                إعادة ضبط الفلترة
-              </v-btn>
+                :click="() => { activeFilter = 'all'; searchQuery = '' }"
+              />
             </div>
           </div>
         </template>

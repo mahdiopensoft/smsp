@@ -541,17 +541,15 @@
                         </div>
 
                         <div class="d-flex justify-end pt-1" v-if="totalStudentsCount > 0">
-                          <v-btn
-                            size="small"
-                            variant="outlined"
+                          <custom-btn
+                            type="show"
+                            label="الانتقال إلى كشف التسكين"
+                            icon="mdi-account-group-outline"
                             color="primary"
-                            rounded="lg"
+                            variant="outlined"
                             class="font-weight-bold"
-                            prepend-icon="mdi-account-group-outline"
-                            @click="dashboardTab = 2"
-                          >
-                            الانتقال إلى كشف التسكين
-                          </v-btn>
+                            :click="() => { dashboardTab = 2 }"
+                          />
                         </div>
                       </div>
                     </div>
@@ -572,13 +570,14 @@
                 <div class="d-flex align-center justify-space-between flex-wrap gap-3">
                   <div class="d-flex align-center gap-2 flex-wrap">
                     <span class="text-caption font-weight-bold text-medium-emphasis">النموذج:</span>
-                    <v-btn
+                    <custom-btn
+                      type="show"
+                      :isIcon="true"
                       icon="mdi-chevron-right"
-                      size="x-small"
-                      variant="outlined"
                       color="secondary"
+                      variant="outlined"
                       :disabled="activeVersionIndex <= 0"
-                      @click="activeVersionIndex = Math.max(0, activeVersionIndex - 1)"
+                      :click="() => { activeVersionIndex = Math.max(0, activeVersionIndex - 1) }"
                     />
                     <v-select
                       v-model="activeVersionIndex"
@@ -590,13 +589,14 @@
                       hide-details
                       style="min-width: 170px; max-width: 220px;"
                     />
-                    <v-btn
+                    <custom-btn
+                      type="show"
+                      :isIcon="true"
                       icon="mdi-chevron-left"
-                      size="x-small"
-                      variant="outlined"
                       color="secondary"
+                      variant="outlined"
                       :disabled="activeVersionIndex >= selectedExam.versionsList.length - 1"
-                      @click="activeVersionIndex = Math.min(selectedExam.versionsList.length - 1, activeVersionIndex + 1)"
+                      :click="() => { activeVersionIndex = Math.min(selectedExam.versionsList.length - 1, activeVersionIndex + 1) }"
                     />
                     <span class="text-caption font-mono text-medium-emphasis">
                       {{ activeVersionIndex + 1 }} / {{ selectedExam.versionsList.length }}
@@ -645,29 +645,25 @@
                 </div>
 
                 <div class="d-flex align-center gap-2 flex-wrap">
-                  <v-btn
-                    v-if="versionSubTab === 0"
-                    size="small"
-                    :variant="showCorrectInQuestions ? 'tonal' : 'outlined'"
+                  <custom-btn
+                    type="show"
+                    :label="showCorrectInQuestions ? 'إخفاء الإجابات' : 'إظهار الإجابات الصحيحة'"
+                    :icon="showCorrectInQuestions ? 'mdi-eye-check-outline' : 'mdi-eye-outline'"
                     :color="showCorrectInQuestions ? 'primary' : 'secondary'"
-                    rounded="lg"
+                    :variant="showCorrectInQuestions ? 'tonal' : 'outlined'"
+                    v-if="versionSubTab === 0"
                     class="font-weight-bold"
-                    :prepend-icon="showCorrectInQuestions ? 'mdi-eye-check-outline' : 'mdi-eye-outline'"
-                    @click="showCorrectInQuestions = !showCorrectInQuestions"
-                  >
-                    {{ showCorrectInQuestions ? 'إخفاء الإجابات' : 'إظهار الإجابات الصحيحة' }}
-                  </v-btn>
-                  <v-btn
-                    size="small"
-                    variant="outlined"
+                    :click="() => { showCorrectInQuestions = !showCorrectInQuestions }"
+                  />
+                  <custom-btn
+                    type="show"
+                    label="معاينة وطباعة"
+                    icon="mdi-printer-outline"
                     color="primary"
-                    rounded="lg"
+                    variant="outlined"
                     class="font-weight-bold"
-                    prepend-icon="mdi-printer-outline"
-                    @click="openPrintDialog(versionSubTab === 0 ? 'questions' : 'key')"
-                  >
-                    معاينة وطباعة
-                  </v-btn>
+                    :click="() => { openPrintDialog(versionSubTab === 0 ? 'questions' : 'key') }"
+                  />
                 </div>
               </div>
 
@@ -831,15 +827,14 @@
                     التوزيع الجغرافي على المراكز والمدارس
                     <span class="dash-count-pill ms-2">{{ geographicBreakdown.length }} جهة</span>
                   </span>
-                  <v-btn
-                    size="x-small"
-                    variant="text"
+                  <custom-btn
+                    type="show"
+                    :label="showGeoBreakdown ? 'إخفاء الجدول' : 'عرض التوزيع'"
+                    :icon="showGeoBreakdown ? 'mdi-chevron-up' : 'mdi-chevron-down'"
                     color="secondary"
+                    variant="text"
                     class="font-weight-bold"
-                    :append-icon="showGeoBreakdown ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-                  >
-                    {{ showGeoBreakdown ? 'إخفاء الجدول' : 'عرض التوزيع' }}
-                  </v-btn>
+                  />
                 </div>
 
                 <custom-data-table
@@ -893,19 +888,17 @@
                     لم يتم تسجيل أي طلاب في هذا الاختبار. تأكد من أن الاختبار مرتبط بصف دراسي ونطاق جغرافي يحتوي على طلاب مسجلين.
                   </template>
                 </div>
-                <v-btn
-                  v-if="!selectedExam.is_approved || totalStudentsCount === 0"
-                  variant="flat"
+                <custom-btn
+                  type="show"
+                  :label="!selectedExam.is_approved ? 'اعتماد الاختبار وتسكين الطلاب الآن' : 'استكمال تسكين الطلاب على النماذج الآن'"
+                  icon="mdi-check-decagram-outline"
                   color="primary"
-                  size="small"
-                  rounded="lg"
+                  variant="flat"
+                  v-if="!selectedExam.is_approved || totalStudentsCount === 0"
                   class="font-weight-bold mt-1"
-                  prepend-icon="mdi-check-decagram-outline"
                   :loading="approvingExamId === selectedExam.id"
-                  @click="confirmApproveExam(selectedExam)"
-                >
-                  {{ !selectedExam.is_approved ? 'اعتماد الاختبار وتسكين الطلاب الآن' : 'استكمال تسكين الطلاب على النماذج الآن' }}
-                </v-btn>
+                  :click="() => { confirmApproveExam(selectedExam) }"
+                />
               </v-alert>
 
               <!-- Unified Registered Students Roster Card (Single Clean Frame — No Nested Double Borders) -->
@@ -1054,39 +1047,33 @@
         <!-- Unified Top Switcher Bar (Questions / Answer Key / OMR Sheet + Model Selector) -->
         <div class="d-print-none d-flex align-center justify-space-between flex-wrap gap-3 pa-3 px-4 mb-3 rounded-xl border bg-white">
           <div class="d-flex align-center gap-1 pa-1 rounded-xl border bg-slate-50">
-            <v-btn
-              size="small"
-              :variant="printModalType === 'questions' ? 'flat' : 'text'"
+            <custom-btn
+              type="show"
+              label="ورقة الأسئلة الرسمية"
+              icon="mdi-file-document-outline"
               :color="printModalType === 'questions' ? 'primary' : undefined"
-              rounded="lg"
+              :variant="printModalType === 'questions' ? 'flat' : 'text'"
               class="font-weight-bold"
-              prepend-icon="mdi-file-document-outline"
-              @click="printModalType = 'questions'"
-            >
-              ورقة الأسئلة الرسمية
-            </v-btn>
-            <v-btn
-              size="small"
-              :variant="printModalType === 'key' ? 'flat' : 'text'"
+              :click="() => { printModalType = 'questions' }"
+            />
+            <custom-btn
+              type="show"
+              label="مفتاح الإجابة الرسمي"
+              icon="mdi-key-variant"
               :color="printModalType === 'key' ? 'primary' : undefined"
-              rounded="lg"
+              :variant="printModalType === 'key' ? 'flat' : 'text'"
               class="font-weight-bold"
-              prepend-icon="mdi-key-variant"
-              @click="printModalType = 'key'"
-            >
-              مفتاح الإجابة الرسمي
-            </v-btn>
-            <v-btn
-              size="small"
-              :variant="printModalType === 'sheets' ? 'flat' : 'text'"
+              :click="() => { printModalType = 'key' }"
+            />
+            <custom-btn
+              type="show"
+              label="ورقة التظليل (OMR)"
+              icon="mdi-checkbox-marked-circle-outline"
               :color="printModalType === 'sheets' ? 'primary' : undefined"
-              rounded="lg"
+              :variant="printModalType === 'sheets' ? 'flat' : 'text'"
               class="font-weight-bold"
-              prepend-icon="mdi-checkbox-marked-circle-outline"
-              @click="printModalType = 'sheets'"
-            >
-              ورقة التظليل (OMR)
-            </v-btn>
+              :click="() => { printModalType = 'sheets' }"
+            />
           </div>
 
           <!-- Model Selector (Unified auto-list) -->
@@ -1505,27 +1492,25 @@
           :click="() => detailsDialog = false"
         />
         <div class="d-flex align-center gap-2 ms-auto flex-wrap">
-          <v-btn
-            variant="outlined"
+          <custom-btn
+            type="show"
+            label="إدارة النماذج"
+            icon="mdi-file-document-multiple-outline"
             color="primary"
-            rounded="lg"
+            variant="outlined"
             class="font-weight-bold"
-            prepend-icon="mdi-file-document-multiple-outline"
-            @click="() => { const id = inspectingExam?.id; detailsDialog = false; $router.push({ path: '/exams-models', query: { examId: id } }) }"
-          >
-            إدارة النماذج
-          </v-btn>
-          <v-btn
-            v-if="inspectingExam?.is_approved && (inspectingExam?.studentsCount || 0) > 0"
-            variant="tonal"
+            :click="() => { () => { const id = inspectingExam?.id; detailsDialog = false; $router.push({ path: '/exams-models', query: { examId: id } }) } }"
+          />
+          <custom-btn
+            type="show"
+            :label="`كشف التسكين ( ${inspectingExam.studentsCount} )`"
+            icon="mdi-account-group-outline"
             color="success"
-            rounded="lg"
+            variant="tonal"
+            v-if="inspectingExam?.is_approved && (inspectingExam?.studentsCount || 0) > 0"
             class="font-weight-bold"
-            prepend-icon="mdi-account-group-outline"
-            @click="viewExamFromModal(inspectingExam, 2)"
-          >
-            كشف التسكين ({{ inspectingExam.studentsCount }})
-          </v-btn>
+            :click="() => { viewExamFromModal(inspectingExam, 2) }"
+          />
           <custom-btn
             label="لوحة الاختبار"
             icon="monitor-dashboard"

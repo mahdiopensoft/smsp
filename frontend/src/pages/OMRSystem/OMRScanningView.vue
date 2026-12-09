@@ -234,16 +234,17 @@
             :clearable="false"
           >
             <template #append-inner>
-              <v-btn
+              <custom-btn
+                type="show"
+                :isIcon="true"
+                label="توليد كود المظروف تلقائياً"
                 icon="mdi-refresh"
-                variant="text"
-                density="comfortable"
-                size="small"
                 color="primary"
+                variant="text"
                 aria-label="توليد كود المظروف تلقائياً"
                 title="توليد كود المظروف تلقائياً"
-                @click.stop="generateEnvelopeBarcode"
                 style="min-width: 32px; min-height: 32px;"
+                :click="generateEnvelopeBarcode"
               />
             </template>
           </custom-text-field>
@@ -468,45 +469,42 @@
 
               <!-- زر بدء التصحيح الأساسي والأزرار المساعدة بتناسق تام ومسافات بينية مريحة -->
               <div class="d-flex align-center justify-center flex-wrap ga-3 w-100" style="max-width: 540px; gap: 12px;">
-                <v-btn
-                  v-if="!isGrading"
+                <custom-btn
+                  type="show"
+                  :label="`بدء المسح والتصحيح الآلي ( ${batchFiles.length} ورقة)`"
+                  icon="mdi-barcode-scan"
                   color="primary"
                   variant="flat"
-                  size="default"
+                  v-if="!isGrading"
                   class="font-weight-black px-6 rounded-lg elevation-1 flex-grow-1"
                   style="min-height: 42px;"
-                  prepend-icon="mdi-barcode-scan"
                   :disabled="!selectedExamId"
-                  @click="startBatchGrading"
-                >
-                  بدء المسح والتصحيح الآلي ({{ batchFiles.length }} ورقة)
-                </v-btn>
+                  :click="startBatchGrading"
+                />
 
-                <v-btn
+                <custom-btn
+                  type="show"
+                  label="إضافة أوراق"
+                  icon="mdi-plus"
                   color="primary"
                   variant="outlined"
-                  size="default"
                   class="font-weight-bold px-4 rounded-lg"
                   style="min-height: 42px;"
-                  prepend-icon="mdi-plus"
                   title="إضافة أوراق أو ملفات أخرى لنفس المظروف"
-                  @click="$refs.fileInput.click()"
-                >
-                  إضافة أوراق
-                </v-btn>
+                  :click="() => { $refs.fileInput.click() }"
+                />
 
-                <v-btn
+                <custom-btn
+                  type="show"
+                  label="إلغاء"
+                  icon="mdi-delete-outline"
                   color="error"
                   variant="text"
-                  size="default"
                   class="font-weight-bold px-3 rounded-lg"
                   style="min-height: 42px;"
-                  prepend-icon="mdi-delete-outline"
                   title="تفريغ الحزمة وإلغاء الملفات"
-                  @click="clearFiles"
-                >
-                  إلغاء
-                </v-btn>
+                  :click="clearFiles"
+                />
               </div>
             </div>
 
@@ -1403,11 +1401,12 @@
               لوحة المراقبة الحية للأداء والعتاد ونماذج الذكاء الاصطناعي
             </span>
           </div>
-          <v-btn
+          <custom-btn
+            type="show"
+            :isIcon="true"
             icon="mdi-close"
             variant="text"
-            size="small"
-            @click="showTelemetryDialog = false"
+            :click="() => { showTelemetryDialog = false }"
           />
         </div>
         <v-card-text class="pa-0">

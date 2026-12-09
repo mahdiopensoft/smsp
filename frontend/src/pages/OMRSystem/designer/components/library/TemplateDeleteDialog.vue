@@ -12,18 +12,24 @@
       <strong class="text-error">«{{ templateToDelete?.name }}»</strong>؟
     </p>
     <template #actions>
-      <v-btn variant="text" rounded="lg" class="font-weight-bold" @click="$emit('update:modelValue', false)">
-        إلغاء
-      </v-btn>
-      <v-btn
+      <custom-btn
+        type="show"
+        label="إلغاء"
+        icon="mdi-close"
+        variant="text"
+        class="font-weight-bold"
+        :click="() => { $emit('update:modelValue', false) }"
+      />
+      <custom-btn
+        type="show"
+        label="نعم، احذف القالب"
+        icon="mdi-delete-outline"
         color="error"
-        rounded="lg"
+        variant="flat"
         class="font-weight-bold px-6"
         :loading="isDeleting"
-        @click="$emit('confirm')"
-      >
-        نعم، احذف القالب
-      </v-btn>
+        :click="() => { $emit('confirm') }"
+      />
     </template>
   </custom-dialog>
 </template>

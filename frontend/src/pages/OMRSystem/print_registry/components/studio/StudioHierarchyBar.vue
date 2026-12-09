@@ -20,51 +20,44 @@
       </div>
 
       <div class="d-flex align-center gap-2">
-        <v-btn
+        <custom-btn
+          type="show"
+          label="العودة للهيكل الإداري"
+          icon="mdi-arrow-right"
           color="primary"
           variant="tonal"
-          size="small"
-          rounded="lg"
           class="font-weight-bold"
-          prepend-icon="mdi-arrow-right"
-          @click="$emit('return-to-master')"
-        >
-          العودة للهيكل الإداري
-        </v-btn>
-        <v-btn
-          v-if="selectedExam"
+          :click="() => { $emit('return-to-master') }"
+        />
+        <custom-btn
+          type="show"
+          :label="showHierarchyFilters ? 'إخفاء محدد الاختبار' : 'تغيير الاختبار أو المدرسة'"
+          :icon="showHierarchyFilters ? 'mdi-chevron-up' : 'mdi-tune'"
+          color="primary"
           variant="text"
-          color="primary"
-          size="small"
+          v-if="selectedExam"
           class="font-weight-bold"
-          :prepend-icon="showHierarchyFilters ? 'mdi-chevron-up' : 'mdi-tune'"
-          @click="$emit('update:showHierarchyFilters', !showHierarchyFilters)"
-        >
-          {{ showHierarchyFilters ? 'إخفاء محدد الاختبار' : 'تغيير الاختبار أو المدرسة' }}
-        </v-btn>
-        <v-btn
-          variant="tonal"
+          :click="() => { $emit('update:showHierarchyFilters', !showHierarchyFilters) }"
+        />
+        <custom-btn
+          type="show"
+          label="تفريغ الفلاتر"
+          icon="mdi-filter-remove-outline"
           color="error"
-          size="small"
-          rounded="lg"
+          variant="tonal"
           class="font-weight-bold"
-          prepend-icon="mdi-filter-remove-outline"
-          @click="$emit('reset-filters')"
-        >
-          تفريغ الفلاتر
-        </v-btn>
-        <v-btn
+          :click="() => { $emit('reset-filters') }"
+        />
+        <custom-btn
+          type="show"
+          label="تحديث"
+          icon="mdi-refresh"
           color="primary"
           variant="flat"
-          size="small"
-          rounded="lg"
           class="font-weight-bold"
-          prepend-icon="mdi-refresh"
           :loading="loadingExams"
-          @click="$emit('refresh')"
-        >
-          تحديث
-        </v-btn>
+          :click="() => { $emit('refresh') }"
+        />
       </div>
     </div>
 

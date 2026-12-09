@@ -40,43 +40,43 @@
         </v-col>
 
         <v-col cols="12" md="7" class="d-flex flex-wrap align-center gap-2">
-          <v-btn
+          <custom-btn
+            type="show"
+            label="حفظ الرابط"
+            icon="mdi-content-save-outline"
             color="secondary"
             variant="tonal"
-            prepend-icon="mdi-content-save-outline"
             :loading="savingUrl"
-            @click="saveServerUrl"
-          >
-            حفظ الرابط
-          </v-btn>
-          <v-btn
+            :click="saveServerUrl"
+          />
+          <custom-btn
+            type="show"
+            label="اختبار الاتصال"
+            icon="mdi-lan-connect"
             color="info"
             variant="tonal"
-            prepend-icon="mdi-lan-connect"
             :loading="testingConnection"
-            @click="testConnection"
-          >
-            اختبار الاتصال
-          </v-btn>
-          <v-btn
+            :click="testConnection"
+          />
+          <custom-btn
+            type="show"
+            label="تحديث تسجيل الشاشات"
+            icon="mdi-cog-refresh-outline"
             color="warning"
             variant="tonal"
-            prepend-icon="mdi-cog-refresh-outline"
             :loading="registeringScreens"
-            @click="setupScreens"
-          >
-            تحديث تسجيل الشاشات
-          </v-btn>
-          <v-btn
+            :click="setupScreens"
+          />
+          <custom-btn
+            type="show"
+            label="سحب شامل من الكنترول الآن"
+            icon="mdi-cloud-download-outline"
             color="primary"
             variant="flat"
-            prepend-icon="mdi-cloud-download-outline"
             class="font-weight-bold"
             :loading="pullingAll"
-            @click="runPullAll()"
-          >
-            سحب شامل من الكنترول الآن
-          </v-btn>
+            :click="() => { runPullAll() }"
+          />
         </v-col>
       </v-row>
 
@@ -143,9 +143,14 @@
     <v-card class="main-card border-0 pa-5 rounded-2xl mb-5" elevation="0">
       <div class="d-flex align-center justify-space-between mb-3">
         <div class="text-subtitle-1 font-weight-bold">الكيانات المسجلة في مجموعة المزامنة ({{ statusData.screens?.length || 0 }})</div>
-        <v-btn size="small" variant="text" prepend-icon="mdi-refresh" :loading="loading" @click="fetchStatus">
-          تحديث
-        </v-btn>
+        <custom-btn
+          type="show"
+          label="تحديث"
+          icon="mdi-refresh"
+          variant="text"
+          :loading="loading"
+          :click="fetchStatus"
+        />
       </div>
 
       <v-table density="compact">
@@ -165,17 +170,16 @@
             <td class="font-mono text-caption">{{ scr.subject }}</td>
             <td class="font-mono text-caption" dir="ltr">/{{ scr.remote_prefix_url }}/sync/export/</td>
             <td class="text-center">
-              <v-btn
-                size="x-small"
+              <custom-btn
+                type="show"
+                label="سحب الآن"
+                icon="mdi-download"
                 color="primary"
                 variant="tonal"
-                prepend-icon="mdi-download"
                 :loading="pullingSubject === scr.subject"
                 :disabled="pullingAll"
-                @click="runPullAll([scr.subject])"
-              >
-                سحب الآن
-              </v-btn>
+                :click="() => { runPullAll([scr.subject]) }"
+              />
             </td>
           </tr>
         </tbody>

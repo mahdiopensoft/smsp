@@ -43,16 +43,15 @@
           </v-btn>
         </v-btn-toggle>
 
-        <v-btn
+        <custom-btn
+          type="show"
+          label="طباعة الورقة الرسمية"
+          icon="mdi-printer"
           color="primary"
-          size="small"
-          rounded="lg"
+          variant="flat"
           class="font-weight-bold px-4"
-          prepend-icon="mdi-printer"
-          @click="printOfficialPaper"
-        >
-          طباعة الورقة الرسمية
-        </v-btn>
+          :click="printOfficialPaper"
+        />
       </div>
     </div>
 

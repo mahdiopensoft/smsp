@@ -100,20 +100,18 @@
           </v-col>
 
           <v-col cols="12" md="2">
-            <v-btn
+            <custom-btn
+              type="show"
+              label="تدقيق الآن"
+              icon="mdi-check-decagram-outline"
               color="teal"
               variant="flat"
-              size="large"
-              rounded="xl"
               block
               class="font-weight-black"
-              prepend-icon="mdi-check-decagram-outline"
               :loading="loadingAudit"
               :disabled="!canRunAudit"
-              @click="runRemarkAudit"
-            >
-              تدقيق الآن
-            </v-btn>
+              :click="runRemarkAudit"
+            />
           </v-col>
         </v-row>
       </v-card>
@@ -192,18 +190,16 @@
               </v-icon>
               جدول الفروقات سؤالاً بسؤال ({{ auditReport.mismatches.length }})
             </div>
-            <v-btn
-              v-if="auditReport.mismatches.length > 0"
-              size="small"
+            <custom-btn
+              type="show"
+              label="تصدير الفروقات (CSV)"
+              icon="mdi-download"
               color="teal"
               variant="tonal"
-              rounded="lg"
-              prepend-icon="mdi-download"
+              v-if="auditReport.mismatches.length > 0"
               class="font-weight-bold"
-              @click="exportMismatchesCsv"
-            >
-              تصدير الفروقات (CSV)
-            </v-btn>
+              :click="exportMismatchesCsv"
+            />
           </div>
 
           <v-alert v-if="auditReport.mismatches.length === 0" type="success" variant="tonal" rounded="xl">
@@ -245,17 +241,15 @@
                   </v-chip>
                 </td>
                 <td class="text-center">
-                  <v-btn
-                    v-if="m.annotated_url"
-                    size="x-small"
+                  <custom-btn
+                    type="show"
+                    label="عرض الورقة"
+                    icon="mdi-eye-outline"
                     color="teal"
                     variant="tonal"
-                    rounded="lg"
-                    prepend-icon="mdi-eye-outline"
-                    @click="openProofImage(m)"
-                  >
-                    عرض الورقة
-                  </v-btn>
+                    v-if="m.annotated_url"
+                    :click="() => { openProofImage(m) }"
+                  />
                   <span v-else class="text-caption text-medium-emphasis">—</span>
                 </td>
               </tr>
@@ -314,26 +308,24 @@
             </div>
           </div>
           <div class="d-flex gap-2">
-            <v-btn
+            <custom-btn
+              type="show"
+              label="تحديث الحالة"
+              icon="mdi-refresh"
               variant="outlined"
-              rounded="lg"
-              prepend-icon="mdi-refresh"
               :loading="loadingHf"
-              @click="fetchHotFolder"
-            >
-              تحديث الحالة
-            </v-btn>
-            <v-btn
+              :click="fetchHotFolder"
+            />
+            <custom-btn
+              type="show"
+              label="مسح وتصحيح مجلد inbox الآن"
+              icon="mdi-play-speed"
               color="teal"
               variant="flat"
-              rounded="lg"
               class="font-weight-black"
-              prepend-icon="mdi-play-speed"
               :loading="scanningHf"
-              @click="triggerHotFolderSweep"
-            >
-              مسح وتصحيح مجلد inbox الآن
-            </v-btn>
+              :click="triggerHotFolderSweep"
+            />
           </div>
         </div>
 
@@ -371,18 +363,17 @@
             />
           </v-col>
           <v-col cols="12" sm="2">
-            <v-btn
+            <custom-btn
+              type="show"
+              label="حفظ الإعدادات"
+              icon="mdi-check"
               color="primary"
               variant="tonal"
-              size="large"
-              rounded="lg"
               block
               class="font-weight-bold"
               :loading="savingHf"
-              @click="saveHotFolderConfig"
-            >
-              حفظ الإعدادات
-            </v-btn>
+              :click="saveHotFolderConfig"
+            />
           </v-col>
         </v-row>
 
@@ -441,7 +432,13 @@
       <v-card rounded="xl" class="pa-3">
         <div class="d-flex align-center justify-space-between px-2 pb-2 mb-2 border-b">
           <div class="text-subtitle-2 font-weight-black">{{ proofTitle }}</div>
-          <v-btn icon="mdi-close" variant="text" size="small" @click="proofDialog = false" />
+          <custom-btn
+            type="show"
+            :isIcon="true"
+            icon="mdi-close"
+            variant="text"
+            :click="() => { proofDialog = false }"
+          />
         </div>
         <v-img v-if="proofUrl" :src="proofUrl" max-height="78vh" contain class="rounded-lg bg-grey-lighten-4" />
       </v-card>

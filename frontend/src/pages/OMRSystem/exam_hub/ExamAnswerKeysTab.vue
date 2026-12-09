@@ -20,25 +20,23 @@
         </div>
 
         <!-- Actions for this Model (collapsed into one menu) -->
-        <v-btn
-          v-if="currentVersionObj"
-          variant="tonal"
+        <custom-btn
+          type="show"
+          label="معاينة كراسة الأسئلة"
+          icon="mdi-newspaper-variant-outline"
           color="primary"
-          rounded="lg"
-          size="small"
+          variant="tonal"
+          v-if="currentVersionObj"
           class="font-weight-bold"
-          prepend-icon="mdi-newspaper-variant-outline"
-          @click="$emit('open-question-paper-modal')"
-        >
-          معاينة كراسة الأسئلة
-        </v-btn>
+          :click="() => { $emit('open-question-paper-modal') }"
+        />
       </div>
 
       <!-- Row 2: Answer Key Strip (Inline & Sleek) -->
       <div class="d-flex align-center justify-space-between flex-wrap gap-2 pt-3" v-if="currentVersionObj">
         <div class="d-flex align-center gap-2">
-          <v-icon color="success" size="18">mdi-key-variant</v-icon>
-          <span class="text-caption font-weight-black text-on-surface">
+          <v-icon color="primary" size="18">mdi-key-variant</v-icon>
+          <span class="text-caption font-weight-bold text-on-surface">
             مفتاح الإجابة المعتمد (النموذج {{ currentVersionObj.versionCode }}):
           </span>
           <span class="text-caption text-medium-emphasis">({{ Object.keys(currentVersionObj.answerKey || currentVersionObj.answer_key || {}).length }} إجابة)</span>
@@ -49,10 +47,10 @@
           <div
             v-for="(ans, qNum) in (currentVersionObj.answerKey || currentVersionObj.answer_key || {})"
             :key="qNum"
-            class="answer-key-pill d-inline-flex align-center px-2 py-0.5 rounded border"
+            class="answer-key-pill d-inline-flex align-center px-2 py-1 rounded border"
           >
             <span class="font-mono text-caption text-medium-emphasis me-1">س{{ qNum }}:</span>
-            <span class="font-weight-black font-mono text-caption text-primary">{{ ans }}</span>
+            <span class="font-weight-bold font-mono text-caption text-primary">{{ ans }}</span>
           </div>
         </div>
       </div>

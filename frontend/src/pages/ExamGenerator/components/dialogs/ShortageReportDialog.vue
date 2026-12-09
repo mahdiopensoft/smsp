@@ -65,17 +65,33 @@
     </v-alert>
 
     <template #actions>
-      <v-btn variant="text" color="medium-emphasis" class="font-weight-bold" @click="$emit('update:modelValue', false)">
-        إغلاق
-      </v-btn>
-      <v-btn variant="tonal" color="primary" class="font-weight-bold rounded-lg" @click="$emit('goToMatrix')">
-        <v-icon start size="16">mdi-cog-outline</v-icon>
-        الرجوع للمصفوفة لتعديل النسب
-      </v-btn>
-      <v-btn variant="flat" color="info" class="font-weight-bold rounded-lg" @click="$emit('goToAddQuestion')">
-        <v-icon start size="16">mdi-plus-circle-outline</v-icon>
-        إضافة أسئلة بالبنك
-      </v-btn>
+      <custom-btn
+        type="show"
+        label="إغلاق"
+        icon="mdi-close"
+        color="medium-emphasis"
+        variant="text"
+        class="font-weight-bold"
+        :click="() => { $emit('update:modelValue', false) }"
+      />
+      <custom-btn
+        type="show"
+        label="الرجوع للمصفوفة لتعديل النسب"
+        icon="mdi-cog-outline"
+        color="primary"
+        variant="tonal"
+        class="font-weight-bold rounded-lg"
+        :click="() => { $emit('goToMatrix') }"
+      />
+      <custom-btn
+        type="show"
+        label="إضافة أسئلة بالبنك"
+        icon="mdi-plus-circle-outline"
+        color="info"
+        variant="flat"
+        class="font-weight-bold rounded-lg"
+        :click="() => { $emit('goToAddQuestion') }"
+      />
     </template>
   </CustomDialog>
 </template>

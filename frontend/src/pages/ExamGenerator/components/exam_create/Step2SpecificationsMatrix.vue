@@ -38,39 +38,36 @@
 
                     <!-- Global Action buttons -->
                     <div v-if="modelsMode === 'advanced'" class="d-flex align-center gap-2 flex-wrap">
-                      <v-btn
-                        variant="tonal"
+                      <custom-btn
+                        type="show"
+                        label="توزيع متساوٍ للكل"
+                        icon="mdi-equal-box"
                         color="secondary"
-                        size="small"
+                        variant="tonal"
                         class="font-weight-bold rounded-xl text-none px-4"
-                        prepend-icon="mdi-equal-box"
-                        @click="autoDistributeAllGroupsUnits"
-                      >
-                        توزيع متساوٍ للكل
-                      </v-btn>
-                      <v-btn
-                        v-if="modelGroups.length > 1"
-                        variant="outlined"
+                        :click="autoDistributeAllGroupsUnits"
+                      />
+                      <custom-btn
+                        type="show"
+                        label="نسخ هذا التوزيع للباقي"
+                        icon="mdi-content-copy"
                         color="info"
-                        size="small"
+                        variant="outlined"
+                        v-if="modelGroups.length > 1"
                         class="font-weight-bold rounded-xl text-none px-4"
-                        prepend-icon="mdi-content-copy"
-                        @click="copyCurrentGroupUnitsToAll"
-                      >
-                        نسخ هذا التوزيع للباقي
-                      </v-btn>
+                        :click="copyCurrentGroupUnitsToAll"
+                      />
                     </div>
-                    <v-btn
-                      v-else
-                      variant="tonal"
+                    <custom-btn
+                      type="show"
+                      label="توزيع متساوٍ"
+                      icon="mdi-scale-balance"
                       color="primary"
-                      size="small"
+                      variant="tonal"
+                      v-else
                       class="font-weight-bold rounded-xl text-none px-4"
-                      prepend-icon="mdi-scale-balance"
-                      @click="() => autoDistribute('units')"
-                    >
-                      توزيع متساوٍ
-                    </v-btn>
+                      :click="() => { () => autoDistribute('units') }"
+                    />
                   </div>
 
                   <!-- Advanced Mode: Modern Model Groups Selector Hub (Zero Gray) -->
@@ -170,16 +167,15 @@
                           <v-icon size="24">{{ currentGroupUnitsTotal === 100 ? 'mdi-check-decagram' : 'mdi-alert-circle-outline' }}</v-icon>
                         </div>
 
-                        <v-btn
-                          variant="tonal"
+                        <custom-btn
+                          type="show"
+                          label="توزيع متساوٍ لهذه المجموعة"
+                          icon="mdi-scale-balance"
                           color="primary"
-                          size="small"
+                          variant="tonal"
                           class="font-weight-bold rounded-xl px-4"
-                          prepend-icon="mdi-scale-balance"
-                          @click="autoDistributeCurrentGroupUnits"
-                        >
-                          توزيع متساوٍ لهذه المجموعة
-                        </v-btn>
+                          :click="autoDistributeCurrentGroupUnits"
+                        />
                       </div>
                     </div>
                   </div>
@@ -195,15 +191,15 @@
                     <p class="text-caption text-medium-emphasis mb-4 mx-auto" style="max-width: 480px;">
                       تأكد من اختيار المادة والصف الدراسي في الخطوة 1، أو انقر على الزر أدناه لإعادة فحص وتحميل الوحدات من قاعدة البيانات.
                     </p>
-                    <v-btn
-                      variant="tonal"
+                    <custom-btn
+                      type="show"
+                      label="إعادة تحميل وفحص الوحدات"
+                      icon="mdi-refresh"
                       color="primary"
+                      variant="tonal"
                       class="font-weight-bold rounded-xl px-5"
-                      prepend-icon="mdi-refresh"
-                      @click="loadBlueprintUnits"
-                    >
-                      إعادة تحميل وفحص الوحدات
-                    </v-btn>
+                      :click="loadBlueprintUnits"
+                    />
                   </div>
 
                   <!-- Units Cards Rendering -->
@@ -243,16 +239,15 @@
                                       <v-icon start size="12">mdi-check-circle-outline</v-icon>
                                       {{ unit.approvedQuestionsCount ?? getUnitApprovedQuestionsCount(unit.id) }} سؤال معتمد
                                     </v-chip>
-                                    <v-btn
-                                      variant="text"
+                                    <custom-btn
+                                      type="show"
+                                      :label="exam.institution_type === 'university' ? 'محتوى المفردة' : 'محتوى الوحدة'"
+                                      icon="mdi-eye-outline"
                                       color="info"
-                                      size="x-small"
+                                      variant="text"
                                       class="font-weight-bold px-1 text-none"
-                                      prepend-icon="mdi-eye-outline"
-                                      @click="openUnitDetails(unit.id, unit.name)"
-                                    >
-                                      {{ exam.institution_type === 'university' ? 'محتوى المفردة' : 'محتوى الوحدة' }}
-                                    </v-btn>
+                                      :click="() => { openUnitDetails(unit.id, unit.name) }"
+                                    />
                                   </div>
                                   <div v-if="Number(exam.questionsCount) > 0" class="d-flex align-center gap-2 flex-wrap text-caption mt-1">
                                     <span class="text-medium-emphasis">المطلوب: <strong class="text-primary">{{ getUnitRequiredQuestions(unit) }}</strong></span>
@@ -265,26 +260,28 @@
 
                                 <!-- Stepper & Direct Percentage Display -->
                                 <div class="d-flex align-center gap-1 unit-stepper-box">
-                                  <v-btn
+                                  <custom-btn
+                                    type="show"
+                                    :isIcon="true"
                                     icon="mdi-minus"
-                                    size="x-small"
-                                    variant="tonal"
                                     color="primary"
+                                    variant="tonal"
                                     class="rounded-lg"
                                     :disabled="unit.isExcluded || (unit.percentage || 0) <= 0"
-                                    @click="adjustUnitPercentage(unit.id, -5)"
+                                    :click="() => { adjustUnitPercentage(unit.id, -5) }"
                                   />
                                   <div class="unit-percentage-display font-mono" :class="{ 'is-zero': !unit.percentage, 'is-excluded': unit.isExcluded }">
                                     {{ unit.percentage || 0 }}%
                                   </div>
-                                  <v-btn
+                                  <custom-btn
+                                    type="show"
+                                    :isIcon="true"
                                     icon="mdi-plus"
-                                    size="x-small"
-                                    variant="tonal"
                                     color="primary"
+                                    variant="tonal"
                                     class="rounded-lg"
                                     :disabled="unit.isExcluded || currentGroupUnitsTotal >= 100"
-                                    @click="adjustUnitPercentage(unit.id, 5)"
+                                    :click="() => { adjustUnitPercentage(unit.id, 5) }"
                                   />
                                 </div>
                               </div>
@@ -338,16 +335,15 @@
                                   <v-icon start size="12">mdi-check-circle-outline</v-icon>
                                   {{ unit.approvedQuestionsCount ?? getUnitApprovedQuestionsCount(unit.id) }} سؤال معتمد
                                 </v-chip>
-                                <v-btn
-                                  variant="text"
+                                <custom-btn
+                                  type="show"
+                                  :label="exam.institution_type === 'university' ? 'محتوى المفردة' : 'محتوى الوحدة'"
+                                  icon="mdi-eye-outline"
                                   color="info"
-                                  size="x-small"
+                                  variant="text"
                                   class="font-weight-bold px-1 text-none"
-                                  prepend-icon="mdi-eye-outline"
-                                  @click="openUnitDetails(unit.id, unit.name)"
-                                >
-                                  {{ exam.institution_type === 'university' ? 'محتوى المفردة' : 'محتوى الوحدة' }}
-                                </v-btn>
+                                  :click="() => { openUnitDetails(unit.id, unit.name) }"
+                                />
                               </div>
                               <div v-if="Number(exam.questionsCount) > 0" class="d-flex align-center gap-2 flex-wrap text-caption mt-1">
                                 <span class="text-medium-emphasis">المطلوب: <strong class="text-primary">{{ getUnitRequiredQuestions(unit) }}</strong></span>
@@ -360,26 +356,28 @@
 
                             <!-- Stepper & Direct Percentage Display -->
                             <div class="d-flex align-center gap-1 unit-stepper-box">
-                              <v-btn
+                              <custom-btn
+                                type="show"
+                                :isIcon="true"
                                 icon="mdi-minus"
-                                size="x-small"
-                                variant="tonal"
                                 color="primary"
+                                variant="tonal"
                                 class="rounded-lg"
                                 :disabled="unit.isExcluded || (unit.percentage || 0) <= 0"
-                                @click="adjustUnitPercentage(unit.id, -5)"
+                                :click="() => { adjustUnitPercentage(unit.id, -5) }"
                               />
                               <div class="unit-percentage-display font-mono" :class="{ 'is-zero': !unit.percentage, 'is-excluded': unit.isExcluded }">
                                 {{ unit.percentage || 0 }}%
                               </div>
-                              <v-btn
+                              <custom-btn
+                                type="show"
+                                :isIcon="true"
                                 icon="mdi-plus"
-                                size="x-small"
-                                variant="tonal"
                                 color="primary"
+                                variant="tonal"
                                 class="rounded-lg"
                                 :disabled="unit.isExcluded || currentGroupUnitsTotal >= 100"
-                                @click="adjustUnitPercentage(unit.id, 5)"
+                                :click="() => { adjustUnitPercentage(unit.id, 5) }"
                               />
                             </div>
                           </div>
@@ -429,17 +427,16 @@
                         </div>
                       </div>
 
-                      <v-btn
-                        v-if="currentGroupUnitsTotal < 100"
-                        variant="tonal"
+                      <custom-btn
+                        type="show"
+                        label="إعادة توزيع متساوٍ لهذه المجموعة"
+                        icon="mdi-scale-balance"
                         color="warning"
-                        size="small"
+                        variant="tonal"
+                        v-if="currentGroupUnitsTotal < 100"
                         class="font-weight-bold rounded-xl text-none px-4"
-                        prepend-icon="mdi-scale-balance"
-                        @click="autoDistributeCurrentGroupUnits"
-                      >
-                        إعادة توزيع متساوٍ لهذه المجموعة
-                      </v-btn>
+                        :click="autoDistributeCurrentGroupUnits"
+                      />
                     </div>
                   </div>
 
@@ -482,10 +479,15 @@
                             </div>
                           </div>
                         </div>
-                        <v-btn variant="tonal" color="primary" size="small" class="font-weight-bold" @click="step = 1">
-                          <v-icon start size="16">mdi-cog-outline</v-icon>
-                          تعديل صعوبة المجموعات في الخطوة 1
-                        </v-btn>
+                        <custom-btn
+                          type="show"
+                          label="تعديل صعوبة المجموعات في الخطوة 1"
+                          icon="mdi-cog-outline"
+                          color="primary"
+                          variant="tonal"
+                          class="font-weight-bold"
+                          :click="() => { step = 1 }"
+                        />
                       </div>
                     </v-alert>
 
@@ -650,39 +652,36 @@
 
                     <!-- Global Action buttons -->
                     <div v-if="modelsMode === 'advanced'" class="d-flex align-center gap-2 flex-wrap">
-                      <v-btn
-                        variant="tonal"
+                      <custom-btn
+                        type="show"
+                        label="توزيع متساوٍ للكل"
+                        icon="mdi-equal-box"
                         color="secondary"
-                        size="small"
+                        variant="tonal"
                         class="font-weight-bold rounded-xl text-none px-4"
-                        prepend-icon="mdi-equal-box"
-                        @click="autoDistributeAllGroupsTypes"
-                      >
-                        توزيع متساوٍ للكل
-                      </v-btn>
-                      <v-btn
-                        v-if="modelGroups.length > 1"
-                        variant="outlined"
+                        :click="autoDistributeAllGroupsTypes"
+                      />
+                      <custom-btn
+                        type="show"
+                        label="نسخ هذا التوزيع للباقي"
+                        icon="mdi-content-copy"
                         color="info"
-                        size="small"
+                        variant="outlined"
+                        v-if="modelGroups.length > 1"
                         class="font-weight-bold rounded-xl text-none px-4"
-                        prepend-icon="mdi-content-copy"
-                        @click="copyCurrentGroupTypesToAll"
-                      >
-                        نسخ هذا التوزيع للباقي
-                      </v-btn>
+                        :click="copyCurrentGroupTypesToAll"
+                      />
                     </div>
-                    <v-btn
-                      v-else
-                      variant="tonal"
+                    <custom-btn
+                      type="show"
+                      label="توزيع متساوٍ"
+                      icon="mdi-scale-balance"
                       color="primary"
-                      size="small"
+                      variant="tonal"
+                      v-else
                       class="font-weight-bold rounded-xl text-none px-4"
-                      prepend-icon="mdi-scale-balance"
-                      @click="() => autoDistributeCurrentGroupTypes()"
-                    >
-                      توزيع متساوٍ
-                    </v-btn>
+                      :click="() => { () => autoDistributeCurrentGroupTypes() }"
+                    />
                   </div>
 
                   <!-- 🌟 Final Exam Total Score Command Card (Zero Gray) -->
@@ -696,17 +695,17 @@
                           <div class="d-flex align-center gap-2 flex-wrap mb-1">
                             <span class="font-weight-black text-subtitle-1 text-high-emphasis">الدرجة النهائية للاختبار:</span>
                             <div class="d-flex align-center gap-1.5 ms-1">
-                              <v-btn
+                              <custom-btn
+                                type="show"
+                                :label="scorePreset"
+                                icon=""
+                                :color="exam.totalMarks === scorePreset ? 'primary' : undefined"
+                                :variant="exam.totalMarks === scorePreset ? 'flat' : 'outlined'"
                                 v-for="scorePreset in [100, 60, 50, 40, 30]"
                                 :key="scorePreset"
-                                size="x-small"
-                                :variant="exam.totalMarks === scorePreset ? 'flat' : 'outlined'"
-                                :color="exam.totalMarks === scorePreset ? 'primary' : undefined"
                                 class="font-weight-black px-2.5 rounded-lg font-mono text-none"
-                                @click="setTotalMarks(scorePreset)"
-                              >
-                                {{ scorePreset }}
-                              </v-btn>
+                                :click="() => { setTotalMarks(scorePreset) }"
+                              />
                             </div>
                           </div>
                           <span class="text-caption text-medium-emphasis d-block">
@@ -744,16 +743,15 @@
                           <v-icon size="22">{{ currentGroupDistributedMarks === exam.totalMarks ? 'mdi-check-decagram' : 'mdi-alert-circle-outline' }}</v-icon>
                         </div>
 
-                        <v-btn
-                          variant="tonal"
+                        <custom-btn
+                          type="show"
+                          label="موازنة الدرجات تلقائياً"
+                          icon="mdi-calculator-variant"
                           color="primary"
-                          size="small"
+                          variant="tonal"
                           class="font-weight-bold rounded-xl px-4"
-                          prepend-icon="mdi-calculator-variant"
-                          @click="autoBalanceMarks"
-                        >
-                          موازنة الدرجات تلقائياً
-                        </v-btn>
+                          :click="autoBalanceMarks"
+                        />
                       </div>
                     </div>
                   </div>
@@ -855,16 +853,15 @@
                           <v-icon size="24">{{ currentGroupTypesTotal === 100 ? 'mdi-check-decagram' : 'mdi-alert-circle-outline' }}</v-icon>
                         </div>
 
-                        <v-btn
-                          variant="tonal"
+                        <custom-btn
+                          type="show"
+                          label="توزيع متساوٍ للأسئلة"
+                          icon="mdi-scale-balance"
                           color="primary"
-                          size="small"
+                          variant="tonal"
                           class="font-weight-bold rounded-xl px-4"
-                          prepend-icon="mdi-scale-balance"
-                          @click="autoDistributeCurrentGroupTypes"
-                        >
-                          توزيع متساوٍ للأسئلة
-                        </v-btn>
+                          :click="autoDistributeCurrentGroupTypes"
+                        />
                       </div>
                     </div>
                   </div>
@@ -895,26 +892,28 @@
 
                           <!-- Question Count % Stepper -->
                           <div class="d-flex align-center gap-1 unit-stepper-box flex-shrink-0">
-                            <v-btn
+                            <custom-btn
+                              type="show"
+                              :isIcon="true"
                               icon="mdi-minus"
-                              size="x-small"
-                              variant="tonal"
                               :color="qType.color || 'primary'"
+                              variant="tonal"
                               class="rounded-lg"
                               :disabled="(qType.percentage || 0) <= 0"
-                              @click="adjustTypePercentage(qType.id || qType.value, -5)"
+                              :click="() => { adjustTypePercentage(qType.id || qType.value, -5) }"
                             />
                             <div class="unit-percentage-display font-mono" :class="{ 'is-zero': !qType.percentage }">
                               {{ qType.percentage || 0 }}%
                             </div>
-                            <v-btn
+                            <custom-btn
+                              type="show"
+                              :isIcon="true"
                               icon="mdi-plus"
-                              size="x-small"
-                              variant="tonal"
                               :color="qType.color || 'primary'"
+                              variant="tonal"
                               class="rounded-lg"
                               :disabled="currentGroupTypesTotal >= 100"
-                              @click="adjustTypePercentage(qType.id || qType.value, 5)"
+                              :click="() => { adjustTypePercentage(qType.id || qType.value, 5) }"
                             />
                           </div>
                         </div>
@@ -935,23 +934,25 @@
                           <div class="type-metric-item text-center flex-1">
                             <div class="text-caption text-medium-emphasis mb-0.5">درجة السؤال</div>
                             <div class="d-flex align-center justify-center gap-1">
-                              <v-btn
+                              <custom-btn
+                                type="show"
+                                :isIcon="true"
                                 icon="mdi-minus"
-                                size="x-small"
-                                variant="text"
                                 color="medium-emphasis"
+                                variant="text"
                                 :disabled="(qType.mark || 1) <= 0.25"
-                                @click="adjustTypeMark(qType.id || qType.value, -0.5)"
+                                :click="() => { adjustTypeMark(qType.id || qType.value, -0.5) }"
                               />
                               <span class="font-weight-black text-subtitle-2 font-mono text-primary px-1">
                                 {{ qType.mark !== undefined ? qType.mark : 1 }} د
                               </span>
-                              <v-btn
+                              <custom-btn
+                                type="show"
+                                :isIcon="true"
                                 icon="mdi-plus"
-                                size="x-small"
-                                variant="text"
                                 color="medium-emphasis"
-                                @click="adjustTypeMark(qType.id || qType.value, 0.5)"
+                                variant="text"
+                                :click="() => { adjustTypeMark(qType.id || qType.value, 0.5) }"
                               />
                             </div>
                           </div>
@@ -1020,28 +1021,26 @@
                       </div>
 
                       <div class="d-flex align-center gap-2 flex-wrap">
-                        <v-btn
-                          v-if="currentGroupTypesTotal !== 100"
-                          variant="tonal"
+                        <custom-btn
+                          type="show"
+                          label="موازنة نسبة الأسئلة"
+                          icon="mdi-scale-balance"
                           color="warning"
-                          size="small"
-                          class="font-weight-bold rounded-xl text-none px-4"
-                          prepend-icon="mdi-scale-balance"
-                          @click="autoDistributeCurrentGroupTypes"
-                        >
-                          موازنة نسبة الأسئلة
-                        </v-btn>
-                        <v-btn
-                          v-if="currentGroupDistributedMarks !== exam.totalMarks"
                           variant="tonal"
-                          color="primary"
-                          size="small"
+                          v-if="currentGroupTypesTotal !== 100"
                           class="font-weight-bold rounded-xl text-none px-4"
-                          prepend-icon="mdi-calculator-variant"
-                          @click="autoBalanceMarks"
-                        >
-                          موازنة الدرجات تلقائياً
-                        </v-btn>
+                          :click="autoDistributeCurrentGroupTypes"
+                        />
+                        <custom-btn
+                          type="show"
+                          label="موازنة الدرجات تلقائياً"
+                          icon="mdi-calculator-variant"
+                          color="primary"
+                          variant="tonal"
+                          v-if="currentGroupDistributedMarks !== exam.totalMarks"
+                          class="font-weight-bold rounded-xl text-none px-4"
+                          :click="autoBalanceMarks"
+                        />
                       </div>
                     </div>
                   </div>

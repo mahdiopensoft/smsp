@@ -284,9 +284,15 @@
               <v-icon color="primary">mdi-history</v-icon>
               <h3 class="text-h6 font-weight-bold">آخر الأسئلة المضافة</h3>
             </div>
-            <v-btn variant="text" color="primary" size="small" class="font-weight-bold" to="/author/questions">
-              عرض الكل <v-icon end size="14">mdi-arrow-left</v-icon>
-            </v-btn>
+            <custom-btn
+              type="show"
+              label="عرض الكل"
+              icon="mdi-arrow-left"
+              color="primary"
+              variant="text"
+              class="font-weight-bold"
+              :click="() => $router.push('/author/questions')"
+            />
           </div>
 
           <div class="flex-grow-1 pa-3">
@@ -329,9 +335,15 @@
               <v-icon color="indigo">mdi-format-list-bulleted-type</v-icon>
               <h3 class="text-h6 font-weight-bold">آخر النشاطات في النظام</h3>
             </div>
-            <v-btn variant="text" color="indigo" size="small" class="font-weight-bold" to="/admin/audit-logs">
-              عرض سجل الأنشطة <v-icon end size="14">mdi-arrow-left</v-icon>
-            </v-btn>
+            <custom-btn
+              type="show"
+              label="عرض سجل الأنشطة"
+              icon="mdi-arrow-left"
+              color="indigo"
+              variant="text"
+              class="font-weight-bold"
+              :click="() => $router.push('/admin/audit-logs')"
+            />
           </div>
 
           <div class="flex-grow-1 pa-4">

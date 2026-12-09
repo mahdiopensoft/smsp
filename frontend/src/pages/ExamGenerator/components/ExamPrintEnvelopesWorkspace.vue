@@ -584,14 +584,16 @@
                 size="small"
                 :click="applyStage3Filters"
               />
-              <v-btn
-                v-if="hasActiveStage3Filters"
+              <custom-btn
+                type="show"
+                :isIcon="true"
+                label="إلغاء جميع الفلاتر"
                 icon="mdi-filter-off-outline"
-                size="small"
-                variant="tonal"
                 color="secondary"
+                variant="tonal"
+                v-if="hasActiveStage3Filters"
                 title="إلغاء جميع الفلاتر"
-                @click="resetStage3Filters"
+                :click="resetStage3Filters"
               />
             </div>
           </v-col>

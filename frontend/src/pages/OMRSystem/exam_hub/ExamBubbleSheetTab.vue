@@ -85,14 +85,14 @@
             v-model="selectedSheetLayout"
             mandatory
             density="compact"
-            color="secondary"
+            color="primary"
             variant="outlined"
             rounded="lg"
           >
-            <v-btn value="compact_a5" class="font-weight-bold px-2.5" prepend-icon="mdi-card-outline">
+            <v-btn value="compact_a5" class="px-3" prepend-icon="mdi-card-outline">
               A5 الوزارية
             </v-btn>
-            <v-btn value="full_a4" class="font-weight-bold px-2.5" prepend-icon="mdi-file-document-outline">
+            <v-btn value="full_a4" class="px-3" prepend-icon="mdi-file-document-outline">
               A4 الشاملة
             </v-btn>
           </v-btn-toggle>
@@ -100,17 +100,15 @@
 
         <!-- Live Header Adjustments Toggle Button -->
         <div class="d-flex align-center gap-2">
-          <v-btn
+          <custom-btn
+            type="show"
+            label="تعديل بيانات الترويسة"
+            icon="mdi-pencil-ruler"
             color="primary"
             variant="tonal"
-            rounded="lg"
-            size="small"
             class="font-weight-bold px-3"
-            prepend-icon="mdi-pencil-ruler"
-            @click="showAdjustmentsPanel = !showAdjustmentsPanel"
-          >
-            تعديل بيانات الترويسة
-          </v-btn>
+            :click="() => { showAdjustmentsPanel = !showAdjustmentsPanel }"
+          />
         </div>
       </div>
 
@@ -175,28 +173,28 @@
         <!-- Right side: Nav Controls & Quick Student Navigator -->
         <div v-if="sheetGenerationMode === 'all_students' && filteredStreamStudents.length > 0" class="d-flex align-center gap-2 flex-wrap">
           <div class="d-flex align-center gap-1">
-            <v-btn
-              icon
-              size="x-small"
-              variant="tonal"
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              label="الورقة الأولى"
+              icon="mdi-page-first"
               color="primary"
+              variant="tonal"
               :disabled="currentPage <= 1"
               title="الورقة الأولى"
-              @click="currentPage = 1"
-            >
-              <v-icon size="16">mdi-page-first</v-icon>
-            </v-btn>
-            <v-btn
-              icon
-              size="x-small"
-              variant="tonal"
+              :click="() => { currentPage = 1 }"
+            />
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              label="الورقة السابقة"
+              icon="mdi-chevron-right"
               color="primary"
+              variant="tonal"
               :disabled="currentPage <= 1"
               title="الورقة السابقة"
-              @click="currentPage--"
-            >
-              <v-icon size="18">mdi-chevron-right</v-icon>
-            </v-btn>
+              :click="() => { currentPage-- }"
+            />
 
             <!-- Current Page Badge -->
             <div class="px-2 py-0.5 bg-grey-lighten-4 border rounded font-mono font-weight-black d-flex align-center gap-1">
@@ -206,28 +204,28 @@
               <span>{{ totalPages }}</span>
             </div>
 
-            <v-btn
-              icon
-              size="x-small"
-              variant="tonal"
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              label="الورقة التالية"
+              icon="mdi-chevron-left"
               color="primary"
+              variant="tonal"
               :disabled="currentPage >= totalPages"
               title="الورقة التالية"
-              @click="currentPage++"
-            >
-              <v-icon size="18">mdi-chevron-left</v-icon>
-            </v-btn>
-            <v-btn
-              icon
-              size="x-small"
-              variant="tonal"
+              :click="() => { currentPage++ }"
+            />
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              label="الورقة الأخيرة"
+              icon="mdi-page-last"
               color="primary"
+              variant="tonal"
               :disabled="currentPage >= totalPages"
               title="الورقة الأخيرة"
-              @click="currentPage = totalPages"
-            >
-              <v-icon size="16">mdi-page-last</v-icon>
-            </v-btn>
+              :click="() => { currentPage = totalPages }"
+            />
           </div>
 
           <!-- Jump to Student Direct AutoList -->
@@ -283,26 +281,36 @@
 
           <!-- Zoom Controls with Quick Presets -->
           <div class="d-flex align-center bg-grey-lighten-4 rounded-lg px-1.5 py-0.5 border gap-1">
-            <v-btn
-              size="x-small"
+            <custom-btn
+              type="show"
+              label="ملاءمة"
+              icon=""
+              :color="sheetZoomLevel <= 0.85 ? 'primary' : 'medium-emphasis'"
               variant="text"
               class="font-weight-bold px-1.5"
-              :color="sheetZoomLevel <= 0.85 ? 'primary' : 'medium-emphasis'"
               title="ملاءمة كاملة للشاشة"
-              @click="sheetZoomLevel = 0.78"
-            >
-              ملاءمة
-            </v-btn>
+              :click="() => { sheetZoomLevel = 0.78 }"
+            />
             <v-divider vertical class="my-1" />
-            <v-btn icon size="x-small" variant="text" :disabled="sheetZoomLevel <= 0.5" @click="sheetZoomLevel = Math.max(0.5, Number((sheetZoomLevel - 0.1).toFixed(2)))">
-              <v-icon size="13">mdi-minus</v-icon>
-            </v-btn>
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              icon="mdi-minus"
+              variant="text"
+              :disabled="sheetZoomLevel <= 0.5"
+              :click="() => { sheetZoomLevel = Math.max(0.5, Number((sheetZoomLevel - 0.1).toFixed(2))) }"
+            />
             <span class="text-caption font-weight-bold px-1 font-mono" style="min-width: 32px; text-align: center;">
               {{ Math.round(sheetZoomLevel * 100) }}%
             </span>
-            <v-btn icon size="x-small" variant="text" :disabled="sheetZoomLevel >= 2.0" @click="sheetZoomLevel = Math.min(2.0, Number((sheetZoomLevel + 0.1).toFixed(2)))">
-              <v-icon size="13">mdi-plus</v-icon>
-            </v-btn>
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              icon="mdi-plus"
+              variant="text"
+              :disabled="sheetZoomLevel >= 2.0"
+              :click="() => { sheetZoomLevel = Math.min(2.0, Number((sheetZoomLevel + 0.1).toFixed(2))) }"
+            />
           </div>
 
         </div>
@@ -323,9 +331,14 @@
           </v-avatar>
           <div class="text-subtitle-1 font-weight-bold mb-1">لا يوجد طلاب مسجلون في هذا الاختبار حتى الآن</div>
           <div class="text-caption text-medium-emphasis mb-4">يمكنك توليد وتعبئة طلاب تجريبيين للاختبار لمعاينة وطباعة أوراقهم</div>
-          <v-btn color="primary" rounded="lg" prepend-icon="mdi-account-plus" @click="() => $emit('seed-students')">
-            توليد كشف طلاب تجريبي للاختبار
-          </v-btn>
+          <custom-btn
+            type="show"
+            label="توليد كشف طلاب تجريبي للاختبار"
+            icon="mdi-account-plus"
+            color="primary"
+            variant="flat"
+            :click="() => { () => $emit('seed-students') }"
+          />
         </div>
 
         <template v-else>

@@ -32,9 +32,15 @@
           <v-chip size="small" color="primary" variant="flat" class="font-weight-bold rounded-s">
             {{ config.questions.layout.row_spacing_mm }} mm
           </v-chip>
-          <v-btn size="x-small" variant="tonal" color="primary" rounded="lg" class="font-weight-bold" @click="$emit('auto-fit-spacing')">
-            ملاءمة تلقائية
-          </v-btn>
+          <custom-btn
+            type="show"
+            label="ملاءمة تلقائية"
+            icon=""
+            color="primary"
+            variant="tonal"
+            class="font-weight-bold"
+            :click="() => { $emit('auto-fit-spacing') }"
+          />
         </div>
       </div>
       <v-slider

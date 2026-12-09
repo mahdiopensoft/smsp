@@ -17,16 +17,22 @@
       </div>
     </div>
     <template #actions>
-      <v-btn @click="value = false" size="small" :autofocus="true">{{
-        $t("cancel")
-      }}</v-btn>
-      <v-btn
+      <custom-btn
+        type="show"
+        :label="$t(&quot;cancel&quot;)"
+        icon=""
+        :autofocus="true"
+        :click="() => { value = false }"
+      />
+      <custom-btn
+        type="show"
+        :label="$t(`${btn_text ?? &quot;confirm&quot;}`)"
+        icon=""
         :color="color || config?.color"
         variant="tonal"
         :loading="loading"
-        @click="handleSubmit()"
-        >{{ $t(`${btn_text ?? "confirm"}`) }}</v-btn
-      >
+        :click="() => { handleSubmit() }"
+      />
     </template>
   </custom-dialog>
 </template>

@@ -547,16 +547,15 @@
         <div class="d-flex align-center justify-space-between flex-wrap gap-3">
           <!-- زر العودة والمسار -->
           <div class="d-flex align-center gap-3 flex-wrap">
-            <v-btn
+            <custom-btn
+              type="show"
+              label="العودة للهيكل الإداري"
+              icon="mdi-arrow-right"
               color="primary"
               variant="tonal"
-              rounded="lg"
               class="font-weight-bold"
-              prepend-icon="mdi-arrow-right"
-              @click="returnToMaster"
-            >
-              العودة للهيكل الإداري
-            </v-btn>
+              :click="returnToMaster"
+            />
 
             <v-divider vertical class="mx-1" />
 
@@ -584,48 +583,43 @@
           <!-- أزرار العمليات والتصدير -->
           <div class="d-flex align-center gap-2 flex-wrap">
             <!-- زر ترحيل الدرجات للكنترول -->
-            <v-btn
+            <custom-btn
+              type="show"
+              label="ترحيل الدرجات للكنترول"
+              icon="mdi-send-check"
               color="success"
-              size="small"
-              rounded="lg"
+              variant="flat"
               class="font-weight-bold px-4"
-              prepend-icon="mdi-send-check"
               :loading="dispatchingLoading"
               :disabled="activeExamStats.completed_count === 0 || activeExamStats.is_fully_dispatched"
-              @click="openDispatchDialog"
-            >
-              ترحيل الدرجات للكنترول
-            </v-btn>
+              :click="openDispatchDialog"
+            />
 
             <!-- زر ترحيل المحدد للكنترول (إذا تم تحديد طلاب) -->
-            <v-btn
-              v-if="selectedStudentIds.length > 0"
+            <custom-btn
+              type="show"
+              :label="`ترحيل المحدد ( ${selectedStudentIds.length} )`"
+              icon="mdi-bank-transfer"
               color="purple-darken-1"
               variant="flat"
-              size="small"
-              rounded="lg"
+              v-if="selectedStudentIds.length > 0"
               class="font-weight-bold px-3 text-white"
-              prepend-icon="mdi-bank-transfer"
               :loading="dispatchingLoading"
-              @click="dispatchSelectedToControl"
-            >
-              ترحيل المحدد ({{ selectedStudentIds.length }})
-            </v-btn>
+              :click="dispatchSelectedToControl"
+            />
 
             <!-- زر إلغاء الترحيل (إذا تم ترحيله مسبقاً) -->
-            <v-btn
-              v-if="activeExamStats.dispatched_count > 0"
+            <custom-btn
+              type="show"
+              label="إلغاء الترحيل"
+              icon="mdi-undo-variant"
               color="warning"
               variant="tonal"
-              size="small"
-              rounded="lg"
+              v-if="activeExamStats.dispatched_count > 0"
               class="font-weight-bold px-3"
-              prepend-icon="mdi-undo-variant"
               :loading="rollbackLoading"
-              @click="confirmRollbackDispatch"
-            >
-              إلغاء الترحيل
-            </v-btn>
+              :click="confirmRollbackDispatch"
+            />
 
             <!-- قائمة التصدير والتقارير -->
             <v-menu transition="slide-y-transition" location="bottom end">
@@ -935,24 +929,23 @@
       </div>
 
       <template #actions>
-        <v-btn
+        <custom-btn
+          type="show"
+          label="الانتقال لمعمل المسح الضوئي"
+          icon="mdi-scanner"
           color="primary"
           variant="flat"
-          rounded="lg"
           class="font-weight-bold px-4"
-          prepend-icon="mdi-scanner"
-          @click="goToScannerLabForStudent"
-        >
-          الانتقال لمعمل المسح الضوئي
-        </v-btn>
-        <v-btn
+          :click="goToScannerLabForStudent"
+        />
+        <custom-btn
+          type="show"
+          label="إغلاق"
+          icon="mdi-close"
           variant="tonal"
-          rounded="lg"
           class="font-weight-bold"
-          @click="studentRecordDialog = false"
-        >
-          إغلاق
-        </v-btn>
+          :click="() => { studentRecordDialog = false }"
+        />
       </template>
     </custom-dialog>
 
@@ -998,24 +991,25 @@
       </div>
 
       <template #actions>
-        <v-btn
-          variant="text"
+        <custom-btn
+          type="show"
+          label="إلغاء"
+          icon="mdi-close"
           color="grey-darken-1"
+          variant="text"
           class="font-weight-bold"
-          @click="dispatchDialog = false"
-        >
-          إلغاء
-        </v-btn>
-        <v-btn
+          :click="() => { dispatchDialog = false }"
+        />
+        <custom-btn
+          type="show"
+          label="تأكيد الترحيل الرسمي"
+          icon="mdi-check-decagram"
           color="success"
-          rounded="lg"
+          variant="flat"
           class="font-weight-bold px-6"
-          prepend-icon="mdi-check-decagram"
           :loading="dispatchingLoading"
-          @click="executeDispatchToControl"
-        >
-          تأكيد الترحيل الرسمي
-        </v-btn>
+          :click="executeDispatchToControl"
+        />
       </template>
     </custom-dialog>
 
@@ -1032,23 +1026,25 @@
       </p>
 
       <template #actions>
-        <v-btn
-          variant="text"
+        <custom-btn
+          type="show"
+          label="تراجع"
+          icon="mdi-close"
           color="grey-darken-1"
+          variant="text"
           class="font-weight-bold"
-          @click="rollbackDialog = false"
-        >
-          تراجع
-        </v-btn>
-        <v-btn
+          :click="() => { rollbackDialog = false }"
+        />
+        <custom-btn
+          type="show"
+          label="تأكيد إلغاء الترحيل"
+          icon="mdi-close"
           color="warning"
-          rounded="lg"
+          variant="flat"
           class="font-weight-bold px-6"
           :loading="rollbackLoading"
-          @click="executeRollbackDispatch"
-        >
-          تأكيد إلغاء الترحيل
-        </v-btn>
+          :click="executeRollbackDispatch"
+        />
       </template>
     </custom-dialog>
 
@@ -1160,15 +1156,15 @@
       </div>
 
       <template #actions>
-        <v-btn
+        <custom-btn
+          type="show"
+          label="إغلاق"
+          icon="mdi-close"
           color="primary"
           variant="flat"
-          rounded="lg"
           class="font-weight-bold px-6"
-          @click="psychometricsDialog = false"
-        >
-          إغلاق
-        </v-btn>
+          :click="() => { psychometricsDialog = false }"
+        />
       </template>
     </custom-dialog>
 
@@ -1333,19 +1329,24 @@
             يمكنك فتح كشف رصد أي اختبار مستقل أو استعراض الكشف الشامل للمركز
           </div>
           <div class="d-flex gap-2">
-            <v-btn variant="tonal" color="grey" rounded="lg" class="font-weight-bold px-4" @click="schoolExamsDialog = false">
-              إغلاق
-            </v-btn>
-            <v-btn
+            <custom-btn
+              type="show"
+              label="إغلاق"
+              icon="mdi-close"
+              color="grey"
+              variant="tonal"
+              class="font-weight-bold px-4"
+              :click="() => { schoolExamsDialog = false }"
+            />
+            <custom-btn
+              type="show"
+              label="فتح كشف درجات المركز بالكامل"
+              icon="mdi-clipboard-list-outline"
               color="indigo"
               variant="flat"
-              rounded="lg"
-              prepend-icon="mdi-clipboard-list-outline"
               class="font-weight-bold px-4"
-              @click="openSchoolRoster(selectedSchoolDialogItem); schoolExamsDialog = false;"
-            >
-              فتح كشف درجات المركز بالكامل
-            </v-btn>
+              :click="() => { openSchoolRoster(selectedSchoolDialogItem); schoolExamsDialog = false; }"
+            />
           </div>
         </div>
       </template>
@@ -1355,7 +1356,13 @@
     <v-snackbar v-model="snackbar.show" :color="snackbar.color" timeout="4000" location="top left">
       {{ snackbar.text }}
       <template #actions>
-        <v-btn variant="text" @click="snackbar.show = false">إغلاق</v-btn>
+        <custom-btn
+          type="show"
+          label="إغلاق"
+          icon="mdi-close"
+          variant="text"
+          :click="() => { snackbar.show = false }"
+        />
       </template>
     </v-snackbar>
   </div>

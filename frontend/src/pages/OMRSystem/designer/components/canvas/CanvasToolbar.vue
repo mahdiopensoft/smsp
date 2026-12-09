@@ -22,44 +22,56 @@
 
       <!-- Proportional Zoom -->
       <div class="d-flex align-center rounded-lg px-1 border" style="background: rgba(var(--v-theme-surface-variant), 0.3);">
-        <v-btn icon size="small" variant="text" :disabled="zoomLevel <= 0.4" @click="$emit('zoom-out')">
-          <v-icon size="18">mdi-magnify-minus-outline</v-icon>
-        </v-btn>
+        <custom-btn
+          type="show"
+          :isIcon="true"
+          icon="mdi-magnify-minus-outline"
+          variant="text"
+          :disabled="zoomLevel <= 0.4"
+          :click="() => { $emit('zoom-out') }"
+        />
         <span class="text-caption font-weight-bold px-2 font-mono" style="min-width: 44px; text-align: center;">
           {{ Math.round(currentZoomDisplay * 100) }}%
         </span>
-        <v-btn icon size="small" variant="text" :disabled="zoomLevel >= 3.0" @click="$emit('zoom-in')">
-          <v-icon size="18">mdi-magnify-plus-outline</v-icon>
-        </v-btn>
-        <v-btn icon size="small" variant="text" title="إعادة ضبط" @click="$emit('reset-zoom')">
-          <v-icon size="16">mdi-refresh</v-icon>
-        </v-btn>
+        <custom-btn
+          type="show"
+          :isIcon="true"
+          icon="mdi-magnify-plus-outline"
+          variant="text"
+          :disabled="zoomLevel >= 3.0"
+          :click="() => { $emit('zoom-in') }"
+        />
+        <custom-btn
+          type="show"
+          :isIcon="true"
+          label="إعادة ضبط"
+          icon="mdi-refresh"
+          variant="text"
+          title="إعادة ضبط"
+          :click="() => { $emit('reset-zoom') }"
+        />
       </div>
 
       <!-- Shading Simulator Buttons -->
-      <v-btn
-        size="small"
-        variant="tonal"
+      <custom-btn
+        type="show"
+        label="تظليل تجريبي"
+        icon="mdi-dice-5-outline"
         color="info"
-        rounded="lg"
+        variant="tonal"
         class="font-weight-bold"
-        prepend-icon="mdi-dice-5-outline"
-        @click="$emit('random-shade')"
-      >
-        تظليل تجريبي
-      </v-btn>
-      <v-btn
-        v-if="hasSimulatedAnswers"
-        size="small"
-        variant="text"
+        :click="() => { $emit('random-shade') }"
+      />
+      <custom-btn
+        type="show"
+        label="مسح"
+        icon="mdi-delete-sweep-outline"
         color="error"
-        rounded="lg"
+        variant="text"
+        v-if="hasSimulatedAnswers"
         class="font-weight-bold"
-        prepend-icon="mdi-delete-sweep-outline"
-        @click="$emit('clear-shade')"
-      >
-        مسح
-      </v-btn>
+        :click="() => { $emit('clear-shade') }"
+      />
 
       <!-- Presentation / Layout Mode Switcher -->
       <v-btn-toggle
@@ -85,50 +97,42 @@
     </div>
 
     <div class="d-flex align-center gap-2">
-      <v-btn
-        variant="tonal"
+      <custom-btn
+        type="show"
+        label="تصدير JSON"
+        icon="mdi-code-json"
         color="indigo"
-        size="small"
-        rounded="lg"
-        class="font-weight-bold"
-        prepend-icon="mdi-code-json"
-        @click="$emit('export-json')"
-      >
-        تصدير JSON
-      </v-btn>
-      <v-btn
         variant="tonal"
-        color="secondary"
-        size="small"
-        rounded="lg"
         class="font-weight-bold"
-        prepend-icon="mdi-printer"
-        @click="$emit('print')"
-      >
-        طباعة
-      </v-btn>
-      <v-btn
+        :click="() => { $emit('export-json') }"
+      />
+      <custom-btn
+        type="show"
+        label="طباعة"
+        icon="mdi-printer"
+        color="secondary"
+        variant="tonal"
+        class="font-weight-bold"
+        :click="() => { $emit('print') }"
+      />
+      <custom-btn
+        type="show"
+        label="تنزيل صورة (600 DPI)"
+        icon="mdi-file-image-outline"
         color="teal-darken-1"
         variant="tonal"
-        size="small"
-        rounded="lg"
         class="font-weight-bold"
-        prepend-icon="mdi-file-image-outline"
-        @click="$emit('export-png')"
-      >
-        تنزيل صورة (600 DPI)
-      </v-btn>
-      <v-btn
+        :click="() => { $emit('export-png') }"
+      />
+      <custom-btn
+        type="show"
+        label="تنزيل PDF"
+        icon="mdi-file-pdf-box"
         color="deep-orange-darken-1"
         variant="tonal"
-        size="small"
-        rounded="lg"
         class="font-weight-bold"
-        prepend-icon="mdi-file-pdf-box"
-        @click="$emit('export-pdf')"
-      >
-        تنزيل PDF
-      </v-btn>
+        :click="() => { $emit('export-pdf') }"
+      />
     </div>
   </div>
 </template>
