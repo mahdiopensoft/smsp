@@ -1102,21 +1102,34 @@ export default {
         const res_data = res?.data?.data;
         if (method == "push") {
           this.updateScreensStatus(res_data?.screen_id, res_data);
+          this.$snack("success", {
+            message: `${screen?.screen} ( ${res_data?.sync_status_display || "تمت المزامنة"} )`,
+          });
+        } else {
+          const created = res_data?.created ?? 0;
+          const updated = res_data?.updated ?? 0;
+          const errors = res_data?.errors ?? 0;
+          screen.status = errors > 0 ? 4 : 2;
+          screen.status_name = errors > 0 ? `اكتمل مع ${errors} أخطاء` : "تمت المزامنة";
+          screen.sync_error =
+            errors > 0 && Array.isArray(res_data?.failed_records) && res_data.failed_records.length
+              ? res_data.failed_records[0]?.error || ""
+              : null;
+          this.$snack(errors > 0 ? "warning" : "success", {
+            message: `${screen?.screen}: جديد (${created})، محدّث (${updated})، أخطاء (${errors})`,
+          });
         }
-        this.$snack("success", {
-          message: `${screen?.screen} ( ${res_data?.sync_status_display} )`,
-        });
+        return true;
         // await this.getData();
       } catch (error) {
         const err = error?.response?.data;
-        if (method == "push" && !err?.success && error?.response) {
-          screen.status_name = "فشلت المزامنه";
-          screen.status = 4;
-          console.log(err);
-          screen.sync_error = err?.message;
-          return false;
-        }
-        console.log(error);
+        screen.status_name = "فشلت المزامنه";
+        screen.status = 4;
+        screen.sync_error = err?.message || error?.message || "حدث خطأ أثناء المزامنة";
+        this.$snack("error", {
+          message: `فشل ${screen?.screen}: ${screen.sync_error}`,
+        });
+        console.log(err || error);
         return false;
       } finally {
         screen[method].loading = false;
