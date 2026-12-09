@@ -188,7 +188,6 @@
                   <custom-btn
                     :label="showOverlays ? 'إخفاء التظليل' : 'إظهار التظليل'"
                     :icon="showOverlays ? 'mdi-eye-off' : 'mdi-eye'"
-                    size="small"
                     variant="tonal"
                     color="primary"
                     class="font-weight-bold"

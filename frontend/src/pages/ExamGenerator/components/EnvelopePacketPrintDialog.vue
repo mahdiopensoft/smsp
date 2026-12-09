@@ -110,7 +110,6 @@
                 :label="confirmTrackLabel"
                 icon="mdi-check"
                 color="success"
-                size="small"
                 class="font-weight-bold"
                 :loading="confirmingTrack"
                 :click="confirmCurrentTrackPrinted"
@@ -121,7 +120,6 @@
                 icon="mdi-printer-alert"
                 variant="outlined"
                 color="warning"
-                size="small"
                 :click="() => $emit('request-reprint', envelope)"
               />
             </div>

@@ -938,7 +938,6 @@
                       icon="mdi-refresh"
                       variant="outlined"
                       color="secondary"
-                      size="small"
                       class="font-weight-bold"
                       :loading="loadingStudents"
                       :click="() => fetchRegisteredStudents()"

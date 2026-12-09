@@ -851,7 +851,6 @@
                 label="تطبيق على الكل"
                 variant="tonal"
                 color="primary"
-                size="small"
                 class="font-weight-bold text-caption"
                 :click="applyPropertiesToAllQuestions"
               />

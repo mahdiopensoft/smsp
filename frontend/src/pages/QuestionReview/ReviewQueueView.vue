@@ -346,7 +346,6 @@
             <custom-btn
               text="مقارنة الإصدارات"
               icon="mdi-source-branch"
-              size="small"
               variant="outlined"
               color="primary"
               class="font-weight-bold"

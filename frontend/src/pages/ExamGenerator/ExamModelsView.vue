@@ -298,7 +298,6 @@
                   icon="mdi-file-excel-box"
                   variant="outlined"
                   color="primary"
-                  size="small"
                   class="font-weight-bold"
                   :click="goToAppendModels"
                 />
@@ -307,7 +306,6 @@
                   label="اعتماد وتسكين الطلاب"
                   icon="mdi-check-decagram"
                   color="primary"
-                  size="small"
                   class="font-weight-bold"
                   :loading="approvingExam"
                   :click="() => approveConfirmDialog = true"
@@ -511,7 +509,6 @@
                 :icon="showAnswers ? 'mdi-eye-off-outline' : 'mdi-eye-check-outline'"
                 :variant="showAnswers ? 'flat' : 'tonal'"
                 :color="showAnswers ? 'success' : 'primary'"
-                size="small"
                 class="font-weight-bold"
                 :click="() => showAnswers = !showAnswers"
               />
@@ -758,7 +755,6 @@
               icon="mdi-chevron-right"
               variant="tonal"
               color="secondary"
-              size="small"
               :disabled="previewVersionIdx <= 0"
               :click="() => previewVersionIdx = Math.max(0, previewVersionIdx - 1)"
             />
@@ -771,7 +767,6 @@
               icon="mdi-chevron-left"
               variant="tonal"
               color="secondary"
-              size="small"
               :disabled="!exam || previewVersionIdx >= exam.versions.length - 1"
               :click="() => previewVersionIdx = Math.min(exam.versions.length - 1, previewVersionIdx + 1)"
             />

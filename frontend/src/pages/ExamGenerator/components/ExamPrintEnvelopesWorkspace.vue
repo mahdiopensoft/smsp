@@ -581,7 +581,6 @@
                 label="عرض"
                 icon="mdi-magnify"
                 color="primary"
-                size="small"
                 :click="applyStage3Filters"
               />
               <custom-btn
@@ -1008,7 +1007,6 @@
           icon="mdi-sort-variant"
           variant="tonal"
           color="secondary"
-          size="small"
           :loading="inspectedLoading"
           :click="toggleInspectedOrder"
         />
@@ -1055,7 +1053,6 @@
               icon="mdi-file-document-outline"
               variant="tonal"
               color="indigo"
-              size="small"
               :click="() => { studentsDialog = false; openPacketDialog(inspectedEnvelope, 'questions') }"
             />
             <custom-btn
@@ -1065,7 +1062,6 @@
               icon="mdi-checkbox-marked-circle-outline"
               variant="tonal"
               color="teal-darken-1"
-              size="small"
               :click="() => { studentsDialog = false; openPacketDialog(inspectedEnvelope, 'omr_sheets') }"
             />
           </div>

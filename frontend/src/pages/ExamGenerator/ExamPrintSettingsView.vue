@@ -74,7 +74,6 @@
                   label="تعيين كافتراضي"
                   variant="tonal"
                   color="success"
-                  size="x-small"
                   :click="() => makeDefault(prof)"
                 />
                 <custom-btn
@@ -83,7 +82,6 @@
                   label="حذف"
                   variant="text"
                   color="error"
-                  size="x-small"
                   :click="() => deleteProfile(prof)"
                 />
               </div>
