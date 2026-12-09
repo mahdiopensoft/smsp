@@ -1633,7 +1633,7 @@ export default {
     })
 
     const examFilterParam = computed(() => {
-      const p = {}
+      const p = { is_approved: true }
       if (filterInstitutionType.value && filterInstitutionType.value !== 'all') {
         p.institution_type = filterInstitutionType.value
       }

@@ -12,6 +12,7 @@ class ExamMVS(AllMVS):
         'year': ['exact'],
         'institution_type': ['exact'],
         'examSchedule': ['exact'],
+        'is_approved': ['exact'],
         'country': ['exact'],
         'governorate': ['exact'],
         'directorate': ['exact'],
@@ -20,6 +21,14 @@ class ExamMVS(AllMVS):
 
     def get_queryset(self):
         qs = super().get_queryset()
+
+        is_approved_param = self.request.query_params.get('is_approved')
+        if is_approved_param is not None and str(is_approved_param).strip() != '':
+            val_str = str(is_approved_param).strip().lower()
+            if val_str in ('true', '1', 'yes'):
+                qs = qs.filter(is_approved=True)
+            elif val_str in ('false', '0', 'no'):
+                qs = qs.filter(is_approved=False)
 
         inst_type = self.request.query_params.get('institution_type')
         if inst_type and inst_type != 'all':

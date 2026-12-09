@@ -134,7 +134,7 @@
     <!-- Header Control Bar for Booklet (تصميم موحد متناسق بسطرين واضحين بدون انكسار) -->
     <div class="main-card rounded-2xl pa-3 mb-3 border bg-white">
       <!-- Row 1: Target Mode & Print Actions -->
-      <div class="d-flex align-center justify-space-between flex-wrap gap-2 pb-2.5 border-b">
+      <div class="d-flex align-center justify-space-between flex-wrap gap-2 pb-3 border-b">
         <div class="d-flex align-center gap-2 flex-wrap flex-grow-1">
           <!-- Target Mode Toggle: Official General vs Student Preview -->
           <v-btn-toggle

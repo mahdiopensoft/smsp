@@ -1,21 +1,19 @@
 <template>
   <div class="exam-envelopes-workspace">
-    <!-- Official 4-Stage Interactive Workflow Stepper -->
-    <div class="workflow-stepper-shell rounded-2xl border border-slate-200 bg-white pa-3 mb-5">
-      <div class="d-flex align-center justify-space-between flex-wrap gap-2 pb-3 mb-3 border-b border-slate-200 px-1">
+    <!-- Official 4-Stage Clean Sequential Stepper -->
+    <div class="workflow-stepper-shell rounded-xl border border-slate-200 bg-white pa-4 mb-4">
+      <div class="d-flex align-center justify-space-between flex-wrap gap-3 pb-3 mb-3 border-b border-slate-200">
         <div class="d-flex align-center gap-2">
           <v-icon size="18" color="primary">mdi-timeline-check-outline</v-icon>
-          <span class="text-subtitle-2 font-weight-black text-slate-800">مراحل التجهيز والمظاريف والطباعة السرية</span>
+          <span class="text-body-2 font-weight-medium text-slate-700">مراحل التجهيز والمظاريف والطباعة السرية</span>
         </div>
-        <div class="d-flex align-center gap-2">
+        <div class="d-flex align-center gap-3">
           <custom-btn
             type="show"
             label="الإعدادات العامة"
             icon="mdi-cog-outline"
             variant="outlined"
             color="primary"
-            size="small"
-            class="font-weight-bold"
             :click="() => $router.push('/exam-print-settings')"
           />
           <custom-btn
@@ -24,7 +22,6 @@
             icon="mdi-refresh"
             variant="tonal"
             color="secondary"
-            size="small"
             :loading="loading || stage3Loading"
             :click="loadAll"
           />
@@ -37,33 +34,20 @@
           :key="st.value"
           type="button"
           class="workflow-step-card"
+          :title="st.subtitle"
           :class="{
             'is-active': activeStep === st.value,
             'is-done': st.done && activeStep !== st.value,
           }"
           @click="switchWorkflowStep(st.value)"
         >
-          <div class="d-flex align-center justify-space-between w-100 mb-1.5">
-            <div class="d-flex align-center gap-2">
-              <span class="step-index-badge">
-                <v-icon v-if="st.done && activeStep !== st.value" size="14">mdi-check</v-icon>
-                <span v-else>{{ st.value }}</span>
-              </span>
-              <v-icon size="17" class="step-card-icon">{{ st.icon }}</v-icon>
-            </div>
-            <v-chip
-              v-if="st.badge"
-              size="x-small"
-              :color="activeStep === st.value ? 'primary' : (st.done ? 'success' : 'secondary')"
-              :variant="activeStep === st.value ? 'flat' : 'tonal'"
-              class="font-weight-bold font-mono"
-            >
-              {{ st.badge }}
-            </v-chip>
-          </div>
-          <div class="step-card-title">{{ st.label }}</div>
-          <div class="step-card-sub">{{ st.subtitle }}</div>
-          <v-icon v-if="idx < workflowSteps.length - 1" size="16" class="step-connector-arrow d-none d-lg-inline-flex">
+          <span class="step-index-badge">
+            <v-icon v-if="st.done && activeStep !== st.value" size="13">mdi-check</v-icon>
+            <span v-else>{{ st.value }}</span>
+          </span>
+          <v-icon size="17" class="step-card-icon">{{ st.icon }}</v-icon>
+          <span class="step-card-title">{{ st.label }}</span>
+          <v-icon v-if="idx < workflowSteps.length - 1" size="15" class="step-connector-arrow d-none d-lg-inline-flex">
             mdi-chevron-left
           </v-icon>
         </button>
@@ -395,9 +379,21 @@
             </template>
             <template v-else-if="key === 'examCenterName'">
               <div>
-                <div class="font-weight-bold text-body-2">
-                  {{ item.examCenterName }}
-                  <span v-if="item.examCenterCode" class="text-caption font-mono text-medium-emphasis">({{ item.examCenterCode }})</span>
+                <div class="text-body-2">
+                  <button
+                    v-if="!previewMode && item.exam_center_id"
+                    type="button"
+                    class="envelope-code-link font-weight-medium text-slate-900 text-right"
+                    title="اضغط للدخول إلى مظاريف هذا المركز فقط"
+                    @click="openCenterEnvelopes(item)"
+                  >
+                    {{ item.examCenterName }}
+                    <span v-if="item.examCenterCode" class="text-caption font-mono text-primary">({{ item.examCenterCode }})</span>
+                  </button>
+                  <template v-else>
+                    <span class="font-weight-medium">{{ item.examCenterName }}</span>
+                    <span v-if="item.examCenterCode" class="text-caption font-mono text-medium-emphasis">({{ item.examCenterCode }})</span>
+                  </template>
                 </div>
                 <div class="text-caption text-medium-emphasis">
                   {{ item.governorateName }} / {{ item.directorateName }}
@@ -602,6 +598,37 @@
         </v-row>
       </div>
 
+      <!-- Focused Center Context Bar (when drilled into a single center) -->
+      <div
+        v-if="selectedCenterSummary"
+        class="rounded-xl border border-primary bg-white pa-3 mb-4 d-flex align-center justify-space-between flex-wrap gap-3"
+      >
+        <div class="d-flex align-center gap-2 flex-wrap">
+          <v-icon color="primary" size="20">mdi-office-building-marker-outline</v-icon>
+          <span class="text-body-2 font-weight-medium text-slate-900">
+            مظاريف المركز: {{ selectedCenterSummary.name }}
+            <span v-if="selectedCenterSummary.code" class="text-caption font-mono text-primary">({{ selectedCenterSummary.code }})</span>
+          </span>
+          <v-chip label size="small" color="primary" variant="tonal" class="font-mono">
+            الإجمالي: {{ selectedCenterSummary.total }}
+          </v-chip>
+          <v-chip label size="small" color="success" variant="tonal" class="font-mono">
+            مكتمل / مختوم: {{ selectedCenterSummary.printed }}
+          </v-chip>
+          <v-chip label size="small" color="secondary" variant="tonal" class="font-mono">
+            المتبقي: {{ selectedCenterSummary.remaining }}
+          </v-chip>
+        </div>
+        <custom-btn
+          type="show"
+          label="عرض جميع المراكز"
+          icon="mdi-arrow-right"
+          variant="outlined"
+          color="secondary"
+          :click="resetStage3Filters"
+        />
+      </div>
+
       <!-- ONE Single Nationwide Server-Paginated Unified Custom Data Table -->
       <div class="main-card rounded-2xl overflow-hidden">
         <custom-data-table
@@ -639,9 +666,21 @@
 
             <template v-else-if="key === 'examCenterName'">
               <div>
-                <div class="font-weight-bold text-body-2 text-slate-900">
-                  {{ item.examCenterName }}
-                  <span v-if="item.examCenterCode" class="text-caption font-mono text-primary">({{ item.examCenterCode }})</span>
+                <div class="text-body-2 text-slate-900">
+                  <button
+                    v-if="item.exam_center_id"
+                    type="button"
+                    class="envelope-code-link font-weight-medium text-slate-900 text-right"
+                    title="اضغط لعرض مظاريف هذا المركز فقط"
+                    @click="openCenterEnvelopes(item)"
+                  >
+                    {{ item.examCenterName }}
+                    <span v-if="item.examCenterCode" class="text-caption font-mono text-primary">({{ item.examCenterCode }})</span>
+                  </button>
+                  <template v-else>
+                    <span class="font-weight-medium">{{ item.examCenterName }}</span>
+                    <span v-if="item.examCenterCode" class="text-caption font-mono text-primary">({{ item.examCenterCode }})</span>
+                  </template>
                 </div>
                 <div class="text-caption text-medium-emphasis">
                   {{ item.governorateName }} / {{ item.directorateName }}
@@ -804,9 +843,9 @@
     >
       <div v-if="currentGuidedEnvelope" class="py-2">
         <v-alert type="warning" variant="tonal" class="rounded-xl mb-3" icon="mdi-pause-octagon-outline">
-          <div class="font-weight-black mb-1">
+          <div class="font-weight-bold mb-1">
             المظروف الحالي: {{ currentGuidedEnvelope.envelope_code }}
-            ({{ currentGuidedEnvelope.envelope_number }} / {{ currentGuidedEnvelope.total_envelopes_in_center }})
+            ({{ currentGuidedEnvelope.envelope_number }} من {{ currentGuidedEnvelope.total_envelopes_in_center }} في المركز)
           </div>
           <div class="text-caption">
             المركز: <strong>{{ currentGuidedEnvelope.examCenterName }}</strong>
@@ -814,6 +853,32 @@
             • الإجمالي: <strong>{{ currentGuidedEnvelope.total_sheets }}</strong> ورقة
           </div>
         </v-alert>
+
+        <!-- Live Center Progress Summary (Total / Printed / Remaining in this Center) -->
+        <div class="guided-center-stats rounded-xl border border-slate-200 bg-white pa-3 mb-3">
+          <div class="d-flex align-center justify-space-between mb-2">
+            <span class="text-caption font-weight-medium text-slate-700">
+              موقف الطباعة في مركز: <strong class="text-slate-900">{{ currentGuidedEnvelope.examCenterName }}</strong>
+            </span>
+            <span class="text-caption text-medium-emphasis font-mono">
+              المظروف {{ guidedIndex + 1 }} / {{ guidedList.length }} في القائمة
+            </span>
+          </div>
+          <div class="guided-center-stats-grid">
+            <div class="guided-stat-cell">
+              <span class="text-caption text-medium-emphasis">إجمالي مظاريف المركز</span>
+              <strong class="font-mono text-body-2 text-slate-900">{{ guidedCenterStats.total }}</strong>
+            </div>
+            <div class="guided-stat-cell">
+              <span class="text-caption text-medium-emphasis">تمت طباعته / مختوم</span>
+              <strong class="font-mono text-body-2 text-success">{{ guidedCenterStats.printed }}</strong>
+            </div>
+            <div class="guided-stat-cell">
+              <span class="text-caption text-medium-emphasis">المتبقي في المركز</span>
+              <strong class="font-mono text-body-2 text-primary">{{ guidedCenterStats.remaining }}</strong>
+            </div>
+          </div>
+        </div>
 
         <!-- Live 3-Track Status Inside Guided Flow -->
         <div class="guided-tracks-box rounded-xl border border-slate-200 bg-slate-50 pa-3 mb-3">
@@ -1427,6 +1492,47 @@ export default {
       return this.guidedList[this.guidedIndex] || null
     },
 
+    guidedCenterStats() {
+      const cur = this.currentGuidedEnvelope
+      if (!cur) return { total: 0, printed: 0, remaining: 0 }
+      const centerKey = cur.exam_center_id || cur.exam_center || cur.examCenterName
+      const allKnown = (this.envelopes && this.envelopes.length >= this.guidedList.length)
+        ? this.envelopes
+        : this.guidedList
+      const sameCenter = allKnown.filter(
+        e => (e.exam_center_id || e.exam_center || e.examCenterName) === centerKey,
+      )
+      const total = Math.max(Number(cur.total_envelopes_in_center || 0), sameCenter.length)
+      const printed = sameCenter.filter(
+        e => e.status === 'printed' || e.status === 'verified_sealed' || (e.questions_printed && e.omr_printed && e.label_printed),
+      ).length
+      const remaining = Math.max(0, total - printed)
+      return { total, printed, remaining }
+    },
+
+    selectedCenterSummary() {
+      if (!this.filterCenterId) return null
+      const meta = (this.geoFacets.centers || []).find(c => c.id === this.filterCenterId)
+      const rows = this.stage3Envelopes || []
+      const firstRow = rows[0] || null
+      const total = Math.max(
+        Number(this.stage3Pagination?.count || 0),
+        Number(firstRow?.total_envelopes_in_center || 0),
+        rows.length,
+      )
+      const printed = rows.filter(
+        e => e.status === 'printed' || e.status === 'verified_sealed' || (e.questions_printed && e.omr_printed && e.label_printed),
+      ).length
+      return {
+        id: this.filterCenterId,
+        name: meta?.name || firstRow?.examCenterName || 'المركز المحدد',
+        code: meta?.code || firstRow?.examCenterCode || '',
+        total,
+        printed,
+        remaining: Math.max(0, total - printed),
+      }
+    },
+
     printMeta() {
       return {
         examTitle: this.exam?.title || '',
@@ -1577,6 +1683,18 @@ export default {
       this.filterCenterId = env.exam_center_id || null
       this.filterStatus = 'all'
       this.filterSearch = env.envelope_code || ''
+      this.activeStep = 3
+      this.applyStage3Filters()
+    },
+
+    openCenterEnvelopes(item) {
+      const centerId = item?.exam_center_id || item?.exam_center || null
+      if (!centerId) return
+      this.filterGovId = item.governorate_id || null
+      this.filterDirId = item.directorate_id || null
+      this.filterCenterId = centerId
+      this.filterStatus = 'all'
+      this.filterSearch = ''
       this.activeStep = 3
       this.applyStage3Filters()
     },
@@ -2004,60 +2122,60 @@ export default {
 }
 
 .workflow-stepper-shell {
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
 }
 
 .workflow-steps-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .workflow-step-card {
   position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
   text-align: right;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
   background: #f8fafc;
   color: #334155;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
 .workflow-step-card:hover {
-  border-color: rgba(var(--v-theme-primary), 0.45);
+  border-color: rgba(var(--v-theme-primary), 0.42);
   background: #ffffff;
-  transform: translateY(-1px);
 }
 
 .workflow-step-card.is-active {
   background: rgba(var(--v-theme-primary), 0.06);
   border-color: rgb(var(--v-theme-primary));
-  box-shadow: 0 4px 14px rgba(var(--v-theme-primary), 0.12);
 }
 
 .workflow-step-card.is-done {
   background: #ffffff;
-  border-color: rgba(22, 163, 74, 0.35);
+  border-color: rgba(22, 163, 74, 0.32);
 }
 
 .step-index-badge {
-  width: 24px;
-  height: 24px;
-  border-radius: 8px;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 6px;
   background: #e2e8f0;
-  color: #334155;
+  color: #475569;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.76rem;
-  font-weight: 900;
+  font-size: 0.74rem;
+  font-weight: 500;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  transition: all 0.18s ease;
+  transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .workflow-step-card.is-active .step-index-badge {
@@ -2072,6 +2190,7 @@ export default {
 
 .step-card-icon {
   color: #64748b;
+  flex-shrink: 0;
 }
 
 .workflow-step-card.is-active .step-card-icon {
@@ -2083,27 +2202,23 @@ export default {
 }
 
 .step-card-title {
-  font-size: 0.84rem;
-  font-weight: 900;
-  color: #0f172a;
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: #1e293b;
   line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .workflow-step-card.is-active .step-card-title {
   color: rgb(var(--v-theme-primary));
-}
-
-.step-card-sub {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: #64748b;
-  margin-top: 3px;
-  line-height: 1.35;
+  font-weight: 500;
 }
 
 .step-connector-arrow {
   position: absolute;
-  left: -13px;
+  left: -12px;
   top: 50%;
   transform: translateY(-50%);
   color: #94a3b8;
@@ -2172,6 +2287,24 @@ export default {
   justify-content: space-between;
   padding: 8px 12px;
   border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+}
+
+.guided-center-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.guided-stat-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
   background: #f8fafc;
   border: 1px solid rgba(148, 163, 184, 0.24);
 }

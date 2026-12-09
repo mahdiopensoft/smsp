@@ -22,18 +22,39 @@ def protected_media_view(request, path):
         if request.user and request.user.is_authenticated:
             is_authorized = True
 
-        # 2. Check query param or header token
+        # 2. Check query param, Authorization header, or access token cookie
         if not is_authorized:
-            token = request.GET.get('token')
-            auth_header = request.META.get('HTTP_AUTHORIZATION')
-            raw_token = token or (auth_header.split()[1] if (auth_header and ' ' in auth_header) else None)
-            if raw_token:
+            auth_header = request.META.get('HTTP_AUTHORIZATION') or ''
+            header_token = auth_header.split()[1] if ' ' in auth_header else None
+            candidate_tokens = [
+                request.GET.get('token'),
+                header_token,
+                request.COOKIES.get('oss_at'),
+                request.COOKIES.get('access_token'),
+            ]
+            from rest_framework_simplejwt.authentication import JWTAuthentication
+            jwt_auth = JWTAuthentication()
+            for raw_token in candidate_tokens:
+                if not raw_token:
+                    continue
                 try:
-                    from rest_framework_simplejwt.authentication import JWTAuthentication
-                    jwt_auth = JWTAuthentication()
                     validated_token = jwt_auth.get_validated_token(raw_token)
                     user = jwt_auth.get_user(validated_token)
                     if user and user.is_authenticated:
+                        is_authorized = True
+                        break
+                except Exception:
+                    continue
+
+        # 3. Also accept valid signed oss_rt HttpOnly refresh cookie for same-origin <img> tags
+        #    when the short-lived access token in ?token= just expired/rotated (same as get_annotated_image).
+        if not is_authorized:
+            rt_cookie = request.COOKIES.get('oss_rt')
+            if rt_cookie:
+                try:
+                    from rest_framework_simplejwt.tokens import RefreshToken
+                    rt = RefreshToken(rt_cookie)
+                    if rt.get('user_id'):
                         is_authorized = True
                 except Exception:
                     pass

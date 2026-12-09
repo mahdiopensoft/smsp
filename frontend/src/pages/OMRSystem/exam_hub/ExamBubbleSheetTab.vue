@@ -3,7 +3,7 @@
     <!-- Sheet Controls Bar (تصميم موحد، مدمج وهادئ بسطرين فقط يمنع التكدس والتشتت) -->
     <div class="main-card rounded-2xl pa-3 mb-3 border bg-white">
       <!-- Row 1: Setup Configuration & Primary Actions -->
-      <div class="d-flex align-center justify-space-between flex-wrap gap-2 pb-2.5 border-b">
+      <div class="d-flex align-center justify-space-between flex-wrap gap-2 pb-3 border-b">
         <div class="d-flex align-center gap-2 flex-wrap flex-grow-1">
           <!-- Target Selection Mode -->
           <v-btn-toggle
@@ -14,13 +14,13 @@
             variant="outlined"
             rounded="lg"
           >
-            <v-btn value="all_students" class="font-weight-bold px-2.5" prepend-icon="mdi-account-group">
+            <v-btn value="all_students" class="font-weight-bold px-3" prepend-icon="mdi-account-group">
               الدفعة كاملة
             </v-btn>
-            <v-btn value="student" class="font-weight-bold px-2.5" prepend-icon="mdi-account">
+            <v-btn value="student" class="font-weight-bold px-3" prepend-icon="mdi-account">
               طالب محدد
             </v-btn>
-            <v-btn value="blank" class="font-weight-bold px-2.5" prepend-icon="mdi-file-outline">
+            <v-btn value="blank" class="font-weight-bold px-3" prepend-icon="mdi-file-outline">
               نموذج عام
             </v-btn>
           </v-btn-toggle>
