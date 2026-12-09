@@ -17,8 +17,9 @@ PLATFORM_SYNC_RETRY_DELAY = 0.5       # seconds between retry attempts
 PLATFORM_SYNC_TIMESTAMP_TOLERANCE = 600  # seconds (10 min) — reject older requests
 
 # =============================================================================
-# Gate Sync Settings (SYNC_*) — Direct Control <-> SMSP & Portal Sync
+# Gate Sync Settings (SYNC_*) — SMSP as Pure Receiver (Control Pushes -> SMSP)
 # =============================================================================
+IS_SYNC_RECIVER = True
 CONTROL_BACKEND_URL = config("CONTROL_BACKEND_URL", default="http://127.0.0.1:8000")
 CONTROL_SYNC_SYSTEM_ID = config("CONTROL_SYNC_SYSTEM_ID", default="uds-001")
 CONTROL_SYNC_SECRET_KEY = config(

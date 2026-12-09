@@ -1,6 +1,9 @@
 import re
 import uuid
 from django.db import transaction
+from django.db.models import Q
+from django.db.models import Q
+from django.db.models import Q
 from OpenSoftCoreV41.common.models.Branch import Organization
 from OpenSoftCoreV41.common.models.Country import Country
 from OpenSoftCoreV41.common.models.Directorate import Directorate
@@ -115,7 +118,7 @@ def upsert_country(payload: dict):
         return instance, False, matched_by
 
 
-def _resolve_governorate(ex_id=None, code=None, country=None, name_ar=None):
+def _resolve_governorate(ex_id=None, code=None, country=None, name_ar=None, name_en=None):
     qs = Governorate.objects.filter(is_deleted=False)
     u = _parse_optional_uuid(ex_id)
     if u:
@@ -134,6 +137,11 @@ def _resolve_governorate(ex_id=None, code=None, country=None, name_ar=None):
         m = sub.filter(name_ar__iexact=n).first()
         if m:
             return m, 'name_ar'
+    ne = _clean_optional_str(name_en, max_len=150)
+    if ne:
+        m = qs.filter(name_en__iexact=ne).first()
+        if m:
+            return m, 'name_en'
     return None, None
 
 
@@ -152,7 +160,7 @@ def upsert_governorate(payload: dict):
         if cid:
             country = Country.objects.filter(id=cid, is_deleted=False).first()
 
-    instance, matched_by = _resolve_governorate(ex_id=ex_id, code=code, country=country, name_ar=name_ar)
+    instance, matched_by = _resolve_governorate(ex_id=ex_id, code=code, country=country, name_ar=name_ar, name_en=name_en)
     with transaction.atomic():
         if instance is None:
             if not name_ar:
@@ -178,7 +186,7 @@ def upsert_governorate(payload: dict):
         return instance, False, matched_by
 
 
-def _resolve_directorate(ex_id=None, code=None, governorate=None, name_ar=None):
+def _resolve_directorate(ex_id=None, code=None, governorate=None, name_ar=None, name_en=None):
     qs = Directorate.objects.filter(is_deleted=False)
     u = _parse_optional_uuid(ex_id)
     if u:
@@ -197,6 +205,12 @@ def _resolve_directorate(ex_id=None, code=None, governorate=None, name_ar=None):
         m = sub.filter(name_ar__iexact=n).first()
         if m:
             return m, 'name_ar'
+    ne = _clean_optional_str(name_en, max_len=150)
+    if ne:
+        sub = qs.filter(fk_governorate=governorate) if governorate else qs
+        m = sub.filter(name_en__iexact=ne).first()
+        if m:
+            return m, 'name_en'
     return None, None
 
 
@@ -215,7 +229,7 @@ def upsert_directorate(payload: dict):
         if gid:
             gov = Governorate.objects.filter(id=gid, is_deleted=False).first()
 
-    instance, matched_by = _resolve_directorate(ex_id=ex_id, code=code, governorate=gov, name_ar=name_ar)
+    instance, matched_by = _resolve_directorate(ex_id=ex_id, code=code, governorate=gov, name_ar=name_ar, name_en=name_en)
     with transaction.atomic():
         if instance is None:
             if not name_ar:
@@ -223,7 +237,7 @@ def upsert_directorate(payload: dict):
             kwargs = {
                 'name_ar': name_ar,
                 'name_en': name_en or name_ar,
-                'code': code or '',
+                'code': (code[:10] if code else (ex_id.hex[:10] if ex_id else '')),
                 'fk_governorate': gov,
             }
             if ex_id:
@@ -241,7 +255,7 @@ def upsert_directorate(payload: dict):
         return instance, False, matched_by
 
 
-def _resolve_region(ex_id=None, code=None, directorate=None, name_ar=None):
+def _resolve_region(ex_id=None, code=None, directorate=None, name_ar=None, name_en=None):
     qs = Region.objects.filter(is_deleted=False)
     u = _parse_optional_uuid(ex_id)
     if u:
@@ -260,6 +274,12 @@ def _resolve_region(ex_id=None, code=None, directorate=None, name_ar=None):
         m = sub.filter(name_ar__iexact=n).first()
         if m:
             return m, 'name_ar'
+    ne = _clean_optional_str(name_en, max_len=150)
+    if ne:
+        sub = qs.filter(fk_directorate=directorate) if directorate else qs
+        m = sub.filter(name_en__iexact=ne).first()
+        if m:
+            return m, 'name_en'
     return None, None
 
 
@@ -278,7 +298,7 @@ def upsert_region(payload: dict):
         if did:
             dir_obj = Directorate.objects.filter(id=did, is_deleted=False).first()
 
-    instance, matched_by = _resolve_region(ex_id=ex_id, code=code, directorate=dir_obj, name_ar=name_ar)
+    instance, matched_by = _resolve_region(ex_id=ex_id, code=code, directorate=dir_obj, name_ar=name_ar, name_en=name_en)
     with transaction.atomic():
         if instance is None:
             if not name_ar:
@@ -286,7 +306,7 @@ def upsert_region(payload: dict):
             kwargs = {
                 'name_ar': name_ar,
                 'name_en': name_en or name_ar,
-                'code': code or '',
+                'code': (code[:10] if code else (ex_id.hex[:10] if ex_id else '')),
                 'fk_directorate': dir_obj,
             }
             if ex_id:
@@ -294,8 +314,15 @@ def upsert_region(payload: dict):
             instance = Region.objects.create(**kwargs)
             return instance, True, matched_by
 
+        if name_ar and dir_obj:
+            conflict = Region.objects.filter(
+                is_deleted=False, name_ar__iexact=name_ar, fk_directorate=dir_obj
+            ).exclude(id=instance.id).first()
+            if conflict is not None:
+                instance = conflict
+
         changed = False
-        for attr, val in (('ex_id', ex_id), ('code', code), ('name_ar', name_ar), ('name_en', name_en), ('fk_directorate', dir_obj)):
+        for attr, val in (('ex_id', ex_id), ('code', code[:10] if code else None), ('name_ar', name_ar), ('name_en', name_en), ('fk_directorate', dir_obj)):
             if val is not None and val != '' and getattr(instance, attr, None) != val:
                 setattr(instance, attr, val)
                 changed = True
@@ -471,14 +498,21 @@ def upsert_school_track(payload: dict):
                     instance = cand
                     matched_by = 'name_ar'
                     break
+    if instance is None and name_en:
+        instance = qs.filter(name_en__iexact=name_en).first()
+        if instance:
+            matched_by = 'name_en'
 
     with transaction.atomic():
         if instance is None:
             if not name_ar:
                 raise ValueError("name_ar مطلوب لإنشاء المسار")
+            safe_name_en = name_en
+            if safe_name_en and qs.filter(name_en__iexact=safe_name_en).exists():
+                safe_name_en = f"{safe_name_en} ({code or control_id})" if (code or control_id) else None
             instance = SchoolTrack(
                 name_ar=name_ar,
-                name_en=name_en,
+                name_en=safe_name_en,
                 code=code,
                 is_active=is_active,
                 note=note,
@@ -488,8 +522,12 @@ def upsert_school_track(payload: dict):
             instance.save()
             return instance, True, matched_by
 
+        safe_name_en = name_en
+        if safe_name_en and qs.filter(name_en__iexact=safe_name_en).exclude(id=instance.id).exists():
+            safe_name_en = instance.name_en
+
         changed = False
-        for attr, val in (('control_id', control_id), ('code', code), ('name_ar', name_ar), ('name_en', name_en)):
+        for attr, val in (('control_id', control_id), ('code', code), ('name_ar', name_ar), ('name_en', safe_name_en)):
             if val is not None and val != '' and getattr(instance, attr) != val:
                 setattr(instance, attr, val)
                 changed = True
@@ -515,6 +553,10 @@ def upsert_school_section(payload: dict):
         branch_no=payload.get('organization_branch_no'),
         org_id=payload.get('organization') or payload.get('fk_branch'),
     )
+    if org is None:
+        org = Organization.objects.filter(
+            is_deleted=False, fk_parent_organization__isnull=True
+        ).order_by('id').first() or Organization.objects.filter(is_deleted=False).order_by('id').first()
 
     qs = SchoolSection.objects.filter(is_deleted=False)
     instance = None
@@ -790,11 +832,21 @@ def upsert_student(payload: dict):
         if instance:
             matched_by = 'academic_number'
     if instance is None and student_id:
-        instance = qs.filter(student_id__iexact=student_id).first()
+        cand = qs.filter(student_id__iexact=student_id)
+        if ex_id is not None:
+            cand = cand.filter(Q(ex_id__isnull=True) | Q(ex_id=ex_id))
+        if control_id is not None:
+            cand = cand.filter(Q(control_id__isnull=True) | Q(control_id=control_id))
+        instance = cand.first()
         if instance:
             matched_by = 'student_id'
     if instance is None and name_ar and birthdate and dir_obj:
-        instance = qs.filter(name_ar__iexact=name_ar, birthdate=birthdate, directorate=dir_obj).first()
+        cand = qs.filter(name_ar__iexact=name_ar, birthdate=birthdate, directorate=dir_obj)
+        if ex_id is not None:
+            cand = cand.filter(Q(ex_id__isnull=True) | Q(ex_id=ex_id))
+        if control_id is not None:
+            cand = cand.filter(Q(control_id__isnull=True) | Q(control_id=control_id))
+        instance = cand.first()
         if instance:
             matched_by = 'name_birth_dir'
 

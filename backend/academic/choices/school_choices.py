@@ -233,7 +233,14 @@ class StudentSubjectStatusChoice:
         if value is None or value == '':
             return def_val
         try:
-            return Decimal(str(value)).quantize(Decimal('0.1'))
+            normalized = Decimal(str(value)).quantize(Decimal('0.1'))
+            valid_codes = {code for code, _ in cls.choices}
+            if normalized in valid_codes:
+                return normalized
+            # الكنترول كان يستخدم 1.0 سابقاً لحالة معتمد/منتظم قبل توحيدها إلى 0.0
+            if normalized == Decimal('1.0'):
+                return cls.REGULAR
+            return def_val
         except Exception:
             return def_val
 
