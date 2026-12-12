@@ -1,234 +1,189 @@
 """
-Pure Inbound (Receiver) Gate Sync Factories for SMSP (Question Bank).
+Gate Sync Core Inbound Factories for SMSP (Pure Receiver).
 
-Following the official OpenSoftCoreV41.gate_sync architecture:
-- Control (Sender) initiates Push (`POST /<prefix>/sync/import/` with HMAC-SHA256).
-- SMSP (Receiver, `IS_SYNC_RECIVER = True`, `can_pull = False`) receives pushed
-  batches and merges every record idempotently via `academic/utils/*_sync.py`.
-- SMSP NEVER pulls data from Control.
+All standard SMSP screens use `BaseInboundFactory(GenericModelFactory)`, which
+delegates 100% of validation, relation resolution (`RelationMapType` via `ex_id`),
+and persistence (`update_or_create_local`) to `OpenSoftCoreV41.gate_sync`'s
+`GenericModelFactory` while resolving dotted `inbound_serializer_class` strings
+loaded from `SyncScreen.settings` and bypassing redundant per-row cross-DB audit
+writes during bulk sync imports (`SyncLog` already audits every batch).
+
+Only 4 narrow subclasses override `save()` for genuine database uniqueness
+constraints in Control data.
 """
 from __future__ import annotations
 
-import logging
-from typing import Any, Callable, Dict, Optional, Tuple
+import threading
+from contextlib import contextmanager
+from typing import Any, Dict, Optional
 
-from django.utils import timezone
+from django.utils.module_loading import import_string
+from OpenSoftCoreV41.common.models.Branch import Organization
 from OpenSoftCoreV41.gate_sync.lib.factory_types import GenericModelFactory
 
-from academic.utils.control_records_sync import (
-    upsert_exam_schedule,
-    upsert_school_exam_attendance,
-    upsert_school_result_approval,
-    upsert_special_case_type,
-    upsert_student_infraction,
-    upsert_student_special_case,
-    upsert_student_subject_enrollment,
-)
-from academic.utils.core_control_sync import (
-    upsert_academic_year,
-    upsert_country,
-    upsert_directorate,
-    upsert_exam_center,
-    upsert_exam_committee,
-    upsert_governorate,
-    upsert_organization,
-    upsert_region,
-    upsert_school_center_distribution,
-    upsert_school_section,
-    upsert_school_track,
-    upsert_student,
-    upsert_student_enrollment,
-    upsert_student_seat_assignment,
-)
-from academic.utils.exam_period_sync import upsert_school_exam_period
-from academic.utils.school_class_subject_sync import upsert_school_class_subject
-from academic.utils.school_class_track_sync import upsert_school_class_track
-from academic.utils.school_level_sync import upsert_school_level
-from academic.utils.school_subject_sync import upsert_school_subject
-from academic.utils.student_metadata_sync import (
-    upsert_guardian,
-    upsert_religion,
-    upsert_student_classification,
+from academic.models import (
+    SchoolClassTrack,
+    StudentSeatAssignment,
+    StudentSubjectEnrollment,
 )
 
-logger = logging.getLogger(__name__)
+_sync_tls = threading.local()
+_audit_log_lock = threading.Lock()
+_audit_log_patched = False
 
 
-def _mark_sync_metadata(instance, system_id: Optional[str], is_deleted: Optional[bool] = None):
-    """Stamp source_system, last_synced_at, and optional soft-delete state."""
-    update_fields = []
-    if hasattr(instance, 'source_system'):
-        src = system_id or 'control'
-        if instance.source_system != src:
-            instance.source_system = src
-            update_fields.append('source_system')
-    if hasattr(instance, 'last_synced_at'):
-        instance.last_synced_at = timezone.now()
-        update_fields.append('last_synced_at')
-    if is_deleted is True and hasattr(instance, 'is_deleted') and not instance.is_deleted:
-        instance.is_deleted = True
-        update_fields.append('is_deleted')
-    if update_fields and getattr(instance, 'pk', None):
-        instance.__class__.objects.filter(pk=instance.pk).update(
-            **{f: getattr(instance, f) for f in update_fields}
-        )
-
-
-class BaseControlInboundFactory(GenericModelFactory):
+def _ensure_sync_audit_guard():
     """
-    Pure receiver factory on SMSP side (`can_pull = False`).
-    Handles incoming `POST /<prefix>/sync/import/` batches pushed by Control.
+    Wrap OpenSoftCoreV41's `log_add_change_action` post_save receiver so bulk
+    Gate Sync imports (already audited by `SyncLog`) skip per-row writes to the
+    separate `log` database without modifying `OpenSoftCoreV41` or affecting
+    normal user operations.
     """
+    global _audit_log_patched
+    if _audit_log_patched:
+        return
+    with _audit_log_lock:
+        if _audit_log_patched:
+            return
+        try:
+            from django.db.models.signals import post_save
+            from OpenSoftCoreV41.log.models.log import log_add_change_action
 
-    upsert_fn: Optional[Callable[[dict], Tuple[Any, bool, Optional[str]]]] = None
-    default_payload_overrides: Optional[Dict[str, Any]] = None
+            def _guarded_log_add_change_action(sender, instance, created, **kwargs):
+                if getattr(_sync_tls, 'skip_audit_log', False):
+                    return
+                return log_add_change_action(sender, instance, created, **kwargs)
 
-    def get_remote_id(self, record):
-        if isinstance(record, dict):
-            return record.get('ex_id') or record.get('control_id') or record.get('id')
-        return None
+            if post_save.disconnect(log_add_change_action):
+                post_save.connect(_guarded_log_add_change_action, weak=False)
+        except Exception:
+            pass
+        _audit_log_patched = True
+
+
+@contextmanager
+def _skip_audit_log():
+    _ensure_sync_audit_guard()
+    prev = getattr(_sync_tls, 'skip_audit_log', False)
+    _sync_tls.skip_audit_log = True
+    try:
+        yield
+    finally:
+        _sync_tls.skip_audit_log = prev
+
+
+class BaseInboundFactory(GenericModelFactory):
+    """
+    Standard GenericModelFactory receiver that resolves dotted
+    `inbound_serializer_class` strings stored in `SyncScreen.settings`
+    and skips redundant per-row cross-DB audit logging during bulk sync.
+    """
 
     def validate_inbound_data(self, data: Dict[str, Any], system_id: Optional[str] = None) -> Dict[str, Any]:
-        payload = dict(data) if isinstance(data, dict) else {}
-        if 'control_id' not in payload and payload.get('id') is not None:
-            payload['control_id'] = payload['id']
-        if self.default_payload_overrides:
-            for k, v in self.default_payload_overrides.items():
-                payload.setdefault(k, v)
-        return payload
+        if isinstance(self.inbound_serializer_class, str):
+            self.inbound_serializer_class = import_string(self.inbound_serializer_class)
+        return super().validate_inbound_data(data, system_id=system_id)
 
-    def update_or_create_local(
-        self,
-        remote_id: Any,
-        data: Dict[str, Any],
-        stats: Dict[str, int],
-        system_id: Optional[str] = None,
-        target_field: Optional[str] = None,
-    ):
-        if self.upsert_fn is None:
-            raise ValueError(f"{self.__class__.__name__}.upsert_fn is not configured")
-        is_deleted = bool(data.get('is_deleted')) if 'is_deleted' in data else False
-        instance, created, _matched_by = self.upsert_fn(data)
-        _mark_sync_metadata(instance, system_id, is_deleted=is_deleted)
-        stats["created" if created else "updated"] += 1
-        return instance
+    def update_or_create_local(self, *args, **kwargs):
+        with _skip_audit_log():
+            return super().update_or_create_local(*args, **kwargs)
 
 
-# ═══════════════════════════════════════════════════════════════════════════
-# Concrete Receiver Factories (All 29 Receiving Endpoints in SMSP)
-# ═══════════════════════════════════════════════════════════════════════════
+class RegionInboundFactory(BaseInboundFactory):
+    """Avoids IntegrityError on `unique_name_ar_region_no_deleted` when Control has duplicate names."""
 
-class CountryInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_country)
-
-
-class GovernorateInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_governorate)
-
-
-class DirectorateInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_directorate)
-
-
-class RegionInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_region)
-
-
-class OrganizationInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_organization)
+    def save(self, remote_id, system_id, target_field, regular_data):
+        qs = self.use_all_object_func(self.model_class).using(self.using)
+        existing = qs.filter(ex_id=remote_id).first()
+        if existing is None and regular_data.get('name_ar') and regular_data.get('fk_directorate'):
+            existing = qs.filter(
+                name_ar=regular_data['name_ar'],
+                fk_directorate=regular_data['fk_directorate'],
+                is_deleted=False,
+            ).first()
+        if existing is not None:
+            for k, v in regular_data.items():
+                if k not in ('id', 'ex_id'):
+                    setattr(existing, k, v)
+            existing.save(using=self.using)
+            return existing, False
+        return super().save(remote_id, system_id, target_field, regular_data)
 
 
-class AcademicYearInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_academic_year)
+class OrganizationInboundFactory(BaseInboundFactory):
+    """
+    Matches organizations strictly by `ex_id` (since `branch_no` is NOT unique
+    across levels/schools in Control) and protects root organization (`id=1`)
+    from being soft-deleted.
+    """
+
+    def save(self, remote_id, system_id, target_field, regular_data):
+        qs = self.use_all_object_func(self.model_class).using(self.using)
+        existing = qs.filter(ex_id=remote_id).first()
+        if existing is not None:
+            for k, v in regular_data.items():
+                if k == 'id':
+                    continue
+                if existing.id == 1 and k == 'is_deleted':
+                    continue
+                setattr(existing, k, v)
+            existing.save(using=self.using)
+            return existing, False
+        return super().save(remote_id, system_id, target_field, regular_data)
 
 
-class SchoolLevelInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_school_level)
+class SchoolClassTrackInboundFactory(BaseInboundFactory):
+    """Prevents `unique_default_school_class_track_per_level` violation when Control marks >1 default per level."""
+
+    def save(self, remote_id, system_id, target_field, regular_data):
+        if regular_data.get('is_default') and regular_data.get('level') is not None:
+            conflict = SchoolClassTrack.objects.using(self.using).filter(
+                level=regular_data['level'],
+                is_default=True,
+                is_deleted=False,
+            ).exclude(ex_id=remote_id).exists()
+            if conflict:
+                regular_data['is_default'] = False
+        return super().save(remote_id, system_id, target_field, regular_data)
 
 
-class SchoolTrackInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_school_track)
+class NaturalKeyFallbackInboundFactory(BaseInboundFactory):
+    """
+    Matches by `ex_id` first (native Gate Sync Core), with natural-key fallback for
+    models whose UniqueConstraint can collide on duplicate active Control rows
+    (`StudentSeatAssignment`, `StudentSubjectEnrollment`).
+    """
 
+    def save(self, remote_id, system_id, target_field, regular_data):
+        qs = self.use_all_object_func(self.model_class).using(self.using)
+        existing = qs.filter(ex_id=remote_id).first()
+        matched_by_fallback = False
 
-class SchoolClassTrackInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_school_class_track)
+        if existing is None and self.model_class is StudentSeatAssignment:
+            if regular_data.get('enrollment') is not None:
+                existing = qs.filter(
+                    enrollment=regular_data['enrollment'],
+                    exam_round=regular_data.get('exam_round', 1),
+                    is_retake=regular_data.get('is_retake', False),
+                    is_deleted=False,
+                ).first()
+                matched_by_fallback = existing is not None
+        elif existing is None and self.model_class is StudentSubjectEnrollment:
+            if regular_data.get('enrollment') is not None and regular_data.get('class_subject') is not None:
+                existing = qs.filter(
+                    enrollment=regular_data['enrollment'],
+                    class_subject=regular_data['class_subject'],
+                    is_retake=regular_data.get('is_retake', False),
+                    is_deleted=False,
+                ).first()
+                matched_by_fallback = existing is not None
 
+        if existing is not None:
+            skip_keys = {'id', 'ex_id'} if matched_by_fallback else {'id'}
+            for k, v in regular_data.items():
+                if k not in skip_keys:
+                    setattr(existing, k, v)
+            existing.save(using=self.using)
+            return existing, False
 
-class SchoolSubjectInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_school_subject)
-
-
-class SchoolClassSubjectInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_school_class_subject)
-
-
-class SchoolSectionInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_school_section)
-
-
-class SchoolExamPeriodInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_school_exam_period)
-
-
-class ExamCenterInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_exam_center)
-
-
-class ExamCommitteeInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_exam_committee)
-
-
-class SchoolCenterDistributionInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_school_center_distribution)
-
-
-class ReligionInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_religion)
-
-
-class StudentClassificationInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_student_classification)
-
-
-class GuardianInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_guardian)
-
-
-class StudentInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_student)
-
-
-class StudentEnrollmentInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_student_enrollment)
-
-
-class StudentSeatAssignmentInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_student_seat_assignment)
-
-
-class ExamScheduleInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_exam_schedule)
-
-
-class StudentSubjectEnrollmentInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_student_subject_enrollment)
-
-
-class SpecialCaseTypeInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_special_case_type)
-
-
-class StudentSpecialCaseInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_student_special_case)
-
-
-class StudentInfractionInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_student_infraction)
-
-
-class SchoolExamAttendanceInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_school_exam_attendance)
-
-
-class SchoolResultApprovalInboundFactory(BaseControlInboundFactory):
-    upsert_fn = staticmethod(upsert_school_result_approval)
+        return super().save(remote_id, system_id, target_field, regular_data)

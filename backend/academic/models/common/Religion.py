@@ -9,7 +9,6 @@ class Religion(BaseSyncModel):
     """
     مرجع الديانات (مقابل system_management.Religion في نظام الكنترول).
     """
-    ex_id = models.CharField(max_length=100, null=True, blank=True, db_index=True, verbose_name=_("المعرف الخارجي"))
     code = models.CharField(max_length=50, null=True, blank=True, db_index=True, verbose_name=_("كود الديانة"))
     name_ar = models.CharField(max_length=100, verbose_name=_("الاسم (عربي)"))
     name_en = models.CharField(max_length=100, null=True, blank=True, verbose_name=_("الاسم (إنجليزي)"))
@@ -29,7 +28,7 @@ class Religion(BaseSyncModel):
             ),
             models.UniqueConstraint(
                 fields=['ex_id'],
-                condition=Q(is_deleted=False, ex_id__isnull=False) & ~Q(ex_id=''),
+                condition=Q(is_deleted=False),
                 name='unique_religion_ex_id_no_deleted',
             ),
             models.UniqueConstraint(

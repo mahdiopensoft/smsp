@@ -2,11 +2,12 @@ from datetime import datetime
 from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
+from OpenSoftCoreV41.utils.abstract_models.ex_id_model import ExIdModel
 from OpenSoftCoreV41.utils.abstract_models.soft_delete_model import SoftDeleteModel
 from academic.utils.sync_validators import validate_unique_sync_field
 
 
-class ExamSchedule(SoftDeleteModel):
+class ExamSchedule(ExIdModel, SoftDeleteModel):
     """
     جدول الاختبارات الامتحانية (متوافق مع control.MinisterialExamSchedule).
     """

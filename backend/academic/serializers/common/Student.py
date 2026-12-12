@@ -114,15 +114,26 @@ class StudentSerializer(serializers.ModelSerializer):
         self._raw_sync_payload = data.copy() if hasattr(data, 'copy') else dict(data)
         return super().to_internal_value(data)
 
+    @staticmethod
+    def _sync_flat_compatibility_fields(instance):
+        updated_fields = []
+        if instance.religion_fk_id and instance.religion_fk:
+            rel_name = (instance.religion_fk.name_ar or '')[:50]
+            if rel_name and instance.religion != rel_name:
+                instance.religion = rel_name
+                updated_fields.append('religion')
+        if instance.guardian_id and instance.guardian and not instance.parent_name:
+            instance.parent_name = (instance.guardian.name or '')[:150]
+            updated_fields.append('parent_name')
+        if updated_fields:
+            instance.save(update_fields=updated_fields)
+
     def create(self, validated_data):
         classifications = validated_data.pop('classifications', None)
         instance = super().create(validated_data)
         if classifications is not None:
             instance.classifications.set(classifications)
-        from academic.utils.student_metadata_sync import sync_student_metadata
-        raw = getattr(self, '_raw_sync_payload', {}) or {}
-        if any(k in raw for k in ('religion', 'religion_fk', 'fk_religion', 'religion_code', 'guardian', 'fk_guardian', 'guardian_identity_number', 'parent_name', 'classifications')):
-            sync_student_metadata(instance, raw)
+        self._sync_flat_compatibility_fields(instance)
         return instance
 
     def update(self, instance, validated_data):
@@ -130,10 +141,7 @@ class StudentSerializer(serializers.ModelSerializer):
         instance = super().update(instance, validated_data)
         if classifications is not None:
             instance.classifications.set(classifications)
-        from academic.utils.student_metadata_sync import sync_student_metadata
-        raw = getattr(self, '_raw_sync_payload', {}) or {}
-        if any(k in raw for k in ('religion', 'religion_fk', 'fk_religion', 'religion_code', 'guardian', 'fk_guardian', 'guardian_identity_number', 'classifications')):
-            sync_student_metadata(instance, raw)
+        self._sync_flat_compatibility_fields(instance)
         return instance
 
     def get_religion_name(self, obj):

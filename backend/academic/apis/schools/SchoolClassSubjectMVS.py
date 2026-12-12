@@ -11,7 +11,15 @@ from academic.models.schools.SchoolSubject import SchoolSubject
 from academic.models.universities.UniversitySubject import UniversitySubject as Subject
 from academic.models.schools.SchoolClassTrack import SchoolClassTrack
 from academic.models.universities.UniversityGradingSystem import UniversityGradingSystem
-from academic.utils.school_level_sync import _parse_optional_int
+
+
+def _parse_optional_int(val):
+    if val in (None, ''):
+        return None
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return None
 
 
 def _parse_bool_param(val):

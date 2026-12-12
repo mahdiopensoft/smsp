@@ -1,8 +1,9 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
+from OpenSoftCoreV41.utils.abstract_models.ex_id_model import ExIdModel
 from OpenSoftCoreV41.utils.abstract_models.soft_delete_model import SoftDeleteModel
 
-class BaseSyncModel(SoftDeleteModel):
+class BaseSyncModel(ExIdModel, SoftDeleteModel):
     """
     النموذج الأساسي لجميع كيانات النظام الأكاديمي.
     يدعم الحذف المرن وتتبع مزامنة السجلات مع البوابة المركزية.
