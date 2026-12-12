@@ -192,7 +192,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import ReviewMasterFilters from './ReviewMasterFilters.vue'
 import {
   officeMasterHeaders,
@@ -249,25 +249,30 @@ const filteredDirectorates = computed(() => props.filteredDirectoratesTable || [
 const filteredSchools = computed(() => props.filteredSchoolsTable || [])
 const filteredExams = computed(() => props.filteredMasterExamsTable || [])
 
-function getOfficeData(params: any) {
+async function getOfficeData(params: any = {}) {
   officeTableItems.value = sliceForPagination(filteredOffices.value, params)
   return officeTableItems.value
 }
 
-function getDirectorateData(params: any) {
+async function getDirectorateData(params: any = {}) {
   directorateTableItems.value = sliceForPagination(filteredDirectorates.value, params)
   return directorateTableItems.value
 }
 
-function getSchoolData(params: any) {
+async function getSchoolData(params: any = {}) {
   schoolTableItems.value = sliceForPagination(filteredSchools.value, params)
   return schoolTableItems.value
 }
 
-function getExamData(params: any) {
+async function getExamData(params: any = {}) {
   examTableItems.value = sliceForPagination(filteredExams.value, params)
   return examTableItems.value
 }
+
+watch(filteredOffices, () => { getOfficeData() }, { immediate: true })
+watch(filteredDirectorates, () => { getDirectorateData() }, { immediate: true })
+watch(filteredSchools, () => { getSchoolData() }, { immediate: true })
+watch(filteredExams, () => { getExamData() }, { immediate: true })
 
 function onDrillDownOffice(item: any) {
   emit('update:selectedOfficeId', [item.id])

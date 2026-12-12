@@ -1511,28 +1511,28 @@ export default {
       }
     },
 
-    getOfficeMasterData(params = {}) {
+    async getOfficeMasterData(params = {}) {
       const p = params?.params || params || {}
       if (p.search !== undefined) {
         this.masterSearchQuery = (p.search || '').trim()
       }
       return this.officeMasterTableItems
     },
-    getDirectorateMasterData(params = {}) {
+    async getDirectorateMasterData(params = {}) {
       const p = params?.params || params || {}
       if (p.search !== undefined) {
         this.masterSearchQuery = (p.search || '').trim()
       }
       return this.directorateMasterTableItems
     },
-    getSchoolMasterData(params = {}) {
+    async getSchoolMasterData(params = {}) {
       const p = params?.params || params || {}
       if (p.search !== undefined) {
         this.masterSearchQuery = (p.search || '').trim()
       }
       return this.schoolMasterTableItems
     },
-    getExamMasterData(params = {}) {
+    async getExamMasterData(params = {}) {
       const p = params?.params || params || {}
       if (p.search !== undefined) {
         this.masterSearchQuery = (p.search || '').trim()

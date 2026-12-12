@@ -1137,50 +1137,96 @@
       </template>
     </CustomDialog>
 
-    <!-- DIALOG: CONFIRM APPROVAL MODAL (CustomDialog) -->
+    <!-- DIALOG: CONFIRM APPROVAL MODAL (Formal Institutional Document Style) -->
     <CustomDialog
       v-model="approvalConfirmDialog"
-      width="540"
-      title="تأكيد اعتماد الاختبار"
-      subTitle="تسكين الطلاب على نماذج الاختبار وتجميد مفاتيح الإجابة"
+      width="800"
+      title="اعتماد الاختبار وتسكين الطلاب"
+      :subTitle="examToApprove ? `${examToApprove.institutionTypeMinistry || 'وزارة التربية والتعليم والبحث العلمي'} — الرمز المرجعي: ${examToApprove.uniqueCode || '—'}` : ''"
       :showClose="true"
     >
-      <div class="text-center py-2">
-        <v-avatar color="success" variant="tonal" size="64" class="mb-4 mx-auto">
-          <v-icon size="36" color="success">mdi-check-decagram</v-icon>
-        </v-avatar>
+      <div class="formal-approve-body" v-if="examToApprove">
+        <!-- Official Exam Summary Table -->
+        <div class="formal-doc-section">
+          <div class="formal-doc-heading">بيانات الاختبار المراد اعتماده</div>
+          <v-table density="comfortable" class="official-spec-table bg-transparent">
+            <tbody>
+              <tr>
+                <td class="spec-label">عنوان الاختبار</td>
+                <td class="spec-value font-weight-bold" colspan="3">{{ examToApprove.title }}</td>
+              </tr>
+              <tr>
+                <td class="spec-label">المادة الدراسية</td>
+                <td class="spec-value font-weight-bold">{{ examToApprove.subjectName || '—' }}</td>
+                <td class="spec-label">الصف / المسار</td>
+                <td class="spec-value">{{ examToApprove.classTrackName || examToApprove.stageName || '—' }}</td>
+              </tr>
+              <tr>
+                <td class="spec-label">العام الدراسي</td>
+                <td class="spec-value">{{ hasMeaningfulValue(examToApprove.yearName) ? examToApprove.yearName : 'غير محدد' }}</td>
+                <td class="spec-label">نوع الإعداد</td>
+                <td class="spec-value">
+                  {{ examToApprove.creation_mode === 'imported_models' ? 'نماذج جاهزة (Excel)' : 'مولّد من بنك الأسئلة' }}
+                </td>
+              </tr>
+              <tr>
+                <td class="spec-label">النماذج الامتحانية</td>
+                <td class="spec-value">
+                  {{ (examToApprove.versionsList || []).length }} نموذج
+                  <span v-if="(examToApprove.versionsList || []).length" class="font-mono text-medium-emphasis ms-1">
+                    ({{ formatVersionsRange(examToApprove) }})
+                  </span>
+                </td>
+                <td class="spec-label">عدد الأسئلة</td>
+                <td class="spec-value">{{ examToApprove.questionsCount || 0 }} سؤال / نموذج</td>
+              </tr>
+              <tr>
+                <td class="spec-label">النطاق الجغرافي</td>
+                <td class="spec-value" colspan="3">
+                  {{ examToApprove.targetScopeDisplay || 'شامل' }}
+                  <span v-if="formatExamGeographicSummary(examToApprove)" class="text-medium-emphasis">
+                    — {{ formatExamGeographicSummary(examToApprove) }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </v-table>
+        </div>
 
-        <p class="text-body-1 font-weight-bold mb-3 text-slate-800">
-          هل أنت متأكد من رغبتك في اعتماد اختبار 
-          <span class="text-primary font-weight-black">"{{ examToApprove?.title }}"</span> 
-          رسمياً؟
-        </p>
-
-        <v-alert type="info" variant="tonal" density="compact" class="rounded-xl text-start mb-2 text-caption">
-          <div class="font-weight-bold mb-1">النتائج المترتبة على الاعتماد والتسكين:</div>
-          <ul class="ps-4 mb-0">
-            <li>حصر الطلاب النشطين المستهدفين وفق الصف/المسار والنطاق الجغرافي المحدد (لا يتم الاعتماد إلا بوجود طلاب للتسكين).</li>
-            <li>تسكين وتوزيع الطلاب بالتناوب التسلسلي على جميع نماذج الاختبار وتوليد أرقام الجلوس والأرقام السرية.</li>
-            <li>تجميد مفاتيح الإجابة (Answer Keys) ببصمة رقمية مشفرة (SHA-256) وقفل النماذج والأسئلة ضد أي تعديل.</li>
-          </ul>
-        </v-alert>
+        <!-- Formal Procedural Clauses -->
+        <div class="formal-doc-section">
+          <div class="formal-doc-heading">الإجراءات المترتبة على الاعتماد</div>
+          <ol class="formal-clauses-list">
+            <li>
+              حصر جميع الطلاب النشطين في الصف والمسار والنطاق الجغرافي المحدد، ولا يكتمل الاعتماد في حال عدم وجود طلاب للتسكين.
+            </li>
+            <li>
+              توزيع الطلاب بالتناوب التسلسلي على كافة النماذج المعتمدة، مع توليد أرقام الجلوس والأرقام السرية تلقائياً.
+            </li>
+            <li>
+              تجميد مفاتيح الإجابة وتوثيقها بالبصمة الرقمية (<span class="font-mono">SHA-256</span>)، وقفل النماذج والأسئلة ضد أي تعديل قبل الانتقال إلى مرحلة الطباعة والمظاريف.
+            </li>
+          </ol>
+        </div>
       </div>
 
       <template #actions>
         <custom-btn
+          type="cancel"
           label="إلغاء"
-          variant="tonal"
+          variant="outlined"
           color="secondary"
-          class="font-weight-bold px-4"
+          class="px-6"
           :disabled="approvingExamId !== null"
           :click="() => approvalConfirmDialog = false"
         />
         <custom-btn
-          type="add"
-          label="تأكيد الاعتماد وتسكين الطلاب"
-          icon="mdi-check-decagram"
-          color="success"
-          class="font-weight-bold px-6"
+          type="ok"
+          label="تأكيد الاعتماد"
+          icon="mdi-check"
+          color="primary"
+          variant="flat"
+          class="px-7"
           :loading="approvingExamId !== null"
           :click="executeApproveExam"
         />
@@ -2640,6 +2686,40 @@ export default {
   flex-direction: column;
   gap: 14px;
   padding: 8px 14px 4px;
+}
+
+.formal-approve-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 12px 22px 8px;
+}
+
+.formal-doc-section {
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 6px;
+  background: rgb(var(--v-theme-surface));
+  overflow: hidden;
+}
+
+.formal-doc-heading {
+  padding: 10px 16px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: rgb(var(--v-theme-on-surface));
+  background: rgba(148, 163, 184, 0.08);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.formal-clauses-list {
+  margin: 0;
+  padding: 14px 32px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.84rem;
+  line-height: 1.75;
+  color: rgba(var(--v-theme-on-surface), 0.86);
 }
 
 .exam-kpi-strip {

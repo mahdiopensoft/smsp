@@ -18,6 +18,7 @@ import uuid
 
 from django.core.files.base import ContentFile
 from django.db import transaction
+from django.db.models import Q
 from django.http import HttpResponse
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
@@ -373,7 +374,11 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
                 "title": ex.title,
                 "is_approved": bool(ex.is_approved),
                 "total_marks": float(ex.total_marks or 0),
-                "subject_name": ex.subject.name_ar if ex.subject else "",
+                "subject_name": (
+                    ex.school_subject.name_ar
+                    if ex.school_subject
+                    else (ex.subject.name_ar if ex.subject else "")
+                ),
                 "year_name": str(ex.year) if ex.year else "",
                 "class_track_name": str(ex.class_track) if ex.class_track else "",
                 "models_count": len(vs),
@@ -381,9 +386,15 @@ class ImportedExamModelsMVS(viewsets.ViewSet):
                 "next_sequence": max_seq + 1,
             })
 
+        selected_subject_name = ""
+        if institution_type == "school" and school_sub_obj:
+            selected_subject_name = school_sub_obj.name_ar or ""
+        elif resolved_subject:
+            selected_subject_name = resolved_subject.name_ar or ""
+
         return Response({
             "success": True,
-            "selected_subject_name": resolved_subject.name_ar or "",
+            "selected_subject_name": selected_subject_name,
             "matches": matches,
         })
 
