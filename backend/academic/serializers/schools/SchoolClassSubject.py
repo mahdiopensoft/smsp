@@ -1,7 +1,8 @@
+from django.db.models import Q
 from rest_framework import serializers
 from django.utils.translation import gettext_lazy as _
 from academic.models.schools.SchoolClassSubject import SchoolClassSubject
-from academic.utils.school_subject_sync import resolve_school_subject
+from academic.models.schools.SchoolSubject import SchoolSubject
 from academic.utils.sync_validators import strip_sync_unique_validators, validate_drf_unique_sync_field
 from config.imports.viewmodel_core import DynamicFieldsModelSerializer
 
@@ -53,7 +54,12 @@ class SchoolClassSubjectSerializer(DynamicFieldsModelSerializer):
             if 'fk_subject' in data and ('school_subject' not in data or data.get('school_subject') in (None, '')):
                 fk_subj_val = data['fk_subject']
                 if isinstance(fk_subj_val, str) and not fk_subj_val.strip().isdigit():
-                    ss, _ = resolve_school_subject(subject_code=fk_subj_val, name_ar=fk_subj_val)
+                    cleaned_val = fk_subj_val.strip()
+                    ss = (
+                        SchoolSubject.objects.filter(is_deleted=False)
+                        .filter(Q(subject_code__iexact=cleaned_val) | Q(name_ar__iexact=cleaned_val))
+                        .first()
+                    )
                     if ss is not None:
                         data['school_subject'] = ss.id
                 else:

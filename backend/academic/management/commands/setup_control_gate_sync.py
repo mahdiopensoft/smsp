@@ -1,5 +1,5 @@
 from django.core.management.base import BaseCommand
-from sync.factories.control_sync import register_control_sync_factories
+from sync.factories.default import register_control_sync_factories
 
 
 class Command(BaseCommand):

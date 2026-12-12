@@ -11,7 +11,6 @@ class Guardian(BaseSyncModel):
     """
     بيانات ولي أمر الطالب (مقابل school.Guardian في نظام الكنترول).
     """
-    ex_id = models.CharField(max_length=100, null=True, blank=True, db_index=True, verbose_name=_("المعرف الخارجي"))
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         related_name='guardian_profiles',
@@ -54,7 +53,7 @@ class Guardian(BaseSyncModel):
             ),
             models.UniqueConstraint(
                 fields=['ex_id'],
-                condition=Q(is_deleted=False, ex_id__isnull=False) & ~Q(ex_id=''),
+                condition=Q(is_deleted=False),
                 name='unique_guardian_ex_id_no_deleted',
             ),
             models.UniqueConstraint(

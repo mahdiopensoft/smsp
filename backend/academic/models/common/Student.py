@@ -21,7 +21,6 @@ class Student(BaseSyncModel):
     academic_number = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("الرقم الأكاديمي / رقم القيد"))
     student_id = models.CharField(max_length=50, null=True, blank=True, db_index=True, verbose_name=_("معرف الطالب / الرقم الوطني"))
     control_id = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("معرف الكنترول"))
-    ex_id = models.UUIDField(null=True, blank=True, db_index=True, verbose_name=_("المعرف الخارجي الموحد (UUID)"))
     name_ar = models.CharField(max_length=150, db_index=True, verbose_name=_("اسم الطالب (عربي)"))
     name_en = models.CharField(max_length=150, null=True, blank=True, verbose_name=_("اسم الطالب (إنجليزي)"))
     gender = models.PositiveSmallIntegerField(choices=GenderChoices.choices, default=GenderChoices.MALE, db_index=True, verbose_name=_("الجنس"))
@@ -216,7 +215,7 @@ class Student(BaseSyncModel):
             ),
             models.UniqueConstraint(
                 fields=['ex_id'],
-                condition=Q(is_deleted=False, ex_id__isnull=False),
+                condition=Q(is_deleted=False),
                 name='unique_student_ex_id_no_deleted',
             ),
         ]
