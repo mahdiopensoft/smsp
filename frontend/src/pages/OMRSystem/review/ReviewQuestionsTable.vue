@@ -260,7 +260,7 @@ const reviewTableItems = ref({
   },
 })
 
-const getReviewData = (params: any = {}) => {
+const getReviewData = async (params: any = {}) => {
   const p = params?.params || params || {}
   const page = p.page || currentPage.value || 1
   const size = p.page_size || pageSize.value || 15

@@ -1858,7 +1858,7 @@ export default {
       this.getSchoolExamsData()
     },
 
-    getSchoolExamsData(params = {}) {
+    async getSchoolExamsData(params = {}) {
       const p = params?.params || params || {}
       const page = p.page || 1
       const pageSize = p.page_size || 10
