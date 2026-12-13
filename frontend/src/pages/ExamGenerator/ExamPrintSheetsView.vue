@@ -36,14 +36,36 @@
 
         <custom-btn
           type="show"
-          label="تصدير PDF (600 DPI)"
+          label="صورة PNG"
+          icon="mdi-image-outline"
+          variant="tonal"
+          color="teal"
+          class="font-weight-bold"
+          :loading="exportingImage"
+          :disabled="loading || !exam || exportingPdf || exportingBatchPdf"
+          :click="exportImage"
+        />
+        <custom-btn
+          type="show"
+          :label="`PDF (${sheetLayout === 'full_a4' ? 'A4' : 'A5'})`"
           icon="mdi-file-pdf-box"
           variant="tonal"
           color="indigo"
           class="font-weight-bold"
           :loading="exportingPdf"
-          :disabled="loading || !exam"
+          :disabled="loading || !exam || exportingImage || exportingBatchPdf"
           :click="exportPdf"
+        />
+        <custom-btn
+          type="show"
+          :label="exportingBatchPdf ? `تجهيز PDF (${batchProgressText})...` : `تنزيل ${batchPdfCount} أوراق في PDF`"
+          icon="mdi-file-document-multiple-outline"
+          variant="tonal"
+          color="deep-orange"
+          class="font-weight-bold"
+          :loading="exportingBatchPdf"
+          :disabled="loading || !exam || exportingPdf || exportingImage"
+          :click="exportBatchPdf"
         />
         <custom-btn
           type="add"
@@ -83,19 +105,75 @@
             مفتاح الإجابة المظلل
           </button>
         </div>
+        <!-- A5 vs A4 Paper Size Switcher -->
+        <div class="segmented-mode-bar pa-1 rounded-xl">
+          <button
+            type="button"
+            class="segmented-mode-btn font-weight-bold"
+            :class="{ 'is-active': sheetLayout === 'compact_a5' }"
+            @click="sheetLayout = 'compact_a5'"
+          >
+            <v-icon start size="16">mdi-card-outline</v-icon>
+            A5 عرضي (وزاري قياسي)
+          </button>
+          <button
+            type="button"
+            class="segmented-mode-btn font-weight-bold"
+            :class="{ 'is-active': sheetLayout === 'full_a4' }"
+            @click="sheetLayout = 'full_a4'"
+          >
+            <v-icon start size="16">mdi-file-document-outline</v-icon>
+            A4 عرضي (نفس التصميم مكبّر)
+          </button>
+        </div>
+
+        <!-- Batch PDF Count Selector -->
+        <div class="d-flex align-center gap-2">
+          <span class="text-caption font-weight-bold text-medium-emphasis">عدد أوراق PDF:</span>
+          <v-select
+            v-model="batchPdfCount"
+            :items="batchCountOptions"
+            density="compact"
+            variant="outlined"
+            hide-details
+            style="width: 96px;"
+          />
+        </div>
       </div>
 
       <div v-if="dialogMode" class="d-flex align-center gap-2 flex-wrap">
         <custom-btn
           type="show"
-          label="PDF (600 DPI)"
+          label="صورة"
+          icon="mdi-image-outline"
+          variant="tonal"
+          color="teal"
+          class="font-weight-bold"
+          :loading="exportingImage"
+          :disabled="loading || !exam || exportingPdf || exportingBatchPdf"
+          :click="exportImage"
+        />
+        <custom-btn
+          type="show"
+          :label="`PDF (${sheetLayout === 'full_a4' ? 'A4' : 'A5'})`"
           icon="mdi-file-pdf-box"
           variant="tonal"
           color="indigo"
           class="font-weight-bold"
           :loading="exportingPdf"
-          :disabled="loading || !exam"
+          :disabled="loading || !exam || exportingImage || exportingBatchPdf"
           :click="exportPdf"
+        />
+        <custom-btn
+          type="show"
+          :label="exportingBatchPdf ? `PDF (${batchProgressText})` : `${batchPdfCount} أوراق PDF`"
+          icon="mdi-file-document-multiple-outline"
+          variant="tonal"
+          color="deep-orange"
+          class="font-weight-bold"
+          :loading="exportingBatchPdf"
+          :disabled="loading || !exam || exportingPdf || exportingImage"
+          :click="exportBatchPdf"
         />
         <custom-btn
           type="add"
@@ -128,12 +206,13 @@
     <div v-else-if="exam" class="d-flex justify-center">
       <div
         ref="paperSheetRef"
-        class="official-omr-stage stage-a5 bg-white rounded-2xl pa-3 pa-md-4 mx-auto"
+        class="official-omr-stage bg-white rounded-2xl pa-3 pa-md-4 mx-auto"
+        :class="sheetLayout === 'full_a4' ? 'stage-a4' : 'stage-a5'"
       >
         <YemeniMinistrySheet
           ref="yemeniSheetRef"
-          :key="`omr-${exam.id}-${activeVersionId || 'v0'}-${sheetMode}`"
-          layout-mode="compact_a5"
+          :key="`omr-${exam.id}-${activeVersionId || 'v0'}-${sheetMode}-${sheetLayout}`"
+          :layout-mode="sheetLayout"
           :student-name="sheetMode === 'key' ? `مفتاح الإجابة المعتمد — نموذج ${modelCode}` : '................................'"
           :seat-number="sheetMode === 'key' ? 'KEY' : '................'"
           :serial-number="modelCode || '01'"
@@ -170,12 +249,13 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '@/stores/dataStore'
 import { examsService } from '@/services/examsService'
 import YemeniMinistrySheet from '@/components/omr_templates/YemeniMinistrySheet.vue'
 import { printElementInIframe } from './utils/dialogPrintHelper'
+import { captureSvgSheetCanvas, downloadCanvasesAsPdf } from '@/components/omr_templates/questionPaperExporter'
 
 const props = defineProps({
   dialogMode: { type: Boolean, default: false },
@@ -192,12 +272,18 @@ const store = useDataStore()
 
 const loading = ref(true)
 const exportingPdf = ref(false)
+const exportingImage = ref(false)
+const exportingBatchPdf = ref(false)
+const batchProgressText = ref('')
+const batchPdfCount = ref(5)
+const batchCountOptions = [2, 3, 5, 10, 15, 20, 30]
 const exam = ref(null)
 const versionsList = ref([])
 const selectedVersionId = ref(null)
 const activeVersion = ref(null)
 const rawQuestions = ref([])
 const sheetMode = ref(props.initialSheetMode === 'key' ? 'key' : 'blank')
+const sheetLayout = ref('compact_a5') // 'compact_a5' | 'full_a4'
 const paperSheetRef = ref(null)
 const yemeniSheetRef = ref(null)
 
@@ -272,8 +358,17 @@ const subjectCode = computed(() => {
 
 const stageTitle = computed(() => {
   const e = exam.value || props.examData || {}
-  if (e.stage_name) return `اختبار ${e.stage_name}`
-  if (e.class_track_name) return `اختبار ${e.class_track_name}`
+  const track = String(e.classTrackName || e.class_track_name || e.level_name || '').trim()
+  const stage = String(e.stage_name || e.stageName || '').trim()
+  if (track.includes('التاسع') || stage.includes('أساس') || stage.includes('اساس')) {
+    return track ? `اختبار الشهادة الأساسية (${track})` : 'اختبار الشهادة الأساسية'
+  }
+  if (track.includes('ثانوي') || track.includes('علمي') || track.includes('أدبي') || stage.includes('ثانوي')) {
+    return track ? `اختبار الشهادة الثانوية العامة (${track})` : 'اختبار الشهادة الثانوية العامة'
+  }
+  if (stage && track) return `اختبار ${stage} (${track})`
+  if (track) return `اختبار ${track}`
+  if (stage) return `اختبار ${stage}`
   return e.title || 'اختبار الشهادة العامة'
 })
 
@@ -329,14 +424,42 @@ const qrValue = computed(() => {
   return `${e.uniqueCode || e.id || 'EXAM'}|${modelCode.value}|${suffix}`
 })
 
+const isNonOmrQuestion = (q) => {
+  const t = String(q?.questionType || q?.question_type || '').toLowerCase().trim()
+  if (
+    t.includes('essay') ||
+    t.includes('short') ||
+    t.includes('fill') ||
+    t.includes('match') ||
+    t.includes('مقالي') ||
+    t.includes('إنشائي') ||
+    t.includes('انشائي') ||
+    t.includes('إجابة قصيرة') ||
+    t.includes('اجابة قصيرة') ||
+    t.includes('أكمل') ||
+    t.includes('توصيل') ||
+    t.includes('كتابي') ||
+    t.includes('شفوي')
+  ) {
+    return true
+  }
+  return false
+}
+
+const omrObjectiveQuestions = computed(() => {
+  const qs = rawQuestions.value || []
+  return qs.filter((q) => !isNonOmrQuestion(q))
+})
+
 const totalQuestionsCount = computed(() => {
+  if (omrObjectiveQuestions.value.length > 0) return omrObjectiveQuestions.value.length
   if (rawQuestions.value.length > 0) return rawQuestions.value.length
   return activeVersion.value?.questions_count || exam.value?.questions_count || 50
 })
 
 const answerKeyMap = computed(() => {
   const map = {}
-  rawQuestions.value.forEach((q, idx) => {
+  omrObjectiveQuestions.value.forEach((q, idx) => {
     const qNum = Number(q.orderIndex || idx + 1)
     map[qNum] = resolveCorrectAnswerForOmr(q)
   })
@@ -344,7 +467,7 @@ const answerKeyMap = computed(() => {
 })
 
 const omrSections = computed(() => {
-  const qs = rawQuestions.value || []
+  const qs = omrObjectiveQuestions.value || []
   if (qs.length === 0) {
     const total = totalQuestionsCount.value
     if (total <= 20) {
@@ -356,7 +479,7 @@ const omrSections = computed(() => {
     ]
   }
 
-  // Group contiguous runs of true_false vs mcq questions to match exact exam structure
+  // Group contiguous runs of true_false vs mcq objective questions (excluding Essay/Subjective questions)
   const sorted = [...qs].sort((a, b) => Number(a.orderIndex || 0) - Number(b.orderIndex || 0))
   const groups = []
   sorted.forEach((q, idx) => {
@@ -495,6 +618,16 @@ const onVersionChange = async (newVerId) => {
   }
 }
 
+const exportImage = async () => {
+  if (!yemeniSheetRef.value?.exportHighResImage) return
+  exportingImage.value = true
+  try {
+    await yemeniSheetRef.value.exportHighResImage(600)
+  } finally {
+    exportingImage.value = false
+  }
+}
+
 const exportPdf = async () => {
   if (!yemeniSheetRef.value?.exportOfficialPdf) return
   exportingPdf.value = true
@@ -505,10 +638,64 @@ const exportPdf = async () => {
   }
 }
 
+const exportBatchPdf = async () => {
+  if (!exam.value?.id || exportingBatchPdf.value) return
+  exportingBatchPdf.value = true
+  const count = Math.max(1, Number(batchPdfCount.value) || 5)
+  const originalVersion = activeVersion.value
+  const isA4 = sheetLayout.value === 'full_a4'
+  const widthMm = isA4 ? 297 : 210
+  const heightMm = isA4 ? 210 : 148.5
+  const sizeTag = isA4 ? 'A4' : 'A5'
+  const canvases = []
+
+  try {
+    const versions = versionsList.value.length > 0 ? versionsList.value : [activeVersion.value].filter(Boolean)
+    for (let i = 0; i < count; i++) {
+      batchProgressText.value = `${i + 1}/${count}`
+      const targetVer = versions[i % versions.length]
+      if (targetVer && Number(targetVer.id) !== Number(activeVersion.value?.id)) {
+        await loadVersionQuestions(exam.value.id, targetVer)
+        await nextTick()
+        await new Promise((r) => setTimeout(r, 180))
+      }
+      const svgEl = paperSheetRef.value?.querySelector('svg')
+      if (svgEl) {
+        const canvas = await captureSvgSheetCanvas(svgEl, {
+          filenameBase: `ورقة_الإجابة_${subjectName.value}`,
+          widthMm,
+          heightMm,
+          dpi: 300,
+        })
+        if (canvas) canvases.push(canvas)
+      }
+    }
+
+    if (canvases.length > 0) {
+      downloadCanvasesAsPdf({
+        canvases,
+        widthMm,
+        heightMm,
+        filenameBase: `حزمة_أوراق_الإجابة_${subjectName.value}_${count}_أوراق`,
+        sizeTag,
+      })
+    }
+  } finally {
+    if (originalVersion && Number(originalVersion.id) !== Number(activeVersion.value?.id)) {
+      await loadVersionQuestions(exam.value.id, originalVersion)
+    }
+    exportingBatchPdf.value = false
+    batchProgressText.value = ''
+  }
+}
+
 const print = async () => {
   if (paperSheetRef.value) {
+    const isA4 = sheetLayout.value === 'full_a4'
+    const pageW = isA4 ? '297mm' : '210mm'
+    const pageH = isA4 ? '210mm' : '148.5mm'
     await printElementInIframe(paperSheetRef.value, {
-      title: `ورقة_OMR_${exam.value?.title || ''}_${modelCode.value || ''}`,
+      title: `ورقة_OMR_${exam.value?.title || ''}_${modelCode.value || ''}_${isA4 ? 'A4' : 'A5'}`,
       includeHostStyles: false,
       extraCss: `
         @font-face {
@@ -524,7 +711,7 @@ const print = async () => {
           font-style: normal;
         }
         @page {
-          size: 210mm 148.5mm;
+          size: ${pageW} ${pageH};
           margin: 0;
         }
         *, *::before, *::after {
@@ -535,8 +722,8 @@ const print = async () => {
         html, body, #print-root {
           margin: 0 !important;
           padding: 0 !important;
-          width: 210mm !important;
-          height: 148.5mm !important;
+          width: ${pageW} !important;
+          height: ${pageH} !important;
           overflow: hidden !important;
           background: #ffffff !important;
         }
@@ -546,14 +733,14 @@ const print = async () => {
           padding: 0 !important;
           margin: 0 !important;
           max-width: none !important;
-          width: 210mm !important;
-          height: 148.5mm !important;
+          width: ${pageW} !important;
+          height: ${pageH} !important;
           overflow: hidden !important;
           border-radius: 0 !important;
         }
         .official-omr-stage svg {
-          width: 210mm !important;
-          height: 148.5mm !important;
+          width: ${pageW} !important;
+          height: ${pageH} !important;
           display: block !important;
         }
       `,
@@ -631,7 +818,7 @@ watch(
 }
 
 .stage-a4 {
-  max-width: 820px;
+  max-width: 1120px;
 }
 
 .gap-2 { gap: 8px; }

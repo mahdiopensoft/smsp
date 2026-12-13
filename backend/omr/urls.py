@@ -20,7 +20,7 @@ from omr.api import (
     grade_sheet, get_result, get_annotated_image, detect_template_api,
     batch_scan_api, get_ai_metrics_api, get_telemetry_api, reset_telemetry_api,
     compare_models_arena_api, hotfolder_status_api, hotfolder_config_api,
-    hotfolder_scan_now_api, remark_audit_api,
+    hotfolder_scan_now_api, remark_audit_api, scoring_policy_api,
 )
 
 router = DefaultRouter()
@@ -73,6 +73,7 @@ urlpatterns = [
     path('hotfolder/config/', hotfolder_config_api, name='omr-hotfolder-config'),
     path('hotfolder/scan-now/', hotfolder_scan_now_api, name='omr-hotfolder-scan-now'),
     path('remark-audit/', remark_audit_api, name='omr-remark-audit'),
+    path('scoring-policy/', scoring_policy_api, name='omr-scoring-policy'),
     path('grade/', grade_sheet, name='omr-grade'),
     path('batch-scan/', batch_scan_api, name='omr-batch-scan'),
     path('results/<str:result_id>/', get_result, name='omr-result'),

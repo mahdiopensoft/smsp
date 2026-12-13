@@ -1,44 +1,189 @@
 {
-  "model_name": "ResNet_CNN_v5_Real_Certified",
+  "model_name": "ResNet_CNN_v5_1b_Generalized_MultiScript",
   "export_file": "omr_bubble_cnn_v2.pt",
-  "version": "5.0_real_multidomain",
-  "sha256": "66cda069fffaebdb4d14e9c4e442c5e6fc7fa4538b1d39bc00324cce009fbacf",
-  "trained_on": "Project_MASTER_Unified_OMR (7 real-world datasets, 40,112 train samples, zero-skew v5 standardizer)",
-  "real_test_3class": {
-    "total_samples": 5392,
-    "overall_accuracy_pct": 98.57,
+  "version": "5.1b_generalized_multiscript",
+  "sha256": "56711557510f53d84fe58d57fba204c62ec3fdbce581da854a88c284102b834f",
+  "context_mult": 1.28,
+  "trained_on": "Project_MASTER_Unified_OMR (7 real datasets + ALL 6,942 real crossed) + Strict Font-Split Multi-Script Arabic/Numeric/English (51,742 train / 8,694 val)",
+  "fitting_status": {
+    "status": "HEALTHY",
+    "loss_gap": -0.035,
+    "acc_gap": -0.0078,
+    "diagnosis": "Optimal generalization: Train and validation metrics decrease in parallel."
+  },
+  "train_at_best": {
+    "acc": 98.79,
+    "loss": 0.278,
+    "overfit_gap": -0.78
+  },
+  "val_5class": {
+    "accuracy_pct": 99.57,
+    "macro_f1_pct": 99.59,
     "per_class": {
       "empty": {
-        "support": 2016,
-        "precision": 99.05,
-        "recall": 98.16,
-        "f1": 98.6
+        "support": 2000,
+        "precision": 99.85,
+        "recall": 99.4,
+        "f1": 99.62
       },
       "filled": {
-        "support": 3000,
-        "precision": 98.77,
-        "recall": 98.67,
-        "f1": 98.72
+        "support": 1800,
+        "precision": 99.0,
+        "recall": 99.22,
+        "f1": 99.11
+      },
+      "half_filled": {
+        "support": 1600,
+        "precision": 99.87,
+        "recall": 99.75,
+        "f1": 99.81
+      },
+      "erased": {
+        "support": 1400,
+        "precision": 99.5,
+        "recall": 100.0,
+        "f1": 99.75
       },
       "crossed": {
-        "support": 376,
-        "precision": 97.41,
-        "recall": 100.0,
-        "f1": 98.69
+        "support": 1894,
+        "precision": 99.63,
+        "recall": 99.63,
+        "f1": 99.63
       }
     }
   },
-  "ministry_zeroshot_320": {
-    "total_samples": 320,
-    "overall_accuracy_pct": 97.81,
-    "empty_accuracy_pct": 96.83,
-    "filled_accuracy_pct": 100.0,
-    "pred_counts": {
-      "filled": 99,
-      "empty": 214,
-      "half_filled": 7
+  "real_test_3class": {
+    "total_samples": 5402,
+    "overall_accuracy_pct": 98.72,
+    "per_class": {
+      "empty": {
+        "support": 2016,
+        "precision": 99.35,
+        "recall": 98.96,
+        "f1": 99.16
+      },
+      "filled": {
+        "support": 3000,
+        "precision": 99.46,
+        "recall": 98.4,
+        "f1": 98.93
+      },
+      "crossed": {
+        "support": 386,
+        "precision": 95.78,
+        "recall": 100.0,
+        "f1": 97.85
+      }
     }
   },
-  "valid_5class_macro_f1_pct": 98.96,
-  "status": "DEPLOYED_WITH_V4_BACKUP"
+  "zeroshot_benchmarks": {
+    "ministry_overall": 100.0,
+    "ministry_empty": 100.0,
+    "ministry_filled": 100.0,
+    "ministry_pred_counts": {
+      "filled": 99,
+      "empty": 221
+    },
+    "s002_empty_sad_ok": 6,
+    "s002_empty_sad_tot": 6,
+    "s002_crossed_ok": 7,
+    "s002_crossed_tot": 9,
+    "s002_q43_3": [
+      "crossed",
+      92.4
+    ],
+    "s002_q21_1": [
+      "crossed",
+      96.0
+    ],
+    "s002_q11_sad": [
+      "empty",
+      91.8
+    ],
+    "s002_half_ok": 5,
+    "s002_half_tot": 5,
+    "s002_details": {
+      "Q2_صح": [
+        "empty",
+        94.3
+      ],
+      "Q7_صح": [
+        "empty",
+        93.2
+      ],
+      "Q10_صح": [
+        "empty",
+        94.6
+      ],
+      "Q11_صح": [
+        "empty",
+        91.8
+      ],
+      "Q13_صح": [
+        "empty",
+        93.8
+      ],
+      "Q16_صح": [
+        "empty",
+        93.1
+      ],
+      "Q17_1": [
+        "crossed",
+        96.6
+      ],
+      "Q21_1": [
+        "crossed",
+        96.0
+      ],
+      "Q24_2": [
+        "crossed",
+        97.4
+      ],
+      "Q24_3": [
+        "crossed",
+        88.8
+      ],
+      "Q25_4": [
+        "half_filled",
+        90.7
+      ],
+      "Q39_1": [
+        "half_filled",
+        92.5
+      ],
+      "Q41_3": [
+        "crossed",
+        97.0
+      ],
+      "Q42_1": [
+        "crossed",
+        96.0
+      ],
+      "Q43_3": [
+        "crossed",
+        92.4
+      ],
+      "Q6_صح": [
+        "half_filled",
+        96.1
+      ],
+      "Q10_خطأ": [
+        "half_filled",
+        87.9
+      ],
+      "Q11_خطأ": [
+        "half_filled",
+        94.4
+      ],
+      "Q28_2": [
+        "half_filled",
+        93.7
+      ],
+      "Q36_4": [
+        "half_filled",
+        92.1
+      ]
+    }
+  },
+  "status": "DEPLOYED_WITH_V4_AND_V5_BACKUPS"
 }

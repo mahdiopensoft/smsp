@@ -1006,9 +1006,19 @@ class OpenCVOMREngine(BaseEngine):
             darkness = best_darkness
             darkness_values[choice_label] = round(darkness, 4)
 
-            # Extract bubble crop centered directly on the physical bubble
+            # Extract tight 1.0x ROI for physical OpenCV Otsu fill-ratio,
+            # and 1.28x context crop for AI verifiers (YOLOv8 + ResNet CNN v5.1b) so the full
+            # printed rim AND any protruding X-cancellation arms outside filled circles are visible
+            # without touching adjacent neighbor bubbles (5.4mm vs 5.5mm pitch).
             bubble_gray_roi = gray_image[refined_by:refined_by+bh, refined_bx:refined_bx+bw]
-            if bubble_gray_roi.size > 0:
+            ctx_w = max(bw, int(round(bw * 1.28)))
+            ctx_h = max(bh, int(round(bh * 1.28)))
+            ctx_x = max(0, min(best_cx - ctx_w // 2, img_w - ctx_w))
+            ctx_y = max(0, min(best_cy - ctx_h // 2, img_h - ctx_h))
+            ai_ctx_roi = gray_image[ctx_y:ctx_y+ctx_h, ctx_x:ctx_x+ctx_w]
+            if ai_ctx_roi.size > 0:
+                bubble_crops[choice_label] = ai_ctx_roi
+            elif bubble_gray_roi.size > 0:
                 bubble_crops[choice_label] = bubble_gray_roi
 
             # 2. Otsu fill-ratio on the full bubble bounding box

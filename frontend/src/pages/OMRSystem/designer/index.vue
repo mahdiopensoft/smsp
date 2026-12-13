@@ -169,16 +169,9 @@
       </v-row>
     </div>
 
-    <!-- ── TAB 3: DEDICATED AI & GRADING POLICIES SCREEN ─────────── -->
+    <!-- ── TAB 3: UNIFIED STANDALONE SCORING POLICIES SCREEN ──────── -->
     <div v-else-if="pageMode === 'scoring_settings'">
-      <OMRAIScoringPolicyView
-        :config="config"
-        :saved-templates-list="savedTemplatesList"
-        :saved-db-id="savedDbId"
-        :is-saving="isSaving"
-        @save-template="handleQuickSave"
-        @load-template="loadTemplateForEditingKeepMode"
-      />
+      <OMRScoringPolicyView />
     </div>
 
     <!-- ── TAB 4: EXTERNAL MINISTRY SHEET CALIBRATOR ─────────────── -->
@@ -262,7 +255,7 @@ import StudentCardSettings from './panels/StudentCardSettings.vue'
 import SectionsManager from './panels/SectionsManager.vue'
 import CodesSettings from './panels/CodesSettings.vue'
 import DetectionSettings from './panels/DetectionSettings.vue'
-import OMRAIScoringPolicyView from './panels/OMRAIScoringPolicyView.vue'
+import OMRScoringPolicyView from '../OMRScoringPolicyView.vue'
 import ExternalSheetCalibratorPanel from '../components/ExternalSheetCalibratorPanel.vue'
 
 const router = useRouter()

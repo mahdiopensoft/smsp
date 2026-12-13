@@ -817,6 +817,7 @@
       :packet-type="packetType"
       :sheet-order="settingsForm.sheet_order"
       :default-question-layout="settingsForm.question_paper_layout === 'a4' ? 'a4' : 'a3'"
+      :default-omr-layout="settingsForm.omr_sheet_size === 'A4' ? 'full_a4' : 'compact_a5'"
       @track-confirmed="onPacketTrackConfirmed"
       @request-reprint="onPacketRequestReprint"
     />

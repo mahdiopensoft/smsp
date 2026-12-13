@@ -394,7 +394,7 @@ export function dispatchRealDirectPrint(params: DirectPrintDispatchOptions): voi
   }
 
   const onlySheetsSelected = !!(options?.sheets && !options?.manifest && !options?.booklets && !options?.roster)
-  const omrPageSize = selectedSheetLayout === 'full_a4' ? 'A4 portrait' : 'A5 landscape'
+  const omrPageSize = selectedSheetLayout === 'full_a4' ? 'A4 landscape' : 'A5 landscape'
 
   const fullHtml = `
     <!DOCTYPE html>

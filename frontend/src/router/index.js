@@ -125,6 +125,12 @@ var routes_paths = {
       meta: { requiresAuth: true, title: "المسح والتصحيح الآلي" },
     },
     {
+      path: "omr-scoring-policy",
+      name: "omr-scoring-policy-direct",
+      component: () => import("../pages/OMRSystem/OMRScoringPolicyView.vue"),
+      meta: { requiresAuth: true, title: "سياسات التصحيح واحتساب الدرجات" },
+    },
+    {
       path: "omr-telemetry",
       name: "omr-telemetry-direct",
       component: () => import("../pages/OMRSystem/components/OMRTelemetryMonitor.vue"),

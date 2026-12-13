@@ -669,6 +669,18 @@
                   :click="() => $router.push(`/omr-human-review?exam=${selectedExamId}`)"
                 />
 
+                <!-- زر سياسات التصحيح واحتساب الدرجات -->
+                <custom-btn
+                  type="show"
+                  label="سياسات التصحيح"
+                  color="secondary"
+                  variant="outlined"
+                  icon="mdi-scale-balance"
+                  density="comfortable"
+                  class="font-weight-bold rounded-s"
+                  :click="() => $router.push('/omr-scoring-policy')"
+                />
+
                 <!-- زر إضافة أوراق أخرى لنفس المظروف -->
                 <custom-btn
                   v-if="reconciliationCalculated"
@@ -1170,6 +1182,11 @@
                 <span class="meta-val font-mono text-error">{{ previewCounts.wrong }}</span>
               </div>
               <v-divider vertical class="mx-1" style="height: 22px;" />
+              <div v-if="previewCounts.multiple > 0">
+                <span class="meta-label text-warning">مزدوج</span>
+                <span class="meta-val font-mono text-warning">{{ previewCounts.multiple }}</span>
+              </div>
+              <v-divider v-if="previewCounts.multiple > 0" vertical class="mx-1" style="height: 22px;" />
               <div>
                 <span class="meta-label text-medium-emphasis">لم يُجب</span>
                 <span class="meta-val font-mono text-medium-emphasis">{{ previewCounts.empty }}</span>
@@ -1246,15 +1263,21 @@
 
                   <!-- تظليل الطالب المكتشف -->
                   <template v-else-if="key === 'marked_choice'">
-                    <div class="text-center font-weight-bold font-mono" :class="item.is_marked ? (item.is_correct ? 'text-primary' : 'text-error') : 'text-medium-emphasis'">
-                      {{ item.is_marked ? item.marked_choice : 'فارغ' }}
+                    <div
+                      class="text-center font-weight-bold font-mono"
+                      :class="item.is_multiple ? 'text-warning' : (item.is_marked ? (item.is_correct ? 'text-primary' : 'text-error') : 'text-medium-emphasis')"
+                    >
+                      {{ item.is_multiple ? item.all_marked_label : (item.is_marked ? item.marked_choice : 'فارغ') }}
                     </div>
                   </template>
 
                   <!-- حالة الدائرة -->
                   <template v-else-if="key === 'bubble_status'">
-                    <div class="text-center text-body-2" :class="item.is_marked ? 'text-success font-weight-medium' : 'text-medium-emphasis'">
-                      {{ item.is_marked ? 'مظللة' : 'دائرة فارغة' }}
+                    <div
+                      class="text-center text-body-2"
+                      :class="item.is_multiple ? 'text-warning font-weight-bold' : (item.is_marked ? 'text-success font-weight-medium' : 'text-medium-emphasis')"
+                    >
+                      {{ item.is_multiple ? 'تظليل مزدوج' : (item.is_marked ? 'مظللة' : 'دائرة فارغة') }}
                     </div>
                   </template>
 
@@ -1262,7 +1285,16 @@
                   <template v-else-if="key === 'status'">
                     <div class="text-center">
                       <v-chip
-                        v-if="!item.is_marked"
+                        v-if="item.is_multiple"
+                        size="small"
+                        color="warning"
+                        variant="tonal"
+                        class="font-weight-bold text-caption px-2"
+                      >
+                        تظليل مزدوج (تدقيق)
+                      </v-chip>
+                      <v-chip
+                        v-else-if="!item.is_marked"
                         size="small"
                         color="secondary"
                         variant="tonal"
@@ -1736,11 +1768,16 @@ export default {
       const qs = activePreviewSheet.value?.questions || activePreviewSheet.value?.omr_result || []
       let correct = 0
       let wrong = 0
+      let multiple = 0
       let empty = 0
       qs.forEach((q) => {
+        const allMarked = Array.isArray(q.all_marked_choices) ? q.all_marked_choices : []
+        const isMultiple = q.bubble_state === 'multiple' || allMarked.length > 1 || q.reason_code === 'MULTIPLE_RESOLVED'
         const marked = q.marked_choice || q.marked
         const isMarked = Boolean(marked && marked !== 'لم يُجب (فارغ)' && marked !== 'فارغ')
-        if (!isMarked) {
+        if (isMultiple && !isMarked) {
+          multiple++
+        } else if (!isMarked) {
           empty++
         } else {
           const correctChoice = q.correct_choice || '—'
@@ -1749,7 +1786,7 @@ export default {
           else wrong++
         }
       })
-      return { total: qs.length, correct, wrong, empty }
+      return { total: qs.length, correct, wrong, multiple, empty }
     })
 
     const getPreviewQuestionsData = async (params = {}) => {
@@ -1762,6 +1799,8 @@ export default {
       const rawQuestions = activePreviewSheet.value?.questions || activePreviewSheet.value?.omr_result || []
       const all = rawQuestions.map((q, idx) => {
         const qNum = q.question_number || q.question_id || q.q || (idx + 1)
+        const allMarked = Array.isArray(q.all_marked_choices) ? q.all_marked_choices : []
+        const isMultiple = q.bubble_state === 'multiple' || allMarked.length > 1 || q.reason_code === 'MULTIPLE_RESOLVED'
         const marked = q.marked_choice || q.marked || q.final_marked_choice || q.candidate_choice || null
         let correct = q.correct_choice || q.expected_choice || q.expected || '—'
         if (correct === 'A' && (q.choices || []).includes('صح')) correct = 'صح'
@@ -1774,6 +1813,8 @@ export default {
           ...q,
           question_number: qNum,
           marked_choice: marked,
+          all_marked_label: allMarked.length > 0 ? allMarked.join(' ، ') : 'مزدوج',
+          is_multiple: isMultiple && !isMarked,
           correct_choice: correct,
           is_marked: isMarked,
           is_correct: isCorrect,

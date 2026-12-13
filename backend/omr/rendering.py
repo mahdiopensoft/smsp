@@ -46,6 +46,8 @@ def draw_template_annotated(
             continue
 
         marked = q_result.get("marked_choice") or q_result.get("final_marked_choice")
+        all_marked = set(q_result.get("all_marked_choices") or [])
+        bubble_state = q_result.get("bubble_state") or ""
         correct = q_result.get("correct_choice")
         is_correct = q_result.get("is_correct")
         actual_centers = q_result.get("actual_centers") or {}
@@ -75,6 +77,10 @@ def draw_template_annotated(
                     cv2.line(canvas, (cx + d, cy - d), (cx - d, cy + d), (255, 255, 255), 2)
                 else:
                     cv2.circle(canvas, (cx, cy), mk, (255, 180, 0), 2)
+            elif is_selected or ch in all_marked or (bubble_state == "multiple" and ai_state in ("filled", "half_filled")):
+                # تظليل مزدوج أو يحتاج تدقيق بشري: حلقة برتقالية بارزة حول كل دائرة مكتشفة
+                cv2.circle(canvas, (cx, cy), mk + 2, (0, 140, 255), 4)
+                cv2.circle(canvas, (cx, cy), max(4, mk - 2), (0, 200, 255), 2)
             else:
                 cv2.circle(canvas, (cx, cy), mk, (240, 160, 40), 1)
 

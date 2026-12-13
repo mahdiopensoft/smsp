@@ -206,7 +206,13 @@ def run_raw_model_comparison(
                 if crop is None or crop.size == 0:
                     continue
                 dark_pct = round(float(extracted["darkness_values"].get(ch_lbl, 0.0)) * 100.0, 1)
-                cls_lbl = extracted["classical_results"].get(ch_lbl, "empty")
+                # Honest physical density label (avoids mislabeling bold printed Arabic 'ص' at ~26% as 'crossed')
+                if dark_pct >= 48.0:
+                    cls_lbl = "filled"
+                elif dark_pct <= 28.0:
+                    cls_lbl = "empty"
+                else:
+                    cls_lbl = "ambiguous"
                 if scope == "ink_only" and dark_pct < 22.0 and cls_lbl == "empty":
                     continue
                 bb = ch.get("bubble_region", {})

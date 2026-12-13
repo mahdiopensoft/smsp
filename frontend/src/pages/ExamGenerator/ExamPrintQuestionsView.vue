@@ -104,10 +104,33 @@
             v-if="viewMode !== 'classic' && exam"
             class="font-weight-bold px-3"
             :loading="exportingPdf"
-            :disabled="exportingImage || loading"
+            :disabled="exportingImage || exportingBatchPdf || loading"
             title="تنزيل ملف PDF مطابق لمقاس الورقة الفعلي (A3 عرضي أو A4 طولي) جاهز للطباعة"
             :click="downloadOfficialPdf"
           />
+
+          <div v-if="viewMode !== 'classic' && exam" class="d-flex align-center gap-1">
+            <v-select
+              v-model="batchPdfCount"
+              :items="batchCountOptions"
+              density="compact"
+              variant="outlined"
+              hide-details
+              style="width: 86px;"
+            />
+            <custom-btn
+              type="show"
+              :label="exportingBatchPdf ? `PDF (${batchProgressText})` : `تنزيل ${batchPdfCount} أوراق PDF`"
+              icon="mdi-file-document-multiple-outline"
+              color="indigo"
+              variant="tonal"
+              class="font-weight-bold px-3"
+              :loading="exportingBatchPdf"
+              :disabled="exportingImage || exportingPdf || loading"
+              title="تنزيل عدة نماذج أو نسخ من أوراق الأسئلة مدمجة في ملف PDF واحد جاهز للطباعة"
+              :click="downloadBatchOfficialPdf"
+            />
+          </div>
 
           <custom-btn
             type="add"
@@ -288,12 +311,13 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '@/stores/dataStore'
 import { examsService } from '@/services/examsService'
 import YemeniOfficialQuestionPaper from '@/components/omr_templates/YemeniOfficialQuestionPaper.vue'
 import { resolvePaperMediaUrl } from '@/components/omr_templates/questionPaperEngine'
+import { captureOfficialQuestionPaperCanvases, downloadCanvasesAsPdf } from '@/components/omr_templates/questionPaperExporter'
 import { printElementInIframe } from './utils/dialogPrintHelper'
 
 const props = defineProps({
@@ -326,6 +350,10 @@ const showWatermark = ref(true)
 const densityMode = ref('auto')
 const exportingImage = ref(false)
 const exportingPdf = ref(false)
+const exportingBatchPdf = ref(false)
+const batchPdfCount = ref(5)
+const batchCountOptions = [2, 3, 5, 10, 15, 20]
+const batchProgressText = ref('')
 const exportNotice = ref({ show: false, color: 'success', text: '' })
 
 const activeVersion = computed(() => {
@@ -560,6 +588,70 @@ const downloadOfficialPdf = async () => {
     }
   } finally {
     exportingPdf.value = false
+  }
+}
+
+const downloadBatchOfficialPdf = async () => {
+  if (!officialPaperRef.value?.paperRootRef || exportingBatchPdf.value || !exam.value?.id) return
+  exportingBatchPdf.value = true
+  const count = Math.max(1, Number(batchPdfCount.value) || 5)
+  const originalVersionId = activeVersionId.value
+  const isA3 = viewMode.value === 'official_a3' && Boolean(officialPaperRef.value?.hasSecondPage)
+  const widthMm = isA3 ? 420 : 210
+  const heightMm = 297
+  const sizeTag = isA3 ? 'A3' : 'A4'
+  const allCanvases = []
+
+  try {
+    const versions = allVersions.value.length > 0 ? allVersions.value : [activeVersion.value].filter(Boolean)
+    for (let i = 0; i < count; i++) {
+      batchProgressText.value = `${i + 1}/${count}`
+      const targetVer = versions[i % versions.length]
+      if (targetVer && Number(targetVer.id) !== Number(activeVersionId.value)) {
+        await ensureActiveVersionQuestionsLoaded(targetVer, exam.value.id)
+        activeVersionId.value = targetVer.id
+        await nextTick()
+        // Wait for DOM measurement & fonts to settle on the newly selected model
+        await new Promise((r) => setTimeout(r, 260))
+      }
+      const rootEl = officialPaperRef.value?.paperRootRef
+      if (rootEl) {
+        const canvases = await captureOfficialQuestionPaperCanvases(rootEl, {
+          filenameBase: `ورقة_أسئلة_${subjectName.value}`,
+          isA3,
+          dpi: 300,
+        })
+        allCanvases.push(...canvases)
+      }
+    }
+
+    if (allCanvases.length > 0) {
+      downloadCanvasesAsPdf({
+        canvases: allCanvases,
+        widthMm,
+        heightMm,
+        filenameBase: `حزمة_أوراق_الأسئلة_${subjectName.value}_${count}_أوراق`,
+        sizeTag,
+      })
+      exportNotice.value = {
+        show: true,
+        color: 'success',
+        text: `تم تنزيل حزمة ${count} أوراق أسئلة في ملف PDF واحد (${allCanvases.length} صفحة — ${sizeTag} — 300 DPI)`,
+      }
+    }
+  } catch (err) {
+    console.error('Batch Question Paper PDF export failed:', err)
+    exportNotice.value = {
+      show: true,
+      color: 'error',
+      text: 'تعذّر إنشاء حزمة PDF لأوراق الأسئلة.',
+    }
+  } finally {
+    if (originalVersionId && Number(originalVersionId) !== Number(activeVersionId.value)) {
+      activeVersionId.value = originalVersionId
+    }
+    exportingBatchPdf.value = false
+    batchProgressText.value = ''
   }
 }
 </script>

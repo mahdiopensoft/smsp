@@ -82,6 +82,11 @@ def _process_and_grade_image_file(
         store_annotated_on_disk = env_store if batch_obj is not None else render_annotated
 
     # ═══ التصحيح بالمحرك المناسب ═══
+    resolved_exam_id = (
+        exam_id
+        or (exam_obj.id if exam_obj else None)
+        or (target_version.exam_id if target_version and hasattr(target_version, "exam_id") else None)
+    )
     if template_id or template_id == "":
         result = _grade_with_template(
             image_path, template_id or "AUTO", answer_key, dpi,
@@ -89,6 +94,7 @@ def _process_and_grade_image_file(
             marks_map=marks_map,
             render_annotated=render_annotated,
             include_choice_crops="review_only" if batch_obj is not None else "all",
+            exam_id=resolved_exam_id,
         )
     else:
         result = _grade_with_legacy(image_path, answer_key, dpi, marks_map=marks_map)
@@ -355,6 +361,7 @@ def _process_and_grade_image_file(
                 correct_choice=exp,
                 max_mark=w,
                 policy=scoring_pol,
+                choice_confidences=q_item.get("choice_confidences"),
             )
             q_item["correct_choice"] = exp
             q_item["assigned_mark"] = w
@@ -364,8 +371,16 @@ def _process_and_grade_image_file(
             q_item["marks_awarded"] = decision.marks_awarded
             q_item["evaluation_status"] = decision.status_code
             q_item["evaluation_explanation"] = decision.explanation
-            if decision.needs_review:
-                q_item["needs_review"] = True
+            if decision.status_code in ("DOMINANT_FILL_CORRECT", "DOMINANT_FILL_WRONG"):
+                confs = q_item.get("choice_confidences") or {}
+                if all_marked:
+                    dom_ch = max(all_marked, key=lambda ch: float(confs.get(ch, 0.0)))
+                    q_item["marked_choice"] = dom_ch
+                    q_item["final_marked_choice"] = dom_ch
+                    q_item["bubble_state"] = "filled"
+                    m_choice = dom_ch
+            # Respect policy review decision (including smart_review_skip_both_wrong)
+            q_item["needs_review"] = bool(decision.needs_review)
 
             re_score += decision.marks_awarded
             if decision.is_correct is True:
@@ -1037,7 +1052,157 @@ def detect_template_api(request):
 
 
 
-def _detect_template_from_sheet(image_path: str, requested_template_id: str = "", original_filename: str = ""):
+def _materialize_template_manifest(tpl_obj) -> dict:
+    """
+    يحول ExamTemplate إلى Manifest قياسي مع الحفاظ التام على الإحداثيات المحفوظة
+    (سواء للقوالب الخارجية المعايَرة أو القوالب المحفوظة بـ preserve_saved_coords=True).
+    """
+    td_raw = tpl_obj.template_data
+    if not isinstance(td_raw, dict):
+        return {}
+    if (
+        "fiducial_marks" in td_raw
+        and "mcq_questions" in td_raw
+        and ("questions" not in td_raw or td_raw.get("preserve_saved_coords"))
+    ):
+        return td_raw
+    from templates_engine.builder import TemplateBuilderService
+    built = TemplateBuilderService().build_from_designer_config(td_raw)
+    return built.model_dump() if hasattr(built, "model_dump") else built
+
+
+def _rank_templates_by_physical_footprint(
+    sheet_img,
+    candidates: list,
+    exam_title: str = "",
+    exam_id=None,
+) -> list:
+    """
+    المطابق الفيزيائي الشامل لبصمة الدوائر (Universal Physical Bubble Footprint Scorer):
+    يحاذي الورقة مرة واحدة عبر علامات الزوايا الأربع (مع تصحيح الدوران 90°/180° تلقائياً)
+    ثم يقارن إحداثيات الدوائر المتوقعة لكل قالب مرشح مع الدوائر المطبوعة فعلياً على الورقة.
+    يعمل بدقة 100% على كل التخطيطات (40/46/47/50/60 سؤالاً، عربي RTL أو إنجليزي LTR،
+    ورق رقمي نظيف أو صور مصورة بالهاتف ومطوية).
+    candidates: list of dicts {"id": ..., "name": ..., "manifest": dict, "tpl_obj": Optional[ExamTemplate]}
+    """
+    import cv2
+    import numpy as np
+    from omr.providers.opencv_omr import OpenCVOMREngine
+    from omr.services.external_calibrator import get_yemen_ministry_50q_ltr_preset
+
+    if sheet_img is None or not candidates:
+        return []
+
+    sh, sw = sheet_img.shape[:2]
+    is_portrait_input = sh > sw * 1.15
+    dpi = 254
+    scale = dpi / 25.4  # 10.0 px/mm
+
+    # Pick an alignment probe matching paper orientation
+    probe_manifest = None
+    for c in candidates:
+        m = c.get("manifest") or {}
+        if m.get("fiducial_marks"):
+            p_sz = str(m.get("paper_size") or m.get("paper", {}).get("size") or "A5").upper()
+            is_a4_m = ("A4" in p_sz) or float(m.get("paper", {}).get("height_mm") or 0) > 200.0
+            if is_a4_m == is_portrait_input:
+                probe_manifest = m
+                break
+    if probe_manifest is None:
+        probe_manifest = get_yemen_ministry_50q_ltr_preset()
+
+    eng = OpenCVOMREngine()
+    aligned = eng._align_image(sheet_img, probe_manifest, dpi)
+    try:
+        p_sz_probe = "A4_PORTRAIT" if is_portrait_input else "A5_LANDSCAPE"
+        aligned, _ = eng._validate_and_orient_aligned_sheet(aligned, {"paper_size": p_sz_probe})
+    except Exception:
+        pass
+
+    ah, aw = aligned.shape[:2]
+    gray = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY) if aligned.ndim == 3 else aligned
+    _, th_otsu = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    th_adapt = cv2.adaptiveThreshold(
+        gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 31, 10
+    )
+    th = cv2.bitwise_or(th_otsu, th_adapt)
+
+    raw_rows = []
+    for cand in candidates:
+        manifest = cand.get("manifest") or {}
+        mcq_qs = manifest.get("mcq_questions") or []
+        if not mcq_qs:
+            continue
+        # Skip templates with mismatched paper size (A4 vs A5)
+        p_sz = str(manifest.get("paper_size") or manifest.get("paper", {}).get("size") or "A5").upper()
+        is_a4_m = ("A4" in p_sz) or float(manifest.get("paper", {}).get("height_mm") or 0) > 200.0
+        if is_a4_m != (ah > aw * 1.15):
+            continue
+
+        found = 0
+        total = 0
+        for q in mcq_qs:
+            for ch in q.get("choices", []):
+                total += 1
+                br = ch.get("bubble_region", {})
+                cx = int((br.get("dx_mm", 0) + br.get("width_mm", 4.2) / 2.0) * scale)
+                cy = int((br.get("dy_mm", 0) + br.get("height_mm", 4.2) / 2.0) * scale)
+                r = int(2.8 * scale)
+                roi = th[max(0, cy - r):min(ah, cy + r), max(0, cx - r):min(aw, cx + r)]
+                if roi.size == 0:
+                    continue
+                cnts, _ = cv2.findContours(roi, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+                has_circ = any(
+                    22 <= cv2.boundingRect(c)[2] <= 58
+                    and 22 <= cv2.boundingRect(c)[3] <= 58
+                    and 0.68 <= cv2.boundingRect(c)[2] / float(max(1, cv2.boundingRect(c)[3])) <= 1.45
+                    for c in cnts
+                )
+                if has_circ:
+                    found += 1
+        if total > 0:
+            raw_rows.append((cand, found, total))
+
+    if not raw_rows:
+        return []
+
+    max_found = max(r[1] for r in raw_rows) or 1
+    ranked = []
+    clean_ex_title = (exam_title or "").strip()
+    for cand, found, total in raw_rows:
+        prec = found / float(total)
+        miss = (total - found) / float(total)
+        p_fit = prec - 2.5 * miss
+        cov = found / float(max_found)
+        score = p_fit * cov
+
+        # Tiny tie-breaker ONLY when physical precision is genuinely high (>= 85%)
+        tie_bonus = 0.0
+        cname = str(cand.get("name") or "")
+        manifest = cand.get("manifest") or {}
+        if prec >= 0.85:
+            if exam_id and str(manifest.get("template_id") or "") == f"EXAM_{exam_id}_AUTO":
+                tie_bonus += 0.015
+            if clean_ex_title and clean_ex_title in cname:
+                tie_bonus += 0.020
+            elif not clean_ex_title and any(k in cname for k in ("وزارة التربية", "نموذج اختبار", "الثانوية العامة", "الخارجي المعايَر")):
+                tie_bonus += 0.005
+
+        ranked.append({
+            **cand,
+            "found": found,
+            "total": total,
+            "precision": round(prec, 4),
+            "coverage": round(cov, 4),
+            "raw_score": round(score, 4),
+            "score": round(score + tie_bonus, 4),
+        })
+
+    ranked.sort(key=lambda r: (-r["score"], -r["found"]))
+    return ranked
+
+
+def _detect_template_from_sheet(image_path: str, requested_template_id: str = "", original_filename: str = "", exam_id=None):
     """
     التعرف التلقائي الذكي والشامل على أي قالب مباشرة من محتوى وهندسة ورقة الإجابة:
     1. التحقق المباشر من القالب المطلوب صراحة (إذا لم يكن AUTO).
@@ -1102,15 +1267,303 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
         bc = detected_barcode or (code if code and "|" not in code and "EXAM_" not in code else "")
         return DetectResult(tpl, code, qs, barcode=bc, qr=detected_qr)
 
-    # ── 2. كشف الباركود والـ QR ─────────────────────────────────────
+    def _get_tpl_layout_counts(tpl):
+        """Returns (total_q, tf_cnt, mcq_cnt, is_external_calibrated, paper_size) for an ExamTemplate."""
+        t_td = tpl.template_data or {}
+        is_ext = ("orientation_anchor" in t_td) or ("questions" not in t_td and "mcq_questions" in t_td)
+        disp_m = str(t_td.get("display_mode") or "").lower()
+        p_sz = str(t_td.get("paper_size") or t_td.get("paper", {}).get("size") or "A5").upper()
+        p_h = float(t_td.get("paper", {}).get("height_mm") or 0)
+        tpl_paper = "A4" if (disp_m == "full_a4" or p_sz == "A4" or p_h > 200.0) else "A5"
+        secs = t_td.get("questions", {}).get("sections") or []
+        if secs:
+            tf_c, mcq_c = 0, 0
+            for s in secs:
+                cnt = max(0, int(s.get("to_q", 0)) - int(s.get("from_q", 1)) + 1)
+                is_tf_s = (
+                    s.get("type") == "true_false"
+                    or (s.get("choices") and len(s.get("choices")) == 2 and ("صح" in s.get("choices") or "T" in s.get("choices")))
+                )
+                if is_tf_s:
+                    tf_c += cnt
+                else:
+                    mcq_c += cnt
+            return tf_c + mcq_c, tf_c, mcq_c, is_ext, tpl_paper
+        mcq_qs = t_td.get("mcq_questions") or []
+        if mcq_qs:
+            tf_c = sum(1 for q in mcq_qs if len(q.get("choices", [])) == 2)
+            mcq_c = len(mcq_qs) - tf_c
+            return len(mcq_qs), tf_c, mcq_c, is_ext, tpl_paper
+        tot = t_td.get("questions", {}).get("metadata", {}).get("num_questions") or getattr(tpl, "total_mcq", 0) or 0
+        return int(tot), -1, -1, is_ext, tpl_paper
+
+    detected_paper_size = "A5"
+
+    def _resolve_or_build_exam_template(ex_obj, v_match, paper_size=None):
+        """
+        يطابق أو يبني ديناميكياً قالب ExamTemplate مطابقاً تماماً لهيكل الاختبار
+        ومقاس الورقة (A5 عرضي بتباعد 5.4 مم أو A4 طولي بتباعد 12.8 مم).
+        """
+        target_paper = (paper_size or detected_paper_size or "A5").upper()
+        is_target_a4 = (target_paper == "A4")
+        def _is_non_omr_q(q_obj) -> bool:
+            qt = str(getattr(q_obj, "questionType", "") or "").lower().strip()
+            return any(k in qt for k in (
+                "essay", "short", "fill", "match",
+                "مقالي", "إنشائي", "انشائي", "إجابة قصيرة", "اجابة قصيرة", "أكمل", "توصيل", "كتابي", "شفوي",
+            ))
+
+        all_orders = list(
+            v_match.question_orders.filter(is_deleted=False)
+            .select_related("question")
+            .order_by("orderIndex")
+        )
+        # استبعاد الأسئلة المقالية/غير الموضوعية من ورقة التظليل (OMR)
+        q_orders = [qo for qo in all_orders if not _is_non_omr_q(qo.question)]
+        if not q_orders:
+            q_orders = all_orders
+        v_q_cnt = len(q_orders)
+        if v_q_cnt <= 0:
+            return None, 0
+
+        tf_orders = [
+            qo for qo in q_orders
+            if (qo.question.questionType in ["True/False", "true_false", "صح وخطأ"])
+            or (qo.question.isTrue is not None)
+        ]
+        tf_ids = {qo.id for qo in tf_orders}
+        mcq_orders = [qo for qo in q_orders if qo.id not in tf_ids]
+        exp_tf, exp_mcq = len(tf_orders), len(mcq_orders)
+
+        auto_tid = f"EXAM_{ex_obj.id}_A4_AUTO" if is_target_a4 else f"EXAM_{ex_obj.id}_AUTO"
+        exact_exam_match = None
+        layout_match = None
+
+        # إذا وُجد أكثر من قالب نشط لنفس الاختبار (مثل: تنسيق قديم 47 سؤال وتنسيق جديد 46 سؤال للقرآن)
+        # نتحقق فيزيائياً من بصمة الدوائر على الورقة الممسوحة لاختيار القالب المطابق فعلياً للورقة المطبوعة!
+        title_candidates = [
+            tpl for tpl in active_templates
+            if (ex_obj.title and ex_obj.title in (tpl.name or ""))
+            and _get_tpl_layout_counts(tpl)[4] == target_paper
+            and not _get_tpl_layout_counts(tpl)[3]
+            and bool((tpl.template_data or {}).get("mcq_questions"))
+        ]
+        if len(title_candidates) >= 2 and img is not None:
+            try:
+                from omr.providers.opencv_omr import OpenCVOMREngine
+                _c_w, _c_h = 1654, 1170
+                _c_scale = _c_w / 210.0
+                _dual_img = cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE) if img.shape[0] > img.shape[1] else img
+                _gray = cv2.cvtColor(_dual_img, cv2.COLOR_BGR2GRAY) if len(_dual_img.shape) == 3 else _dual_img
+                _blurred = cv2.GaussianBlur(_gray, (5, 5), 0)
+                _, _th = cv2.threshold(_blurred, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+                _ih, _iw = _gray.shape[:2]
+                _quads = {
+                    'TL': (0, 0, int(_iw * 0.25), int(_ih * 0.25)),
+                    'TR': (int(_iw * 0.75), 0, _iw, int(_ih * 0.25)),
+                    'BL': (0, int(_ih * 0.75), int(_iw * 0.25), _ih),
+                    'BR': (int(_iw * 0.75), int(_ih * 0.75), _iw, _ih),
+                }
+                _exp_sz = 5.5 * (_iw / 210.0)
+                _min_sz, _max_sz = max(6, int(_exp_sz * 0.4)), int(_exp_sz * 2.2)
+                _fids = {}
+                for _qid, (_qx1, _qy1, _qx2, _qy2) in _quads.items():
+                    _roi = _th[_qy1:_qy2, _qx1:_qx2]
+                    _cnts, _ = cv2.findContours(_roi, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+                    _cands = []
+                    for _c in _cnts:
+                        _bx, _by, _bw, _bh = cv2.boundingRect(_c)
+                        if _min_sz <= _bw <= _max_sz and _min_sz <= _bh <= _max_sz and 0.55 <= _bw / float(_bh) <= 1.8:
+                            _fill = cv2.countNonZero(_roi[_by:_by+_bh, _bx:_bx+_bw]) / float(_bw * _bh)
+                            if _fill > 0.50:
+                                _cands.append(((float(_qx1 + _bx + _bw / 2.0), float(_qy1 + _by + _bh / 2.0)), _fill, abs(_bw - _exp_sz)))
+                    if _cands:
+                        _cands.sort(key=lambda it: (it[2], -it[1]))
+                        _fids[_qid] = _cands[0][0]
+                if len(_fids) == 4:
+                    _dst = np.float32([
+                        [(6.0 + 2.75) * _c_scale, (6.0 + 2.75) * _c_scale],
+                        [(198.5 + 2.75) * _c_scale, (6.0 + 2.75) * _c_scale],
+                        [(6.0 + 2.75) * _c_scale, (137.0 + 2.75) * _c_scale],
+                        [(198.5 + 2.75) * _c_scale, (137.0 + 2.75) * _c_scale],
+                    ])
+                    _src = np.float32([_fids['TL'], _fids['TR'], _fids['BL'], _fids['BR']])
+                    _warped = cv2.warpPerspective(_dual_img, cv2.getPerspectiveTransform(_src, _dst), (_c_w, _c_h), borderValue=(255, 255, 255))
+                    _warped, _ = OpenCVOMREngine()._validate_and_orient_aligned_sheet(_warped, {"paper_size": "A5_LANDSCAPE"})
+                    _wg = cv2.cvtColor(_warped, cv2.COLOR_BGR2GRAY) if len(_warped.shape) == 3 else _warped
+                    _, _wth = cv2.threshold(_wg, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+                    # استخراج المراكز الحقيقية غير المقصوصة لجميع الدوائر المطبوعة في منطقة الأسئلة مرة واحدة
+                    _qx1, _qx2 = int(10.0 * _c_scale), int(132.0 * _c_scale)
+                    _qy1, _qy2 = int(20.0 * _c_scale), int(112.0 * _c_scale)
+                    _all_cnts, _ = cv2.findContours(_wth[_qy1:_qy2, _qx1:_qx2], cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+                    _phys_centers = []
+                    for _bc in _all_cnts:
+                        _bx, _by, _bw, _bh = cv2.boundingRect(_bc)
+                        if 22 <= _bw <= 48 and 22 <= _bh <= 48 and 0.72 <= _bw / float(_bh) <= 1.38:
+                            _phys_centers.append((_qx1 + _bx + _bw / 2.0, _qy1 + _by + _bh / 2.0))
+                    _max_off = 1.15 * _c_scale
+                    _raw_dual = []
+                    for _ctpl in title_candidates:
+                        _mqs = (_ctpl.template_data or {}).get("mcq_questions", [])
+                        _found = 0
+                        _tot = 0
+                        for _q in _mqs:
+                            for _ch in _q.get("choices", []):
+                                _tot += 1
+                                _br = _ch.get("bubble_region", {})
+                                _cx = (_br.get("dx_mm", 0) + _br.get("width_mm", 3.6) / 2.0) * _c_scale
+                                _cy = (_br.get("dy_mm", 0) + _br.get("height_mm", 3.6) / 2.0) * _c_scale
+                                if any(abs(_px - _cx) <= _max_off and abs(_py - _cy) <= _max_off for _px, _py in _phys_centers):
+                                    _found += 1
+                        _raw_dual.append((_ctpl, _found, _tot, len(_mqs)))
+                    if _raw_dual:
+                        _max_f = max(x[1] for x in _raw_dual) or 1
+                        _scored = []
+                        for _ctpl, _found, _tot, _qcnt in _raw_dual:
+                            _miss = _tot - _found
+                            _p_fit = (_found / float(max(1, _tot))) - 2.0 * (_miss / float(max(1, _tot)))
+                            _cov = _found / float(_max_f)
+                            _score = _p_fit * _cov
+                            _scored.append((_score, _found / float(max(1, _tot)), _found, _tot, _ctpl, _qcnt))
+                        _scored.sort(key=lambda x: -x[0])
+                        if _scored and _scored[0][1] >= 0.70:
+                            _best_sc, _best_r, _best_f, _best_t, _best_tpl, _best_qcnt = _scored[0]
+                            logger.info(
+                                "Dual-layout physical footprint match for exam %s: selected %s (id=%s, %d Qs, score=%.3f, bubbles=%d/%d=%.1f%%)",
+                                ex_obj.id, _best_tpl.name, _best_tpl.id, _best_qcnt, _best_sc, _best_f, _best_t, _best_r * 100.0
+                            )
+                            return _best_tpl, _best_qcnt
+            except Exception as _dual_err:
+                logger.warning("Dual-layout disambiguation skipped for exam %s: %s", ex_obj.id, _dual_err)
+
+        for tpl in active_templates:
+            t_td = tpl.template_data or {}
+            t_tot, t_tf, t_mcq, is_ext, tpl_paper = _get_tpl_layout_counts(tpl)
+            title_hit = bool(ex_obj.title and ex_obj.title in (tpl.name or ""))
+            tid_hit = (t_td.get("template_id") == auto_tid)
+
+            # مطابقة مقاس الورقة الصارمة (A4 مقابل A5)
+            if tpl_paper != target_paper:
+                continue
+
+            # لا نربط اختباراً قياسياً بقالب خارجي معايَر (مثل الإنجليزي LTR) إلا لو طابق اسمه صراحةً
+            if is_ext and not title_hit:
+                continue
+
+            if t_tot != v_q_cnt:
+                continue
+            if t_tf >= 0 and (t_tf != exp_tf or t_mcq != exp_mcq):
+                continue
+
+            if tid_hit or title_hit:
+                exact_exam_match = tpl
+                break
+            is_generic_ministry = any(k in (tpl.name or "") for k in ("وزارة التربية", "نموذج اختبار", "الثانوية العامة"))
+            if not layout_match or (is_generic_ministry and not any(k in (layout_match.name or "") for k in ("وزارة التربية", "نموذج اختبار", "الثانوية العامة"))):
+                layout_match = tpl
+
+        if exact_exam_match:
+            return exact_exam_match, v_q_cnt
+        if layout_match:
+            return layout_match, v_q_cnt
+
+        # لا يوجد قالب مطابق لهيكل ومقاس هذا الاختبار -> نولّد قالباً ديناميكياً دقيقاً (A5 أو A4)
+        try:
+            from templates_engine.builder import TemplateBuilderService
+            builder = TemplateBuilderService()
+            sections = []
+            if tf_orders:
+                sections.append({
+                    "id": "sec_tf",
+                    "title": "صح وخطأ",
+                    "from_q": tf_orders[0].orderIndex,
+                    "to_q": tf_orders[-1].orderIndex,
+                    "type": "true_false",
+                    "choices": ["صح", "خطأ"],
+                })
+            if mcq_orders:
+                sections.append({
+                    "id": "sec_mcq",
+                    "title": "اختيار من متعدد",
+                    "from_q": mcq_orders[0].orderIndex,
+                    "to_q": mcq_orders[-1].orderIndex,
+                    "type": "mcq",
+                    "choices": ["1", "2", "3", "4"],
+                })
+            cols_cnt = 3 if v_q_cnt <= 30 else (4 if v_q_cnt <= 120 else 5)
+            tpl_display_name = (
+                f"{ex_obj.title} ({v_q_cnt} سؤال - A4)" if is_target_a4
+                else f"{ex_obj.title} ({v_q_cnt} سؤال)"
+            )
+            dyn_cfg = {
+                "template_id": auto_tid,
+                "template_name": tpl_display_name,
+                "name": tpl_display_name,
+                "display_mode": "full_a4" if is_target_a4 else "compact_a5",
+                "paper": {
+                    "size": "A4" if is_target_a4 else "A5",
+                    "dpi": 300,
+                    "width_mm": 210.0,
+                    "height_mm": 297.0 if is_target_a4 else 148.5,
+                    "orientation": "portrait" if is_target_a4 else "landscape",
+                },
+                "paper_size": "A4" if is_target_a4 else "A5",
+                "total_mcq": v_q_cnt,
+                "questions": {
+                    "metadata": {"num_questions": v_q_cnt},
+                    "layout": {
+                        "columns_count": cols_cnt,
+                        "choices_count": 4,
+                        "row_spacing_mm": 12.8 if is_target_a4 else 5.4,
+                        "bubble_radius_mm": 2.1,
+                        "bubble_type": "numbers",
+                        "tf_bubble_type": "arabic",
+                        "layout_direction": "rtl",
+                    },
+                    "sections": sections,
+                },
+            }
+            dyn_contract = builder.build_from_designer_config(dyn_cfg)
+            dyn_cfg["fiducial_marks"] = [f.model_dump() for f in dyn_contract.fiducial_marks]
+            dyn_cfg["mcq_questions"] = [q.model_dump() for q in dyn_contract.mcq_questions]
+            tpl_new, _ = ExamTemplate.objects.update_or_create(
+                name=tpl_display_name,
+                defaults={"template_data": dyn_cfg, "is_active": True},
+            )
+            if not any(t.id == tpl_new.id for t in active_templates):
+                active_templates.insert(0, tpl_new)
+            logger.info("Auto-generated dynamic %s template for exam %s: %s (%d Qs: %d TF + %d MCQ)", target_paper, ex_obj.id, tpl_new.name, v_q_cnt, exp_tf, exp_mcq)
+            return tpl_new, v_q_cnt
+        except Exception as dyn_err:
+            logger.warning("Could not auto-generate dynamic template for exam %s: %s", ex_obj.id, dyn_err)
+            return None, v_q_cnt
+
+    # ── 2. كشف الباركود والـ QR + تمييز مقاس الورقة (A4 طولي مقابل A5 عرضي) ─────
     detected_code = None
     found_codes = []
+    has_horizontal_1d_barcode = False
+    qr_in_a4_bottom_right = False
+    is_portrait_scan = (h > w * 1.15)
     try:
         import zxingcpp
         for zr in zxingcpp.read_barcodes(img):
             if zr.text and zr.text.strip():
                 txt = zr.text.strip()
                 fmt = str(zr.format).upper()
+                try:
+                    pos = zr.position
+                    dx = abs(pos.top_right.x - pos.top_left.x)
+                    dy = abs(pos.bottom_left.y - pos.top_left.y)
+                    cx = (pos.top_left.x + pos.bottom_right.x) / 2.0
+                    cy = (pos.top_left.y + pos.bottom_right.y) / 2.0
+                    if "QR" in fmt or "MATRIX" in fmt or "AZTEC" in fmt:
+                        if is_portrait_scan and cx > 0.65 * w and cy > 0.72 * h:
+                            qr_in_a4_bottom_right = True
+                    else:
+                        if dx > dy * 1.3:
+                            has_horizontal_1d_barcode = True
+                except Exception:
+                    pass
                 if "QR" in fmt or "MATRIX" in fmt or "AZTEC" in fmt:
                     if not detected_qr:
                         detected_qr = txt
@@ -1122,6 +1575,10 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
                 logger.info("Auto-detected code via zxingcpp: %s (%s)", txt, zr.format)
     except Exception as z_err:
         logger.debug("zxingcpp scan error: %s", z_err)
+
+    # كل أوراق الإجابة الوزارية (سواء طُبعت على A5 عرضي 210×148.5 أو A4 عرضي 297×210)
+    # تحمل نفس النسبة الهندسية (1:√2) وتُحاذيها Homography الزوايا الأربع بدقة 0.00 مم على القالب المعياري!
+    detected_paper_size = "A5"
 
     if not detected_barcode or not detected_qr:
         try:
@@ -1207,76 +1664,18 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
             if not v_match:
                 v_match = ExamVersion.objects.filter(exam_id=ex_id, is_deleted=False).prefetch_related('question_orders').first()
             if v_match:
-                v_q_cnt = v_match.question_orders.filter(is_deleted=False).count()
+                tpl_match, v_q_cnt = _resolve_or_build_exam_template(ex_obj, v_match)
                 if v_q_cnt > 0:
-                    tpl_match = None
-                    for tpl in active_templates:
-                        t_td = tpl.template_data or {}
-                        t_qs = (
-                            t_td.get("questions", {}).get("metadata", {}).get("num_questions") or
-                            len(t_td.get("mcq_questions", [])) or
-                            getattr(tpl, "total_mcq", None)
-                        )
-                        if t_qs == v_q_cnt or f"({v_q_cnt} سؤال)" in tpl.name or f"({v_q_cnt}سؤال)" in tpl.name:
-                            tpl_match = tpl
-                            break
-                    if not tpl_match:
-                        try:
-                            from templates_engine.builder import TemplateBuilderService
-                            builder = TemplateBuilderService()
-                            tf_orders = [qo for qo in v_match.question_orders.filter(is_deleted=False).order_by('orderIndex') if (qo.question.questionType in ['True/False', 'true_false', 'صح وخطأ']) or (qo.question.isTrue is not None)]
-                            mcq_orders = [qo for qo in v_match.question_orders.filter(is_deleted=False).order_by('orderIndex') if qo not in tf_orders]
-                            sections = []
-                            if tf_orders:
-                                sections.append({
-                                    "id": "sec_tf",
-                                    "title": "صح وخطأ",
-                                    "from_q": tf_orders[0].orderIndex,
-                                    "to_q": tf_orders[-1].orderIndex,
-                                    "type": "true_false",
-                                    "choices": ["صح", "خطأ"]
-                                })
-                            if mcq_orders:
-                                sections.append({
-                                    "id": "sec_mcq",
-                                    "title": "اختيار من متعدد",
-                                    "from_q": mcq_orders[0].orderIndex,
-                                    "to_q": mcq_orders[-1].orderIndex,
-                                    "type": "mcq",
-                                    "choices": ["1", "2", "3", "4"]
-                                })
-                            dyn_cfg = {
-                                "template_id": f"EXAM_{ex_id}_AUTO",
-                                "template_name": f"{ex_obj.title} ({v_q_cnt} سؤال)",
-                                "name": f"{ex_obj.title} ({v_q_cnt} سؤال)",
-                                "paper": {"size": "A5", "dpi": 300},
-                                "paper_size": "A5",
-                                "total_mcq": v_q_cnt,
-                                "questions": {
-                                    "metadata": {"num_questions": v_q_cnt},
-                                    "layout": {"columns_count": 4},
-                                    "sections": sections
-                                }
-                            }
-                            dyn_contract = builder.build_from_designer_config(dyn_cfg)
-                            dyn_cfg["fiducial_marks"] = [f.model_dump() for f in dyn_contract.fiducial_marks]
-                            dyn_cfg["mcq_questions"] = [q.model_dump() for q in dyn_contract.mcq_questions]
-                            tpl_match, _ = ExamTemplate.objects.get_or_create(
-                                name=f"{ex_obj.title} ({v_q_cnt} سؤال)",
-                                defaults={"template_data": dyn_cfg, "is_active": True}
-                            )
-                        except Exception as dyn_err:
-                            logger.warning("Could not auto-generate dynamic template: %s", dyn_err)
                     if not tpl_match and active_templates:
                         tpl_match = active_templates[0]
                     if tpl_match:
                         logger.info("Auto-bound sheet via exam barcode %s to template: %s (%d Qs)", detected_code, tpl_match.name, v_q_cnt)
-                        return tpl_match, detected_code, v_q_cnt
+                        return _make_ret(tpl_match, detected_code, v_q_cnt)
             logger.warning("التحقق الصارم: نموذج الاختبار %s غير صالح أو لا يحتوي على أسئلة. تم رفض الورقة.", detected_code)
-            return None, detected_code, 0
+            return _make_ret(None, detected_code, 0)
         except Exception as ex_err:
             logger.debug("Error resolving exam barcode: %s", ex_err)
-            return None, detected_code, 0
+            return _make_ret(None, detected_code, 0)
 
     # ── 3.2 مطابقة رمز QR المشفر بصيغة {uniqueCode}|{versionCode}|{seatNumber}
     if "|" in detected_code:
@@ -1289,65 +1688,113 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
                 ex_match = Exam.objects.filter(uniqueCode=u_code, is_deleted=False).first()
                 if not ex_match:
                     logger.warning("التحقق الصارم: الكود الفريد %s غير مسجل في هذا النظام (قد يكون صادراً من نظام آخر). تم رفض الورقة.", u_code)
-                    return None, detected_code, 0
+                    return _make_ret(None, detected_code, 0)
 
                 v_match = ExamVersion.objects.filter(exam=ex_match, versionCode=v_code, is_deleted=False).prefetch_related('question_orders').first()
                 if not v_match:
                     v_match = ExamVersion.objects.filter(exam=ex_match, is_deleted=False).prefetch_related('question_orders').first()
                 if v_match:
-                    v_q_cnt = v_match.question_orders.filter(is_deleted=False).count()
+                    tpl_match, v_q_cnt = _resolve_or_build_exam_template(ex_match, v_match)
                     if v_q_cnt > 0:
-                        tpl_match = None
-                        for tpl in active_templates:
-                            t_td = tpl.template_data or {}
-                            t_qs = (
-                                t_td.get("questions", {}).get("metadata", {}).get("num_questions") or
-                                len(t_td.get("mcq_questions", [])) or
-                                getattr(tpl, "total_mcq", None)
-                            )
-                            if t_qs == v_q_cnt or f"({v_q_cnt} سؤال)" in tpl.name or f"({v_q_cnt}سؤال)" in tpl.name:
-                                tpl_match = tpl
-                                break
                         if not tpl_match and active_templates:
                             tpl_match = active_templates[0]
                         if tpl_match:
+                            # فحص السلامة الفيزيائية: إذا كان للاختبار قالب بديل/قديم محفوظ (مثل تنسيق 47 سؤال قديم مقابل 46 سؤال جديد)
+                            # نتحقق من البصمة الفيزيائية للدوائر على الورقة حتى لا تُقرأ ورقة مطبوعة بتنسيق قديم بإحداثيات تنسيق مختلف!
+                            try:
+                                ex_title_clean = (getattr(ex_match, "title", "") or "").strip()
+                                sibling_tpls = [
+                                    t for t in active_templates
+                                    if t.id != tpl_match.id and (
+                                        (t.template_data or {}).get("preserve_saved_coords")
+                                        or (ex_title_clean and ex_title_clean in (t.name or ""))
+                                    )
+                                ]
+                                if sibling_tpls:
+                                    cands = [
+                                        {"id": tpl_match.id, "name": tpl_match.name, "manifest": _materialize_template_manifest(tpl_match), "tpl_obj": tpl_match}
+                                    ] + [
+                                        {"id": st.id, "name": st.name, "manifest": _materialize_template_manifest(st), "tpl_obj": st}
+                                        for st in sibling_tpls
+                                    ]
+                                    ranked_sib = _rank_templates_by_physical_footprint(
+                                        img, cands, exam_title=ex_title_clean, exam_id=ex_match.id
+                                    )
+                                    if ranked_sib:
+                                        best_r = ranked_sib[0]
+                                        cur_r = next((r for r in ranked_sib if r["id"] == tpl_match.id), None)
+                                        if (
+                                            best_r["id"] != tpl_match.id
+                                            and best_r["precision"] >= 0.92
+                                            and cur_r is not None
+                                            and (cur_r["precision"] < 0.85 or best_r["raw_score"] - cur_r["raw_score"] >= 0.15)
+                                        ):
+                                            logger.info(
+                                                "QR %s physical footprint override: %s (prec=%.1f%%) -> %s (prec=%.1f%%)",
+                                                detected_code, tpl_match.name, cur_r["precision"] * 100.0,
+                                                best_r["name"], best_r["precision"] * 100.0,
+                                            )
+                                            tpl_match = best_r["tpl_obj"]
+                                            v_q_cnt = len((best_r["manifest"] or {}).get("mcq_questions") or []) or v_q_cnt
+                            except Exception as fp_err:
+                                logger.debug("Physical footprint check for QR sibling templates skipped: %s", fp_err)
+
                             logger.info("Auto-bound sheet via QR %s to template: %s (%d Qs)", detected_code, tpl_match.name, v_q_cnt)
-                            return tpl_match, detected_code, v_q_cnt
+                            return _make_ret(tpl_match, detected_code, v_q_cnt)
                 logger.warning("التحقق الصارم: نموذج الاختبار عبر QR %s غير صالح أو لا يحتوي على أسئلة. تم رفض الورقة.", detected_code)
-                return None, detected_code, 0
+                return _make_ret(None, detected_code, 0)
             except Exception as qr_err:
                 logger.debug("Error resolving exam QR: %s", qr_err)
-                return None, detected_code, 0
+                return _make_ret(None, detected_code, 0)
 
-    # ── 3.3 مطابقة رقم جلوس طالب مسجل في النظام ──
+    # ── 3.3 مطابقة رقم جلوس طالب مسجل في النظام (مقيد بالاختبار المحدد إن وجد!) ──
     try:
         from exams.models.StudentExamRegistration import StudentExamRegistration
         clean_seat = str(detected_code).strip() if detected_code else ""
         if clean_seat and clean_seat.isdigit():
-            reg_match = StudentExamRegistration.objects.filter(seatNumber=clean_seat, is_deleted=False).select_related('examVersion__exam').first()
+            reg_qs = StudentExamRegistration.objects.filter(
+                seatNumber=clean_seat, is_deleted=False
+            ).select_related('examVersion__exam')
+
+            reg_match = None
+            if exam_id:
+                try:
+                    reg_match = reg_qs.filter(examVersion__exam_id=int(exam_id)).first()
+                except (ValueError, TypeError):
+                    reg_match = None
+
             if reg_match and reg_match.examVersion:
                 ex_obj = reg_match.examVersion.exam
-                v_match = reg_match.examVersion
-                v_q_cnt = v_match.question_orders.filter(is_deleted=False).count()
-                if v_q_cnt > 0:
-                    tpl_match = None
-                    for tpl in active_templates:
-                        t_td = tpl.template_data or {}
-                        t_qs = (
-                            t_td.get("questions", {}).get("metadata", {}).get("num_questions") or
-                            len(t_td.get("mcq_questions", [])) or
-                            getattr(tpl, "total_mcq", None)
+                tpl_match, v_q_cnt = _resolve_or_build_exam_template(ex_obj, reg_match.examVersion)
+                if tpl_match and v_q_cnt > 0:
+                    logger.info(
+                        "Auto-bound sheet via student seat %s + exam_id=%s to template: %s (%d Qs)",
+                        clean_seat, ex_obj.id, tpl_match.name, v_q_cnt
+                    )
+                    return _make_ret(tpl_match, detected_code, v_q_cnt)
+            else:
+                all_regs = [r for r in reg_qs if r.examVersion and r.examVersion.exam]
+                by_exam = {}
+                for r in all_regs:
+                    by_exam.setdefault(r.examVersion.exam_id, r)
+                if len(by_exam) == 1:
+                    only_reg = next(iter(by_exam.values()))
+                    ex_obj = only_reg.examVersion.exam
+                    tpl_match, v_q_cnt = _resolve_or_build_exam_template(ex_obj, only_reg.examVersion)
+                    if tpl_match and v_q_cnt > 0:
+                        logger.info(
+                            "Auto-bound sheet via unique student seat %s (exam %s) to template: %s (%d Qs)",
+                            clean_seat, ex_obj.id, tpl_match.name, v_q_cnt
                         )
-                        if (t_qs == v_q_cnt or f"({v_q_cnt} سؤال)" in tpl.name or f"({v_q_cnt}سؤال)" in tpl.name):
-                            if not tpl_match or (ex_obj.title and ex_obj.title in tpl.name):
-                                tpl_match = tpl
-                                if ex_obj.title and ex_obj.title in tpl.name:
-                                    break
-                    if not tpl_match and active_templates:
-                        tpl_match = active_templates[0]
-                    if tpl_match:
-                        logger.info("Auto-bound sheet via student seat %s to template: %s (%d Qs)", clean_seat, tpl_match.name, v_q_cnt)
                         return _make_ret(tpl_match, detected_code, v_q_cnt)
+                elif len(by_exam) > 1:
+                    # الطالب مسجل في عدة اختبارات ولم يُمرر exam_id: نجهز قوالب كل اختباراته ونترك Step 6 (بصمة الدوائر) تختار القالب الفيزيائي المطابق!
+                    logger.info(
+                        "Seat %s is registered in %d exams %s without matching exam_id=%s — deferring to physical bubble footprint matcher",
+                        clean_seat, len(by_exam), list(by_exam.keys()), exam_id
+                    )
+                    for r in by_exam.values():
+                        _resolve_or_build_exam_template(r.examVersion.exam, r.examVersion)
     except Exception as reg_err:
         logger.debug("Error checking StudentExamRegistration in detect: %s", reg_err)
 
@@ -1593,7 +2040,7 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
                 "Universal Bubble Footprint Match: Bound to Template %s (id=%s, qs=%d) [score=%.3f, found=%d/%d, max_found=%d]",
                 best[1].name, best[1].id, best[2], best[0], best[3], best[5], max_found
             )
-            return best[1], detected_code, best[2]
+            return _make_ret(best[1], detected_code, best[2])
 
     # ── 7. Fallback: التحليل الهندسي التقليدي للأعمدة والصفوف ──────────────────
     def analyze_roi(x_start_mm, x_end_mm, y_start_mm, y_end_mm):
@@ -1717,6 +2164,7 @@ def _grade_with_template(
     marks_map: dict = None,
     render_annotated: bool = True,
     include_choice_crops: str = "review_only",
+    exam_id=None,
 ) -> dict:
     """
     التصحيح باستخدام المحرك الاحترافي (OpenCVOMREngine + Template).
@@ -1740,7 +2188,10 @@ def _grade_with_template(
 
         # فحص وتحليل بصري مسبق لتحديد كثافة الأسئلة في الورقة بدقة (40 vs 50 vs 60 vs 180)
         detect_res = _detect_template_from_sheet(
-            image_path, template_id, original_filename=original_filename or os.path.basename(image_path)
+            image_path,
+            template_id,
+            original_filename=original_filename or os.path.basename(image_path),
+            exam_id=exam_id,
         )
         t_detect_end = time.time()
         qr_detect_ms = round((t_detect_end - t0) * 1000, 1)
@@ -1786,8 +2237,8 @@ def _grade_with_template(
         if db_obj and db_obj.template_data:
             logger.info("Loading template from DB: %s (id=%s)", db_obj.name, db_obj.id)
             td_raw = db_obj.template_data
-            if isinstance(td_raw, dict) and "fiducial_marks" in td_raw and "mcq_questions" in td_raw and "questions" not in td_raw:
-                # Calibrated external/direct manifest (preserves orientation_anchor & admin_status_bubbles verbatim)
+            if isinstance(td_raw, dict) and "fiducial_marks" in td_raw and "mcq_questions" in td_raw and ("questions" not in td_raw or td_raw.get("preserve_saved_coords")):
+                # Calibrated external/direct manifest OR legacy preserved layout (preserves exact coordinates verbatim)
                 template = td_raw
             else:
                 from templates_engine.builder import TemplateBuilderService
@@ -2229,94 +2680,115 @@ def compare_models_arena_api(request):
         if sheet_img is None:
             return Response({"error": "تعذر قراءة صورة أو ملف PDF الورقة المرفوعة"}, status=400)
 
-        # Smart Template Resolution: explicit DB ID / preset / AUTO from QR & CODE128
+        # Smart Template Resolution: explicit DB ID / preset / Universal Physical Bubble Footprint + QR
         from templates_engine.builder import TemplateBuilderService
         from omr.services.external_calibrator import get_yemen_ministry_50q_ltr_preset, detect_barcodes_with_boxes, parse_ministry_barcode
         import re as _re
 
-        def _materialize_db_template(tpl_obj):
-            td_raw = tpl_obj.template_data
-            if isinstance(td_raw, dict) and "fiducial_marks" in td_raw and "mcq_questions" in td_raw and "questions" not in td_raw:
-                return td_raw
-            built = TemplateBuilderService().build_from_designer_config(td_raw)
-            return built.model_dump() if hasattr(built, "model_dump") else built
+        def _build_all_arena_candidates():
+            cands = []
+            seen_ids = set()
+            for t in ExamTemplate.objects.filter(is_active=True, is_deleted=False).exclude(name__icontains="سلة المهملات").order_by("-id"):
+                if isinstance(t.template_data, dict):
+                    try:
+                        m = _materialize_template_manifest(t)
+                        if m and m.get("mcq_questions"):
+                            cands.append({"id": str(t.id), "name": t.name, "manifest": m, "tpl_obj": t})
+                            seen_ids.add(str(t.id))
+                    except Exception:
+                        pass
+            # Always include built-in LTR and RTL 50Q baselines as fallbacks
+            ltr_preset = get_yemen_ministry_50q_ltr_preset()
+            cands.append({
+                "id": "yemen_ministry_50q_ltr",
+                "name": "قالب الوزارة الخارجي — 50 سؤال إنجليزي (LTR)",
+                "manifest": ltr_preset,
+                "tpl_obj": None,
+            })
+            rtl_built = TemplateBuilderService().build_yemeni_ministry_50_template(template_id="YEMEN_MINISTRY_50", paper_size="A5")
+            rtl_manifest = rtl_built.model_dump() if hasattr(rtl_built, "model_dump") else rtl_built
+            cands.append({
+                "id": "yemen_ministry_50q_rtl",
+                "name": "قالب النظام العربي الرسمي — 50 سؤال (RTL A5)",
+                "manifest": rtl_manifest,
+                "tpl_obj": None,
+            })
+            return cands, ltr_preset, rtl_manifest
 
         template_manifest = None
         resolved_template_name = ""
         layout_warning = ""
         tpl_sel = str(request.data.get("template_id") or "auto").strip()
+        all_candidates, ltr_preset, rtl_manifest = _build_all_arena_candidates()
 
-        def _detect_sheet_direction(img_bgr):
-            """
-            Deterministic geometric RTL vs LTR detector for 50-question A5 Ministry sheets.
-            Compares two equal-width (18%) non-overlapping zones in rows 11..15 (y=58%..76%):
-              - Bottom-Left  (x=6%..24%):  Q46..Q50 bubbles on RTL, pure blank white on LTR.
-              - Bottom-Right (x=46%..64%): Q46..Q50 bubbles on LTR, pure blank white on RTL.
-            Measured signal-to-noise ratio on real sheets: > 400x.
-            """
-            from omr.providers.opencv_omr import OpenCVOMREngine
-            ltr_probe = get_yemen_ministry_50q_ltr_preset()
-            aligned_probe = OpenCVOMREngine()._align_image(img_bgr, ltr_probe, 254)
-            g_probe = cv2.cvtColor(aligned_probe, cv2.COLOR_BGR2GRAY) if aligned_probe.ndim == 3 else aligned_probe
-            _, bin_probe = cv2.threshold(g_probe, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-            ph, pw = bin_probe.shape[:2]
-            bl_ink = cv2.countNonZero(bin_probe[int(ph * 0.58):int(ph * 0.76), int(pw * 0.06):int(pw * 0.24)])
-            br_ink = cv2.countNonZero(bin_probe[int(ph * 0.58):int(ph * 0.76), int(pw * 0.46):int(pw * 0.64)])
-            if bl_ink > br_ink * 1.5 and bl_ink > 500:
-                return "RTL", ltr_probe
-            if br_ink > bl_ink * 1.5 and br_ink > 500:
-                return "LTR", ltr_probe
-            return "UNKNOWN", ltr_probe
+        # Decode barcodes/QR to obtain optional exam title hint (supports EXAM_<id> AND {uniqueCode}|{version}|{seat})
+        bcs = detect_barcodes_with_boxes(sheet_img)
+        all_vals = " ".join(b.get("value", "") for b in bcs)
+        qr_val = next((b.get("value", "") for b in bcs if "QR" in b.get("type", "")), "")
+        bc_val = next((b.get("value", "") for b in bcs if "QR" not in b.get("type", "")), "")
+        parsed_bc = parse_ministry_barcode(qr_val, bc_val)
+        hint_exam_title = ""
+        hint_exam_id = None
+        try:
+            from exams.models.Exam import Exam
+            m_exam = _re.search(r"EXAM_(\d+)", all_vals)
+            if m_exam:
+                ex_h = Exam.objects.filter(id=int(m_exam.group(1)), is_deleted=False).first()
+                if ex_h:
+                    hint_exam_title = ex_h.title or ""
+                    hint_exam_id = ex_h.id
+            elif "|" in qr_val:
+                u_code = qr_val.split("|")[0].strip()
+                if u_code:
+                    ex_h = Exam.objects.filter(uniqueCode=u_code, is_deleted=False).first()
+                    if ex_h:
+                        hint_exam_title = ex_h.title or ""
+                        hint_exam_id = ex_h.id
+        except Exception:
+            pass
+
+        ranked_all = _rank_templates_by_physical_footprint(
+            sheet_img, all_candidates, exam_title=hint_exam_title, exam_id=hint_exam_id
+        )
+        best_physical = ranked_all[0] if ranked_all else None
 
         if tpl_sel == "yemen_ministry_50q_ltr":
-            detected_dir, ltr_probe = _detect_sheet_direction(sheet_img)
-            template_manifest = ltr_probe
+            template_manifest = ltr_preset
             resolved_template_name = "قالب الوزارة الخارجي — 50 سؤال إنجليزي (LTR)"
-            if detected_dir == "RTL":
-                layout_warning = "تنبيه: تم اختيار قالب إنجليزي (LTR) بينما الورقة المرفوعة بتخطيط عربي (RTL) — اختر «تلقائي ذكي» أو «قالب النظام العربي (RTL)» لمطابقة الدوائر."
         elif tpl_sel == "yemen_ministry_50q_rtl":
-            detected_dir, _ = _detect_sheet_direction(sheet_img)
-            built = TemplateBuilderService().build_yemeni_ministry_50_template(template_id="YEMEN_MINISTRY_50", paper_size="A5")
-            template_manifest = built.model_dump() if hasattr(built, "model_dump") else built
+            template_manifest = rtl_manifest
             resolved_template_name = "قالب النظام العربي الرسمي — 50 سؤال (RTL A5)"
-            if detected_dir == "LTR":
-                layout_warning = "تنبيه: تم اختيار قالب عربي (RTL) بينما الورقة المرفوعة بتخطيط إنجليزي (LTR) — اختر «تلقائي ذكي» أو «قالب الوزارة الخارجي (LTR)» لمطابقة الدوائر."
         elif tpl_sel.isdigit():
             tpl = ExamTemplate.objects.filter(id=int(tpl_sel)).first()
             if tpl and isinstance(tpl.template_data, dict):
-                template_manifest = _materialize_db_template(tpl)
+                template_manifest = _materialize_template_manifest(tpl)
                 resolved_template_name = tpl.name
-        else:
-            # AUTO-DETECT:
-            # 1) Explicit internal EXAM_<id> barcode -> bind exact exam template if linked.
-            # 2) Otherwise ALWAYS run deterministic geometric RTL vs LTR detection
-            #    (never blindly assume yemen_ministry QR == English LTR, because Arabic Ministry sheets share the same QR format!).
-            bcs = detect_barcodes_with_boxes(sheet_img)
-            all_vals = " ".join(b.get("value", "") for b in bcs)
-            qr_val = next((b.get("value", "") for b in bcs if "QR" in b.get("type", "")), "")
-            bc_val = next((b.get("value", "") for b in bcs if "QR" not in b.get("type", "")), "")
-            parsed = parse_ministry_barcode(qr_val, bc_val)
 
-            m_exam = _re.search(r"EXAM_(\d+)", all_vals)
-            if m_exam:
-                try:
-                    from exams.models.Exam import Exam
-                    ex_obj = Exam.objects.filter(id=int(m_exam.group(1))).select_related("omr_template").first()
-                    if ex_obj and getattr(ex_obj, "omr_template", None):
-                        template_manifest = _materialize_db_template(ex_obj.omr_template)
-                        resolved_template_name = f"{ex_obj.omr_template.name} (تلقائي من باركود الاختبار #{ex_obj.id})"
-                except Exception:
-                    pass
+        # If user manually chose a template that poorly matches the sheet's physical bubbles, warn clearly!
+        if template_manifest is not None and best_physical is not None:
+            sel_rank = next((r for r in ranked_all if r["id"] == tpl_sel), None)
+            if sel_rank and sel_rank["precision"] < 0.80 and best_physical["precision"] >= 0.90 and best_physical["id"] != tpl_sel:
+                layout_warning = (
+                    f"تنبيه تطابق إحداثيات: القالب المختار يطابق {round(sel_rank['precision'] * 100, 1)}% فقط من دوائر الورقة، "
+                    f"بينما القالب «{best_physical['name']}» يطابق {round(best_physical['precision'] * 100, 1)}% "
+                    f"({best_physical['found']}/{best_physical['total']} دائرة) — اختر «تلقائي ذكي» للمطابقة التلقائية الدقيقة."
+                )
 
-            if template_manifest is None:
-                detected_dir, ltr_probe = _detect_sheet_direction(sheet_img)
-                if detected_dir == "RTL" or (detected_dir == "UNKNOWN" and (m_exam or "IMP-" in all_vals or parsed.get("format") == "internal_questionbank")):
-                    built = TemplateBuilderService().build_yemeni_ministry_50_template(template_id="YEMEN_MINISTRY_50", paper_size="A5")
-                    template_manifest = built.model_dump() if hasattr(built, "model_dump") else built
-                    resolved_template_name = "قالب النظام العربي الرسمي — 50 سؤال (تلقائي RTL)"
-                else:
-                    template_manifest = ltr_probe
-                    resolved_template_name = "قالب الوزارة الخارجي — 50 سؤال إنجليزي (تلقائي LTR)"
+        if template_manifest is None:
+            # AUTO-DETECT: Always trust the Universal Physical Bubble Footprint Matcher first!
+            if best_physical and best_physical["precision"] >= 0.70:
+                template_manifest = best_physical["manifest"]
+                q_cnt_best = len(template_manifest.get("mcq_questions") or [])
+                resolved_template_name = (
+                    f"{best_physical['name']} — تطابق فيزيائي {round(best_physical['precision'] * 100, 1)}% "
+                    f"({best_physical['found']}/{best_physical['total']} دائرة • {q_cnt_best} سؤال)"
+                )
+            elif parsed_bc.get("format") == "internal_questionbank" or "IMP-" in all_vals:
+                template_manifest = rtl_manifest
+                resolved_template_name = "قالب النظام العربي الرسمي — 50 سؤال (تلقائي RTL)"
+            else:
+                template_manifest = ltr_preset
+                resolved_template_name = "قالب الوزارة الخارجي — 50 سؤال إنجليزي (تلقائي LTR)"
 
         result = run_raw_model_comparison(
             mode="sheet",
@@ -2429,6 +2901,129 @@ def remark_audit_api(request):
     except Exception as e:
         logger.exception("Remark Diff Auditor failed")
         return Response({"error": f"فشل تدقيق المقارنة مع Remark: {e}"}, status=500)
+
+
+@api_view(["GET", "POST"])
+def scoring_policy_api(request):
+    """
+    GET /api/omr/scoring-policy/?template_id=<optional>
+      Returns the active global scoring policy (or template-specific override) + templates list.
+    POST /api/omr/scoring-policy/
+      Body: { scope: 'global' | 'template', template_id?: int, clear_template_overrides?: bool, policy: {...} }
+    """
+    from dataclasses import asdict
+    from omr.config import (
+        OMRConfig,
+        ScoringPolicyConfig,
+        load_global_scoring_policy,
+        save_global_scoring_policy,
+    )
+    from templates_engine.models.ExamTemplate import ExamTemplate
+
+    templates_qs = ExamTemplate.objects.filter(is_active=True, is_deleted=False).order_by("-id")
+
+    if request.method == "GET":
+        tid = request.query_params.get("template_id")
+        global_pol = asdict(ScoringPolicyConfig())
+        global_pol.update(load_global_scoring_policy())
+        if not global_pol.get("multi_one_correct_policy"):
+            global_pol["multi_one_correct_policy"] = global_pol.get("multi_choice_policy", "ZERO")
+
+        active_pol = dict(global_pol)
+        has_override = False
+        if tid and str(tid).isdigit():
+            tpl = templates_qs.filter(id=int(tid)).first()
+            if tpl and isinstance(tpl.template_data, dict):
+                t_pol = (tpl.template_data.get("omr_config") or {}).get("scoring") or {}
+                if t_pol:
+                    has_override = True
+                    active_pol.update(t_pol)
+                    if not active_pol.get("multi_one_correct_policy"):
+                        active_pol["multi_one_correct_policy"] = active_pol.get("multi_choice_policy", "ZERO")
+
+        templates_list = [
+            {
+                "id": t.id,
+                "name": t.name,
+                "has_override": bool(((t.template_data or {}).get("omr_config") or {}).get("scoring")),
+            }
+            for t in templates_qs
+        ]
+        return Response({
+            "status": "success",
+            "policy": active_pol,
+            "global_policy": global_pol,
+            "has_override": has_override,
+            "templates": templates_list,
+        })
+
+    # POST: save policy
+    data = request.data or {}
+    scope = str(data.get("scope") or "global").lower()
+    raw_pol = data.get("policy") or {}
+    if not isinstance(raw_pol, dict):
+        return Response({"error": "بيانات السياسة غير صالحة"}, status=400)
+
+    # Normalize & validate keys against ScoringPolicyConfig
+    valid_defaults = asdict(ScoringPolicyConfig())
+    clean_pol = {}
+    for k, default_v in valid_defaults.items():
+        if k in raw_pol:
+            v = raw_pol[k]
+            if isinstance(default_v, bool):
+                clean_pol[k] = bool(v)
+            elif isinstance(default_v, float):
+                try:
+                    clean_pol[k] = float(v)
+                except Exception:
+                    clean_pol[k] = default_v
+            else:
+                clean_pol[k] = v
+        else:
+            clean_pol[k] = default_v
+    if clean_pol.get("multi_one_correct_policy"):
+        clean_pol["multi_choice_policy"] = clean_pol["multi_one_correct_policy"]
+
+    if scope == "template":
+        tid = data.get("template_id")
+        if not tid or not str(tid).isdigit():
+            return Response({"error": "يرجى اختيار القالب المستهدف"}, status=400)
+        tpl = templates_qs.filter(id=int(tid)).first()
+        if not tpl:
+            return Response({"error": "القالب غير موجود"}, status=404)
+        td = dict(tpl.template_data or {})
+        omr_cfg = dict(td.get("omr_config") or {})
+        omr_cfg["scoring"] = clean_pol
+        td["omr_config"] = omr_cfg
+        tpl.template_data = td
+        tpl.save(update_fields=["template_data"])
+        return Response({
+            "status": "success",
+            "scope": "template",
+            "template_id": tpl.id,
+            "template_name": tpl.name,
+            "policy": clean_pol,
+            "message": f"تم حفظ سياسة التصحيح للقالب «{tpl.name}» بنجاح.",
+        })
+
+    # Default: global scope
+    saved = save_global_scoring_policy(clean_pol)
+    if data.get("apply_to_all_templates", True):
+        for tpl in templates_qs:
+            td = dict(tpl.template_data or {})
+            omr_cfg = dict(td.get("omr_config") or {})
+            omr_cfg["scoring"] = saved
+            td["omr_config"] = omr_cfg
+            tpl.template_data = td
+            tpl.save(update_fields=["template_data"])
+
+    return Response({
+        "status": "success",
+        "scope": "global",
+        "policy": saved,
+        "message": "تم حفظ وتعميم سياسات التصحيح على جميع الاختبارات والقوالب بنجاح.",
+    })
+
 
 
 

@@ -385,14 +385,17 @@ class SubmissionMVS(AllMVS):
             if submission.exam_version:
                 answer_key, marks_map = submission.exam_version.get_answer_key_and_weights()
 
-            template_id = (submission.layout_result or {}).get("template_id") or "AUTO"
+            resolved_exam_id = submission.exam_id or (submission.exam_version.exam_id if submission.exam_version else None)
+            # في إعادة التصحيح نستخدم AUTO مع exam_id ليُصحَّح أي ربط قديم خاطئ للقالب تلقائياً
+            template_id = "AUTO" if resolved_exam_id else ((submission.layout_result or {}).get("template_id") or "AUTO")
             grading_result = _grade_with_template(
                 submission.original_image.path,
                 template_id=template_id,
                 answer_key=answer_key,
                 dpi=300,
                 original_filename=os.path.basename(submission.original_image.name),
-                marks_map=marks_map
+                marks_map=marks_map,
+                exam_id=resolved_exam_id,
             )
 
             score_val = float(grading_result.get("score", 0.0))
@@ -413,7 +416,27 @@ class SubmissionMVS(AllMVS):
             lr["total_correct"] = grading_result.get("total_correct", 0)
             lr["max_score"] = max_score_val
             lr["score_percent"] = round((score_val / max(max_score_val, 1.0)) * 100.0, 1)
+            if grading_result.get("template_id"):
+                lr["template_id"] = grading_result.get("template_id")
+            if grading_result.get("template_name"):
+                lr["template_name"] = grading_result.get("template_name")
             submission.layout_result = lr
+
+            # تحديث صورة الفحص والتدقيق المُعلَّقة بعد إعادة التصحيح
+            ann_b64 = grading_result.get("annotated_image") or ""
+            if ann_b64:
+                try:
+                    import base64 as _b64
+                    from django.core.files.base import ContentFile as _CF
+                    raw_b64 = ann_b64.split(",", 1)[1] if "," in ann_b64 else ann_b64
+                    submission.aligned_image.save(
+                        f"reprocessed_annotated_{submission.id}.png",
+                        _CF(_b64.b64decode(raw_b64)),
+                        save=False,
+                    )
+                except Exception:
+                    pass
+
             submission.save()
 
             # تحديث OMRSheetResult

@@ -253,7 +253,7 @@ function buildExportEmbeddedCss(opts: {
     .export-sheet-root {
       width: ${isA3 ? '420mm' : '210mm'} !important;
       height: 297mm !important;
-      padding: 7.5mm 6.5mm !important;
+      padding: 1.5mm 2mm !important;
       margin: 0 !important;
       background: #ffffff !important;
       overflow: hidden !important;
@@ -272,11 +272,11 @@ function buildExportEmbeddedCss(opts: {
     }
     .exam-sheet-frame {
       width: 100% !important;
-      height: 282mm !important;
-      max-height: 282mm !important;
+      height: 294mm !important;
+      max-height: 294mm !important;
       display: grid !important;
       grid-template-columns: ${isA3 ? '1fr 1fr' : '1fr'} !important;
-      gap: 4mm !important;
+      gap: 2.5mm !important;
       align-items: stretch !important;
       overflow: hidden !important;
     }
@@ -292,8 +292,8 @@ function buildExportEmbeddedCss(opts: {
     }
     .a4-sheet-page {
       width: 100% !important;
-      height: 282mm !important;
-      max-height: 282mm !important;
+      height: 294mm !important;
+      max-height: 294mm !important;
       padding: 0 !important;
       margin: 0 !important;
       border: none !important;
@@ -668,7 +668,9 @@ async function renderSvgSheetToCanvas(
   const formatLabel =
     Math.abs(widthMm - 210) < 2 && Math.abs(heightMm - 148.5) < 2
       ? 'A5 عرضي (210×148.5 مم)'
-      : `${widthMm}×${heightMm} مم`
+      : Math.abs(widthMm - 297) < 2 && Math.abs(heightMm - 210) < 2
+        ? 'A4 عرضي (297×210 مم)'
+        : `${widthMm}×${heightMm} مم`
 
   const clone = svgEl.cloneNode(true) as SVGSVGElement
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
@@ -794,4 +796,139 @@ export async function exportSvgSheetPdf(
     dpi,
     formatLabel,
   }
+}
+
+export interface BatchExportProgress {
+  onProgress?: (done: number, total: number) => void
+}
+
+/**
+ * Render and merge multiple Official Question Paper DOM elements into ONE single multi-page PDF file.
+ * Ideal for downloading N student/model question papers (e.g. 5 sheets) in a single print-ready PDF.
+ */
+export async function exportBatchQuestionPapersPdf(
+  paperEls: HTMLElement[],
+  options: PaperExportOptions & BatchExportProgress
+): Promise<PaperExportResult> {
+  const validEls = (paperEls || []).filter(Boolean)
+  if (validEls.length === 0) throw new Error('لم يتم العثور على أوراق أسئلة لتصديرها')
+
+  const dpi = options.dpi ?? 300
+  const isA3 = options.isA3 === true
+  const widthMm = isA3 ? 420 : 210
+  const heightMm = 297
+  const formatLabel = isA3 ? 'A3 عرضي (420×297 مم)' : 'A4 طولي (210×297 مم)'
+
+  const allCanvases: HTMLCanvasElement[] = []
+  for (let i = 0; i < validEls.length; i++) {
+    const { canvases } = await renderOfficialPaperCanvases(validEls[i], {
+      ...options,
+      dpi,
+      isA3,
+    })
+    allCanvases.push(...canvases)
+    options.onProgress?.(i + 1, validEls.length)
+  }
+
+  const pdfBytes = buildExactSizePdfFromCanvases(allCanvases, widthMm, heightMm, 0.94)
+  const safeBase = sanitizeFilename(options.filenameBase)
+  const sizeTag = isA3 ? 'A3' : 'A4'
+  saveAs(new Blob([pdfBytes], { type: 'application/pdf' }), `${safeBase}_${validEls.length}_أوراق_${sizeTag}.pdf`)
+
+  return {
+    pages: allCanvases.length,
+    widthPx: allCanvases[0]?.width || 0,
+    heightPx: allCanvases[0]?.height || 0,
+    widthMm,
+    heightMm,
+    dpi,
+    formatLabel,
+  }
+}
+
+/**
+ * Render and merge multiple SVG OMR Answer Sheets (A5 or A4) into ONE single multi-page PDF file.
+ */
+export async function exportBatchSvgSheetsPdf(
+  svgEls: SVGSVGElement[],
+  options: SvgSheetExportOptions & BatchExportProgress
+): Promise<PaperExportResult> {
+  const validSvgs = (svgEls || []).filter(Boolean)
+  if (validSvgs.length === 0) throw new Error('لم يتم العثور على أوراق إجابة لتصديرها')
+
+  const dpi = options.dpi ?? 300
+  const { widthMm, heightMm } = options
+  const sizeTag = Math.abs(heightMm - 148.5) < 2 ? 'A5' : 'A4'
+  const formatLabel =
+    sizeTag === 'A5'
+      ? 'A5 عرضي (210×148.5 مم)'
+      : Math.abs(widthMm - 297) < 2
+        ? 'A4 عرضي (297×210 مم)'
+        : 'A4 طولي (210×297 مم)'
+
+  const allCanvases: HTMLCanvasElement[] = []
+  for (let i = 0; i < validSvgs.length; i++) {
+    const { canvas } = await renderSvgSheetToCanvas(validSvgs[i], {
+      ...options,
+      dpi,
+    })
+    allCanvases.push(canvas)
+    options.onProgress?.(i + 1, validSvgs.length)
+  }
+
+  const pdfBytes = buildExactSizePdfFromCanvases(allCanvases, widthMm, heightMm, 0.95)
+  const safeBase = sanitizeFilename(options.filenameBase)
+  saveAs(new Blob([pdfBytes], { type: 'application/pdf' }), `${safeBase}_${validSvgs.length}_أوراق_${sizeTag}.pdf`)
+
+  return {
+    pages: allCanvases.length,
+    widthPx: allCanvases[0]?.width || 0,
+    heightPx: allCanvases[0]?.height || 0,
+    widthMm,
+    heightMm,
+    dpi,
+    formatLabel,
+  }
+}
+
+/**
+ * Helper: render one Official Question Paper element to canvas(es) for incremental multi-model PDF export.
+ */
+export async function captureOfficialQuestionPaperCanvases(
+  targetEl: HTMLElement | null,
+  options: PaperExportOptions
+): Promise<HTMLCanvasElement[]> {
+  if (!targetEl) return []
+  const { canvases } = await renderOfficialPaperCanvases(targetEl, options)
+  return canvases
+}
+
+/**
+ * Helper: render one SVG OMR Answer Sheet to canvas for incremental multi-model PDF export.
+ */
+export async function captureSvgSheetCanvas(
+  svgEl: SVGSVGElement | null,
+  options: SvgSheetExportOptions
+): Promise<HTMLCanvasElement | null> {
+  if (!svgEl) return null
+  const { canvas } = await renderSvgSheetToCanvas(svgEl, options)
+  return canvas
+}
+
+/**
+ * Helper: finalize an array of canvases into ONE exact-millimeter PDF download.
+ */
+export function downloadCanvasesAsPdf(params: {
+  canvases: HTMLCanvasElement[]
+  widthMm: number
+  heightMm: number
+  filenameBase: string
+  sizeTag: string
+  jpegQuality?: number
+}): void {
+  const { canvases, widthMm, heightMm, filenameBase, sizeTag, jpegQuality = 0.94 } = params
+  if (!canvases.length) throw new Error('لا توجد صفحات لتصديرها')
+  const pdfBytes = buildExactSizePdfFromCanvases(canvases, widthMm, heightMm, jpegQuality)
+  const safeBase = sanitizeFilename(filenameBase)
+  saveAs(new Blob([pdfBytes], { type: 'application/pdf' }), `${safeBase}_${sizeTag}.pdf`)
 }
