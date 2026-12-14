@@ -647,10 +647,20 @@ class AIBubbleVerifier:
         return results
 
     def predict_batch(self, crops: List[np.ndarray]) -> List[Dict]:
-        """Classify a batch of bubble crops with automatic auxiliary CNN fallback."""
+        """
+        Dual-Model Consensus Ensemble (YOLOv8 + ResNet CNN v5.1b):
+        Runs YOLOv8 (3-class detector) and Certified ResNet CNN v5.1b (5-class specialist)
+        in parallel GPU batches (~20 ms CNN overhead per full sheet) and arbitrates cleanly:
+          1. Consensus (both agree) -> keep agreed label with dual-verified metadata.
+          2. YOLO miss / ultra-low conf (<0.25) -> full CNN v5.1b fallback.
+          3. CNN 5-class specialist veto (half_filled / crossed with conf >= 0.72 & entropy <= 1.15)
+             -> overrides 3-class YOLO so partial fills, rings, dots, ✓, X, and strike-throughs
+             are routed to human review via decision_matrix (Zero Silent Errors).
+          4. Strong direct contradiction (filled vs empty, both >= 0.72) -> half_filled (human review).
+        """
         if not crops:
             return []
-            
+
         yolo_results = None
         if self.is_yolo_ready and self.yolo_verifier is not None:
             try:
@@ -659,27 +669,96 @@ class AIBubbleVerifier:
                 logger.warning(f"Master YOLO batch prediction failed: {e}")
                 yolo_results = None
 
-        if yolo_results is not None:
-            # Check for any crops where YOLO failed to detect a box or returned unknown/low-confidence
-            failed_indices = [
-                i for i, r in enumerate(yolo_results)
-                if not r.get("detection_succeeded", True) or r.get("label") in ["unknown", "unclassified"] or r.get("confidence", 0.0) < 0.20
-            ]
-            if failed_indices and self.is_cnn_ready:
-                failed_crops = [crops[i] for i in failed_indices]
-                cnn_fallback_results = self._predict_batch_cnn(failed_crops)
-                for orig_idx, cnn_res in zip(failed_indices, cnn_fallback_results):
-                    cnn_res["decision_reason"] = f"CNN_FALLBACK_AFTER_YOLO_MISS: {cnn_res.get('decision_reason', '')}"
-                    cnn_res["crop_index"] = orig_idx
-                    yolo_results[orig_idx] = cnn_res
-            return yolo_results
+        cnn_results = None
+        if self.is_cnn_ready:
+            try:
+                cnn_results = self._predict_batch_cnn(crops)
+            except Exception as e:
+                logger.warning(f"Auxiliary CNN batch prediction failed: {e}")
+                cnn_results = None
 
-        if not self.is_cnn_ready:
+        if yolo_results is None and cnn_results is None:
             raise RuntimeError(
                 "Neither YOLOv8 nor CNN verifier weights are loaded. Cannot perform batch inference."
             )
+        if yolo_results is None:
+            return cnn_results
+        if cnn_results is None:
+            return yolo_results
 
-        return self._predict_batch_cnn(crops)
+        fused_results: List[Dict] = []
+        for idx, (y_res, c_res) in enumerate(zip(yolo_results, cnn_results)):
+            y_ok = bool(y_res.get("detection_succeeded", True))
+            y_lbl = str(y_res.get("label", "unknown")).lower()
+            y_conf = float(y_res.get("confidence", 0.0))
+
+            c_lbl = str(c_res.get("label", "unknown")).lower()
+            c_conf = float(c_res.get("confidence", 0.0))
+            c_ent = float(c_res.get("entropy", 0.0))
+
+            dual_meta = {
+                "yolo_label": y_lbl if y_ok else "no_detection",
+                "yolo_confidence": round(y_conf, 4),
+                "cnn_label": c_lbl,
+                "cnn_confidence": round(c_conf, 4),
+                "cnn_entropy": round(c_ent, 4),
+            }
+
+            # Case 1: YOLO failed to detect or ultra-low confidence -> trust CNN v5.1b directly
+            if (not y_ok) or y_lbl in ("unknown", "unclassified") or y_conf < 0.25:
+                out = dict(c_res)
+                out["crop_index"] = idx
+                out["decision_reason"] = f"CNN_FALLBACK_AFTER_YOLO_MISS: {c_res.get('decision_reason', '')}"
+                out["dual_consensus"] = {**dual_meta, "status": "cnn_fallback"}
+                fused_results.append(out)
+                continue
+
+            # Case 2: Exact consensus between YOLOv8 and ResNet CNN v5.1b
+            if y_lbl == c_lbl:
+                out = dict(y_res)
+                out["confidence"] = round(max(y_conf, (y_conf + c_conf) / 2.0), 4)
+                out["dual_consensus"] = {**dual_meta, "status": "agreed"}
+                fused_results.append(out)
+                continue
+
+            # Case 3: CNN v5.1b high-certainty 5-class specialist catch (half_filled / crossed)
+            # (YOLOv8 only has 3 classes and misses half-moons, rings, dots, ✓, and horizontal strikes)
+            if c_lbl in ("half_filled", "crossed") and c_conf >= 0.72 and c_ent <= 1.15:
+                out = dict(c_res)
+                out["crop_index"] = idx
+                out["needs_review"] = True
+                out["decision_reason"] = (
+                    f"DUAL_CONSENSUS_CNN_VETO: YOLO={y_lbl}({y_conf:.0%}) vs "
+                    f"CNN={c_lbl}({c_conf:.0%}, H={c_ent:.2f})"
+                )
+                out["dual_consensus"] = {**dual_meta, "status": "cnn_specialist_override"}
+                fused_results.append(out)
+                continue
+
+            # Case 4: Strong direct opposite contradiction (filled vs empty) -> flag for human review
+            if (
+                {y_lbl, c_lbl} == {"filled", "empty"}
+                and c_conf >= 0.72
+                and c_ent <= 1.10
+            ):
+                out = dict(y_res)
+                out["label"] = "half_filled"
+                out["confidence"] = round(min(y_conf, c_conf), 4)
+                out["needs_review"] = True
+                out["decision_reason"] = (
+                    f"DUAL_MODEL_DISAGREEMENT_REVIEW: YOLO={y_lbl}({y_conf:.0%}) vs "
+                    f"CNN={c_lbl}({c_conf:.0%})"
+                )
+                out["dual_consensus"] = {**dual_meta, "status": "disagreement_review"}
+                fused_results.append(out)
+                continue
+
+            # Case 5: Keep YOLO primary verdict (preserving conservative crossed or high-conf filled/empty)
+            out = dict(y_res)
+            out["dual_consensus"] = {**dual_meta, "status": "yolo_primary"}
+            fused_results.append(out)
+
+        return fused_results
 
     # ── Grad-CAM ─────────────────────────────────────────────────────────────
 

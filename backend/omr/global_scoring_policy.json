@@ -1,0 +1,14 @@
+{
+  "wrong_answer_penalty": 0.0,
+  "score_floor_mode": "ALLOW_NEGATIVE",
+  "multi_choice_policy": "PARTIAL_50",
+  "multi_one_correct_policy": "PARTIAL_50",
+  "multi_both_wrong_policy": "FLAG_REVIEW",
+  "crossed_choice_policy": "ACCEPT_FILLED",
+  "erased_choice_policy": "ACCEPT_FILLED",
+  "blank_answer_penalty": 0.0,
+  "half_filled_policy": "FLAG_REVIEW",
+  "dominant_fill_enabled": false,
+  "dominant_fill_delta": 0.2,
+  "smart_review_skip_both_wrong": true
+}

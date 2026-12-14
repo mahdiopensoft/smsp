@@ -46,8 +46,9 @@ def draw_template_annotated(
             continue
 
         marked = q_result.get("marked_choice") or q_result.get("final_marked_choice")
+        candidate = q_result.get("candidate_choice")
         all_marked = set(q_result.get("all_marked_choices") or [])
-        bubble_state = q_result.get("bubble_state") or ""
+        bubble_state = str(q_result.get("bubble_state") or "").lower()
         correct = q_result.get("correct_choice")
         is_correct = q_result.get("is_correct")
         actual_centers = q_result.get("actual_centers") or {}
@@ -64,10 +65,12 @@ def draw_template_annotated(
 
             r = int(bubble.get("width_mm", 3.6) / 2.0 * scale)
             mk = max(6, int(r * 0.9))
-            ai_state = ai_results.get(ch)
+            ai_state = str(ai_results.get(ch) or "").lower()
+            if not ai_state and not ai_results and candidate and ch == candidate and bubble_state in ("crossed", "half_filled", "erased"):
+                ai_state = bubble_state
             is_selected = (ai_state in ("filled", "half_filled")) or (not ai_results and ch == marked)
 
-            if is_selected and ch == marked:
+            if is_selected and ch == marked and ai_state not in ("crossed", "half_filled"):
                 if is_correct is True:
                     cv2.circle(canvas, (cx, cy), mk, (0, 210, 0), 3)
                 elif is_correct is False:
@@ -77,10 +80,24 @@ def draw_template_annotated(
                     cv2.line(canvas, (cx + d, cy - d), (cx - d, cy + d), (255, 255, 255), 2)
                 else:
                     cv2.circle(canvas, (cx, cy), mk, (255, 180, 0), 2)
-            elif is_selected or ch in all_marked or (bubble_state == "multiple" and ai_state in ("filled", "half_filled")):
-                # تظليل مزدوج أو يحتاج تدقيق بشري: حلقة برتقالية بارزة حول كل دائرة مكتشفة
-                cv2.circle(canvas, (cx, cy), mk + 2, (0, 140, 255), 4)
-                cv2.circle(canvas, (cx, cy), max(4, mk - 2), (0, 200, 255), 2)
+            elif ai_state == "crossed":
+                # دائرة مشطوبة أو علامة خطية غير معتمدة (X / ✓ / —): إطار مربع قرمزي بارز + علامة X داخلية
+                pad_b = mk + 3
+                cv2.rectangle(canvas, (cx - pad_b, cy - pad_b), (cx + pad_b, cy + pad_b), (165, 0, 215), 3)
+                d = max(5, int(r * 0.55))
+                cv2.line(canvas, (cx - d, cy - d), (cx + d, cy + d), (165, 0, 215), 2)
+                cv2.line(canvas, (cx + d, cy - d), (cx - d, cy + d), (165, 0, 215), 2)
+            elif ai_state == "half_filled":
+                # نصف مظللة / هلال / حلقة / نقطة: حلقة برتقالية/عسلية مزدوجة بارزة
+                cv2.circle(canvas, (cx, cy), mk + 3, (0, 140, 255), 4)
+                cv2.circle(canvas, (cx, cy), max(4, mk - 2), (0, 205, 255), 2)
+            elif is_selected or ch in all_marked or (bubble_state in ("multiple", "ambiguous") and ai_state in ("filled", "half_filled")):
+                # تظليل مزدوج أو متعارض يحتاج تدقيق بشري: حلقة بنفسجية/برتقالية بارزة
+                cv2.circle(canvas, (cx, cy), mk + 3, (190, 40, 140), 4)
+                cv2.circle(canvas, (cx, cy), max(4, mk - 2), (0, 165, 255), 2)
+            elif ai_state == "erased":
+                # ممسوحة بممحاة: حلقة سماوية واضحة
+                cv2.circle(canvas, (cx, cy), mk + 1, (200, 175, 0), 2)
             else:
                 cv2.circle(canvas, (cx, cy), mk, (240, 160, 40), 1)
 
@@ -172,12 +189,35 @@ def render_submission_on_demand(submission: Any) -> Tuple[Optional[bytes], str]:
     if hasattr(submission, "omr_details"):
         sheet_res = submission.omr_details.filter(is_deleted=False).order_by("-id").first()
     if sheet_res is not None:
+        raw_omr_by_q = {}
+        # Prefer full page-level omr_result (contains per-choice ai_results, all_marked_choices, actual_centers)
+        if hasattr(submission, "pages"):
+            for pg in submission.pages.filter(is_deleted=False).order_by("page_number"):
+                if isinstance(pg.omr_result, list):
+                    for item in pg.omr_result:
+                        if isinstance(item, dict):
+                            qid_k = item.get("question_id") or item.get("question_number")
+                            if qid_k is not None:
+                                raw_omr_by_q[int(qid_k)] = item
+        if isinstance(getattr(submission, "omr_result", None), list):
+            for item in submission.omr_result:
+                if isinstance(item, dict):
+                    qid_k = item.get("question_id") or item.get("question_number")
+                    if qid_k is not None and int(qid_k) not in raw_omr_by_q:
+                        raw_omr_by_q[int(qid_k)] = item
         for qr in sheet_res.questions.all().order_by("question_number"):
+            raw_q = raw_omr_by_q.get(int(qr.question_number), {})
             questions_payload.append({
                 "question_id": qr.question_number,
+                "candidate_choice": getattr(qr, "candidate_choice", None) or raw_q.get("candidate_choice"),
                 "marked_choice": qr.final_marked_choice or qr.marked_choice,
                 "correct_choice": qr.correct_choice,
                 "is_correct": qr.is_correct,
+                "bubble_state": getattr(qr, "bubble_state", None) or raw_q.get("bubble_state") or "",
+                "needs_review": bool(getattr(qr, "needs_review", False)),
+                "ai_results": raw_q.get("ai_results") or {},
+                "all_marked_choices": raw_q.get("all_marked_choices") or [],
+                "actual_centers": raw_q.get("actual_centers") or {},
             })
     elif isinstance(getattr(submission, "omr_result", None), list):
         questions_payload = submission.omr_result

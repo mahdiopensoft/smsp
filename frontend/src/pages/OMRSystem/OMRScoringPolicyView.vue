@@ -295,7 +295,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import axios from 'axios'
+import api from '@/services/omr/client.js'
 
 const router = useRouter()
 const loading = ref(false)
@@ -310,67 +310,67 @@ const feedback = reactive<{ type: 'success' | 'error' | 'info'; text: string }>(
 })
 
 const scopeOptions = [
-  { id: 'global', text: 'عام على جميع الاختبارات والقوالب' },
-  { id: 'template', text: 'تخصيص لقالب محدد' },
+  { value: 'global', text: 'عام على جميع الاختبارات والقوالب' },
+  { value: 'template', text: 'تخصيص لقالب محدد' },
 ]
 
 const presetOptions = [
-  { id: 'custom', text: 'إعداد مخصص (الحالي)' },
-  { id: 'ministry', text: 'اللائحة الوزارية القياسية (موصى به)' },
-  { id: 'strict_review', text: 'التدقيق البشري الكامل لجميع الحالات' },
-  { id: 'lenient', text: 'السياسة المرنة (مراعاة الطالب)' },
+  { value: 'custom', text: 'إعداد مخصص (الحالي)' },
+  { value: 'ministry', text: 'اللائحة الوزارية القياسية (موصى به)' },
+  { value: 'strict_review', text: 'التدقيق البشري الكامل لجميع الحالات' },
+  { value: 'lenient', text: 'السياسة المرنة (مراعاة الطالب)' },
 ]
 
 const multiOneCorrectOptions = [
-  { id: 'ZERO', text: 'صفر — إلغاء السؤال (اللائحة الوزارية القياسية)' },
-  { id: 'PARTIAL_50', text: 'نصف الدرجة (50%) مع إشارة للمراجعة' },
-  { id: 'FULL', text: 'الدرجة الكاملة (100%) تلقائياً' },
-  { id: 'FLAG_REVIEW', text: 'تجميد الدرجة وإحالته للمراجعة البشرية' },
-  { id: 'SPLIT_PENALTY', text: 'الدرجة مع خصم عقوبة الخطأ' },
+  { value: 'ZERO', text: 'صفر — إلغاء السؤال (اللائحة الوزارية القياسية)' },
+  { value: 'PARTIAL_50', text: 'نصف الدرجة (50%) مع إشارة للمراجعة' },
+  { value: 'FULL', text: 'الدرجة الكاملة (100%) تلقائياً' },
+  { value: 'FLAG_REVIEW', text: 'تجميد الدرجة وإحالته للمراجعة البشرية' },
+  { value: 'SPLIT_PENALTY', text: 'الدرجة مع خصم عقوبة الخطأ' },
 ]
 
 const multiBothWrongOptions = [
-  { id: 'ZERO', text: 'صفر تلقائياً بدون خصم إضافي (موصى به)' },
-  { id: 'FLAG_REVIEW', text: 'صفر مع تحويل للتدقيق البشري' },
-  { id: 'APPLY_PENALTY', text: 'صفر مع تطبيق خصم الخطأ العادي' },
-  { id: 'DOUBLE_PENALTY', text: 'خصم مضاعف (عقوبة التخمين)' },
+  { value: 'ZERO', text: 'صفر تلقائياً بدون خصم إضافي (موصى به)' },
+  { value: 'FLAG_REVIEW', text: 'صفر مع تحويل للتدقيق البشري' },
+  { value: 'APPLY_PENALTY', text: 'صفر مع تطبيق خصم الخطأ العادي' },
+  { value: 'DOUBLE_PENALTY', text: 'خصم مضاعف (عقوبة التخمين)' },
 ]
 
 const crossedOptions = [
-  { id: 'ACCEPT_FILLED', text: 'اعتماد الدائرة المظللة وتجاهل المشطوبة تلقائياً' },
-  { id: 'FLAG_REVIEW', text: 'إحالة السؤال للتدقيق البشري' },
-  { id: 'DISQUALIFY', text: 'إلغاء وتصفير السؤال (يُمنع الشطب)' },
+  { value: 'ACCEPT_FILLED', text: 'اعتماد الدائرة المظللة وتجاهل المشطوبة تلقائياً' },
+  { value: 'FLAG_REVIEW', text: 'إحالة السؤال للتدقيق البشري' },
+  { value: 'DISQUALIFY', text: 'إلغاء وتصفير السؤال (يُمنع الشطب)' },
 ]
 
 const erasedOptions = [
-  { id: 'ACCEPT_FILLED', text: 'اعتماد الإجابة الجديدة وتجاهل أثر المسح الخفيف' },
-  { id: 'FLAG_REVIEW', text: 'إحالة للمراجعة إذا كان أثر المسح غامقاً' },
+  { value: 'ACCEPT_FILLED', text: 'اعتماد الإجابة الجديدة وتجاهل أثر المسح الخفيف' },
+  { value: 'FLAG_REVIEW', text: 'إحالة للمراجعة إذا كان أثر المسح غامقاً' },
 ]
 
 const halfFilledOptions = [
-  { id: 'FLAG_REVIEW', text: 'إحالة للتدقيق البشري (موصى به)' },
-  { id: 'ACCEPT_HALF', text: 'اعتمادها تلقائياً كإجابة' },
-  { id: 'REJECT_EMPTY', text: 'اعتبارها فارغة (صفر)' },
+  { value: 'FLAG_REVIEW', text: 'إحالة للتدقيق البشري (موصى به)' },
+  { value: 'ACCEPT_HALF', text: 'اعتمادها تلقائياً كإجابة' },
+  { value: 'REJECT_EMPTY', text: 'اعتبارها فارغة (صفر)' },
 ]
 
 const penaltyOptions = [
-  { id: 0, text: 'بدون خصم سالب (0%)' },
-  { id: 0.25, text: 'خصم ربع درجة (25%)' },
-  { id: 0.33, text: 'خصم ثلث درجة (33%)' },
-  { id: 0.5, text: 'خصم نصف درجة (50%)' },
+  { value: 0, text: 'بدون خصم سالب (0%)' },
+  { value: 0.25, text: 'خصم ربع درجة (25%)' },
+  { value: 0.33, text: 'خصم ثلث درجة (33%)' },
+  { value: 0.5, text: 'خصم نصف درجة (50%)' },
 ]
 
 const floorOptions = [
-  { id: 'ALLOW_NEGATIVE', text: 'يُخصم من المجموع الكلي للطالب' },
-  { id: 'PER_QUESTION_ZERO', text: 'لا يقل السؤال عن صفر' },
+  { value: 'ALLOW_NEGATIVE', text: 'يُخصم من المجموع الكلي للطالب' },
+  { value: 'PER_QUESTION_ZERO', text: 'لا يقل السؤال عن صفر' },
 ]
 
 const deltaOptions = [
-  { id: 0.15, text: 'فارق 15% فأكثر' },
-  { id: 0.2, text: 'فارق 20% فأكثر (موصى به)' },
-  { id: 0.25, text: 'فارق 25% فأكثر' },
-  { id: 0.3, text: 'فارق 30% فأكثر' },
-  { id: 0.35, text: 'فارق 35% فأكثر' },
+  { value: 0.15, text: 'فارق 15% فأكثر' },
+  { value: 0.2, text: 'فارق 20% فأكثر (موصى به)' },
+  { value: 0.25, text: 'فارق 25% فأكثر' },
+  { value: 0.3, text: 'فارق 30% فأكثر' },
+  { value: 0.35, text: 'فارق 35% فأكثر' },
 ]
 
 const policy = reactive({
@@ -409,7 +409,7 @@ const loadPolicy = async () => {
     if (scope.value === 'template' && selectedTemplateId.value) {
       params.template_id = selectedTemplateId.value
     }
-    const { data } = await axios.get('/api/omr/scoring-policy/', { params })
+    const { data } = await api.get('/api/omr/scoring-policy/', { params })
     templates.value = data?.templates || []
     if (scope.value === 'template' && !selectedTemplateId.value && templates.value.length > 0) {
       selectedTemplateId.value = templates.value[0].id
@@ -488,7 +488,7 @@ const savePolicy = async () => {
     if (scope.value === 'template') {
       payload.template_id = selectedTemplateId.value
     }
-    const { data } = await axios.post('/api/omr/scoring-policy/', payload)
+    const { data } = await api.post('/api/omr/scoring-policy/', payload)
     feedback.type = 'success'
     feedback.text = data?.message || 'تم حفظ سياسات التصحيح بنجاح.'
   } catch (err: any) {
