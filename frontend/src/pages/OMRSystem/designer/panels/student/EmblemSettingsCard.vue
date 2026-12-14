@@ -63,39 +63,35 @@
           class="d-none"
           @change="handleFileUpload"
         />
-        <v-btn
+        <custom-btn
+          type="show"
+          label="رفع صورة الشعار (PNG / SVG / JPG)"
+          icon="mdi-cloud-upload-outline"
           color="primary"
           variant="flat"
-          rounded="lg"
-          size="small"
-          prepend-icon="mdi-cloud-upload-outline"
           class="font-weight-bold"
-          @click="triggerFileInput"
-        >
-          رفع صورة الشعار (PNG / SVG / JPG)
-        </v-btn>
+          :click="triggerFileInput"
+        />
 
-        <v-btn
-          v-if="isCustomImageActive"
-          size="small"
-          variant="outlined"
+        <custom-btn
+          type="show"
+          label="استعادة الختم الافتراضي"
+          icon="mdi-restore"
           color="warning"
-          prepend-icon="mdi-restore"
+          variant="outlined"
+          v-if="isCustomImageActive"
           class="font-weight-bold"
-          @click="resetToDefaultSeal"
-        >
-          استعادة الختم الافتراضي
-        </v-btn>
+          :click="resetToDefaultSeal"
+        />
 
-        <v-btn
-          size="small"
-          variant="text"
+        <custom-btn
+          type="show"
+          :label="showUrlInput ? 'إخفاء رابط الصورة' : 'إدخال رابط URL للصورة'"
+          icon="mdi-link-variant"
           color="medium-emphasis"
-          prepend-icon="mdi-link-variant"
-          @click="showUrlInput = !showUrlInput"
-        >
-          {{ showUrlInput ? 'إخفاء رابط الصورة' : 'إدخال رابط URL للصورة' }}
-        </v-btn>
+          variant="text"
+          :click="() => { showUrlInput = !showUrlInput }"
+        />
       </div>
 
       <!-- Optional URL Input Field -->
@@ -110,12 +106,13 @@
           @keydown.enter="applyLogoUrl"
         >
           <template #append-inner>
-            <v-btn
+            <custom-btn
+              type="show"
+              :isIcon="true"
               icon="mdi-check"
-              size="x-small"
-              variant="tonal"
               color="primary"
-              @click="applyLogoUrl"
+              variant="tonal"
+              :click="applyLogoUrl"
             />
           </template>
         </custom-text-field>
@@ -127,20 +124,18 @@
           أو اختر من النماذج المعتمدة الجاهزة:
         </label>
         <div class="d-flex flex-wrap gap-2">
-          <v-btn
+          <custom-btn
+            type="show"
+            :label="opt.shortName"
+            :icon="opt.icon"
+            :color="selectedType === opt.id ? 'primary' : undefined"
+            :variant="selectedType === opt.id ? 'flat' : 'outlined'"
             v-for="opt in EMBLEM_OPTIONS"
             :key="opt.id"
-            size="small"
-            :variant="selectedType === opt.id ? 'flat' : 'outlined'"
-            :color="selectedType === opt.id ? 'primary' : undefined"
-            rounded="lg"
             class="font-weight-bold flex-grow-1"
             style="min-width: 105px;"
-            @click="selectEmblem(opt.id)"
-          >
-            <v-icon start size="16">{{ opt.icon }}</v-icon>
-            {{ opt.shortName }}
-          </v-btn>
+            :click="() => { selectEmblem(opt.id) }"
+          />
         </div>
       </div>
 

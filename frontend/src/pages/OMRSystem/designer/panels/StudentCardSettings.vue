@@ -51,16 +51,15 @@
 
         <div class="d-flex align-center justify-space-between text-caption text-medium-emphasis">
           <span>{{ activeProfile.fullName }}</span>
-          <v-btn
-            size="x-small"
-            variant="text"
+          <custom-btn
+            type="show"
+            :label="`استعادة نموذج ${activeProfile.name}`"
+            icon="mdi-restore"
             color="primary"
-            prepend-icon="mdi-restore"
+            variant="text"
             class="font-weight-bold"
-            @click="applyProfileDefaults(activeProfile)"
-          >
-            استعادة نموذج {{ activeProfile.name }}
-          </v-btn>
+            :click="() => { applyProfileDefaults(activeProfile) }"
+          />
         </div>
       </div>
 

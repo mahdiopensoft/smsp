@@ -11,9 +11,15 @@
       <v-icon size="64" color="warning" class="mb-3">mdi-alert-circle-outline</v-icon>
       <h3 class="text-h6 font-weight-bold">لم يتم تجهيز مسودة النماذج بعد</h3>
       <p class="text-caption text-medium-emphasis mb-4">يرجى الرجوع للخطوة السابقة وتأكيد الانتقال للمسودة التفاعلية</p>
-      <v-btn color="primary" variant="tonal" class="font-weight-bold rounded-xl" @click="$emit('goToStep', 3)">
-        العودة للمعاينة والتأكيد
-      </v-btn>
+      <custom-btn
+        type="show"
+        label="العودة للمعاينة والتأكيد"
+        icon="mdi-check"
+        color="primary"
+        variant="tonal"
+        class="font-weight-bold rounded-xl"
+        :click="() => { $emit('goToStep', 3) }"
+      />
     </div>
 
     <div v-else>
@@ -45,30 +51,26 @@
 
           <!-- Master Action Buttons -->
           <div class="d-flex align-center gap-2 flex-wrap">
-            <v-btn
-              variant="tonal"
+            <custom-btn
+              type="show"
+              label="إعادة توليد عشوائي"
+              icon="mdi-refresh"
               color="secondary"
-              size="small"
-              rounded="lg"
+              variant="tonal"
               class="font-weight-bold px-3 text-caption"
-              prepend-icon="mdi-refresh"
               :loading="stagingLoading"
-              @click="$emit('prepareStagingAndProceed')"
-            >
-              إعادة توليد عشوائي
-            </v-btn>
-            <v-btn
+              :click="() => { $emit('prepareStagingAndProceed') }"
+            />
+            <custom-btn
+              type="show"
+              label="اعتماد وتوليد الاختبار النهائي"
+              icon="mdi-check-decagram"
               color="success"
               variant="flat"
-              size="small"
-              rounded="lg"
               class="font-weight-black px-4 text-caption shadow-success"
-              prepend-icon="mdi-check-decagram"
               :loading="generating"
-              @click="$emit('commitFinalExam')"
-            >
-              اعتماد وتوليد الاختبار النهائي
-            </v-btn>
+              :click="() => { $emit('commitFinalExam') }"
+            />
           </div>
         </div>
 
@@ -146,39 +148,33 @@
               </span>
 
               <div class="d-flex align-center gap-1">
-                <v-btn
-                  size="x-small"
-                  variant="tonal"
+                <custom-btn
+                  type="show"
+                  label="استبدال فوري"
+                  icon="mdi-swap-horizontal"
                   color="primary"
-                  rounded="sm"
-                  class="staged-action-btn font-weight-bold"
-                  prepend-icon="mdi-swap-horizontal"
-                  @click="$emit('quickAutoSwap', { question: q, modelIndex: activeStagedModelIndex })"
-                >
-                  استبدال فوري
-                </v-btn>
-                <v-btn
-                  size="x-small"
                   variant="tonal"
+                  class="staged-action-btn font-weight-bold"
+                  :click="() => { $emit('quickAutoSwap', { question: q, modelIndex: activeStagedModelIndex }) }"
+                />
+                <custom-btn
+                  type="show"
+                  label="اختيار من البنك"
+                  icon="mdi-database-search"
                   color="secondary"
-                  rounded="sm"
+                  variant="tonal"
                   class="staged-action-btn font-weight-bold"
-                  prepend-icon="mdi-database-search"
-                  @click="$emit('openSwapDialog', { question: q, modelIndex: activeStagedModelIndex })"
-                >
-                  اختيار من البنك
-                </v-btn>
-                <v-btn
-                  size="x-small"
-                  variant="outlined"
+                  :click="() => { $emit('openSwapDialog', { question: q, modelIndex: activeStagedModelIndex }) }"
+                />
+                <custom-btn
+                  type="show"
+                  label="بديل جديد"
+                  icon="mdi-plus"
                   color="medium-emphasis"
-                  rounded="sm"
+                  variant="outlined"
                   class="staged-action-btn font-weight-bold"
-                  prepend-icon="mdi-plus"
-                  @click="$emit('openQuickCreateDialog', { question: q, modelIndex: activeStagedModelIndex })"
-                >
-                  بديل جديد
-                </v-btn>
+                  :click="() => { $emit('openQuickCreateDialog', { question: q, modelIndex: activeStagedModelIndex }) }"
+                />
               </div>
             </div>
           </div>

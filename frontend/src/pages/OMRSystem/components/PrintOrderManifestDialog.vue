@@ -11,17 +11,15 @@
       <div class="text-caption text-medium-emphasis">
         وثيقة معتمدة وموجهة للمطبعة المنفذة ومحضر استلام رسمي
       </div>
-      <v-btn
+      <custom-btn
+        type="show"
+        label="طباعة المستند (A4)"
+        icon="mdi-printer"
         color="primary"
         variant="flat"
-        rounded="lg"
-        size="small"
         class="font-weight-bold px-4"
-        prepend-icon="mdi-printer"
-        @click="triggerPrint"
-      >
-        طباعة المستند (A4)
-      </v-btn>
+        :click="triggerPrint"
+      />
     </div>
 
     <!-- ── مساحة المستند الرسمي القابل للطباعة ── -->

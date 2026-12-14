@@ -5,16 +5,15 @@
       <div class="d-flex align-center justify-space-between flex-wrap gap-3">
         <!-- زر العودة والمسار الأكاديمي -->
         <div class="d-flex align-center gap-3 flex-wrap">
-          <v-btn
+          <custom-btn
+            type="show"
+            label="العودة للهيكل الإداري"
+            icon="mdi-arrow-right"
             color="primary"
             variant="tonal"
-            rounded="lg"
             class="font-weight-bold"
-            prepend-icon="mdi-arrow-right"
-            @click="$emit('return-to-master')"
-          >
-            العودة للهيكل الإداري
-          </v-btn>
+            :click="() => { $emit('return-to-master') }"
+          />
 
           <v-divider vertical class="mx-1" />
 
@@ -62,17 +61,16 @@
         <v-icon v-if="activeMetricFilter === chip.key" start size="14">mdi-check</v-icon>
         <span>{{ chip.label }}: {{ chip.countText }}</span>
       </v-chip>
-      <v-btn
-        v-if="activeMetricFilter !== 'all'"
-        size="x-small"
-        variant="text"
+      <custom-btn
+        type="show"
+        label="إلغاء التصفية"
+        icon="mdi-close-circle"
         color="teal"
+        variant="text"
+        v-if="activeMetricFilter !== 'all'"
         class="font-weight-bold ms-1"
-        prepend-icon="mdi-close-circle"
-        @click="toggleMetricFilter('all')"
-      >
-        إلغاء التصفية
-      </v-btn>
+        :click="() => { toggleMetricFilter('all') }"
+      />
     </div>
 
     <!-- ── فلاتر فرعية سريعة لكشف أوراق الاختبار ── -->

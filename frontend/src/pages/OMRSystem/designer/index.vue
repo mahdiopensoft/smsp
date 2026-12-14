@@ -169,16 +169,9 @@
       </v-row>
     </div>
 
-    <!-- ── TAB 3: DEDICATED AI & GRADING POLICIES SCREEN ─────────── -->
+    <!-- ── TAB 3: UNIFIED STANDALONE SCORING POLICIES SCREEN ──────── -->
     <div v-else-if="pageMode === 'scoring_settings'">
-      <OMRAIScoringPolicyView
-        :config="config"
-        :saved-templates-list="savedTemplatesList"
-        :saved-db-id="savedDbId"
-        :is-saving="isSaving"
-        @save-template="handleQuickSave"
-        @load-template="loadTemplateForEditingKeepMode"
-      />
+      <OMRScoringPolicyView />
     </div>
 
     <!-- ── TAB 4: EXTERNAL MINISTRY SHEET CALIBRATOR ─────────────── -->
@@ -226,18 +219,16 @@
           <v-icon color="white">{{ toastType === 'error' ? 'mdi-alert-circle' : 'mdi-check-circle' }}</v-icon>
           <span class="font-weight-bold text-white">{{ toastMsg }}</span>
         </div>
-        <v-btn
-          v-if="toastType === 'success'"
-          variant="tonal"
+        <custom-btn
+          type="show"
+          label="عرض في المكتبة"
+          icon="mdi-folder-open"
           color="white"
-          size="small"
-          rounded="lg"
+          variant="tonal"
+          v-if="toastType === 'success'"
           class="font-weight-bold"
-          prepend-icon="mdi-folder-open"
-          @click="pageMode = 'library'"
-        >
-          عرض في المكتبة
-        </v-btn>
+          :click="() => { pageMode = 'library' }"
+        />
       </div>
     </v-snackbar>
   </div>
@@ -264,7 +255,7 @@ import StudentCardSettings from './panels/StudentCardSettings.vue'
 import SectionsManager from './panels/SectionsManager.vue'
 import CodesSettings from './panels/CodesSettings.vue'
 import DetectionSettings from './panels/DetectionSettings.vue'
-import OMRAIScoringPolicyView from './panels/OMRAIScoringPolicyView.vue'
+import OMRScoringPolicyView from '../OMRScoringPolicyView.vue'
 import ExternalSheetCalibratorPanel from '../components/ExternalSheetCalibratorPanel.vue'
 
 const router = useRouter()

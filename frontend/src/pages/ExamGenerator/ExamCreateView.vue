@@ -54,16 +54,15 @@
       </div>
 
       <div class="d-flex align-center gap-2">
-        <v-btn
-          variant="tonal"
+        <custom-btn
+          type="show"
+          label="إنشاء اختبار جديد بدلاً من التعديل"
+          icon="mdi-plus"
           color="warning"
-          size="small"
+          variant="tonal"
           class="font-weight-bold rounded-xl text-none"
-          prepend-icon="mdi-plus"
-          @click="exitEditMode"
-        >
-          إنشاء اختبار جديد بدلاً من التعديل
-        </v-btn>
+          :click="exitEditMode"
+        />
       </div>
     </div>
 
@@ -225,11 +224,16 @@
       <!-- Stepper Action Buttons Footer (Sticky) -->
       <div class="px-6 py-4 border-t border-subtle d-flex align-center justify-space-between wizard-footer"
         style="position: sticky; bottom: 0; background: rgb(var(--v-theme-surface)); z-index: 99; box-shadow: 0 -10px 30px rgba(0,0,0,0.05); border-bottom-left-radius: 16px; border-bottom-right-radius: 16px;">
-        <v-btn variant="tonal" color="medium-emphasis" class="font-weight-bold px-5" rounded="lg" :disabled="step === 1 || generating"
-          @click="step--">
-          <v-icon start size="18">mdi-arrow-right</v-icon>
-          السابق
-        </v-btn>
+        <custom-btn
+          type="show"
+          label="السابق"
+          icon="mdi-arrow-right"
+          color="medium-emphasis"
+          variant="tonal"
+          class="font-weight-bold px-5"
+          :disabled="step === 1 || generating"
+          :click="() => { step-- }"
+        />
 
         <div class="d-none d-sm-flex align-center gap-2">
           <span class="text-caption font-weight-bold text-medium-emphasis">
@@ -237,44 +241,43 @@
           </span>
         </div>
 
-        <v-btn
+        <custom-btn
+          type="show"
+          label="التالي"
+          icon="mdi-arrow-left"
+          color="primary"
+          variant="flat"
           v-if="step < 3"
-          color="primary"
           class="font-weight-bold px-8"
-          rounded="lg"
           elevation="2"
-          @click="nextStep"
-        >
-          <v-icon start size="20">mdi-arrow-left</v-icon>
-          التالي
-        </v-btn>
+          :click="nextStep"
+        />
 
-        <v-btn
-          v-else-if="step === 3"
+        <custom-btn
+          type="show"
+          label="الانتقال لمسودة واستعراض النماذج"
+          icon="mdi-file-document-edit-outline"
           color="primary"
+          variant="flat"
+          v-else-if="step === 3"
           class="font-weight-bold px-8"
-          rounded="lg"
           elevation="2"
           :loading="stagingLoading"
-          @click="nextStep"
-        >
-          <v-icon start size="20">mdi-file-document-edit-outline</v-icon>
-          الانتقال لمسودة واستعراض النماذج
-        </v-btn>
+          :click="nextStep"
+        />
 
-        <v-btn
-          v-else-if="step === 4"
+        <custom-btn
+          type="show"
+          label="اعتماد وتوليد الاختبار النهائي (تثبيت رسمي)"
+          icon="mdi-check-decagram"
           color="success"
+          variant="flat"
+          v-else-if="step === 4"
           class="font-weight-bold px-8 shadow-success"
-          rounded="lg"
           elevation="3"
-          size="large"
           :loading="generating"
-          @click="commitFinalExam"
-        >
-          <v-icon start size="20">mdi-check-decagram</v-icon>
-          اعتماد وتوليد الاختبار النهائي (تثبيت رسمي)
-        </v-btn>
+          :click="commitFinalExam"
+        />
       </div>
     </div>
     <!-- DIALOG COMPONENTS -->

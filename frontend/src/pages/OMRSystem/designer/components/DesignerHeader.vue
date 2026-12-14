@@ -42,49 +42,47 @@
 
     <div class="d-flex align-center gap-2 flex-wrap">
       <template v-if="pageMode === 'designer'">
-        <v-btn
+        <custom-btn
+          type="show"
+          label="استيراد من اختبار"
+          icon="mdi-database-import-outline"
+          color="primary"
           variant="tonal"
-          color="primary"
-          rounded="lg"
           class="font-weight-bold"
-          prepend-icon="mdi-database-import-outline"
-          @click="$emit('open-import')"
-        >
-          استيراد من اختبار
-        </v-btn>
+          :click="() => { $emit('open-import') }"
+        />
 
-        <v-btn
+        <custom-btn
+          type="show"
+          label="إعادة تعيين"
+          icon="mdi-refresh"
           variant="outlined"
-          rounded="lg"
           class="font-weight-bold"
-          prepend-icon="mdi-refresh"
-          @click="$emit('reset')"
-        >
-          إعادة تعيين
-        </v-btn>
+          :click="() => { $emit('reset') }"
+        />
 
-        <v-btn
+        <custom-btn
+          type="show"
+          label="حفظ التعديلات"
+          icon="mdi-content-save-check"
+          color="primary"
+          variant="flat"
           v-if="savedDbId"
-          color="primary"
-          rounded="lg"
           class="font-weight-bold"
-          prepend-icon="mdi-content-save-check"
           :loading="isSaving"
-          @click="$emit('update')"
-        >
-          حفظ التعديلات
-        </v-btn>
+          :click="() => { $emit('update') }"
+        />
 
-        <v-btn
+        <custom-btn
+          type="show"
+          label="حفظ كقالب جديد"
+          icon="mdi-content-save-plus"
           color="primary"
-          rounded="lg"
+          variant="flat"
           class="font-weight-bold px-5"
-          prepend-icon="mdi-content-save-plus"
           :loading="isSaving"
-          @click="$emit('open-save-modal')"
-        >
-          حفظ كقالب جديد
-        </v-btn>
+          :click="() => { $emit('open-save-modal') }"
+        />
       </template>
     </div>
   </div>

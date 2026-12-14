@@ -49,20 +49,25 @@
 
     <template #actions>
       <div class="d-flex justify-space-between align-center w-100">
-        <v-btn variant="tonal" color="grey" rounded="lg" class="font-weight-bold px-4" @click="$emit('update:modelValue', false)">
-          إلغاء
-        </v-btn>
-        <v-btn
+        <custom-btn
+          type="show"
+          label="إلغاء"
+          icon="mdi-close"
+          color="grey"
+          variant="tonal"
+          class="font-weight-bold px-4"
+          :click="() => { $emit('update:modelValue', false) }"
+        />
+        <custom-btn
+          type="show"
+          label="تأكيد إرجاع الطلب"
+          icon="mdi-keyboard-return"
           color="warning"
           variant="flat"
-          rounded="lg"
           class="font-weight-bold px-6"
-          prepend-icon="mdi-keyboard-return"
           :loading="loading"
-          @click="$emit('confirm')"
-        >
-          تأكيد إرجاع الطلب
-        </v-btn>
+          :click="() => { $emit('confirm') }"
+        />
       </div>
     </template>
   </custom-dialog>

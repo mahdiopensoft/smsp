@@ -273,7 +273,6 @@
             <custom-btn
               text="سجل التعديلات والتدقيق"
               icon="history"
-              size="small"
               variant="tonal"
               color="indigo"
               class="font-weight-bold"

@@ -159,42 +159,42 @@
       </div>
 
       <div class="d-flex gap-2 flex-wrap mb-3">
-        <v-btn
-          size="x-small"
-          :variant="scoring.wrong_answer_penalty === 0.0 ? 'flat' : 'outlined'"
+        <custom-btn
+          type="show"
+          label="بدون خصم (0%)"
+          icon=""
           :color="scoring.wrong_answer_penalty === 0.0 ? 'primary' : 'default'"
+          :variant="scoring.wrong_answer_penalty === 0.0 ? 'flat' : 'outlined'"
           class="font-weight-bold"
-          @click="scoring.wrong_answer_penalty = 0.0"
-        >
-          بدون خصم (0%)
-        </v-btn>
-        <v-btn
-          size="x-small"
-          :variant="scoring.wrong_answer_penalty === 0.25 ? 'flat' : 'outlined'"
+          :click="() => { scoring.wrong_answer_penalty = 0.0 }"
+        />
+        <custom-btn
+          type="show"
+          label="خصم ربع درجة (25%)"
+          icon=""
           :color="scoring.wrong_answer_penalty === 0.25 ? 'error' : 'default'"
+          :variant="scoring.wrong_answer_penalty === 0.25 ? 'flat' : 'outlined'"
           class="font-weight-bold"
-          @click="scoring.wrong_answer_penalty = 0.25"
-        >
-          خصم ربع درجة (25%)
-        </v-btn>
-        <v-btn
-          size="x-small"
-          :variant="scoring.wrong_answer_penalty === 0.33 ? 'flat' : 'outlined'"
+          :click="() => { scoring.wrong_answer_penalty = 0.25 }"
+        />
+        <custom-btn
+          type="show"
+          label="خصم ثلث درجة (33%)"
+          icon=""
           :color="scoring.wrong_answer_penalty === 0.33 ? 'error' : 'default'"
+          :variant="scoring.wrong_answer_penalty === 0.33 ? 'flat' : 'outlined'"
           class="font-weight-bold"
-          @click="scoring.wrong_answer_penalty = 0.33"
-        >
-          خصم ثلث درجة (33%)
-        </v-btn>
-        <v-btn
-          size="x-small"
-          :variant="scoring.wrong_answer_penalty === 0.50 ? 'flat' : 'outlined'"
+          :click="() => { scoring.wrong_answer_penalty = 0.33 }"
+        />
+        <custom-btn
+          type="show"
+          label="خصم نصف درجة (50%)"
+          icon=""
           :color="scoring.wrong_answer_penalty === 0.50 ? 'error' : 'default'"
+          :variant="scoring.wrong_answer_penalty === 0.50 ? 'flat' : 'outlined'"
           class="font-weight-bold"
-          @click="scoring.wrong_answer_penalty = 0.50"
-        >
-          خصم نصف درجة (50%)
-        </v-btn>
+          :click="() => { scoring.wrong_answer_penalty = 0.50 }"
+        />
       </div>
 
       <!-- Floor mode toggle -->

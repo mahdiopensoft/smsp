@@ -553,9 +553,13 @@ class OpenCVOMREngine(BaseEngine):
 
             # Optional 5-bubble official control status detection (غائب / غش / شغب / تلفون / أخرى)
             admin_status = {"has_admin_flag": False, "active_flags": [], "details": {}}
-            if template.get("admin_status_bubbles"):
+            admin_bubbles_cfg = template.get("admin_status_bubbles")
+            if not admin_bubbles_cfg and "A5" in str(template.get("paper_size", "")).upper() and len(mcq_questions) in (40, 50, 60):
+                from omr.services.external_calibrator import get_internal_rtl_admin_bubbles
+                admin_bubbles_cfg = get_internal_rtl_admin_bubbles()
+            if admin_bubbles_cfg:
                 from omr.services.external_calibrator import detect_admin_status_bubbles
-                admin_status = detect_admin_status_bubbles(gray, template["admin_status_bubbles"], scan_dpi)
+                admin_status = detect_admin_status_bubbles(gray, admin_bubbles_cfg, scan_dpi)
 
         t_dict = timer.to_dict()
         t_dict["grid_and_ai_ms"] = round(
@@ -1002,9 +1006,19 @@ class OpenCVOMREngine(BaseEngine):
             darkness = best_darkness
             darkness_values[choice_label] = round(darkness, 4)
 
-            # Extract bubble crop centered directly on the physical bubble
+            # Extract tight 1.0x ROI for physical OpenCV Otsu fill-ratio,
+            # and 1.28x context crop for AI verifiers (YOLOv8 + ResNet CNN v5.1b) so the full
+            # printed rim AND any protruding X-cancellation arms outside filled circles are visible
+            # without touching adjacent neighbor bubbles (5.4mm vs 5.5mm pitch).
             bubble_gray_roi = gray_image[refined_by:refined_by+bh, refined_bx:refined_bx+bw]
-            if bubble_gray_roi.size > 0:
+            ctx_w = max(bw, int(round(bw * 1.28)))
+            ctx_h = max(bh, int(round(bh * 1.28)))
+            ctx_x = max(0, min(best_cx - ctx_w // 2, img_w - ctx_w))
+            ctx_y = max(0, min(best_cy - ctx_h // 2, img_h - ctx_h))
+            ai_ctx_roi = gray_image[ctx_y:ctx_y+ctx_h, ctx_x:ctx_x+ctx_w]
+            if ai_ctx_roi.size > 0:
+                bubble_crops[choice_label] = ai_ctx_roi
+            elif bubble_gray_roi.size > 0:
                 bubble_crops[choice_label] = bubble_gray_roi
 
             # 2. Otsu fill-ratio on the full bubble bounding box
@@ -1014,9 +1028,9 @@ class OpenCVOMREngine(BaseEngine):
                     cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
                 fill_ratio = cv2.countNonZero(bubble_otsu) / bubble_otsu.size
 
-                if fill_ratio > filled_threshold:
+                if fill_ratio > filled_threshold or darkness >= filled_threshold:
                     classical_results[choice_label] = "filled"
-                elif fill_ratio < empty_threshold:
+                elif fill_ratio < empty_threshold and darkness < empty_threshold:
                     classical_results[choice_label] = "empty"
                 else:
                     # Ambiguous zone — use safe-region darkness to distinguish

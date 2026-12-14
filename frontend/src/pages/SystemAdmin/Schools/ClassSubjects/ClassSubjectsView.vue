@@ -83,7 +83,6 @@
               icon="account-multiple-check-outline"
               color="primary"
               variant="tonal"
-              size="small"
               label="تحديد الكل"
               class="font-weight-bold"
               :disabled="!$refs.tableWithSave?.isEditing"

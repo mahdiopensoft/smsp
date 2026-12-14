@@ -46,27 +46,25 @@
             <span class="text-caption text-medium-emphasis ms-2">({{ lesson.questionsCount }} سؤال)</span>
           </div>
           <div class="d-flex align-center gap-1">
-            <v-btn
-              v-if="lesson.questionsCount > 0"
-              size="small"
-              variant="text"
+            <custom-btn
+              type="show"
+              :label="expandedLessonId === lesson.id ? 'إخفاء' : 'عرض الأسئلة'"
+              :icon="expandedLessonId === lesson.id ? 'mdi-chevron-up' : 'mdi-eye-outline'"
               color="primary"
-              class="font-weight-bold text-caption"
-              :prepend-icon="expandedLessonId === lesson.id ? 'mdi-chevron-up' : 'mdi-eye-outline'"
-              @click="$emit('toggleLessonQuestions', lesson.id)"
-            >
-              {{ expandedLessonId === lesson.id ? 'إخفاء' : 'عرض الأسئلة' }}
-            </v-btn>
-            <v-btn
-              size="small"
               variant="text"
+              v-if="lesson.questionsCount > 0"
+              class="font-weight-bold text-caption"
+              :click="() => { $emit('toggleLessonQuestions', lesson.id) }"
+            />
+            <custom-btn
+              type="show"
+              label="إضافة سؤال"
+              icon="mdi-plus"
               color="medium-emphasis"
+              variant="text"
               class="text-caption"
-              prepend-icon="mdi-plus"
-              @click="$emit('goToAddQuestion', { unitId: unitDetails.unitId, lessonId: lesson.id })"
-            >
-              إضافة سؤال
-            </v-btn>
+              :click="() => { $emit('goToAddQuestion', { unitId: unitDetails.unitId, lessonId: lesson.id }) }"
+            />
           </div>
         </div>
 
@@ -86,14 +84,16 @@
               <div class="d-flex align-start gap-2 mb-1">
                 <span class="font-weight-bold text-body-2 text-medium-emphasis">{{ qIdx + 1 }}.</span>
                 <div class="text-body-2 flex-grow-1" v-html="$sanitizeHtml(q.content)"></div>
-                <v-btn
-                  size="x-small"
-                  variant="text"
+                <custom-btn
+                  type="show"
+                  :isIcon="true"
+                  label="تعديل هذا السؤال في بنك الأسئلة"
                   icon="mdi-pencil-outline"
                   color="medium-emphasis"
+                  variant="text"
                   title="تعديل هذا السؤال في بنك الأسئلة"
                   class="ms-1"
-                  @click="$emit('goToEditQuestion', q.id)"
+                  :click="() => { $emit('goToEditQuestion', q.id) }"
                 />
               </div>
 
@@ -124,18 +124,24 @@
 
     <template #actions>
       <div class="d-flex align-center justify-space-between w-100 px-2">
-        <v-btn
-          variant="text"
+        <custom-btn
+          type="show"
+          label="فتح في بنك الأسئلة"
+          icon="mdi-database-search"
           color="primary"
+          variant="text"
           class="text-caption font-weight-bold"
-          prepend-icon="mdi-database-search"
-          @click="$emit('openInQuestionBank', unitDetails?.unitId)"
-        >
-          فتح في بنك الأسئلة
-        </v-btn>
-        <v-btn variant="flat" color="primary" class="text-caption font-weight-bold px-4 rounded-lg" @click="$emit('update:modelValue', false)">
-          فهمت، إغلاق والعودة للاختبار
-        </v-btn>
+          :click="() => { $emit('openInQuestionBank', unitDetails?.unitId) }"
+        />
+        <custom-btn
+          type="show"
+          label="فهمت، إغلاق والعودة للاختبار"
+          icon="mdi-close"
+          color="primary"
+          variant="flat"
+          class="text-caption font-weight-bold px-4 rounded-lg"
+          :click="() => { $emit('update:modelValue', false) }"
+        />
       </div>
     </template>
   </CustomDialog>

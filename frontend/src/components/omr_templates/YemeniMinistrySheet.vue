@@ -183,10 +183,15 @@ const displayExamYear = computed(() => {
 const displayExamYearFormatted = computed(() => {
   const y = displayExamYear.value
   if (!y) return ''
-  if (y.startsWith('العام') || y.startsWith('عام') || y.includes('للعام')) {
-    return y
+  const cleaned = y
+    .replace(/\s*\/\s*/g, ' - ')
+    .replace(/\s*—\s*/g, ' - ')
+    .replace(/(\d{4})\s+هـ/g, '$1هـ')
+    .replace(/(\d{4})\s+م/g, '$1م')
+  if (cleaned.startsWith('العام') || cleaned.startsWith('عام') || cleaned.includes('للعام')) {
+    return cleaned
   }
-  return `للعام الدراسي ${y}`
+  return `للعام الدراسي ${cleaned}`
 })
 
 function fitCellFontSize(text: string | number | undefined, maxChars: number, baseSize: number, minSize = 0.9): number {
@@ -227,8 +232,8 @@ async function exportHighResImage(dpi = 600) {
   const isA4 = props.layoutMode === 'full_a4'
   return exportSvgSheetImage(svgSheetRef.value, {
     filenameBase: `ورقة_الإجابة_${props.examSubject || 'الاختبار'}_${props.seatNumber || props.modelCode || 'نموذج'}`,
-    widthMm: 210,
-    heightMm: isA4 ? 297 : 148.5,
+    widthMm: isA4 ? 297 : 210,
+    heightMm: isA4 ? 210 : 148.5,
     dpi,
   })
 }
@@ -237,8 +242,8 @@ async function exportOfficialPdf(dpi = 600) {
   const isA4 = props.layoutMode === 'full_a4'
   return exportSvgSheetPdf(svgSheetRef.value, {
     filenameBase: `ورقة_الإجابة_${props.examSubject || 'الاختبار'}_${props.seatNumber || props.modelCode || 'نموذج'}`,
-    widthMm: 210,
-    heightMm: isA4 ? 297 : 148.5,
+    widthMm: isA4 ? 297 : 210,
+    heightMm: isA4 ? 210 : 148.5,
     dpi,
   })
 }
@@ -491,34 +496,115 @@ function createTfColumn(id: string, title: string, startQ: number, endQ: number,
   }
 }
 
-// Columns for Compact A5 (210 x 148.5)
-const columnsConfig = computed<ColumnDef[]>(() => {
-  const targetCols = props.columnsCount || 4
+function allocateSectionColumns(
+  sections: Array<{
+    id?: string
+    title?: string
+    type?: 'true_false' | 'mcq'
+    from_q?: number
+    to_q?: number
+    choices?: string[]
+    mark?: number
+  }>,
+  targetCols: number,
+): Array<{
+  type: 'true_false' | 'mcq'
+  startQ: number
+  endQ: number
+  totalQuestions: number
+}> {
+  const nSecs = sections.length
+  const meta = sections.map((sec) => {
+    const fromQ = sec.from_q || 1
+    const toQ = sec.to_q || fromQ
+    const count = Math.max(1, toQ - fromQ + 1)
+    const isTf =
+      sec.type === 'true_false' ||
+      (Array.isArray(sec.choices) &&
+        sec.choices.length === 2 &&
+        (sec.choices.includes('صح') || sec.choices.includes('T')))
+    return { sec, fromQ, toQ, count, isTf }
+  })
 
-  if (props.sections && props.sections.length > 0) {
-    const cols: ColumnDef[] = []
-    let colIdx = 1
+  const tfIndices = meta.map((m, idx) => (m.isTf ? idx : -1)).filter((idx) => idx !== -1)
+  const mcqIndices = meta.map((m, idx) => (!m.isTf ? idx : -1)).filter((idx) => idx !== -1)
+  const secColsCount = new Array<number>(nSecs).fill(1)
 
-    let totalQ = 0
-    for (const sec of props.sections) {
-      const fromQ = sec.from_q || 1
-      const toQ = sec.to_q || fromQ
-      totalQ += Math.max(1, toQ - fromQ + 1)
+  if (tfIndices.length > 0 && mcqIndices.length > 0) {
+    // Authentic Ministry rule:
+    // - True/False columns hold 10 questions per column (e.g., 16 TF -> 10 + 6; 20 TF -> 10 + 10)
+    // - Guarantee MCQ sections keep at least ceil(count / 22) columns (e.g., 31 MCQ -> 2 cols of 16 + 15)
+    let minMcqColsSum = mcqIndices.reduce((acc, idx) => acc + Math.max(1, Math.ceil(meta[idx].count / 22)), 0)
+    if (minMcqColsSum + tfIndices.length > targetCols) {
+      minMcqColsSum = mcqIndices.length
+    }
+    const tfBudget = Math.max(tfIndices.length, targetCols - minMcqColsSum)
+
+    // Start each TF section with 1 col, expand up to ceil(count / 10) within tfBudget
+    let tfAllocated = tfIndices.length
+    while (tfAllocated < tfBudget) {
+      let bestIdx = -1
+      let bestRatio = 10
+      for (const idx of tfIndices) {
+        const desired = Math.max(1, Math.ceil(meta[idx].count / 10))
+        if (secColsCount[idx] < desired) {
+          const ratio = meta[idx].count / secColsCount[idx]
+          if (ratio > bestRatio) {
+            bestRatio = ratio
+            bestIdx = idx
+          }
+        }
+      }
+      if (bestIdx === -1) break
+      secColsCount[bestIdx]++
+      tfAllocated++
     }
 
-    const nSecs = props.sections.length
-    const secColsCount: number[] = []
+    // Distribute remaining columns proportionally across MCQ sections
+    const mcqBudget = Math.max(mcqIndices.length, targetCols - tfAllocated)
+    const totalMcqQ = mcqIndices.reduce((acc, idx) => acc + meta[idx].count, 0) || 1
+    let mcqAllocated = 0
+    for (const idx of mcqIndices) {
+      const c = Math.max(1, Math.round((meta[idx].count / totalMcqQ) * mcqBudget))
+      secColsCount[idx] = c
+      mcqAllocated += c
+    }
+    while (mcqAllocated > mcqBudget) {
+      let maxIdx = mcqIndices[0]
+      for (const idx of mcqIndices) {
+        if (secColsCount[idx] > secColsCount[maxIdx]) maxIdx = idx
+      }
+      if (secColsCount[maxIdx] > 1) {
+        secColsCount[maxIdx]--
+        mcqAllocated--
+      } else {
+        break
+      }
+    }
+    while (mcqAllocated < mcqBudget) {
+      let maxRatioIdx = mcqIndices[0]
+      let maxRatio = -1
+      for (const idx of mcqIndices) {
+        const ratio = meta[idx].count / secColsCount[idx]
+        if (ratio > maxRatio) {
+          maxRatio = ratio
+          maxRatioIdx = idx
+        }
+      }
+      secColsCount[maxRatioIdx]++
+      mcqAllocated++
+    }
+  } else {
+    // Single-type sheet (all TF or all MCQ)
+    const totalQ = meta.reduce((acc, m) => acc + m.count, 0) || 1
     let allocatedCols = 0
-
-    // Allocate columns proportionally to sections
     for (let i = 0; i < nSecs; i++) {
-      const sec = props.sections[i]
-      const count = Math.max(1, (sec.to_q || 1) - (sec.from_q || 1) + 1)
-      let c = Math.max(1, Math.round((count / (totalQ || 1)) * targetCols))
-      secColsCount.push(c)
+      const c = meta[i].isTf
+        ? Math.max(1, Math.min(targetCols, Math.ceil(meta[i].count / 10)))
+        : Math.max(1, Math.round((meta[i].count / totalQ) * targetCols))
+      secColsCount[i] = c
       allocatedCols += c
     }
-
     while (allocatedCols > targetCols) {
       let maxIdx = 0
       for (let i = 1; i < nSecs; i++) {
@@ -531,49 +617,74 @@ const columnsConfig = computed<ColumnDef[]>(() => {
         break
       }
     }
-    while (allocatedCols < targetCols) {
-      let maxRatioIdx = 0
-      let maxRatio = 0
-      for (let i = 0; i < nSecs; i++) {
-        const count = Math.max(1, (props.sections[i].to_q || 1) - (props.sections[i].from_q || 1) + 1)
-        const ratio = count / secColsCount[i]
-        if (ratio > maxRatio) {
-          maxRatio = ratio
-          maxRatioIdx = i
+    if (mcqIndices.length > 0) {
+      while (allocatedCols < targetCols) {
+        let maxRatioIdx = 0
+        let maxRatio = 0
+        for (let i = 0; i < nSecs; i++) {
+          const ratio = meta[i].count / secColsCount[i]
+          if (ratio > maxRatio) {
+            maxRatio = ratio
+            maxRatioIdx = i
+          }
         }
-      }
-      secColsCount[maxRatioIdx]++
-      allocatedCols++
-    }
-
-    for (let i = 0; i < nSecs; i++) {
-      const sec = props.sections[i]
-      const fromQ = sec.from_q || 1
-      const toQ = sec.to_q || fromQ
-      const secTotalQ = toQ - fromQ + 1
-      const isTf = sec.type === 'true_false' || (sec.choices && sec.choices.length === 2 && (sec.choices.includes('صح') || sec.choices.includes('T')))
-      const numCols = secColsCount[i]
-
-      const basePerCol = Math.floor(secTotalQ / numCols)
-      const remainder = secTotalQ % numCols
-
-      let curFrom = fromQ
-      for (let c = 0; c < numCols; c++) {
-        const countForCol = basePerCol + (c < remainder ? 1 : 0)
-        const start = curFrom
-        const end = start + countForCol - 1
-        curFrom = end + 1
-
-        const colId = `col-dyn-${colIdx++}`
-        const title = `س${start} إلى س${end}`
-
-        if (isTf) {
-          cols.push(createTfColumn(colId, title, start, end, 0))
-        } else {
-          cols.push(createMcqColumn(colId, title, start, end, 0))
-        }
+        secColsCount[maxRatioIdx]++
+        allocatedCols++
       }
     }
+  }
+
+  const result: Array<{
+    type: 'true_false' | 'mcq'
+    startQ: number
+    endQ: number
+    totalQuestions: number
+  }> = []
+
+  for (let i = 0; i < nSecs; i++) {
+    const { fromQ, count: secTotalQ, isTf } = meta[i]
+    const numCols = secColsCount[i]
+    const useTenPerTfCol = isTf && secTotalQ > 10 && numCols * 10 >= secTotalQ
+    const basePerCol = Math.floor(secTotalQ / numCols)
+    const remainder = secTotalQ % numCols
+
+    let curFrom = fromQ
+    let remaining = secTotalQ
+    for (let c = 0; c < numCols; c++) {
+      if (remaining <= 0) break
+      const countForCol = useTenPerTfCol
+        ? Math.min(10, remaining)
+        : basePerCol + (c < remainder ? 1 : 0)
+      const startQ = curFrom
+      const endQ = startQ + countForCol - 1
+      curFrom = endQ + 1
+      remaining -= countForCol
+
+      result.push({
+        type: isTf ? 'true_false' : 'mcq',
+        startQ,
+        endQ,
+        totalQuestions: countForCol,
+      })
+    }
+  }
+
+  return result
+}
+
+// Columns for Compact A5 (210 x 148.5)
+const columnsConfig = computed<ColumnDef[]>(() => {
+  const targetCols = props.columnsCount || 4
+
+  if (props.sections && props.sections.length > 0) {
+    const allocated = allocateSectionColumns(props.sections, targetCols)
+    const cols: ColumnDef[] = allocated.map((item, idx) => {
+      const colId = `col-dyn-${idx + 1}`
+      const title = `س${item.startQ} إلى س${item.endQ}`
+      return item.type === 'true_false'
+        ? createTfColumn(colId, title, item.startQ, item.endQ, 0)
+        : createMcqColumn(colId, title, item.startQ, item.endQ, 0)
+    })
 
     // Position columns across the questions area (RTL: 102→12 for Arabic; LTR: 12→102 for English)
     const isLtr = props.questionDirection === 'ltr'
@@ -690,83 +801,14 @@ const columnsConfigA4 = computed<ColumnDef[]>(() => {
   const targetCols = props.columnsCount || 4
 
   if (props.sections && props.sections.length > 0) {
-    const cols: ColumnDef[] = []
-    let colIdx = 1
-
-    let totalQ = 0
-    for (const sec of props.sections) {
-      const fromQ = sec.from_q || 1
-      const toQ = sec.to_q || fromQ
-      totalQ += Math.max(1, toQ - fromQ + 1)
-    }
-
-    const nSecs = props.sections.length
-    const secColsCount: number[] = []
-    let allocatedCols = 0
-
-    for (let i = 0; i < nSecs; i++) {
-      const sec = props.sections[i]
-      const count = Math.max(1, (sec.to_q || 1) - (sec.from_q || 1) + 1)
-      let c = Math.max(1, Math.round((count / (totalQ || 1)) * targetCols))
-      secColsCount.push(c)
-      allocatedCols += c
-    }
-
-    while (allocatedCols > targetCols) {
-      let maxIdx = 0
-      for (let i = 1; i < nSecs; i++) {
-        if (secColsCount[i] > secColsCount[maxIdx]) maxIdx = i
-      }
-      if (secColsCount[maxIdx] > 1) {
-        secColsCount[maxIdx]--
-        allocatedCols--
-      } else {
-        break
-      }
-    }
-    while (allocatedCols < targetCols) {
-      let maxRatioIdx = 0
-      let maxRatio = 0
-      for (let i = 0; i < nSecs; i++) {
-        const count = Math.max(1, (props.sections[i].to_q || 1) - (props.sections[i].from_q || 1) + 1)
-        const ratio = count / secColsCount[i]
-        if (ratio > maxRatio) {
-          maxRatio = ratio
-          maxRatioIdx = i
-        }
-      }
-      secColsCount[maxRatioIdx]++
-      allocatedCols++
-    }
-
-    for (let i = 0; i < nSecs; i++) {
-      const sec = props.sections[i]
-      const fromQ = sec.from_q || 1
-      const toQ = sec.to_q || fromQ
-      const secTotalQ = toQ - fromQ + 1
-      const isTf = sec.type === 'true_false' || (sec.choices && sec.choices.length === 2 && (sec.choices.includes('صح') || sec.choices.includes('T')))
-      const numCols = secColsCount[i]
-
-      const basePerCol = Math.floor(secTotalQ / numCols)
-      const remainder = secTotalQ % numCols
-
-      let curFrom = fromQ
-      for (let c = 0; c < numCols; c++) {
-        const countForCol = basePerCol + (c < remainder ? 1 : 0)
-        const start = curFrom
-        const end = start + countForCol - 1
-        curFrom = end + 1
-
-        const colId = `col-a4-dyn-${colIdx++}`
-        const title = `س${start} إلى س${end}`
-
-        if (isTf) {
-          cols.push(createTfColumn(colId, title, start, end, 0))
-        } else {
-          cols.push(createMcqColumn(colId, title, start, end, 0))
-        }
-      }
-    }
+    const allocated = allocateSectionColumns(props.sections, targetCols)
+    const cols: ColumnDef[] = allocated.map((item, idx) => {
+      const colId = `col-a4-dyn-${idx + 1}`
+      const title = `س${item.startQ} إلى س${item.endQ}`
+      return item.type === 'true_false'
+        ? createTfColumn(colId, title, item.startQ, item.endQ, 0)
+        : createMcqColumn(colId, title, item.startQ, item.endQ, 0)
+    })
 
     const nCols = cols.length
     if (nCols === 1) {
@@ -950,335 +992,20 @@ function handleBubbleClick(q: number, choice: string) {
 </script>
 
 <template>
-  <!-- ══════════════════════════════════════════════════════════════════════ -->
-  <!-- ── OPTION A: FULL A4 EXAM PAPER (ورقة اختبار كاملة تمتد لكامل صفحة A4) -->
-  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <!-- ══════════════════════════════════════════════════════════════════════════════ -->
+  <!-- ── AUTHENTIC YEMENI MINISTRY ANSWER SHEET (A5: 210×148.5mm | A4: 297×210mm) ── -->
+  <!-- ── Exact same ISO 1:√2 authentic design; A4 Landscape prints 1:1 on standard  ── -->
+  <!-- ── A4 printers and grades seamlessly via 4-corner Homography in OpenCV OMR!   ── -->
+  <!-- ══════════════════════════════════════════════════════════════════════════════ -->
   <svg
-    v-if="layoutMode === 'full_a4'"
-    ref="svgSheetRef"
-    xmlns="http://www.w3.org/2000/svg"
-    xmlns:xlink="http://www.w3.org/1999/xlink"
-    viewBox="0 0 210 297"
-    width="210mm"
-    height="297mm"
-    class="yemeni-ministry-sheet-svg a4-sheet"
-    dir="rtl"
-    style="background: #ffffff; display: block; margin: 0 auto; user-select: none; max-width: 100%; aspect-ratio: 210 / 297;"
-  >
-    <!-- Outer Printable Border -->
-    <rect x="8" y="8" width="194" height="281" fill="#ffffff" stroke="#000000" stroke-width="0.8" />
-
-    <!-- Corner Optical Fiducials (Authentic Ministry Hollow-Center Squares: 85.4% fill) -->
-    <g class="fiducial-marks">
-      <g v-for="f in fiducialsA4" :key="f.id">
-        <rect :x="f.x" :y="f.y" width="5.5" height="5.5" fill="#000000" />
-        <rect :x="f.x + 1.7" :y="f.y + 1.7" width="2.1" height="2.1" fill="#ffffff" />
-      </g>
-    </g>
-
-    <!-- ── 1. Official Header Across Top ───────────────────────────── -->
-    <g id="top-header-banner" transform="translate(14, 12)">
-      <!-- Official Emblem / Eagle -->
-      <image v-if="resolvedEmblemSrc" :href="resolvedEmblemSrc" :xlink:href="resolvedEmblemSrc" x="160" y="0" width="22" height="17" preserveAspectRatio="xMidYMid meet" />
-
-      <!-- Official Calligraphy & Ministry Lines -->
-      <image v-if="isRepublicCalligraphy" href="/yemen_calligraphy.svg" xlink:href="/yemen_calligraphy.svg" x="67" y="-0.6" width="56" height="5.6" preserveAspectRatio="xMidYMid meet" />
-      <text v-else x="95" y="4" font-size="3" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', Arial, sans-serif">{{ republicName }}</text>
-      <text x="95" y="7.8" font-size="2.5" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', Arial, sans-serif">{{ ministryName }}</text>
-      <text x="95" y="11.2" font-size="2.1" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', Arial, sans-serif">{{ sectorName }} — {{ committeeName }}</text>
-
-      <!-- Exam Title Banner -->
-      <rect x="0" y="13" width="182" height="6.5" fill="#f8fafc" stroke="#000000" stroke-width="0.4" />
-      <text x="91" y="17.2" font-size="2.4" font-weight="bold" text-anchor="middle" font-family="Arial, sans-serif">
-        اختبار الشهادة الثانوية العامة (القسم العلمي) للعام الدراسي {{ displayExamYear }}
-      </text>
-    </g>
-
-    <!-- ── 2. Right Side: Student Card & Committee Box ────────────── -->
-    <g id="right-column-panel" transform="translate(124, 34)">
-      <!-- Card 1: Exam & Student Metadata Table -->
-      <g transform="translate(0, 0)">
-        <rect x="0" y="0" width="72" height="42" fill="#ffffff" stroke="#000000" stroke-width="0.5" />
-        
-        <!-- Row 1: المادة -->
-        <rect x="52" y="0" width="20" height="7.5" fill="#f1f5f9" stroke="#000000" stroke-width="0.3" />
-        <text x="62" y="5" font-size="2.2" font-weight="bold" text-anchor="middle">المادة</text>
-        <text x="26" y="5.2" font-size="2.8" font-weight="bold" text-anchor="middle">{{ examSubject }}</text>
-        <line x1="0" y1="7.5" x2="72" y2="7.5" stroke="#000000" stroke-width="0.3" />
-
-        <!-- Row 2: المحافظة والمديرية -->
-        <rect x="54" y="7.5" width="18" height="7" fill="#f1f5f9" stroke="#000000" stroke-width="0.3" />
-        <text x="63" y="12" font-size="1.9" font-weight="bold" text-anchor="middle">المحافظة</text>
-        <text x="41" y="12" font-size="2.1" text-anchor="middle">{{ governorate }}</text>
-        <line x1="28" y1="7.5" x2="28" y2="14.5" stroke="#000000" stroke-width="0.3" />
-        <rect x="18" y="7.5" width="10" height="7" fill="#f1f5f9" stroke="#000000" stroke-width="0.3" />
-        <text x="23" y="12" font-size="1.9" font-weight="bold" text-anchor="middle">مديرية</text>
-        <text x="9" y="12" font-size="2.1" text-anchor="middle">{{ directorate }}</text>
-        <line x1="0" y1="14.5" x2="72" y2="14.5" stroke="#000000" stroke-width="0.3" />
-
-        <!-- Row 3: المركز ورقم المركز -->
-        <rect x="54" y="14.5" width="18" height="7" fill="#f1f5f9" stroke="#000000" stroke-width="0.3" />
-        <text x="63" y="19" font-size="1.9" font-weight="bold" text-anchor="middle">المركز</text>
-        <text x="27" y="19" font-size="2.1" text-anchor="middle">{{ centerName }}</text>
-        <line x1="0" y1="21.5" x2="72" y2="21.5" stroke="#000000" stroke-width="0.3" />
-
-        <!-- Row 4: رقم المركز والمظروف -->
-        <rect x="54" y="21.5" width="18" height="7" fill="#f1f5f9" stroke="#000000" stroke-width="0.3" />
-        <text x="63" y="26" font-size="1.9" font-weight="bold" text-anchor="middle">رقم المركز</text>
-        <text x="41" y="26.2" font-size="2.6" font-weight="bold" text-anchor="middle">{{ centerCode }}</text>
-        <line x1="28" y1="21.5" x2="28" y2="28.5" stroke="#000000" stroke-width="0.3" />
-        <rect x="18" y="21.5" width="10" height="7" fill="#f1f5f9" stroke="#000000" stroke-width="0.3" />
-        <text x="23" y="26" font-size="1.9" font-weight="bold" text-anchor="middle">مظروف</text>
-        <text x="9" y="26.2" font-size="2.6" font-weight="bold" text-anchor="middle">{{ envelopeNo }}</text>
-        <line x1="0" y1="28.5" x2="72" y2="28.5" stroke="#000000" stroke-width="0.3" />
-
-        <!-- Row 5: اسم الطالب -->
-        <rect x="54" y="28.5" width="18" height="13.5" fill="#f1f5f9" stroke="#000000" stroke-width="0.3" />
-        <text x="63" y="36.5" font-size="2" font-weight="bold" text-anchor="middle">اسم الطالب</text>
-        <text x="27" y="37" font-size="2.5" font-weight="black" text-anchor="middle">{{ studentName }}</text>
-      </g>
-
-      <!-- Card 2: Student Signature Area -->
-      <g transform="translate(0, 44)">
-        <rect x="0" y="0" width="72" height="12" fill="#fafafa" stroke="#000000" stroke-width="0.4" stroke-dasharray="1 1" />
-        <text x="36" y="4.5" font-size="2" fill="#64748b" text-anchor="middle">توقيع الطالب بخط اليد</text>
-        <path d="M 16 9 Q 34 5 48 9 T 64 8" fill="none" stroke="#1e293b" stroke-width="0.6" stroke-linecap="round" />
-      </g>
-
-      <!-- Card 3: Large Bold Seat Number Box (رقم الجلوس) -->
-      <g transform="translate(0, 58)">
-        <rect x="0" y="0" width="72" height="24" fill="#ffffff" stroke="#000000" stroke-width="0.8" />
-        <text x="36" y="5" font-size="2.4" text-anchor="middle" font-family="Arial, sans-serif">رقم الجلوس</text>
-        <text x="36" y="17" font-size="11" font-weight="900" text-anchor="middle" font-family="'Courier New', monospace" letter-spacing="1">
-          {{ seatNumber }}
-        </text>
-        <line x1="0" y1="18.5" x2="72" y2="18.5" stroke="#000000" stroke-width="0.4" />
-        <text x="54" y="22" font-size="2" text-anchor="middle">رقم تسلسلي</text>
-        <line x1="40" y1="18.5" x2="40" y2="24" stroke="#000000" stroke-width="0.4" />
-        <text x="20" y="22.2" font-size="2.6" font-weight="bold" text-anchor="middle">{{ serialNumber }}</text>
-      </g>
-
-      <!-- Card 4: Absence & Violations Bubbles -->
-      <g transform="translate(0, 84)">
-        <rect x="0" y="0" width="72" height="20" fill="#ffffff" stroke="#000000" stroke-width="0.4" />
-        <text x="36" y="4" font-size="2" font-weight="bold" text-anchor="middle" fill="#334155">حالات الملاحظة ولجنة النظام والمراقبة</text>
-        <g v-for="(status, idx) in absenceOptions" :key="status.label" :transform="`translate(${idx * 13.5 + 4}, 11)`">
-          <circle
-            cx="4.5"
-            cy="0"
-            r="2.4"
-            fill="#ffffff"
-            stroke="#000000"
-            stroke-width="0.5"
-            :class="{ 'cursor-pointer': interactive }"
-            @click="emit('absence-click', status.label)"
-          />
-          <circle v-if="absenceStatus === status.label" cx="4.5" cy="0" r="2" fill="#1e293b" />
-          <text x="4.5" y="6" font-size="2" text-anchor="middle" font-family="Arial, sans-serif">{{ status.label }}</text>
-        </g>
-      </g>
-
-      <!-- Card 5: Center Committee Seal & Notes Area (Fills space down to y: 200) -->
-      <g transform="translate(0, 106)">
-        <rect x="0" y="0" width="72" height="96" fill="#fdfdfd" stroke="#000000" stroke-width="0.4" />
-        <rect x="0" y="0" width="72" height="6" fill="#f1f5f9" stroke="#000000" stroke-width="0.3" />
-        <text x="36" y="4.2" font-size="2.1" font-weight="bold" text-anchor="middle">خاص بلجنة النظام والمراقبة والختم</text>
-
-        <!-- Official Seal Circle -->
-        <circle cx="36" cy="34" r="19" fill="none" stroke="#94a3b8" stroke-width="0.6" stroke-dasharray="2 1" />
-        <circle cx="36" cy="34" r="16" fill="none" stroke="#cbd5e1" stroke-width="0.4" />
-        <text x="36" y="32.5" font-size="1.9" fill="#94a3b8" text-anchor="middle">ختم المركز الاختباري</text>
-        <text x="36" y="36.5" font-size="1.6" fill="#94a3b8" text-anchor="middle">المعتمد</text>
-
-        <!-- Signatures of Invigilators -->
-        <g transform="translate(4, 60)" font-size="2" font-family="Arial, sans-serif">
-          <line x1="0" y1="0" x2="64" y2="0" stroke="#e2e8f0" stroke-width="0.4" />
-          <text x="64" y="6" text-anchor="end">الملاحظ الأول: ................................</text>
-          <text x="64" y="14" text-anchor="end">الملاحظ الثاني: ................................</text>
-          <text x="64" y="22" text-anchor="end">رئيس المركز: ...................................</text>
-          <text x="64" y="29" font-size="1.6" fill="#64748b" text-anchor="end">يمنع منعاً باتاً نزع أو تمزيق أي جزء من هذه الورقة</text>
-        </g>
-      </g>
-    </g>
-
-    <!-- ── 3. Left Side: Full 50-Question OMR Matrix (A4) ──────────────── -->
-    <g id="questions-matrix-a4" transform="translate(14, 34)">
-      <g
-        v-for="col in columnsConfigA4"
-        :key="col.id"
-        :transform="`translate(${col.x}, 0)`"
-      >
-        <!-- Column Header Labels -->
-        <text
-          v-for="h in col.headers"
-          :key="'a4-h-' + h.label + '-' + h.x"
-          :x="h.x"
-          y="4.5"
-          font-size="2.2"
-          font-weight="bold"
-          text-anchor="middle"
-          dominant-baseline="central"
-          alignment-baseline="central"
-          font-family="'Cairo', Arial, sans-serif"
-          fill="#000000"
-        >
-          {{ h.label }}
-        </text>
-
-        <!-- Question Rows -->
-        <g
-          v-for="rowIdx in col.totalQuestions"
-          :key="'a4-q-' + (col.startQ + rowIdx - 1)"
-          :transform="`translate(0, ${rowIdx * effectiveRowSpacingA4 - 2.5})`"
-        >
-          <!-- Question Number on Right -->
-          <text
-            :x="col.qNumX"
-            y="5"
-            font-size="2.6"
-            font-weight="black"
-            text-anchor="middle"
-            dominant-baseline="central"
-            alignment-baseline="central"
-            font-family="'Cairo', Arial, sans-serif"
-            fill="#000000"
-          >
-            {{ col.startQ + rowIdx - 1 }}
-          </text>
-
-          <!-- Choice Bubbles -->
-          <g
-            v-for="cp in col.choicePositions"
-            :key="'a4-cp-' + cp.choice"
-            :transform="`translate(${cp.x}, 5)`"
-            class="bubble-group"
-            :class="{ 'cursor-pointer': interactive }"
-            @click="handleBubbleClick(col.startQ + rowIdx - 1, cp.choice)"
-          >
-            <!-- Filled -->
-            <circle
-              v-if="getBubbleState(col.startQ + rowIdx - 1, cp.choice) === 'filled'"
-              cx="0"
-              cy="0"
-              :r="bubbleRadius"
-              fill="#000000"
-            />
-            <!-- Empty with Centered Label -->
-            <g v-else>
-              <circle
-                cx="0"
-                cy="0"
-                :r="bubbleRadius"
-                fill="#ffffff"
-                stroke="#000000"
-                stroke-width="0.5"
-              />
-              <text
-                x="0"
-                y="0"
-                :font-size="cp.label.length > 1 ? 1.5 : (bubbleRadius * 0.95)"
-                font-weight="bold"
-                text-anchor="middle"
-                dominant-baseline="central"
-                alignment-baseline="central"
-                font-family="'Cairo', Arial, sans-serif"
-                fill="#000000"
-                style="user-select: none; pointer-events: none;"
-              >
-                {{ cp.label }}
-              </text>
-            </g>
-
-            <!-- Inspection Feedback Overlay -->
-            <circle
-              v-if="isBubbleCorrect(col.startQ + rowIdx - 1, cp.choice) === true"
-              cx="0"
-              cy="0"
-              :r="bubbleRadius + 0.6"
-              fill="none"
-              stroke="#10b981"
-              stroke-width="0.8"
-            />
-            <circle
-              v-else-if="isBubbleCorrect(col.startQ + rowIdx - 1, cp.choice) === false"
-              cx="0"
-              cy="0"
-              :r="bubbleRadius + 0.6"
-              fill="none"
-              stroke="#ef4444"
-              stroke-width="0.8"
-            />
-          </g>
-        </g>
-      </g>
-    </g>
-
-    <!-- ── 4. Bottom Instructions, Barcode & QR Code (A4 Wide Zone) ─ -->
-    <g id="bottom-zone-a4" transform="translate(14, 238)">
-      <rect x="0" y="0" width="182" height="38" fill="#ffffff" stroke="#000000" stroke-width="0.6" />
-
-      <!-- Left: 1D Linear Barcode (Code-128) -->
-      <g transform="translate(3, 4)">
-        <rect x="0" y="0" width="62" height="28" fill="#ffffff" stroke="#000000" stroke-width="0.3" />
-        <image
-          v-if="barcodeDataUrl"
-          :href="barcodeDataUrl"
-          x="3"
-          y="2.5"
-          width="56"
-          height="18"
-          preserveAspectRatio="none"
-        />
-        <text x="31" y="24.5" font-size="2.3" font-family="'Courier New', monospace" font-weight="bold" text-anchor="middle">{{ computedBarcodeValue }}</text>
-      </g>
-
-      <!-- Center: Shading Guidelines Box -->
-      <g transform="translate(68, 3)" font-family="Arial, sans-serif">
-        <text x="56" y="4" font-size="2" font-weight="bold" text-anchor="end">1- يجب أن يكون تظليل الدائرة بقلم جاف أسود أو أزرق بشكل كامل مثال: </text>
-        <circle cx="59" cy="3.5" r="1.8" fill="#1e293b" />
-        <circle cx="64" cy="3.5" r="1.8" fill="#ffffff" stroke="#000000" stroke-width="0.5" />
-        <line x1="62.5" y1="2" x2="65.5" y2="5" stroke="#000000" stroke-width="0.5" />
-
-        <text x="56" y="10" font-size="1.9" text-anchor="end">2- تأكد من تظليل إجاباتك في الأماكن المخصصة لها.</text>
-        <text x="56" y="16" font-size="1.9" text-anchor="end">3- يمنع استخدام المصحح أو طمس أكثر من إجابة لنفس السؤال.</text>
-        <text x="56" y="22" font-size="1.9" text-anchor="end">4- لن تقبل الإجابات مالم تسجل على هذه الورقة، اترك لنفسك وقتاً كافياً لنقل الإجابات.</text>
-        <text x="56" y="27.5" font-size="1.7" fill="#64748b" text-anchor="end">إدارة الاختبارات والتقويم الآلي — سرية تامة ومطابقة آلية معتمدة</text>
-      </g>
-
-      <!-- Right: 2D QR Code Box (Encrypted Payload) -->
-      <g transform="translate(154, 4)">
-        <rect x="0" y="0" width="24" height="28" fill="#ffffff" stroke="#000000" stroke-width="0.3" />
-        <image
-          v-if="qrDataUrl"
-          :href="qrDataUrl"
-          x="1"
-          y="1"
-          width="22"
-          height="22"
-          preserveAspectRatio="xMidYMid meet"
-        />
-        <text x="12" y="26" font-size="1.8" font-weight="bold" font-family="'Courier New', monospace" text-anchor="middle">QR CODE</text>
-      </g>
-    </g>
-
-    <!-- Bottom Center Document Label -->
-    <text v-if="documentLabel" x="105" y="284" font-size="2.4" font-family="'Times New Roman', serif" text-anchor="middle">
-      {{ documentLabel }}
-    </text>
-  </svg>
-
-  <!-- ══════════════════════════════════════════════════════════════════════ -->
-  <!-- ── OPTION B: COMPACT A5 SHEET (نصف ورقة معيارية 210 × 148.5 مم)       -->
-  <!-- ══════════════════════════════════════════════════════════════════════ -->
-  <svg
-    v-else
     ref="svgSheetRef"
     xmlns="http://www.w3.org/2000/svg"
     xmlns:xlink="http://www.w3.org/1999/xlink"
     viewBox="0 0 210 148.5"
-    width="210mm"
-    height="148.5mm"
-    class="yemeni-ministry-sheet-svg a5-sheet"
+    :width="layoutMode === 'full_a4' ? '297mm' : '210mm'"
+    :height="layoutMode === 'full_a4' ? '210mm' : '148.5mm'"
+    class="yemeni-ministry-sheet-svg"
+    :class="layoutMode === 'full_a4' ? 'a4-landscape-sheet' : 'a5-sheet'"
     dir="rtl"
     style="background: #ffffff; display: block; margin: 0 auto; user-select: none; max-width: 100%; aspect-ratio: 210 / 148.5;"
   >
@@ -1325,24 +1052,24 @@ function handleBubbleClick(q: number, choice: string) {
       <!-- 1. Header Band (y=19.5..35.0) -->
       <line x1="136" y1="35.0" x2="198" y2="35.0" stroke="#000000" stroke-width="0.24" />
       <template v-if="resolvedEmblemSrc">
-        <line x1="172" y1="19.5" x2="172" y2="35.0" stroke="#000000" stroke-width="0.22" />
-        <!-- Emblem (Right Side: x=172 to 198) -->
-        <image :href="resolvedEmblemSrc" :xlink:href="resolvedEmblemSrc" x="174.5" y="20.2" width="21" height="14.0" preserveAspectRatio="xMidYMid meet" />
-        <!-- Ministry / Institution Official Calligraphy & Lines (Left Side: x=136 to 172, center=154) -->
+        <line x1="176" y1="19.5" x2="176" y2="35.0" stroke="#000000" stroke-width="0.22" />
+        <!-- Emblem (Right Side: x=176 to 198, width=22mm) -->
+        <image :href="resolvedEmblemSrc" :xlink:href="resolvedEmblemSrc" x="177.2" y="20.2" width="19.6" height="14.0" preserveAspectRatio="xMidYMid meet" />
+        <!-- Ministry / Institution Official Calligraphy & Lines (Left Side: x=136 to 176, width=40mm, center=156) -->
         <image
           v-if="isRepublicCalligraphy"
           href="/yemen_calligraphy.svg"
           xlink:href="/yemen_calligraphy.svg"
-          x="138.0"
-          y="20.0"
-          width="32.0"
-          height="5.2"
+          x="139.0"
+          y="19.9"
+          width="34.0"
+          height="4.8"
           preserveAspectRatio="xMidYMid meet"
         />
-        <text v-else x="154.0" y="23.4" :font-size="fitCellFontSize(republicName, 20, 2.2, 1.2)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ republicName }}</text>
-        <text x="154.0" y="27.3" :font-size="fitCellFontSize(ministryName, 30, 1.55, 1.05)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ ministryName }}</text>
-        <text x="154.0" y="30.2" :font-size="fitCellFontSize(sectorName, 28, 1.45, 1.0)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ sectorName }}</text>
-        <text x="154.0" y="33.1" :font-size="fitCellFontSize(committeeName, 28, 1.45, 1.0)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ committeeName }}</text>
+        <text v-else x="156.0" y="23.4" :font-size="fitCellFontSize(republicName, 22, 2.6, 1.5)" font-weight="700" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', 'Tajawal', sans-serif">{{ republicName }}</text>
+        <text x="156.0" y="27.8" :font-size="fitCellFontSize(ministryName, 36, 2.55, 1.6)" font-weight="700" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', 'Tajawal', sans-serif">{{ ministryName }}</text>
+        <text x="156.0" y="30.9" :font-size="fitCellFontSize(sectorName, 30, 2.35, 1.55)" font-weight="700" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', 'Tajawal', sans-serif">{{ sectorName }}</text>
+        <text x="156.0" y="34.0" :font-size="fitCellFontSize(committeeName, 30, 2.35, 1.55)" font-weight="700" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', 'Tajawal', sans-serif">{{ committeeName }}</text>
       </template>
       <template v-else>
         <!-- Full-width Official Text without Emblem (x=136 to 198, centered at 167.0) -->
@@ -1351,23 +1078,43 @@ function handleBubbleClick(q: number, choice: string) {
           href="/yemen_calligraphy.svg"
           xlink:href="/yemen_calligraphy.svg"
           x="147.0"
-          y="20.0"
+          y="19.9"
           width="40.0"
-          height="5.4"
+          height="5.0"
           preserveAspectRatio="xMidYMid meet"
         />
-        <text v-else x="167.0" y="23.4" :font-size="fitCellFontSize(republicName, 32, 2.4, 1.4)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ republicName }}</text>
-        <text x="167.0" y="27.3" :font-size="fitCellFontSize(ministryName, 34, 1.85, 1.2)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ ministryName }}</text>
-        <text x="167.0" y="30.3" :font-size="fitCellFontSize(sectorName, 40, 1.55, 1.05)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ sectorName }}</text>
-        <text x="167.0" y="33.3" :font-size="fitCellFontSize(committeeName, 38, 1.55, 1.05)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">{{ committeeName }}</text>
+        <text v-else x="167.0" y="23.4" :font-size="fitCellFontSize(republicName, 32, 2.7, 1.6)" font-weight="700" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', 'Tajawal', sans-serif">{{ republicName }}</text>
+        <text x="167.0" y="27.8" :font-size="fitCellFontSize(ministryName, 40, 2.7, 1.7)" font-weight="700" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', 'Tajawal', sans-serif">{{ ministryName }}</text>
+        <text x="167.0" y="30.9" :font-size="fitCellFontSize(sectorName, 40, 2.45, 1.6)" font-weight="700" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', 'Tajawal', sans-serif">{{ sectorName }}</text>
+        <text x="167.0" y="34.0" :font-size="fitCellFontSize(committeeName, 40, 2.45, 1.6)" font-weight="700" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', 'Tajawal', sans-serif">{{ committeeName }}</text>
       </template>
 
       <!-- 2. Title Banner Band (y=35.0..41.5) -->
       <line x1="136" y1="41.5" x2="198" y2="41.5" stroke="#000000" stroke-width="0.24" />
-      <text x="167.0" y="38.0" :font-size="fitCellFontSize(examStageTitle, 36, 2.0, 1.3)" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">
+      <text
+        x="167.0"
+        y="38.15"
+        :font-size="fitCellFontSize(examStageTitle, 40, 2.55, 1.85)"
+        font-weight="700"
+        stroke="#000000"
+        stroke-width="0.11"
+        paint-order="stroke fill"
+        text-anchor="middle"
+        font-family="'MinistryArabic', 'Cairo', 'Tajawal', sans-serif"
+      >
         {{ examStageTitle }}
       </text>
-      <text x="167.0" y="40.4" font-size="1.45" font-weight="bold" text-anchor="middle" font-family="'MinistryArabic', 'Cairo', Arial, sans-serif">
+      <text
+        x="167.0"
+        y="40.7"
+        :font-size="fitCellFontSize(displayExamYearFormatted, 38, 2.15, 1.6)"
+        font-weight="700"
+        stroke="#000000"
+        stroke-width="0.08"
+        paint-order="stroke fill"
+        text-anchor="middle"
+        font-family="'MinistryArabic', 'Cairo', 'Tajawal', sans-serif"
+      >
         {{ displayExamYearFormatted }}
       </text>
 
@@ -1681,12 +1428,12 @@ function handleBubbleClick(q: number, choice: string) {
       <circle cx="104.0" cy="124.2" r="4.8" fill="#000000" />
       <circle cx="104.0" cy="124.2" r="5.6" fill="none" stroke="#000000" stroke-width="0.38" />
 
-      <!-- 4 Official Numbered Ministry Instructions (Generous Right Padding — Zero Clipping!) -->
-      <foreignObject x="111.5" y="112.4" width="62.5" height="20.0" style="overflow: visible;">
+      <!-- 4 Official Numbered Ministry Instructions (Balanced Vertical & Horizontal Padding — Zero Border Touch!) -->
+      <foreignObject x="111.5" y="113.5" width="62.5" height="18.8" style="overflow: visible;">
         <div
           xmlns="http://www.w3.org/1999/xhtml"
           dir="rtl"
-          style="font-family: 'MinistryArabic', 'Cairo', Tahoma, sans-serif; font-size: 1.82px; font-weight: 700; line-height: 1.42; color: #000000; text-align: right; margin: 0; padding: 0 2.0px 0 0.8px; box-sizing: border-box;"
+          style="font-family: 'MinistryArabic', 'Cairo', Tahoma, sans-serif; font-size: 1.8px; font-weight: 700; line-height: 1.38; color: #000000; text-align: right; margin: 0; padding: 0.4px 2.2px 0.4px 1.0px; box-sizing: border-box;"
         >
           <div>{{ instruction1 }}</div>
           <div>{{ instruction2 }}</div>
@@ -1712,6 +1459,23 @@ function handleBubbleClick(q: number, choice: string) {
   </svg>
 </template>
 
+<style>
+@font-face {
+  font-family: 'MinistryArabic';
+  src: url('/fonts/MinistryArabic-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'MinistryArabic';
+  src: url('/fonts/MinistryArabic-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+</style>
+
 <style scoped>
 .yemeni-ministry-sheet-svg {
   filter: drop-shadow(0 6px 18px rgba(0,0,0,0.12));
@@ -1722,10 +1486,10 @@ function handleBubbleClick(q: number, choice: string) {
   height: 148.5mm;
   aspect-ratio: 210 / 148.5;
 }
-.yemeni-ministry-sheet-svg.a4-sheet {
-  width: 210mm;
-  height: 297mm;
-  aspect-ratio: 210 / 297;
+.yemeni-ministry-sheet-svg.a4-landscape-sheet {
+  width: 297mm;
+  height: 210mm;
+  aspect-ratio: 297 / 210;
 }
 .cursor-pointer {
   cursor: pointer;

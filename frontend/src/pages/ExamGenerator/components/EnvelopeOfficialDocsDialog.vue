@@ -98,7 +98,6 @@
               label="توثيق طباعة الليبل ✓"
               icon="mdi-check"
               color="success"
-              size="small"
               class="font-weight-bold"
               :loading="confirmingLabel"
               :click="confirmSingleLabelPrinted"

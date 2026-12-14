@@ -37,6 +37,7 @@ OBSOLETE_ROUTES = (
     "reports-alignment-matrix",
     "educational-stages",
     "omr-system-folder",
+    "omr-dashboard",
     "institutes-admission-requirements",
     "institutes-batches",
     "institutes-short-courses",
@@ -45,6 +46,7 @@ OBSOLETE_ROUTES = (
 
 OBSOLETE_COMPONENTS = (
     "EducationalStagesView",
+    "OMRDashboardView",
     "InstituteAdmissionRequirementsView",
     "InstituteBatchesView",
     "InstituteShortCoursesView",
@@ -761,20 +763,19 @@ INSTITUTE_SCREENS = [
 
 # Note: omr-print-registry is intentionally assigned to System 3 (Exams & Printing)
 OMR_SCREENS = [
-    {"route": "omr-dashboard", "name_ar": "لوحة تحكم التصحيح الضوئي", "name_en": "OMR Dashboard", "icon": "view-dashboard-outline", "order": 1, "component": "OMRDashboardView"},
-    {"route": "omr-exams", "name_ar": "استلام وتجهيز الاختبارات", "name_en": "OMR Exams & Rosters", "icon": "file-document-edit-outline", "order": 2, "component": "OMRExamsView"},
-    {"route": "omr-scanner", "name_ar": "المسح والتصحيح الآلي", "name_en": "OMR Scanning & Grading", "icon": "scanner", "order": 3, "component": "OMRScanningView"},
-    {"route": "omr-submissions", "name_ar": "سجل أوراق الإجابة", "name_en": "Answer Sheets Registry", "icon": "file-document-check-outline", "order": 4, "component": "OMRSubmissionsView"},
-    {"route": "omr-human-review", "name_ar": "المراجعة والتدقيق", "name_en": "Human Review & Exceptions", "icon": "account-search-outline", "order": 5, "component": "OMRHumanReviewView"},
-    {"route": "omr-gradebook", "name_ar": "كشف الدرجات والرصد", "name_en": "Gradebook & Control Export", "icon": "book-education-outline", "order": 6, "component": "OMRGradebookView"},
-    {"route": "omr-template-builder", "name_ar": "مصمم قوالب التصحيح", "name_en": "OMR Template Designer", "icon": "draw-pen", "order": 7, "component": "OMRTemplateBuilderView"},
-    {"route": "omr-templates", "name_ar": "مكتبة القوالب المعيارية", "name_en": "OMR Templates Library", "icon": "card-text-outline", "order": 8, "component": "OMRTemplatesView"},
-    {"route": "omr-verification", "name_ar": "التحقق الهندسي والجودة", "name_en": "OMR Quality Verification", "icon": "shield-check-outline", "order": 9, "component": "OMRVerificationView"},
-    {"route": "omr-scanner-lab", "name_ar": "مختبر المسح التجريبي", "name_en": "OMR Scanner Lab Sandbox", "icon": "flask-outline", "order": 10, "component": "OMRScannerLabView"},
-    {"route": "omr-model-arena", "name_ar": "مختبر مقارنة نماذج الذكاء", "name_en": "OMR AI Model Arena", "icon": "scale-balance", "order": 11, "component": "OMRModelArenaView"},
-    {"route": "omr-external-calibrator", "name_ar": "معايرة أوراق الوزارة الخارجية", "name_en": "External Sheet Calibrator", "icon": "tune-variant", "order": 12, "component": "ExternalSheetCalibratorPanel", "view": "OMRTemplatesMVS"},
-    {"route": "omr-telemetry", "name_ar": "مراقبة الأداء والعتاد والذكاء", "name_en": "OMR Performance Telemetry", "icon": "speedometer", "order": 13, "component": "OMRTelemetryMonitor", "view": "OMRScannerLabMVS"},
-    {"route": "omr-full-extraction", "name_ar": "محرك الاستخراج والتكامل المباشر", "name_en": "OMR Full Extraction", "icon": "api", "order": 14, "component": "OMRFullExtractionView", "screen_type": 2},
+    {"route": "omr-exams", "name_ar": "استلام وتجهيز الاختبارات", "name_en": "OMR Exams & Rosters", "icon": "file-document-edit-outline", "order": 1, "component": "OMRExamsView"},
+    {"route": "omr-scanner", "name_ar": "المسح والتصحيح الآلي", "name_en": "OMR Scanning & Grading", "icon": "scanner", "order": 2, "component": "OMRScanningView"},
+    {"route": "omr-submissions", "name_ar": "سجل أوراق الإجابة", "name_en": "Answer Sheets Registry", "icon": "file-document-check-outline", "order": 3, "component": "OMRSubmissionsView"},
+    {"route": "omr-human-review", "name_ar": "المراجعة والتدقيق", "name_en": "Human Review & Exceptions", "icon": "account-search-outline", "order": 4, "component": "OMRHumanReviewView"},
+    {"route": "omr-gradebook", "name_ar": "كشف الدرجات والرصد", "name_en": "Gradebook & Control Export", "icon": "book-education-outline", "order": 5, "component": "OMRGradebookView"},
+    {"route": "omr-template-builder", "name_ar": "مصمم قوالب التصحيح", "name_en": "OMR Template Designer", "icon": "draw-pen", "order": 6, "component": "OMRTemplateBuilderView"},
+    {"route": "omr-templates", "name_ar": "مكتبة القوالب المعيارية", "name_en": "OMR Templates Library", "icon": "card-text-outline", "order": 7, "component": "OMRTemplatesView"},
+    {"route": "omr-verification", "name_ar": "التحقق الهندسي والجودة", "name_en": "OMR Quality Verification", "icon": "shield-check-outline", "order": 8, "component": "OMRVerificationView"},
+    {"route": "omr-scanner-lab", "name_ar": "مختبر المسح التجريبي", "name_en": "OMR Scanner Lab Sandbox", "icon": "flask-outline", "order": 9, "component": "OMRScannerLabView"},
+    {"route": "omr-model-arena", "name_ar": "مختبر مقارنة نماذج الذكاء", "name_en": "OMR AI Model Arena", "icon": "scale-balance", "order": 10, "component": "OMRModelArenaView"},
+    {"route": "omr-external-calibrator", "name_ar": "معايرة أوراق الوزارة الخارجية", "name_en": "External Sheet Calibrator", "icon": "tune-variant", "order": 11, "component": "ExternalSheetCalibratorPanel", "view": "OMRTemplatesMVS"},
+    {"route": "omr-telemetry", "name_ar": "مراقبة الأداء والعتاد والذكاء", "name_en": "OMR Performance Telemetry", "icon": "speedometer", "order": 12, "component": "OMRTelemetryMonitor", "view": "OMRScannerLabMVS"},
+    {"route": "omr-full-extraction", "name_ar": "محرك الاستخراج والتكامل المباشر", "name_en": "OMR Full Extraction", "icon": "api", "order": 13, "component": "OMRFullExtractionView", "screen_type": 2},
 ]
 
 REPORT_SCREENS = [
@@ -1171,7 +1172,7 @@ def _sync_omr_screens() -> None:
     omr_sys.is_deleted = False
     omr_sys.save()
 
-    ref_omr = Screen.objects.filter(route="omr-dashboard", is_deleted=False).first()
+    ref_omr = Screen.objects.filter(route="omr-exams", is_deleted=False).first()
     for cfg in OMR_SCREENS:
         sc, _ = _upsert_screen(
             route=cfg["route"],
@@ -1185,7 +1186,7 @@ def _sync_omr_screens() -> None:
             view=cfg.get("view"),
             ref_screen=ref_omr,
         )
-        if cfg["route"] == "omr-dashboard" and ref_omr is None:
+        if cfg["route"] == "omr-exams" and ref_omr is None:
             ref_omr = sc
 
 

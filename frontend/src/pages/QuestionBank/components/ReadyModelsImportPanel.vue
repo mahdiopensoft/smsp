@@ -24,17 +24,15 @@
         </div>
 
         <div class="d-flex align-center gap-2 flex-wrap flex-shrink-0">
-          <v-btn
-            variant="outlined"
+          <custom-btn
+            type="show"
+            label="دليل التجهيز والصور"
+            icon="mdi-book-information-variant"
             color="primary"
-            size="small"
-            rounded="lg"
+            variant="outlined"
             class="font-weight-bold"
-            prepend-icon="mdi-book-information-variant"
-            @click="guideDialog = true"
-          >
-            دليل التجهيز والصور
-          </v-btn>
+            :click="() => { guideDialog = true }"
+          />
           <custom-btn
             type="show"
             label="قالب نموذج واحد"
@@ -108,18 +106,17 @@
               </div>
             </v-card>
 
-            <v-btn
-              v-if="localAppendExamId"
-              variant="text"
-              size="small"
+            <custom-btn
+              type="show"
+              label="إلغاء الإلحاق وإنشاء اختبار جديد مستقل"
+              icon="mdi-close-circle-outline"
               color="medium-emphasis"
-              prepend-icon="mdi-close-circle-outline"
+              variant="text"
+              v-if="localAppendExamId"
               class="mb-3 font-weight-bold"
               block
-              @click="exitLocalAppendMode"
-            >
-              إلغاء الإلحاق وإنشاء اختبار جديد مستقل
-            </v-btn>
+              :click="exitLocalAppendMode"
+            />
           </template>
 
           <template v-else>
@@ -321,17 +318,16 @@
                     <div class="text-medium-emphasis mb-1">
                       {{ ex.models_count }} نموذج ({{ ex.version_codes.slice(0, 4).join('، ') }}{{ ex.version_codes.length > 4 ? '...' : '' }}) • الدرجة: {{ ex.total_marks }}
                     </div>
-                    <v-btn
-                      size="x-small"
+                    <custom-btn
+                      type="show"
+                      label="إلحاق النماذج لهذا الاختبار (بنفس إعداداته)"
+                      icon="mdi-playlist-plus"
                       color="warning"
                       variant="flat"
                       class="font-weight-bold"
-                      prepend-icon="mdi-playlist-plus"
                       block
-                      @click="switchToAppendExam(ex)"
-                    >
-                      إلحاق النماذج لهذا الاختبار (بنفس إعداداته)
-                    </v-btn>
+                      :click="() => { switchToAppendExam(ex) }"
+                    />
                   </div>
                 </v-alert>
               </v-col>
@@ -445,28 +441,24 @@
 
               <!-- Quick Dual Picker Buttons inside Dropzone -->
               <div v-if="!parsing" class="d-flex justify-center align-center gap-2 mt-3 flex-wrap" @click.stop>
-                <v-btn
-                  size="small"
+                <custom-btn
+                  type="show"
+                  label="اختيار مجلد المادة كاملاً (PATs)"
+                  icon="mdi-folder-open-outline"
+                  color="primary"
                   :variant="importMode === 'ministry_package' ? 'flat' : 'outlined'"
-                  color="primary"
-                  rounded="lg"
                   class="font-weight-bold"
-                  prepend-icon="mdi-folder-open-outline"
-                  @click="$refs.folderInput.click()"
-                >
-                  اختيار مجلد المادة كاملاً (PATs)
-                </v-btn>
-                <v-btn
-                  size="small"
+                  :click="() => { $refs.folderInput.click() }"
+                />
+                <custom-btn
+                  type="show"
+                  label="اختيار ملفات Excel / ZIP"
+                  icon="mdi-file-excel-outline"
+                  color="primary"
                   :variant="importMode === 'ministry_package' ? 'outlined' : 'flat'"
-                  color="primary"
-                  rounded="lg"
                   class="font-weight-bold"
-                  prepend-icon="mdi-file-excel-outline"
-                  @click="$refs.excelInput.click()"
-                >
-                  اختيار ملفات Excel / ZIP
-                </v-btn>
+                  :click="() => { $refs.excelInput.click() }"
+                />
               </div>
             </div>
 
@@ -595,16 +587,15 @@
                   <span>
                     محتوى مكرّر ({{ auditSummary.content_dup_count }}): يوجد نموذج أسئلته وإجاباته مطابقة 100% لنموذج موجود مسبقاً (فحص بصمة SHA-256). إعادة الترقيم لا تحل تكرار المحتوى — يرجى إزالته من السلة.
                   </span>
-                  <v-btn
-                    size="x-small"
+                  <custom-btn
+                    type="show"
+                    :label="`إزالة النماذج المكررة ( ${auditSummary.content_dup_count} )`"
+                    icon="mdi-delete-sweep-outline"
                     color="error"
                     variant="flat"
                     class="font-weight-bold"
-                    prepend-icon="mdi-delete-sweep-outline"
-                    @click="removeDuplicateContentModels"
-                  >
-                    إزالة النماذج المكررة ({{ auditSummary.content_dup_count }})
-                  </v-btn>
+                    :click="removeDuplicateContentModels"
+                  />
                 </div>
               </v-alert>
 
@@ -624,16 +615,15 @@
                       تعارض رموز داخل السلة: يوجد رموز نماذج مكررة — قم بتوحيدها لمنع التكرار.
                     </template>
                   </span>
-                  <v-btn
-                    size="x-small"
+                  <custom-btn
+                    type="show"
+                    :label="`إعادة الترقيم تلقائياً بدءاً من (# ${nextAppendSequence} )`"
+                    icon="mdi-format-list-numbered"
                     color="error"
                     variant="flat"
                     class="font-weight-bold"
-                    prepend-icon="mdi-format-list-numbered"
-                    @click="autoRenumberStagedFromNextSequence"
-                  >
-                    إعادة الترقيم تلقائياً بدءاً من (#{{ nextAppendSequence }})
-                  </v-btn>
+                    :click="autoRenumberStagedFromNextSequence"
+                  />
                 </div>
               </v-alert>
               <v-alert
@@ -742,16 +732,16 @@
 
           <!-- Action Footer -->
           <div class="d-flex align-center justify-space-between flex-wrap gap-3 pt-4 border-t">
-            <v-btn
-              v-if="stagedModels.length"
-              variant="text"
+            <custom-btn
+              type="show"
+              label="تفريغ السلة"
+              icon="mdi-delete-sweep-outline"
               color="error"
+              variant="text"
+              v-if="stagedModels.length"
               class="font-weight-bold"
-              prepend-icon="mdi-delete-sweep-outline"
-              @click="clearQueue"
-            >
-              تفريغ السلة
-            </v-btn>
+              :click="clearQueue"
+            />
             <div v-else class="text-caption text-medium-emphasis">
               بانتظار رفع ملف أو أكثر من نماذج الإكسل...
             </div>
@@ -846,36 +836,33 @@
                   placeholder="اختر السؤال"
                   style="width: 125px;"
                 />
-                <v-btn
-                  size="x-small"
+                <custom-btn
+                  type="show"
+                  label="ربط بالسؤال"
+                  icon=""
                   color="primary"
                   variant="flat"
-                  rounded="lg"
                   class="font-weight-bold"
                   :disabled="!uImg._targetQOrder"
-                  @click="linkUnmatchedToQuestion(uIdx)"
-                >
-                  ربط بالسؤال
-                </v-btn>
-                <v-btn
-                  size="x-small"
+                  :click="() => { linkUnmatchedToQuestion(uIdx) }"
+                />
+                <custom-btn
+                  type="show"
+                  label="إضافة كمقالي (4 درجات)"
+                  icon="mdi-plus"
                   color="primary"
                   variant="tonal"
-                  rounded="lg"
                   class="font-weight-bold"
-                  @click="addUnmatchedAsEssay(uIdx)"
-                >
-                  إضافة كمقالي (4 درجات)
-                </v-btn>
-                <v-btn
-                  size="x-small"
+                  :click="() => { addUnmatchedAsEssay(uIdx) }"
+                />
+                <custom-btn
+                  type="show"
+                  label="تجاهل"
+                  icon=""
                   color="error"
                   variant="text"
-                  rounded="lg"
-                  @click="ignoreUnmatchedImage(uIdx)"
-                >
-                  تجاهل
-                </v-btn>
+                  :click="() => { ignoreUnmatchedImage(uIdx) }"
+                />
               </div>
             </div>
           </div>
@@ -917,27 +904,27 @@
 
                 <!-- مربعات النوع والدرجة + زر ربط/تغيير صورة يدوياً -->
                 <div class="d-flex align-center gap-2 flex-shrink-0">
-                  <v-btn
-                    size="x-small"
-                    variant="text"
+                  <custom-btn
+                    type="show"
+                    :label="q.image ? 'تغيير الصورة' : 'إرفاق صورة'"
+                    :icon="q.image ? 'mdi-image-edit-outline' : 'mdi-image-plus-outline'"
                     color="primary"
-                    rounded="lg"
+                    variant="text"
                     class="font-weight-bold"
-                    :prepend-icon="q.image ? 'mdi-image-edit-outline' : 'mdi-image-plus-outline'"
                     :loading="uploadingManualImageForOrder === q.order_index"
                     :title="q.image ? 'تغيير صورة السؤال' : 'إرفاق صورة لهذا السؤال'"
-                    @click="triggerManualQuestionImage(q)"
-                  >
-                    {{ q.image ? 'تغيير الصورة' : 'إرفاق صورة' }}
-                  </v-btn>
-                  <v-btn
-                    v-if="q.image && q.content"
-                    size="x-small"
+                    :click="() => { triggerManualQuestionImage(q) }"
+                  />
+                  <custom-btn
+                    type="show"
+                    :isIcon="true"
+                    label="إزالة الصورة المرفقة"
                     icon="mdi-image-remove-outline"
-                    variant="text"
                     color="error"
+                    variant="text"
+                    v-if="q.image && q.content"
                     title="إزالة الصورة المرفقة"
-                    @click="removeQuestionImage(q)"
+                    :click="() => { removeQuestionImage(q) }"
                   />
                   <div
                     class="q-meta-box"
@@ -987,33 +974,29 @@
       <template #actions>
         <div class="d-flex align-center justify-space-between w-100 flex-wrap gap-2">
           <div class="d-flex align-center gap-2">
-            <v-btn
-              variant="tonal"
+            <custom-btn
+              type="show"
+              label="النموذج السابق"
+              icon="mdi-chevron-right"
               color="primary"
-              size="small"
-              rounded="lg"
+              variant="tonal"
               class="font-weight-bold"
-              prepend-icon="mdi-chevron-right"
               :disabled="previewModelIndex <= 0"
-              @click="stepPreviewModel(-1)"
-            >
-              النموذج السابق
-            </v-btn>
+              :click="() => { stepPreviewModel(-1) }"
+            />
             <span class="text-caption font-weight-bold font-mono text-medium-emphasis px-1">
               {{ previewModelIndex + 1 }} / {{ stagedModels.length }}
             </span>
-            <v-btn
-              variant="tonal"
+            <custom-btn
+              type="show"
+              label="النموذج التالي"
+              icon="mdi-chevron-left"
               color="primary"
-              size="small"
-              rounded="lg"
+              variant="tonal"
               class="font-weight-bold"
-              append-icon="mdi-chevron-left"
               :disabled="previewModelIndex >= stagedModels.length - 1"
-              @click="stepPreviewModel(1)"
-            >
-              النموذج التالي
-            </v-btn>
+              :click="() => { stepPreviewModel(1) }"
+            />
           </div>
 
           <custom-btn type="cancel" label="إغلاق المعاينة" variant="text" :click="() => previewDialog = false" class="font-weight-bold" />
@@ -1164,27 +1147,27 @@
             {{ ex.models_count }} نموذج ({{ ex.version_codes.slice(0, 4).join('، ') }}{{ ex.version_codes.length > 4 ? '...' : '' }}) • الدرجة: {{ ex.total_marks }}
           </div>
         </div>
-        <v-btn
-          size="small"
+        <custom-btn
+          type="show"
+          label="إلحاق هنا"
+          icon="mdi-playlist-plus"
           color="primary"
           variant="flat"
           class="font-weight-bold"
-          prepend-icon="mdi-playlist-plus"
-          @click="() => { duplicateConfirmDialog = false; switchToAppendExam(ex) }"
-        >
-          إلحاق هنا
-        </v-btn>
+          :click="() => { () => { duplicateConfirmDialog = false; switchToAppendExam(ex) } }"
+        />
       </div>
       <template #actions>
         <custom-btn type="cancel" label="تراجع" variant="text" :click="() => duplicateConfirmDialog = false" />
-        <v-btn
+        <custom-btn
+          type="show"
+          label="المتابعة وإنشاء اختبار جديد منفصل"
+          icon="mdi-plus"
           color="warning"
           variant="tonal"
           class="font-weight-bold"
-          @click="confirmCreateDuplicateExam"
-        >
-          المتابعة وإنشاء اختبار جديد منفصل
-        </v-btn>
+          :click="confirmCreateDuplicateExam"
+        />
       </template>
     </CustomDialog>
 

@@ -26,35 +26,32 @@
             label="تحديث تلقائي (3 ثوانٍ)"
             class="me-2"
           />
-          <v-btn
+          <custom-btn
+            type="show"
+            label="مختبر مقارنة النموذجين الخام"
+            icon="mdi-flask-outline"
             color="deep-orange"
             variant="tonal"
-            rounded="lg"
-            prepend-icon="mdi-flask-outline"
-            to="/omr-model-arena"
-          >
-            مختبر مقارنة النموذجين الخام
-          </v-btn>
-          <v-btn
+            :click="() => $router.push('/omr-model-arena')"
+          />
+          <custom-btn
+            type="show"
+            label="تحديث الآن"
+            icon="mdi-refresh"
             color="primary"
             variant="tonal"
-            rounded="lg"
-            prepend-icon="mdi-refresh"
             :loading="isLoading"
-            @click="fetchAll"
-          >
-            تحديث الآن
-          </v-btn>
-          <v-btn
+            :click="fetchAll"
+          />
+          <custom-btn
+            type="show"
+            label="تصفير العدادات"
+            icon="mdi-restart"
             color="warning"
             variant="tonal"
-            rounded="lg"
-            prepend-icon="mdi-restart"
             :loading="isResetting"
-            @click="handleReset"
-          >
-            تصفير العدادات
-          </v-btn>
+            :click="handleReset"
+          />
         </div>
       </div>
     </v-card>

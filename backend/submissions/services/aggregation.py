@@ -93,6 +93,14 @@ class SubmissionAggregationService:
                 if sr.status != "verified":
                     has_page_review = True
 
+                page_raw_map = {}
+                if isinstance(page.omr_result, list):
+                    for item in page.omr_result:
+                        if isinstance(item, dict):
+                            qid_k = item.get("question_id") or item.get("question_number")
+                            if qid_k is not None:
+                                page_raw_map[int(qid_k)] = item
+
                 for q in sr.questions.all().order_by('question_number'):
                     q_num = q.question_number
                     if q_num in seen_questions:
@@ -117,6 +125,7 @@ class SubmissionAggregationService:
                         total_ambiguous += 1
                         has_page_review = True
 
+                    raw_q = page_raw_map.get(int(q_num), {})
                     all_question_data.append({
                         "question_id": q_num,
                         "question_number": q_num,
@@ -130,6 +139,11 @@ class SubmissionAggregationService:
                         "marks_awarded": float(awarded),
                         "final_confidence": float(q.final_confidence) if q.final_confidence is not None else None,
                         "bubble_state": q.bubble_state,
+                        "needs_review": bool(q.needs_review),
+                        "reason_code": raw_q.get("reason_code"),
+                        "ai_results": raw_q.get("ai_results") or {},
+                        "all_marked_choices": raw_q.get("all_marked_choices") or [],
+                        "actual_centers": raw_q.get("actual_centers") or {},
                         "page_number": page.page_number,
                     })
 

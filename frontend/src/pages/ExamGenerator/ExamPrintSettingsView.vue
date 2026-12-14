@@ -144,17 +144,17 @@
                 <v-icon start size="14">mdi-check-circle</v-icon>
                 افتراضي
               </v-chip>
-              <v-btn
-                v-else
-                variant="tonal"
+              <custom-btn
+                type="show"
+                label="تعيين كافتراضي"
+                icon=""
                 color="primary"
-                size="x-small"
+                variant="tonal"
+                v-else
                 class="font-weight-bold text-caption rounded-pill px-3"
                 :loading="togglingDefaultId === item.id"
-                @click.stop="makeDefault(item)"
-              >
-                تعيين كافتراضي
-              </v-btn>
+                :click="() => { makeDefault(item) }"
+              />
             </div>
           </template>
         </template>

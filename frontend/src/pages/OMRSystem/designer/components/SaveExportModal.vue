@@ -53,19 +53,25 @@
     </v-row>
 
     <template #actions>
-      <v-btn variant="text" rounded="lg" class="font-weight-bold" @click="emit('update:modelValue', false)">
-        إلغاء
-      </v-btn>
-      <v-btn
+      <custom-btn
+        type="show"
+        label="إلغاء"
+        icon="mdi-close"
+        variant="text"
+        class="font-weight-bold"
+        :click="() => { emit('update:modelValue', false) }"
+      />
+      <custom-btn
+        type="show"
+        label="تأكيد الحفظ والتوثيق"
+        icon="mdi-check"
         color="primary"
-        rounded="lg"
+        variant="flat"
         class="font-weight-bold px-6"
         :loading="isSaving"
         :disabled="!form.name?.trim()"
-        @click="handleSave"
-      >
-        تأكيد الحفظ والتوثيق
-      </v-btn>
+        :click="handleSave"
+      />
     </template>
   </custom-dialog>
 </template>

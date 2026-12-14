@@ -27,18 +27,18 @@ body {
 
 }
 
-/* Global Font Override */
+/* Global Font Override (strictly exclude official millimeter-calibrated exam papers & SVGs) */
 .v-application,
-.v-application *:not(svg, svg *) {
+.v-application *:not(svg, svg *, .yemeni-official-question-paper, .yemeni-official-question-paper *) {
     font-family: "Tajawal", sans-serif !important;
 }
 
-/* Force Tajawal globally except for icons and SVG graphics */
-*:not(svg, svg *, .v-icon, .mdi, [class*="mdi-"]) {
+/* Force Tajawal globally except for icons, SVG graphics, and official exam papers */
+*:not(svg, svg *, .v-icon, .mdi, [class*="mdi-"], .yemeni-official-question-paper, .yemeni-official-question-paper *) {
     font-family: "Tajawal", sans-serif !important;
 }
 
-*:not(svg, svg *, h1, h2, h3, h4, h5, h6, p, small, strong, .v-icon, tr, td, .text-caption) {
+*:not(svg, svg *, h1, h2, h3, h4, h5, h6, p, small, strong, .v-icon, tr, td, .text-caption, .yemeni-official-question-paper, .yemeni-official-question-paper *) {
     font-size: 13px !important;
 }
 

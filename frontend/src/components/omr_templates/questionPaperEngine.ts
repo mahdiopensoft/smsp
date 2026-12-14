@@ -71,18 +71,18 @@ export const PAPER_SPECS = Object.freeze({
   A4_HEIGHT_MM: 297,
   A3_WIDTH_MM: 420,
   A3_HEIGHT_MM: 297,
-  PAGE_MARGIN_Y_MM: 5.5,
-  PAGE_MARGIN_X_MM: 6.5,
-  A3_GUTTER_MM: 4.0,
-  FRAME_INNER_WIDTH_MM: 201.5,
+  PAGE_MARGIN_Y_MM: 1.5,
+  PAGE_MARGIN_X_MM: 2.0,
+  A3_GUTTER_MM: 2.5,
+  FRAME_INNER_WIDTH_MM: 206.0,
   INDEX_COL_MM: 9.8,
   CONTENT_COL_MM: 185.2,
   // Exact percentages summing to 100% of table width
   COL_PCT_INDEX: '5.03%',
   COL_PCT_OPT_NUM: '3.13%',
   COL_PCT_OPT_TEXT: '20.61%',
-  // Available vertical height inside one 282mm A4 panel frame (strict single-sheet A3 guarantee)
-  PANEL_USABLE_HEIGHT_MM: 279.0,
+  // Available vertical height inside one 294mm A4 panel frame (strict single-sheet A3 guarantee)
+  PANEL_USABLE_HEIGHT_MM: 292.5,
 })
 
 const AUTO_IMAGE_PLACEHOLDER_RE = /^(سؤال\s+مصو[ّ]?ر|صورة\s+السؤال|question\s+image|image\s+question)(\s*[\(\[]?\s*\d+\s*[\)\]]?)?\s*[:.]?$/i
@@ -335,7 +335,7 @@ export function computeAutoFitSplit(params: {
   }
 
   // Pack Page 1 up to its exact physical millimeter budget (leave 2px safety margin)
-  const safetyBufferPx = 3
+  const safetyBufferPx = 2
   const p1Budget = Math.max(0, usablePageHeightPx - page1FixedTopPx - safetyBufferPx)
 
   let acc1 = 0

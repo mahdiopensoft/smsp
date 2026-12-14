@@ -23,16 +23,16 @@
       :restore="false"
     >
       <template v-slot:header-actions>
-        <v-btn
+        <custom-btn
+          type="show"
+          label="تصميم قالب جديد"
+          icon="mdi-plus"
           color="primary"
-          size="small"
+          variant="flat"
           class="rounded-lg font-weight-bold px-4"
           style="height: 38px"
-          prepend-icon="mdi-plus"
-          @click="$emit('create-new')"
-        >
-          تصميم قالب جديد
-        </v-btn>
+          :click="() => { $emit('create-new') }"
+        />
       </template>
 
       <template v-slot:item-slot="{ item, key }">

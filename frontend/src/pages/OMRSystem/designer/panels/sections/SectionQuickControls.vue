@@ -17,66 +17,60 @@
 
     <!-- Quick Presets -->
     <div class="d-flex gap-2 flex-wrap mb-3">
-      <v-btn
-        size="small"
-        :variant="totalQuestionsCount === 40 ? 'flat' : 'outlined'"
+      <custom-btn
+        type="show"
+        label="الوزاري: 20 صح/خطأ + 20 متعدد (40)"
+        icon=""
         :color="totalQuestionsCount === 40 ? 'primary' : 'default'"
-        rounded="lg"
+        :variant="totalQuestionsCount === 40 ? 'flat' : 'outlined'"
         class="font-weight-bold"
-        @click="$emit('apply-ministry-40')"
-      >
-        الوزاري: 20 صح/خطأ + 20 متعدد (40)
-      </v-btn>
-      <v-btn
-        size="small"
-        :variant="isYemeniPreset ? 'flat' : 'outlined'"
+        :click="() => { $emit('apply-ministry-40') }"
+      />
+      <custom-btn
+        type="show"
+        label="الوزاري: 20 صح/خطأ + 30 متعدد (50)"
+        icon=""
         :color="isYemeniPreset ? 'primary' : 'default'"
-        rounded="lg"
+        :variant="isYemeniPreset ? 'flat' : 'outlined'"
         class="font-weight-bold"
-        @click="$emit('apply-ministry-50')"
-      >
-        الوزاري: 20 صح/خطأ + 30 متعدد (50)
-      </v-btn>
-      <v-btn
-        size="small"
-        :variant="totalQuestionsCount === 60 ? 'flat' : 'outlined'"
+        :click="() => { $emit('apply-ministry-50') }"
+      />
+      <custom-btn
+        type="show"
+        label="موسع: 20 صح/خطأ + 40 متعدد (60)"
+        icon=""
         :color="totalQuestionsCount === 60 ? 'primary' : 'default'"
-        rounded="lg"
+        :variant="totalQuestionsCount === 60 ? 'flat' : 'outlined'"
         class="font-weight-bold"
-        @click="$emit('apply-ministry-60')"
-      >
-        موسع: 20 صح/خطأ + 40 متعدد (60)
-      </v-btn>
-      <v-btn
-        size="small"
-        variant="outlined"
+        :click="() => { $emit('apply-ministry-60') }"
+      />
+      <custom-btn
+        type="show"
+        label="معاهد: 20 صح/خطأ + 40 متعدد (60)"
+        icon=""
         color="teal"
-        rounded="lg"
+        variant="outlined"
         class="font-weight-bold"
-        @click="$emit('apply-institute-60')"
-      >
-        معاهد: 20 صح/خطأ + 40 متعدد (60)
-      </v-btn>
-      <v-btn
-        size="small"
-        :variant="totalQuestionsCount === 100 ? 'flat' : 'outlined'"
+        :click="() => { $emit('apply-institute-60') }"
+      />
+      <custom-btn
+        type="show"
+        label="معياري: 100 متعدد"
+        icon=""
         :color="totalQuestionsCount === 100 ? 'primary' : 'default'"
-        rounded="lg"
+        :variant="totalQuestionsCount === 100 ? 'flat' : 'outlined'"
         class="font-weight-bold"
-        @click="$emit('apply-general-100')"
-      >
-        معياري: 100 متعدد
-      </v-btn>
-      <v-btn
-        size="small"
-        :variant="totalQuestionsCount === 180 ? 'flat' : 'outlined'"
+        :click="() => { $emit('apply-general-100') }"
+      />
+      <custom-btn
+        type="show"
+        label="جامعات: 180 متعدد"
+        icon=""
         :color="totalQuestionsCount === 180 ? 'primary' : 'default'"
-        rounded="lg"
+        :variant="totalQuestionsCount === 180 ? 'flat' : 'outlined'"
         class="font-weight-bold"
-        @click="$emit('apply-university-180')"
-      >
-        جامعات: 180 متعدد
-      </v-btn>
+        :click="() => { $emit('apply-university-180') }"
+      />
     </div>
 
     <!-- Quick Steppers for Two Main Section Types (True/False + MCQ) -->
@@ -98,13 +92,14 @@
             </div>
           </div>
           <div class="d-flex align-center gap-1">
-            <v-btn
+            <custom-btn
+              type="show"
+              :isIcon="true"
               icon="mdi-minus"
-              size="x-small"
-              variant="outlined"
               color="primary"
+              variant="outlined"
               :disabled="tfCount <= 0"
-              @click="$emit('adjust-tf', -5)"
+              :click="() => { $emit('adjust-tf', -5) }"
             />
             <v-text-field
               :model-value="tfCount"
@@ -119,12 +114,13 @@
               style="width: 70px;"
               @update:model-value="$emit('set-tf', Number($event))"
             />
-            <v-btn
+            <custom-btn
+              type="show"
+              :isIcon="true"
               icon="mdi-plus"
-              size="x-small"
-              variant="outlined"
               color="primary"
-              @click="$emit('adjust-tf', 5)"
+              variant="outlined"
+              :click="() => { $emit('adjust-tf', 5) }"
             />
           </div>
         </div>
@@ -141,13 +137,14 @@
             </div>
           </div>
           <div class="d-flex align-center gap-1">
-            <v-btn
+            <custom-btn
+              type="show"
+              :isIcon="true"
               icon="mdi-minus"
-              size="x-small"
-              variant="outlined"
               color="primary"
+              variant="outlined"
               :disabled="mcqCount <= 0"
-              @click="$emit('adjust-mcq', -5)"
+              :click="() => { $emit('adjust-mcq', -5) }"
             />
             <v-text-field
               :model-value="mcqCount"
@@ -162,12 +159,13 @@
               style="width: 70px;"
               @update:model-value="$emit('set-mcq', Number($event))"
             />
-            <v-btn
+            <custom-btn
+              type="show"
+              :isIcon="true"
               icon="mdi-plus"
-              size="x-small"
-              variant="outlined"
               color="primary"
-              @click="$emit('adjust-mcq', 5)"
+              variant="outlined"
+              :click="() => { $emit('adjust-mcq', 5) }"
             />
           </div>
         </div>

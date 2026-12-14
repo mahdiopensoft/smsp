@@ -125,6 +125,12 @@ var routes_paths = {
       meta: { requiresAuth: true, title: "المسح والتصحيح الآلي" },
     },
     {
+      path: "omr-scoring-policy",
+      name: "omr-scoring-policy-direct",
+      component: () => import("../pages/OMRSystem/OMRScoringPolicyView.vue"),
+      meta: { requiresAuth: true, title: "سياسات التصحيح واحتساب الدرجات" },
+    },
+    {
       path: "omr-telemetry",
       name: "omr-telemetry-direct",
       component: () => import("../pages/OMRSystem/components/OMRTelemetryMonitor.vue"),
@@ -141,6 +147,12 @@ var routes_paths = {
       name: "omr-model-arena-direct",
       component: () => import("../pages/OMRSystem/components/OMRModelArenaView.vue"),
       meta: { requiresAuth: true, title: "مختبر مقارنة النماذج الخام (YOLOv8 vs CNN)" },
+    },
+    {
+      path: "omr-remark-auditor",
+      name: "omr-remark-auditor-direct",
+      component: () => import("../pages/OMRSystem/components/OMRRemarkAuditorView.vue"),
+      meta: { requiresAuth: true, title: "مدقّق Remark والمجلد الصناعي" },
     },
     {
       path: "reports-rejected-questions",

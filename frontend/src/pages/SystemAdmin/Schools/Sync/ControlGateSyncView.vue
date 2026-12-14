@@ -34,24 +34,24 @@
       </v-alert>
 
       <div class="d-flex flex-wrap align-center gap-2">
-        <v-btn
+        <custom-btn
+          type="show"
+          label="تحديث السجلات والحالة"
+          icon="mdi-refresh"
           color="primary"
           variant="tonal"
-          prepend-icon="mdi-refresh"
           :loading="loading"
-          @click="fetchStatus"
-        >
-          تحديث السجلات والحالة
-        </v-btn>
-        <v-btn
+          :click="fetchStatus"
+        />
+        <custom-btn
+          type="show"
+          label="تحديث تسجيل نقاط الاستقبال"
+          icon="mdi-cog-refresh-outline"
           color="warning"
           variant="tonal"
-          prepend-icon="mdi-cog-refresh-outline"
           :loading="registeringScreens"
-          @click="setupScreens"
-        >
-          تحديث تسجيل نقاط الاستقبال
-        </v-btn>
+          :click="setupScreens"
+        />
       </div>
 
       <v-alert

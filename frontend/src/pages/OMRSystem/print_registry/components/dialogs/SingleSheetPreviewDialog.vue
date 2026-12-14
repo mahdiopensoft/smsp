@@ -45,30 +45,26 @@
           </p>
         </div>
 
-        <v-btn
-          v-if="student?.is_demo"
+        <custom-btn
+          type="show"
+          label="طباعة مسودة تجريبية"
+          icon="mdi-printer-eye"
           color="warning"
           variant="tonal"
-          rounded="lg"
-          size="default"
+          v-if="student?.is_demo"
           class="font-weight-bold px-4 shadow-sm"
-          prepend-icon="mdi-printer-eye"
-          @click="$emit('print')"
-        >
-          طباعة مسودة تجريبية
-        </v-btn>
-        <v-btn
-          v-else
+          :click="() => { $emit('print') }"
+        />
+        <custom-btn
+          type="show"
+          label="طباعة هذه الورقة"
+          icon="mdi-printer"
           color="success"
           variant="flat"
-          rounded="lg"
-          size="default"
+          v-else
           class="font-weight-black px-4 shadow-sm"
-          prepend-icon="mdi-printer"
-          @click="$emit('print')"
-        >
-          طباعة هذه الورقة
-        </v-btn>
+          :click="() => { $emit('print') }"
+        />
       </div>
 
       <div class="pa-4 d-flex justify-center bg-grey-lighten-5 rounded-xl">

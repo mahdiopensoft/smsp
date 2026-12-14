@@ -31,12 +31,24 @@
         لم يتم العثور على أي قوالب تطابق معايير البحث أو خيارات التصفية المحددة حالياً.
       </p>
       <div class="d-flex justify-center gap-3">
-        <v-btn variant="tonal" color="secondary" rounded="lg" class="font-weight-bold" @click="resetFilters">
-          إعادة تعيين الفلاتر
-        </v-btn>
-        <v-btn color="primary" rounded="lg" prepend-icon="mdi-plus" class="font-weight-bold" @click="emit('create-new')">
-          إنشاء قالب جديد
-        </v-btn>
+        <custom-btn
+          type="show"
+          label="إعادة تعيين الفلاتر"
+          icon="mdi-refresh"
+          color="secondary"
+          variant="tonal"
+          class="font-weight-bold"
+          :click="resetFilters"
+        />
+        <custom-btn
+          type="show"
+          label="إنشاء قالب جديد"
+          icon="mdi-plus"
+          color="primary"
+          variant="flat"
+          class="font-weight-bold"
+          :click="() => { emit('create-new') }"
+        />
       </div>
     </v-card>
 

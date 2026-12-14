@@ -149,40 +149,34 @@
               <span>معاينة الوثائق قبل إرسال أمر السحب للماكينة:</span>
             </div>
             <div class="d-flex align-center gap-2 flex-wrap">
-              <v-btn
-                size="small"
+              <custom-btn
+                type="show"
+                label="معاينة ورقة OMR"
+                icon="mdi-eye-outline"
                 color="primary"
                 variant="tonal"
-                rounded="lg"
                 class="font-weight-bold"
-                prepend-icon="mdi-eye-outline"
-                @click="$emit('previewOmr', exam)"
-              >
-                معاينة ورقة OMR
-              </v-btn>
-              <v-btn
-                size="small"
+                :click="() => { $emit('previewOmr', exam) }"
+              />
+              <custom-btn
+                type="show"
+                label="معاينة كراسة الأسئلة"
+                icon="mdi-file-eye-outline"
                 color="primary"
                 variant="tonal"
-                rounded="lg"
                 class="font-weight-bold"
-                prepend-icon="mdi-file-eye-outline"
-                @click="$emit('previewQuestionPaper', exam)"
-              >
-                معاينة كراسة الأسئلة
-              </v-btn>
-              <v-btn
-                v-if="exam?.has_order || exam?.order_number"
-                size="small"
+                :click="() => { $emit('previewQuestionPaper', exam) }"
+              />
+              <custom-btn
+                type="show"
+                label="معاينة إذن الصرف A4"
+                icon="mdi-text-box-search-outline"
                 color="secondary"
                 variant="tonal"
-                rounded="lg"
+                v-if="exam?.has_order || exam?.order_number"
                 class="font-weight-bold"
-                prepend-icon="mdi-text-box-search-outline"
-                @click="$emit('previewManifest', exam)"
-              >
-                معاينة إذن الصرف A4
-              </v-btn>
+                :click="() => { $emit('previewManifest', exam) }"
+              />
             </div>
           </div>
 
@@ -252,17 +246,15 @@
               <v-icon color="primary" size="20">mdi-printer-refresh</v-icon>
               <span class="text-caption font-weight-bold text-high-emphasis">لم تظهر نافذة الطباعة لديك أو أغلقتها بالخطأ؟</span>
             </div>
-            <v-btn
-              size="small"
+            <custom-btn
+              type="show"
+              label="فتح نافذة الطباعة الحقيقية الآن"
+              icon="mdi-printer"
               color="primary"
               variant="flat"
-              rounded="lg"
               class="font-weight-bold px-3"
-              prepend-icon="mdi-printer"
-              @click="retriggerPrint"
-            >
-              فتح نافذة الطباعة الحقيقية الآن
-            </v-btn>
+              :click="retriggerPrint"
+            />
           </div>
 
           <!-- حقل إدخال العدد الفعلي المستلم من الماكينة عبر custom-text-field الموحد -->
@@ -316,66 +308,61 @@
         <!-- أزرار المرحلة 1 -->
         <template v-if="currentStep === 'prepare'">
           <div class="d-flex align-center gap-2">
-            <v-btn
-              variant="tonal"
+            <custom-btn
+              type="show"
+              label="إلغاء"
+              icon="mdi-close"
               color="secondary"
-              rounded="lg"
+              variant="tonal"
               class="font-weight-bold px-4"
-              prepend-icon="mdi-close"
               :disabled="loading"
-              @click="close"
-            >
-              إلغاء
-            </v-btn>
-            <v-btn
+              :click="close"
+            />
+            <custom-btn
+              type="show"
+              label="استوديو الطباعة التفصيلي"
+              icon="mdi-printer-eye"
               color="primary"
               variant="tonal"
-              rounded="lg"
               class="font-weight-bold px-3"
-              prepend-icon="mdi-printer-eye"
-              @click="$emit('openStudio', exam)"
-            >
-              استوديو الطباعة التفصيلي
-            </v-btn>
+              :click="() => { $emit('openStudio', exam) }"
+            />
           </div>
 
-          <v-btn
+          <custom-btn
+            type="show"
+            label="بدء سحب وثائق الاختبار على الماكينة"
+            icon="mdi-printer"
             color="primary"
             variant="flat"
-            rounded="lg"
             class="font-weight-bold px-6 text-white"
-            prepend-icon="mdi-printer"
             :loading="loading"
-            @click="startPrintDispatch"
-          >
-            بدء سحب وثائق الاختبار على الماكينة
-          </v-btn>
+            :click="startPrintDispatch"
+          />
         </template>
 
         <!-- أزرار المرحلة 2: محضر التحقق الميداني -->
         <template v-else>
-          <v-btn
+          <custom-btn
+            type="show"
+            label="تعذر السحب / إلغاء (لم تطبع الأوراق)"
+            icon="mdi-close-circle-outline"
             color="error"
             variant="tonal"
-            rounded="lg"
             class="font-weight-bold px-4"
-            prepend-icon="mdi-close-circle-outline"
-            @click="onFailedOrCancelled"
-          >
-            تعذر السحب / إلغاء (لم تطبع الأوراق)
-          </v-btn>
+            :click="onFailedOrCancelled"
+          />
 
-          <v-btn
+          <custom-btn
+            type="show"
+            label="اعتماد ومصادقة الاستلام الفعلي في السجل"
+            icon="mdi-check-decagram-outline"
             color="primary"
             variant="flat"
-            rounded="lg"
             class="font-weight-bold px-6 text-white"
-            prepend-icon="mdi-check-decagram-outline"
             :loading="loading"
-            @click="onConfirmVerification"
-          >
-            اعتماد ومصادقة الاستلام الفعلي في السجل
-          </v-btn>
+            :click="onConfirmVerification"
+          />
         </template>
       </div>
     </template>

@@ -36,18 +36,16 @@
         <v-chip size="small" color="success" variant="tonal" class="font-weight-black" prepend-icon="mdi-account-group-outline">
           {{ examDetails?.registered_students?.length || selectedExam.registered_students_count || 0 }} طالب
         </v-chip>
-        <v-btn
-          size="small"
-          variant="tonal"
+        <custom-btn
+          type="show"
+          label="تخصيص القالب"
+          icon="mdi-tune-vertical"
           color="primary"
-          rounded="lg"
+          variant="tonal"
           class="font-weight-bold"
-          prepend-icon="mdi-tune-vertical"
-          :to="`/omr-template-builder?examId=${selectedExam.id}&mode=designer`"
           title="تخصيص وضبط القالب الهندسي في المصمم"
-        >
-          تخصيص القالب
-        </v-btn>
+          :click="() => $router.push(`/omr-template-builder?examId=${selectedExam.id}&mode=designer`)"
+        />
       </div>
     </div>
   </div>

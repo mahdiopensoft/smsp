@@ -45,12 +45,12 @@ export function buildOfficialQuestionPaperSharedCss(): string {
       position: relative !important;
     }
 
-    /* ── Outer Frame (Strict 282mm Equal Height, Crisp 1.0pt Border, Zero Inner Padding) ── */
+    /* ── Outer Frame (Strict 294mm Equal Height, Crisp 1.0pt Border, Zero Inner Padding) ── */
     .yemeni-official-question-paper .sheet-column,
     .yemeni-official-question-paper .page-content-wrapper {
       position: relative !important;
-      height: 282mm !important;
-      max-height: 282mm !important;
+      height: 294mm !important;
+      max-height: 294mm !important;
       border: 1.15pt solid #000000 !important;
       padding: 0 !important;
       background-color: #ffffff !important;
@@ -58,7 +58,7 @@ export function buildOfficialQuestionPaperSharedCss(): string {
     }
 
     .yemeni-official-question-paper .measure-column-probe {
-      width: 201.5mm !important;
+      width: 206mm !important;
       height: auto !important;
       max-height: none !important;
       min-height: 0 !important;
@@ -491,6 +491,18 @@ export function buildOfficialQuestionPaperSharedCss(): string {
     .yemeni-official-question-paper .q-stem-cell p {
       margin: 0 !important;
       display: inline !important;
+      font-family: inherit !important;
+      font-size: inherit !important;
+      line-height: inherit !important;
+    }
+    .yemeni-official-question-paper .q-text-cell span:not(.latin-term):not(.tf-inline-paren),
+    .yemeni-official-question-paper .q-stem-cell span:not(.latin-term),
+    .yemeni-official-question-paper .opt-text-cell span:not(.latin-term),
+    .yemeni-official-question-paper .essay-prompt-cell span:not(.latin-term),
+    .yemeni-official-question-paper .essay-prompt-cell div {
+      font-family: inherit !important;
+      font-size: inherit !important;
+      line-height: inherit !important;
     }
     .yemeni-official-question-paper .opt-num-cell {
       font-family: Arial, sans-serif !important;
@@ -730,7 +742,7 @@ export function buildOfficialQuestionPaperPrintCss(opts: OfficialPaperCssOptions
   return `
     @page {
       size: ${pageSize};
-      margin: 5.5mm 6.5mm !important;
+      margin: 1.5mm 2mm !important;
     }
     *, *::before, *::after {
       box-sizing: border-box;
@@ -761,8 +773,8 @@ export function buildOfficialQuestionPaperPrintCss(opts: OfficialPaperCssOptions
     }
     .a4-sheet-page {
       width: 100% !important;
-      height: 282mm !important;
-      max-height: 282mm !important;
+      height: 294mm !important;
+      max-height: 294mm !important;
       padding: 0 !important;
       margin: 0 !important;
       border: none !important;
@@ -782,11 +794,11 @@ export function buildOfficialQuestionPaperPrintCss(opts: OfficialPaperCssOptions
     }
     .exam-sheet-frame {
       width: 100% !important;
-      height: 282mm !important;
-      max-height: 282mm !important;
+      height: 294mm !important;
+      max-height: 294mm !important;
       display: grid !important;
       grid-template-columns: ${isA3 ? '1fr 1fr' : '1fr'} !important;
-      gap: 4mm !important;
+      gap: 2.5mm !important;
       align-items: stretch !important;
       overflow: hidden !important;
     }

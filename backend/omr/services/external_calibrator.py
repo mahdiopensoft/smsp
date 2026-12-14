@@ -28,6 +28,25 @@ MM_TO_INCH = 25.4
 DEFAULT_ADMIN_STATUS_LABELS = ("غائب", "غش", "شغب", "تلفون", "أخرى")
 
 
+def get_internal_rtl_admin_bubbles() -> List[Dict[str, Any]]:
+    """
+    Exact measured millimeter coordinates of the 5 official Control Status bubbles
+    ('غائب', 'غش', 'شغب', 'تلفون', 'أخرى') on internal QuestionBank A5 Arabic RTL sheets.
+    """
+    specs = [
+        ("ABSENT",     "غائب",  192.0, 90.5, 2.3),
+        ("CHEATING",   "غش",    178.9, 90.5, 2.3),
+        ("DISRUPTION", "شغب",   166.0, 90.5, 2.3),
+        ("PHONE",      "تلفون", 153.0, 90.5, 2.3),
+        ("OTHER",      "أخرى",  140.0, 90.5, 2.3),
+    ]
+    out = []
+    for code, lbl, cx, cy, r_mm in specs:
+        b_reg, s_reg = _make_bubble_zones(cx, cy, r_mm)
+        out.append({"code": code, "label": lbl, "bubble_region": b_reg, "safe_region": s_reg})
+    return out
+
+
 def parse_ministry_barcode(qr_val: str = "", barcode_val: str = "") -> Dict[str, Any]:
     """
     Parse official Yemen Ministry QR/Barcode strings alongside internal system formats.

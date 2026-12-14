@@ -93,8 +93,48 @@ class ScoringPolicyConfig:
 
     # ── 6. Faint / Hesitant Marks (التظليل الباهت أو النصف ممتلئ) ──
     # "FLAG_REVIEW"    -> Escalate to human review so student is not penalized for faint pencil
+    # "ACCEPT_HALF"    -> Accept single faint/half-filled bubble automatically
     # "REJECT_EMPTY"   -> Treat as empty (0 marks)
     half_filled_policy: str = "FLAG_REVIEW"
+
+    # ── 7. Half-Filled vs Full-Filled Resolution (التظليل النصفي مقابل التظليل الكامل مثل س30) ──
+    # If True and the darkest marked bubble exceeds the second-darkest by >= dominant_fill_delta,
+    # automatically accept the darkest bubble instead of treating it as a double mark.
+    dominant_fill_enabled: bool = False
+    dominant_fill_delta: float = 0.20
+
+    # ── 8. Smart Control Review (المراجعة الذكية الموفرة للوقت) ──
+    # When True and both double-marked choices are wrong under ZERO policy, skip human review
+    # because the score is guaranteed to be 0 regardless of reviewer decision.
+    smart_review_skip_both_wrong: bool = True
+
+
+_GLOBAL_POLICY_PATH = __file__.replace("config.py", "global_scoring_policy.json")
+
+
+def load_global_scoring_policy() -> Dict[str, Any]:
+    """Load persisted global scoring policy overrides from disk (if present)."""
+    import json, os
+    if not os.path.exists(_GLOBAL_POLICY_PATH):
+        return {}
+    try:
+        with open(_GLOBAL_POLICY_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_global_scoring_policy(policy_dict: Dict[str, Any]) -> Dict[str, Any]:
+    """Persist global scoring policy overrides to disk and return normalized dict."""
+    import json
+    base = asdict(ScoringPolicyConfig())
+    for k, v in (policy_dict or {}).items():
+        if k in base:
+            base[k] = v
+    with open(_GLOBAL_POLICY_PATH, "w", encoding="utf-8") as f:
+        json.dump(base, f, ensure_ascii=False, indent=2)
+    return base
 
 
 @dataclass
@@ -107,8 +147,14 @@ class OMRConfig:
 
     @classmethod
     def from_template(cls, template_data: Optional[Dict[str, Any]] = None) -> "OMRConfig":
-        """Builds configuration with template-specific overrides if provided."""
+        """Builds configuration: defaults -> global saved scoring policy -> template-specific overrides."""
         config = cls()
+
+        # 1. Apply global saved scoring policy first
+        for k, v in load_global_scoring_policy().items():
+            if hasattr(config.scoring, k):
+                setattr(config.scoring, k, v)
+
         if not template_data or not isinstance(template_data, dict):
             return config
 

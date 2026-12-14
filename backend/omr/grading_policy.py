@@ -40,7 +40,8 @@ def evaluate_question_score(
     bubble_state: str,
     correct_choice: Optional[str],
     max_mark: float,
-    policy: Optional[ScoringPolicyConfig] = None
+    policy: Optional[ScoringPolicyConfig] = None,
+    choice_confidences: Optional[Dict[str, float]] = None,
 ) -> GradingDecision:
     """
     Computes marks and evaluation status for a single question.
@@ -79,6 +80,38 @@ def evaluate_question_score(
 
     # 2. Multiple Marked Bubbles (>= 2 choices filled)
     if len(norm_all) >= 2 or bubble_state == "multiple":
+        # 2.0 Optional Dominant Fill Resolution (half-filled + full-filled, e.g. Q30)
+        if getattr(policy, "dominant_fill_enabled", False) and choice_confidences and len(all_marked_choices) >= 2:
+            ranked = sorted(
+                [(ch, float(choice_confidences.get(ch, 0.0))) for ch in all_marked_choices],
+                key=lambda item: -item[1]
+            )
+            delta = ranked[0][1] - ranked[1][1]
+            min_delta = float(getattr(policy, "dominant_fill_delta", 0.20) or 0.20)
+            if delta >= min_delta:
+                dom_choice = ranked[0][0]
+                norm_dom = normalize_choice(dom_choice)
+                if norm_correct and norm_dom == norm_correct:
+                    return GradingDecision(
+                        marks_awarded=max_mark,
+                        is_correct=True,
+                        status_code="DOMINANT_FILL_CORRECT",
+                        needs_review=False,
+                        explanation=f"اعتماد الدائرة الأغمق تلقائياً ({dom_choice} بفارق امتلاء {delta:.0%}): إجابة صحيحة ({max_mark}/{max_mark})."
+                    )
+                else:
+                    penalty = float(policy.wrong_answer_penalty) * max_mark
+                    marks = round(-penalty, 2) if penalty > 0 else 0.0
+                    if getattr(policy, "score_floor_mode", "ALLOW_NEGATIVE") == "PER_QUESTION_ZERO":
+                        marks = max(0.0, marks)
+                    return GradingDecision(
+                        marks_awarded=marks,
+                        is_correct=False,
+                        status_code="DOMINANT_FILL_WRONG",
+                        needs_review=False,
+                        explanation=f"اعتماد الدائرة الأغمق تلقائياً ({dom_choice} بفارق امتلاء {delta:.0%}): إجابة خاطئة ({marks})."
+                    )
+
         is_correct_in_multi = (norm_correct in norm_all) if norm_correct else False
 
         one_correct_pol = policy.multi_one_correct_policy if policy.multi_one_correct_policy is not None else policy.multi_choice_policy
@@ -86,7 +119,15 @@ def evaluate_question_score(
 
         if is_correct_in_multi:
             # ── Sub-case 2.1: One of the marked choices IS CORRECT ──
-            if one_correct_pol == "PARTIAL_50":
+            if one_correct_pol == "FULL":
+                return GradingDecision(
+                    marks_awarded=max_mark,
+                    is_correct=True,
+                    status_code="MULTI_FULL",
+                    needs_review=False,
+                    explanation=f"تظليل خيارين أحدهما صحيح: مُنحت الدرجة الكاملة ({max_mark}/{max_mark}) حسب السياسة المعتمدة."
+                )
+            elif one_correct_pol == "PARTIAL_50":
                 partial_mark = round(max_mark * 0.50, 2)
                 return GradingDecision(
                     marks_awarded=partial_mark,
@@ -158,17 +199,26 @@ def evaluate_question_score(
                 )
             else:
                 # Default ZERO
+                skip_review = bool(getattr(policy, "smart_review_skip_both_wrong", True))
                 return GradingDecision(
                     marks_awarded=0.0,
                     is_correct=False,
                     status_code="MULTI_BOTH_WRONG_ZERO",
-                    needs_review=False,
-                    explanation="تظليل خيارين كلاهما خاطئ: 0 درجات دون خصم إضافي."
+                    needs_review=not skip_review,
+                    explanation="تظليل خيارين كلاهما خاطئ: 0 درجات (تخطي التدقيق تلقائياً لتوفير وقت الكنترول)." if skip_review else "تظليل خيارين كلاهما خاطئ: 0 درجات دون خصم إضافي."
                 )
 
     # 3. Crossed out with alternative choice
     if bubble_state == "crossed":
-        if policy.crossed_choice_policy == "ACCEPT_FILLED" and norm_marked:
+        if policy.crossed_choice_policy == "DISQUALIFY":
+            return GradingDecision(
+                marks_awarded=0.0,
+                is_correct=False,
+                status_code="CROSSED_DISQUALIFIED",
+                needs_review=False,
+                explanation="إجابة مشطوبة: تم إلغاء وتصفير السؤال حسب السياسة المعتمدة."
+            )
+        elif policy.crossed_choice_policy == "ACCEPT_FILLED" and norm_marked:
             # Grade the alternative choice
             pass
         elif policy.crossed_choice_policy == "FLAG_REVIEW":
@@ -178,6 +228,26 @@ def evaluate_question_score(
                 status_code="CROSSED_FLAGGED",
                 needs_review=True,
                 explanation="إجابة مشطوبة: تتطلب تدقيقاً للتأكد من نية الطالب."
+            )
+
+    # 3.5 Single Half-Filled / Faint mark
+    if bubble_state == "half_filled":
+        hf_pol = getattr(policy, "half_filled_policy", "FLAG_REVIEW") or "FLAG_REVIEW"
+        if hf_pol == "REJECT_EMPTY":
+            return GradingDecision(
+                marks_awarded=0.0,
+                is_correct=False,
+                status_code="HALF_REJECTED_EMPTY",
+                needs_review=False,
+                explanation="تظليل باهت/غير مكتمل: اعتُبر فارغاً (0 درجات) حسب السياسة."
+            )
+        elif hf_pol == "FLAG_REVIEW":
+            return GradingDecision(
+                marks_awarded=0.0,
+                is_correct=None,
+                status_code="HALF_FLAGGED",
+                needs_review=True,
+                explanation="تظليل باهت/نصفي: محال للمراجعة البشرية للتحقق من نية الطالب."
             )
 
     # 4. Single Marked Choice: Correct or Wrong

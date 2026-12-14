@@ -1447,7 +1447,7 @@ export async function buildExamPackageHtml(options: ExamPackageOptions, eagleBas
   const headStyles = `
     @page {
       size: ${isA3 ? 'A3 landscape' : 'A4 portrait'};
-      margin: 6mm 8mm !important;
+      margin: 1.5mm 2mm !important;
     }
     *, *::before, *::after {
       box-sizing: border-box;
@@ -1790,7 +1790,7 @@ export async function buildExamPackageHtml(options: ExamPackageOptions, eagleBas
       display: block;
       margin: 0 !important;
       padding: 0 !important;
-      max-height: 282mm !important;
+      max-height: 294mm !important;
       overflow: hidden !important;
       page-break-inside: avoid !important;
       break-inside: avoid !important;

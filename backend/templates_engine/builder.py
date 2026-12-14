@@ -532,7 +532,7 @@ class TemplateBuilderService:
                 "layout": {
                     "columns_count": 4,
                     "choices_count": 4,
-                    "row_spacing_mm": 5.2,
+                    "row_spacing_mm": 5.4,
                     "bubble_radius_mm": 2.1,
                     "bubble_type": "numbers",
                     "tf_bubble_type": "arabic",
@@ -849,15 +849,21 @@ class TemplateBuilderService:
         t_name = str(config.get("template_name", "") or config.get("name", "") or "")
         disp_mode = str(config.get("display_mode", "") or "").lower()
 
-        # Any Yemeni Ministry template or compact_a5 is strictly A5 landscape (210 x 148.5)
-        is_ministry = (
-            "YEMEN_MINISTRY" in t_id or
-            "وزارة التربية" in t_name or
-            "الثانوية العامة" in t_name or
-            disp_mode == "compact_a5" or
-            paper_size == "A5"
+        # Respect explicit A4 full_a4 sheets even for Ministry titles; default Ministry templates to A5 landscape
+        explicit_a4 = (disp_mode == "full_a4") or (paper_size == "A4" and disp_mode != "compact_a5")
+        is_ministry_a5 = (
+            not explicit_a4 and (
+                "YEMEN_MINISTRY" in t_id or
+                "وزارة التربية" in t_name or
+                "الثانوية العامة" in t_name or
+                disp_mode == "compact_a5" or
+                paper_size == "A5"
+            )
         )
-        if is_ministry:
+        if explicit_a4:
+            is_a4 = True
+            act_paper = "A4"
+        elif is_ministry_a5:
             is_a4 = False
             act_paper = "A5"
         else:
@@ -870,7 +876,7 @@ class TemplateBuilderService:
         
         target_cols = layout_cfg.get("columns_count", 4)
         bubble_radius_mm = layout_cfg.get("bubble_radius_mm", 2.1)
-        user_row_spacing = layout_cfg.get("row_spacing_mm", 5.2 if not is_a4 else 12.8)
+        user_row_spacing = layout_cfg.get("row_spacing_mm", 5.4 if not is_a4 else 12.8)
         choices_count = layout_cfg.get("choices_count", 4)
         mcq_b_type = layout_cfg.get("bubble_type", "numbers")
         tf_b_type = layout_cfg.get("tf_bubble_type", "arabic")
@@ -906,47 +912,111 @@ class TemplateBuilderService:
                 FiducialMark(id="BR", x_mm=198.5, y_mm=137.0, width_mm=5.5, height_mm=5.5, type="solid_square"),
             ]
 
-        # 2. Allocate columns to sections
+        # 2. Allocate columns to sections (exact 1:1 mirror of YemeniMinistrySheet.vue allocateSectionColumns)
         cols_def = []
         if sections:
-            total_q = sum(max(1, (s.get("to_q", 1) - s.get("from_q", 1) + 1)) for s in sections)
             n_secs = len(sections)
-            sec_cols = []
-            allocated = 0
+            sec_meta = []
             for s in sections:
-                cnt = max(1, (s.get("to_q", 1) - s.get("from_q", 1) + 1))
-                c = max(1, round((cnt / max(1, total_q)) * target_cols))
-                sec_cols.append(c)
-                allocated += c
+                from_q = int(s.get("from_q", 1) or 1)
+                to_q = int(s.get("to_q", from_q) or from_q)
+                cnt = max(1, to_q - from_q + 1)
+                ch_list = s.get("choices")
+                is_tf = s.get("type") == "true_false" or (
+                    isinstance(ch_list, list) and len(ch_list) == 2 and ("صح" in ch_list or "T" in ch_list)
+                )
+                sec_meta.append({"sec": s, "from_q": from_q, "to_q": to_q, "count": cnt, "is_tf": is_tf})
 
-            while allocated > target_cols:
-                max_i = max(range(n_secs), key=lambda i: sec_cols[i])
-                if sec_cols[max_i] > 1:
-                    sec_cols[max_i] -= 1
-                    allocated -= 1
-                else:
-                    break
+            tf_indices = [i for i, m in enumerate(sec_meta) if m["is_tf"]]
+            mcq_indices = [i for i, m in enumerate(sec_meta) if not m["is_tf"]]
+            sec_cols = [1] * n_secs
 
-            while allocated < target_cols:
-                max_r_i = max(range(n_secs), key=lambda i: (sections[i].get("to_q", 1) - sections[i].get("from_q", 1) + 1) / sec_cols[i])
-                sec_cols[max_r_i] += 1
-                allocated += 1
+            if tf_indices and mcq_indices:
+                min_mcq_cols_sum = sum(max(1, math.ceil(sec_meta[i]["count"] / 22)) for i in mcq_indices)
+                if min_mcq_cols_sum + len(tf_indices) > target_cols:
+                    min_mcq_cols_sum = len(mcq_indices)
+                tf_budget = max(len(tf_indices), target_cols - min_mcq_cols_sum)
 
-            for i, s in enumerate(sections):
-                from_q = s.get("from_q", 1)
-                to_q = s.get("to_q", from_q)
-                sec_tot = to_q - from_q + 1
-                is_tf = s.get("type") == "true_false" or (s.get("choices") and len(s.get("choices")) == 2 and ("صح" in s.get("choices") or "T" in s.get("choices")))
+                tf_allocated = len(tf_indices)
+                while tf_allocated < tf_budget:
+                    best_idx = -1
+                    best_ratio = 10.0
+                    for idx in tf_indices:
+                        desired = max(1, math.ceil(sec_meta[idx]["count"] / 10))
+                        if sec_cols[idx] < desired:
+                            ratio = sec_meta[idx]["count"] / sec_cols[idx]
+                            if ratio > best_ratio:
+                                best_ratio = ratio
+                                best_idx = idx
+                    if best_idx == -1:
+                        break
+                    sec_cols[best_idx] += 1
+                    tf_allocated += 1
+
+                mcq_budget = max(len(mcq_indices), target_cols - tf_allocated)
+                total_mcq_q = sum(sec_meta[i]["count"] for i in mcq_indices) or 1
+                mcq_allocated = 0
+                for idx in mcq_indices:
+                    c = max(1, round((sec_meta[idx]["count"] / total_mcq_q) * mcq_budget))
+                    sec_cols[idx] = c
+                    mcq_allocated += c
+                while mcq_allocated > mcq_budget:
+                    max_i = max(mcq_indices, key=lambda idx: sec_cols[idx])
+                    if sec_cols[max_i] > 1:
+                        sec_cols[max_i] -= 1
+                        mcq_allocated -= 1
+                    else:
+                        break
+                while mcq_allocated < mcq_budget:
+                    max_r_i = max(mcq_indices, key=lambda idx: sec_meta[idx]["count"] / sec_cols[idx])
+                    sec_cols[max_r_i] += 1
+                    mcq_allocated += 1
+            else:
+                total_q = sum(m["count"] for m in sec_meta) or 1
+                allocated = 0
+                for i, m in enumerate(sec_meta):
+                    c = (
+                        max(1, min(target_cols, math.ceil(m["count"] / 10)))
+                        if m["is_tf"]
+                        else max(1, round((m["count"] / total_q) * target_cols))
+                    )
+                    sec_cols[i] = c
+                    allocated += c
+
+                while allocated > target_cols:
+                    max_i = max(range(n_secs), key=lambda i: sec_cols[i])
+                    if sec_cols[max_i] > 1:
+                        sec_cols[max_i] -= 1
+                        allocated -= 1
+                    else:
+                        break
+
+                if mcq_indices:
+                    while allocated < target_cols:
+                        max_r_i = max(range(n_secs), key=lambda i: sec_meta[i]["count"] / sec_cols[i])
+                        sec_cols[max_r_i] += 1
+                        allocated += 1
+
+            for i, m in enumerate(sec_meta):
+                s = m["sec"]
+                from_q = m["from_q"]
+                sec_tot = m["count"]
+                is_tf = m["is_tf"]
                 n_c = sec_cols[i]
+                use_ten_per_tf = is_tf and sec_tot > 10 and (n_c * 10 >= sec_tot)
                 base_per_col = sec_tot // n_c
                 rem = sec_tot % n_c
 
                 cur_from = from_q
+                remaining = sec_tot
                 for c in range(n_c):
-                    cnt = base_per_col + (1 if c < rem else 0)
+                    if remaining <= 0:
+                        break
+                    cnt = min(10, remaining) if use_ten_per_tf else (base_per_col + (1 if c < rem else 0))
                     start = cur_from
                     end = start + cnt - 1
                     cur_from = end + 1
+                    remaining -= cnt
 
                     cols_def.append({
                         "type": "true_false" if is_tf else "mcq",
@@ -985,18 +1055,19 @@ class TemplateBuilderService:
 
         # 3. Position columns X (matches YemeniMinistrySheet.vue exactly)
         n_cols = len(cols_def)
+        is_ltr = str(layout_cfg.get("layout_direction", "rtl") or "rtl").lower() == "ltr"
         if not is_a4:
             if n_cols == 1:
                 col_xs = [57.0]
             elif n_cols == 2:
-                col_xs = [82.0, 32.0]
+                col_xs = [32.0, 82.0] if is_ltr else [82.0, 32.0]
             elif n_cols == 3:
-                col_xs = [102.0, 57.0, 12.0]
+                col_xs = [12.0, 57.0, 102.0] if is_ltr else [102.0, 57.0, 12.0]
             elif n_cols == 4:
-                col_xs = [102.0, 72.0, 42.0, 12.0]
+                col_xs = [12.0, 42.0, 72.0, 102.0] if is_ltr else [102.0, 72.0, 42.0, 12.0]
             else:
                 step = (102.0 - 12.0) / max(1, n_cols - 1)
-                col_xs = [round(102.0 - i * step, 1) for i in range(n_cols)]
+                col_xs = [round((12.0 + i * step) if is_ltr else (102.0 - i * step), 1) for i in range(n_cols)]
         else:
             if n_cols == 1:
                 col_xs = [40.5]
@@ -1010,11 +1081,10 @@ class TemplateBuilderService:
                 step = 81.0 / max(1, n_cols - 1)
                 col_xs = [round(81.0 - i * step, 1) for i in range(n_cols)]
 
-        # 4. Effective row spacing
+        # 4. Effective row spacing (exact 1:1 mirror of YemeniMinistrySheet.vue effectiveRowSpacing)
         max_rows = max((c["total_q"] for c in cols_def), default=10)
         if not is_a4:
-            # 50-question Yemeni Ministry sheet has 15 rows where 5.4mm is the exact physical pitch
-            if max_rows == 15 and (not user_row_spacing or user_row_spacing == 5.2):
+            if not user_row_spacing:
                 user_row_spacing = 5.4
 
             if user_row_spacing and 0 < user_row_spacing < 6.5:

@@ -302,16 +302,16 @@
           </p>
         </div>
       </div>
-      <v-btn
+      <custom-btn
+        type="show"
+        label="الانتقال لمسودة واستعراض النماذج"
+        icon="mdi-arrow-left"
         color="primary"
-        size="large"
+        variant="flat"
         class="font-weight-black rounded-xl px-6 elevation-2"
-        prepend-icon="mdi-arrow-left"
         :loading="stagingLoading"
-        @click="$emit('nextStep')"
-      >
-        الانتقال لمسودة واستعراض النماذج
-      </v-btn>
+        :click="() => { $emit('nextStep') }"
+      />
     </div>
   </div>
 </template>

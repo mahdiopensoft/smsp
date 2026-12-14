@@ -4,30 +4,28 @@
     <div class="main-card pa-3 px-4 rounded-2xl mb-4 bg-surface border elevation-1">
       <div class="d-flex align-center justify-space-between flex-wrap gap-2">
         <div class="d-flex align-center gap-2 flex-wrap">
-          <v-btn
+          <custom-btn
+            type="show"
+            :label="`طباعة حزم الاختبار ${selectedPackageStudentIds.length > 0 ? `المحددة (${selectedPackageStudentIds.length})` : `للكل (${filteredPackageStudents.length})`}`"
+            icon="mdi-printer"
             color="success"
             variant="flat"
-            rounded="lg"
             class="font-weight-bold"
-            prepend-icon="mdi-printer"
             :loading="printingPackages"
             :disabled="!filteredPackageStudents.length"
-            @click="$emit('batch-print-packages')"
-          >
-            طباعة حزم الاختبار {{ selectedPackageStudentIds.length > 0 ? `المحددة (${selectedPackageStudentIds.length})` : `للكل (${filteredPackageStudents.length})` }}
-          </v-btn>
+            :click="() => { $emit('batch-print-packages') }"
+          />
 
-          <v-btn
-            v-if="filteredPackageStudents.length > 0"
-            size="small"
-            variant="tonal"
+          <custom-btn
+            type="show"
+            :label="selectedPackageStudentIds.length === filteredPackageStudents.length ? 'إلغاء تحديد الكل' : 'تحديد كل المعروضين'"
+            icon="mdi-checkbox-multiple-marked-outline"
             color="primary"
+            variant="tonal"
+            v-if="filteredPackageStudents.length > 0"
             class="font-weight-bold"
-            prepend-icon="mdi-checkbox-multiple-marked-outline"
-            @click="$emit('select-all-packages')"
-          >
-            {{ selectedPackageStudentIds.length === filteredPackageStudents.length ? 'إلغاء تحديد الكل' : 'تحديد كل المعروضين' }}
-          </v-btn>
+            :click="() => { $emit('select-all-packages') }"
+          />
         </div>
 
         <!-- حقول التصفية والبحث عبر المكونات الموحدة -->
@@ -155,17 +153,15 @@
           <v-chip size="small" :color="getModelChipColor(previewPackageStudent.model_code)" variant="tonal" class="font-weight-bold">
             نموذج {{ previewPackageStudent.model_code || 'A' }}
           </v-chip>
-          <v-btn
+          <custom-btn
+            type="show"
+            label="طباعة حزمة الطالب"
+            icon="mdi-printer"
             color="success"
             variant="flat"
-            size="small"
-            rounded="lg"
             class="font-weight-bold"
-            prepend-icon="mdi-printer"
-            @click="$emit('print-single-package', previewPackageStudent)"
-          >
-            طباعة حزمة الطالب
-          </v-btn>
+            :click="() => { $emit('print-single-package', previewPackageStudent) }"
+          />
         </div>
 
         <div class="pa-4 bg-grey-lighten-4 rounded-xl">

@@ -36,17 +36,16 @@
             />
           </div>
 
-          <v-btn
+          <custom-btn
+            type="show"
+            label="حفظ واعتماد السياسات"
+            icon="mdi-content-save-check-outline"
             color="primary"
             variant="flat"
-            rounded="lg"
             class="font-weight-bold"
-            prepend-icon="mdi-content-save-check-outline"
             :loading="isSaving"
-            @click="handleSavePolicies"
-          >
-            حفظ واعتماد السياسات
-          </v-btn>
+            :click="handleSavePolicies"
+          />
         </div>
       </div>
     </v-card>

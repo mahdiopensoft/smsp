@@ -22,17 +22,15 @@
         </v-tabs>
 
         <div v-if="reviewStats.is_admin" class="py-1">
-          <v-btn
-            size="small"
-            variant="outlined"
+          <custom-btn
+            type="show"
+            label="إعدادات المسارات والمحكّمين"
+            icon="mdi-sitemap-outline"
             color="primary"
-            rounded="lg"
+            variant="outlined"
             class="font-weight-bold"
-            prepend-icon="mdi-sitemap-outline"
-            @click="goToWorkflowSettings"
-          >
-            إعدادات المسارات والمحكّمين
-          </v-btn>
+            :click="goToWorkflowSettings"
+          />
         </div>
       </div>
 
@@ -348,7 +346,6 @@
             <custom-btn
               text="مقارنة الإصدارات"
               icon="mdi-source-branch"
-              size="small"
               variant="outlined"
               color="primary"
               class="font-weight-bold"

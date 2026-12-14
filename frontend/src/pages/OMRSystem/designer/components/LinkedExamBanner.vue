@@ -29,41 +29,38 @@
       </div>
 
       <div class="d-flex align-center gap-2 flex-wrap">
-        <v-btn
+        <custom-btn
+          type="show"
+          label="العودة للاختبار"
+          icon="mdi-arrow-right"
           color="secondary"
           variant="tonal"
-          rounded="lg"
           class="font-weight-bold"
-          prepend-icon="mdi-arrow-right"
           title="الرجوع إلى شاشة استلام الاختبارات"
-          @click="$emit('back-to-exam')"
-        >
-          العودة للاختبار
-        </v-btn>
+          :click="() => { $emit('back-to-exam') }"
+        />
 
-        <v-btn
+        <custom-btn
+          type="show"
+          label="اعتماد وتوجيه للطباعة"
+          icon="mdi-printer-check"
           color="primary"
           variant="flat"
-          rounded="lg"
           class="font-weight-bold shadow-sm"
-          prepend-icon="mdi-printer-check"
           title="الانتقال إلى سجل الطباعة وتوليد أوراق الطلاب"
-          @click="$emit('go-to-print')"
-        >
-          اعتماد وتوجيه للطباعة
-        </v-btn>
+          :click="() => { $emit('go-to-print') }"
+        />
 
-        <v-btn
+        <custom-btn
+          type="show"
+          label="الانتقال للتصحيح الضوئي"
+          icon="mdi-scanner"
           color="success"
           variant="flat"
-          rounded="lg"
           class="font-weight-bold shadow-sm"
-          prepend-icon="mdi-scanner"
           title="الانتقال مباشرة لمختبر المسح الضوئي والتصحيح"
-          @click="$emit('go-to-scanner')"
-        >
-          الانتقال للتصحيح الضوئي
-        </v-btn>
+          :click="() => { $emit('go-to-scanner') }"
+        />
       </div>
     </div>
   </v-card>

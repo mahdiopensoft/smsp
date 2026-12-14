@@ -249,7 +249,7 @@
         :restore="false"
       >
         <template v-slot:item-slot="{ item, key }">
-          <!-- Code & Title (Clickable) -->
+          <!-- Exam Title (without code) -->
           <template v-if="key === 'exam_info'">
             <div
               class="py-2 cursor-pointer exam-row-title-trigger"
@@ -257,9 +257,8 @@
               title="انقر لفتح كشوفات الطلاب والأسئلة ومفاتيح الحل وتوليد الأوراق"
             >
               <div class="font-weight-bold text-body-2 text-on-surface exam-clickable-title text-truncate" style="max-width: 240px;" :title="item.title">{{ item.title }}</div>
-              <div class="text-caption text-medium-emphasis d-flex align-center gap-2 mt-0.5 flex-wrap">
-                <span class="font-mono">{{ item.uniqueCode }}</span>
-                <span>• {{ item.created_at }}</span>
+              <div v-if="item.created_at" class="text-caption text-medium-emphasis mt-1">
+                <span>{{ item.created_at }}</span>
               </div>
               <!-- شارة حالة أمر الطباعة إذا تم اعتماده أو إرجاعه -->
               <div v-if="getExamPrintOrder(item)" class="mt-1">
@@ -291,10 +290,11 @@
             </div>
           </template>
 
-          <!-- Subject & Year -->
+          <!-- Subject Only (without year) -->
           <template v-else-if="key === 'subject_info'">
-            <div class="font-weight-bold text-body-2 text-primary">{{ item.subject_name }}</div>
-            <div class="text-caption text-medium-emphasis">{{ item.year_name }} ({{ item.institution_type_display }})</div>
+            <div class="font-weight-bold text-body-2 text-primary text-truncate" style="max-width: 140px;" :title="item.subject_name">
+              {{ item.subject_name || '—' }}
+            </div>
           </template>
 
           <!-- 1. المحافظة -->
@@ -366,19 +366,35 @@
             </div>
           </template>
 
-          <!-- Versions & Questions (Clickable to open Keys Tab) -->
+          <!-- Versions & Questions (Compact — never stretches wide even with 30+ models) -->
           <template v-else-if="key === 'versions_info'">
             <div
-              class="cursor-pointer py-1 text-center"
+              class="cursor-pointer py-1 text-center mx-auto"
+              style="max-width: 150px;"
               @click.stop="openExamHub(item, 'keys')"
               title="انقر لمعاينة نماذج الأسئلة ومفاتيح الحل المعتمدة"
             >
-              <div class="font-mono font-weight-bold text-body-2">
+              <v-tooltip v-if="(item.versions || []).length > 4" location="top">
+                <template #activator="{ props: vProps }">
+                  <div v-bind="vProps" class="d-inline-flex flex-column align-center">
+                    <span class="font-weight-bold text-body-2 text-on-surface">
+                      {{ item.versions.length }} نموذج
+                    </span>
+                    <span class="text-caption font-mono text-medium-emphasis">
+                      {{ item.versions[0].versionCode }} ← {{ item.versions[item.versions.length - 1].versionCode }}
+                    </span>
+                  </div>
+                </template>
+                <div style="max-width: 280px; white-space: normal;">
+                  {{ item.versions.map(v => v.versionCode).join('، ') }}
+                </div>
+              </v-tooltip>
+              <div v-else class="font-mono font-weight-bold text-body-2 text-truncate">
                 {{ (item.versions || []).map(v => v.versionCode).join('، ') || '—' }}
               </div>
 
               <!-- مجموعات النماذج والتوزيع المناطقي -->
-              <div v-if="item.model_groups && item.model_groups.length > 1" class="text-caption text-deep-purple font-weight-bold">
+              <div v-if="item.model_groups && item.model_groups.length > 1" class="text-caption text-primary font-weight-medium">
                 <v-tooltip location="top">
                   <template #activator="{ props: tProps }">
                     <span v-bind="tProps" class="cursor-pointer">
@@ -454,98 +470,116 @@
     </div>
 
     <!-- ════════════════════════════════════════════════════════════════ -->
-    <!-- DIALOG: النافذة الشاملة لإدارة الاختبار، الطلاب، وتوليد القوالب  -->
+    <!-- DIALOG: نافذة فحص وتجهيز الاختبار (تصميم وزاري رسمي موحّد)       -->
     <!-- ════════════════════════════════════════════════════════════════ -->
     <custom-dialog
       v-model="detailsDialog"
-      :title="activeExam?.title || 'إدارة الاختبار'"
-      width="1360"
+      :title="`فحص وتجهيز الاختبار — ${activeExam?.title || ''}`"
+      width="1340"
       height="94vh"
     >
       <div class="d-flex flex-column" style="height: 100%;">
-        <!-- Exam Metadata Subheader -->
-        <div class="pb-3 mb-3 border-b d-flex align-center gap-2 flex-wrap text-caption text-medium-emphasis">
-          <span>رمز: <strong class="font-mono">{{ activeExam?.uniqueCode }}</strong></span>
-          <span>• المادة: <strong>{{ activeExam?.subject_name }}</strong></span>
-          <span>• العام: <strong>{{ activeExam?.year_name }}</strong></span>
-          <span v-if="activeExam?.governorate">
-            • المحافظة: <strong>{{ activeExam.governorate }}{{ activeExam.directorate ? ` (${activeExam.directorate})` : '' }}</strong>
-          </span>
-        </div>
+        <!-- شريط تعريف الاختبار الرسمي -->
+        <div class="official-hub-header rounded-lg pa-3 px-4 mb-3 d-flex align-center justify-space-between flex-wrap gap-3">
+          <div class="d-flex align-center flex-wrap gap-3 text-caption text-medium-emphasis">
+            <span class="d-inline-flex align-center gap-1 text-primary font-weight-medium">
+              <v-icon size="15" color="primary">mdi-book-open-page-variant-outline</v-icon>
+              {{ activeExam?.subject_name || '—' }}
+            </span>
+            <span class="text-disabled">•</span>
+            <span class="d-inline-flex align-center gap-1">
+              <v-icon size="14">mdi-calendar-blank-outline</v-icon>
+              {{ activeExam?.year_name || '—' }}
+            </span>
+            <template v-if="activeExam?.governorate">
+              <span class="text-disabled">•</span>
+              <span class="d-inline-flex align-center gap-1">
+                <v-icon size="14">mdi-map-marker-outline</v-icon>
+                {{ activeExam.governorate }}{{ activeExam.directorate ? ` — ${activeExam.directorate}` : '' }}
+              </span>
+            </template>
+            <template v-if="activeExam?.uniqueCode">
+              <span class="text-disabled">•</span>
+              <span class="font-mono">{{ activeExam.uniqueCode }}</span>
+            </template>
+          </div>
 
-        <!-- ── Main Navigation Tabs in Dialog (خفيف وسهل ومرن) ── -->
-        <div class="pb-2">
-          <div class="exam-hub-nav-bar">
-            <div class="exam-hub-nav-container">
-              <div
-                class="exam-hub-nav-item"
-                :class="{ 'is-active': hubActiveTab === 'questions' }"
-                @click="hubActiveTab = 'questions'; visitedTabs.add('questions')"
-                role="button"
-                tabindex="0"
-              >
-                <v-icon size="17" class="nav-icon">mdi-file-document-outline</v-icon>
-                <span>ورقة الأسئلة الرسمية (الكراسة)</span>
-                <span
-                  v-if="examDetails?.versions?.length"
-                  class="hub-count-badge badge-purple"
-                >
-                  {{ examDetails.versions.length }} نماذج
-                </span>
-              </div>
-
-              <div
-                class="exam-hub-nav-item"
-                :class="{ 'is-active': hubActiveTab === 'template' }"
-                @click="hubActiveTab = 'template'; visitedTabs.add('template')"
-                role="button"
-                tabindex="0"
-              >
-                <v-icon size="17" class="nav-icon">mdi-card-text-outline</v-icon>
-                <span>توليد ومعاينة ورقة التظليل</span>
-              </div>
-
-              <div
-                class="exam-hub-nav-item"
-                :class="{ 'is-active': hubActiveTab === 'roster' }"
-                @click="hubActiveTab = 'roster'; visitedTabs.add('roster')"
-                role="button"
-                tabindex="0"
-              >
-                <v-icon size="17" class="nav-icon">mdi-account-school-outline</v-icon>
-                <span>كشف الطلاب والبيانات الامتحانية</span>
-                <span
-                  v-if="totalStudentsCount || examDetails?.registered_students_count || examDetails?.registered_students?.length"
-                  class="hub-count-badge badge-blue"
-                >
-                  {{ totalStudentsCount || examDetails?.registered_students_count || examDetails?.registered_students?.length }}
-                </span>
-              </div>
-
-              <div
-                class="exam-hub-nav-item"
-                :class="{ 'is-active': hubActiveTab === 'keys' }"
-                @click="hubActiveTab = 'keys'; visitedTabs.add('keys')"
-                role="button"
-                tabindex="0"
-              >
-                <v-icon size="17" class="nav-icon">mdi-key-variant</v-icon>
-                <span>النماذج ومفاتيح الحل</span>
-                <span
-                  v-if="examDetails?.versions?.length"
-                  class="hub-count-badge badge-amber"
-                >
-                  {{ examDetails.versions.length }}
-                </span>
-              </div>
-            </div>
+          <div class="d-flex align-center gap-2">
+            <v-chip
+              v-if="examDetails?.versions?.length"
+              label
+              size="small"
+              color="primary"
+              variant="tonal"
+              class="font-mono"
+            >
+              {{ examDetails.versions.length }} نموذج
+            </v-chip>
+            <v-chip
+              label
+              size="small"
+              color="teal-darken-1"
+              variant="tonal"
+              class="font-mono"
+            >
+              {{ totalStudentsCount || examDetails?.registered_students_count || examDetails?.registered_students?.length || 0 }} طالب
+            </v-chip>
           </div>
         </div>
 
-        <v-card-text class="pa-3 pa-md-4 bg-grey-lighten-5 flex-grow-1 overflow-y-auto">
+        <!-- شريط التبويبات المتسلسل الرسمي (أيقونات وتسلسل بدون خطوط عريضة) -->
+        <div class="pb-3">
+          <div class="exam-hub-nav-container">
+            <button
+              type="button"
+              class="exam-hub-nav-item"
+              :class="{ 'is-active': hubActiveTab === 'questions' }"
+              @click="hubActiveTab = 'questions'; visitedTabs.add('questions')"
+            >
+              <span class="hub-step-num">1</span>
+              <v-icon size="17" class="nav-icon">mdi-file-document-outline</v-icon>
+              <span>ورقة الأسئلة (الكراسة)</span>
+            </button>
+
+            <button
+              type="button"
+              class="exam-hub-nav-item"
+              :class="{ 'is-active': hubActiveTab === 'template' }"
+              @click="hubActiveTab = 'template'; visitedTabs.add('template')"
+            >
+              <span class="hub-step-num">2</span>
+              <v-icon size="17" class="nav-icon">mdi-card-text-outline</v-icon>
+              <span>ورقة التظليل (OMR)</span>
+            </button>
+
+            <button
+              type="button"
+              class="exam-hub-nav-item"
+              :class="{ 'is-active': hubActiveTab === 'roster' }"
+              @click="hubActiveTab = 'roster'; visitedTabs.add('roster')"
+            >
+              <span class="hub-step-num">3</span>
+              <v-icon size="17" class="nav-icon">mdi-account-school-outline</v-icon>
+              <span>كشف الطلاب والجلوس</span>
+            </button>
+
+            <button
+              type="button"
+              class="exam-hub-nav-item"
+              :class="{ 'is-active': hubActiveTab === 'keys' }"
+              @click="hubActiveTab = 'keys'; visitedTabs.add('keys')"
+            >
+              <span class="hub-step-num">4</span>
+              <v-icon size="17" class="nav-icon">mdi-key-variant</v-icon>
+              <span>النماذج ومفاتيح الحل</span>
+            </button>
+          </div>
+        </div>
+
+        <v-card-text class="pa-3 pa-md-4 exam-hub-body flex-grow-1 overflow-y-auto rounded-lg border">
           <div v-if="loadingDetails" class="text-center py-12">
-            <v-progress-circular indeterminate color="primary" size="44" class="mb-3" />
-            <p class="text-body-2 font-weight-bold">جاري جلب تفاصيل الاختبار والطلاب ونماذج الأسئلة...</p>
+            <v-progress-circular indeterminate color="primary" size="40" class="mb-3" />
+            <p class="text-body-2 font-weight-medium text-medium-emphasis">جاري تجهيز بيانات الاختبار والطلاب والنماذج...</p>
           </div>
 
           <div v-else-if="examDetails">
@@ -864,12 +898,12 @@ const totalStudentsCount = computed(() => {
 })
 
 const headers = computed(() => [
-  { title: "رمز وعنوان الاختبار", key: "exam_info", sortable: true, width: "210px" },
-  { title: "المادة والعام", key: "subject_info", sortable: true, align: "center", width: "115px" },
+  { title: "عنوان الاختبار", key: "exam_info", sortable: true, width: "210px" },
+  { title: "المادة", key: "subject_info", sortable: true, align: "center", width: "120px" },
   { title: "المحافظة", key: "governorate", sortable: true, align: "center", width: "120px" },
   { title: "المديرية", key: "directorate", sortable: true, align: "center", width: "135px" },
   { title: "المركز الامتحاني / المدرسة", key: "school_center", sortable: true, width: "180px" },
-  { title: "النماذج ومجموعاتها", key: "versions_info", sortable: false, align: "center", width: "135px" },
+  { title: "النماذج ومجموعاتها", key: "versions_info", sortable: false, align: "center", width: "145px" },
   { title: "كشف الطلاب", key: "students_count", sortable: true, align: "center", width: "90px" },
   { title: "حالة التصحيح", key: "progress", sortable: false, align: "center", width: "90px" },
 ])
@@ -1271,55 +1305,73 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
+.official-hub-header {
+  background: rgba(var(--v-theme-primary), 0.045);
+  border: 1px solid rgba(var(--v-theme-primary), 0.16);
+  border-inline-start: 3px solid rgb(var(--v-theme-primary));
+}
+
+.exam-hub-body {
+  background: rgba(var(--v-theme-on-surface), 0.02);
+  border-color: rgba(var(--v-border-color), 0.14) !important;
+}
+
+.exam-hub-nav-container {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.exam-hub-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(var(--v-border-color), 0.22);
+  background: rgb(var(--v-theme-surface));
+  color: rgba(var(--v-theme-on-surface), 0.78);
+  font-size: 0.83rem;
+  font-weight: 400;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  text-align: right;
+}
+
 .exam-hub-nav-item:hover {
-  background: #f8fafc;
-  color: #334155;
+  border-color: rgba(var(--v-theme-primary), 0.42);
+  color: rgb(var(--v-theme-on-surface));
 }
 
 .exam-hub-nav-item.is-active {
-  background: #eff6ff;
-  color: #2563eb;
-  font-weight: 800;
-  border-color: #bfdbfe;
+  background: rgba(var(--v-theme-primary), 0.06);
+  color: rgb(var(--v-theme-primary));
+  font-weight: 500;
+  border-color: rgb(var(--v-theme-primary));
 }
 
 .exam-hub-nav-item.is-active .nav-icon {
-  color: #2563eb !important;
+  color: rgb(var(--v-theme-primary)) !important;
 }
 
-.hub-count-badge {
+.hub-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(var(--v-theme-on-surface), 0.08);
+  color: rgba(var(--v-theme-on-surface), 0.7);
+  font-size: 0.74rem;
+  font-weight: 500;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 1px 7px;
-  border-radius: 9999px;
-  font-size: 0.72rem;
-  font-weight: 800;
-  line-height: 1.4;
+  flex-shrink: 0;
 }
 
-.hub-count-badge.badge-purple {
-  background: #f3e8ff;
-  color: #7e22ce;
-  border: 1px solid #e9d5ff;
-}
-
-.hub-count-badge.badge-blue {
-  background: #e0f2fe;
-  color: #0369a1;
-  border: 1px solid #bae6fd;
-}
-
-.hub-count-badge.badge-amber {
-  background: #fef3c7;
-  color: #b45309;
-  border: 1px solid #fde68a;
-}
-
-.hub-count-badge.badge-green {
-  background: #dcfce7;
-  color: #15803d;
-  border: 1px solid #bbf7d0;
+.exam-hub-nav-item.is-active .hub-step-num {
+  background: rgb(var(--v-theme-primary));
+  color: #ffffff;
 }
 
 @media (max-width: 1100px) {

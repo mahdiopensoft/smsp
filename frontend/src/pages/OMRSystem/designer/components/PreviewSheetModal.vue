@@ -9,38 +9,33 @@
     <div class="d-flex align-center justify-space-between mb-4 pb-3 border-b flex-wrap gap-2">
       <span class="text-caption text-medium-emphasis">مقاس A4 قياسي معتمد عالي الدقة 300 DPI</span>
       <div class="d-flex align-center gap-2 flex-wrap">
-        <v-btn
+        <custom-btn
+          type="show"
+          label="فتح في المصمم"
+          icon="mdi-pencil-outline"
           color="primary"
           variant="tonal"
-          size="small"
-          rounded="lg"
           class="font-weight-bold"
-          prepend-icon="mdi-pencil-outline"
-          @click="$emit('edit', template)"
-        >
-          فتح في المصمم
-        </v-btn>
-        <v-btn
+          :click="() => { $emit('edit', template) }"
+        />
+        <custom-btn
+          type="show"
+          label="طباعة الورقة"
+          icon="mdi-printer"
           color="secondary"
           variant="outlined"
-          size="small"
-          rounded="lg"
           class="font-weight-bold"
-          prepend-icon="mdi-printer"
-          @click="handlePrint"
-        >
-          طباعة الورقة
-        </v-btn>
-        <v-btn
+          :click="handlePrint"
+        />
+        <custom-btn
+          type="show"
+          label="بدء التصحيح بهذا القالب"
+          icon="mdi-scanner"
           color="primary"
-          size="small"
-          rounded="lg"
+          variant="flat"
           class="font-weight-bold"
-          prepend-icon="mdi-scanner"
-          @click="$emit('scan', template?.id)"
-        >
-          بدء التصحيح بهذا القالب
-        </v-btn>
+          :click="() => { $emit('scan', template?.id) }"
+        />
       </div>
     </div>
 

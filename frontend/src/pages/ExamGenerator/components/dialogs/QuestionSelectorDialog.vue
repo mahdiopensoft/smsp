@@ -49,53 +49,45 @@
       <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-3">
         <div class="d-flex align-center gap-1.5 flex-wrap">
           <span class="text-caption font-weight-bold text-medium-emphasis me-1">نطاق البحث:</span>
-          <v-btn
-            size="small"
-            :variant="swapScope === 'lesson' ? 'flat' : 'outlined'"
+          <custom-btn
+            type="show"
+            label="نفس الدرس"
+            icon="mdi-book-open-page-variant"
             :color="swapScope === 'lesson' ? 'primary' : 'medium-emphasis'"
-            rounded="sm"
+            :variant="swapScope === 'lesson' ? 'flat' : 'outlined'"
             class="swap-scope-pill"
             :disabled="!targetSwapQuestion.lessonId"
-            prepend-icon="mdi-book-open-page-variant"
-            @click="$emit('setScope', 'lesson')"
-          >
-            نفس الدرس
-          </v-btn>
-          <v-btn
-            size="small"
-            :variant="swapScope === 'unit' ? 'flat' : 'outlined'"
+            :click="() => { $emit('setScope', 'lesson') }"
+          />
+          <custom-btn
+            type="show"
+            label="نفس الوحدة"
+            icon="mdi-folder-outline"
             :color="swapScope === 'unit' ? 'primary' : 'medium-emphasis'"
-            rounded="sm"
+            :variant="swapScope === 'unit' ? 'flat' : 'outlined'"
             class="swap-scope-pill"
-            prepend-icon="mdi-folder-outline"
-            @click="$emit('setScope', 'unit')"
-          >
-            نفس الوحدة
-          </v-btn>
-          <v-btn
-            size="small"
-            :variant="swapScope === 'all' ? 'flat' : 'outlined'"
+            :click="() => { $emit('setScope', 'unit') }"
+          />
+          <custom-btn
+            type="show"
+            label="كامل المادة"
+            icon="mdi-database-outline"
             :color="swapScope === 'all' ? 'primary' : 'medium-emphasis'"
-            rounded="sm"
+            :variant="swapScope === 'all' ? 'flat' : 'outlined'"
             class="swap-scope-pill"
-            prepend-icon="mdi-database-outline"
-            @click="$emit('setScope', 'all')"
-          >
-            كامل المادة
-          </v-btn>
+            :click="() => { $emit('setScope', 'all') }"
+          />
         </div>
 
-        <v-btn
-          size="small"
+        <custom-btn
+          type="show"
+          label="إنشاء سؤال بديل جديد"
+          icon="mdi-plus"
           color="primary"
           variant="tonal"
-          rounded="sm"
           class="staged-action-btn font-weight-bold px-3"
-          prepend-icon="mdi-plus"
-          @click="$emit('openQuickCreate')"
-        >
-          إنشاء سؤال بديل جديد
-        </v-btn>
+          :click="() => { $emit('openQuickCreate') }"
+        />
       </div>
 
       <!-- Search Bar -->
@@ -113,17 +105,16 @@
           @update:model-value="$emit('update:swapSearchQuery', $event)"
           @keyup.enter="$emit('search')"
         />
-        <v-btn
+        <custom-btn
+          type="show"
+          label="بحث"
+          icon="mdi-magnify"
           color="primary"
           variant="flat"
-          size="small"
-          rounded="sm"
           class="staged-action-btn font-weight-bold px-4"
           :loading="swapLoading"
-          @click="$emit('search')"
-        >
-          بحث
-        </v-btn>
+          :click="() => { $emit('search') }"
+        />
       </div>
 
       <!-- Candidate Questions List -->
@@ -139,26 +130,25 @@
           يمكنك توسيع النطاق إلى "نفس الوحدة" أو "كامل المادة"، أو إنشاء سؤال بديل جديد فوراً.
         </p>
         <div class="d-flex justify-center gap-2">
-          <v-btn
-            v-if="swapScope === 'lesson'"
+          <custom-btn
+            type="show"
+            label="توسيع لنفس الوحدة"
+            icon=""
             color="primary"
             variant="tonal"
-            rounded="sm"
+            v-if="swapScope === 'lesson'"
             class="staged-action-btn font-weight-bold px-3"
-            @click="$emit('setScope', 'unit')"
-          >
-            توسيع لنفس الوحدة
-          </v-btn>
-          <v-btn
+            :click="() => { $emit('setScope', 'unit') }"
+          />
+          <custom-btn
+            type="show"
+            label="إنشاء بديل جديد فوراً"
+            icon="mdi-plus"
             color="success"
             variant="flat"
-            rounded="sm"
             class="staged-action-btn font-weight-bold px-4"
-            @click="$emit('openQuickCreate')"
-          >
-            <v-icon start size="14">mdi-plus</v-icon>
-            إنشاء بديل جديد فوراً
-          </v-btn>
+            :click="() => { $emit('openQuickCreate') }"
+          />
         </div>
       </div>
 
@@ -187,17 +177,15 @@
             </div>
 
             <!-- Replacement Action Button -->
-            <v-btn
-              size="small"
+            <custom-btn
+              type="show"
+              label="استبدال بهذا السؤال"
+              icon="mdi-check"
               color="primary"
               variant="flat"
-              rounded="sm"
               class="staged-action-btn font-weight-bold px-3"
-              prepend-icon="mdi-check"
-              @click="$emit('applyReplacement', cand)"
-            >
-              استبدال بهذا السؤال
-            </v-btn>
+              :click="() => { $emit('applyReplacement', cand) }"
+            />
           </div>
 
           <!-- Question Content -->
@@ -259,9 +247,15 @@
       </div>
     </div>
     <template #actions>
-      <v-btn variant="text" color="medium-emphasis" class="font-weight-bold" @click="$emit('update:modelValue', false)">
-        إغلاق
-      </v-btn>
+      <custom-btn
+        type="show"
+        label="إغلاق"
+        icon="mdi-close"
+        color="medium-emphasis"
+        variant="text"
+        class="font-weight-bold"
+        :click="() => { $emit('update:modelValue', false) }"
+      />
     </template>
   </CustomDialog>
 </template>

@@ -62,10 +62,54 @@
                 A4 صفحتان
               </button>
             </div>
+
+            <div v-else class="packet-mode-switch pa-1 rounded-lg">
+              <button
+                type="button"
+                class="packet-mode-btn text-caption"
+                :class="{ 'is-active': omrLayout === 'compact_a5' }"
+                @click="omrLayout = 'compact_a5'"
+              >
+                A5 عرضي
+              </button>
+              <button
+                type="button"
+                class="packet-mode-btn text-caption"
+                :class="{ 'is-active': omrLayout === 'full_a4' }"
+                @click="omrLayout = 'full_a4'"
+              >
+                A4 عرضي
+              </button>
+            </div>
+
+            <div class="d-flex align-center gap-1">
+              <span class="text-caption font-weight-bold text-medium-emphasis">عدد PDF:</span>
+              <v-select
+                v-model="pdfBatchCount"
+                :items="pdfBatchCountOptions"
+                item-title="title"
+                item-value="value"
+                density="compact"
+                variant="outlined"
+                hide-details
+                style="width: 105px;"
+              />
+            </div>
           </div>
 
-          <!-- Primary Print & Explicit Operator Confirmation Actions -->
+          <!-- Primary Print, Batch PDF & Explicit Operator Confirmation Actions -->
           <div class="d-flex align-center gap-2 flex-wrap">
+            <custom-btn
+              type="show"
+              :label="exportingBatchPdf ? `تجهيز PDF (${pdfProgressText})...` : `تنزيل PDF (${effectivePdfCount} ${activePacketType === 'questions' ? 'أسئلة' : 'إجابة'})`"
+              icon="mdi-file-pdf-box"
+              color="deep-orange"
+              variant="tonal"
+              class="font-weight-bold"
+              :loading="exportingBatchPdf"
+              :disabled="loading || !students.length || printingAll"
+              :click="exportEnvelopeBatchPdf"
+            />
             <custom-btn
               type="add"
               :label="printingAll ? 'جاري تجهيز حزمة الطباعة...' : `طباعة حزمة المظروف كاملة (${students.length} ورقة)`"
@@ -73,7 +117,7 @@
               color="primary"
               class="font-weight-bold px-5"
               :loading="printingAll"
-              :disabled="loading || !students.length"
+              :disabled="loading || !students.length || exportingBatchPdf"
               :click="printEntireEnvelopePacket"
             />
             <custom-btn
@@ -110,7 +154,6 @@
                 :label="confirmTrackLabel"
                 icon="mdi-check"
                 color="success"
-                size="small"
                 class="font-weight-bold"
                 :loading="confirmingTrack"
                 :click="confirmCurrentTrackPrinted"
@@ -121,7 +164,6 @@
                 icon="mdi-printer-alert"
                 variant="outlined"
                 color="warning"
-                size="small"
                 :click="() => $emit('request-reprint', envelope)"
               />
             </div>
@@ -195,10 +237,10 @@
               </span>
             </div>
 
-            <!-- STREAM A: REAL OFFICIAL YEMENI MINISTRY OMR SHEET (A5) -->
-            <div v-if="activePacketType === 'omr_sheets'" class="omr-sheet-frame mx-auto bg-white">
+            <!-- STREAM A: REAL OFFICIAL YEMENI MINISTRY OMR SHEET (A5 / A4) -->
+            <div v-if="activePacketType === 'omr_sheets'" class="omr-sheet-frame mx-auto bg-white" :class="omrLayout === 'full_a4' ? 'omr-frame-a4' : ''">
               <YemeniMinistrySheet
-                layout-mode="compact_a5"
+                :layout-mode="omrLayout"
                 :student-name="st.studentName"
                 :seat-number="st.seatNumber"
                 :serial-number="st.secretNumber || st.versionCode"
@@ -291,6 +333,7 @@ import { examsService } from '@/services/examsService'
 import YemeniMinistrySheet from '@/components/omr_templates/YemeniMinistrySheet.vue'
 import YemeniOfficialQuestionPaper from '@/components/omr_templates/YemeniOfficialQuestionPaper.vue'
 import { buildOfficialQuestionPaperPrintCss } from '@/components/omr_templates/questionPaperPrintStyles'
+import { exportBatchQuestionPapersPdf, exportBatchSvgSheetsPdf } from '@/components/omr_templates/questionPaperExporter'
 import { printElementInIframe } from '../utils/dialogPrintHelper'
 
 const props = defineProps({
@@ -300,12 +343,17 @@ const props = defineProps({
   packetType: { type: String, default: 'omr_sheets' }, // 'omr_sheets' | 'questions'
   sheetOrder: { type: String, default: 'ascending' },
   defaultQuestionLayout: { type: String, default: 'a3' },
+  defaultOmrLayout: { type: String, default: 'compact_a5' },
 })
 
 const emit = defineEmits(['update:modelValue', 'track-confirmed', 'request-reprint'])
 
 const loading = ref(false)
 const printingAll = ref(false)
+const exportingBatchPdf = ref(false)
+const pdfProgressText = ref('')
+const pdfBatchCount = ref(5)
+const pdfExportSliceLimit = ref(null)
 const confirmingTrack = ref(false)
 const renderingAllForPrint = ref(false)
 const awaitingConfirmation = ref(false)
@@ -313,6 +361,7 @@ const versionsLoadProgress = ref('')
 
 const activePacketType = ref(props.packetType || 'omr_sheets')
 const questionLayout = ref(props.defaultQuestionLayout === 'a4' ? 'a4' : 'a3')
+const omrLayout = ref(props.defaultOmrLayout === 'full_a4' ? 'full_a4' : 'compact_a5')
 const effectiveOrder = ref(props.sheetOrder || 'ascending')
 const students = ref([])
 const versionQuestionsMap = ref({})
@@ -324,7 +373,28 @@ const perPage = computed(() => (activePacketType.value === 'omr_sheets' ? 6 : 3)
 const totalPages = computed(() => Math.max(1, Math.ceil(students.value.length / perPage.value)))
 const pageStartIndex = computed(() => (currentPage.value - 1) * perPage.value)
 
+const pdfBatchCountOptions = computed(() => {
+  const total = students.value.length || 0
+  const base = [
+    { title: '5 أوراق', value: 5 },
+    { title: '10 أوراق', value: 10 },
+    { title: '20 ورقة', value: 20 },
+    { title: `الكل (${total})`, value: 0 },
+  ]
+  return base
+})
+
+const effectivePdfCount = computed(() => {
+  const total = students.value.length
+  if (!total) return 0
+  if (!pdfBatchCount.value || pdfBatchCount.value <= 0) return total
+  return Math.min(total, pdfBatchCount.value)
+})
+
 const renderedStudents = computed(() => {
+  if (pdfExportSliceLimit.value !== null) {
+    return students.value.slice(0, pdfExportSliceLimit.value)
+  }
   if (renderingAllForPrint.value) return students.value
   return students.value.slice(pageStartIndex.value, pageStartIndex.value + perPage.value)
 })
@@ -358,9 +428,19 @@ const confirmTrackLabel = computed(() =>
 const subjectName = computed(() => props.exam?.subjectName || props.exam?.subject_name || 'المادة الدراسية')
 const subjectCode = computed(() => String(props.exam?.subject_id || (typeof props.exam?.subject === 'object' ? props.exam?.subject?.id : props.exam?.subject) || '1'))
 const stageTitle = computed(() => {
-  if (props.exam?.stage_name) return `اختبار ${props.exam.stage_name}`
-  if (props.exam?.class_track_name || props.exam?.classTrackName) return `اختبار ${props.exam.class_track_name || props.exam.classTrackName}`
-  return props.exam?.title || 'اختبار الشهادة العامة'
+  const e = props.exam || {}
+  const track = String(e.classTrackName || e.class_track_name || e.level_name || '').trim()
+  const stage = String(e.stage_name || e.stageName || '').trim()
+  if (track.includes('التاسع') || stage.includes('أساس') || stage.includes('اساس')) {
+    return track ? `اختبار الشهادة الأساسية (${track})` : 'اختبار الشهادة الأساسية'
+  }
+  if (track.includes('ثانوي') || track.includes('علمي') || track.includes('أدبي') || stage.includes('ثانوي')) {
+    return track ? `اختبار الشهادة الثانوية العامة (${track})` : 'اختبار الشهادة الثانوية العامة'
+  }
+  if (stage && track) return `اختبار ${stage} (${track})`
+  if (track) return `اختبار ${track}`
+  if (stage) return `اختبار ${stage}`
+  return e.title || 'اختبار الشهادة العامة'
 })
 const examYear = computed(() => {
   const y = props.exam?.yearName || props.exam?.year_name || ''
@@ -386,12 +466,36 @@ const isTrueFalseQuestion = (q) => {
   return opts.length === 2 && opts.some(o => ['صح', 'صواب', 'true'].includes(String(o.text || '').trim().toLowerCase()))
 }
 
+const isNonOmrQuestion = (q) => {
+  const t = String(q?.questionType || q?.question_type || '').toLowerCase().trim()
+  return (
+    t.includes('essay') ||
+    t.includes('short') ||
+    t.includes('fill') ||
+    t.includes('match') ||
+    t.includes('مقالي') ||
+    t.includes('إنشائي') ||
+    t.includes('انشائي') ||
+    t.includes('إجابة قصيرة') ||
+    t.includes('اجابة قصيرة') ||
+    t.includes('أكمل') ||
+    t.includes('توصيل') ||
+    t.includes('كتابي') ||
+    t.includes('شفوي')
+  )
+}
+
 const getVersionQuestions = (versionId) => versionQuestionsMap.value[versionId] || []
-const getVersionQuestionsCount = (versionId) => getVersionQuestions(versionId).length || props.exam?.questions_count || 50
+const getVersionOmrQuestions = (versionId) => getVersionQuestions(versionId).filter((q) => !isNonOmrQuestion(q))
+const getVersionQuestionsCount = (versionId) => {
+  const omrQs = getVersionOmrQuestions(versionId)
+  if (omrQs.length > 0) return omrQs.length
+  return getVersionQuestions(versionId).length || props.exam?.questions_count || 50
+}
 const getVersionTotalMarks = (versionId) => versionMarksMap.value[versionId] || props.exam?.total_marks || 100
 
 const getVersionOmrSections = (versionId) => {
-  const qs = getVersionQuestions(versionId)
+  const qs = getVersionOmrQuestions(versionId)
   if (!qs.length) {
     const total = getVersionQuestionsCount(versionId)
     return total <= 20
@@ -480,6 +584,55 @@ const switchPacketType = (type) => {
   awaitingConfirmation.value = false
 }
 
+const exportEnvelopeBatchPdf = async () => {
+  const count = effectivePdfCount.value
+  if (!count || exportingBatchPdf.value) return
+  exportingBatchPdf.value = true
+  pdfProgressText.value = `0/${count}`
+  pdfExportSliceLimit.value = count
+
+  try {
+    await nextTick()
+    const isOmr = activePacketType.value === 'omr_sheets'
+    const waitMs = isOmr ? Math.min(1800, 450 + count * 40) : Math.min(2600, 750 + count * 80)
+    await new Promise((resolve) => setTimeout(resolve, waitMs))
+
+    if (!printContainerRef.value) return
+    const envCode = props.envelope?.envelope_code || 'مظروف'
+
+    if (isOmr) {
+      const svgs = Array.from(printContainerRef.value.querySelectorAll('.omr-sheet-frame svg')).slice(0, count)
+      const isA4 = omrLayout.value === 'full_a4'
+      await exportBatchSvgSheetsPdf(svgs, {
+        filenameBase: `أوراق_الإجابة_${subjectName.value}_${envCode}`,
+        widthMm: isA4 ? 297 : 210,
+        heightMm: isA4 ? 210 : 148.5,
+        dpi: 300,
+        onProgress: (done, total) => {
+          pdfProgressText.value = `${done}/${total}`
+        },
+      })
+    } else {
+      const papers = Array.from(printContainerRef.value.querySelectorAll('.yemeni-official-question-paper')).slice(0, count)
+      const isA3 = questionLayout.value === 'a3'
+      await exportBatchQuestionPapersPdf(papers, {
+        filenameBase: `أوراق_الأسئلة_${subjectName.value}_${envCode}`,
+        isA3,
+        dpi: 300,
+        onProgress: (done, total) => {
+          pdfProgressText.value = `${done}/${total}`
+        },
+      })
+    }
+  } catch (err) {
+    console.error('Envelope batch PDF export failed:', err)
+  } finally {
+    pdfExportSliceLimit.value = null
+    exportingBatchPdf.value = false
+    pdfProgressText.value = ''
+  }
+}
+
 const printEntireEnvelopePacket = async () => {
   if (!students.value.length || printingAll.value) return
   printingAll.value = true
@@ -499,6 +652,11 @@ const printEntireEnvelopePacket = async () => {
 
       let extraCss = ''
       if (isOmr) {
+        const isOmrA4 = omrLayout.value === 'full_a4'
+        const omrW = isOmrA4 ? '297mm' : '210mm'
+        const omrH = isOmrA4 ? '210mm' : '148.5mm'
+        const omrInnerW = isOmrA4 ? '296.4mm' : '209.6mm'
+        const omrInnerH = isOmrA4 ? '209.4mm' : '148.1mm'
         extraCss = `
           @font-face {
             font-family: 'MinistryArabic';
@@ -513,7 +671,7 @@ const printEntireEnvelopePacket = async () => {
             font-style: normal;
           }
           @page {
-            size: 210mm 148.5mm;
+            size: ${omrW} ${omrH};
             margin: 0;
           }
           *, *::before, *::after {
@@ -524,7 +682,7 @@ const printEntireEnvelopePacket = async () => {
           html, body, #print-root, .packet-print-inner {
             margin: 0 !important;
             padding: 0 !important;
-            width: 210mm !important;
+            width: ${omrW} !important;
             height: auto !important;
             max-height: none !important;
             overflow: visible !important;
@@ -538,8 +696,8 @@ const printEntireEnvelopePacket = async () => {
             break-inside: avoid !important;
             margin: 0 !important;
             padding: 0 !important;
-            width: 210mm !important;
-            height: 148.1mm !important;
+            width: ${omrW} !important;
+            height: ${omrInnerH} !important;
             overflow: hidden !important;
             display: flex !important;
             align-items: center !important;
@@ -556,16 +714,16 @@ const printEntireEnvelopePacket = async () => {
             padding: 0 !important;
             margin: 0 !important;
             max-width: none !important;
-            width: 210mm !important;
-            height: 148.1mm !important;
+            width: ${omrW} !important;
+            height: ${omrInnerH} !important;
             overflow: hidden !important;
             display: flex !important;
             align-items: center !important;
             justify-content: center !important;
           }
           .omr-sheet-frame svg {
-            width: 209.6mm !important;
-            height: 148.1mm !important;
+            width: ${omrInnerW} !important;
+            height: ${omrInnerH} !important;
             max-width: 100% !important;
             max-height: 100% !important;
             display: block !important;
@@ -580,7 +738,7 @@ const printEntireEnvelopePacket = async () => {
           ${officialPaperCss}
           @page {
             size: ${isA3 ? 'A3 landscape' : 'A4 portrait'};
-            margin: 5.5mm 6.5mm;
+            margin: 1.5mm 2mm !important;
           }
           #print-root, .packet-print-inner {
             margin: 0 !important;
@@ -624,10 +782,10 @@ const printEntireEnvelopePacket = async () => {
           .a3-spread-mode .exam-sheet-frame.columns-two {
             display: grid !important;
             grid-template-columns: 1fr 1fr !important;
-            gap: 4mm !important;
+            gap: 2.5mm !important;
             width: 100% !important;
-            height: 282mm !important;
-            max-height: 282mm !important;
+            height: 294mm !important;
+            max-height: 294mm !important;
             align-items: stretch !important;
           }
         `
@@ -672,6 +830,7 @@ watch(
   ([open]) => {
     if (props.packetType) activePacketType.value = props.packetType
     if (props.defaultQuestionLayout) questionLayout.value = props.defaultQuestionLayout === 'a4' ? 'a4' : 'a3'
+    if (props.defaultOmrLayout) omrLayout.value = props.defaultOmrLayout === 'full_a4' ? 'full_a4' : 'compact_a5'
     if (open && props.envelope?.id) {
       loadPacketData()
     }
@@ -736,6 +895,10 @@ watch(
   padding: 8px;
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
   overflow-x: auto;
+}
+
+.omr-sheet-frame.omr-frame-a4 {
+  max-width: 1120px;
 }
 
 .question-paper-frame {

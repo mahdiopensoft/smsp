@@ -234,16 +234,17 @@
             :clearable="false"
           >
             <template #append-inner>
-              <v-btn
+              <custom-btn
+                type="show"
+                :isIcon="true"
+                label="توليد كود المظروف تلقائياً"
                 icon="mdi-refresh"
-                variant="text"
-                density="comfortable"
-                size="small"
                 color="primary"
+                variant="text"
                 aria-label="توليد كود المظروف تلقائياً"
                 title="توليد كود المظروف تلقائياً"
-                @click.stop="generateEnvelopeBarcode"
                 style="min-width: 32px; min-height: 32px;"
+                :click="generateEnvelopeBarcode"
               />
             </template>
           </custom-text-field>
@@ -468,45 +469,42 @@
 
               <!-- زر بدء التصحيح الأساسي والأزرار المساعدة بتناسق تام ومسافات بينية مريحة -->
               <div class="d-flex align-center justify-center flex-wrap ga-3 w-100" style="max-width: 540px; gap: 12px;">
-                <v-btn
-                  v-if="!isGrading"
+                <custom-btn
+                  type="show"
+                  :label="`بدء المسح والتصحيح الآلي ( ${batchFiles.length} ورقة)`"
+                  icon="mdi-barcode-scan"
                   color="primary"
                   variant="flat"
-                  size="default"
+                  v-if="!isGrading"
                   class="font-weight-black px-6 rounded-lg elevation-1 flex-grow-1"
                   style="min-height: 42px;"
-                  prepend-icon="mdi-barcode-scan"
                   :disabled="!selectedExamId"
-                  @click="startBatchGrading"
-                >
-                  بدء المسح والتصحيح الآلي ({{ batchFiles.length }} ورقة)
-                </v-btn>
+                  :click="startBatchGrading"
+                />
 
-                <v-btn
+                <custom-btn
+                  type="show"
+                  label="إضافة أوراق"
+                  icon="mdi-plus"
                   color="primary"
                   variant="outlined"
-                  size="default"
                   class="font-weight-bold px-4 rounded-lg"
                   style="min-height: 42px;"
-                  prepend-icon="mdi-plus"
                   title="إضافة أوراق أو ملفات أخرى لنفس المظروف"
-                  @click="$refs.fileInput.click()"
-                >
-                  إضافة أوراق
-                </v-btn>
+                  :click="() => { $refs.fileInput.click() }"
+                />
 
-                <v-btn
+                <custom-btn
+                  type="show"
+                  label="إلغاء"
+                  icon="mdi-delete-outline"
                   color="error"
                   variant="text"
-                  size="default"
                   class="font-weight-bold px-3 rounded-lg"
                   style="min-height: 42px;"
-                  prepend-icon="mdi-delete-outline"
                   title="تفريغ الحزمة وإلغاء الملفات"
-                  @click="clearFiles"
-                >
-                  إلغاء
-                </v-btn>
+                  :click="clearFiles"
+                />
               </div>
             </div>
 
@@ -669,6 +667,18 @@
                   density="comfortable"
                   class="font-weight-bold rounded-s"
                   :click="() => $router.push(`/omr-human-review?exam=${selectedExamId}`)"
+                />
+
+                <!-- زر سياسات التصحيح واحتساب الدرجات -->
+                <custom-btn
+                  type="show"
+                  label="سياسات التصحيح"
+                  color="secondary"
+                  variant="outlined"
+                  icon="mdi-scale-balance"
+                  density="comfortable"
+                  class="font-weight-bold rounded-s"
+                  :click="() => $router.push('/omr-scoring-policy')"
                 />
 
                 <!-- زر إضافة أوراق أخرى لنفس المظروف -->
@@ -1172,6 +1182,21 @@
                 <span class="meta-val font-mono text-error">{{ previewCounts.wrong }}</span>
               </div>
               <v-divider vertical class="mx-1" style="height: 22px;" />
+              <div v-if="previewCounts.crossed > 0">
+                <span class="meta-label text-purple">مشطوب</span>
+                <span class="meta-val font-mono text-purple">{{ previewCounts.crossed }}</span>
+              </div>
+              <v-divider v-if="previewCounts.crossed > 0" vertical class="mx-1" style="height: 22px;" />
+              <div v-if="previewCounts.halfFilled > 0">
+                <span class="meta-label text-deep-orange">نصف مظلل</span>
+                <span class="meta-val font-mono text-deep-orange">{{ previewCounts.halfFilled }}</span>
+              </div>
+              <v-divider v-if="previewCounts.halfFilled > 0" vertical class="mx-1" style="height: 22px;" />
+              <div v-if="previewCounts.multiple > 0">
+                <span class="meta-label text-warning">مزدوج</span>
+                <span class="meta-val font-mono text-warning">{{ previewCounts.multiple }}</span>
+              </div>
+              <v-divider v-if="previewCounts.multiple > 0" vertical class="mx-1" style="height: 22px;" />
               <div>
                 <span class="meta-label text-medium-emphasis">لم يُجب</span>
                 <span class="meta-val font-mono text-medium-emphasis">{{ previewCounts.empty }}</span>
@@ -1248,15 +1273,31 @@
 
                   <!-- تظليل الطالب المكتشف -->
                   <template v-else-if="key === 'marked_choice'">
-                    <div class="text-center font-weight-bold font-mono" :class="item.is_marked ? (item.is_correct ? 'text-primary' : 'text-error') : 'text-medium-emphasis'">
-                      {{ item.is_marked ? item.marked_choice : 'فارغ' }}
+                    <div
+                      class="text-center font-weight-bold font-mono"
+                      :class="
+                        item.is_crossed ? 'text-purple'
+                        : (item.is_half_filled ? 'text-deep-orange'
+                        : (item.is_multiple || item.is_ambiguous ? 'text-warning'
+                        : (item.is_marked ? (item.is_correct ? 'text-primary' : 'text-error') : 'text-medium-emphasis')))
+                      "
+                    >
+                      {{ item.detected_choices_label }}
                     </div>
                   </template>
 
                   <!-- حالة الدائرة -->
                   <template v-else-if="key === 'bubble_status'">
-                    <div class="text-center text-body-2" :class="item.is_marked ? 'text-success font-weight-medium' : 'text-medium-emphasis'">
-                      {{ item.is_marked ? 'مظللة' : 'دائرة فارغة' }}
+                    <div
+                      class="text-center text-body-2"
+                      :class="
+                        item.is_crossed ? 'text-purple font-weight-bold'
+                        : (item.is_half_filled ? 'text-deep-orange font-weight-bold'
+                        : (item.is_multiple || item.is_ambiguous ? 'text-warning font-weight-bold'
+                        : (item.is_marked ? 'text-success font-weight-medium' : 'text-medium-emphasis')))
+                      "
+                    >
+                      {{ item.bubble_status_label }}
                     </div>
                   </template>
 
@@ -1264,7 +1305,43 @@
                   <template v-else-if="key === 'status'">
                     <div class="text-center">
                       <v-chip
-                        v-if="!item.is_marked"
+                        v-if="item.is_crossed"
+                        size="small"
+                        color="purple"
+                        variant="tonal"
+                        class="font-weight-bold text-caption px-2"
+                      >
+                        مشطوب (تدقيق)
+                      </v-chip>
+                      <v-chip
+                        v-else-if="item.is_half_filled"
+                        size="small"
+                        color="deep-orange"
+                        variant="tonal"
+                        class="font-weight-bold text-caption px-2"
+                      >
+                        نصف مظللة (تدقيق)
+                      </v-chip>
+                      <v-chip
+                        v-else-if="item.is_multiple"
+                        size="small"
+                        color="warning"
+                        variant="tonal"
+                        class="font-weight-bold text-caption px-2"
+                      >
+                        تظليل مزدوج (تدقيق)
+                      </v-chip>
+                      <v-chip
+                        v-else-if="item.is_ambiguous"
+                        size="small"
+                        color="warning"
+                        variant="tonal"
+                        class="font-weight-bold text-caption px-2"
+                      >
+                        غامض / تعارض (تدقيق)
+                      </v-chip>
+                      <v-chip
+                        v-else-if="!item.is_marked"
                         size="small"
                         color="secondary"
                         variant="tonal"
@@ -1279,7 +1356,7 @@
                         variant="tonal"
                         class="font-weight-bold text-caption px-2"
                       >
-                        صحيحة
+                        {{ item.evaluation_status === 'DOMINANT_FILL_CORRECT' ? 'صحيحة (اعتماد الأغمق)' : (item.evaluation_status === 'MULTI_PARTIAL_50' ? 'نصف الدرجة (مزدوج)' : 'صحيحة') }}
                       </v-chip>
                       <v-chip
                         v-else
@@ -1288,8 +1365,15 @@
                         variant="tonal"
                         class="font-weight-bold text-caption px-2"
                       >
-                        خاطئة
+                        {{ item.evaluation_status === 'DOMINANT_FILL_WRONG' ? 'خاطئة (اعتماد الأغمق)' : 'خاطئة' }}
                       </v-chip>
+                      <div
+                        v-if="item.policy_note"
+                        class="text-caption text-medium-emphasis mt-1"
+                        style="font-size: 11px; line-height: 1.35;"
+                      >
+                        {{ item.policy_note }}
+                      </div>
                     </div>
                   </template>
 
@@ -1331,8 +1415,35 @@
                   </div>
                 </template>
               </v-img>
-              <div class="text-caption text-medium-emphasis mt-3 font-weight-bold">
-                * الحلقات الملونة توضح مواضع كافة الدوائر التي فحصها المحرك بدقة بالذكاء الاصطناعي ومستوى الكثافة الضوئية.
+              <div class="d-flex flex-wrap align-center justify-center gap-4 mt-3 pa-2 rounded-xl border text-caption font-weight-bold">
+                <span class="d-inline-flex align-center gap-1 text-success">
+                  <svg width="16" height="16" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="none" stroke="#00d200" stroke-width="2.4" /></svg>
+                  إجابة صحيحة
+                </span>
+                <span class="d-inline-flex align-center gap-1 text-error">
+                  <svg width="16" height="16" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="#dc0000" /><line x1="6" y1="6" x2="12" y2="12" stroke="#fff" stroke-width="1.8" /><line x1="12" y1="6" x2="6" y2="12" stroke="#fff" stroke-width="1.8" /></svg>
+                  إجابة خاطئة
+                </span>
+                <span class="d-inline-flex align-center gap-1" style="color: #8c28be;">
+                  <svg width="16" height="16" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="#8c28be" stroke-width="2.4" /><circle cx="9" cy="9" r="4.2" fill="none" stroke="#ffa500" stroke-width="1.6" /></svg>
+                  تظليل مزدوج / تعارض (تدقيق)
+                </span>
+                <span class="d-inline-flex align-center gap-1 text-deep-orange">
+                  <svg width="16" height="16" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="#ff8c00" stroke-width="2.4" /><circle cx="9" cy="9" r="4.2" fill="none" stroke="#ffcd00" stroke-width="1.5" /></svg>
+                  نصف مظللة / جزئي
+                </span>
+                <span class="d-inline-flex align-center gap-1 text-purple">
+                  <svg width="16" height="16" viewBox="0 0 18 18"><rect x="2" y="2" width="14" height="14" fill="none" stroke="#d700a5" stroke-width="2.2" /><line x1="5.5" y1="5.5" x2="12.5" y2="12.5" stroke="#d700a5" stroke-width="1.7" /><line x1="12.5" y1="5.5" x2="5.5" y2="12.5" stroke="#d700a5" stroke-width="1.7" /></svg>
+                  مشطوب / علامة غير معتمدة (✗ / ✓ / —)
+                </span>
+                <span class="d-inline-flex align-center gap-1" style="color: #00afc8;">
+                  <svg width="16" height="16" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="none" stroke="#00afc8" stroke-width="2" /></svg>
+                  أثر مسح بالممحاة
+                </span>
+                <span class="d-inline-flex align-center gap-1 text-medium-emphasis">
+                  <svg width="16" height="16" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="none" stroke="#28a0f0" stroke-width="1.2" /><circle cx="9" cy="9" r="1.4" fill="#505050" /></svg>
+                  دائرة فارغة
+                </span>
               </div>
             </template>
           </div>
@@ -1403,11 +1514,12 @@
               لوحة المراقبة الحية للأداء والعتاد ونماذج الذكاء الاصطناعي
             </span>
           </div>
-          <v-btn
+          <custom-btn
+            type="show"
+            :isIcon="true"
             icon="mdi-close"
             variant="text"
-            size="small"
-            @click="showTelemetryDialog = false"
+            :click="() => { showTelemetryDialog = false }"
           />
         </div>
         <v-card-text class="pa-0">
@@ -1440,7 +1552,7 @@ export default {
     // Exams
     const loadingExams = ref(false)
     const availableExams = ref([])
-    const selectedExamId = ref(route.query.exam ? Number(route.query.exam) : 7)
+    const selectedExamId = ref(route.query.exam ? Number(route.query.exam) : null)
 
     // Standard Filter State (Matching system database) - Unified Tripartite Hierarchy
     const filterInstitutionType = ref('all')
@@ -1633,7 +1745,7 @@ export default {
     })
 
     const examFilterParam = computed(() => {
-      const p = {}
+      const p = { is_approved: true }
       if (filterInstitutionType.value && filterInstitutionType.value !== 'all') {
         p.institution_type = filterInstitutionType.value
       }
@@ -1737,11 +1849,28 @@ export default {
       const qs = activePreviewSheet.value?.questions || activePreviewSheet.value?.omr_result || []
       let correct = 0
       let wrong = 0
+      let crossed = 0
+      let halfFilled = 0
+      let multiple = 0
       let empty = 0
       qs.forEach((q) => {
-        const marked = q.marked_choice || q.marked
+        const allMarked = Array.isArray(q.all_marked_choices) ? q.all_marked_choices : []
+        const aiRes = q.ai_results && typeof q.ai_results === 'object' ? q.ai_results : {}
+        const aiStates = Object.values(aiRes).map((v) => String(v || '').toLowerCase())
+        const bState = String(q.bubble_state || '').toLowerCase()
+        const marked = q.final_marked_choice || q.marked_choice || q.marked
         const isMarked = Boolean(marked && marked !== 'لم يُجب (فارغ)' && marked !== 'فارغ')
-        if (!isMarked) {
+        const hasCrossed = bState === 'crossed' || (aiStates.includes('crossed') && !aiStates.includes('filled'))
+        const hasHalf = bState === 'half_filled' || (aiStates.includes('half_filled') && !aiStates.includes('filled'))
+        const isMultiple = bState === 'multiple' || allMarked.length > 1 || (bState === 'ambiguous' && !isMarked)
+
+        if (!isMarked && hasCrossed && !aiStates.includes('filled')) {
+          crossed++
+        } else if (!isMarked && hasHalf && !aiStates.includes('filled')) {
+          halfFilled++
+        } else if (!isMarked && (isMultiple || q.needs_review)) {
+          multiple++
+        } else if (!isMarked) {
           empty++
         } else {
           const correctChoice = q.correct_choice || '—'
@@ -1750,7 +1879,7 @@ export default {
           else wrong++
         }
       })
-      return { total: qs.length, correct, wrong, empty }
+      return { total: qs.length, correct, wrong, crossed, halfFilled, multiple, empty }
     })
 
     const getPreviewQuestionsData = async (params = {}) => {
@@ -1763,21 +1892,78 @@ export default {
       const rawQuestions = activePreviewSheet.value?.questions || activePreviewSheet.value?.omr_result || []
       const all = rawQuestions.map((q, idx) => {
         const qNum = q.question_number || q.question_id || q.q || (idx + 1)
-        const marked = q.marked_choice || q.marked || q.final_marked_choice || q.candidate_choice || null
+        const allMarked = Array.isArray(q.all_marked_choices) ? q.all_marked_choices : []
+        const aiRes = q.ai_results && typeof q.ai_results === 'object' ? q.ai_results : {}
+        const bState = String(q.bubble_state || '').toLowerCase()
+        const finalMarked = q.final_marked_choice || q.marked_choice || q.marked || null
+        const isMarked = Boolean(finalMarked && finalMarked !== 'لم يُجب (فارغ)' && finalMarked !== 'فارغ')
+
+        const crossedChoices = Object.entries(aiRes).filter(([, st]) => st === 'crossed').map(([k]) => k)
+        const halfChoices = Object.entries(aiRes).filter(([, st]) => st === 'half_filled').map(([k]) => k)
+        const filledChoices = Object.entries(aiRes).filter(([, st]) => st === 'filled').map(([k]) => k)
+
+        const isCrossed = !isMarked && (bState === 'crossed' || (crossedChoices.length > 0 && filledChoices.length === 0))
+        const isHalfFilled = !isMarked && !isCrossed && (bState === 'half_filled' || (halfChoices.length > 0 && filledChoices.length === 0))
+        const isMultiple = !isMarked && !isCrossed && !isHalfFilled && (bState === 'multiple' || filledChoices.length > 1 || allMarked.length > 1)
+        const isAmbiguous = !isMarked && !isCrossed && !isHalfFilled && !isMultiple && (bState === 'ambiguous' || Boolean(q.needs_review))
+
         let correct = q.correct_choice || q.expected_choice || q.expected || '—'
-        if (correct === 'A' && (q.choices || []).includes('صح')) correct = 'صح'
-        else if (correct === 'B' && (q.choices || []).includes('خطأ')) correct = 'خطأ'
-        const isMarked = Boolean(marked && marked !== 'لم يُجب (فارغ)' && marked !== 'فارغ')
-        const isCorrect = q.is_correct ?? (isMarked && correct !== '—' && String(marked).trim().toUpperCase() === String(correct).trim().toUpperCase())
+        const choicesArr = Array.isArray(q.choices) ? q.choices : []
+        if (correct === 'A' && choicesArr.includes('صح')) correct = 'صح'
+        else if (correct === 'B' && choicesArr.includes('خطأ')) correct = 'خطأ'
+        else if (choicesArr.includes('1') && ['A', 'B', 'C', 'D', 'E'].includes(String(correct).toUpperCase())) {
+          const letterMap = { A: '1', B: '2', C: '3', D: '4', E: '5' }
+          correct = letterMap[String(correct).toUpperCase()] || correct
+        }
+        const isCorrect = q.is_correct ?? (isMarked && correct !== '—' && String(finalMarked).trim().toUpperCase() === String(correct).trim().toUpperCase())
         const score = q.score_awarded ?? q.marks_awarded ?? (isCorrect ? (q.assigned_weight || q.max_mark || 1) : 0)
+
+        const evalStatus = String(q.evaluation_status || '')
+        const isPolicyIntervention = Boolean(
+          evalStatus && !['CORRECT', 'WRONG', 'BLANK'].includes(evalStatus)
+        )
+        const policyNote = isPolicyIntervention ? (q.evaluation_explanation || '') : ''
+
+        // Human-readable Arabic summary of every detected choice & state
+        const detailParts = []
+        if (isMarked) {
+          detailParts.push(String(finalMarked))
+          if (evalStatus.startsWith('DOMINANT_FILL_')) {
+            const others = allMarked.filter((c) => String(c) !== String(finalMarked))
+            if (others.length) detailParts.push(`${others.join('، ')} (أخف/نصفي)`)
+          }
+        } else {
+          if (filledChoices.length) detailParts.push(`${filledChoices.join('، ')} (مظللة)`)
+          if (halfChoices.length) detailParts.push(`${halfChoices.join('، ')} (نصف مظللة)`)
+          if (crossedChoices.length) detailParts.push(`${crossedChoices.join('، ')} (مشطوب)`)
+        }
+        const detectedChoicesLabel = detailParts.length
+          ? detailParts.join(' + ')
+          : (allMarked.length ? allMarked.join(' ، ') : 'فارغ')
+
+        let bubbleStatusLabel = 'دائرة فارغة'
+        if (isCrossed) bubbleStatusLabel = 'مشطوب / علامة غير معتمدة'
+        else if (isHalfFilled) bubbleStatusLabel = 'نصف مظللة / جزئي'
+        else if (isMultiple) bubbleStatusLabel = 'تظليل مزدوج'
+        else if (isAmbiguous) bubbleStatusLabel = 'تعارض / يحتاج تدقيق'
+        else if (isMarked) bubbleStatusLabel = 'مظللة'
 
         return {
           ...q,
           question_number: qNum,
-          marked_choice: marked,
+          marked_choice: finalMarked,
+          all_marked_label: allMarked.length > 0 ? allMarked.join(' ، ') : 'مزدوج',
+          detected_choices_label: detectedChoicesLabel,
+          bubble_status_label: bubbleStatusLabel,
+          is_crossed: isCrossed,
+          is_half_filled: isHalfFilled,
+          is_multiple: isMultiple,
+          is_ambiguous: isAmbiguous,
           correct_choice: correct,
           is_marked: isMarked,
           is_correct: isCorrect,
+          evaluation_status: evalStatus,
+          policy_note: policyNote,
           score: score,
         }
       })

@@ -98,17 +98,15 @@
                 </div>
               </div>
 
-              <v-btn
-                size="small"
-                variant="tonal"
+              <custom-btn
+                type="show"
+                label="معاينة مكبرة للورقة"
+                icon="mdi-magnify-plus-outline"
                 color="primary"
-                rounded="lg"
+                variant="tonal"
                 class="font-weight-bold w-100"
-                prepend-icon="mdi-magnify-plus-outline"
-                @click="showSheetPreviewModal = true"
-              >
-                معاينة مكبرة للورقة
-              </v-btn>
+                :click="() => { showSheetPreviewModal = true }"
+              />
             </v-card>
           </v-col>
 
@@ -151,35 +149,33 @@
 
               <!-- Action Buttons -->
               <div class="d-flex gap-2 flex-wrap">
-                <v-btn
+                <custom-btn
+                  type="show"
+                  label="طباعة ورقة الإجابة"
+                  icon="mdi-printer"
                   color="primary"
-                  rounded="lg"
+                  variant="flat"
                   class="font-weight-bold"
-                  prepend-icon="mdi-printer"
-                  @click="printSheet"
-                >
-                  طباعة ورقة الإجابة
-                </v-btn>
-                <v-btn
-                  variant="outlined"
+                  :click="printSheet"
+                />
+                <custom-btn
+                  type="show"
+                  :label="`مكتبة القوالب ( ${savedTemplates.length} )`"
+                  icon="mdi-folder-multiple-outline"
                   color="secondary"
-                  rounded="lg"
+                  variant="outlined"
                   class="font-weight-bold"
-                  prepend-icon="mdi-folder-multiple-outline"
-                  @click="$router.push('/omr-templates')"
-                >
-                  مكتبة القوالب ({{ savedTemplates.length }})
-                </v-btn>
-                <v-btn
+                  :click="() => { $router.push('/omr-templates') }"
+                />
+                <custom-btn
+                  type="show"
+                  label="الانتقال للخطوة التالية (الرفع والتصحيح)"
+                  icon="mdi-arrow-left"
                   color="primary"
                   variant="tonal"
-                  rounded="lg"
                   class="font-weight-bold"
-                  append-icon="mdi-arrow-left"
-                  @click="currentStep = 1"
-                >
-                  الانتقال للخطوة التالية (الرفع والتصحيح)
-                </v-btn>
+                  :click="() => { currentStep = 1 }"
+                />
               </div>
             </div>
 
@@ -237,27 +233,25 @@
             </div>
 
             <div class="d-flex align-center gap-2">
-              <v-btn
-                variant="text"
+              <custom-btn
+                type="show"
+                label="شاشة ربط الاختبارات"
+                icon="mdi-format-list-bulleted"
                 color="primary"
-                size="small"
+                variant="text"
                 class="font-weight-bold"
-                prepend-icon="mdi-format-list-bulleted"
-                to="/omr-exams"
-              >
-                شاشة ربط الاختبارات
-              </v-btn>
-              <v-btn
-                v-if="selectedExamId"
-                variant="tonal"
+                :click="() => $router.push('/omr-exams')"
+              />
+              <custom-btn
+                type="show"
+                label="إلغاء الربط"
+                icon="mdi-close"
                 color="error"
-                size="x-small"
-                rounded="lg"
+                variant="tonal"
+                v-if="selectedExamId"
                 class="font-weight-bold"
-                @click="clearExamLink"
-              >
-                إلغاء الربط
-              </v-btn>
+                :click="clearExamLink"
+              />
             </div>
           </div>
 
@@ -377,17 +371,15 @@
                 <v-icon start size="14">{{ isTrueFalseTemplate ? 'mdi-check-all' : 'mdi-checkbox-blank-circle-outline' }}</v-icon>
                 {{ activeChoicesLabels.length }} خيارات ({{ activeChoicesLabels.join(' / ') }})
               </v-chip>
-              <v-btn
-                variant="outlined"
+              <custom-btn
+                type="show"
+                label="تصفح المكتبة"
+                icon="mdi-folder-multiple-outline"
                 color="primary"
-                size="small"
-                rounded="lg"
+                variant="outlined"
                 class="font-weight-bold"
-                prepend-icon="mdi-folder-multiple-outline"
-                @click="$router.push('/omr-templates')"
-              >
-                تصفح المكتبة
-              </v-btn>
+                :click="() => { $router.push('/omr-templates') }"
+              />
             </v-col>
           </v-row>
         </v-card>
@@ -424,28 +416,24 @@
               <v-chip size="x-small" color="success" variant="tonal" rounded="md">{{ formatSize(uploadedFile.size) }}</v-chip>
             </div>
             <div class="d-flex gap-2">
-              <v-btn
+              <custom-btn
+                type="show"
+                label="تغيير الصورة"
+                icon="mdi-file-replace-outline"
                 color="primary"
                 variant="tonal"
-                size="small"
-                rounded="lg"
-                prepend-icon="mdi-file-replace-outline"
                 class="font-weight-bold"
-                @click="$refs.fileInput.click()"
-              >
-                تغيير الصورة
-              </v-btn>
-              <v-btn
+                :click="() => { $refs.fileInput.click() }"
+              />
+              <custom-btn
+                type="show"
+                label="إزالة"
+                icon="mdi-trash-can-outline"
                 color="error"
                 variant="text"
-                size="small"
-                rounded="lg"
-                prepend-icon="mdi-trash-can-outline"
                 class="font-weight-bold"
-                @click="removeFile"
-              >
-                إزالة
-              </v-btn>
+                :click="removeFile"
+              />
             </div>
           </div>
           <!-- معاينة الصورة الكبيرة -->
@@ -479,17 +467,16 @@
                 </div>
               </div>
             </div>
-            <v-btn
+            <custom-btn
+              type="show"
+              label="بدء التصحيح الآلي لهذه الورقة الآن (AI OMR)"
+              icon="mdi-play-circle"
               color="primary"
-              size="large"
-              rounded="xl"
+              variant="flat"
               class="px-6 font-weight-black elevation-2"
-              prepend-icon="mdi-play-circle"
               :loading="isGrading"
-              @click="startGrading"
-            >
-              بدء التصحيح الآلي لهذه الورقة الآن (AI OMR)
-            </v-btn>
+              :click="startGrading"
+            />
           </div>
         </div>
 
@@ -517,18 +504,43 @@
               <div class="d-flex justify-space-between align-center mb-4 flex-wrap gap-2 pb-3 border-b">
                 <p class="text-caption text-medium-emphasis mb-0">انقر على أي دائرة في ورقة الإجابة أدناه لتظليلها واختبار دقة محرك OMR.</p>
                 <div class="d-flex gap-2 flex-wrap align-center">
-                  <v-btn size="small" variant="tonal" color="info" rounded="lg" prepend-icon="mdi-dice-5-outline" class="font-weight-bold" @click="randomShadeInteractive">
-                    تظليل عشوائي
-                  </v-btn>
-                  <v-btn size="small" variant="tonal" color="success" rounded="lg" prepend-icon="mdi-check-decagram-outline" class="font-weight-bold" @click="fillAnswersWithKey">
-                    تظليل النموذج الكامل
-                  </v-btn>
-                  <v-btn size="small" variant="tonal" color="warning" rounded="lg" prepend-icon="mdi-refresh" class="font-weight-bold" @click="interactiveStudentAnswers = {}">
-                    مسح التظليل
-                  </v-btn>
-                  <v-btn size="small" color="primary" rounded="lg" prepend-icon="mdi-play-circle" :loading="isGrading" class="font-weight-bold" @click="generateInteractiveShadedImageAndGrade">
-                    تصحيح الورقة المظللة
-                  </v-btn>
+                  <custom-btn
+                    type="show"
+                    label="تظليل عشوائي"
+                    icon="mdi-dice-5-outline"
+                    color="info"
+                    variant="tonal"
+                    class="font-weight-bold"
+                    :click="randomShadeInteractive"
+                  />
+                  <custom-btn
+                    type="show"
+                    label="تظليل النموذج الكامل"
+                    icon="mdi-check-decagram-outline"
+                    color="success"
+                    variant="tonal"
+                    class="font-weight-bold"
+                    :click="fillAnswersWithKey"
+                  />
+                  <custom-btn
+                    type="show"
+                    label="مسح التظليل"
+                    icon="mdi-refresh"
+                    color="warning"
+                    variant="tonal"
+                    class="font-weight-bold"
+                    :click="() => { interactiveStudentAnswers = {} }"
+                  />
+                  <custom-btn
+                    type="show"
+                    label="تصحيح الورقة المظللة"
+                    icon="mdi-play-circle"
+                    color="primary"
+                    variant="flat"
+                    :loading="isGrading"
+                    class="font-weight-bold"
+                    :click="generateInteractiveShadedImageAndGrade"
+                  />
                 </div>
               </div>
 
@@ -592,18 +604,18 @@
                       >
                         <span class="text-caption font-weight-bold text-medium-emphasis" style="width: 38px;">سـ {{ q }}</span>
                         <div class="d-flex gap-1">
-                          <v-btn
+                          <custom-btn
+                            type="show"
+                            :label="c"
+                            icon=""
+                            :color="getInteractiveState(q, c) === 'filled' ? 'primary' : getInteractiveState(q, c) === 'crossed' ? 'error' : 'grey-lighten-1'"
+                            :variant="getInteractiveState(q, c) === 'filled' ? 'flat' : getInteractiveState(q, c) === 'crossed' ? 'tonal' : 'outlined'"
                             v-for="c in activeChoicesLabels"
                             :key="'mat-c-' + q + '-' + c"
-                            size="x-small"
-                            :variant="getInteractiveState(q, c) === 'filled' ? 'flat' : getInteractiveState(q, c) === 'crossed' ? 'tonal' : 'outlined'"
-                            :color="getInteractiveState(q, c) === 'filled' ? 'primary' : getInteractiveState(q, c) === 'crossed' ? 'error' : 'grey-lighten-1'"
                             class="font-weight-black"
                             style="min-width: 24px; height: 24px; padding: 0;"
-                            @click="toggleInteractiveAnswer(q, c)"
-                          >
-                            {{ c }}
-                          </v-btn>
+                            :click="() => { toggleInteractiveAnswer(q, c) }"
+                          />
                         </div>
                       </div>
                     </div>
@@ -623,51 +635,61 @@
             </v-expansion-panel-title>
             <v-expansion-panel-text>
               <div class="d-flex gap-2 mb-3 flex-wrap">
-                <v-btn
-                  size="small"
-                  variant="flat"
+                <custom-btn
+                  type="show"
+                  label="استعادة المفتاح النموذجي المعتمد (100% تطابق)"
+                  icon="mdi-shield-check"
                   color="success"
+                  variant="flat"
                   class="font-weight-bold"
-                  prepend-icon="mdi-shield-check"
-                  @click="loadOfficialKey"
-                >
-                  استعادة المفتاح النموذجي المعتمد (100% تطابق)
-                </v-btn>
-                <v-btn size="small" variant="tonal" color="primary" class="font-weight-bold" prepend-icon="mdi-dice-5" @click="randomKey">
-                  توليد مفتاح عشوائي
-                </v-btn>
-                <v-btn
-                  size="small"
+                  :click="loadOfficialKey"
+                />
+                <custom-btn
+                  type="show"
+                  label="توليد مفتاح عشوائي"
+                  icon="mdi-dice-5"
+                  color="primary"
                   variant="tonal"
-                  color="teal"
                   class="font-weight-bold"
-                  prepend-icon="mdi-check-decagram"
+                  :click="randomKey"
+                />
+                <custom-btn
+                  type="show"
+                  label="اعتماد تظليلات الورقة كمفتاح نموذجي"
+                  icon="mdi-check-decagram"
+                  color="teal"
+                  variant="tonal"
+                  class="font-weight-bold"
                   :disabled="!result?.questions?.length"
-                  @click="useSheetAsKey"
-                >
-                  اعتماد تظليلات الورقة كمفتاح نموذجي
-                </v-btn>
-                <v-btn size="small" variant="text" color="error" class="font-weight-bold" prepend-icon="mdi-delete-outline" @click="clearKey">
-                  مسح المفتاح
-                </v-btn>
+                  :click="useSheetAsKey"
+                />
+                <custom-btn
+                  type="show"
+                  label="مسح المفتاح"
+                  icon="mdi-delete-outline"
+                  color="error"
+                  variant="text"
+                  class="font-weight-bold"
+                  :click="clearKey"
+                />
               </div>
 
               <div class="key-grid-matrix">
                 <div v-for="q in activeQuestionsCount" :key="'key-q-' + q" class="key-input-card pa-2 rounded-lg border text-center bg-surface">
                   <span class="text-caption font-weight-bold text-medium-emphasis d-block mb-1">سـ {{ q }}</span>
                   <div class="d-flex justify-center gap-1">
-                    <v-btn
+                    <custom-btn
+                      type="show"
+                      :label="c"
+                      icon=""
+                      :color="answerKey[q] === c ? 'primary' : 'grey-lighten-2'"
+                      :variant="answerKey[q] === c ? 'flat' : 'outlined'"
                       v-for="c in getQuestionChoices(q)"
                       :key="'k-opt-' + q + '-' + c"
-                      size="x-small"
-                      :variant="answerKey[q] === c ? 'flat' : 'outlined'"
-                      :color="answerKey[q] === c ? 'primary' : 'grey-lighten-2'"
                       class="font-weight-black"
                       style="min-width: 22px; height: 22px; padding: 0;"
-                      @click="answerKey[q] = answerKey[q] === c ? '' : c"
-                    >
-                      {{ c }}
-                    </v-btn>
+                      :click="() => { answerKey[q] = answerKey[q] === c ? '' : c }"
+                    />
                   </div>
                 </div>
               </div>
@@ -677,29 +699,26 @@
 
         <!-- Footer Actions -->
         <div class="d-flex justify-space-between align-center flex-wrap gap-3">
-          <v-btn
+          <custom-btn
+            type="show"
+            label="الخطوة السابقة (تصدير الورقة)"
+            icon="mdi-arrow-right"
             variant="outlined"
-            rounded="lg"
-            size="large"
-            prepend-icon="mdi-arrow-right"
-            @click="currentStep = 0"
-          >
-            الخطوة السابقة (تصدير الورقة)
-          </v-btn>
+            :click="() => { currentStep = 0 }"
+          />
 
-          <v-btn
+          <custom-btn
+            type="show"
+            label="بدء التصحيح الآلي (AI OMR Pipeline)"
+            icon="mdi-play-circle"
             color="primary"
-            rounded="lg"
-            size="x-large"
+            variant="flat"
             elevation="3"
             class="font-weight-bold px-8"
             :disabled="!uploadedFile || isGrading"
             :loading="isGrading"
-            prepend-icon="mdi-play-circle"
-            @click="startGrading"
-          >
-            بدء التصحيح الآلي (AI OMR Pipeline)
-          </v-btn>
+            :click="startGrading"
+          />
         </div>
 
         <!-- شريط التقدم أثناء التصحيح -->
@@ -808,28 +827,24 @@
                 </v-chip>
               </div>
               <div class="d-flex gap-2">
-                <v-btn
+                <custom-btn
+                  type="show"
+                  label="إضافة ملفات أخرى"
+                  icon="mdi-plus"
                   color="primary"
                   variant="tonal"
-                  size="small"
-                  rounded="lg"
-                  prepend-icon="mdi-plus"
                   class="font-weight-bold"
-                  @click="$refs.batchFileInput.click()"
-                >
-                  إضافة ملفات أخرى
-                </v-btn>
-                <v-btn
+                  :click="() => { $refs.batchFileInput.click() }"
+                />
+                <custom-btn
+                  type="show"
+                  label="إفراغ القائمة"
+                  icon="mdi-trash-can-outline"
                   color="error"
                   variant="text"
-                  size="small"
-                  rounded="lg"
-                  prepend-icon="mdi-trash-can-outline"
                   class="font-weight-bold"
-                  @click="clearBatchFiles"
-                >
-                  إفراغ القائمة
-                </v-btn>
+                  :click="clearBatchFiles"
+                />
               </div>
             </div>
 
@@ -856,18 +871,17 @@
 
             <!-- Start Batch Processing CTA -->
             <div class="d-flex justify-end gap-3 align-center mt-4">
-              <v-btn
+              <custom-btn
+                type="show"
+                label="بدء التصحيح الضوئي الجماعي للدفعة (Bulk AI Grading)"
+                icon="mdi-rocket-launch"
                 color="primary"
-                rounded="xl"
-                size="x-large"
+                variant="flat"
                 elevation="3"
                 class="font-weight-black px-8"
-                prepend-icon="mdi-rocket-launch"
                 :loading="isBatchGrading"
-                @click="startBatchGrading"
-              >
-                بدء التصحيح الضوئي الجماعي للدفعة (Bulk AI Grading)
-              </v-btn>
+                :click="startBatchGrading"
+              />
             </div>
           </div>
 
@@ -939,28 +953,24 @@
               <div class="pa-4 bg-grey-lighten-4 d-flex justify-space-between align-center flex-wrap gap-2">
                 <h4 class="text-subtitle-1 font-weight-black mb-0">نتائج تصحيح أوراق الدفعة تفصيلياً</h4>
                 <div class="d-flex gap-2">
-                  <v-btn
+                  <custom-btn
+                    type="show"
+                    label="الانتقال لسجل الدرجات والكنترول"
+                    icon="mdi-clipboard-check-outline"
                     color="primary"
                     variant="tonal"
-                    size="small"
-                    rounded="lg"
-                    prepend-icon="mdi-clipboard-check-outline"
                     class="font-weight-bold"
-                    @click="$router.push(`/omr-gradebook${selectedExamId ? '?exam=' + selectedExamId : ''}`)"
-                  >
-                    الانتقال لسجل الدرجات والكنترول
-                  </v-btn>
-                  <v-btn
+                    :click="() => { $router.push(`/omr-gradebook${selectedExamId ? '?exam=' + selectedExamId : ''}`) }"
+                  />
+                  <custom-btn
+                    type="show"
+                    label="عرض في سجل التسليمات"
+                    icon="mdi-file-document-multiple-outline"
                     color="secondary"
                     variant="tonal"
-                    size="small"
-                    rounded="lg"
-                    prepend-icon="mdi-file-document-multiple-outline"
                     class="font-weight-bold"
-                    @click="$router.push('/omr-submissions')"
-                  >
-                    عرض في سجل التسليمات
-                  </v-btn>
+                    :click="() => { $router.push('/omr-submissions') }"
+                  />
                 </div>
               </div>
 
@@ -1010,14 +1020,16 @@
                       </v-chip>
                     </td>
                     <td class="text-center">
-                      <v-btn
-                        v-if="sheet.id"
+                      <custom-btn
+                        type="show"
+                        :isIcon="true"
+                        label="معاينة الورقة"
                         icon="mdi-eye-outline"
-                        size="small"
-                        variant="text"
                         color="primary"
+                        variant="text"
+                        v-if="sheet.id"
                         title="معاينة الورقة"
-                        @click="$router.push(`/omr-submissions/${sheet.id}`)"
+                        :click="() => { $router.push(`/omr-submissions/${sheet.id}`) }"
                       />
                     </td>
                   </tr>
@@ -1027,17 +1039,15 @@
 
             <!-- New Batch CTA -->
             <div class="d-flex justify-center mt-4">
-              <v-btn
-                variant="outlined"
+              <custom-btn
+                type="show"
+                label="بدء مسح دفعة أوراق جديدة"
+                icon="mdi-refresh"
                 color="primary"
-                rounded="xl"
-                size="large"
-                prepend-icon="mdi-refresh"
+                variant="outlined"
                 class="font-weight-bold px-6"
-                @click="resetBatch"
-              >
-                بدء مسح دفعة أوراق جديدة
-              </v-btn>
+                :click="resetBatch"
+              />
             </div>
           </div>
         </div>
@@ -1198,24 +1208,41 @@
 
       <!-- Action Buttons Bar -->
       <div class="d-flex justify-end gap-3 mb-6 flex-wrap">
-        <v-btn
+        <custom-btn
+          type="show"
+          label="تقرير التدقيق والتصحيح الإلكتروني (الرسمي)"
+          icon="mdi-file-document-check-outline"
           color="primary"
-          rounded="lg"
-          prepend-icon="mdi-file-document-check-outline"
+          variant="flat"
           class="font-weight-bold"
-          @click="showAuditReportModal = true"
-        >
-          تقرير التدقيق والتصحيح الإلكتروني (الرسمي)
-        </v-btn>
-        <v-btn color="primary" variant="tonal" rounded="lg" prepend-icon="mdi-printer" class="font-weight-bold" @click="printResult">
-          طباعة النتيجة
-        </v-btn>
-        <v-btn variant="outlined" rounded="lg" prepend-icon="mdi-code-json" class="font-weight-bold" @click="downloadJSON">
-          تصدير JSON
-        </v-btn>
-        <v-btn color="secondary" variant="tonal" rounded="lg" prepend-icon="mdi-refresh" class="font-weight-bold" @click="resetWorkflow">
-          تصحيح ورقة جديدة
-        </v-btn>
+          :click="() => { showAuditReportModal = true }"
+        />
+        <custom-btn
+          type="show"
+          label="طباعة النتيجة"
+          icon="mdi-printer"
+          color="primary"
+          variant="tonal"
+          class="font-weight-bold"
+          :click="printResult"
+        />
+        <custom-btn
+          type="show"
+          label="تصدير JSON"
+          icon="mdi-code-json"
+          variant="outlined"
+          class="font-weight-bold"
+          :click="downloadJSON"
+        />
+        <custom-btn
+          type="show"
+          label="تصحيح ورقة جديدة"
+          icon="mdi-refresh"
+          color="secondary"
+          variant="tonal"
+          class="font-weight-bold"
+          :click="resetWorkflow"
+        />
       </div>
 
       <!-- Main Results Split Layout -->
@@ -1229,28 +1256,26 @@
                 الورقة المُصحَّحة بدقة AI
               </h3>
               <div class="d-flex gap-2">
-                <v-btn
-                  v-if="annotatedUrl"
-                  size="small"
-                  variant="tonal"
+                <custom-btn
+                  type="show"
+                  label="تنزيل الصورة"
+                  icon="mdi-download"
                   color="secondary"
-                  prepend-icon="mdi-download"
-                  class="font-weight-bold"
-                  @click="downloadAnnotatedImage"
-                >
-                  تنزيل الصورة
-                </v-btn>
-                <v-btn
-                  v-if="annotatedUrl"
-                  size="small"
                   variant="tonal"
-                  color="primary"
-                  prepend-icon="mdi-magnify-plus-outline"
+                  v-if="annotatedUrl"
                   class="font-weight-bold"
-                  @click="openZoomModal('fit')"
-                >
-                  تكبير الورقة
-                </v-btn>
+                  :click="downloadAnnotatedImage"
+                />
+                <custom-btn
+                  type="show"
+                  label="تكبير الورقة"
+                  icon="mdi-magnify-plus-outline"
+                  color="primary"
+                  variant="tonal"
+                  v-if="annotatedUrl"
+                  class="font-weight-bold"
+                  :click="() => { openZoomModal('fit') }"
+                />
               </div>
             </div>
 
@@ -1341,16 +1366,15 @@
                       <div class="text-subtitle-2 font-weight-bold text-medium-emphasis">
                         لا توجد أسئلة مصنفة كـ «{{ filters.find(f => f.key === activeFilter)?.label }}»
                       </div>
-                      <v-btn
-                        size="small"
-                        variant="tonal"
+                      <custom-btn
+                        type="show"
+                        :label="`عرض كافة الأسئلة ( ${filterCount('all')} )`"
+                        icon="mdi-format-list-bulleted"
                         color="primary"
+                        variant="tonal"
                         class="mt-3 font-weight-bold"
-                        prepend-icon="mdi-format-list-bulleted"
-                        @click="activeFilter = 'all'"
-                      >
-                        عرض كافة الأسئلة ({{ filterCount('all') }})
-                      </v-btn>
+                        :click="() => { activeFilter = 'all' }"
+                      />
                     </td>
                   </tr>
 
@@ -1555,32 +1579,46 @@
 
           <!-- Zoom Controls -->
           <div class="d-flex align-center bg-grey-lighten-4 rounded-lg px-1 border">
-            <v-btn icon size="small" variant="text" :disabled="zoomLevel <= 0.4" @click="zoomOut">
-              <v-icon size="18">mdi-magnify-minus-outline</v-icon>
-            </v-btn>
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              icon="mdi-magnify-minus-outline"
+              variant="text"
+              :disabled="zoomLevel <= 0.4"
+              :click="zoomOut"
+            />
             <span class="text-caption font-weight-bold px-2 font-mono" style="min-width: 48px; text-align: center;">
               {{ Math.round(zoomLevel * 100) }}%
             </span>
-            <v-btn icon size="small" variant="text" :disabled="zoomLevel >= 3.0" @click="zoomIn">
-              <v-icon size="18">mdi-magnify-plus-outline</v-icon>
-            </v-btn>
-            <v-btn icon size="small" variant="text" title="إعادة الضبط" @click="resetZoom">
-              <v-icon size="16">mdi-refresh</v-icon>
-            </v-btn>
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              icon="mdi-magnify-plus-outline"
+              variant="text"
+              :disabled="zoomLevel >= 3.0"
+              :click="zoomIn"
+            />
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              label="إعادة الضبط"
+              icon="mdi-refresh"
+              variant="text"
+              title="إعادة الضبط"
+              :click="resetZoom"
+            />
           </div>
 
           <!-- Download Button -->
-          <v-btn
+          <custom-btn
+            type="show"
+            label="تنزيل الصورة"
+            icon="mdi-download"
             color="primary"
             variant="tonal"
-            size="small"
-            rounded="lg"
             class="font-weight-bold"
-            prepend-icon="mdi-download"
-            @click="downloadAnnotatedImage"
-          >
-            تنزيل الصورة
-          </v-btn>
+            :click="downloadAnnotatedImage"
+          />
         </div>
       </div>
 
@@ -1608,20 +1646,23 @@
       height="92vh"
     >
       <div class="d-flex align-center justify-end gap-2 mb-3 pb-2 border-b">
-        <v-btn
+        <custom-btn
+          type="show"
+          label="المفتاح النموذجي (100% تطابق)"
+          icon="mdi-shield-check"
           color="success"
           variant="tonal"
-          size="small"
-          rounded="lg"
-          prepend-icon="mdi-shield-check"
           class="font-weight-bold"
-          @click="loadOfficialKey"
-        >
-          المفتاح النموذجي (100% تطابق)
-        </v-btn>
-        <v-btn color="primary" variant="flat" size="small" rounded="lg" prepend-icon="mdi-printer" @click="printAuditReport">
-          طباعة النموذج
-        </v-btn>
+          :click="loadOfficialKey"
+        />
+        <custom-btn
+          type="show"
+          label="طباعة النموذج"
+          icon="mdi-printer"
+          color="primary"
+          variant="flat"
+          :click="printAuditReport"
+        />
       </div>
       <div class="overflow-y-auto pa-2 bg-grey-lighten-4 rounded-xl d-flex justify-center">
         <YemeniAuditReportSheet

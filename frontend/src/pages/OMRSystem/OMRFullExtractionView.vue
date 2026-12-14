@@ -13,16 +13,16 @@
       </div>
 
       <div class="d-flex align-center gap-2 flex-wrap">
-        <v-btn
-          v-if="submission && submission.status === 'completed'"
+        <custom-btn
+          type="show"
+          label="معالجة وثيقة جديدة"
+          icon="mdi-refresh"
           color="primary"
-          rounded="lg"
+          variant="flat"
+          v-if="submission && submission.status === 'completed'"
           class="font-weight-bold"
-          prepend-icon="mdi-refresh"
-          @click="reset"
-        >
-          معالجة وثيقة جديدة
-        </v-btn>
+          :click="reset"
+        />
       </div>
     </div>
 

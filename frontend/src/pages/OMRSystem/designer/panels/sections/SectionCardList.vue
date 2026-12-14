@@ -6,29 +6,25 @@
         أقسام الاختبار التفصيلية ({{ sectionsList.length }})
       </label>
       <div class="d-flex align-center gap-2">
-        <v-btn
-          v-if="sectionsList.length > 2 || hasDuplicateSectionTypes"
-          size="small"
-          variant="tonal"
+        <custom-btn
+          type="show"
+          label="دمج إلى قسمين (صح/خطأ + متعدد)"
+          icon="mdi-merge"
           color="secondary"
-          rounded="lg"
+          variant="tonal"
+          v-if="sectionsList.length > 2 || hasDuplicateSectionTypes"
           class="font-weight-bold"
-          prepend-icon="mdi-merge"
-          @click="$emit('merge-sections')"
-        >
-          دمج إلى قسمين (صح/خطأ + متعدد)
-        </v-btn>
-        <v-btn
-          size="small"
+          :click="() => { $emit('merge-sections') }"
+        />
+        <custom-btn
+          type="show"
+          label="إضافة قسم جديد"
+          icon="mdi-plus"
           color="primary"
           variant="flat"
-          rounded="lg"
           class="font-weight-bold"
-          prepend-icon="mdi-plus"
-          @click="$emit('add-section')"
-        >
-          إضافة قسم جديد
-        </v-btn>
+          :click="() => { $emit('add-section') }"
+        />
       </div>
     </div>
 
@@ -56,30 +52,36 @@
           </div>
 
           <div class="d-flex align-center gap-1">
-            <v-btn
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              label="تحريك لأعلى"
               icon="mdi-arrow-up"
-              size="x-small"
               variant="text"
               :disabled="idx === 0"
               title="تحريك لأعلى"
-              @click="$emit('move-section', idx, 'up')"
+              :click="() => { $emit('move-section', idx, 'up') }"
             />
-            <v-btn
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              label="تحريك لأسفل"
               icon="mdi-arrow-down"
-              size="x-small"
               variant="text"
               :disabled="idx === sectionsList.length - 1"
               title="تحريك لأسفل"
-              @click="$emit('move-section', idx, 'down')"
+              :click="() => { $emit('move-section', idx, 'down') }"
             />
-            <v-btn
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              label="حذف هذا القسم"
               icon="mdi-delete-outline"
-              size="x-small"
-              variant="text"
               color="error"
+              variant="text"
               :disabled="sectionsList.length <= 1"
               title="حذف هذا القسم"
-              @click="$emit('remove-section', idx)"
+              :click="() => { $emit('remove-section', idx) }"
             />
           </div>
         </div>
@@ -156,17 +158,16 @@
     </div>
 
     <!-- Add Section Button -->
-    <v-btn
+    <custom-btn
+      type="show"
+      label="إضافة قسم جديد"
+      icon="mdi-plus-circle-outline"
       color="primary"
       variant="tonal"
-      rounded="lg"
       block
       class="font-weight-bold mt-3"
-      prepend-icon="mdi-plus-circle-outline"
-      @click="$emit('add-section')"
-    >
-      إضافة قسم جديد
-    </v-btn>
+      :click="() => { $emit('add-section') }"
+    />
   </div>
 </template>
 

@@ -43,16 +43,15 @@
           </v-btn>
         </v-btn-toggle>
 
-        <v-btn
+        <custom-btn
+          type="show"
+          label="طباعة الورقة الرسمية"
+          icon="mdi-printer"
           color="primary"
-          size="small"
-          rounded="lg"
+          variant="flat"
           class="font-weight-bold px-4"
-          prepend-icon="mdi-printer"
-          @click="printOfficialPaper"
-        >
-          طباعة الورقة الرسمية
-        </v-btn>
+          :click="printOfficialPaper"
+        />
       </div>
     </div>
 
@@ -190,7 +189,7 @@
     <!-- ════════════════════════════════════════════════════════════ -->
     <div v-if="isA3Landscape" class="exam-sheet-frame" :class="hasSecondPage ? 'columns-two' : 'columns-one'">
       <!-- COLUMN 1 (RIGHT): HEADER + CONSTANTS + TF + MCQ PART 1 -->
-      <div class="sheet-column column-right">
+      <div ref="col1BoxRef" class="sheet-column column-right">
         <!-- Authentic Huge HORIZONTAL Serif Halftone Watermark strictly BELOW the Header (3 stamps) -->
         <div v-if="showWatermark && effectiveWatermarkText" class="paper-watermark-layer" aria-hidden="true">
           <span
@@ -201,7 +200,7 @@
           >{{ effectiveWatermarkText }}</span>
         </div>
 
-        <div class="sheet-foreground">
+        <div ref="col1FgRef" class="sheet-foreground">
           <QuestionPaperHeader
             :is-english="isEnglish"
             :governorate="displayGovernorate"
@@ -331,7 +330,7 @@
     <div v-else class="a4-pages-wrapper">
       <!-- PAGE 1 (A4) -->
       <div class="a4-sheet-page sheet-page-1">
-        <div class="page-content-wrapper">
+        <div ref="col1BoxRef" class="page-content-wrapper">
           <div v-if="showWatermark && effectiveWatermarkText" class="paper-watermark-layer" aria-hidden="true">
             <span
               v-for="n in 3"
@@ -341,7 +340,7 @@
             >{{ effectiveWatermarkText }}</span>
           </div>
 
-          <div class="sheet-foreground">
+          <div ref="col1FgRef" class="sheet-foreground">
             <QuestionPaperHeader
               :is-english="isEnglish"
               :governorate="displayGovernorate"
@@ -522,6 +521,10 @@ const mmRulerRef = ref<HTMLElement | null>(null)
 const measureTopRef = ref<HTMLElement | null>(null)
 const measureMcqHostRef = ref<HTMLElement | null>(null)
 const measureBottomRef = ref<HTMLElement | null>(null)
+const col1BoxRef = ref<HTMLElement | null>(null)
+const col1FgRef = ref<HTMLElement | null>(null)
+let lastMeasuredMcqHeights: number[] = []
+let closedLoopPassCount = 0
 
 const props = withDefaults(
   defineProps<{
@@ -921,14 +924,23 @@ function runDomMeasurement() {
   const page2FixedBottomPx = measureBottomRef.value.getBoundingClientRect().height
 
   const mcqCount = mcqQuestions.value.length
-  const mcqHeightsPx: number[] = new Array(mcqCount).fill(0)
+  // Measure exact vertical span (maxBottom - minTop) per question so <td rowspan="2"> never double-counts the options row!
+  const mcqTops: number[] = new Array(mcqCount).fill(Infinity)
+  const mcqBottoms: number[] = new Array(mcqCount).fill(-Infinity)
   const rows = measureMcqHostRef.value.querySelectorAll('tr[data-mcq-idx]')
   rows.forEach((tr) => {
     const idx = Number(tr.getAttribute('data-mcq-idx'))
     if (!Number.isNaN(idx) && idx >= 0 && idx < mcqCount) {
-      mcqHeightsPx[idx] += tr.getBoundingClientRect().height
+      const rect = tr.getBoundingClientRect()
+      if (rect.height > 0) {
+        if (rect.top < mcqTops[idx]) mcqTops[idx] = rect.top
+        if (rect.bottom > mcqBottoms[idx]) mcqBottoms[idx] = rect.bottom
+      }
     }
   })
+  const mcqHeightsPx: number[] = mcqTops.map((top, i) =>
+    Number.isFinite(top) && Number.isFinite(mcqBottoms[i]) ? Math.max(0, mcqBottoms[i] - top) : 0
+  )
 
   const { splitIndex, recommendedDensity, fitsTwoPages, totalOverflowRatio } = computeAutoFitSplit({
     usablePageHeightPx,
@@ -937,7 +949,10 @@ function runDomMeasurement() {
     page2FixedBottomPx,
   })
 
+  lastMeasuredMcqHeights = mcqHeightsPx
+  closedLoopPassCount = 0
   measuredSplitIndex.value = splitIndex
+  nextTick(() => window.requestAnimationFrame(verifyRealCol1Fit))
 
   if (fitsTwoPages || refinePassCount >= 3) return
 
@@ -963,6 +978,40 @@ function runDomMeasurement() {
   }
 }
 
+/**
+ * Closed-loop verification against the ACTUAL rendered Page 1 box:
+ * pulls in any remaining MCQ that physically fits or backs off 1 row if overflowing.
+ */
+function verifyRealCol1Fit() {
+  if (!col1BoxRef.value || !col1FgRef.value || measuredSplitIndex.value === null) return
+  if (closedLoopPassCount >= 6) return
+  const boxH = col1BoxRef.value.clientHeight
+  const fgH = col1FgRef.value.getBoundingClientRect().height
+  if (!boxH || boxH < 200 || !fgH) return
+
+  const curSplit = measuredSplitIndex.value
+  const totalMcq = mcqQuestions.value.length
+  const slackPx = boxH - fgH
+
+  // If overflowing the actual 294mm box, back off 1 question
+  if (slackPx < -1 && curSplit > 1) {
+    closedLoopPassCount += 1
+    measuredSplitIndex.value = curSplit - 1
+    nextTick(() => window.requestAnimationFrame(verifyRealCol1Fit))
+    return
+  }
+
+  // If next question cleanly fits inside actual remaining slack, pull it into Page 1
+  if (curSplit < totalMcq) {
+    const nextH = lastMeasuredMcqHeights[curSplit] || 0
+    if (nextH > 0 && slackPx >= nextH + 2) {
+      closedLoopPassCount += 1
+      measuredSplitIndex.value = curSplit + 1
+      nextTick(() => window.requestAnimationFrame(verifyRealCol1Fit))
+    }
+  }
+}
+
 function scheduleMeasure() {
   if (measureTimer !== null) window.clearTimeout(measureTimer)
   measureTimer = window.setTimeout(() => {
@@ -982,7 +1031,7 @@ function onQuestionImageLoaded(payload: { src: string; width: number; height: nu
 }
 
 watch(
-  () => [props.questions, props.constantsImages, props.allowCalculator, props.calculatorPolicy, props.showStudentBar, props.densityOverride],
+  () => [props.questions, props.constantsImages, props.allowCalculator, props.calculatorPolicy, props.showStudentBar, props.densityOverride, paperSizeSetting.value],
   () => {
     autoDensity.value = 'normal'
     autoImgScale.value = 1
@@ -993,13 +1042,35 @@ watch(
   { deep: false }
 )
 
+let rootResizeObserver: ResizeObserver | null = null
+
 onMounted(() => {
   ensureSharedPaperStylesInjected()
   nextTick(() => scheduleMeasure())
+  if (typeof document !== 'undefined' && (document as any).fonts) {
+    Promise.allSettled([
+      (document as any).fonts.load('400 12px MinistryArabic'),
+      (document as any).fonts.load('700 12px MinistryArabic'),
+      (document as any).fonts.ready,
+    ]).then(() => scheduleMeasure())
+  }
+  if (typeof ResizeObserver !== 'undefined' && paperRootRef.value) {
+    rootResizeObserver = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect
+      if (rect && rect.width > 100 && rect.height > 100) {
+        scheduleMeasure()
+      }
+    })
+    rootResizeObserver.observe(paperRootRef.value)
+  }
 })
 
 onBeforeUnmount(() => {
   if (measureTimer !== null) window.clearTimeout(measureTimer)
+  if (rootResizeObserver) {
+    rootResizeObserver.disconnect()
+    rootResizeObserver = null
+  }
 })
 
 // ── Diagnostics Readiness ────────────────────────────────────────────────────
@@ -1070,20 +1141,20 @@ defineExpose({
 .a3-spread-mode {
   width: 420mm;
   min-height: 297mm;
-  padding: 5.5mm 6.5mm;
+  padding: 1.5mm 2mm;
   margin: 0 auto;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
 }
 .a3-spread-mode .exam-sheet-frame.columns-two {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4mm;
+  gap: 2.5mm;
   width: 100%;
   align-items: stretch;
 }
 .a3-spread-mode .exam-sheet-frame.columns-one {
   display: block;
-  width: 201.5mm;
+  width: 206mm;
   margin: 0 auto;
 }
 
@@ -1102,7 +1173,7 @@ defineExpose({
 .a4-sheet-page {
   width: 210mm;
   min-height: 297mm;
-  padding: 5.5mm 6.5mm;
+  padding: 1.5mm 2mm;
   margin: 0 auto;
   background-color: #ffffff;
   border: 1px solid #d4d4d8;

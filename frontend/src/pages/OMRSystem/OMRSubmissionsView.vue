@@ -562,16 +562,15 @@
         <div class="d-flex align-center justify-space-between flex-wrap gap-3">
           <!-- مسار التنقل وزر العودة -->
           <div class="d-flex align-center gap-3 flex-wrap">
-            <v-btn
+            <custom-btn
+              type="show"
+              label="العودة للهيكل الإداري"
+              icon="mdi-arrow-right"
               color="primary"
               variant="tonal"
-              rounded="lg"
               class="font-weight-bold"
-              prepend-icon="mdi-arrow-right"
-              @click="returnToMaster"
-            >
-              العودة للهيكل الإداري
-            </v-btn>
+              :click="returnToMaster"
+            />
 
             <v-divider vertical class="mx-1" />
 
@@ -658,18 +657,16 @@
               label="إلغاء الفلترة"
               class="font-weight-bold"
             />
-            <v-btn
-              v-if="selectedExamId"
+            <custom-btn
+              type="show"
+              label="كشف الرصد"
+              icon="mdi-clipboard-list-outline"
               color="indigo"
               variant="tonal"
-              size="small"
-              rounded="lg"
+              v-if="selectedExamId"
               class="font-weight-bold"
-              prepend-icon="mdi-clipboard-list-outline"
-              @click="$router.push(`/omr-gradebook?exam=${selectedExamId}`)"
-            >
-              كشف الرصد
-            </v-btn>
+              :click="() => { $router.push(`/omr-gradebook?exam=${selectedExamId}`) }"
+            />
           </v-col>
         </v-row>
       </filter-fields>
@@ -887,19 +884,24 @@
             يمكنك فتح سجل أوراق أي اختبار مستقل أو استعراض السجل الشامل للمركز
           </div>
           <div class="d-flex gap-2">
-            <v-btn variant="tonal" color="grey" rounded="lg" class="font-weight-bold px-4" @click="schoolExamsDialog = false">
-              إغلاق
-            </v-btn>
-            <v-btn
+            <custom-btn
+              type="show"
+              label="إغلاق"
+              icon="mdi-close"
+              color="grey"
+              variant="tonal"
+              class="font-weight-bold px-4"
+              :click="() => { schoolExamsDialog = false }"
+            />
+            <custom-btn
+              type="show"
+              label="فتح سجل أوراق المركز بالكامل"
+              icon="mdi-file-document-multiple-outline"
               color="indigo"
               variant="flat"
-              rounded="lg"
-              prepend-icon="mdi-file-document-multiple-outline"
               class="font-weight-bold px-4"
-              @click="openSchoolSubmissions(selectedSchoolDialogItem); schoolExamsDialog = false;"
-            >
-              فتح سجل أوراق المركز بالكامل
-            </v-btn>
+              :click="() => { openSchoolSubmissions(selectedSchoolDialogItem); schoolExamsDialog = false; }"
+            />
           </div>
         </div>
       </template>
@@ -939,19 +941,24 @@
             درجة الورقة: {{ previewSubmission?.total_score ?? '-' }}
           </v-chip>
           <div class="d-flex gap-2">
-            <v-btn variant="tonal" color="grey" rounded="lg" class="font-weight-bold px-4" @click="imagePreviewDialog = false">
-              إغلاق
-            </v-btn>
-            <v-btn
+            <custom-btn
+              type="show"
+              label="إغلاق"
+              icon="mdi-close"
+              color="grey"
+              variant="tonal"
+              class="font-weight-bold px-4"
+              :click="() => { imagePreviewDialog = false }"
+            />
+            <custom-btn
+              type="show"
+              label="فحص تفاصيل الورقة الكاملة"
+              icon="mdi-file-eye-outline"
               color="primary"
               variant="flat"
-              rounded="lg"
               class="font-weight-bold px-4"
-              prepend-icon="mdi-file-eye-outline"
-              @click="imagePreviewDialog = false; navigateToDetail(previewSubmission);"
-            >
-              فحص تفاصيل الورقة الكاملة
-            </v-btn>
+              :click="() => { imagePreviewDialog = false; navigateToDetail(previewSubmission); }"
+            />
           </div>
         </div>
       </template>
@@ -969,7 +976,13 @@
     <v-snackbar v-model="snackbar.show" :color="snackbar.color" timeout="4000" location="top left">
       {{ snackbar.text }}
       <template #actions>
-        <v-btn variant="text" @click="snackbar.show = false">إغلاق</v-btn>
+        <custom-btn
+          type="show"
+          label="إغلاق"
+          icon="mdi-close"
+          variant="text"
+          :click="() => { snackbar.show = false }"
+        />
       </template>
     </v-snackbar>
   </div>

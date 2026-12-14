@@ -2,737 +2,491 @@
   <custom-dialog
     :model-value="modelValue"
     title="إنشاء طلب طباعة رسمي للاختبار"
-    width="1040"
+    width="980"
     height="90vh"
     persistent
     @update:model-value="$emit('update:modelValue', $event)"
   >
-    <div class="text-caption text-medium-emphasis mb-4 pb-3 border-b">
-      إصدار أمر إرسال رسمي للمطبعة مع التوزيع التلقائي للنماذج وتوثيق احتياط الطوارئ
+    <!-- Loading State -->
+    <div v-if="loadingDetails" class="text-center py-12">
+      <v-progress-circular indeterminate color="primary" size="40" class="mb-3" />
+      <div class="text-body-2 font-weight-medium text-high-emphasis">جاري تجهيز بيانات الاختبار وتوزيع المراكز والنماذج...</div>
     </div>
 
-    <!-- Loading State -->
-        <div v-if="loadingDetails" class="text-center py-10">
-          <v-progress-circular indeterminate color="primary" size="46" class="mb-3" />
-          <div class="text-subtitle-2 font-weight-black text-high-emphasis">جاري استرجاع بيانات الاختبار وتوزيع الطلاب والمراكز من قاعدة البيانات...</div>
-          <div class="text-caption text-medium-emphasis">يتم احتساب النماذج والكميات الأساسية تلقائياً بنسبة 100%</div>
+    <div v-else class="official-print-dialog">
+      <!-- ════════════════════════════════════════════════════════════ -->
+      <!-- شاشة تأكيد تسجيل الطلب (إيصال رسمي نظيف)                      -->
+      <!-- ════════════════════════════════════════════════════════════ -->
+      <div v-if="submitSuccess" class="py-4 px-2">
+        <div class="official-receipt-banner rounded-lg pa-4 mb-5 d-flex align-center gap-3">
+          <div class="receipt-check-box">
+            <v-icon size="24" color="white">mdi-check</v-icon>
+          </div>
+          <div>
+            <div class="text-subtitle-1 font-weight-bold text-high-emphasis">
+              تم تسجيل طلب الطباعة وإحالته للجنة الاعتماد
+            </div>
+            <div class="text-caption text-medium-emphasis">
+              رقم الطلب المرجعي: <span class="font-mono font-weight-bold text-primary">{{ orderNumber }}</span>
+              — متاح الآن للمتابعة والجدولة في سجل الطلبات.
+            </div>
+          </div>
         </div>
 
-        <div v-else>
-          <!-- ════════════════════════════════════════════════════════════ -->
-          <!-- شاشة تأكيد النجاح والخطوات التالية بعد الاعتماد الرسمي        -->
-          <!-- ════════════════════════════════════════════════════════════ -->
-          <div v-if="submitSuccess" class="pa-4 pa-sm-8 text-center animate-fade-in">
-            <v-avatar color="primary" variant="tonal" size="68" rounded="2xl" class="mb-3">
-              <v-icon size="36" color="primary">mdi-printer-check</v-icon>
-            </v-avatar>
-            <h3 class="text-h6 font-weight-black text-high-emphasis mb-1">
-              تم توثيق وإرسال طلب الطباعة بنجاح!
-            </h3>
-            <p class="text-body-2 text-medium-emphasis mb-5">
-              تم تسجيل طلب الطباعة رسمياً وإرساله للجنة برقم:
-              <strong class="text-primary font-mono font-weight-black">{{ orderNumber }}</strong>
-              <br />
-              <span class="text-caption text-primary font-weight-bold">الطلب الآن في تبويب [الطلبات] وهو بانتظار الاعتماد والجدولة الرسمية</span>
-            </p>
+        <div class="official-receipt-grid rounded-lg border mb-5">
+          <div class="receipt-row">
+            <span class="receipt-label">رقم طلب الطباعة</span>
+            <span class="receipt-value font-mono text-primary font-weight-bold">{{ orderNumber }}</span>
+          </div>
+          <div class="receipt-row">
+            <span class="receipt-label">الجهة المنفذة (المطبعة)</span>
+            <span class="receipt-value">{{ form.targetFacility }}</span>
+          </div>
+          <div class="receipt-row">
+            <span class="receipt-label">النطاق المشمول</span>
+            <span class="receipt-value">{{ filteredSchoolsCount }} مراكز • <span class="font-mono">{{ filteredTotalStudents }}</span> طالباً</span>
+          </div>
+          <div class="receipt-row">
+            <span class="receipt-label">حصة الاحتياط المعتمدة</span>
+            <span class="receipt-value font-mono" :class="totalReserveSum > 0 ? 'text-amber-darken-3' : 'text-medium-emphasis'">
+              {{ totalReserveSum > 0 ? `+${totalReserveSum} (موثقة بتفويض)` : '0 (بدون احتياط)' }}
+            </span>
+          </div>
+          <div class="receipt-row receipt-row-total">
+            <span class="receipt-label">إجمالي المطبوعات المطلوبة</span>
+            <span class="receipt-value font-mono text-primary font-weight-bold">{{ grandTotalToPrint }} ورقة / كراسة</span>
+          </div>
+        </div>
 
-            <!-- ملخص الأمر المعتمد الموجه للمطبعة بأيقونات موحدة وتنسيق أنيق -->
-            <div class="main-card pa-4 pa-sm-5 rounded-2xl border bg-surface text-right mb-6 mx-auto elevation-1" style="max-width: 650px;">
-              <!-- 1. رقم أمر الطباعة -->
-              <div class="d-flex align-center justify-space-between mb-3 pb-3 border-b flex-wrap gap-2">
-                <div class="summary-item-header">
-                  <v-avatar color="primary" variant="tonal" size="34" rounded="lg" class="summary-item-avatar me-3">
-                    <v-icon size="18" color="primary">mdi-barcode</v-icon>
-                  </v-avatar>
-                  <span class="text-body-2 font-weight-medium text-medium-emphasis">رقم طلب الطباعة:</span>
-                </div>
-                <div class="center-count-badge px-3 py-1 font-mono font-weight-black text-primary text-subtitle-2">
-                  {{ orderNumber }}
-                </div>
-              </div>
+        <div class="d-flex align-center justify-center gap-3 flex-wrap">
+          <custom-btn
+            type="show"
+            label="الانتقال لسجل الطلبات"
+            icon="mdi-format-list-bulleted"
+            color="primary"
+            variant="flat"
+            :click="goToRegistry"
+          />
+          <custom-btn
+            type="show"
+            label="معاينة استمارة الطلب (A4)"
+            icon="mdi-file-document-outline"
+            color="secondary"
+            variant="tonal"
+            :click="() => { manifestDialog = true }"
+          />
+          <custom-btn
+            type="show"
+            label="إغلاق"
+            icon="mdi-close"
+            variant="outlined"
+            color="secondary"
+            :click="() => { $emit('update:modelValue', false) }"
+          />
+        </div>
+      </div>
 
-              <!-- 2. إجمالي المطبوعات المطلوبة -->
-              <div class="d-flex align-center justify-space-between mb-3 pb-3 border-b flex-wrap gap-2">
-                <div class="summary-item-header">
-                  <v-avatar color="primary" variant="tonal" size="34" rounded="lg" class="summary-item-avatar me-3">
-                    <v-icon size="18" color="primary">mdi-printer-check</v-icon>
-                  </v-avatar>
-                  <span class="text-body-2 font-weight-medium text-medium-emphasis">إجمالي المطبوعات المطلوبة:</span>
-                </div>
-                <div class="center-count-badge px-3 py-1 font-mono font-weight-black text-subtitle-2 text-high-emphasis">
-                  {{ grandTotalToPrint }} ورقة/كراسة
-                </div>
-              </div>
+      <!-- ════════════════════════════════════════════════════════════ -->
+      <!-- نموذج إنشاء طلب الطباعة الرسمي                                -->
+      <!-- ════════════════════════════════════════════════════════════ -->
+      <v-form v-else ref="formRef" @submit.prevent="submitPrintOrder">
+        <!-- تنبيه الإرجاع للتعديل إن وُجد -->
+        <v-alert
+          v-if="examReturnReason"
+          type="warning"
+          variant="tonal"
+          rounded="lg"
+          density="comfortable"
+          class="mb-4"
+          icon="mdi-keyboard-return"
+        >
+          <div class="text-body-2 font-weight-bold mb-1">
+            طلب مرتجع للتعديل من لجنة الاعتماد
+          </div>
+          <div class="text-caption">
+            <strong>السبب:</strong> {{ examReturnReason }}
+            <span v-if="examReturnNotes"> — <strong>ملاحظات:</strong> {{ examReturnNotes }}</span>
+          </div>
+        </v-alert>
 
-              <!-- 3. الجهة المنفذة للطباعة -->
-              <div class="d-flex align-center justify-space-between mb-3 pb-3 border-b flex-wrap gap-2">
-                <div class="summary-item-header">
-                  <v-avatar color="primary" variant="tonal" size="34" rounded="lg" class="summary-item-avatar me-3">
-                    <v-icon size="18" color="primary">mdi-domain</v-icon>
-                  </v-avatar>
-                  <span class="text-body-2 font-weight-medium text-medium-emphasis">الجهة المنفذة للطباعة:</span>
-                </div>
-                <span class="font-weight-bold text-body-2 text-high-emphasis">{{ form.targetFacility }}</span>
-              </div>
-
-              <!-- 4. المراكز والطلاب المشمولون -->
-              <div class="d-flex align-center justify-space-between mb-3 pb-3 border-b flex-wrap gap-2">
-                <div class="summary-item-header">
-                  <v-avatar color="primary" variant="tonal" size="34" rounded="lg" class="summary-item-avatar me-3">
-                    <v-icon size="18" color="primary">mdi-school-outline</v-icon>
-                  </v-avatar>
-                  <span class="text-body-2 font-weight-medium text-medium-emphasis">المراكز والطلاب المشمولون:</span>
-                </div>
-                <div class="d-flex align-center gap-2">
-                  <div class="center-count-badge px-2.5 py-0.5 text-caption font-weight-bold">
-                    {{ filteredSchoolsCount }} مراكز
-                  </div>
-                  <div class="center-count-badge px-2.5 py-0.5 text-caption font-weight-bold font-mono">
-                    {{ filteredTotalStudents }} طالباً
-                  </div>
-                </div>
-              </div>
-
-              <!-- 5. حصة الاحتياط المعتمدة -->
-              <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-                <div class="summary-item-header">
-                  <v-avatar color="primary" variant="tonal" size="34" rounded="lg" class="summary-item-avatar me-3">
-                    <v-icon size="18" color="primary">mdi-shield-check-outline</v-icon>
-                  </v-avatar>
-                  <span class="text-body-2 font-weight-medium text-medium-emphasis">حصة الاحتياط المعتمدة:</span>
-                </div>
-                <div :class="totalReserveSum > 0 ? 'unified-badge-warning' : 'center-count-badge'" class="px-3 py-1 text-caption font-weight-black font-mono">
-                  {{ totalReserveSum > 0 ? `+${totalReserveSum} (موثقة بتفويض رسمي)` : 'بدون احتياط (0)' }}
-                </div>
-              </div>
+        <!-- شريط تعريف الاختبار الرسمي -->
+        <div class="official-exam-strip rounded-lg pa-3 px-4 mb-5 d-flex align-center justify-space-between flex-wrap gap-3">
+          <div>
+            <div class="text-subtitle-2 font-weight-bold text-high-emphasis mb-1">
+              {{ examTitle }}
             </div>
-
-            <!-- أزرار الإجراءات الفورية والمباشرة -->
-            <div class="d-flex align-center justify-center gap-3 flex-wrap">
-              <v-btn
-                color="primary"
-                variant="flat"
-                rounded="lg"
-                size="large"
-                class="font-weight-bold px-6 shadow-sm"
-                prepend-icon="mdi-format-list-bulleted"
-                @click="goToRegistry"
-              >
-                الانتقال لسجل الطلبات لمتابعة واعتماد الطلب
-              </v-btn>
-
-              <v-btn
-                color="secondary"
-                variant="tonal"
-                rounded="lg"
-                size="large"
-                class="font-weight-bold px-5"
-                prepend-icon="mdi-file-document-outline"
-                @click="manifestDialog = true"
-              >
-                معاينة وطباعة استمارة طلب الطباعة (A4)
-              </v-btn>
-
-              <v-btn
-                variant="outlined"
-                rounded="lg"
-                size="large"
-                class="font-weight-bold px-4"
-                @click="$emit('update:modelValue', false)"
-              >
-                إغلاق
-              </v-btn>
+            <div class="d-flex align-center flex-wrap gap-2 text-caption text-medium-emphasis">
+              <span class="d-inline-flex align-center gap-1">
+                <v-icon size="14" color="primary">mdi-school-outline</v-icon>
+                {{ displayStageName }}
+              </span>
+              <span class="text-disabled">•</span>
+              <span class="d-inline-flex align-center gap-1 text-primary font-weight-medium">
+                <v-icon size="14" color="primary">mdi-book-open-page-variant-outline</v-icon>
+                {{ displaySubjectName }}
+              </span>
+              <span v-if="examCode" class="text-disabled">•</span>
+              <span v-if="examCode" class="font-mono">{{ examCode }}</span>
             </div>
           </div>
 
-          <v-form v-else ref="formRef" @submit.prevent="submitPrintOrder">
-            <!-- تنبيه في حال كان الطلب مرتجعاً للتعديل -->
-            <v-alert
-              v-if="examReturnReason"
-              type="warning"
-              variant="tonal"
-              rounded="xl"
-              class="mb-4 font-weight-medium border"
-              icon="mdi-keyboard-return"
-            >
-              <div class="text-subtitle-2 font-weight-black mb-1">
-                تم إرجاع طلب طباعة هذا الاختبار للتعديل من قِبل لجنة الاعتماد
-              </div>
-              <div class="text-body-2">
-                <strong>سبب الإرجاع:</strong> {{ examReturnReason }}
-              </div>
-              <div v-if="examReturnNotes" class="text-caption text-medium-emphasis mt-1">
-                <strong>ملاحظات اللجنة:</strong> {{ examReturnNotes }}
-              </div>
-            </v-alert>
-
-            <!-- ════════════════════════════════════════════════════════════ -->
-            <!-- بطاقة تعريف الاختبار المستهدف (Exam Header Banner)         -->
-            <!-- ════════════════════════════════════════════════════════════ -->
-            <div class="main-card pa-3 px-4 rounded-xl mb-4 border d-flex align-center justify-space-between flex-wrap gap-3">
-              <div class="d-flex align-center gap-3">
-                <v-avatar color="primary" variant="tonal" size="38" rounded="lg">
-                  <v-icon size="20" color="primary">mdi-file-document-check-outline</v-icon>
-                </v-avatar>
-                <div>
-                  <div class="font-weight-black text-body-2 text-high-emphasis">
-                    {{ examTitle }}
-                  </div>
-                  <div class="exam-badges-bar mt-2">
-                    <div class="center-count-badge badge-spaced">
-                      <v-icon size="14" color="primary">mdi-school</v-icon>
-                      <span>{{ displayStageName }}</span>
-                    </div>
-                    <div class="center-count-badge unified-badge-warning badge-spaced">
-                      <v-icon size="14" color="amber-darken-3">mdi-book-open-outline</v-icon>
-                      <span>{{ displaySubjectName }}</span>
-                    </div>
-                    <div class="center-count-badge unified-badge-default badge-spaced font-mono">
-                      <v-icon size="14">mdi-identifier</v-icon>
-                      <span>{{ examCode }}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="d-flex align-center gap-4">
-                <div class="text-left text-sm-right">
-                  <div class="text-caption text-medium-emphasis">الطلاب المشمولون</div>
-                  <div class="font-mono font-weight-black text-subtitle-1 text-primary lh-1">
-                    {{ filteredTotalStudents }} <span class="text-caption font-weight-regular text-medium-emphasis">طالباً</span>
-                  </div>
-                </div>
-                <div class="text-left text-sm-right border-s ps-4">
-                  <div class="text-caption text-medium-emphasis">المراكز الامتحانية</div>
-                  <div class="font-mono font-weight-black text-subtitle-1 text-secondary lh-1">
-                    {{ filteredSchoolsCount }} <span class="text-caption font-weight-regular text-medium-emphasis">مركزاً</span>
-                  </div>
-                </div>
-              </div>
+          <div class="d-flex align-center gap-3">
+            <div class="exam-kpi-box exam-kpi-primary">
+              <span class="exam-kpi-label">الطلاب المشمولون</span>
+              <span class="exam-kpi-val font-mono">{{ filteredTotalStudents }}</span>
             </div>
-
-            <!-- ════════════════════════════════════════════════════════════ -->
-            <!-- 1. الفلاتر الموحدة ونطاق المراكز المستهدفة (filter-fields)     -->
-            <!-- مع أيقونات رسمية ونافذة منبثقة موحدة وأنيقة لاختيار المراكز   -->
-            <!-- ════════════════════════════════════════════════════════════ -->
-            <filter-fields
-              label="خيارات التصفية ونطاق المراكز الامتحانية المستهدفة"
-              prepend-icon="mdi-filter-variant"
-              class="main-card pa-4 rounded-xl mb-4 border"
-            >
-              <v-row class="align-start filter-fields-row">
-                <!-- المحافظة (AutoList مع أيقونة رسمية وزر إلغاء X مدمج) -->
-                <auto-list
-                  v-model="filterGovernorate"
-                  :objects="governorateSelectObjects"
-                  name="Governorate"
-                  label="المحافظة"
-                  placeholder="المحافظة"
-                  cols="4"
-                  :add="false"
-                  @update:modelValue="onGovernorateChange"
-                />
-
-                <!-- المديرية (AutoList مع أيقونة رسمية وزر إلغاء X مدمج) -->
-                <auto-list
-                  v-model="filterDirectorate"
-                  :objects="directorateSelectObjects"
-                  name="DirectorateByGovernorate"
-                  label="المديرية"
-                  placeholder="المديرية"
-                  cols="4"
-                  :add="false"
-                  @update:modelValue="onDirectorateChange"
-                />
-
-                <!-- المراكز الامتحانية المستهدفة (حقل موحد بأيقونة وزر إلغاء X وزر تحديد) -->
-                <v-col cols="12" sm="12" md="4" class="py-2">
-                  <v-text-field
-                    :model-value="centersFieldSummary"
-                    label="المراكز الامتحانية المشمولة *"
-                    readonly
-                    clearable
-                    variant="outlined"
-                    density="compact"
-                    rounded="lg"
-                    color="primary"
-                    :hide-details="true"
-                    class="cursor-pointer"
-                    @click="centersDialog = true"
-                    @click:clear.stop="resetAllSchools"
-                  >
-                    <template #prepend-inner>
-                      <v-icon size="20">mdi-domain</v-icon>
-                    </template>
-                    <template #append-inner>
-                      <v-btn
-                        size="x-small"
-                        variant="tonal"
-                        color="primary"
-                        class="font-weight-bold rounded-lg px-2"
-                        @click.stop="centersDialog = true"
-                      >
-                        <v-icon start size="14">mdi-tune-variant</v-icon>
-                        تحديد ({{ selectedSchoolNames.length }})
-                      </v-btn>
-                    </template>
-                  </v-text-field>
-                </v-col>
-              </v-row>
-            </filter-fields>
-
-            <!-- ════════════════════════════════════════════════════════════ -->
-            <!-- 2. المواعيد الزمنية والجهة المنفذة                            -->
-            <!-- مرتبة ومتناسقة في خط أفقي واحد بأيقونات وارتفاعات موحدة       -->
-            <!-- ════════════════════════════════════════════════════════════ -->
-            <div class="main-card pa-4 rounded-xl mb-4 border">
-              <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
-                <div class="d-flex align-center gap-2 text-subtitle-2 font-weight-bold text-high-emphasis">
-                  <v-avatar color="primary" variant="tonal" size="30" rounded="lg">
-                    <v-icon size="18" color="primary">mdi-calendar-clock</v-icon>
-                  </v-avatar>
-                  <span>بيانات الجدولة الزمنية والمطبعة المنفذة</span>
-                </div>
-                <div class="text-caption text-medium-emphasis">
-                  تحديد مواعيد الطباعة والامتحان والجهة المسؤولة عن التنفيذ
-                </div>
-              </div>
-
-              <v-row class="align-start filter-fields-row">
-                <!-- موعد الطباعة المجدول (CustomDate) -->
-                <custom-date
-                  v-model="form.printDate"
-                  label="موعد الطباعة المجدول"
-                  cols="4"
-                  :isRequired="true"
-                  :hideDetails="true"
-                />
-
-                <!-- موعد الامتحان الفعلي (CustomDate) -->
-                <custom-date
-                  v-model="form.examDate"
-                  label="موعد الامتحان الفعلي"
-                  cols="4"
-                  :isRequired="true"
-                  :hideDetails="true"
-                />
-
-                <!-- الجهة المنفذة للطباعة (AutoList مع أيقونة المطبعة الرسمية وزر إلغاء X) -->
-                <auto-list
-                  v-model="form.targetFacility"
-                  :objects="facilitySelectObjects"
-                  name="Organization"
-                  label="الجهة المنفذة للطباعة (المطبعة) *"
-                  placeholder="الجهة المنفذة للطباعة (المطبعة)"
-                  cols="4"
-                  icon="printer"
-                  :add="false"
-                />
-              </v-row>
+            <div class="exam-kpi-box exam-kpi-teal">
+              <span class="exam-kpi-label">المراكز الامتحانية</span>
+              <span class="exam-kpi-val font-mono">{{ filteredSchoolsCount }}</span>
             </div>
+          </div>
+        </div>
 
-            <!-- ════════════════════════════════════════════════════════════ -->
-            <!-- 3. المواد المطلوب طباعتها وتضمينها                           -->
-            <!-- ════════════════════════════════════════════════════════════ -->
-            <div class="main-card pa-4 rounded-xl mb-4 border">
-              <div class="d-flex align-center gap-2 mb-2 text-subtitle-2 font-weight-bold text-high-emphasis">
-                <v-icon size="18" color="primary">mdi-checkbox-multiple-marked-outline</v-icon>
-                <span>المواد المطلوب طباعتها وتضمينها في أمر الطباعة</span>
-              </div>
-              <v-row dense class="align-center mt-1">
-                <custom-check-box
-                  v-model="form.includeBooklets"
-                  label="كراسات الأسئلة الرسمية"
-                  cols="3"
-                />
-                <custom-check-box
-                  v-model="form.includeBubbleSheets"
-                  label="أوراق الإجابة والتظليل OMR"
-                  cols="3"
-                />
-                <custom-check-box
-                  v-model="form.includeRosters"
-                  label="كشوف المناداة والجلوس"
-                  cols="3"
-                />
-                <custom-check-box
-                  v-model="form.includeAnswerKeys"
-                  label="مفاتيح الحل ومظاريف الكنترول"
-                  cols="3"
-                />
-              </v-row>
-            </div>
+        <!-- ── القسم 1: النطاق الجغرافي والمراكز المستهدفة ─────────── -->
+        <div class="official-section pb-4 mb-4 border-b">
+          <div class="official-section-head mb-3">
+            <span class="section-step-num">1</span>
+            <span class="official-section-title">النطاق الجغرافي والمراكز الامتحانية المستهدفة</span>
+          </div>
 
-            <!-- ════════════════════════════════════════════════════════════ -->
-            <!-- 4. جدول التوزيع التلقائي للطلاب على النماذج                   -->
-            <!-- المكون الموحد <custom-data-table> مع الترويسة والببجنشن كاملاً  -->
-            <!-- ════════════════════════════════════════════════════════════ -->
-            <div class="main-card pa-4 rounded-xl mb-4 border">
-              <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
-                <div class="d-flex align-center gap-2 text-subtitle-2 font-weight-black text-high-emphasis">
-                  <v-avatar color="primary" variant="tonal" size="30" rounded="lg">
-                    <v-icon size="18" color="primary">mdi-account-group-outline</v-icon>
-                  </v-avatar>
-                  <span>التوزيع التلقائي للطلاب والاحتياط على النماذج</span>
-                </div>
-                <div class="center-count-badge px-3 py-1 text-caption font-weight-black d-flex align-center gap-1.5">
-                  <v-icon size="14" color="primary">mdi-check-decagram</v-icon>
-                  <span>توزيع آلي متكافئ 100%</span>
-                </div>
-              </div>
+          <v-row class="align-start filter-fields-row">
+            <auto-list
+              v-model="filterGovernorate"
+              :objects="governorateSelectObjects"
+              name="Governorate"
+              label="المحافظة"
+              placeholder="المحافظة"
+              cols="4"
+              :add="false"
+              @update:modelValue="onGovernorateChange"
+            />
 
-              <!-- تنبيه إيضاحي رسمي لآلية الطباعة -->
-              <v-alert
-                type="info"
-                variant="tonal"
+            <auto-list
+              v-model="filterDirectorate"
+              :objects="directorateSelectObjects"
+              name="DirectorateByGovernorate"
+              label="المديرية"
+              placeholder="المديرية"
+              cols="4"
+              :add="false"
+              @update:modelValue="onDirectorateChange"
+            />
+
+            <v-col cols="12" sm="12" md="4" class="py-2">
+              <v-text-field
+                :model-value="centersFieldSummary"
+                label="المراكز الامتحانية المشمولة *"
+                readonly
+                clearable
+                variant="outlined"
                 density="compact"
                 rounded="lg"
-                class="mb-3 text-caption font-weight-medium"
+                color="primary"
+                :hide-details="true"
+                class="cursor-pointer"
+                @click="centersDialog = true"
+                @click:clear.stop="resetAllSchools"
               >
-                <strong>آلية الطباعة المعتمدة:</strong>
-                الكمية الأساسية تُطبع <u>مخصصة</u> (Personalized) بأسماء الطلاب وأرقام جلوسهم والباركود، بينما كمية احتياط الطوارئ تُطبع <u>نماذج عامة بيضاء</u> (Generic / Blank) موزعة آلياً على النماذج لتدوين وتظليل رقم الجلوس يدوياً في القاعة.
-              </v-alert>
-
-              <!-- المكون الموحد الرسمي مع الترويسة والأدوات والببجنشن كاملاً -->
-              <custom-data-table
-                :headers="versionTableHeaders"
-                :items="versionTableItems"
-                :pagination="true"
-                :showTop="true"
-                :showSelect="false"
-                :numbering="false"
-                :actions="false"
-                :search="true"
-                class="rounded-xl overflow-hidden border mb-2 print-order-table"
-              >
-                <template v-slot:item-slot="{ item, key }">
-                  <!-- رمز النموذج -->
-                  <template v-if="key === 'version_code'">
-                    <div class="d-flex align-center justify-center">
-                      <span class="font-weight-bold text-primary font-mono text-body-2">
-                        النموذج {{ item.version_code }}
-                      </span>
-                    </div>
-                  </template>
-
-                  <!-- الطلاب المقيدون (أساسي) -->
-                  <template v-else-if="key === 'student_count'">
-                    <div class="d-flex align-center justify-center">
-                      <div class="center-count-badge px-3 py-1 text-caption font-weight-black font-mono min-w-cell">
-                        {{ item.student_count }}
-                      </div>
-                    </div>
-                  </template>
-
-                  <!-- كراسات الأسئلة -->
-                  <template v-else-if="key === 'booklets'">
-                    <div class="d-flex align-center justify-center">
-                      <div class="center-count-badge px-3 py-1 text-caption font-weight-black font-mono min-w-cell">
-                        {{ item.booklets }}
-                      </div>
-                    </div>
-                  </template>
-
-                  <!-- أوراق إجابة OMR -->
-                  <template v-else-if="key === 'sheets'">
-                    <div class="d-flex align-center justify-center">
-                      <div class="center-count-badge unified-badge-teal px-3 py-1 text-caption font-weight-black font-mono min-w-cell">
-                        {{ item.sheets }}
-                      </div>
-                    </div>
-                  </template>
-
-                  <!-- حصة احتياط الطوارئ (عام) -->
-                  <template v-else-if="key === 'reserve_quota'">
-                    <div class="d-flex align-center justify-center">
-                      <div
-                        :class="item.reserve_quota > 0 ? 'unified-badge-warning' : 'center-count-badge'"
-                        class="px-3 py-1 text-caption font-weight-black font-mono min-w-cell"
-                        dir="ltr"
-                      >
-                        +{{ item.reserve_quota }}
-                      </div>
-                    </div>
-                  </template>
-
-                  <!-- نسبة التمثيل -->
-                  <template v-else-if="key === 'percentage'">
-                    <div class="d-flex align-center justify-center">
-                      <div class="center-count-badge px-3 py-1 text-caption font-weight-black font-mono min-w-cell" dir="ltr">
-                        {{ item.percentage }}
-                      </div>
-                    </div>
-                  </template>
-
-                  <template v-else>
-                    <div class="d-flex align-center justify-center">
-                      <span>{{ item[key] }}</span>
-                    </div>
-                  </template>
+                <template #prepend-inner>
+                  <v-icon size="19" color="primary">mdi-domain</v-icon>
                 </template>
-              </custom-data-table>
+                <template #append-inner>
+                  <custom-btn
+                    type="show"
+                    :label="`تحديد (${selectedSchoolNames.length})`"
+                    icon="mdi-tune-variant"
+                    color="primary"
+                    variant="tonal"
+                    :click="() => { centersDialog = true }"
+                  />
+                </template>
+              </v-text-field>
+            </v-col>
+          </v-row>
+        </div>
 
-              <!-- شريط ملخص إجمالي النماذج الموحد النظيف -->
-              <div class="table-summary-strip d-flex align-center justify-space-between flex-wrap gap-3 px-4 py-3 rounded-lg border mt-2">
-                <div class="d-flex align-center gap-1.5 text-caption font-weight-bold">
-                  <span class="text-medium-emphasis">الإجمالي الأساسي:</span>
-                  <div class="center-count-badge px-3 py-1 text-caption font-weight-black font-mono">
-                    {{ filteredTotalStudents }} طالب
-                  </div>
-                </div>
+        <!-- ── القسم 2: الجدولة والمطبعة والمواد المطلوبة ─────────── -->
+        <div class="official-section pb-4 mb-4 border-b">
+          <div class="official-section-head mb-3">
+            <span class="section-step-num">2</span>
+            <span class="official-section-title">الجدولة الزمنية والجهة المنفذة والمواد المطلوبة</span>
+          </div>
 
-                <div class="d-flex align-center gap-1.5 text-caption font-weight-bold">
-                  <span class="text-medium-emphasis">كراسات الأسئلة:</span>
-                  <div class="center-count-badge px-3 py-1 text-caption font-weight-black font-mono">
-                    {{ form.includeBooklets ? filteredTotalStudents : 0 }}
-                  </div>
-                </div>
+          <v-row class="align-start filter-fields-row mb-2">
+            <custom-date
+              v-model="form.printDate"
+              label="موعد الطباعة المجدول"
+              cols="4"
+              :isRequired="true"
+              :hideDetails="true"
+            />
 
-                <div class="d-flex align-center gap-1.5 text-caption font-weight-bold">
-                  <span class="text-medium-emphasis">أوراق إجابة OMR:</span>
-                  <div class="center-count-badge unified-badge-teal px-3 py-1 text-caption font-weight-black font-mono">
-                    {{ form.includeBubbleSheets ? filteredTotalStudents : 0 }}
-                  </div>
-                </div>
+            <custom-date
+              v-model="form.examDate"
+              label="موعد الامتحان الفعلي"
+              cols="4"
+              :isRequired="true"
+              :hideDetails="true"
+            />
 
-                <div class="d-flex align-center gap-1.5 text-caption font-weight-bold">
-                  <span class="text-medium-emphasis">إجمالي الاحتياط:</span>
-                  <div :class="totalReserveQuota > 0 ? 'unified-badge-warning' : 'center-count-badge'" class="px-3 py-1 text-caption font-weight-black font-mono" dir="ltr">
-                    +{{ totalReserveQuota }}
-                  </div>
-                </div>
+            <auto-list
+              v-model="form.targetFacility"
+              :objects="facilitySelectObjects"
+              name="Organization"
+              label="الجهة المنفذة للطباعة (المطبعة) *"
+              placeholder="اختر المطبعة المنفذة"
+              cols="4"
+              icon="printer"
+              :add="false"
+            />
+          </v-row>
 
-                <div class="d-flex align-center gap-1.5 text-caption font-weight-bold">
-                  <span class="text-medium-emphasis">نسبة التغطية:</span>
-                  <div class="center-count-badge unified-badge-success px-3 py-1 text-caption font-weight-black font-mono">
-                    100%
-                  </div>
-                </div>
-              </div>
+          <div class="materials-check-strip rounded-lg px-3 py-1 mt-1">
+            <v-row dense class="align-center">
+              <custom-check-box
+                v-model="form.includeBooklets"
+                label="كراسات الأسئلة الرسمية"
+                cols="3"
+              />
+              <custom-check-box
+                v-model="form.includeBubbleSheets"
+                label="أوراق التظليل (OMR)"
+                cols="3"
+              />
+              <custom-check-box
+                v-model="form.includeRosters"
+                label="كشوف المناداة والجلوس"
+                cols="3"
+              />
+              <custom-check-box
+                v-model="form.includeAnswerKeys"
+                label="مفاتيح الحل ومظاريف الكنترول"
+                cols="3"
+              />
+            </v-row>
+          </div>
+        </div>
+
+        <!-- ── القسم 3: جدول كميات الطباعة والاحتياط للطوارئ ──────── -->
+        <div class="official-section pb-4 mb-4 border-b">
+          <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+            <div class="official-section-head">
+              <span class="section-step-num">3</span>
+              <span class="official-section-title">كميات الطباعة الأساسية واحتياط الطوارئ</span>
             </div>
+            <span class="text-caption text-medium-emphasis">
+              الأساسي يُطبع ببيانات الطلاب، والاحتياط يُطبع كنماذج عامة بيضاء موزعة بالتساوي.
+            </span>
+          </div>
 
-            <!-- ════════════════════════════════════════════════════════════ -->
-            <!-- 5. جدول الكميات الأساسية والاحتياط للطوارئ                     -->
-            <!-- المكون الموحد <custom-data-table> وحقول CustomTextField       -->
-            <!-- ════════════════════════════════════════════════════════════ -->
-            <div class="main-card pa-4 rounded-xl mb-4 border">
-              <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
-                <div class="d-flex align-center gap-2 text-subtitle-2 font-weight-bold text-high-emphasis">
-                  <v-avatar color="primary" variant="tonal" size="30" rounded="lg">
-                    <v-icon size="18" color="primary">mdi-calculator-variant-outline</v-icon>
-                  </v-avatar>
-                  <span>تحديد الكميات الأساسية والاحتياط للطوارئ (حسب المواد)</span>
-                </div>
-              </div>
-
-              <!-- المكون الموحد الرسمي مع الترويسة والأدوات والببجنشن كاملاً -->
-              <custom-data-table
-                :headers="quantitiesTableHeaders"
-                :items="quantitiesTableItems"
-                :pagination="true"
-                :showTop="true"
-                :showSelect="false"
-                :numbering="false"
-                :actions="false"
-                :search="true"
-                class="rounded-xl overflow-hidden border mb-2 print-order-table"
-              >
-                <template v-slot:item-slot="{ item, key }">
-                  <!-- المادة المطلوب طباعتها -->
-                  <template v-if="key === 'material_name'">
-                    <div class="text-right py-1">
-                      <div class="font-weight-bold text-high-emphasis text-body-2">{{ item.material_name }}</div>
-                      <div class="text-caption text-medium-emphasis mt-0.5">{{ item.sub_desc }}</div>
+          <div class="rounded-lg border overflow-hidden mb-3">
+            <table class="official-form-table">
+              <thead>
+                <tr>
+                  <th class="text-right" style="width: 44%;">المادة المطلوب طباعتها</th>
+                  <th class="text-center" style="width: 18%;">الكمية الأساسية</th>
+                  <th class="text-center" style="width: 20%;">احتياط الطوارئ</th>
+                  <th class="text-center" style="width: 18%;">الإجمالي المعتمد</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in quantitiesTableItems.results" :key="item.id">
+                  <td class="text-right">
+                    <div class="text-body-2 font-weight-medium text-high-emphasis">{{ item.material_name }}</div>
+                    <div class="text-caption text-medium-emphasis">{{ item.sub_desc }}</div>
+                  </td>
+                  <td class="text-center font-mono text-body-2 text-high-emphasis">
+                    {{ item.base_qty }}
+                  </td>
+                  <td class="text-center">
+                    <div class="reserve-input-box mx-auto" style="width: 88px;">
+                      <v-text-field
+                        v-if="item.id === 'booklets'"
+                        v-model.number="quantities.bookletReserve"
+                        type="number"
+                        min="0"
+                        density="compact"
+                        variant="outlined"
+                        placeholder="0"
+                        :hide-details="true"
+                        :disabled="!form.includeBooklets"
+                        class="reserve-table-input"
+                        color="primary"
+                      />
+                      <v-text-field
+                        v-else-if="item.id === 'sheets'"
+                        v-model.number="quantities.sheetReserve"
+                        type="number"
+                        min="0"
+                        density="compact"
+                        variant="outlined"
+                        placeholder="0"
+                        :hide-details="true"
+                        :disabled="!form.includeBubbleSheets"
+                        class="reserve-table-input"
+                        color="primary"
+                      />
+                      <v-text-field
+                        v-else-if="item.id === 'rosters'"
+                        v-model.number="quantities.rosterReserve"
+                        type="number"
+                        min="0"
+                        density="compact"
+                        variant="outlined"
+                        placeholder="0"
+                        :hide-details="true"
+                        :disabled="!form.includeRosters"
+                        class="reserve-table-input"
+                        color="primary"
+                      />
                     </div>
-                  </template>
-
-                  <!-- الكمية الأساسية (مخصصة للطلاب) -->
-                  <template v-else-if="key === 'base_qty'">
-                    <div class="d-flex align-center justify-center">
-                      <div class="center-count-badge px-3 py-1 text-caption font-weight-black font-mono min-w-cell">
-                        {{ item.base_qty }}
-                      </div>
-                    </div>
-                  </template>
-
-                  <!-- كمية الاحتياط للطوارئ (نماذج عامة) عبر حقل إدخال أنيق وموحد -->
-                  <template v-else-if="key === 'reserve_qty'">
-                    <div class="d-flex align-center justify-center">
-                      <div class="reserve-input-box mx-auto" style="width: 90px;">
-                        <v-text-field
-                          v-if="item.id === 'booklets'"
-                          v-model.number="quantities.bookletReserve"
-                          type="number"
-                          min="0"
-                          density="compact"
-                          variant="outlined"
-                          rounded="md"
-                          placeholder="0"
-                          :hide-details="true"
-                          :disabled="!form.includeBooklets"
-                          class="reserve-table-input"
-                          color="primary"
-                        />
-                        <v-text-field
-                          v-else-if="item.id === 'sheets'"
-                          v-model.number="quantities.sheetReserve"
-                          type="number"
-                          min="0"
-                          density="compact"
-                          variant="outlined"
-                          rounded="md"
-                          placeholder="0"
-                          :hide-details="true"
-                          :disabled="!form.includeBubbleSheets"
-                          class="reserve-table-input"
-                          color="primary"
-                        />
-                        <v-text-field
-                          v-else-if="item.id === 'rosters'"
-                          v-model.number="quantities.rosterReserve"
-                          type="number"
-                          min="0"
-                          density="compact"
-                          variant="outlined"
-                          rounded="md"
-                          placeholder="0"
-                          :hide-details="true"
-                          :disabled="!form.includeRosters"
-                          class="reserve-table-input"
-                          color="primary"
-                        />
-                      </div>
-                    </div>
-                  </template>
-
-                  <!-- إجمالي الكمية المعتمدة للطباعة -->
-                  <template v-else-if="key === 'total_qty'">
-                    <div class="d-flex align-center justify-center">
-                      <div class="center-count-badge px-3 py-1 text-caption font-weight-black font-mono min-w-cell">
-                        {{ item.total_qty }}
-                      </div>
-                    </div>
-                  </template>
-
-                  <template v-else>
-                    <div class="d-flex align-center justify-center">
-                      <span>{{ item[key] }}</span>
-                    </div>
-                  </template>
-                </template>
-              </custom-data-table>
-
-              <!-- شريط ملخص إجمالي المطبوعات المعتمدة -->
-              <div class="table-summary-strip d-flex align-center justify-space-between flex-wrap gap-3 px-4 py-3 rounded-lg border mb-3">
-                <div class="d-flex align-center gap-1.5 text-caption font-weight-bold">
-                  <span class="text-medium-emphasis">الإجمالي الأساسي:</span>
-                  <div class="center-count-badge px-3 py-1 text-caption font-weight-black font-mono">
-                    {{ formBaseTotal }}
-                  </div>
-                </div>
-
-                <div class="d-flex align-center gap-1.5 text-caption font-weight-bold">
-                  <span class="text-medium-emphasis">إجمالي الاحتياط للطوارئ:</span>
-                  <div :class="totalReserveSum > 0 ? 'unified-badge-warning' : 'center-count-badge'" class="px-3 py-1 text-caption font-weight-black font-mono" dir="ltr">
+                  </td>
+                  <td class="text-center font-mono text-body-2 font-weight-bold text-primary">
+                    {{ item.total_qty }}
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr class="official-table-footer">
+                  <td class="text-right font-weight-bold text-body-2">الإجمالي الكلي للمطبوعات</td>
+                  <td class="text-center font-mono font-weight-bold text-body-2">{{ formBaseTotal }}</td>
+                  <td class="text-center font-mono font-weight-bold text-body-2" :class="totalReserveSum > 0 ? 'text-amber-darken-3' : 'text-medium-emphasis'" dir="ltr">
                     +{{ totalReserveSum }}
-                  </div>
-                </div>
+                  </td>
+                  <td class="text-center font-mono font-weight-bold text-subtitle-2 text-primary">
+                    {{ grandTotalToPrint }}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
 
-                <div class="d-flex align-center gap-1.5 text-caption font-weight-bold">
-                  <span class="text-medium-emphasis">إجمالي المطبوعات المعتمدة:</span>
-                  <div class="center-count-badge px-3 py-1 text-caption font-weight-black font-mono">
-                    {{ grandTotalToPrint }} ورقة/كراسة
-                  </div>
+          <!-- الشرط الرقابي: توثيق وتبرير سبب الزيادة -->
+          <v-expand-transition>
+            <div v-if="hasSurplusQuantity" class="surplus-governance-box rounded-lg pa-4 mt-3">
+              <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3 pb-2 border-b">
+                <div class="d-flex align-center gap-2">
+                  <v-icon size="18" color="amber-darken-3">mdi-shield-check-outline</v-icon>
+                  <span class="text-body-2 font-weight-bold text-high-emphasis">
+                    توثيق وتبرير كمية الاحتياط الإضافية
+                  </span>
                 </div>
+                <v-chip label size="x-small" color="amber-darken-3" variant="tonal">
+                  إجراء رقابي إلزامي
+                </v-chip>
               </div>
 
-              <!-- ════════════════════════════════════════════════════════════ -->
-              <!-- 6. الشرط الرقابي: توثيق وتبرير سبب الزيادة (متناسق تماماً)   -->
-              <!-- حقول متطابقة الأفق والارتفاع والأيقونات مع حقل التحميل الرسمي -->
-              <!-- ════════════════════════════════════════════════════════════ -->
-              <v-expand-transition>
-                <div
-                  v-if="hasSurplusQuantity"
-                  class="main-card pa-4 rounded-xl mb-4 border bg-surface"
-                >
-                  <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3 pb-2 border-b">
-                    <div class="d-flex align-center gap-2">
-                      <v-avatar color="primary" variant="tonal" size="32" rounded="lg">
-                        <v-icon size="18" color="primary">mdi-shield-check-outline</v-icon>
-                      </v-avatar>
-                      <div>
-                        <div class="font-weight-bold text-subtitle-2 text-high-emphasis">
-                          توثيق وتبرير سبب الزيادة عن عدد الطلاب المقيدين
-                        </div>
-                        <div class="text-caption text-medium-emphasis">
-                          إلزامي لاعتماد أمر الطباعة عند وجود كميات احتياط إضافية
-                        </div>
-                      </div>
-                    </div>
-                    <v-chip size="small" color="primary" variant="tonal" class="font-weight-bold">
-                      <v-icon start size="14">mdi-lock-outline</v-icon>
-                      إجراء رقابي معتمد
+              <v-row class="align-start filter-fields-row">
+                <auto-list
+                  v-model="form.surplusReason"
+                  :objects="surplusReasonObjects"
+                  name="ScreenTypeChoices"
+                  label="سبب اعتماد الكمية الإضافية / الاحتياط *"
+                  placeholder="اختر سبب اعتماد الكمية الإضافية"
+                  cols="6"
+                  icon="shield-check-outline"
+                  :add="false"
+                />
+
+                <custom-text-field
+                  v-model="form.surplusAuthDoc"
+                  label="رقم وتاريخ مذكرة / تفويض الاعتماد"
+                  placeholder="مثال: قرار وزاري رقم 1446/12 بتاريخ 10/28"
+                  icon="file-certificate-outline"
+                  cols="6"
+                  :isRequired="true"
+                />
+
+                <custom-file
+                  v-model="form.surplusFile"
+                  label="مرفق وثيقة / مذكرة تفويض الاعتماد الرسمية (PDF أو صورة) *"
+                  cols="12"
+                  accept=".pdf,image/*"
+                  :required="true"
+                  :hideDetails="true"
+                />
+
+                <custom-text-note
+                  v-model="form.notes"
+                  label="توجيهات وملاحظات لجنة المطبعة بشأن الكمية الإضافية"
+                  placeholder="مثال: تسليم الاحتياط في مظروف مستقل مشمع لرئيس الكنترول بالمركز الامتحاني..."
+                  icon="comment-text-outline"
+                  cols="12"
+                  :rows="2"
+                  :hideDetails="true"
+                />
+              </v-row>
+            </div>
+          </v-expand-transition>
+        </div>
+
+        <!-- ── القسم 4: تفاصيل توزيع النماذج (قابل للطي لبقاء النموذج سهلاً) ── -->
+        <div class="official-section">
+          <v-expansion-panels variant="accordion">
+            <v-expansion-panel rounded="lg" elevation="0" class="border">
+              <v-expansion-panel-title class="py-2">
+                <div class="d-flex align-center justify-space-between w-100 pe-2 flex-wrap gap-2">
+                  <div class="official-section-head">
+                    <span class="section-step-num">4</span>
+                    <span class="official-section-title">تفاصيل توزيع الطلاب والاحتياط على النماذج</span>
+                  </div>
+                  <div class="d-flex align-center gap-2 text-caption text-medium-emphasis">
+                    <v-chip label size="x-small" color="primary" variant="tonal" class="font-mono">
+                      {{ (versionTableItems.results || []).length }} نموذج
+                    </v-chip>
+                    <v-chip label size="x-small" color="success" variant="tonal">
+                      توزيع متكافئ 100%
                     </v-chip>
                   </div>
-
-                  <v-row class="align-start filter-fields-row">
-                    <!-- 1. سبب الزيادة المعتمد (AutoList مع أيقونة رسمية وزر إلغاء X) -->
-                    <auto-list
-                      v-model="form.surplusReason"
-                      :objects="surplusReasonObjects"
-                      name="ScreenTypeChoices"
-                      label="سبب اعتماد الكمية الإضافية / الاحتياط *"
-                      placeholder="اختر سبب اعتماد الكمية الإضافية"
-                      cols="6"
-                      icon="shield-check-outline"
-                      :add="false"
-                    />
-
-                    <!-- 2. رقم وتاريخ مذكرة الاعتماد (CustomTextField مع محاذاة أفقية متطابقة) -->
-                    <custom-text-field
-                      v-model="form.surplusAuthDoc"
-                      label="رقم وتاريخ مذكرة / تفويض الاعتماد"
-                      placeholder="مثال: قرار وزاري رقم 1446/12 بتاريخ 10/28"
-                      icon="file-certificate-outline"
-                      cols="6"
-                      :isRequired="true"
-                    />
-
-                    <!-- 3. حقل التحميل الرسمي (CustomFile) لمرفق الوثيقة والمذكرة -->
-                    <custom-file
-                      v-model="form.surplusFile"
-                      label="مرفق وثيقة / مذكرة تفويض الاعتماد الرسمية (PDF أو صورة) *"
-                      cols="12"
-                      accept=".pdf,image/*"
-                      :required="true"
-                      :hideDetails="true"
-                    />
-
-                    <!-- 4. تفاصيل وملاحظات التوجيه (CustomTextNote) -->
-                    <custom-text-note
-                      v-model="form.notes"
-                      label="توجيهات وملاحظات لجنة المطبعة بشأن الكمية الإضافية"
-                      placeholder="مثال: تسليم الاحتياط في مظروف مستقل مشمع لرئيس الكنترول بالمركز الامتحاني..."
-                      icon="comment-text-outline"
-                      cols="12"
-                      :rows="2"
-                      :hideDetails="true"
-                    />
-                  </v-row>
                 </div>
-              </v-expand-transition>
-            </div>
-          </v-form>
+              </v-expansion-panel-title>
+              <v-expansion-panel-text class="pt-2">
+                <custom-data-table
+                  :headers="versionTableHeaders"
+                  :items="versionTableItems"
+                  :pagination="true"
+                  :showTop="false"
+                  :showSelect="false"
+                  :numbering="false"
+                  :actions="false"
+                  :search="false"
+                  class="rounded-lg overflow-hidden border print-order-table"
+                >
+                  <template v-slot:item-slot="{ item, key }">
+                    <template v-if="key === 'version_code'">
+                      <span class="font-weight-medium text-primary font-mono text-body-2">
+                        النموذج {{ item.version_code }}
+                      </span>
+                    </template>
+                    <template v-else-if="key === 'student_count' || key === 'booklets' || key === 'sheets'">
+                      <span class="font-mono text-body-2 text-high-emphasis">{{ item[key] }}</span>
+                    </template>
+                    <template v-else-if="key === 'reserve_quota'">
+                      <span class="font-mono text-body-2" :class="item.reserve_quota > 0 ? 'text-amber-darken-3 font-weight-bold' : 'text-medium-emphasis'" dir="ltr">
+                        +{{ item.reserve_quota }}
+                      </span>
+                    </template>
+                    <template v-else-if="key === 'percentage'">
+                      <span class="font-mono text-caption text-medium-emphasis" dir="ltr">{{ item.percentage }}</span>
+                    </template>
+                    <template v-else>
+                      <span>{{ item[key] }}</span>
+                    </template>
+                  </template>
+                </custom-data-table>
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+          </v-expansion-panels>
         </div>
+      </v-form>
+    </div>
 
     <template #actions>
       <div v-if="!submitSuccess" class="d-flex align-center justify-space-between flex-wrap gap-2 w-100">
         <div class="text-caption text-medium-emphasis d-flex align-center gap-2">
-          <v-icon size="18" color="primary">mdi-printer-check</v-icon>
-          <span>إجمالي المطبوعات المعتمدة:</span>
-          <div class="center-count-badge px-3 py-1 text-caption font-weight-black font-mono">
-            {{ grandTotalToPrint }} ورقة/كراسة
-          </div>
+          <v-icon size="17" color="primary">mdi-printer-check</v-icon>
+          <span>إجمالي المطبوعات:</span>
+          <strong class="font-mono text-body-2 text-primary">{{ grandTotalToPrint }} ورقة / كراسة</strong>
         </div>
 
         <div class="d-flex align-center gap-2">
@@ -748,9 +502,9 @@
             type="save"
             label="اعتماد وإنشاء طلب الطباعة"
             color="primary"
+            variant="flat"
             :loading="submitting"
             :disabled="isSubmitDisabled"
-            class="font-weight-bold px-4"
             :click="submitPrintOrder"
           />
         </div>
@@ -759,20 +513,18 @@
   </custom-dialog>
 
   <!-- ════════════════════════════════════════════════════════════ -->
-  <!-- 7. النافذة المنبثقة الموحدة والأنيقة لاختيار المراكز الامتحانية -->
-  <!-- تطابق كامل للترويسة الرسمية وتنسيق البطاقات وشارات الطلاب     -->
+  <!-- نافذة تحديد المراكز الامتحانية المشمولة                        -->
   <!-- ════════════════════════════════════════════════════════════ -->
   <custom-dialog
     v-model="centersDialog"
     :title="`تحديد نطاق المراكز الامتحانية (${selectedSchoolNames.length} من ${availableSchools.length})`"
-    width="720"
+    width="700"
     height="auto"
   >
-    <!-- شريط البحث السريع والتحكم الجماعي -->
     <div class="d-flex align-center gap-2 mb-3">
       <v-text-field
         v-model="schoolFilterText"
-        placeholder="بحث سريع باسم المركز الامتحاني أو المدرسة..."
+        placeholder="بحث باسم المركز الامتحاني أو المدرسة..."
         prepend-inner-icon="mdi-magnify"
         density="compact"
         variant="outlined"
@@ -782,39 +534,26 @@
         class="flex-grow-1"
       />
 
-      <v-btn
-        variant="tonal"
+      <custom-btn
+        type="show"
+        :label="isAllSchoolsSelected ? 'إلغاء تحديد الكل' : 'تحديد الكل'"
+        :icon="isAllSchoolsSelected ? 'mdi-checkbox-blank-outline' : 'mdi-checkbox-multiple-marked'"
         color="primary"
-        size="small"
-        class="font-weight-bold rounded-lg px-3"
-        style="height: 40px"
-        @click="toggleSelectAllSchools"
-      >
-        <v-icon start size="16">
-          {{ isAllSchoolsSelected ? 'mdi-checkbox-blank-outline' : 'mdi-checkbox-multiple-marked' }}
-        </v-icon>
-        {{ isAllSchoolsSelected ? 'إلغاء تحديد الكل' : 'تحديد الكل' }}
-      </v-btn>
+        variant="tonal"
+        :click="toggleSelectAllSchools"
+      />
     </div>
 
-    <!-- شريط معلومات التحديد المتوافق مع النمط الفاتح والداكن -->
-    <div class="dialog-info-strip d-flex align-center justify-space-between px-3 py-2.5 rounded-lg mb-3 text-caption font-weight-bold">
-      <div class="d-flex align-center gap-1.5">
-        <v-icon size="16" color="primary">mdi-checkbox-marked-circle-outline</v-icon>
-        <span>تم تحديد <strong class="text-primary font-weight-black">{{ selectedSchoolNames.length }}</strong> من أصل {{ availableSchools.length }} مراكز امتحانية</span>
-      </div>
-      <div class="d-flex align-center gap-1.5">
-        <v-icon size="16" color="primary">mdi-account-group-outline</v-icon>
-        <span>إجمالي الطلاب المشمولين: <strong class="text-primary font-mono text-body-2 font-weight-black">{{ filteredTotalStudents }}</strong> طالباً</span>
-      </div>
+    <div class="dialog-info-strip d-flex align-center justify-space-between px-3 py-3 rounded-lg mb-3 text-caption">
+      <span>المراكز المحددة: <strong class="text-primary font-mono">{{ selectedSchoolNames.length }}</strong> من {{ availableSchools.length }}</span>
+      <span>إجمالي الطلاب: <strong class="text-primary font-mono">{{ filteredTotalStudents }}</strong> طالباً</span>
     </div>
 
-    <!-- قائمة المراكز الامتحانية ببطاقات مربعة برواند قليل وليس بيضاوي -->
-    <div class="d-flex flex-column gap-2" style="max-height: 380px; overflow-y: auto;">
+    <div class="d-flex flex-column gap-2" style="max-height: 360px; overflow-y: auto;">
       <div
         v-for="sch in filteredDialogSchools"
         :key="sch.name"
-        class="d-flex align-center justify-space-between p-3 px-4 rounded-lg border cursor-pointer transition-all"
+        class="d-flex align-center justify-space-between pa-3 px-4 rounded-lg border cursor-pointer"
         :class="selectedSchoolNames.includes(sch.name) ? 'border-primary bg-primary-subtle' : 'bg-surface'"
         @click="toggleSchoolSelection(sch.name)"
       >
@@ -827,17 +566,16 @@
             @click.stop="toggleSchoolSelection(sch.name)"
           />
           <div>
-            <div class="font-weight-bold text-body-2 text-high-emphasis">{{ sch.name }}</div>
+            <div class="font-weight-medium text-body-2 text-high-emphasis">{{ sch.name }}</div>
             <div class="text-caption text-medium-emphasis">
-              {{ sch.directorate || sch.governorate || 'التحرير' }}
+              {{ sch.directorate || sch.governorate || '—' }}
             </div>
           </div>
         </div>
 
-        <!-- شارة عدد الطلاب مربعة برواند خفيف وليس بيضاوية -->
-        <div class="center-count-badge px-3 py-1 text-caption font-weight-black font-mono">
+        <v-chip label size="small" color="primary" variant="tonal" class="font-mono">
           {{ sch.count }} طالب
-        </div>
+        </v-chip>
       </div>
     </div>
 
@@ -850,16 +588,14 @@
       />
       <custom-btn
         type="save"
-        label="تأكيد واعتماد المراكز المحددة"
+        label="تأكيد المراكز المحددة"
         color="primary"
+        variant="flat"
         :click="() => centersDialog = false"
       />
     </template>
   </custom-dialog>
 
-  <!-- ════════════════════════════════════════════════════════════ -->
-  <!-- 8. استمارة إذن الصرف وأمر الطباعة الرسمي (مكون منفصل ومتقن)  -->
-  <!-- ════════════════════════════════════════════════════════════ -->
   <PrintOrderManifestDialog
     v-model="manifestDialog"
     :order-data="manifestData"
@@ -1786,5 +1522,163 @@ const manifestData = computed(() => ({
 
 .gap-3 {
   gap: 12px;
+}
+
+/* ══════════════════════════════════════════════════════
+   OFFICIAL MINISTERIAL PRINT ORDER FORM STYLES
+══════════════════════════════════════════════════════ */
+.official-exam-strip {
+  background: rgba(var(--v-theme-primary), 0.045);
+  border: 1px solid rgba(var(--v-theme-primary), 0.16);
+  border-inline-start: 3px solid rgb(var(--v-theme-primary));
+}
+
+.exam-kpi-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 96px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(var(--v-border-color), 0.16);
+  background: rgb(var(--v-theme-surface));
+}
+
+.exam-kpi-primary {
+  border-top: 2px solid rgb(var(--v-theme-primary));
+}
+
+.exam-kpi-teal {
+  border-top: 2px solid #0f766e;
+}
+
+.exam-kpi-label {
+  font-size: 0.7rem;
+  color: rgba(var(--v-theme-on-surface), 0.65);
+}
+
+.exam-kpi-val {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.official-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: rgba(var(--v-theme-primary), 0.12);
+  color: rgb(var(--v-theme-primary));
+  font-size: 0.76rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.official-section-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.materials-check-strip {
+  background: rgba(var(--v-theme-on-surface), 0.025);
+  border: 1px solid rgba(var(--v-border-color), 0.14);
+}
+
+.official-form-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.official-form-table th {
+  padding: 10px 14px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), 0.06);
+  border-bottom: 1px solid rgba(var(--v-theme-primary), 0.16);
+}
+
+.official-form-table td {
+  padding: 10px 14px;
+  vertical-align: middle;
+  border-bottom: 1px solid rgba(var(--v-border-color), 0.12);
+}
+
+.official-form-table tbody tr:hover {
+  background: rgba(var(--v-theme-primary), 0.02);
+}
+
+.official-table-footer td {
+  background: rgba(var(--v-theme-primary), 0.04);
+  border-bottom: none;
+  border-top: 1px solid rgba(var(--v-theme-primary), 0.18);
+  padding: 11px 14px;
+}
+
+.surplus-governance-box {
+  background: rgba(217, 119, 6, 0.045);
+  border: 1px solid rgba(217, 119, 6, 0.24);
+  border-inline-start: 3px solid #d97706;
+}
+
+.official-receipt-banner {
+  background: rgba(22, 163, 74, 0.07);
+  border: 1px solid rgba(22, 163, 74, 0.24);
+  border-inline-start: 3px solid #16a34a;
+}
+
+.receipt-check-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: #16a34a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.official-receipt-grid {
+  overflow: hidden;
+  background: rgb(var(--v-theme-surface));
+}
+
+.receipt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 16px;
+  border-bottom: 1px solid rgba(var(--v-border-color), 0.12);
+  gap: 12px;
+}
+
+.receipt-row:last-child {
+  border-bottom: none;
+}
+
+.receipt-row-total {
+  background: rgba(var(--v-theme-primary), 0.045);
+}
+
+.receipt-label {
+  font-size: 0.84rem;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+}
+
+.receipt-value {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-on-surface));
 }
 </style>

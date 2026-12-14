@@ -29,33 +29,30 @@
         <!-- أزرار الطباعة والإنتاج -->
         <div class="d-flex align-center gap-2 flex-wrap">
           <!-- زر الطباعة الرئيسي الفوري -->
-          <v-btn
+          <custom-btn
+            type="show"
+            :label="`طباعة أوراق التظليل ${selectedStudentIds.length > 0 ? `المحددة (${selectedStudentIds.length})` : `للكل (${filteredRosterStudents.length})`}`"
+            icon="mdi-printer-check"
             color="success"
             variant="flat"
-            rounded="xl"
-            size="default"
             class="font-weight-black shadow-sm px-5"
-            prepend-icon="mdi-printer-check"
             :loading="printingBatch"
             :disabled="!targetBatchStudents.length"
-            @click="$emit('print-batch')"
-          >
-            طباعة أوراق التظليل {{ selectedStudentIds.length > 0 ? `المحددة (${selectedStudentIds.length})` : `للكل (${filteredRosterStudents.length})` }}
-          </v-btn>
+            :click="() => { $emit('print-batch') }"
+          />
 
           <!-- كشف تسليم الكنترول -->
-          <v-btn
-            variant="tonal"
+          <custom-btn
+            type="show"
+            label="كشف تسليم الكنترول"
+            icon="mdi-clipboard-text-outline"
             color="primary"
-            rounded="xl"
+            variant="tonal"
             class="font-weight-bold px-4"
-            prepend-icon="mdi-clipboard-text-outline"
             title="طباعة كشف تسليم الكنترول الرسمي"
             :disabled="!examDetails?.registered_students?.length"
-            @click="$emit('print-audit')"
-          >
-            كشف تسليم الكنترول
-          </v-btn>
+            :click="() => { $emit('print-audit') }"
+          />
 
           <!-- قائمة خيارات الطباعة المتقدمة (تجمع: ورقة فارغة، مقاس A5/A4، تعديل الترويسة) -->
           <v-menu location="bottom end" :close-on-content-click="false">
@@ -118,17 +115,17 @@
               <div class="px-3 py-1">
                 <div class="text-caption text-medium-emphasis font-weight-bold mb-1">طباعة ورقة عامة فارغة:</div>
                 <div class="d-flex gap-1">
-                  <v-btn
+                  <custom-btn
+                    type="show"
+                    :label="`نموذج ${ver}`"
+                    icon=""
+                    color="primary"
+                    variant="tonal"
                     v-for="ver in ['A', 'B', 'C', 'D']"
                     :key="`blank-opt-${ver}`"
-                    size="x-small"
-                    variant="tonal"
-                    color="primary"
                     class="font-weight-bold flex-1"
-                    @click="$emit('print-blank', ver)"
-                  >
-                    نموذج {{ ver }}
-                  </v-btn>
+                    :click="() => { $emit('print-blank', ver) }"
+                  />
                 </div>
               </div>
             </v-card>
@@ -147,33 +144,29 @@
             محدد: {{ selectedStudentIds.length }} طالب
           </v-chip>
 
-          <v-btn
-            v-if="filteredRosterStudents.length > 0"
-            size="small"
-            variant="tonal"
+          <custom-btn
+            type="show"
+            :label="selectedStudentIds.length === filteredRosterStudents.length ? 'إلغاء التحديد' : 'تحديد كل المعروضين'"
+            :icon="selectedStudentIds.length === filteredRosterStudents.length ? 'mdi-checkbox-blank-outline' : 'mdi-checkbox-multiple-marked-outline'"
             color="primary"
-            rounded="lg"
-            class="font-weight-bold"
-            :prepend-icon="selectedStudentIds.length === filteredRosterStudents.length ? 'mdi-checkbox-blank-outline' : 'mdi-checkbox-multiple-marked-outline'"
-            @click="$emit('select-all')"
-          >
-            {{ selectedStudentIds.length === filteredRosterStudents.length ? 'إلغاء التحديد' : 'تحديد كل المعروضين' }}
-          </v-btn>
-
-          <v-btn
-            v-if="selectedStudentIds.length > 0"
-            size="small"
             variant="tonal"
-            color="success"
-            rounded="lg"
+            v-if="filteredRosterStudents.length > 0"
             class="font-weight-bold"
-            prepend-icon="mdi-check-all"
+            :click="() => { $emit('select-all') }"
+          />
+
+          <custom-btn
+            type="show"
+            label="تحديد كمطبوع"
+            icon="mdi-check-all"
+            color="success"
+            variant="tonal"
+            v-if="selectedStudentIds.length > 0"
+            class="font-weight-bold"
             :loading="markingPrintedLoading"
             :disabled="markingPrintedLoading"
-            @click="$emit('mark-printed')"
-          >
-            تحديد كمطبوع
-          </v-btn>
+            :click="() => { $emit('mark-printed') }"
+          />
         </div>
       </div>
 
@@ -185,7 +178,13 @@
               <v-icon size="16">mdi-auto-fix</v-icon>
               تعديل بيانات الترويسة فورياً (تنعكس التعديلات لحظياً على كافة أوراق الطلاب المطبوعة)
             </div>
-            <v-btn icon="mdi-close" variant="text" size="x-small" @click="$emit('update:showAdjustmentsPanel', false)" />
+            <custom-btn
+              type="show"
+              :isIcon="true"
+              icon="mdi-close"
+              variant="text"
+              :click="() => { $emit('update:showAdjustmentsPanel', false) }"
+            />
           </div>
           <v-row dense>
             <v-col cols="12" sm="4">
@@ -234,16 +233,15 @@
               />
             </v-col>
             <v-col cols="12" sm="3" class="d-flex align-center justify-end">
-              <v-btn
-                size="small"
-                variant="text"
+              <custom-btn
+                type="show"
+                label="استعادة البيانات الأصلية"
+                icon="mdi-restore"
                 color="error"
+                variant="text"
                 class="font-weight-bold"
-                prepend-icon="mdi-restore"
-                @click="$emit('reset-overrides')"
-              >
-                استعادة البيانات الأصلية
-              </v-btn>
+                :click="() => { $emit('reset-overrides') }"
+              />
             </v-col>
           </v-row>
         </div>
@@ -282,17 +280,16 @@
           </div>
 
           <!-- زر تفريغ الفلاتر -->
-          <v-btn
-            v-if="rosterModelFilter !== 'all' || rosterPrintFilter !== 'all' || rosterSearch"
-            variant="text"
+          <custom-btn
+            type="show"
+            label="إلغاء التصفية"
+            icon="mdi-filter-off-outline"
             color="error"
-            size="small"
+            variant="text"
+            v-if="rosterModelFilter !== 'all' || rosterPrintFilter !== 'all' || rosterSearch"
             class="font-weight-bold"
-            prepend-icon="mdi-filter-off-outline"
-            @click="$emit('reset-filters')"
-          >
-            إلغاء التصفية
-          </v-btn>
+            :click="() => { $emit('reset-filters') }"
+          />
         </div>
       </div>
     </div>

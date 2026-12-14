@@ -4,17 +4,16 @@
     <div class="main-card pa-3 px-4 rounded-2xl mb-4 bg-surface border elevation-1">
       <div class="d-flex align-center justify-space-between flex-wrap gap-2">
         <div class="d-flex align-center gap-2 flex-wrap">
-          <v-btn
+          <custom-btn
+            type="show"
+            :label="`طباعة كافة نماذج الأسئلة ( ${questionModelsList.map(m => m.versionCode).join(', ')} )`"
+            icon="mdi-printer"
             color="primary"
             variant="flat"
-            rounded="lg"
             class="font-weight-bold"
-            prepend-icon="mdi-printer"
-            @click="$emit('print-all')"
             :disabled="!questionModelsList.some(m => m.hasQuestions)"
-          >
-            طباعة كافة نماذج الأسئلة ({{ questionModelsList.map(m => m.versionCode).join(', ') }})
-          </v-btn>
+            :click="() => { $emit('print-all') }"
+          />
 
           <v-btn-toggle
             :model-value="selectedQuestionPaperLayout"
@@ -122,17 +121,15 @@
         <v-chip size="small" :color="getModelChipColor(selectedModelCode)" variant="tonal" class="font-weight-bold">
           نموذج {{ selectedModelCode }}
         </v-chip>
-        <v-btn
+        <custom-btn
+          type="show"
+          label="طباعة الكراسة الآن"
+          icon="mdi-printer"
           color="primary"
           variant="flat"
-          size="small"
-          rounded="lg"
           class="font-weight-bold"
-          prepend-icon="mdi-printer"
-          @click="$emit('print-current', selectedModelCode)"
-        >
-          طباعة الكراسة الآن
-        </v-btn>
+          :click="() => { $emit('print-current', selectedModelCode) }"
+        />
       </div>
 
       <div class="pa-4 bg-grey-lighten-4 rounded-xl d-flex justify-center">
