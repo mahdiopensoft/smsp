@@ -33,17 +33,8 @@ def sync_student_current_context(student_id: int):
     if not seat:
         seat = seat_qs.order_by('-academic_year_id', 'is_retake', '-exam_round', '-id').first()
 
-    # If enrollment exists without direct seat center, fallback to SchoolCenterDistribution for that school & year
+    # Resolve exam_center directly from active seat assignment
     resolved_center_id = seat.exam_center_id if seat else None
-    if not resolved_center_id and enrollment:
-        from academic.models.schools.SchoolCenterDistribution import SchoolCenterDistribution
-        dist = SchoolCenterDistribution.objects.filter(
-            organization_id=enrollment.organization_id,
-            academic_year_id=enrollment.academic_year_id,
-            is_deleted=False,
-        ).order_by('-id').first()
-        if dist:
-            resolved_center_id = dist.exam_center_id
 
     updates = []
     if resolved_center_id is not None and student.exam_center_id != resolved_center_id:

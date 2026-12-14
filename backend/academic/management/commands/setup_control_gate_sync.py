@@ -3,7 +3,7 @@ from sync.factories.default import register_control_sync_factories
 
 
 class Command(BaseCommand):
-    help = "Register all 29 Control <-> SMSP OpenSoftCoreV41.gate_sync screens and SyncGroup."
+    help = "Register all 15 Control <-> SMSP OpenSoftCoreV41.gate_sync receiver screens and SyncGroup."
 
     def add_arguments(self, parser):
         parser.add_argument(

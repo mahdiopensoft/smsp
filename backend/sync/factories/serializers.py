@@ -135,31 +135,7 @@ class BaseControlInboundSerializer(serializers.Serializer):
         return out
 
 
-# ── Geography & Organizations ──────────────────────────────────────────────
-
-class CountryInboundSerializer(BaseControlInboundSerializer):
-    def transform(self, raw: dict) -> dict:
-        name_ar = _clean_str(raw.get('name_ar'), 100) or _clean_str(raw.get('name_en'), 100) or 'غير محدد'
-        return {
-            'ex_id': raw.get('ex_id'),
-            'code': _clean_str(raw.get('code'), 10),
-            'name_ar': name_ar,
-            'name_en': _clean_str(raw.get('name_en'), 100),
-            'nationality_name_ar': _clean_str(raw.get('nationality_name_ar'), 100) or name_ar,
-            'nationality_name_en': _clean_str(raw.get('nationality_name_en'), 100),
-        }
-
-
-class GeoChildInboundSerializer(BaseControlInboundSerializer):
-    """Shared inbound normalizer for Governorate, Directorate, and Region."""
-    def transform(self, raw: dict) -> dict:
-        return {
-            'ex_id': raw.get('ex_id'),
-            'code': _clean_str(raw.get('code'), 10),
-            'name_ar': _clean_str(raw.get('name_ar'), 100) or _clean_str(raw.get('name_en'), 100) or 'غير محدد',
-            'name_en': _clean_str(raw.get('name_en'), 100),
-        }
-
+# ── Organizations ───────────────────────────────────────────────────────────
 
 class OrganizationInboundSerializer(BaseControlInboundSerializer):
     def transform(self, raw: dict) -> dict:
@@ -331,7 +307,7 @@ class SchoolClassSubjectInboundSerializer(BaseControlInboundSerializer):
         }
 
 
-# ── Exam Periods, Centers, Committees, Distribution ────────────────────────
+# ── Exam Periods, Centers, Committees ──────────────────────────────────────
 
 class SchoolExamPeriodInboundSerializer(BaseControlInboundSerializer):
     def transform(self, raw: dict) -> dict:
@@ -377,14 +353,6 @@ class ExamCommitteeInboundSerializer(BaseControlInboundSerializer):
             'control_id': cid,
             'name': _clean_str(raw.get('name'), 100) or f"لجنة {cid}",
             'num_students': _parse_int(raw.get('num_students'), default=0),
-        }
-
-
-class SchoolCenterDistributionInboundSerializer(BaseControlInboundSerializer):
-    def transform(self, raw: dict) -> dict:
-        return {
-            'control_id': _parse_int(raw.get('control_id') or raw.get('id')),
-            'students_count': _parse_int(raw.get('students_count'), default=0),
         }
 
 
@@ -448,7 +416,7 @@ class StudentSeatAssignmentInboundSerializer(BaseControlInboundSerializer):
         }
 
 
-# ── Exam Schedules, Subjects, Infractions ──────────────────────────────────
+# ── Exam Schedules & Subjects ──────────────────────────────────────────────
 
 class ExamScheduleInboundSerializer(BaseControlInboundSerializer):
     def transform(self, raw: dict) -> dict:
@@ -477,19 +445,4 @@ class StudentSubjectEnrollmentInboundSerializer(BaseControlInboundSerializer):
             'is_retake': is_retake,
             'status': StudentSubjectStatusChoice.normalize(raw.get('status')),
             'is_pass': None if raw.get('is_pass') is None else _parse_bool(raw.get('is_pass')),
-        }
-
-
-class StudentInfractionInboundSerializer(BaseControlInboundSerializer):
-    def transform(self, raw: dict) -> dict:
-        return {
-            'control_id': _parse_int(raw.get('control_id') or raw.get('id')),
-            'infraction_type': _parse_int(raw.get('infraction_type', raw.get('type')), default=1),
-            'sanction_type': _parse_int(raw.get('sanction_type')),
-            'status': _parse_int(raw.get('status'), default=1),
-            'is_enforced': _parse_bool(raw.get('is_enforced'), default=False),
-            'decision_number': _clean_str(raw.get('decision_number'), 100),
-            'decision_date': _parse_date(raw.get('decision_date')),
-            'deducted_marks': _parse_decimal(raw.get('deducted_marks')),
-            'description': _clean_str(raw.get('description')),
         }

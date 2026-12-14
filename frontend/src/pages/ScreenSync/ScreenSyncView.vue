@@ -8,8 +8,19 @@
     <v-container fluid class="pa-6 pa-md-8 pb-md-2 position-relative" style="z-index: 1">
       <!-- Global Health Matrix -->
       <v-row class="mb-10">
-        <v-col v-for="(metric, idx) in metricCards" :key="idx" cols="12" sm="6" md="3" class="pt-0">
-          <div class="health-matrix-node" :class="metric.colorClass" :style="{ animationDelay: idx * 100 + 'ms' }">
+        <v-col
+          v-for="(metric, idx) in metricCards"
+          :key="idx"
+          cols="12"
+          sm="6"
+          md="3"
+          class="pt-0"
+        >
+          <div
+            class="health-matrix-node"
+            :class="metric.colorClass"
+            :style="{ animationDelay: idx * 100 + 'ms' }"
+          >
             <div class="node-glow"></div>
             <div class="node-content">
               <div class="d-flex justify-space-between align-start mb-5">
@@ -23,16 +34,26 @@
 
               <div class="d-flex align-end justify-space-between">
                 <div class="d-flex align-baseline">
-                  <div v-if="loading?.groups" class="skeleton-bone" style="width: 60px; height: 32px"></div>
+                  <div
+                    v-if="loading?.groups"
+                    class="skeleton-bone"
+                    style="width: 60px; height: 32px"
+                  ></div>
                   <template v-else>
                     <div class="metric-value">{{ metric.value }}</div>
-                    <div class="text-body-2 ms-1 opacity-40 font-weight-bold" v-if="metric.suffix">
+                    <div
+                      class="text-body-2 ms-1 opacity-40 font-weight-bold"
+                      v-if="metric.suffix"
+                    >
                       {{ metric.suffix }}
                     </div>
                   </template>
                 </div>
 
-                <div v-if="metric.key === 'totalScreens'" class="d-flex align-center gap-2">
+                <div
+                  v-if="metric.key === 'totalScreens'"
+                  class="d-flex align-center gap-2"
+                >
                   <!-- <v-chip
                     size="x-small"
                     color="primary"
@@ -65,7 +86,9 @@
       <!-- Logic groups Stage -->
       <v-row>
         <v-col cols="12">
-          <div class="section-title-premium d-flex align-center justify-space-between mt-0">
+          <div
+            class="section-title-premium d-flex align-center justify-space-between mt-0"
+          >
             <div class="d-flex align-center">
               <div class="section-accent me-3"></div>
               <div>
@@ -82,18 +105,34 @@
               </div>
             </div>
             <!-- Global Search Location -->
-            <v-text-field v-model="searchInput" variant="solo" density="compact" :placeholder="$t('searchPlaceholder')"
-              prepend-inner-icon="mdi-magnify" append-inner-icon="mdi-keyboard-return" clearable hide-details
+            <v-text-field
+              v-model="searchInput"
+              variant="solo"
+              density="compact"
+              :placeholder="$t('searchPlaceholder')"
+              prepend-inner-icon="mdi-magnify"
+              append-inner-icon="mdi-keyboard-return"
+              clearable
+              hide-details
               class="global-pipelines-search flex-grow-1 mr-6"
-              style="max-width: 400px; border-radius: 14px; overflow: hidden" :loading="loading?.groups"
-              @keyup.enter="handleSearch" @click:clear="handleClearSearch">
+              style="max-width: 400px; border-radius: 14px; overflow: hidden"
+              :loading="loading?.groups"
+              @keyup.enter="handleSearch"
+              @click:clear="handleClearSearch"
+            >
               <v-tooltip activator="append-inner" location="top">{{
                 $t("pressEnterToSearch")
               }}</v-tooltip>
             </v-text-field>
             <div class="d-flex gap-3">
-              <v-btn variant="tonal" size="small" color="primary" @click="syncAllNewScreens"
-                :disabled="loading?.groups && !loading?.sync_screen" :loading="loading?.sync_screen">
+              <v-btn
+                variant="tonal"
+                size="small"
+                color="primary"
+                @click="syncAllNewScreens"
+                :disabled="loading?.groups && !loading?.sync_screen"
+                :loading="loading?.sync_screen"
+              >
                 <!-- class="sync-pulse-btn" -->
                 {{ $t("syncNewScreens") }}
                 <v-icon class="ms-1" icon="mdi-sync" size="16"></v-icon>
@@ -117,31 +156,57 @@
         <!-- Skeleton groups Cards (loading state) -->
         <template v-if="loading?.groups">
           <v-col v-for="n in 3" :key="'skel-group-' + n" cols="12" xl="4" lg="6">
-            <div class="pipeline-card-glass skeleton-pipeline-card" :style="{ animationDelay: (n - 1) * 100 + 'ms' }">
+            <div
+              class="pipeline-card-glass skeleton-pipeline-card"
+              :style="{ animationDelay: (n - 1) * 100 + 'ms' }"
+            >
               <div class="pipeline-header pa-5 d-flex align-center">
-                <div class="skeleton-bone" style="
+                <div
+                  class="skeleton-bone"
+                  style="
                     width: 34px;
                     height: 34px;
                     border-radius: 10px;
                     margin-left: 12px;
-                  "></div>
+                  "
+                ></div>
                 <div class="flex-grow-1">
-                  <div class="skeleton-bone" style="width: 50%; height: 12px; margin-bottom: 8px"></div>
+                  <div
+                    class="skeleton-bone"
+                    style="width: 50%; height: 12px; margin-bottom: 8px"
+                  ></div>
                   <div class="skeleton-bone" style="width: 30%; height: 8px"></div>
                 </div>
               </div>
               <div class="pa-4 d-flex flex-column" style="gap: 8px">
-                <div v-for="s in 3" :key="s" class="skeleton-bone"
-                  style="width: 100%; height: 44px; border-radius: 12px"></div>
+                <div
+                  v-for="s in 3"
+                  :key="s"
+                  class="skeleton-bone"
+                  style="width: 100%; height: 44px; border-radius: 12px"
+                ></div>
               </div>
               <div class="pipeline-footer pa-4 d-flex justify-end gap-2">
-                <div class="skeleton-bone" style="width: 100px; height: 30px; border-radius: 10px"></div>
-                <div class="skeleton-bone" style="width: 110px; height: 30px; border-radius: 10px"></div>
+                <div
+                  class="skeleton-bone"
+                  style="width: 100px; height: 30px; border-radius: 10px"
+                ></div>
+                <div
+                  class="skeleton-bone"
+                  style="width: 110px; height: 30px; border-radius: 10px"
+                ></div>
               </div>
             </div>
           </v-col>
         </template>
-        <v-col v-else v-for="(group, gIdx) in filteredGroups" :key="group?.id" cols="12" xl="4" lg="6">
+        <v-col
+          v-else
+          v-for="(group, gIdx) in filteredGroups"
+          :key="group?.id"
+          cols="12"
+          xl="4"
+          lg="6"
+        >
           <div class="pipeline-card-glass" :style="{ animationDelay: gIdx * 80 + 'ms' }">
             <!-- Pipeline Header -->
             <div class="pipeline-header pa-5 d-flex align-center">
@@ -158,11 +223,11 @@
                     {{
                       group?.screens?.length !== 1
                         ? $t("screensCount", {
-                          count: group?.screens?.length,
-                        })
+                            count: group?.screens?.length,
+                          })
                         : $t("screenCount", {
-                          count: group?.screens?.length,
-                        })
+                            count: group?.screens?.length,
+                          })
                     }}
                   </span>
                   <!-- <span
@@ -181,80 +246,142 @@
                 </div>
               </div>
               <div class="d-flex align-center gap-1">
-                <v-btn icon variant="text" size="x-small" class="opacity-50 header-action-btn"
-                  @click="toggleCompact(group?.id)">
-                  <v-icon :icon="isCompact(group?.id)
-                      ? 'mdi-view-headline'
-                      : 'mdi-view-sequential'
-                    " size="18"></v-icon>
+                <v-btn
+                  icon
+                  variant="text"
+                  size="x-small"
+                  class="opacity-50 header-action-btn"
+                  @click="toggleCompact(group?.id)"
+                >
+                  <v-icon
+                    :icon="
+                      isCompact(group?.id) ? 'mdi-view-headline' : 'mdi-view-sequential'
+                    "
+                    size="18"
+                  ></v-icon>
                   <v-tooltip activator="parent" location="top">{{
                     $t("toggleCompact")
                   }}</v-tooltip>
                 </v-btn>
-                <v-btn variant="tonal" size="small" color="primary" class="action-btn-premium px-3 ms-1"
-                  @click="showBulkScreenDialog(group)">
+                <v-btn
+                  variant="tonal"
+                  size="small"
+                  color="primary"
+                  class="action-btn-premium px-3 ms-1"
+                  @click="showBulkScreenDialog(group)"
+                >
                   {{ $t("add") }}
                   <v-icon icon="mdi-plus" end size="14"></v-icon>
                 </v-btn>
                 <v-menu location="bottom end" :close-on-content-click="true">
                   <template v-slot:activator="{ props }">
-                    <v-btn icon variant="text" size="x-small" v-bind="props" class="opacity-50 header-action-btn">
+                    <v-btn
+                      icon
+                      variant="text"
+                      size="x-small"
+                      v-bind="props"
+                      class="opacity-50 header-action-btn"
+                    >
                       <v-icon icon="mdi-dots-vertical" size="18"></v-icon>
                     </v-btn>
                   </template>
                   <v-list class="glass-list-premium" density="compact">
-                    <v-list-item prepend-icon="mdi-cloud-upload-outline" :title="$t('uploadAllSeq')"
+                    <v-list-item
+                      prepend-icon="mdi-cloud-upload-outline"
+                      :title="$t('uploadAllSeq')"
                       :disabled="isGrroupEmpty(group, 'push')"
-                      @click="confirmAndRunGroupSequence(group, 'push')"></v-list-item>
-                    <v-list-item prepend-icon="mdi-cloud-download-outline" :title="$t('downloadAllSeq')"
+                      @click="confirmAndRunGroupSequence(group, 'push')"
+                    ></v-list-item>
+                    <v-list-item
+                      prepend-icon="mdi-cloud-download-outline"
+                      :title="$t('downloadAllSeq')"
                       :disabled="isGrroupEmpty(group, 'pull')"
-                      @click="confirmAndRunGroupSequence(group, 'pull')"></v-list-item>
+                      @click="confirmAndRunGroupSequence(group, 'pull')"
+                    ></v-list-item>
                     <v-divider class="my-1 opacity-10"></v-divider>
-                    <v-list-item prepend-icon="mdi-pencil-outline" :title="$t('edit_group')" base-color="success"
-                      @click="openEditGroupDialog(group)"></v-list-item>
-                    <v-list-item prepend-icon="mdi-trash-can-outline" :title="$t('deletePipeline')" base-color="error"
-                      @click="confirmDeleteGroup(group)"></v-list-item>
+                    <v-list-item
+                      prepend-icon="mdi-pencil-outline"
+                      :title="$t('edit_group')"
+                      base-color="success"
+                      @click="openEditGroupDialog(group)"
+                    ></v-list-item>
+                    <v-list-item
+                      prepend-icon="mdi-trash-can-outline"
+                      :title="$t('deletePipeline')"
+                      base-color="error"
+                      @click="confirmDeleteGroup(group)"
+                    ></v-list-item>
                   </v-list>
                 </v-menu>
               </div>
             </div>
 
             <!-- Pipeline Body -->
-            <div class="pipeline-body pa-4 custom-scrollbar" :class="{ 'is-scrollable': group?.screens?.length > 5 }">
+            <div
+              class="pipeline-body pa-4 custom-scrollbar"
+              :class="{ 'is-scrollable': group?.screens?.length > 5 }"
+            >
               <!-- Skeleton Loading State -->
-              <div v-if="loading[`screens_${group?.id}`]" class="d-flex flex-column" style="gap: 8px">
-                <div v-for="n in 3" :key="'skel-' + n" class="skeleton-bone"
-                  style="width: 100%; height: 44px; border-radius: 12px"></div>
+              <div
+                v-if="loading[`screens_${group?.id}`]"
+                class="d-flex flex-column"
+                style="gap: 8px"
+              >
+                <div
+                  v-for="n in 3"
+                  :key="'skel-' + n"
+                  class="skeleton-bone"
+                  style="width: 100%; height: 44px; border-radius: 12px"
+                ></div>
               </div>
-              <draggable v-else-if="!isGrroupEmpty(group)" :list="group?.screens" :group="'group-' + group?.id"
-                item-key="screen_id" handle=".node-drag-handle" class="pipeline-nodes-track"
-                @change="onDragChange($event, group)">
+              <draggable
+                v-else-if="!isGrroupEmpty(group)"
+                :list="group?.screens"
+                :group="'group-' + group?.id"
+                item-key="screen_id"
+                handle=".node-drag-handle"
+                class="pipeline-nodes-track"
+                @change="onDragChange($event, group)"
+              >
                 <template #item="{ element, index }">
-                  <div v-show="!appliedSearch ||
-                    element?.screen
-                      ?.toLowerCase()
-                      ?.includes(appliedSearch.toLowerCase())
-                    " class="logic-node-card" :class="{
-                      'is-active':
-                        element?.push?.loading || element?.pull?.loading,
-                      'is-success':
-                        element.status === 2 || element.status === 'success',
+                  <div
+                    v-show="
+                      !appliedSearch ||
+                      element?.screen
+                        ?.toLowerCase()
+                        ?.includes(appliedSearch.toLowerCase())
+                    "
+                    class="logic-node-card"
+                    :class="{
+                      'is-active': element?.push?.loading || element?.pull?.loading,
+                      'is-success': element.status === 2 || element.status === 'success',
                       'is-new-updates': element.status === 3,
                       'is-partial': element.status === 4,
                       'is-failed': element.status === 99,
                       'is-compact': !isCompact(group?.id),
-                    }">
+                    }"
+                  >
                     <div class="node-drag-handle">
-                      <v-icon size="16" class="opacity-25" icon="mdi-drag-vertical"></v-icon>
+                      <v-icon
+                        size="16"
+                        class="opacity-25"
+                        icon="mdi-drag-vertical"
+                      ></v-icon>
                     </div>
                     <div class="node-id-tag">{{ index + 1 }}</div>
 
                     <div class="node-main flex-grow-1 mx-3 overflow-hidden">
                       <div class="d-flex align-center">
-                        <span class="text-body-2 font-weight-bold text-truncate">{{ element?.screen }}</span>
-                        <v-chip size="x-small" class="ms-2 type-chip-enhanced"
+                        <span class="text-body-2 font-weight-bold text-truncate">{{
+                          element?.screen
+                        }}</span>
+                        <v-chip
+                          size="x-small"
+                          class="ms-2 type-chip-enhanced"
                           :color="statusScreen[element.status]?.color"
-                          :prepend-icon="statusScreen[element.status]?.icon" :class="element?.status_name">
+                          :prepend-icon="statusScreen[element.status]?.icon"
+                          :class="element?.status_name"
+                        >
                           {{ element?.status_name }}
                         </v-chip>
                       </div>
@@ -272,8 +399,12 @@
                       <v-tooltip activator="parent" location="top" open-delay="300">
                         {{ element?.sync_error || element?.status_name }}
                         <template #activator="{ props }">
-                          <v-icon v-bind="props" :color="getStatusColor(element.status)"
-                            :icon="getStatusIcon(element.status)" size="18">
+                          <v-icon
+                            v-bind="props"
+                            :color="getStatusColor(element.status)"
+                            :icon="getStatusIcon(element.status)"
+                            size="18"
+                          >
                             <!-- :class="{
                               'spin-animation':
                                 element?.push?.loading ||
@@ -293,9 +424,16 @@
                     </div>
 
                     <div class="node-actions d-flex align-center">
-                      <v-btn v-if="element?.settings?.can_pull" variant="text" color="secondary" size="x-small"
-                        class="node-action-btn" icon @click="syncScreen(element, 'pull')"
-                        :loading="element?.pull?.loading">
+                      <v-btn
+                        v-if="element?.settings?.can_pull"
+                        variant="text"
+                        color="secondary"
+                        size="x-small"
+                        class="node-action-btn"
+                        icon
+                        @click="syncScreen(element, 'pull')"
+                        :loading="element?.pull?.loading"
+                      >
                         <v-icon icon="mdi-cloud-download-outline" size="16"></v-icon>
                         <v-tooltip activator="parent" location="top" open-delay="300">
                           {{ $t("download") }}
@@ -317,9 +455,16 @@
                           {{ $t("setting_edit") }}
                         </v-tooltip>
                       </v-btn> -->
-                      <v-btn v-if="element?.status != 2" variant="text" color="primary" size="x-small"
-                        class="node-action-btn" icon @click="syncScreen(element, 'push')"
-                        :loading="element?.push?.loading">
+                      <v-btn
+                        v-if="element?.status != 2"
+                        variant="text"
+                        color="primary"
+                        size="x-small"
+                        class="node-action-btn"
+                        icon
+                        @click="syncScreen(element, 'push')"
+                        :loading="element?.push?.loading"
+                      >
                         <v-icon icon="mdi-cloud-upload-outline" size="16"></v-icon>
                         <v-tooltip activator="parent" location="top" open-delay="300">
                           {{ $t("upload") }}
@@ -354,8 +499,14 @@
                 <div class="text-caption opacity-25 mb-4">
                   {{ $t("addScreensToSync") }}
                 </div>
-                <v-btn variant="tonal" size="small" color="primary" class="text-none action-btn-premium"
-                  @click="showBulkScreenDialog(group)" prepend-icon="mdi-plus">
+                <v-btn
+                  variant="tonal"
+                  size="small"
+                  color="primary"
+                  class="text-none action-btn-premium"
+                  @click="showBulkScreenDialog(group)"
+                  prepend-icon="mdi-plus"
+                >
                   {{ $t("attachScreens") }}
                 </v-btn>
               </div>
@@ -364,21 +515,35 @@
             <!-- Pipeline Footer -->
             <div class="pipeline-footer pa-4 d-flex justify-end align-center">
               <div class="d-flex gap-2 flex-grow-1 justify-end">
-                <template v-if="
-                  !(
-                    loading[`pull_${group?.id}`] ||
-                    loading[`push_${group?.id}`]
-                  ) || stop_group_sequence
-                ">
-                  <v-btn v-if="!appliedSearch" variant="tonal" size="small" color="secondary"
-                    class="action-btn-premium px-4" :loading="loading[`pull_${group?.id}`]"
-                    :disabled="isGrroupEmpty(group, 'pull')" @click="confirmAndRunGroupSequence(group, 'pull')">
+                <template
+                  v-if="
+                    !(loading[`pull_${group?.id}`] || loading[`push_${group?.id}`]) ||
+                    stop_group_sequence
+                  "
+                >
+                  <v-btn
+                    v-if="!appliedSearch"
+                    variant="tonal"
+                    size="small"
+                    color="secondary"
+                    class="action-btn-premium px-4"
+                    :loading="loading[`pull_${group?.id}`]"
+                    :disabled="isGrroupEmpty(group, 'pull')"
+                    @click="confirmAndRunGroupSequence(group, 'pull')"
+                  >
                     <v-icon icon="mdi-cloud-download-outline" start size="16"></v-icon>
                     {{ $t("downloadAll") }}
                   </v-btn>
-                  <v-btn v-if="!appliedSearch" variant="tonal" size="small" color="primary"
-                    class="action-btn-premium px-4" :loading="loading[`push_${group?.id}`]"
-                    :disabled="isGrroupEmpty(group, 'push')" @click="confirmAndRunGroupSequence(group, 'push')">
+                  <v-btn
+                    v-if="!appliedSearch"
+                    variant="tonal"
+                    size="small"
+                    color="primary"
+                    class="action-btn-premium px-4"
+                    :loading="loading[`push_${group?.id}`]"
+                    :disabled="isGrroupEmpty(group, 'push')"
+                    @click="confirmAndRunGroupSequence(group, 'push')"
+                  >
                     <v-icon icon="mdi-cloud-upload-outline" start size="16"></v-icon>
                     {{ $t("uploadAll") }}
                   </v-btn>
@@ -390,10 +555,20 @@
                         $t("syncing")
                       }}</span>
 
-                      <v-progress-circular indeterminate size="16" width="2" color="primary"></v-progress-circular>
+                      <v-progress-circular
+                        indeterminate
+                        size="16"
+                        width="2"
+                        color="primary"
+                      ></v-progress-circular>
                     </div>
-                    <v-btn variant="flat" size="small" color="error" class="action-btn-premium px-4"
-                      @click="stop_group_sequence = true">
+                    <v-btn
+                      variant="flat"
+                      size="small"
+                      color="error"
+                      class="action-btn-premium px-4"
+                      @click="stop_group_sequence = true"
+                    >
                       <v-icon icon="mdi-stop" start size="16"></v-icon>
                       {{ $t("stop") }}
                     </v-btn>
@@ -411,23 +586,29 @@
               <v-icon size="56" class="opacity-15" icon="mdi-pipe-disconnected"></v-icon>
             </div>
             <h3 class="text-h5 font-weight-black mb-2">
-              {{
-                appliedSearch
-                  ? $t("noMatchingPipelines")
-                  : $t("noActivePipelines")
-              }}
+              {{ appliedSearch ? $t("noMatchingPipelines") : $t("noActivePipelines") }}
             </h3>
             <p class="text-body-2 opacity-50 mb-8 mx-auto" style="max-width: 360px">
-              {{
-                appliedSearch ? $t("adjustSearch") : $t("buildFirstWorkflow")
-              }}
+              {{ appliedSearch ? $t("adjustSearch") : $t("buildFirstWorkflow") }}
             </p>
-            <v-btn v-if="!appliedSearch" variant="flat" size="large" color="primary"
-              class="action-btn-premium group-btn-primary px-10" @click="showAddGroup = true">
+            <v-btn
+              v-if="!appliedSearch"
+              variant="flat"
+              size="large"
+              color="primary"
+              class="action-btn-premium group-btn-primary px-10"
+              @click="showAddGroup = true"
+            >
               <v-icon icon="mdi-plus" start></v-icon>
               {{ $t("createFirstPipeline") }}
             </v-btn>
-            <v-btn v-else variant="tonal" color="primary" class="action-btn-premium" @click="handleClearSearch">
+            <v-btn
+              v-else
+              variant="tonal"
+              color="primary"
+              class="action-btn-premium"
+              @click="handleClearSearch"
+            >
               <v-icon icon="mdi-close" start></v-icon>
               {{ $t("clearSearch") }}
             </v-btn>
@@ -437,7 +618,12 @@
     </v-container>
 
     <!-- Bulk Groups Assignment Dialog -->
-    <custom-dialog v-model="assignDialog.show" width="520" height="auto" :title="$t('attachScreens')">
+    <custom-dialog
+      v-model="assignDialog.show"
+      width="520"
+      height="auto"
+      :title="$t('attachScreens')"
+    >
       <template v-slot>
         <v-container class="pa-8 py-5">
           <!-- <div class="dialog-header-icon mb-5">
@@ -456,15 +642,30 @@
           </h2> -->
           <!-- Screen Selection (Multi-Add to Group) -->
           <div v-if="assignDialog.mode === 'group'" class="mb-3">
-            <auto-list v-model="assignDialog.selectedScreens" name="parent_screen" :label="$t('screens')" hideDetails
-              multiple :objects="screens_list"></auto-list>
+            <auto-list
+              v-model="assignDialog.selectedScreens"
+              name="parent_screen"
+              :label="$t('screens')"
+              hideDetails
+              multiple
+              :objects="screens_list"
+            ></auto-list>
           </div>
 
           <div class="d-flex gap-3 mt-7">
-            <v-btn variant="tonal" class="flex-grow-1 action-btn-premium" @click="assignDialog.show = false">{{
-              $t("syncCancel") }}</v-btn>
-            <v-btn variant="flat" color="primary" class="flex-grow-1 action-btn-premium"
-              :loading="assignDialog?.loading" @click="confirmAssignment">
+            <v-btn
+              variant="tonal"
+              class="flex-grow-1 action-btn-premium"
+              @click="assignDialog.show = false"
+              >{{ $t("syncCancel") }}</v-btn
+            >
+            <v-btn
+              variant="flat"
+              color="primary"
+              class="flex-grow-1 action-btn-premium"
+              :loading="assignDialog?.loading"
+              @click="confirmAssignment"
+            >
               <v-icon icon="mdi-check" start></v-icon>
               {{ $t("syncConfirm") }}
             </v-btn>
@@ -474,7 +675,12 @@
     </custom-dialog>
 
     <!-- Create Group Dialog -->
-    <custom-dialog v-model="showAddGroup" width="450" height="auto" :title="$t('createPipeline')">
+    <custom-dialog
+      v-model="showAddGroup"
+      width="450"
+      height="auto"
+      :title="$t('createPipeline')"
+    >
       <template v-slot>
         <!-- <div class="dialog-header-icon mb-5">
         <v-icon icon="mdi-plus" size="24" color="white"></v-icon>
@@ -490,15 +696,31 @@
           </v-form>
 
           <div class="d-flex gap-3 mt-7">
-            <v-btn variant="tonal" class="flex-grow-1 action-btn-premium" @click="showAddGroup = false">{{
-              $t("syncCancel") }}</v-btn>
-            <v-btn v-if="!group_data?.id" variant="flat" color="primary" class="flex-grow-1 action-btn-premium"
-              :loading="loading?.group_btn" @click="createGroup">
+            <v-btn
+              variant="tonal"
+              class="flex-grow-1 action-btn-premium"
+              @click="showAddGroup = false"
+              >{{ $t("syncCancel") }}</v-btn
+            >
+            <v-btn
+              v-if="!group_data?.id"
+              variant="flat"
+              color="primary"
+              class="flex-grow-1 action-btn-premium"
+              :loading="loading?.group_btn"
+              @click="createGroup"
+            >
               <v-icon icon="mdi-check" start></v-icon>
               {{ $t("createPipeline") }}
             </v-btn>
-            <v-btn v-else variant="flat" color="success" class="flex-grow-1 action-btn-premium"
-              :loading="loading?.group_btn" @click="editGroup">
+            <v-btn
+              v-else
+              variant="flat"
+              color="success"
+              class="flex-grow-1 action-btn-premium"
+              :loading="loading?.group_btn"
+              @click="editGroup"
+            >
               <v-icon icon="mdi-pencil" start></v-icon>
               {{ $t("edit_group") }}
             </v-btn>
@@ -530,10 +752,15 @@
     <v-dialog v-model="confirmDialog.show" max-width="400">
       <v-card class="premium-pulse-dialog pa-8 text-center">
         <div class="dialog-header-icon mb-5" :class="confirmDialog.type || 'error'">
-          <v-icon color="white" size="28" :icon="confirmDialog.type === 'primary' || confirmDialog.type === 'info'
-              ? 'mdi-information-outline'
-              : 'mdi-alert-outline'
-            "></v-icon>
+          <v-icon
+            color="white"
+            size="28"
+            :icon="
+              confirmDialog.type === 'primary' || confirmDialog.type === 'info'
+                ? 'mdi-information-outline'
+                : 'mdi-alert-outline'
+            "
+          ></v-icon>
         </div>
         <h2 class="text-h5 font-weight-black mb-2">
           {{ confirmDialog.title }}
@@ -541,11 +768,20 @@
         <p class="text-body-2 opacity-50 mb-8">{{ confirmDialog.message }}</p>
 
         <div class="d-flex gap-3">
-          <v-btn variant="tonal" class="flex-grow-1 action-btn-premium" @click="confirmDialog.show = false">
+          <v-btn
+            variant="tonal"
+            class="flex-grow-1 action-btn-premium"
+            @click="confirmDialog.show = false"
+          >
             {{ $t("syncCancel") }}
           </v-btn>
-          <v-btn variant="flat" class="flex-grow-1 action-btn-premium" :color="confirmDialog.type || 'error'"
-            :loading="confirmDialog?.loading" @click="confirmDialog.onConfirm()">
+          <v-btn
+            variant="flat"
+            class="flex-grow-1 action-btn-premium"
+            :color="confirmDialog.type || 'error'"
+            :loading="confirmDialog?.loading"
+            @click="confirmDialog.onConfirm()"
+          >
             {{ $t("syncConfirm") }}
           </v-btn>
         </div>
@@ -569,9 +805,7 @@
       <div class="error-detail-box pa-4 mb-6">
         <div class="d-flex align-center gap-2 mb-2">
           <v-icon icon="mdi-monitor" size="16" color="error"></v-icon>
-          <span class="text-body-2 font-weight-bold">{{
-            errorDialog.screenName
-          }}</span>
+          <span class="text-body-2 font-weight-bold">{{ errorDialog.screenName }}</span>
         </div>
         <div class="text-body-2 opacity-60">
           {{ errorDialog.errorMessage }}
@@ -587,11 +821,21 @@
       </div>
 
       <div class="d-flex gap-3">
-        <v-btn variant="flat" color="error" class="flex-grow-1 action-btn-premium" @click="resolveErrorDialog(false)">
+        <v-btn
+          variant="flat"
+          color="error"
+          class="flex-grow-1 action-btn-premium"
+          @click="resolveErrorDialog(false)"
+        >
           <v-icon icon="mdi-stop-circle-outline" start></v-icon>
           {{ $t("errorDialog.stop") }}
         </v-btn>
-        <v-btn variant="flat" color="primary" class="flex-grow-1 action-btn-premium" @click="resolveErrorDialog(true)">
+        <v-btn
+          variant="flat"
+          color="primary"
+          class="flex-grow-1 action-btn-premium"
+          @click="resolveErrorDialog(true)"
+        >
           <v-icon icon="mdi-play-circle-outline" start></v-icon>
           {{ $t("errorDialog.continue") }}
         </v-btn>
@@ -606,16 +850,34 @@
       </v-card-title>
 
       <v-card-text class="pa-4">
-        <json-field v-model="single_group.settings" :label="$t('setting_data')" :indentation="3" auto-grow
-          variant="outlined" rows="10" :rules="[jsonRule]" hide-details="auto" class="font-monospace">
+        <json-field
+          v-model="single_group.settings"
+          :label="$t('setting_data')"
+          :indentation="3"
+          auto-grow
+          variant="outlined"
+          rows="10"
+          :rules="[jsonRule]"
+          hide-details="auto"
+          class="font-monospace"
+        >
         </json-field>
       </v-card-text>
       <v-card-actions class="pa-4">
         <v-spacer></v-spacer>
-        <v-btn color="grey-darken-1" variant="text" @click="dialog_setting_edit = false">{{ $t("cancel") }}</v-btn>
-        <v-btn color="success" variant="text" :disabled="!isValidJson" @click="saveSettingEdit"
-          :loading="loading_save">{{
-            $t("save") }}
+        <v-btn
+          color="grey-darken-1"
+          variant="text"
+          @click="dialog_setting_edit = false"
+          >{{ $t("cancel") }}</v-btn
+        >
+        <v-btn
+          color="success"
+          variant="text"
+          :disabled="!isValidJson"
+          @click="saveSettingEdit"
+          :loading="loading_save"
+          >{{ $t("save") }}
         </v-btn>
       </v-card-actions>
     </v-card>
@@ -677,7 +939,7 @@ export default {
         show: false,
         title: "",
         message: "",
-        onConfirm: () => { },
+        onConfirm: () => {},
       },
       statusScreen: {
         1: { color: "", icon: "mdi-sync-off" },
@@ -847,9 +1109,9 @@ export default {
           Array.isArray(result[key])
         ) {
           if (this.sync_groups.find((g) => g?.name_ar == key)) {
-            this.sync_groups.find((g) => g?.name_ar == key).screens = result[
-              key
-            ].sort((a, b) => a.order - b.order);
+            this.sync_groups.find((g) => g?.name_ar == key).screens = result[key].sort(
+              (a, b) => a.order - b.order
+            );
           }
         }
       }
@@ -861,15 +1123,11 @@ export default {
           screen[method] = {};
         }
         screen[method].loading = true;
-        const res = await this.$axios(
-          `sync/screens/${screen.id}/${method}-by-id/`,
-          {
-            params: {
-              group: screen.fk_sync_group,
-            },
-            timeout: 300000,
-          }
-        );
+        const res = await this.$axios(`sync/screens/${screen.id}/${method}-by-id/`, {
+          params: {
+            group: screen.fk_sync_group,
+          },
+        });
         const res_data = res?.data?.data;
         if (method == "push") {
           this.updateScreensStatus(res_data?.screen_id, res_data);
@@ -935,12 +1193,11 @@ export default {
       const message =
         type === "push"
           ? this.$t("uploadAllConfirmMsg", {
-            count: group.screens?.filter((s) => s?.status != 2)?.length,
-          })
+              count: group.screens?.filter((s) => s?.status != 2)?.length,
+            })
           : this.$t("downloadAllConfirmMsg", {
-            count: group.screens?.filter((s) => s?.settings?.can_pull)
-              ?.length,
-          });
+              count: group.screens?.filter((s) => s?.settings?.can_pull)?.length,
+            });
 
       this.openConfirm(
         title,
@@ -1008,13 +1265,10 @@ export default {
       if (!this.single_group?.id) return;
       try {
         this.loading_save = true;
-        const res = await this.$axios.put(
-          `sync/screen-group/${this.single_group.id}/`,
-          {
-            ...this.single_group,
-            settings: JSON.parse(this.single_group?.settings),
-          }
-        );
+        const res = await this.$axios.put(`sync/screen-group/${this.single_group.id}/`, {
+          ...this.single_group,
+          settings: JSON.parse(this.single_group?.settings),
+        });
         if (
           res.success === true ||
           res?.data?.success == true ||
@@ -1216,8 +1470,7 @@ export default {
 
             const status = s?.status;
             if (status == null) continue;
-            counts[status_labels[status]] =
-              (counts[status_labels[status]] || 0) + 1;
+            counts[status_labels[status]] = (counts[status_labels[status]] || 0) + 1;
           }
         }
 
@@ -1260,9 +1513,7 @@ export default {
         return (
           group?.screens?.length === 0 ||
           !group?.screens?.find((s) =>
-            method == "pull"
-              ? s?.settings?.can_pull
-              : [1, 3, 99]?.includes(s?.status)
+            method == "pull" ? s?.settings?.can_pull : [1, 3, 99]?.includes(s?.status)
           )
         );
       }
@@ -1339,7 +1590,6 @@ export default {
 }
 
 @keyframes orb-float {
-
   0%,
   100% {
     transform: translate(0, 0);
@@ -1389,7 +1639,7 @@ export default {
 
 .activity-drawer {
   background: rgb(var(--v-theme-surface)) !important;
-
+  backdrop-filter: blur(30px);
   border-right: 1px solid rgba(var(--v-theme-on-surface), 0.08) !important;
 }
 
@@ -1492,7 +1742,6 @@ export default {
   animation: fade-up 0.5s ease forwards;
   opacity: 0;
 }
-
 .metric-label {
   font-size: 0.8rem;
   font-weight: 900;
@@ -1518,8 +1767,7 @@ export default {
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08); */
   transform: translateY(-4px);
   border-color: rgba(203, 213, 225, 0.6);
-  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.06),
-    0 12px 24px -8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.06), 0 12px 24px -8px rgba(0, 0, 0, 0.1);
 
   --card-accent: red !important;
 }
@@ -1549,15 +1797,12 @@ export default {
 .health-matrix-node.rose {
   color: #ef4444;
 }
-
 .health-matrix-node.teal {
   color: #14b8a6;
 }
-
 .health-matrix-node.amber {
   color: #f59e0b;
 }
-
 .health-matrix-node.slate {
   color: #64748b;
 }
@@ -1588,7 +1833,6 @@ export default {
 .health-matrix-node:hover .metric-icon-box {
   transform: scale(1.1);
 }
-
 .metric-icon-box.indigo {
   background: linear-gradient(135deg, #5a8dee 0%, #80a8f2 100%);
   box-shadow: 0 4px 14px rgba(99, 163, 241, 0.3);
@@ -1608,17 +1852,14 @@ export default {
   background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
   box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
 }
-
 .metric-icon-box.teal {
   background: linear-gradient(135deg, #14b8a6 0%, #2dd4bf 100%);
   box-shadow: 0 4px 14px rgba(20, 184, 166, 0.3);
 }
-
 .metric-icon-box.amber {
   background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
   box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3);
 }
-
 .metric-icon-box.slate {
   background: linear-gradient(135deg, #64748b 0%, #94a3b8 100%);
   box-shadow: 0 4px 14px rgba(100, 116, 139, 0.3);
@@ -1629,7 +1870,6 @@ export default {
 }
 
 @keyframes gentle-pulse {
-
   0%,
   100% {
     box-shadow: 0 0 0 0 rgba(var(--v-theme-primary), 0.3);
@@ -1739,22 +1979,18 @@ export default {
 .logic-node-card.is-active {
   border-color: rgba(99, 102, 241, 0.4);
   background: rgba(99, 102, 241, 0.05);
-  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.1),
-    0 4px 16px rgba(99, 102, 241, 0.08);
+  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.1), 0 4px 16px rgba(99, 102, 241, 0.08);
   animation: active-pulse 2s infinite;
 }
 
 @keyframes active-pulse {
-
   0%,
   100% {
-    box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.1),
-      0 4px 16px rgba(99, 102, 241, 0.08);
+    box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.1), 0 4px 16px rgba(99, 102, 241, 0.08);
   }
 
   50% {
-    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2),
-      0 4px 20px rgba(99, 102, 241, 0.12);
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2), 0 4px 20px rgba(99, 102, 241, 0.12);
   }
 }
 
@@ -1766,15 +2002,14 @@ export default {
   border-right: 3px solid #ef4444;
   background: rgba(239, 68, 68, 0.03);
 }
-
 .logic-node-card.is-partial {
   border-right: 3px solid #f59e0b;
-  background: #fff8e1;
+  /* background: #fff8e1; */
+  background: rgba(239, 208, 68, 0.03);
 }
-
 .logic-node-card.is-new-updates {
   border-right: 3px solid #3b82f6;
-  background: #eff6ff;
+  background: rgba(68, 148, 239, 0.03);
 }
 
 .node-drag-handle {
@@ -1898,10 +2133,12 @@ export default {
   left: -100%;
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg,
-      transparent 0%,
-      rgba(var(--v-theme-on-surface), 0.06) 50%,
-      transparent 100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(var(--v-theme-on-surface), 0.06) 50%,
+    transparent 100%
+  );
   animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
 
@@ -1965,9 +2202,7 @@ export default {
   transform: translate(-50%, -50%);
   width: 300px;
   height: 300px;
-  background: radial-gradient(circle,
-      rgba(99, 102, 241, 0.06) 0%,
-      transparent 70%);
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.06) 0%, transparent 70%);
   pointer-events: none;
 }
 
@@ -1976,7 +2211,6 @@ export default {
 }
 
 @keyframes float-gentle {
-
   0%,
   100% {
     transform: translateY(0);
@@ -2068,7 +2302,6 @@ export default {
   background: linear-gradient(135deg, #ef4444 0%, #f87171 100%);
   box-shadow: 0 4px 14px rgba(239, 68, 68, 0.3);
 }
-
 .dialog-header-icon.primary {
   background: linear-gradient(135deg, #5a8dee 0%, #80a8f2 100%);
   box-shadow: 0 4px 14px rgba(99, 163, 241, 0.3);
@@ -2105,11 +2338,9 @@ export default {
 .gap-1 {
   gap: 0.25rem;
 }
-
 .gap-2 {
   gap: 0.5rem;
 }
-
 .gap-3 {
   gap: 0.75rem;
 }

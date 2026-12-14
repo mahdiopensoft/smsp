@@ -30,7 +30,6 @@ from academic.models.common.AcademicYear import AcademicYear
 from academic.models.common.Student import Student
 from academic.models.schools.ExamCenter import ExamCenter
 from academic.models.schools.ExamCommittee import ExamCommittee
-from academic.models.schools.SchoolCenterDistribution import SchoolCenterDistribution
 from academic.models.schools.SchoolClassTrack import SchoolClassTrack
 from academic.models.schools.StudentEnrollment import StudentEnrollment
 from academic.models.schools.StudentSeatAssignment import StudentSeatAssignment
@@ -219,14 +218,6 @@ def seed_students_for_track(track_id=9):
                         "academic_year": academic_year,
                         "num_students": comm_spec["count"],
                     },
-                )
-
-                SchoolCenterDistribution.objects.update_or_create(
-                    academic_year=academic_year,
-                    organization=school,
-                    exam_center=exam_center,
-                    is_deleted=False,
-                    defaults={"students_count": comm_spec["count"]},
                 )
 
                 for i in range(comm_spec["count"]):
