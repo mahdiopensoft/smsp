@@ -83,7 +83,7 @@
       :log="false"
       :restore="false"
       :actionList="(item) => ([
-        { label: 'اللجان وتوزيع المدارس', icon: 'account-group-outline', color: 'teal', onClick: () => openDetailsDialog(item) },
+        { label: 'اللجان الامتحانية', icon: 'account-group-outline', color: 'teal', onClick: () => openDetailsDialog(item) },
         { label: 'تعديل المركز', icon: 'pencil-outline', color: 'primary', onClick: () => editItem(item) },
       ]).map((a) => ({ title_ar: a.label, title_en: a.label, click: a.onClick }))"
     >
@@ -118,88 +118,41 @@
       v-model="detailsDialog"
       width="980"
       height="82vh"
-      title="اللجان الامتحانية وتوزيع المدارس"
+      title="اللجان الامتحانية"
       :subTitle="selectedCenter ? `${selectedCenter.name_ar} (${selectedCenter.code})` : ''"
     >
       <div v-if="selectedCenter" class="pa-4">
-        <v-tabs v-model="detailsTab" color="primary" class="mb-4 border-b">
-          <v-tab value="committees">
-            اللجان الامتحانية ({{ committeesItems.pagination?.count ?? committeesItems.count ?? committeesItems.results?.length ?? 0 }})
-          </v-tab>
-          <v-tab value="distributions">
-            المدارس الموزعة ({{ distributionsItems.pagination?.count ?? distributionsItems.count ?? distributionsItems.results?.length ?? 0 }})
-          </v-tab>
-        </v-tabs>
-
-        <v-window v-model="detailsTab">
-          <v-window-item value="committees">
-            <custom-data-table
-              ref="committeesTable"
-              v-bind="{
-                headers: committeeHeaders,
-                items: committeesItems,
-                getData: getCommitteesData,
-                create: openAddCommitteeDialog,
-                editItem: openEditCommitteeDialog,
-                delItem: 'api/academic/exam-committees/',
-              }"
-              :customLoading="loadingCommittees"
-              :search="true"
-              :hasFilter="false"
-              :log="false"
-              :restore="false"
-              :showSelect="false"
-              :hasInfo="false"
-              :ExportToExcel="false"
-              :delRefresh="true"
-            >
-              <template v-slot:item-slot="{ item, key }">
-                <template v-if="key === 'name'">
-                  <span class="font-weight-bold">{{ item.name || '-' }}</span>
-                </template>
-                <template v-else-if="key === 'num_students'">
-                  <v-chip size="small" color="primary" variant="tonal" class="font-weight-bold">
-                    {{ item.num_students ?? 0 }}
-                  </v-chip>
-                </template>
-              </template>
-            </custom-data-table>
-          </v-window-item>
-
-          <v-window-item value="distributions">
-            <custom-data-table
-              ref="distributionsTable"
-              v-bind="{
-                headers: distributionHeaders,
-                items: distributionsItems,
-                getData: getDistributionsData,
-                create: openAddDistributionDialog,
-                editItem: openEditDistributionDialog,
-                delItem: 'api/academic/school-center-distributions/',
-              }"
-              :customLoading="loadingDistributions"
-              :search="true"
-              :hasFilter="false"
-              :log="false"
-              :restore="false"
-              :showSelect="false"
-              :hasInfo="false"
-              :ExportToExcel="false"
-              :delRefresh="true"
-            >
-              <template v-slot:item-slot="{ item, key }">
-                <template v-if="key === 'organization_name'">
-                  <span class="font-weight-bold">{{ item.organization_name || '-' }}</span>
-                </template>
-                <template v-else-if="key === 'students_count'">
-                  <v-chip size="small" color="primary" variant="tonal" class="font-weight-bold">
-                    {{ item.students_count ?? 0 }}
-                  </v-chip>
-                </template>
-              </template>
-            </custom-data-table>
-          </v-window-item>
-        </v-window>
+        <custom-data-table
+          ref="committeesTable"
+          v-bind="{
+            headers: committeeHeaders,
+            items: committeesItems,
+            getData: getCommitteesData,
+            create: openAddCommitteeDialog,
+            editItem: openEditCommitteeDialog,
+            delItem: 'api/academic/exam-committees/',
+          }"
+          :customLoading="loadingCommittees"
+          :search="true"
+          :hasFilter="false"
+          :log="false"
+          :restore="false"
+          :showSelect="false"
+          :hasInfo="false"
+          :ExportToExcel="false"
+          :delRefresh="true"
+        >
+          <template v-slot:item-slot="{ item, key }">
+            <template v-if="key === 'name'">
+              <span class="font-weight-bold">{{ item.name || '-' }}</span>
+            </template>
+            <template v-else-if="key === 'num_students'">
+              <v-chip size="small" color="primary" variant="tonal" class="font-weight-bold">
+                {{ item.num_students ?? 0 }}
+              </v-chip>
+            </template>
+          </template>
+        </custom-data-table>
       </div>
     </custom-dialog>
 
@@ -253,58 +206,6 @@
         />
       </template>
     </custom-dialog>
-
-    <!-- Add / Edit School Distribution Sub-Dialog -->
-    <custom-dialog
-      v-model="distributionFormDialog"
-      width="540"
-      height="auto"
-      :title="distributionForm.id ? 'تعديل توزيع المدرسة' : 'ربط مدرسة بالمركز الامتحاني'"
-      :subTitle="selectedCenter ? `${selectedCenter.name_ar} (${selectedCenter.code})` : ''"
-    >
-      <div v-if="selectedCenter" class="pa-4">
-        <v-row dense>
-          <v-col cols="12" class="mb-2">
-            <auto-list
-              v-model="distributionForm.organization"
-              name="Organization"
-              :param="{ institution_type: 'school', governorate: selectedCenter.governorate || undefined, directorate: selectedCenter.directorate || undefined }"
-              label="المدرسة *"
-              placeholder="اختر المدرسة"
-              cols="12"
-              :add="false"
-            />
-          </v-col>
-          <v-col cols="12">
-            <v-text-field
-              v-model.number="distributionForm.students_count"
-              label="عدد الطلاب"
-              type="number"
-              min="0"
-              density="compact"
-              variant="outlined"
-              hide-details
-            />
-          </v-col>
-        </v-row>
-      </div>
-      <template #actions>
-        <custom-btn
-          label="إلغاء"
-          variant="outlined"
-          color="primary"
-          :click="() => distributionFormDialog = false"
-        />
-        <custom-btn
-          type="add"
-          :label="distributionForm.id ? 'حفظ التعديلات' : 'ربط المدرسة'"
-          color="primary"
-          variant="flat"
-          :loading="savingSubItem"
-          :click="saveDistribution"
-        />
-      </template>
-    </custom-dialog>
   </div>
 </template>
 
@@ -329,16 +230,11 @@ export default {
       ],
       detailsDialog: false,
       selectedCenter: null,
-      detailsTab: "committees",
       committeesItems: { count: 0, results: [], pagination: { count: 0, current_page: 1, num_pages: 0 } },
-      distributionsItems: { count: 0, results: [], pagination: { count: 0, current_page: 1, num_pages: 0 } },
       loadingCommittees: false,
-      loadingDistributions: false,
       savingSubItem: false,
       committeeFormDialog: false,
       committeeForm: { id: null, name: "", num_students: 25 },
-      distributionFormDialog: false,
-      distributionForm: { id: null, organization: null, students_count: 0 },
     };
   },
   computed: {
@@ -358,12 +254,6 @@ export default {
       return [
         { title: "اسم اللجنة", key: "name", sortable: true },
         { title: "عدد الطلاب", key: "num_students", align: "center", sortable: true },
-      ];
-    },
-    distributionHeaders() {
-      return [
-        { title: "المدرسة", key: "organization_name", sortable: false },
-        { title: "عدد الطلاب", key: "students_count", align: "center", sortable: true },
       ];
     },
   },
@@ -410,14 +300,9 @@ export default {
     },
     async openDetailsDialog(center) {
       this.selectedCenter = center;
-      this.detailsTab = "committees";
       this.committeesItems = { count: 0, results: [], pagination: { count: 0, current_page: 1, num_pages: 0 } };
-      this.distributionsItems = { count: 0, results: [], pagination: { count: 0, current_page: 1, num_pages: 0 } };
       this.detailsDialog = true;
-      await Promise.all([
-        this.getCommitteesData(),
-        this.getDistributionsData(),
-      ]);
+      await this.getCommitteesData();
     },
     normalizeTablePayload(res) {
       const d = res?.data;
@@ -459,25 +344,6 @@ export default {
         this.loadingCommittees = false;
       }
     },
-    async getDistributionsData(params = null) {
-      if (!this.selectedCenter?.id) return;
-      this.loadingDistributions = true;
-      const queryParams = {
-        page: 1,
-        page_size: 10,
-        hasPagination: true,
-        ...(params?.params || params || {}),
-        exam_center: this.selectedCenter.id,
-      };
-      try {
-        const res = await this.$axios.get("api/academic/school-center-distributions/", { params: queryParams });
-        this.distributionsItems = this.normalizeTablePayload(res);
-      } catch (err) {
-        this.distributionsItems = { count: 0, results: [], pagination: { count: 0, current_page: 1, num_pages: 0 } };
-      } finally {
-        this.loadingDistributions = false;
-      }
-    },
     openAddCommitteeDialog() {
       this.committeeForm = { id: null, name: "", num_students: 25 };
       this.committeeFormDialog = true;
@@ -514,50 +380,6 @@ export default {
         }
       } catch (err) {
         const msg = err?.response?.data?.message || err?.response?.data?.name?.[0] || "تعذر حفظ بيانات اللجنة";
-        this.$alert?.("errorData", { message: msg, title: "خطأ" });
-      } finally {
-        this.savingSubItem = false;
-      }
-    },
-    openAddDistributionDialog() {
-      this.distributionForm = { id: null, organization: null, students_count: 0 };
-      this.distributionFormDialog = true;
-    },
-    openEditDistributionDialog(item) {
-      if (!item?.id) return;
-      this.distributionForm = {
-        id: item.id,
-        organization: item.organization ?? null,
-        students_count: item.students_count ?? 0,
-      };
-      this.distributionFormDialog = true;
-    },
-    async saveDistribution() {
-      const orgId = typeof this.distributionForm.organization === "object"
-        ? (this.distributionForm.organization?.id ?? this.distributionForm.organization?.value)
-        : this.distributionForm.organization;
-      if (!orgId || !this.selectedCenter?.id) return;
-      this.savingSubItem = true;
-      const payload = {
-        exam_center: this.selectedCenter.id,
-        academic_year: this.selectedCenter.academic_year,
-        organization: orgId,
-        students_count: this.distributionForm.students_count || 0,
-      };
-      try {
-        if (this.distributionForm.id) {
-          await this.$axios.patch(`api/academic/school-center-distributions/${this.distributionForm.id}/`, payload);
-        } else {
-          await this.$axios.post("api/academic/school-center-distributions/", payload);
-        }
-        this.distributionFormDialog = false;
-        if (this.$refs.distributionsTable?.fetchData) {
-          await this.$refs.distributionsTable.fetchData();
-        } else {
-          await this.getDistributionsData();
-        }
-      } catch (err) {
-        const msg = err?.response?.data?.message || err?.response?.data?.non_field_errors?.[0] || "تعذر حفظ توزيع المدرسة";
         this.$alert?.("errorData", { message: msg, title: "خطأ" });
       } finally {
         this.savingSubItem = false;

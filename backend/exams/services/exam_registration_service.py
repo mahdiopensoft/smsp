@@ -61,51 +61,16 @@ def resolve_student_seat_assignment_map(student_ids, academic_year_id=None):
     return seat_map
 
 
-def resolve_school_center_map(organization_ids, academic_year_id=None):
-    """
-    Bulk-load SchoolCenterDistribution mapping (school organization_id -> ExamCenter)
-    so multiple schools assigned to the same ExamCenter are automatically grouped
-    into one unified center during exam model distribution, even before individual
-    StudentSeatAssignment records exist.
-    """
-    org_ids = [oid for oid in set(organization_ids) if oid]
-    if not org_ids:
-        return {}
-    from academic.models.schools.SchoolCenterDistribution import SchoolCenterDistribution
-
-    qs = SchoolCenterDistribution.objects.filter(
-        organization_id__in=org_ids,
-        is_deleted=False,
-        exam_center__is_deleted=False,
-    ).select_related(
-        'exam_center',
-        'exam_center__governorate',
-        'exam_center__directorate',
-    )
-
-    center_map = {}
-    if academic_year_id:
-        for row in qs.filter(academic_year_id=academic_year_id).order_by('-id'):
-            center_map.setdefault(row.organization_id, row.exam_center)
-
-    missing_orgs = [oid for oid in org_ids if oid not in center_map]
-    if missing_orgs:
-        for row in qs.filter(organization_id__in=missing_orgs).order_by('-academic_year_id', '-id'):
-            center_map.setdefault(row.organization_id, row.exam_center)
-    return center_map
-
-
 def resolve_registration_seat_and_center(
     student,
     assignment=None,
-    school_center=None,
     fallback_seat='',
     fallback_secret='',
 ):
     """
     Resolve official (seat_number, secret_number, exam_center_id, committee_id)
-    from synced Control seat assignments first, then Student.exam_center, then
-    SchoolCenterDistribution, falling back gracefully.
+    from synced Control seat assignments first, then Student.exam_center,
+    falling back gracefully.
     """
     seat_number = (
         str(assignment.seat_number).strip()
@@ -120,10 +85,7 @@ def resolve_registration_seat_and_center(
     exam_center_id = (
         assignment.exam_center_id
         if assignment and assignment.exam_center_id
-        else (
-            getattr(student, 'exam_center_id', None)
-            or (school_center.id if school_center else None)
-        )
+        else getattr(student, 'exam_center_id', None)
     )
     committee_id = assignment.committee_id if assignment and assignment.committee_id else None
     return seat_number, secret_number, exam_center_id, committee_id
@@ -133,7 +95,7 @@ def get_eligible_students_queryset(exam, respect_control_exclusions=True):
     """
     Returns the queryset of active students eligible to be seated for the given exam,
     filtered by class track / university specialization, geographic scope, and optional
-    Control subject deprivation / infraction exclusions.
+    Control subject deprivation exclusions.
     """
     from academic.models.common.Student import Student
     from academic.utils.organization_helpers import resolve_gov_and_dir_ids
@@ -167,9 +129,7 @@ def get_eligible_students_queryset(exam, respect_control_exclusions=True):
         if center_ids:
             student_qs = student_qs.filter(
                 Q(exam_center_id__in=center_ids) |
-                Q(seat_assignments__exam_center_id__in=center_ids, seat_assignments__is_deleted=False) |
-                Q(organization__exam_center_distributions__exam_center_id__in=center_ids,
-                  organization__exam_center_distributions__is_deleted=False)
+                Q(seat_assignments__exam_center_id__in=center_ids, seat_assignments__is_deleted=False)
             ).distinct()
 
     elif target_scope_level == 'directorate' and target_scopes:
@@ -215,56 +175,35 @@ def get_eligible_students_queryset(exam, respect_control_exclusions=True):
 def _exclude_control_barred_students(student_qs, exam):
     """
     Exclude students barred from this subject/exam in synced Control records
-    (status 0.3 cheating / 0.4 deprived / 0.5 exempt, or enforced barring sanctions).
-    If no subject enrollment records exist yet for this (year, class_subject),
-    only enforced global/subject sanctions are checked so non-Control exams stay unaffected.
+    (status 0.3 cheating / 0.4 deprived / 0.5 exempt in StudentSubjectEnrollment).
     """
-    from academic.choices.school_choices import InfractionSanctionTypeChoice, StudentSubjectStatusChoice
-    from academic.models.schools.StudentInfractionRecord import StudentInfractionRecord
+    from academic.choices.school_choices import StudentSubjectStatusChoice
     from academic.models.schools.StudentSubjectEnrollment import StudentSubjectEnrollment
 
-    excluded_ids = set()
     year_id = getattr(exam, 'year_id', None)
     class_subject_id = getattr(exam, 'class_subject_id', None)
+    if not class_subject_id:
+        return student_qs
 
-    if class_subject_id:
-        subj_qs = StudentSubjectEnrollment.objects.filter(
-            class_subject_id=class_subject_id,
-            is_deleted=False,
-        )
-        if year_id:
-            subj_qs = subj_qs.filter(academic_year_id=year_id)
-        if subj_qs.exists():
-            barred_statuses = list(StudentSubjectStatusChoice.BARRED_CODES)
-            excluded_ids.update(
-                subj_qs.filter(status__in=barred_statuses).values_list('student_id', flat=True)
-            )
-
-    global_sanctions = [
-        InfractionSanctionTypeChoice.DEPRIVATION_ROUND,
-        InfractionSanctionTypeChoice.TWO_YEARS_BAN,
-    ]
-    inf_qs = StudentInfractionRecord.objects.filter(
+    subj_qs = StudentSubjectEnrollment.objects.filter(
+        class_subject_id=class_subject_id,
         is_deleted=False,
-        is_enforced=True,
     )
     if year_id:
-        inf_qs = inf_qs.filter(academic_year_id=year_id)
-    if class_subject_id:
-        inf_qs = inf_qs.filter(
-            (Q(class_subject_id=class_subject_id) & Q(sanction_type__in=list(StudentInfractionRecord.BARRING_SANCTIONS)))
-            | Q(sanction_type__in=global_sanctions)
-        )
-    else:
-        inf_qs = inf_qs.filter(sanction_type__in=global_sanctions)
+        subj_qs = subj_qs.filter(academic_year_id=year_id)
+    if not subj_qs.exists():
+        return student_qs
 
-    excluded_ids.update(inf_qs.values_list('student_id', flat=True))
+    barred_statuses = list(StudentSubjectStatusChoice.BARRED_CODES)
+    excluded_ids = set(
+        subj_qs.filter(status__in=barred_statuses).values_list('student_id', flat=True)
+    )
     if excluded_ids:
         student_qs = student_qs.exclude(id__in=excluded_ids)
     return student_qs
 
 
-def _resolve_student_geo_and_center(student, assignment, school_center):
+def _resolve_student_geo_and_center(student, assignment):
     """
     Computes the authoritative (gov_id, dir_id, exam_center, committee) context
     for one student without issuing extra DB queries.
@@ -277,7 +216,7 @@ def _resolve_student_geo_and_center(student, assignment, school_center):
         else (
             getattr(student, 'exam_center', None)
             if getattr(student, 'exam_center_id', None)
-            else school_center
+            else None
         )
     )
     committee = assignment.committee if assignment and assignment.committee_id else None
@@ -435,15 +374,13 @@ def register_students_for_exam(exam, user=None):
 
     exam_year_id = getattr(exam, 'year_id', None)
     seat_map = resolve_student_seat_assignment_map([s.id for s in students], exam_year_id)
-    school_center_map = resolve_school_center_map([s.organization_id for s in students], exam_year_id)
 
     # Assemble enriched records and sort strictly by Center -> Committee -> SeatNumber
     entries = []
     for student in students:
         assignment = seat_map.get(student.id)
-        school_center = school_center_map.get(student.organization_id)
         gov_id, dir_id, exam_center, committee = _resolve_student_geo_and_center(
-            student, assignment, school_center
+            student, assignment
         )
         seat_sort_value = (
             str(assignment.seat_number).strip()
@@ -453,7 +390,6 @@ def register_students_for_exam(exam, user=None):
         entries.append({
             'student': student,
             'assignment': assignment,
-            'school_center': school_center,
             'gov_id': gov_id,
             'dir_id': dir_id,
             'exam_center': exam_center,
@@ -495,7 +431,6 @@ def register_students_for_exam(exam, user=None):
         seat_number, secret_number, exam_center_id, committee_id = resolve_registration_seat_and_center(
             student,
             assignment=entry['assignment'],
-            school_center=entry['school_center'],
             fallback_seat=fallback_seat,
             fallback_secret=fallback_secret,
         )

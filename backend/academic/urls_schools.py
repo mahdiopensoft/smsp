@@ -13,13 +13,11 @@ from academic.apis.schools.SchoolLearningOutcomeMVS import SchoolLearningOutcome
 from academic.apis.schools.SchoolSectionMVS import SchoolSectionMVS
 from academic.apis.schools.ExamCenterMVS import ExamCenterMVS
 from academic.apis.schools.ExamCommitteeMVS import ExamCommitteeMVS
-from academic.apis.schools.SchoolCenterDistributionMVS import SchoolCenterDistributionMVS
 from academic.apis.schools.StudentEnrollmentMVS import StudentEnrollmentMVS
 from academic.apis.schools.StudentSeatAssignmentMVS import StudentSeatAssignmentMVS
 from academic.apis.schools.StudentSubjectEnrollmentMVS import StudentSubjectEnrollmentMVS
 from academic.apis.schools.SpecialCaseTypeMVS import SpecialCaseTypeMVS
 from academic.apis.schools.StudentSpecialCaseRecordMVS import StudentSpecialCaseRecordMVS
-from academic.apis.schools.StudentInfractionRecordMVS import StudentInfractionRecordMVS
 from academic.apis.schools.SchoolResultApprovalMVS import SchoolResultApprovalMVS
 
 router_schools = DefaultRouter()
@@ -42,11 +40,9 @@ router_schools.register(r'school-sections', SchoolSectionMVS, basename='school-s
 # المراكز الامتحانية واللجان والقيود وأرقام الجلوس (Control Parity)
 router_schools.register(r'exam-centers', ExamCenterMVS, basename='exam-center')
 router_schools.register(r'exam-committees', ExamCommitteeMVS, basename='exam-committee')
-router_schools.register(r'school-center-distributions', SchoolCenterDistributionMVS, basename='school-center-distribution')
 router_schools.register(r'student-enrollments', StudentEnrollmentMVS, basename='student-enrollment')
 router_schools.register(r'student-seat-assignments', StudentSeatAssignmentMVS, basename='student-seat-assignment')
 router_schools.register(r'student-subject-enrollments', StudentSubjectEnrollmentMVS, basename='student-subject-enrollment')
 router_schools.register(r'special-case-types', SpecialCaseTypeMVS, basename='special-case-type')
 router_schools.register(r'student-special-cases', StudentSpecialCaseRecordMVS, basename='student-special-case')
-router_schools.register(r'student-infractions', StudentInfractionRecordMVS, basename='student-infraction')
 router_schools.register(r'result-approvals', SchoolResultApprovalMVS, basename='result-approval')

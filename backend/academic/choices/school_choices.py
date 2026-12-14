@@ -245,35 +245,6 @@ class StudentSubjectStatusChoice:
             return def_val
 
 
-class InfractionTypeChoice(BaseIntegerChoices):
-    CHEATING = 1, _('غش')
-    DISTURBANCE = 2, _('إخلال بالنظام')
-    LATE_ARRIVAL = 3, _('تأخر')
-    LEAVING_EARLY = 4, _('خروج مبكر')
-    PHONE_USE = 5, _('استخدام الهاتف')
-    OTHER = 6, _('أخرى')
-    IMPERSONATION = 7, _('انتحال شخصية')
-    NOTEBOOK_DAMAGE = 8, _('تمزيق أو الهروب بالدفتر')
-    ASSAULT = 9, _('اعتداء أو تهديد')
-    LEAK = 10, _('تصوير أو تسريب الأسئلة')
-
-
-class InfractionStatusChoice(BaseIntegerChoices):
-    PENDING = 1, _('قيد المراجعة')
-    APPROVED = 2, _('تمت الموافقة')
-    REJECTED = 3, _('مرفوض')
-    DECISION_ISSUED = 4, _('صدر بها قرار وزاري')
-
-
-class InfractionSanctionTypeChoice(BaseIntegerChoices):
-    DEPRIVATION_SUBJECT = 1, _('حرمان من مادة الامتحان (0.4)')
-    DEDUCTION_MARKS = 2, _('خصم درجات من المادة')
-    DEPRIVATION_ROUND = 3, _('إلغاء امتحان جميع مواد الدور الأول (0.4)')
-    WARNING = 4, _('إنذار كتابي')
-    TWO_YEARS_BAN = 5, _('حرمان لعامين دراسيين')
-    CHEATING_SUBJECT = 6, _('غش في مادة الامتحان (0.3)')
-
-
 class ApprovalStatusChoice(BaseTextChoices):
     PENDING = 'PENDING', _('قيد الانتظار')
     APPROVED = 'APPROVED', _('معتمد')

@@ -3,11 +3,14 @@ Default Gate Sync registration module for SMSP (Question Bank — Pure Receiver)
 
 Follows the official Gate Sync Core architecture (`OpenSoftCoreV41.gate_sync`):
 - SMSP operates strictly as a Receiver (`IS_SYNC_RECIVER = True`, `can_pull = False`).
-- ALL 21 receiver screens (receiving from 23 Control Push screens) use
+- ALL 15 receiver screens (receiving from 17 Control Push screens) use
   `remote_id='ex_id'` (UUID via `ExIdModel`) and resolve EVERY ForeignKey relation
   via `RelationMapType(..., field='ex_id')`.
+- Geography tables (`Country`, `Governorate`, `Directorate`, `Region`) are seeded once
+  via JSON fixtures rather than synced; `BaseInboundFactory` preserves `ex_id` resolution
+  for geo FKs and automatically falls back to `code`/`name_ar` matching if needed.
 - Uses `BaseInboundFactory(GenericModelFactory)` by default; custom `factory=` is
-  specified ONLY for the 4 narrow constraint-handling subclasses in `sync/factories/inbound.py`.
+  specified ONLY for the 3 narrow constraint-handling subclasses in `sync/factories/inbound.py`.
 - Compatible with both `python manage.py register_sync_screen` and
   `python manage.py setup_control_gate_sync`.
 """
@@ -31,7 +34,6 @@ from academic.models import (
     AcademicYear,
     ExamCenter,
     ExamCommittee,
-    SchoolCenterDistribution,
     SchoolClassSubject,
     SchoolClassTrack,
     SchoolExamPeriod,
@@ -40,7 +42,6 @@ from academic.models import (
     SchoolTrack,
     Student,
     StudentEnrollment,
-    StudentInfractionRecord,
     StudentSeatAssignment,
     StudentSubjectEnrollment,
 )
@@ -48,13 +49,10 @@ from exams.models.ExamSchedule import ExamSchedule
 
 from sync.factories.serializers import (
     AcademicYearInboundSerializer,
-    CountryInboundSerializer,
     ExamCenterInboundSerializer,
     ExamCommitteeInboundSerializer,
     ExamScheduleInboundSerializer,
-    GeoChildInboundSerializer,
     OrganizationInboundSerializer,
-    SchoolCenterDistributionInboundSerializer,
     SchoolClassSubjectInboundSerializer,
     SchoolClassTrackInboundSerializer,
     SchoolExamPeriodInboundSerializer,
@@ -63,7 +61,6 @@ from sync.factories.serializers import (
     SchoolTrackInboundSerializer,
     StudentEnrollmentInboundSerializer,
     StudentInboundSerializer,
-    StudentInfractionInboundSerializer,
     StudentSeatAssignmentInboundSerializer,
     StudentSubjectEnrollmentInboundSerializer,
 )
@@ -75,72 +72,7 @@ CONTROL_SYNC_GROUP_AR = 'استقبال مزامنة نظام الكنترول'
 def get_control_sync_registrations() -> List[RegisterModelType]:
     """Ordered Gate Sync Core receiver registrations for SMSP (`can_pull=False`, 100% `ex_id`)."""
     return [
-        # ── 1. Geography & Organizations ────────────────────────────────────
-        RegisterModelType(
-            subject='CountryMVS',
-            model_class=Country,
-            inbound_serializer_class=CountryInboundSerializer,
-            factory='sync.factories.inbound.BaseInboundFactory',
-            group=CONTROL_SYNC_GROUP_NAME,
-            priority=10,
-            remote_prefix_url='common/country',
-            viewset='OpenSoftCoreV41.common.apis.Country.CountryMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='الدول',
-        ),
-        RegisterModelType(
-            subject='GovernorateMVS',
-            model_class=Governorate,
-            inbound_serializer_class=GeoChildInboundSerializer,
-            relation_mappings={
-                'country_ex_id': RelationMapType(model=Country, field='ex_id', target_field='fk_country'),
-            },
-            factory='sync.factories.inbound.BaseInboundFactory',
-            group=CONTROL_SYNC_GROUP_NAME,
-            priority=20,
-            remote_prefix_url='common/governorate',
-            viewset='OpenSoftCoreV41.common.apis.Governorate.GovernorateMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='المحافظات',
-        ),
-        RegisterModelType(
-            subject='DirectorateMVS',
-            model_class=Directorate,
-            inbound_serializer_class=GeoChildInboundSerializer,
-            relation_mappings={
-                'governorate_ex_id': RelationMapType(model=Governorate, field='ex_id', target_field='fk_governorate'),
-            },
-            factory='sync.factories.inbound.BaseInboundFactory',
-            group=CONTROL_SYNC_GROUP_NAME,
-            priority=30,
-            remote_prefix_url='common/directorate',
-            viewset='OpenSoftCoreV41.common.apis.Directorate.DirectorateMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='المديريات',
-        ),
-        RegisterModelType(
-            subject='RegionMVS',
-            model_class=Region,
-            inbound_serializer_class=GeoChildInboundSerializer,
-            relation_mappings={
-                'directorate_ex_id': RelationMapType(model=Directorate, field='ex_id', target_field='fk_directorate'),
-            },
-            factory='sync.factories.inbound.RegionInboundFactory',
-            group=CONTROL_SYNC_GROUP_NAME,
-            priority=40,
-            remote_prefix_url='common/region',
-            viewset='OpenSoftCoreV41.common.apis.Region.RegionMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='المناطق والعزل',
-        ),
+        # ── 1. Organizations (Geography is pre-seeded via JSON) ─────────────
         RegisterModelType(
             subject='OrganizationMVS',
             model_class=Organization,
@@ -257,7 +189,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
             label='مواد مسارات الصفوف',
         ),
 
-        # ── 3. Exam Periods, Centers, Committees & Distribution ─────────────
+        # ── 3. Exam Periods, Centers & Committees ───────────────────────────
         RegisterModelType(
             subject='SchoolExamPeriodMVS',
             model_class=SchoolExamPeriod,
@@ -311,25 +243,6 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
             remote_id='ex_id',
             label='اللجان الامتحانية',
         ),
-        RegisterModelType(
-            subject='SchoolCenterDistributionMVS',
-            model_class=SchoolCenterDistribution,
-            inbound_serializer_class=SchoolCenterDistributionInboundSerializer,
-            relation_mappings={
-                'year_ex_id': RelationMapType(model=AcademicYear, field='ex_id', target_field='academic_year'),
-                'exam_center_ex_id': RelationMapType(model=ExamCenter, field='ex_id', target_field='exam_center'),
-                'organization_ex_id': RelationMapType(model=Organization, field='ex_id', target_field='organization'),
-            },
-            factory='sync.factories.inbound.BaseInboundFactory',
-            group=CONTROL_SYNC_GROUP_NAME,
-            priority=160,
-            remote_prefix_url='api/academic/school-center-distributions',
-            viewset='academic.apis.schools.SchoolCenterDistributionMVS.SchoolCenterDistributionMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='توزيع المدارس على المراكز',
-        ),
 
         # ── 4. Students, Enrollments & Seats ────────────────────────────────
         RegisterModelType(
@@ -339,6 +252,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
             relation_mappings={
                 'country_ex_id': RelationMapType(model=Country, field='ex_id', target_field='country'),
                 'nationality_ex_id': RelationMapType(model=Country, field='ex_id', target_field='nationality'),
+                'governorate_ex_id': RelationMapType(model=Governorate, field='ex_id', target_field='governorate'),
                 'directorate_ex_id': RelationMapType(model=Directorate, field='ex_id', target_field='directorate'),
                 'registration_year_ex_id': RelationMapType(model=AcademicYear, field='ex_id', target_field='registration_date'),
             },
@@ -393,7 +307,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
             label='أرقام الجلوس',
         ),
 
-        # ── 5. Schedules, Subjects & Infractions ────────────────────────────
+        # ── 5. Schedules & Subjects ─────────────────────────────────────────
         RegisterModelType(
             subject='ExamScheduleMVS',
             model_class=ExamSchedule,
@@ -431,30 +345,11 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
             remote_id='ex_id',
             label='مواد الطلاب الامتحانية',
         ),
-        RegisterModelType(
-            subject='StudentInfractionRecordMVS',
-            model_class=StudentInfractionRecord,
-            inbound_serializer_class=StudentInfractionInboundSerializer,
-            relation_mappings={
-                'student_subject_ex_id': RelationMapType(model=StudentSubjectEnrollment, field='ex_id', target_field='student_subject'),
-                'enrollment_ex_id': RelationMapType(model=StudentEnrollment, field='ex_id', target_field='enrollment'),
-                'class_subject_ex_id': RelationMapType(model=SchoolClassSubject, field='ex_id', target_field='class_subject'),
-            },
-            factory='sync.factories.inbound.BaseInboundFactory',
-            group=CONTROL_SYNC_GROUP_NAME,
-            priority=270,
-            remote_prefix_url='api/academic/student-infractions',
-            viewset='academic.apis.schools.StudentInfractionRecordMVS.StudentInfractionRecordMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='المخالفات الامتحانية',
-        ),
     ]
 
 
 def register_control_sync_factories(server_url: Optional[str] = None):
-    """Idempotently register all 21 SMSP Receiver Gate Sync screens and prune removed ones."""
+    """Idempotently register all 15 SMSP Receiver Gate Sync screens and prune removed ones."""
     from OpenSoftCoreV41.gate_sync.lib.utils import configure_screen_adapter
     from OpenSoftCoreV41.gate_sync.models import SyncGroup, SyncObjectStatus, SyncScreenGroup, SyncScreenOrg
 

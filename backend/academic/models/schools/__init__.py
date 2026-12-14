@@ -10,7 +10,6 @@ from .SchoolLearningOutcome import SchoolLearningOutcome
 from .SchoolSection import SchoolSection
 from .ExamCenter import ExamCenter
 from .ExamCommittee import ExamCommittee
-from .SchoolCenterDistribution import SchoolCenterDistribution
 from .StudentEnrollment import StudentEnrollment
 from .StudentSeatAssignment import StudentSeatAssignment
 
@@ -34,7 +33,6 @@ __all__ = [
     'SchoolSection',
     'ExamCenter',
     'ExamCommittee',
-    'SchoolCenterDistribution',
     'StudentEnrollment',
     'StudentSeatAssignment',
     # Aliases

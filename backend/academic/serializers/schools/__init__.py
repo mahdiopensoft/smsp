@@ -10,7 +10,6 @@ from .SchoolLearningOutcome import SchoolLearningOutcomeSerializer
 from .SchoolSection import SchoolSectionSerializer
 from .ExamCenter import ExamCenterSerializer
 from .ExamCommittee import ExamCommitteeSerializer
-from .SchoolCenterDistribution import SchoolCenterDistributionSerializer
 from .StudentEnrollment import StudentEnrollmentSerializer
 from .StudentSeatAssignment import StudentSeatAssignmentSerializer
 
@@ -34,7 +33,6 @@ __all__ = [
     'SchoolSectionSerializer',
     'ExamCenterSerializer',
     'ExamCommitteeSerializer',
-    'SchoolCenterDistributionSerializer',
     'StudentEnrollmentSerializer',
     'StudentSeatAssignmentSerializer',
     # Aliases

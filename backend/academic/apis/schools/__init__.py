@@ -10,7 +10,6 @@ from .SchoolLearningOutcomeMVS import SchoolLearningOutcomeMVS
 from .SchoolSectionMVS import SchoolSectionMVS
 from .ExamCenterMVS import ExamCenterMVS
 from .ExamCommitteeMVS import ExamCommitteeMVS
-from .SchoolCenterDistributionMVS import SchoolCenterDistributionMVS
 from .StudentEnrollmentMVS import StudentEnrollmentMVS
 from .StudentSeatAssignmentMVS import StudentSeatAssignmentMVS
 
@@ -35,7 +34,6 @@ __all__ = [
     'SchoolSectionMVS',
     'ExamCenterMVS',
     'ExamCommitteeMVS',
-    'SchoolCenterDistributionMVS',
     'StudentEnrollmentMVS',
     'StudentSeatAssignmentMVS',
     # Aliases

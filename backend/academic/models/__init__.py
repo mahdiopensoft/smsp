@@ -40,13 +40,11 @@ from .schools.SchoolLearningOutcome import SchoolLearningOutcome
 from .schools.SchoolSection import SchoolSection
 from .schools.ExamCenter import ExamCenter
 from .schools.ExamCommittee import ExamCommittee
-from .schools.SchoolCenterDistribution import SchoolCenterDistribution
 from .schools.StudentEnrollment import StudentEnrollment
 from .schools.StudentSeatAssignment import StudentSeatAssignment
 from .schools.StudentSubjectEnrollment import StudentSubjectEnrollment
 from .schools.SpecialCaseType import SpecialCaseType
 from .schools.StudentSpecialCaseRecord import StudentSpecialCaseRecord
-from .schools.StudentInfractionRecord import StudentInfractionRecord
 from .schools.SchoolResultApproval import SchoolResultApproval
 
 # Aliases for Schools
@@ -128,13 +126,11 @@ __all__ = [
     'SchoolSection',
     'ExamCenter',
     'ExamCommittee',
-    'SchoolCenterDistribution',
     'StudentEnrollment',
     'StudentSeatAssignment',
     'StudentSubjectEnrollment',
     'SpecialCaseType',
     'StudentSpecialCaseRecord',
-    'StudentInfractionRecord',
     'SchoolResultApproval',
     # Schools (Aliases)
     'Level',
