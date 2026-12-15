@@ -7,7 +7,6 @@ from .SchoolUnit import SchoolUnit
 from .SchoolLesson import SchoolLesson
 from .SchoolExamPeriod import SchoolExamPeriod
 from .SchoolLearningOutcome import SchoolLearningOutcome
-from .SchoolSection import SchoolSection
 from .ExamCenter import ExamCenter
 from .ExamCommittee import ExamCommittee
 from .StudentEnrollment import StudentEnrollment
@@ -30,7 +29,6 @@ __all__ = [
     'SchoolLesson',
     'SchoolExamPeriod',
     'SchoolLearningOutcome',
-    'SchoolSection',
     'ExamCenter',
     'ExamCommittee',
     'StudentEnrollment',

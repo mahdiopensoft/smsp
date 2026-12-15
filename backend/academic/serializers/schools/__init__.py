@@ -7,7 +7,6 @@ from .SchoolUnit import SchoolUnitSerializer
 from .SchoolLesson import SchoolLessonSerializer
 from .SchoolExamPeriod import SchoolExamPeriodSerializer
 from .SchoolLearningOutcome import SchoolLearningOutcomeSerializer
-from .SchoolSection import SchoolSectionSerializer
 from .ExamCenter import ExamCenterSerializer
 from .ExamCommittee import ExamCommitteeSerializer
 from .StudentEnrollment import StudentEnrollmentSerializer
@@ -30,7 +29,6 @@ __all__ = [
     'SchoolLessonSerializer',
     'SchoolExamPeriodSerializer',
     'SchoolLearningOutcomeSerializer',
-    'SchoolSectionSerializer',
     'ExamCenterSerializer',
     'ExamCommitteeSerializer',
     'StudentEnrollmentSerializer',

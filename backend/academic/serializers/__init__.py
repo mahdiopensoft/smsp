@@ -24,7 +24,6 @@ from .schools.SchoolClassSubject import SchoolClassSubjectSerializer
 from .schools.SchoolUnit import SchoolUnitSerializer
 from .schools.SchoolLesson import SchoolLessonSerializer
 from .schools.SchoolLearningOutcome import SchoolLearningOutcomeSerializer
-from .schools.SchoolSection import SchoolSectionSerializer
 
 # Schools Aliases
 LevelSerializer = SchoolLevelSerializer
@@ -90,7 +89,6 @@ __all__ = [
     'SchoolUnitSerializer',
     'SchoolLessonSerializer',
     'SchoolLearningOutcomeSerializer',
-    'SchoolSectionSerializer',
     # Schools (Aliases)
     'LevelSerializer',
     'TrackSerializer',

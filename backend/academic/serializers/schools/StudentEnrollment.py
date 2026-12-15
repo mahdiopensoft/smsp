@@ -10,7 +10,6 @@ class StudentEnrollmentSerializer(DynamicFieldsModelSerializer):
     academic_number = serializers.IntegerField(source='student.academic_number', read_only=True)
     organization_name = serializers.CharField(source='organization.name_ar', read_only=True)
     class_track_name = serializers.CharField(source='class_track.full_name', read_only=True)
-    section_name = serializers.CharField(source='section.name_ar', read_only=True)
     year_name = serializers.CharField(source='academic_year.name', read_only=True)
     study_mode_display = serializers.CharField(source='get_study_mode_display', read_only=True)
     eligibility_status_display = serializers.CharField(source='get_eligibility_status_display', read_only=True)

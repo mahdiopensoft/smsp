@@ -29,6 +29,7 @@ SCHOOL_SCREENS = [
     "ClassTracks",
     "Subjects",
     "ClassSubjects",
+    "Semesters",
     "Units",
     "Lessons",
     "LearningOutcomes",
@@ -42,7 +43,6 @@ UNIVERSITY_SCREENS = [
     "Specializations",
     "EducationalLevels",
     "StudySystems",
-    "Semesters",
     "SemesterSubjects",
     "GradingSystems",
 ]
@@ -490,27 +490,6 @@ def run_organization():
             print(f"  ✓ تم نقل شاشة: {screen} -> Schools/{screen}")
         elif os.path.exists(dst):
             print(f"  - شاشة موجودة بالفعل: Schools/{screen}")
-
-    # إضافة شاشة الشعب المدرسية SchoolSections في Schools إذا لم تكن موجودة
-    school_sections_cfg = {
-        "folder": "SchoolSections",
-        "view": "SchoolSectionsView",
-        "add": "AddSchoolSections",
-        "tag": "add-school-sections",
-        "url": "api/academic/school-sections/",
-        "route": "school-sections",
-        "title": "الشعب والفصول المدرسية",
-        "headers": [
-            '{"title": "كود الشعبة", "key": "section_code", "width": "120px", "align": "center", "sortable": true}',
-            '{"title": "اسم الشعبة / الفصل", "key": "name_ar", "sortable": true}',
-            '{"title": "مسار الصف", "key": "class_track_name", "sortable": true}',
-            '{"title": "العام الدراسي", "key": "year_name", "align": "center", "width": "140px"}',
-            '{"title": "النوع", "key": "gender", "align": "center", "width": "100px"}',
-            '{"title": "السعة", "key": "max_capacity", "align": "center", "width": "100px"}',
-            '{"title": "الحالة", "key": "is_active", "width": "100px", "align": "center"}',
-        ]
-    }
-    generate_vue_pair(os.path.join(SCHOOLS_DIR, "SchoolSections"), school_sections_cfg)
 
     # 2. نقل شاشات الجامعات
     print("\n🏛️ [2/4] نقل وتنظيم شاشات الجامعات إلى: frontend/src/pages/SystemAdmin/Universities/")

@@ -645,26 +645,6 @@ export default function DataAutoListAcademic(param) {
       value: "id",
     },
 
-    SchoolSection: {
-      label: "الشعبة / الفصل",
-      icon: "google-classroom",
-      method: (p) => {
-        const raw = (p !== undefined && p !== null) ? p : param;
-        const queryParams = {};
-        if (raw && typeof raw === 'object') {
-          if (raw.organization) queryParams.organization = raw.organization;
-          if (raw.class_track) queryParams.class_track = raw.class_track;
-          if (raw.level) queryParams.level = raw.level;
-        }
-        return shared.getData({
-          path: "api/academic/school-sections/all/",
-          params: Object.keys(queryParams).length ? queryParams : undefined,
-        });
-      },
-      title: "name_ar",
-      value: "id",
-    },
-
     // ═══════════════════════════════════════════════════════════════════════════════
     // 🏛️ قوائم الجامعات المستقلة (Independent University Lists)
     // ═══════════════════════════════════════════════════════════════════════════════
@@ -1546,27 +1526,6 @@ export default function DataAutoListAcademic(param) {
         }
         return shared.getData({
           path: "api/academic/class-subjects/all/",
-          params: Object.keys(queryParams).length ? queryParams : undefined,
-        });
-      },
-      title: "name_ar",
-      value: "id",
-    },
-
-    SchoolSection: {
-      label: "الشعبة المدرسية",
-      icon: "google-classroom",
-      method: (p) => {
-        const raw = (p !== undefined && p !== null) ? p : param;
-        const queryParams = {};
-        if (raw && typeof raw === "object") {
-          if (raw.class_track || raw.classTrackId) queryParams.class_track = raw.class_track || raw.classTrackId;
-          if (raw.organization || raw.organizationId) queryParams.organization = raw.organization || raw.organizationId;
-        } else if (raw) {
-          queryParams.class_track = raw;
-        }
-        return shared.getData({
-          path: "api/academic/school-sections/all/",
           params: Object.keys(queryParams).length ? queryParams : undefined,
         });
       },

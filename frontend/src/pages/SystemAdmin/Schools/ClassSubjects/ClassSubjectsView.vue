@@ -47,14 +47,14 @@
 
     <!-- Empty State when no ClassTrack is selected -->
     <v-card
-      v-if="!filterClassTrack"
+      v-if="!appliedClassTrack"
       class="main-card border-0 pa-12 text-center rounded-2xl shadow-sm d-flex flex-column align-center justify-center"
       min-height="350"
     >
       <v-icon size="64" color="primary" class="mb-4">mdi-school-outline</v-icon>
       <h3 class="text-h6 font-weight-bold mb-2">يرجى تحديد مسار الصف</h3>
       <p class="text-medium-emphasis text-body-2" style="max-width: 450px;">
-        اختر المرحلة الدراسية ثم مسار الصف لعرض مصفوفة المواد وإسنادها وضبط درجاتها مباشرة.
+        اختر المرحلة الدراسية ثم مسار الصف، وبعدها اضغط على زر «تصفية» لعرض مصفوفة المواد وإسنادها وضبط درجاتها مباشرة.
       </p>
     </v-card>
 
@@ -102,6 +102,7 @@ export default {
     return {
       filterStage: null,
       filterClassTrack: null,
+      appliedClassTrack: null,
       loading: false,
       saving: false,
       items: [],
@@ -271,67 +272,40 @@ export default {
     },
   },
   watch: {
-    filterClassTrack(val) {
-      if (val) {
-        this.loadMatrixData();
-      } else {
+    filterClassTrack(val, oldVal) {
+      if (val !== oldVal) {
+        this.appliedClassTrack = null;
         this.items = [];
       }
     },
   },
   async created() {
     await this.fetchGradingSystems();
-    await this.autoInitFirstStageAndTrack();
   },
   methods: {
-    async autoInitFirstStageAndTrack() {
-      try {
-        if (!this.filterStage) {
-          const res = await this.$axios.get("api/academic/educational-stages/all/");
-          const stages = res.data?.data ?? res.data?.results ?? res.data ?? [];
-          if (Array.isArray(stages) && stages.length > 0) {
-            this.filterStage = stages[0].id;
-            const trackRes = await this.$axios.get("api/academic/class-tracks/all/", {
-              params: { stage: this.filterStage },
-            });
-            const tracks = trackRes.data?.data ?? trackRes.data?.results ?? trackRes.data ?? [];
-            if (Array.isArray(tracks) && tracks.length > 0) {
-              this.filterClassTrack = tracks[0].id;
-            }
-          }
-        }
-      } catch (err) {
-        console.warn("Auto init stage/track failed:", err);
-      }
-    },
-
-    async onStageChange() {
+    onStageChange() {
       this.filterClassTrack = null;
+      this.appliedClassTrack = null;
       this.items = [];
-      if (this.filterStage) {
-        try {
-          const trackRes = await this.$axios.get("api/academic/class-tracks/all/", {
-            params: { stage: this.filterStage },
-          });
-          const tracks = trackRes.data?.data ?? trackRes.data?.results ?? trackRes.data ?? [];
-          if (Array.isArray(tracks) && tracks.length > 0) {
-            this.filterClassTrack = tracks[0].id;
-          }
-        } catch (e) {
-          console.warn("Failed fetching tracks on stage change:", e);
-        }
-      }
     },
 
-    applyFilters() {
-      if (this.filterClassTrack) {
-        this.loadMatrixData();
+    async applyFilters() {
+      if (!this.filterClassTrack) {
+        this.appliedClassTrack = null;
+        this.items = [];
+        if (this.$snack) {
+          this.$snack("error", { message: "يرجى اختيار المرحلة الدراسية ومسار الصف أولاً" });
+        }
+        return;
       }
+      this.appliedClassTrack = this.filterClassTrack;
+      await this.loadMatrixData();
     },
 
     resetFilters() {
       this.filterStage = null;
       this.filterClassTrack = null;
+      this.appliedClassTrack = null;
       this.items = [];
     },
 
@@ -360,11 +334,11 @@ export default {
     },
 
     async loadMatrixData() {
-      if (!this.filterClassTrack) return;
+      if (!this.appliedClassTrack) return;
       this.loading = true;
       try {
         const res = await this.$axios.get(`${this.url}matrix/`, {
-          params: { class_track_id: this.filterClassTrack },
+          params: { class_track_id: this.appliedClassTrack },
         });
         if (res.data?.success && Array.isArray(res.data?.data)) {
           this.items = res.data.data;
@@ -388,7 +362,7 @@ export default {
               this.$axios.get("api/academic/subjects/?hasPagination=false&is_active=true")
             ),
           this.$axios.get(
-            `${this.url}?class_track=${this.filterClassTrack}&hasPagination=false`
+            `${this.url}?class_track=${this.appliedClassTrack}&hasPagination=false`
           ),
         ]);
 
@@ -456,11 +430,11 @@ export default {
     },
 
     async saveData() {
-      if (!this.filterClassTrack) return;
+      if (!this.appliedClassTrack) return;
       this.saving = true;
       try {
         const payload = {
-          class_track_id: this.filterClassTrack,
+          class_track_id: this.appliedClassTrack,
           items: this.items,
         };
 
