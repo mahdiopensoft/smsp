@@ -140,20 +140,11 @@
               name="LocalTextOption"
               :objects="centerBoundaryOptions"
               cols="4"
-              label="سلوك الطباعة بين المراكز والمظاريف"
+              label="نمط التوقف في الطباعة المتتابعة"
               icon="pause-circle-outline"
               :add="false"
             />
 
-            <auto-list
-              v-model="settingsForm.envelope_cover_timing"
-              name="LocalTextOption"
-              :objects="coverTimingOptions"
-              cols="4"
-              label="توقيت طباعة غلاف/ملصق المظروف"
-              icon="label-outline"
-              :add="false"
-            />
             <auto-list
               v-model="settingsForm.remainder_policy"
               name="LocalTextOption"
@@ -168,7 +159,7 @@
               name="LocalTextOption"
               :objects="sheetOrderOptions"
               cols="4"
-              label="ترتيب خروج الأوراق"
+              label="ترتيب خروج الأوراق من الطابعة"
               icon="sort-variant"
               :add="false"
             />
@@ -452,8 +443,28 @@
 
           <div class="d-flex align-center gap-2 flex-wrap">
             <custom-btn
+              type="show"
+              :label="`1. أغلفة الأسئلة ${activeScopeLabel} (A3)`"
+              icon="mdi-file-document-multiple-outline"
+              variant="tonal"
+              color="indigo"
+              class="font-weight-bold"
+              :disabled="!stage3Envelopes.length"
+              :click="() => printFilteredEnvelopeLabels('A3_COVER')"
+            />
+            <custom-btn
+              type="show"
+              :label="`2. مظاريف الإجابة ${activeScopeLabel} (مباشر)`"
+              icon="mdi-email-outline"
+              variant="tonal"
+              color="teal-darken-1"
+              class="font-weight-bold"
+              :disabled="!stage3Envelopes.length"
+              :click="() => printFilteredEnvelopeLabels('ANSWER_ENV')"
+            />
+            <custom-btn
               type="add"
-              label="الطباعة المتتابعة بنقاط التوقف"
+              :label="`3. الطباعة المتتابعة ${activeScopeLabel}`"
               icon="mdi-play-circle-outline"
               color="success"
               class="font-weight-bold"
@@ -461,61 +472,15 @@
               :click="startGuidedPrint"
             />
             <custom-btn
-              type="show"
-              :label="filterCenterId ? 'ملصقات المركز المحدد' : 'ملصقات الصفحة الحالية'"
-              icon="mdi-label-multiple-outline"
-              variant="tonal"
-              color="primary"
-              class="font-weight-bold"
-              :disabled="!stage3Envelopes.length"
-              :click="printFilteredEnvelopeLabels"
-            />
-            <custom-btn
               v-if="filterCenterId"
               type="show"
-              label="كشف تسليم المركز المحدد"
+              label="كشف تسليم المركز"
               icon="mdi-clipboard-list-outline"
               variant="outlined"
-              color="indigo"
+              color="secondary"
               class="font-weight-bold"
               :click="printSelectedCenterManifest"
             />
-          </div>
-        </div>
-
-        <!-- Global 3-Track Progress Strip (SQL-aggregated across all governorates) -->
-        <div class="track-summary-grid mt-3 pt-3 border-t border-slate-200">
-          <div class="track-summary-pill">
-            <span class="text-caption text-medium-emphasis">إجمالي المظاريف</span>
-            <strong class="font-mono text-body-2 text-slate-900">{{ summary.totalEnvelopes || 0 }}</strong>
-          </div>
-          <div class="track-summary-pill">
-            <span class="text-caption text-medium-emphasis d-flex align-center gap-1">
-              <v-icon size="14" color="indigo">mdi-file-document-outline</v-icon>
-              أوراق الأسئلة
-            </span>
-            <strong class="font-mono text-body-2 text-indigo">{{ summary.questionsPrintedEnvelopes || 0 }} / {{ summary.totalEnvelopes || 0 }}</strong>
-          </div>
-          <div class="track-summary-pill">
-            <span class="text-caption text-medium-emphasis d-flex align-center gap-1">
-              <v-icon size="14" color="teal-darken-1">mdi-checkbox-marked-circle-outline</v-icon>
-              أوراق التظليل (OMR)
-            </span>
-            <strong class="font-mono text-body-2 text-teal-darken-1">{{ summary.omrPrintedEnvelopes || 0 }} / {{ summary.totalEnvelopes || 0 }}</strong>
-          </div>
-          <div class="track-summary-pill">
-            <span class="text-caption text-medium-emphasis d-flex align-center gap-1">
-              <v-icon size="14" color="primary">mdi-label-outline</v-icon>
-              ملصقات المظاريف
-            </span>
-            <strong class="font-mono text-body-2 text-primary">{{ summary.labelPrintedEnvelopes || 0 }} / {{ summary.totalEnvelopes || 0 }}</strong>
-          </div>
-          <div class="track-summary-pill">
-            <span class="text-caption text-medium-emphasis d-flex align-center gap-1">
-              <v-icon size="14" color="success">mdi-seal</v-icon>
-              مُغلفة ومختومة
-            </span>
-            <strong class="font-mono text-body-2 text-success">{{ summary.sealedEnvelopes || 0 }} / {{ summary.totalEnvelopes || 0 }}</strong>
           </div>
         </div>
       </div>
@@ -733,11 +698,11 @@
                   type="button"
                   class="track-pill"
                   :class="item.label_printed ? 'is-done' : 'is-pending'"
-                  title="طباعة وتوثيق ملصق (ليبل) هذا المظروف"
+                  title="طباعة وتوثيق غلاف المظروف (A3) أو مظروف الإجابة"
                   @click="printOneLabelAndConfirm(item)"
                 >
-                  <v-icon size="13">{{ item.label_printed ? 'mdi-check-circle' : 'mdi-label-outline' }}</v-icon>
-                  ليبل
+                  <v-icon size="13">{{ item.label_printed ? 'mdi-check-circle' : 'mdi-file-document-outline' }}</v-icon>
+                  غلاف A3
                 </button>
               </div>
             </template>
@@ -828,7 +793,7 @@
       :mode="officialDocsMode"
       :envelopes="officialDocsEnvelopes"
       :meta="printMeta"
-      :label-size="settingsForm.envelope_label_size"
+      :label-size="officialDocsLabelSizeOverride || settingsForm.envelope_label_size"
       :include-separators="settingsForm.include_separator_sheet"
       :is-reprint="officialDocsIsReprint"
       :center-name="officialDocsCenterName"
@@ -1169,15 +1134,15 @@ export default {
         envelope_cover_timing: 'after_each_envelope',
         remainder_policy: 'separate_envelope',
         remainder_merge_threshold: 10,
-        reserve_mode: 'fixed_per_envelope',
-        reserve_value: 2,
+        reserve_mode: 'none',
+        reserve_value: 0,
         reserve_counted_inside_capacity: false,
         envelope_numbering_mode: 'per_center',
         sheet_order: 'ascending',
         question_paper_layout: 'a3',
-        omr_sheet_size: 'A5',
+        omr_sheet_size: 'A4',
         include_envelope_label: true,
-        envelope_label_size: 'A5',
+        envelope_label_size: 'A3_COVER',
         include_separator_sheet: true,
         include_center_manifest: true,
         header_line_1: 'الجمهورية اليمنية',
@@ -1210,6 +1175,7 @@ export default {
       // Official Ministerial Documents Dialog (Labels, Separators, Center Manifest)
       officialDocsDialog: false,
       officialDocsMode: 'single_label',
+      officialDocsLabelSizeOverride: '',
       officialDocsEnvelopes: [],
       officialDocsIsReprint: false,
       officialDocsCenterName: '',
@@ -1258,11 +1224,11 @@ export default {
         { text: 'تقسيم متوازن بين مظاريف المركز', value: 'balanced_split' },
       ],
       sheetOrderOptions: [
-        { text: 'تصاعدي (1 ← نهاية المظروف)', value: 'ascending' },
-        { text: 'عكسي (نهاية المظروف ← 1 للمطابع السريعة)', value: 'descending' },
+        { text: 'تصاعدي (1 ← نهاية المظروف — طابعة عادية)', value: 'ascending' },
+        { text: 'عكسي (نهاية المظروف ← 1 — طابعة Face-Up)', value: 'descending' },
       ],
       reserveModeOptions: [
-        { text: 'بدون احتياط', value: 'none' },
+        { text: 'بدون احتياط (0)', value: 'none' },
         { text: 'عدد ثابت لكل مظروف', value: 'fixed_per_envelope' },
         { text: 'نسبة مئوية (%)', value: 'percent_per_envelope' },
         { text: 'عدد ثابت لكل مركز', value: 'fixed_per_center' },
@@ -1273,8 +1239,8 @@ export default {
         { text: 'A4 قياسي', value: 'a4' },
       ],
       omrSizeOptions: [
+        { text: 'A4 أفقي (الافتراضي)', value: 'A4' },
         { text: 'A5 أفقي', value: 'A5' },
-        { text: 'A4 عمودي', value: 'A4' },
       ],
       statusFilterOptions: [
         { text: 'جميع الحالات', value: 'all' },
@@ -1485,6 +1451,13 @@ export default {
 
     pauseCheckpointsCount() {
       return this.displayedPlanRows.filter(e => e.pause_after_print).length
+    },
+
+    activeScopeLabel() {
+      if (this.filterCenterId) return 'للمركز'
+      if (this.filterDirId) return 'للمديرية'
+      if (this.filterGovId) return 'للمحافظة'
+      return '(الكل)'
     },
 
     currentGuidedEnvelope() {
@@ -1912,10 +1885,27 @@ export default {
       this.openReprintDialog(envelope, documentType || 'omr_sheet')
     },
 
-    // ─── Guided Printing With Pause Checkpoints ───
-    startGuidedPrint() {
+    // ─── Guided Printing With Pause Checkpoints (Full Filtered Scope: Gov / Dir / Center / All) ───
+    async startGuidedPrint() {
       if (!this.stage3Envelopes.length) return
-      this.guidedList = [...this.stage3Envelopes]
+      let targets = [...this.stage3Envelopes]
+      try {
+        const params = {
+          page: 1,
+          page_size: 500,
+          hasPagination: true,
+        }
+        if (this.filterGovId) params.governorate_id = this.filterGovId
+        if (this.filterDirId) params.directorate_id = this.filterDirId
+        if (this.filterCenterId) params.exam_center_id = this.filterCenterId
+        if (this.filterStatus && this.filterStatus !== 'all') params.status = this.filterStatus
+        if (this.filterSearch && this.filterSearch.trim()) params.search = this.filterSearch.trim()
+        const res = await examsService.getExamEnvelopes(this.exam.id, params)
+        if (res?.results?.length) targets = res.results
+      } catch (err) {
+        console.warn('Fallback to current page envelopes for guided print:', err)
+      }
+      this.guidedList = targets
       const firstPending = this.guidedList.findIndex(e => e.status === 'planned' || e.status === 'printing')
       this.guidedIndex = firstPending >= 0 ? firstPending : 0
       this.guidedPrintDialog = true
@@ -1949,6 +1939,7 @@ export default {
 
     printOneLabelAndConfirm(env) {
       if (!env) return
+      this.officialDocsLabelSizeOverride = 'A3_COVER'
       this.openOfficialDocsDialog({
         mode: 'single_label',
         envelopes: [env],
@@ -1960,30 +1951,35 @@ export default {
       if (envelope) {
         this.syncEnvelopeInLists(envelope)
       }
-      if (this.$alert) this.$alert('success', { message: message || 'تم توثيق طباعة ملصق المظروف.' })
+      if (this.$alert) this.$alert('success', { message: message || 'تم توثيق طباعة غلاف المظروف.' })
       await this.refreshSummaryOnly()
       this.$emit('envelopes-updated', { envelope })
     },
 
-    async printFilteredEnvelopeLabels() {
+    async printFilteredEnvelopeLabels(forcedSize = '') {
       try {
         let targets = this.stage3Envelopes
-        if (this.filterCenterId) {
-          const res = await examsService.getExamEnvelopes(this.exam.id, {
-            exam_center_id: this.filterCenterId,
+        if (this.filterCenterId || this.filterDirId || this.filterGovId || (this.filterStatus && this.filterStatus !== 'all')) {
+          const params = {
             page: 1,
-            page_size: 200,
+            page_size: 500,
             hasPagination: true,
-          })
+          }
+          if (this.filterGovId) params.governorate_id = this.filterGovId
+          if (this.filterDirId) params.directorate_id = this.filterDirId
+          if (this.filterCenterId) params.exam_center_id = this.filterCenterId
+          if (this.filterStatus && this.filterStatus !== 'all') params.status = this.filterStatus
+          const res = await examsService.getExamEnvelopes(this.exam.id, params)
           if (res?.results?.length) targets = res.results
         }
+        this.officialDocsLabelSizeOverride = typeof forcedSize === 'string' ? forcedSize : ''
         this.openOfficialDocsDialog({
           mode: 'batch_labels',
           envelopes: targets,
           isReprint: false,
         })
       } catch (err) {
-        if (this.$alert) this.$alert('errorData', { message: err.message || 'تعذر تجهيز ملصقات المظاريف' })
+        if (this.$alert) this.$alert('errorData', { message: err.message || 'تعذر تجهيز أغلفة المظاريف' })
       }
     },
 

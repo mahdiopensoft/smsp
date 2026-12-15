@@ -19,15 +19,31 @@
               {{ modeSummaryText }}
             </v-chip>
 
-            <!-- Label Size Selector (for label modes) -->
+            <!-- Label / Envelope Template Mode Selector -->
             <div v-if="mode !== 'center_manifest'" class="size-toggle-bar pa-1 rounded-lg">
+              <button
+                type="button"
+                class="size-toggle-btn"
+                :class="{ 'is-active': activeLabelSize === 'A3_COVER' }"
+                @click="activeLabelSize = 'A3_COVER'"
+              >
+                غلاف مظروف الأسئلة (A3)
+              </button>
+              <button
+                type="button"
+                class="size-toggle-btn"
+                :class="{ 'is-active': activeLabelSize === 'ANSWER_ENV' }"
+                @click="activeLabelSize = 'ANSWER_ENV'"
+              >
+                مظروف الإجابة المباشر
+              </button>
               <button
                 type="button"
                 class="size-toggle-btn"
                 :class="{ 'is-active': activeLabelSize === 'A5' }"
                 @click="activeLabelSize = 'A5'"
               >
-                A5 أفقي (قياسي)
+                ملصق A5 أفقي
               </button>
               <button
                 type="button"
@@ -35,7 +51,7 @@
                 :class="{ 'is-active': activeLabelSize === 'A4' }"
                 @click="activeLabelSize = 'A4'"
               >
-                A4 عمودي
+                ملصق A4 عمودي
               </button>
             </div>
 
@@ -125,7 +141,11 @@
               :key="page.key"
               class="ministerial-sheet"
               :class="[
-                activeLabelSize === 'A5' ? 'sheet-a5-landscape' : 'sheet-a4-portrait',
+                activeLabelSize === 'A3_COVER'
+                  ? 'sheet-a3-landscape'
+                  : (activeLabelSize === 'ANSWER_ENV'
+                    ? 'sheet-answer-envelope'
+                    : (activeLabelSize === 'A5' ? 'sheet-a5-landscape' : 'sheet-a4-portrait')),
                 { 'is-last-sheet': pIdx === renderedLabelPages.length - 1 }
               ]"
             >
@@ -182,7 +202,279 @@
                 </div>
               </div>
 
-              <!-- ── SUB-TYPE 2: OFFICIAL ENVELOPE COVER LABEL ── -->
+              <!-- ── SUB-TYPE 2A: AUTHENTIC A3 QUESTION ENVELOPE COVER (Exact 1:1 Official Ministry Form + Color Eagle) ── -->
+              <div v-else-if="activeLabelSize === 'A3_COVER'" class="a3-qcover-frame yemeni-official-question-paper">
+                <!-- Watermark: "المادة - رقم المركز" (horizontal behind rows 9-11) -->
+                <div class="a3-qcover-watermark" aria-hidden="true">
+                  {{ meta?.subjectName || '' }} {{ page.env.examCenterCode ? `- ${page.env.examCenterCode}` : '' }}
+                </div>
+
+                <div class="a3-qcover-stack">
+                  <!-- SECTION 1: Top 4-Row Ministry Header + مظروف + QR/Barcode + Full-Color Eagle -->
+                  <table class="a3-subtable is-first">
+                    <colgroup>
+                      <col style="width: 25%;" />
+                      <col style="width: 15%;" />
+                      <col style="width: 20%;" />
+                      <col style="width: 21%;" />
+                      <col style="width: 19%;" />
+                    </colgroup>
+                    <tbody>
+                      <tr>
+                        <td class="a3-gov-calligraphy-cell">
+                          <img src="/yemen_calligraphy.svg" alt="الجمهورية اليمنية" class="a3-calligraphy" />
+                        </td>
+                        <th colspan="2" class="a3-env-banner-th">مظروف</th>
+                        <td class="a3-top-qr-cell" rowspan="4">
+                          <img v-if="qrMap[page.env.envelope_code]" :src="qrMap[page.env.envelope_code]" alt="QR" class="a3-qr-img" />
+                          <img v-if="barcodeMap[page.env.envelope_code]" :src="barcodeMap[page.env.envelope_code]" alt="Barcode" class="a3-1d-barcode" />
+                        </td>
+                        <td class="a3-top-eagle-cell" rowspan="4">
+                          <img src="/yemen_eagle_official.png" alt="شعار الجمهورية اليمنية" class="a3-eagle-img" />
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="a3-gov-row">{{ headerLine2 }}</td>
+                        <th class="a3-th-gray">رقم المركز</th>
+                        <th class="a3-th-gray">رقم المظروف</th>
+                      </tr>
+                      <tr>
+                        <td class="a3-gov-row">اللجنة العليا للاختبارات</td>
+                        <td class="a3-td-big">{{ page.env.examCenterCode || '—' }}</td>
+                        <td class="a3-td-big">{{ page.env.envelope_number }}</td>
+                      </tr>
+                      <tr>
+                        <td class="a3-gov-row">لجنة المطبعة السرية المركزية</td>
+                        <th class="a3-th-gray">اسم المادة</th>
+                        <td class="a3-td-subject">{{ meta?.subjectName || '—' }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <!-- SECTION 2: المحافظة | اسم المركز | القسم (6 ruled cells) -->
+                  <table class="a3-subtable">
+                    <colgroup>
+                      <col style="width: 8%;" />
+                      <col style="width: 17%;" />
+                      <col style="width: 15%;" />
+                      <col style="width: 26%;" />
+                      <col style="width: 9%;" />
+                      <col style="width: 25%;" />
+                    </colgroup>
+                    <tbody>
+                      <tr>
+                        <th class="a3-th-gray">المحافظة</th>
+                        <td class="a3-td-bold">{{ page.env.governorateName || '—' }}</td>
+                        <th class="a3-th-gray">اسم المركز</th>
+                        <td class="a3-td-bold">{{ page.env.examCenterName || '—' }}</td>
+                        <th class="a3-th-gray">القسم</th>
+                        <td class="a3-td-bold">{{ meta?.classTrackName || 'عام' }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <!-- SECTION 3: Exam Stage & Academic Year Banner -->
+                  <table class="a3-subtable">
+                    <tbody>
+                      <tr>
+                        <td class="a3-stage-strip-cell">
+                          {{ officialStageYearBanner }}
+                          <span v-if="isReprint" class="reprint-stamp ms-2">نسخة بديلة / معاد طباعتها</span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <!-- SECTION 4: اليوم | التاريخ | الزمن | الفترة (8 ruled cells) -->
+                  <table class="a3-subtable">
+                    <colgroup>
+                      <col style="width: 6%;" />
+                      <col style="width: 13%;" />
+                      <col style="width: 8%;" />
+                      <col style="width: 13%;" />
+                      <col style="width: 8%;" />
+                      <col style="width: 34%;" />
+                      <col style="width: 7%;" />
+                      <col style="width: 11%;" />
+                    </colgroup>
+                    <tbody>
+                      <tr>
+                        <th class="a3-th-gray">اليوم</th>
+                        <td class="a3-td-bold">{{ meta?.examDay || '................' }}</td>
+                        <th class="a3-th-gray">التاريخ</th>
+                        <td class="a3-td-date">{{ meta?.examDate || '.... / .... / 1447هـ' }}</td>
+                        <th class="a3-th-gray">الزمن</th>
+                        <td class="a3-td-bold">{{ meta?.examTime || 'ثلاث ساعات من الساعة 8:30 صباحاً وحتى 11:30' }}</td>
+                        <th class="a3-th-gray">الفترة</th>
+                        <td class="a3-td-bold">{{ meta?.examPeriod || 'واحدة' }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <!-- SECTION 5: من رقم جلوس / من رقم تسلسلي / إلى رقم / إجمالي الأوراق في المظروف -->
+                  <table class="a3-subtable">
+                    <colgroup>
+                      <col style="width: 22%;" />
+                      <col style="width: 20%;" />
+                      <col style="width: 8%;" />
+                      <col style="width: 20%;" />
+                      <col style="width: 15%;" />
+                      <col style="width: 15%;" />
+                    </colgroup>
+                    <tbody>
+                      <tr>
+                        <th class="a3-th-gray">من رقم جلوس</th>
+                        <td class="a3-td-big">{{ page.env.seat_from }}</td>
+                        <th class="a3-th-gray" rowspan="2">إلى رقم</th>
+                        <td class="a3-td-big">{{ page.env.seat_to }}</td>
+                        <th class="a3-th-gray" rowspan="2">إجمالي الأوراق في<br />المظروف</th>
+                        <td class="a3-td-huge" rowspan="2">{{ page.env.total_sheets }}</td>
+                      </tr>
+                      <tr>
+                        <th class="a3-th-gray">من رقم تسلسلي</th>
+                        <td class="a3-td-big is-serial">{{ page.env.serial_from }}</td>
+                        <td class="a3-td-big is-serial">{{ page.env.serial_to }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <!-- SECTION 6: تعليمات مهمة جداً + 5 Instructions -->
+                  <table class="a3-subtable is-grow">
+                    <colgroup>
+                      <col style="width: 4%;" />
+                      <col style="width: 96%;" />
+                    </colgroup>
+                    <tbody>
+                      <tr>
+                        <td colspan="2" class="a3-instructions-title-cell">تعليمات مهمة جداً</td>
+                      </tr>
+                      <tr>
+                        <td class="a3-inst-num">1</td>
+                        <td class="a3-inst-txt">يتم إعادة جميع أوراق الأسئلة في المظروف نفسه، كما توضع أوراق الإجابة في المظروف الملحق المختوم بختم المطبعة السرية، ثم يختم بختم رئيس المركز الاختباري ويُلصق بإحكام، وبعد ذلك يُدرج داخل مظروف الأسئلة ويتم ختمه ولصقه بشكل نهائي، وذلك نهاية فترة الاختبار، وفي حالة الإخلال في التعليمات سيتم اتخاذ إجراءات صارمة.</td>
+                      </tr>
+                      <tr>
+                        <td class="a3-inst-num">2</td>
+                        <td class="a3-inst-txt">تشكل لجنة من رئيس المركز الاختباري ومساعده، وعضو آخر قبل توزيع المظاريف على القاعات وذلك للتأكد<br />من مطابقة البيانات على كل مظروف لما هو محدد في جدول سير الاختبار، ويتم توقيع محضر بذلك.</td>
+                      </tr>
+                      <tr>
+                        <td class="a3-inst-num">3</td>
+                        <td class="a3-inst-txt">يجب أن يبقى هذا المظروف مختوماً حتى قبل موعد الاختبار بـ (15) دقيقة ويتم توزيع أوراق الإجابة بعد مرور (30) دقيقة من الوقت.</td>
+                      </tr>
+                      <tr>
+                        <td class="a3-inst-num">4</td>
+                        <td class="a3-inst-txt">يجب الرجوع إلى تعليمات اللجنة العليا للاختبارات المعتمدة الخاصة بفتح مظروف الأسئلة والإجابة .</td>
+                      </tr>
+                      <tr>
+                        <td class="a3-inst-num">5</td>
+                        <td class="a3-inst-txt">يجب على مدير المركز وضع الختم في أعلى يمين ورقة الإجابة، بجانب الطير الجمهوري، مع الحرص التام على تجنب وضعه في منطقة إجابات الطالب.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <!-- SECTION 7: Committee Signatures & Center Stamp (5 balanced columns) -->
+                  <table class="a3-subtable is-last">
+                    <colgroup>
+                      <col style="width: 18%;" />
+                      <col style="width: 21%;" />
+                      <col style="width: 21%;" />
+                      <col style="width: 21%;" />
+                      <col style="width: 19%;" />
+                    </colgroup>
+                    <tbody>
+                      <tr class="a3-sign-hdr-row">
+                        <th class="a3-th-gray">اللجنة</th>
+                        <th class="a3-th-gray">عضو المركز</th>
+                        <th class="a3-th-gray">مساعد رئيس المركز</th>
+                        <th class="a3-th-gray">رئيس المركز</th>
+                        <th class="a3-th-gray">ختم المركز</th>
+                      </tr>
+                      <tr>
+                        <th class="a3-th-gray">الاسم</th>
+                        <td class="a3-sign-blank"></td>
+                        <td class="a3-sign-blank"></td>
+                        <td class="a3-sign-blank"></td>
+                        <td class="a3-stamp-blank" rowspan="2"></td>
+                      </tr>
+                      <tr>
+                        <th class="a3-th-gray">التوقيع</th>
+                        <td class="a3-sign-blank"></td>
+                        <td class="a3-sign-blank"></td>
+                        <td class="a3-sign-blank"></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- ── SUB-TYPE 2B: DIRECT ANSWER ENVELOPE PRINT (طباعة مباشرة على مظروف الإجابة + الكعب) ── -->
+              <div v-else-if="activeLabelSize === 'ANSWER_ENV'" class="ans-env-frame yemeni-official-question-paper">
+                <!-- Header Strip: القسم / المرحلة + العام الدراسي -->
+                <div class="ans-env-banner">
+                  {{ answerEnvelopeBanner }}
+                </div>
+
+                <!-- Main Front Box: exact 2x2 Official Grid (رقم المظروف | المادة / من | إلى) + Count Strip -->
+                <div class="ans-env-box">
+                  <div class="ans-env-grid-row">
+                    <div class="ans-env-cell">
+                      <div class="ans-env-lbl is-red">رقم المظروف</div>
+                      <div class="ans-env-val font-mono">{{ page.env.envelope_number }}</div>
+                    </div>
+                    <div class="ans-env-cell">
+                      <div class="ans-env-lbl is-red">المادة</div>
+                      <div class="ans-env-val">{{ meta?.subjectName || '—' }}</div>
+                    </div>
+                  </div>
+                  <div class="ans-env-grid-row">
+                    <div class="ans-env-cell">
+                      <div class="ans-env-lbl">من</div>
+                      <div class="ans-env-val-lg font-mono">{{ page.env.seat_from }}</div>
+                    </div>
+                    <div class="ans-env-cell">
+                      <div class="ans-env-lbl">إلى</div>
+                      <div class="ans-env-val-lg font-mono">{{ page.env.seat_to }}</div>
+                    </div>
+                  </div>
+                  <div class="ans-env-count-bar">
+                    <span>إجمالي أوراق الإجابة داخل المظروف:</span>
+                    <strong class="font-mono">{{ page.env.total_sheets }} ورقة</strong>
+                    <span class="ans-sub">({{ page.env.students_count }} طالب + {{ page.env.reserve_count }} احتياط)</span>
+                    <span class="ans-sep">•</span>
+                    <span>المركز: <strong>{{ page.env.examCenterName || '—' }}</strong> <span v-if="page.env.examCenterCode" class="font-mono">({{ page.env.examCenterCode }})</span></span>
+                  </div>
+                </div>
+
+                <!-- 3-Column Control Processing Box: ترتيب وسلسلة | فحص ومقابلة | إدخال آلي -->
+                <div class="ans-env-sign-box">
+                  <div class="ans-env-sign-col">
+                    <div class="ans-sign-title">ترتيب وسلسلة</div>
+                    <div class="ans-sign-line">الاسم / ...................................</div>
+                    <div class="ans-sign-line">التوقيع / ..................................</div>
+                  </div>
+                  <div class="ans-env-sign-col">
+                    <div class="ans-sign-title">فحص ومقابلة</div>
+                    <div class="ans-sign-line">الاسم / ...................................</div>
+                    <div class="ans-sign-line">التوقيع / ..................................</div>
+                  </div>
+                  <div class="ans-env-sign-col">
+                    <div class="ans-sign-title">إدخال آلي</div>
+                    <div class="ans-sign-line">الاسم / ...................................</div>
+                    <div class="ans-sign-line">التوقيع / ..................................</div>
+                  </div>
+                </div>
+
+                <!-- Bottom Gusset Spine Strip (كعب المظروف السفلي: [من (يمين) | رقم المظروف أحمر (وسط) | إلى (يسار)]) -->
+                <div class="ans-spine-wrap">
+                  <div class="ans-spine-guide">كعب المظروف السفلي (يُطبع على قاعدة المظروف للفرز على الرف)</div>
+                  <div class="ans-env-spine">
+                    <div class="ans-spine-cell font-mono">{{ page.env.seat_from }}</div>
+                    <div class="ans-spine-cell is-mid font-mono">{{ page.env.envelope_number }}</div>
+                    <div class="ans-spine-cell font-mono">{{ page.env.seat_to }}</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ── SUB-TYPE 2C: OFFICIAL ENVELOPE COVER LABEL (A5/A4) ── -->
               <div v-else class="sheet-double-frame label-frame">
                 <!-- 1. Official 3-Column Yemeni Ministry Header (Clean, Complete, No Extra Boxes) -->
                 <div class="ministry-header-grid">
@@ -437,6 +729,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import QRCode from 'qrcode'
+import JsBarcode from 'jsbarcode'
 import { examsService } from '@/services/examsService'
 import { printElementInIframe } from '../utils/dialogPrintHelper'
 
@@ -461,6 +754,7 @@ const awaitingConfirmation = ref(false)
 const activeLabelSize = ref('A5')
 const showSeparators = ref(true)
 const qrMap = ref({})
+const barcodeMap = ref({})
 const manifestQrDataUrl = ref('')
 const printableContainerRef = ref(null)
 
@@ -475,17 +769,51 @@ function cleanMetaPart(val) {
   return s
 }
 
+function normalizeArabicForCompare(val) {
+  return String(val ?? '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 const examTitleLine = computed(() => {
   const title = cleanMetaPart(props.meta?.examTitle)
   const subject = cleanMetaPart(props.meta?.subjectName)
   if (!title && !subject) return 'اختبار وزاري'
-  if (title && subject && title.includes(subject)) return title
+  if (title && subject && normalizeArabicForCompare(title).includes(normalizeArabicForCompare(subject))) {
+    return title
+  }
   return [title, subject].filter(Boolean).join(' — ')
 })
 
 const trackAndYearLine = computed(() => {
   const parts = [cleanMetaPart(props.meta?.classTrackName), cleanMetaPart(props.meta?.yearName)].filter(Boolean)
   return parts.join(' • ')
+})
+
+const officialStageYearBanner = computed(() => {
+  const track = cleanMetaPart(props.meta?.classTrackName)
+  const year = cleanMetaPart(props.meta?.yearName)
+  let stageLabel = ''
+  if (/تاسع|أساسي|اساسي/i.test(track)) {
+    stageLabel = `اختبار الشهادة الأساسية (${track})`
+  } else if (/ثانو|علمي|أدبي|ادبي/i.test(track)) {
+    stageLabel = `اختبار الشهادة الثانوية العامة (${track})`
+  } else if (track) {
+    stageLabel = `اختبار (${track})`
+  } else {
+    stageLabel = examTitleLine.value
+  }
+  return year ? `${stageLabel} للعام الدراسي ${year}` : stageLabel
+})
+
+const answerEnvelopeBanner = computed(() => {
+  const track = cleanMetaPart(props.meta?.classTrackName)
+  const year = cleanMetaPart(props.meta?.yearName)
+  if (track && year) return `${track} للعام ${year}`
+  if (track) return track
+  return officialStageYearBanner.value
 })
 
 const resolvedCenterName = computed(() => props.centerName || primaryEnvelope.value?.examCenterName || '')
@@ -586,8 +914,11 @@ const modeIcon = computed(() => {
 
 const modeSummaryText = computed(() => {
   if (props.mode === 'center_manifest') return `كشف تسليم (${props.envelopes.length} مظروف)`
-  if (props.mode === 'single_label') return `ملصق فردي (${activeLabelSize.value})`
-  return `${renderedLabelPages.value.length} صفحة طباعة (${activeLabelSize.value})`
+  const modeLbl = activeLabelSize.value === 'A3_COVER'
+    ? 'غلاف A3'
+    : (activeLabelSize.value === 'ANSWER_ENV' ? 'مظروف الإجابة' : activeLabelSize.value)
+  if (props.mode === 'single_label') return `وثيقة فردية (${modeLbl})`
+  return `${renderedLabelPages.value.length} صفحة طباعة (${modeLbl})`
 })
 
 const printButtonLabel = computed(() => {
@@ -618,6 +949,7 @@ async function generateQrCodes() {
       })
     } else {
       const nextMap = {}
+      const nextBcMap = {}
       await Promise.all(
         (props.envelopes || []).map(async (env) => {
           const payload = `${env.envelope_code}|C:${env.examCenterCode || '-'}|E:${env.envelope_number}/${env.total_envelopes_in_center}|S:${env.seat_from}-${env.seat_to}|N:${env.total_sheets}`
@@ -631,9 +963,23 @@ async function generateQrCodes() {
           } catch {
             nextMap[env.envelope_code] = ''
           }
+          try {
+            const cvs = document.createElement('canvas')
+            JsBarcode(cvs, String(env.envelope_code || env.envelope_number || 'ENV'), {
+              format: 'CODE128',
+              displayValue: false,
+              margin: 2,
+              width: 1.5,
+              height: 28,
+            })
+            nextBcMap[env.envelope_code] = cvs.toDataURL('image/png')
+          } catch {
+            nextBcMap[env.envelope_code] = ''
+          }
         })
       )
       qrMap.value = nextMap
+      barcodeMap.value = nextBcMap
     }
   } finally {
     loadingQr.value = false
@@ -645,10 +991,19 @@ async function printDocument() {
   printing.value = true
   try {
     let pageRule = '@page { size: A5 landscape; margin: 6mm; }'
+    let minH = '132mm'
     if (props.mode === 'center_manifest') {
       pageRule = '@page { size: A4 landscape; margin: 8mm; }'
+      minH = '186mm'
+    } else if (activeLabelSize.value === 'A3_COVER') {
+      pageRule = '@page { size: A3 landscape; margin: 8mm; }'
+      minH = '278mm'
+    } else if (activeLabelSize.value === 'ANSWER_ENV') {
+      pageRule = '@page { size: A4 landscape; margin: 10mm; }'
+      minH = '186mm'
     } else if (activeLabelSize.value === 'A4') {
       pageRule = '@page { size: A4 portrait; margin: 10mm; }'
+      minH = '270mm'
     }
 
     const extraCss = `
@@ -661,7 +1016,7 @@ async function printDocument() {
       @font-face {
         font-family: 'MinistryArabic';
         src: url('/fonts/MinistryArabic-Bold.ttf') format('truetype');
-        font-weight: 700;
+        font-weight: 700 900;
         font-style: normal;
       }
       ${pageRule}
@@ -673,6 +1028,9 @@ async function printDocument() {
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
+      .ans-spine-guide {
+        display: none !important;
+      }
       .ministerial-sheet {
         margin: 0 auto !important;
         padding: 0 !important;
@@ -680,7 +1038,7 @@ async function printDocument() {
         border: none !important;
         width: 100% !important;
         max-width: none !important;
-        min-height: ${props.mode === 'center_manifest' ? '186mm' : (activeLabelSize.value === 'A4' ? '270mm' : '132mm')} !important;
+        min-height: ${minH} !important;
         page-break-after: always !important;
         break-after: page !important;
       }
@@ -722,7 +1080,8 @@ watch(
   () => [props.modelValue, props.mode, props.envelopes],
   ([isOpen]) => {
     if (isOpen) {
-      activeLabelSize.value = (props.labelSize || 'A5').toUpperCase() === 'A4' ? 'A4' : 'A5'
+      const sz = String(props.labelSize || 'A5').toUpperCase()
+      activeLabelSize.value = ['A4', 'A3_COVER', 'ANSWER_ENV'].includes(sz) ? sz : 'A5'
       showSeparators.value = Boolean(props.includeSeparators)
       awaitingConfirmation.value = false
       generateQrCodes()
@@ -744,7 +1103,7 @@ watch(
 @font-face {
   font-family: 'MinistryArabic';
   src: url('/fonts/MinistryArabic-Bold.ttf') format('truetype');
-  font-weight: 700;
+  font-weight: 700 900;
   font-style: normal;
   font-display: swap;
 }
@@ -1304,6 +1663,438 @@ watch(
   background: #e2e8f0 !important;
   font-size: 12.5px;
   border-top: 2px solid #0f172a;
+}
+
+/* ═══ AUTHENTIC A3 QUESTION ENVELOPE COVER (Exact 1:1 Official Ministry Form) ═══ */
+.sheet-a3-landscape {
+  width: 404mm;
+  max-width: 100%;
+  min-height: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.a3-qcover-frame {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border: 2.2px solid #000000;
+  padding: 0;
+  background: #ffffff;
+  overflow: hidden;
+  font-family: 'MinistryArabic', 'Traditional Arabic', 'Simplified Arabic', serif !important;
+  color: #000000;
+}
+
+.a3-qcover-frame * {
+  font-family: 'MinistryArabic', 'Traditional Arabic', 'Simplified Arabic', serif !important;
+}
+
+.a3-qcover-stack {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+}
+
+.a3-qcover-watermark {
+  position: absolute;
+  top: 49%;
+  left: 50%;
+  transform: translate(-50%, -50%) scaleX(1.12);
+  font-size: 132px !important;
+  font-weight: 900 !important;
+  color: rgba(15, 23, 42, 0.15);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 10;
+  letter-spacing: 6px;
+  line-height: 1.4;
+}
+
+.a3-subtable {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-top: -1.3px;
+  background: transparent;
+}
+
+.a3-subtable.is-first {
+  margin-top: 0;
+}
+
+.a3-subtable.is-grow,
+.a3-subtable.is-last {
+  flex: 0 0 auto;
+}
+
+.a3-subtable th,
+.a3-subtable td {
+  border: 1.3px solid #000000;
+  padding: 5px 8px;
+  text-align: center;
+  vertical-align: middle;
+  background: transparent;
+}
+
+.a3-gov-calligraphy-cell {
+  background: #ffffff !important;
+  padding: 4px 6px !important;
+}
+
+.a3-calligraphy {
+  height: 34px;
+  max-width: 165px;
+  display: block;
+  margin: 0 auto;
+}
+
+.a3-gov-row {
+  background: #ffffff !important;
+  color: #000000;
+  font-size: 16.5px !important;
+  font-weight: 700 !important;
+  white-space: nowrap;
+  padding: 4px 8px !important;
+}
+
+.a3-env-banner-th {
+  background: #1e3a5f !important;
+  color: #ffffff !important;
+  font-size: 21px !important;
+  font-weight: 700 !important;
+  padding: 5px 8px !important;
+}
+
+.a3-th-gray {
+  background: #ffffff !important;
+  color: #0f2942;
+  font-weight: 700 !important;
+  font-size: 16.5px !important;
+  white-space: nowrap;
+}
+
+.a3-td-big {
+  font-size: 25px !important;
+  font-weight: 700 !important;
+  color: #000000;
+  font-family: 'Arial', 'MinistryArabic', sans-serif !important;
+}
+
+.a3-td-big.is-serial {
+  font-size: 22px !important;
+  color: #000000;
+}
+
+.a3-td-subject {
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  color: #000000;
+}
+
+.a3-td-bold {
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  color: #000000;
+}
+
+.a3-td-date {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: #000000;
+  line-height: 1.3;
+}
+
+.a3-td-huge {
+  font-size: 30px !important;
+  font-weight: 700 !important;
+  color: #b91c1c;
+  background: #ffffff !important;
+  font-family: 'Arial', 'MinistryArabic', sans-serif !important;
+}
+
+.a3-top-qr-cell {
+  padding: 6px !important;
+  background: #ffffff !important;
+}
+
+.a3-qr-img {
+  width: 82px;
+  height: 82px;
+  display: block;
+  margin: 0 auto 5px auto;
+}
+
+.a3-1d-barcode {
+  height: 24px;
+  width: 94%;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}
+
+.a3-top-eagle-cell {
+  background: #ffffff !important;
+  padding: 6px !important;
+}
+
+.a3-eagle-img {
+  height: 98px;
+  width: auto;
+  filter: none;
+  display: block;
+  margin: 0 auto;
+}
+
+.a3-stage-strip-cell {
+  background: #ffffff !important;
+  color: #000000;
+  font-size: 31px !important;
+  font-weight: 900 !important;
+  padding: 10px 14px !important;
+  border-top: 1.8px solid #000000 !important;
+  border-bottom: 1.8px solid #000000 !important;
+  -webkit-text-stroke: 0.45px #000000;
+}
+
+.a3-instructions-title-cell {
+  background: #ffffff !important;
+  color: #991b1b;
+  font-size: 19px !important;
+  font-weight: 700 !important;
+  padding: 5px 10px !important;
+  height: 34px;
+}
+
+.a3-inst-num {
+  background: #ffffff !important;
+  color: #000000;
+  font-weight: 700 !important;
+  font-size: 16.5px !important;
+}
+
+.a3-inst-txt {
+  text-align: right !important;
+  font-size: 15.5px !important;
+  line-height: 1.55;
+  font-weight: 700 !important;
+  color: #000000;
+  padding: 6px 12px !important;
+  background: transparent !important;
+}
+
+.a3-sign-hdr-row th {
+  height: 36px !important;
+  padding: 6px 8px !important;
+}
+
+.a3-sign-blank {
+  height: 44px !important;
+  background: #ffffff !important;
+}
+
+.a3-stamp-blank {
+  height: 88px !important;
+  background: #ffffff !important;
+}
+
+/* ═══ DIRECT ANSWER ENVELOPE PRINT (مظروف أوراق الإجابة - ملون رسمي) ═══ */
+.sheet-answer-envelope {
+  width: 285mm;
+  max-width: 100%;
+  min-height: 186mm;
+  display: flex;
+  flex-direction: column;
+}
+
+.ans-env-frame {
+  flex: 1;
+  border: 2px solid #000000;
+  padding: 9mm 11mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  background: #ffffff;
+  font-family: 'MinistryArabic', 'Traditional Arabic', 'Arial', serif !important;
+  color: #000000;
+}
+
+.ans-env-frame * {
+  font-family: 'MinistryArabic', 'Traditional Arabic', 'Arial', serif !important;
+}
+
+.ans-env-banner {
+  background: #ffffff;
+  color: #000000;
+  border: 2.2px solid #000000;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 32px !important;
+  font-weight: 900 !important;
+  padding: 9px 16px;
+  -webkit-text-stroke: 0.7px #000000;
+}
+
+.ans-env-box {
+  border: 2.2px solid #000000;
+  border-radius: 12px;
+  padding: 16px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: #ffffff;
+}
+
+.ans-env-grid-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px;
+}
+
+.ans-env-cell {
+  border: 1.8px solid #000000;
+  border-radius: 5px;
+  padding: 0;
+  text-align: center;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.ans-env-lbl {
+  font-size: 23px !important;
+  font-weight: 900 !important;
+  color: #000000;
+  border-bottom: 1.6px solid #000000;
+  padding: 6px 10px;
+  -webkit-text-stroke: 0.45px #000000;
+}
+
+.ans-env-lbl.is-red {
+  color: #b91c1c;
+  -webkit-text-stroke: 0.45px #b91c1c;
+}
+
+.ans-env-val {
+  font-size: 38px !important;
+  font-weight: 900 !important;
+  color: #000000;
+  padding: 12px 10px;
+  font-family: 'Times New Roman', 'Arial Black', 'MinistryArabic', serif !important;
+  -webkit-text-stroke: 0.6px #000000;
+}
+
+.ans-env-val-lg {
+  font-size: 46px !important;
+  font-weight: 900 !important;
+  color: #000000;
+  letter-spacing: 2px;
+  padding: 10px 10px;
+  font-family: 'Times New Roman', 'Arial Black', 'MinistryArabic', serif !important;
+  -webkit-text-stroke: 0.9px #000000;
+}
+
+.ans-env-count-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1.2px dashed #475569;
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  color: #000000;
+}
+
+.ans-sub {
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  color: #1e293b;
+}
+
+.ans-sep {
+  color: #64748b;
+}
+
+.ans-env-sign-box {
+  border: 2.2px solid #000000;
+  border-radius: 12px;
+  padding: 14px 20px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  background: #ffffff;
+}
+
+.ans-env-sign-col {
+  text-align: right;
+  font-size: 19px !important;
+  font-weight: 900 !important;
+  color: #000000;
+}
+
+.ans-sign-title {
+  text-align: center;
+  font-size: 22px !important;
+  font-weight: 900 !important;
+  color: #000000;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  margin-bottom: 12px;
+  -webkit-text-stroke: 0.45px #000000;
+}
+
+.ans-sign-line {
+  margin-top: 12px;
+  color: #000000;
+  font-weight: 900 !important;
+}
+
+.ans-spine-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.ans-spine-guide {
+  text-align: center;
+  font-size: 12.5px !important;
+  color: #475569;
+  font-weight: 700 !important;
+}
+
+.ans-env-spine {
+  display: grid;
+  grid-template-columns: 1fr 0.6fr 1fr;
+  gap: 5px;
+  background: transparent;
+}
+
+.ans-spine-cell {
+  padding: 6px 12px;
+  text-align: center;
+  font-size: 48px !important;
+  font-weight: 900 !important;
+  line-height: 1.05;
+  color: #000000;
+  border: 2.4px solid #000000;
+  border-radius: 8px;
+  background: #ffffff;
+  font-family: 'Times New Roman', 'Arial Black', sans-serif !important;
+  letter-spacing: 1.5px;
+  -webkit-text-stroke: 1.1px #000000;
+}
+
+.ans-spine-cell.is-mid {
+  border-color: #b91c1c;
+  color: #b91c1c;
+  -webkit-text-stroke: 1.1px #b91c1c;
 }
 
 .gap-2 { gap: 8px; }

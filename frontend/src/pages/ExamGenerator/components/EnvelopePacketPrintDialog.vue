@@ -83,6 +83,20 @@
             </div>
 
             <div class="d-flex align-center gap-1">
+              <span class="text-caption font-weight-bold text-medium-emphasis">تقرير المظروف:</span>
+              <v-select
+                v-model="reportPlacement"
+                :items="reportPlacementOptions"
+                item-title="title"
+                item-value="value"
+                density="compact"
+                variant="outlined"
+                hide-details
+                style="width: 145px;"
+              />
+            </div>
+
+            <div class="d-flex align-center gap-1">
               <span class="text-caption font-weight-bold text-medium-emphasis">عدد PDF:</span>
               <v-select
                 v-model="pdfBatchCount"
@@ -212,6 +226,115 @@
         <!-- Scrollable Preview Wrapper (Never Clipped During Print) -->
         <div class="packet-sheets-scroller">
           <div ref="printContainerRef" class="packet-print-inner">
+            <!-- OPTIONAL START-OF-ENVELOPE REPORT SHEET (Full-Page Official Ministry Report matching exact sheet size) -->
+            <div v-if="showReportAtStart" class="packet-sheet-page packet-report-sheet">
+              <div class="env-rep-card yemeni-official-question-paper" dir="rtl">
+                <div class="env-rep-hdr-grid">
+                  <div class="env-rep-hdr-right">
+                    <img src="/yemen_calligraphy.svg" alt="الجمهورية اليمنية" class="env-rep-calligraphy" />
+                    <div class="env-rep-gov">{{ ministryName }}</div>
+                    <div class="env-rep-sub">اللجنة العليا للاختبارات — لجنة المطبعة السرية المركزية</div>
+                  </div>
+                  <div class="env-rep-hdr-center">
+                    <img src="/yemen_eagle_official.png" alt="شعار الجمهورية اليمنية" class="env-rep-eagle" />
+                  </div>
+                  <div class="env-rep-hdr-left">
+                    <div class="env-rep-badge">
+                      {{ activePacketType === 'questions' ? 'تقرير بداية مظروف — أوراق الأسئلة' : 'تقرير بداية مظروف — أوراق الإجابة (OMR)' }}
+                    </div>
+                    <div class="env-rep-meta font-mono">رمز المظروف: {{ envelope.envelope_code }}</div>
+                    <div class="env-rep-meta">تاريخ الطباعة: {{ printTimestamp }}</div>
+                  </div>
+                </div>
+
+                <div class="env-rep-stage-bar">
+                  {{ stageTitle }} — {{ subjectName }} {{ examYear ? `(${examYear})` : '' }}
+                </div>
+
+                <table class="env-rep-tbl">
+                  <tbody>
+                    <tr>
+                      <th>المحافظة</th>
+                      <td>{{ envelope.governorateName || '—' }}</td>
+                      <th>المديرية</th>
+                      <td>{{ envelope.directorateName || '—' }}</td>
+                      <th>رقم المظروف</th>
+                      <td class="env-rep-big font-mono">{{ envelope.envelope_number }}</td>
+                    </tr>
+                    <tr>
+                      <th>المركز الامتحاني</th>
+                      <td colspan="3" class="env-rep-bold">{{ envelope.examCenterName || '—' }}</td>
+                      <th>رمز المركز</th>
+                      <td class="env-rep-big font-mono">{{ envelope.examCenterCode || '—' }}</td>
+                    </tr>
+                    <tr>
+                      <th>من رقم جلوس</th>
+                      <td class="env-rep-big font-mono">{{ envelope.seat_from }}</td>
+                      <th>إلى رقم جلوس</th>
+                      <td class="env-rep-big font-mono">{{ envelope.seat_to }}</td>
+                      <th>إجمالي الأوراق</th>
+                      <td class="env-rep-huge font-mono">{{ envelope.total_sheets }}</td>
+                    </tr>
+                    <tr>
+                      <th>من رقم تسلسلي</th>
+                      <td class="font-mono env-rep-bold">{{ envelope.serial_from }}</td>
+                      <th>إلى رقم تسلسلي</th>
+                      <td class="font-mono env-rep-bold">{{ envelope.serial_to }}</td>
+                      <th>تفصيل الأوراق</th>
+                      <td class="font-mono">أساسي: {{ envelope.students_count }} | احتياط: {{ envelope.reserve_count }}</td>
+                    </tr>
+                    <tr>
+                      <th>ترتيب الطباعة</th>
+                      <td colspan="2">{{ effectiveOrder === 'descending' ? 'عكسي (نهاية المظروف ← 1)' : 'تصاعدي (1 ← نهاية المظروف)' }}</td>
+                      <th>مقاس الورق</th>
+                      <td colspan="2" class="font-mono">{{ activePacketType === 'questions' ? (questionLayout === 'a3' ? 'A3 أفقي (عمودين)' : 'A4 عمودي') : (omrLayout === 'full_a4' ? 'A4 أفقي' : 'A5 أفقي') }}</td>
+                    </tr>
+                    <tr v-if="activePacketType === 'questions'">
+                      <th>توزيع النماذج</th>
+                      <td colspan="5" class="font-mono env-rep-models">{{ envelopeModelsSummaryText }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <table v-if="activePacketType === 'questions'" class="env-rep-sign-tbl">
+                  <thead>
+                    <tr>
+                      <th>مسؤول الطباعة السرية</th>
+                      <th>المراجع والفاحص</th>
+                      <th>مسؤول التغليف والفرز</th>
+                      <th>ختم المطبعة السرية</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="env-rep-sign-cell">الاسم:<br /><br />التوقيع:</td>
+                      <td class="env-rep-sign-cell">الاسم:<br /><br />التوقيع:</td>
+                      <td class="env-rep-sign-cell">الاسم:<br /><br />التوقيع:</td>
+                      <td class="env-rep-stamp-cell"></td>
+                    </tr>
+                  </tbody>
+                </table>
+                <table v-else class="env-rep-sign-tbl">
+                  <thead>
+                    <tr>
+                      <th>ترتيب وسلسلة</th>
+                      <th>فحص ومقابلة</th>
+                      <th>إدخال آلي (التصحيح)</th>
+                      <th>ختم المطبعة السرية</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="env-rep-sign-cell">الاسم:<br /><br />التوقيع:</td>
+                      <td class="env-rep-sign-cell">الاسم:<br /><br />التوقيع:</td>
+                      <td class="env-rep-sign-cell">الاسم:<br /><br />التوقيع:</td>
+                      <td class="env-rep-stamp-cell"></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
             <div
               v-for="(st, idx) in renderedStudents"
               :key="`${activePacketType}-${st.id}-${idx}`"
@@ -291,6 +414,115 @@
               />
             </div>
           </div>
+
+          <!-- OPTIONAL END-OF-ENVELOPE REPORT SHEET (Full-Page Official Ministry Report matching exact sheet size) -->
+          <div v-if="showReportAtEnd" class="packet-sheet-page packet-report-sheet">
+            <div class="env-rep-card yemeni-official-question-paper" dir="rtl">
+              <div class="env-rep-hdr-grid">
+                <div class="env-rep-hdr-right">
+                  <img src="/yemen_calligraphy.svg" alt="الجمهورية اليمنية" class="env-rep-calligraphy" />
+                  <div class="env-rep-gov">{{ ministryName }}</div>
+                  <div class="env-rep-sub">اللجنة العليا للاختبارات — لجنة المطبعة السرية المركزية</div>
+                </div>
+                <div class="env-rep-hdr-center">
+                  <img src="/yemen_eagle_official.png" alt="شعار الجمهورية اليمنية" class="env-rep-eagle" />
+                </div>
+                <div class="env-rep-hdr-left">
+                  <div class="env-rep-badge">
+                    {{ activePacketType === 'questions' ? 'تقرير نهاية مظروف — أوراق الأسئلة' : 'تقرير نهاية مظروف — أوراق الإجابة (OMR)' }}
+                  </div>
+                  <div class="env-rep-meta font-mono">رمز المظروف: {{ envelope.envelope_code }}</div>
+                  <div class="env-rep-meta">تاريخ الطباعة: {{ printTimestamp }}</div>
+                </div>
+              </div>
+
+              <div class="env-rep-stage-bar">
+                {{ stageTitle }} — {{ subjectName }} {{ examYear ? `(${examYear})` : '' }}
+              </div>
+
+              <table class="env-rep-tbl">
+                <tbody>
+                  <tr>
+                    <th>المحافظة</th>
+                    <td>{{ envelope.governorateName || '—' }}</td>
+                    <th>المديرية</th>
+                    <td>{{ envelope.directorateName || '—' }}</td>
+                    <th>رقم المظروف</th>
+                    <td class="env-rep-big font-mono">{{ envelope.envelope_number }}</td>
+                  </tr>
+                  <tr>
+                    <th>المركز الامتحاني</th>
+                    <td colspan="3" class="env-rep-bold">{{ envelope.examCenterName || '—' }}</td>
+                    <th>رمز المركز</th>
+                    <td class="env-rep-big font-mono">{{ envelope.examCenterCode || '—' }}</td>
+                  </tr>
+                  <tr>
+                    <th>من رقم جلوس</th>
+                    <td class="env-rep-big font-mono">{{ envelope.seat_from }}</td>
+                    <th>إلى رقم جلوس</th>
+                    <td class="env-rep-big font-mono">{{ envelope.seat_to }}</td>
+                    <th>إجمالي الأوراق</th>
+                    <td class="env-rep-huge font-mono">{{ envelope.total_sheets }}</td>
+                  </tr>
+                  <tr>
+                    <th>من رقم تسلسلي</th>
+                    <td class="font-mono env-rep-bold">{{ envelope.serial_from }}</td>
+                    <th>إلى رقم تسلسلي</th>
+                    <td class="font-mono env-rep-bold">{{ envelope.serial_to }}</td>
+                    <th>تفصيل الأوراق</th>
+                    <td class="font-mono">أساسي: {{ envelope.students_count }} | احتياط: {{ envelope.reserve_count }}</td>
+                  </tr>
+                  <tr>
+                    <th>ترتيب الطباعة</th>
+                    <td colspan="2">{{ effectiveOrder === 'descending' ? 'عكسي (نهاية المظروف ← 1)' : 'تصاعدي (1 ← نهاية المظروف)' }}</td>
+                    <th>مقاس الورق</th>
+                    <td colspan="2" class="font-mono">{{ activePacketType === 'questions' ? (questionLayout === 'a3' ? 'A3 أفقي (عمودين)' : 'A4 عمودي') : (omrLayout === 'full_a4' ? 'A4 أفقي' : 'A5 أفقي') }}</td>
+                  </tr>
+                  <tr v-if="activePacketType === 'questions'">
+                    <th>توزيع النماذج</th>
+                    <td colspan="5" class="font-mono env-rep-models">{{ envelopeModelsSummaryText }}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table v-if="activePacketType === 'questions'" class="env-rep-sign-tbl">
+                <thead>
+                  <tr>
+                    <th>مسؤول الطباعة السرية</th>
+                    <th>المراجع والفاحص</th>
+                    <th>مسؤول التغليف والفرز</th>
+                    <th>ختم المطبعة السرية</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="env-rep-sign-cell">الاسم:<br /><br />التوقيع:</td>
+                    <td class="env-rep-sign-cell">الاسم:<br /><br />التوقيع:</td>
+                    <td class="env-rep-sign-cell">الاسم:<br /><br />التوقيع:</td>
+                    <td class="env-rep-stamp-cell"></td>
+                  </tr>
+                </tbody>
+              </table>
+              <table v-else class="env-rep-sign-tbl">
+                <thead>
+                  <tr>
+                    <th>ترتيب وسلسلة</th>
+                    <th>فحص ومقابلة</th>
+                    <th>إدخال آلي (التصحيح)</th>
+                    <th>ختم المطبعة السرية</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="env-rep-sign-cell">الاسم:<br /><br />التوقيع:</td>
+                    <td class="env-rep-sign-cell">الاسم:<br /><br />التوقيع:</td>
+                    <td class="env-rep-sign-cell">الاسم:<br /><br />التوقيع:</td>
+                    <td class="env-rep-stamp-cell"></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
           </div>
         </div>
       </div>
@@ -353,6 +585,30 @@ const printingAll = ref(false)
 const exportingBatchPdf = ref(false)
 const pdfProgressText = ref('')
 const pdfBatchCount = ref(5)
+const reportPlacement = ref('end') // 'end' | 'start' | 'none'
+const reportPlacementOptions = [
+  { title: 'تقرير في النهاية', value: 'end' },
+  { title: 'تقرير في البداية', value: 'start' },
+  { title: 'بدون تقرير', value: 'none' },
+]
+
+const showReportAtStart = computed(() =>
+  reportPlacement.value === 'start' && (renderingAllForPrint.value || currentPage.value === 1)
+)
+const showReportAtEnd = computed(() =>
+  reportPlacement.value === 'end' && (renderingAllForPrint.value || currentPage.value === totalPages.value)
+)
+const printTimestamp = computed(() => {
+  const d = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} — ${pad(d.getHours())}:${pad(d.getMinutes())}`
+})
+
+const envelopeModelsSummaryText = computed(() => {
+  const ms = props.envelope?.models_summary || {}
+  const entries = Object.entries(ms)
+  return entries.length ? entries.map(([k, v]) => `${k}:${v}`).join('  |  ') : '—'
+})
 const pdfExportSliceLimit = ref(null)
 const confirmingTrack = ref(false)
 const renderingAllForPrint = ref(false)
@@ -729,6 +985,52 @@ const printEntireEnvelopePacket = async () => {
             display: block !important;
             margin: 0 !important;
           }
+        @font-face {
+          font-family: 'MinistryArabic';
+          src: url('/fonts/MinistryArabic-Bold.ttf') format('truetype');
+          font-weight: 700 900;
+          font-style: normal;
+        }
+        .packet-report-sheet {
+          width: 100% !important;
+          max-width: none !important;
+          height: ${omrLayout.value === 'full_a4' ? '202mm' : '140mm'} !important;
+          margin: 0 !important;
+          padding: 4mm !important;
+          box-sizing: border-box !important;
+        }
+        .env-rep-card {
+          width: 100% !important;
+          height: 100% !important;
+          border: 2.2px solid #000 !important;
+          padding: 6mm 8mm !important;
+          display: flex !important;
+          flex-direction: column !important;
+          justify-content: space-between !important;
+          background: #fff !important;
+          font-family: 'MinistryArabic', 'Traditional Arabic', 'Arial', serif !important;
+          box-sizing: border-box !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        .env-rep-hdr-grid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; border-bottom: 2px solid #000; padding-bottom: 6px; }
+        .env-rep-hdr-right { text-align: center; }
+        .env-rep-calligraphy { height: 28px; display: block; margin: 0 auto 2px auto; }
+        .env-rep-gov { font-size: 15px; font-weight: 700; color: #000; }
+        .env-rep-sub { font-size: 12.5px; font-weight: 700; color: #1e293b; }
+        .env-rep-eagle { height: 68px; width: auto; display: block; margin: 0 auto; }
+        .env-rep-hdr-left { text-align: left; }
+        .env-rep-badge { display: inline-block; background: #1e3a5f; color: #fff; padding: 5px 12px; font-size: 14px; font-weight: 700; border-radius: 4px; margin-bottom: 4px; }
+        .env-rep-meta { font-size: 12.5px; font-weight: 700; color: #000; }
+        .env-rep-stage-bar { text-align: center; font-size: 20px; font-weight: 900; padding: 6px 8px; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; color: #000; }
+        .env-rep-tbl, .env-rep-sign-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .env-rep-tbl th, .env-rep-tbl td, .env-rep-sign-tbl th, .env-rep-sign-tbl td { border: 1.3px solid #000; padding: 6px 8px; text-align: center; vertical-align: middle; }
+        .env-rep-tbl th, .env-rep-sign-tbl th { background: #f1f5f9; font-weight: 700; color: #0f2942; }
+        .env-rep-big { font-size: 20px; font-weight: 900; font-family: 'Arial', sans-serif; }
+        .env-rep-huge { font-size: 24px; font-weight: 900; color: #b91c1c; font-family: 'Arial', sans-serif; }
+        .env-rep-bold { font-size: 15.5px; font-weight: 700; }
+        .env-rep-sign-cell { text-align: right !important; vertical-align: top !important; height: 54px; font-weight: 700; }
+        .env-rep-stamp-cell { height: 54px; }
         `
       } else {
         const isLtr = (props.exam?.subjectName || '').toLowerCase().includes('english')
@@ -788,6 +1090,53 @@ const printEntireEnvelopePacket = async () => {
             max-height: 294mm !important;
             align-items: stretch !important;
           }
+        @font-face {
+          font-family: 'MinistryArabic';
+          src: url('/fonts/MinistryArabic-Bold.ttf') format('truetype');
+          font-weight: 700 900;
+          font-style: normal;
+        }
+        .packet-report-sheet {
+          width: 100% !important;
+          max-width: none !important;
+          height: ${isA3 ? '290mm' : '288mm'} !important;
+          margin: 0 !important;
+          padding: 6mm !important;
+          box-sizing: border-box !important;
+        }
+        .env-rep-card {
+          width: 100% !important;
+          height: 100% !important;
+          border: 2.4px solid #000 !important;
+          padding: 8mm 10mm !important;
+          display: flex !important;
+          flex-direction: column !important;
+          justify-content: space-between !important;
+          background: #fff !important;
+          font-family: 'MinistryArabic', 'Traditional Arabic', 'Arial', serif !important;
+          box-sizing: border-box !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        .env-rep-hdr-grid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; border-bottom: 2.2px solid #000; padding-bottom: 10px; }
+        .env-rep-hdr-right { text-align: center; }
+        .env-rep-calligraphy { height: 38px; display: block; margin: 0 auto 4px auto; }
+        .env-rep-gov { font-size: 19px; font-weight: 700; color: #000; }
+        .env-rep-sub { font-size: 16px; font-weight: 700; color: #1e293b; }
+        .env-rep-eagle { height: 96px; width: auto; display: block; margin: 0 auto; }
+        .env-rep-hdr-left { text-align: left; }
+        .env-rep-badge { display: inline-block; background: #1e3a5f; color: #fff; padding: 7px 16px; font-size: 18px; font-weight: 700; border-radius: 4px; margin-bottom: 6px; }
+        .env-rep-meta { font-size: 15px; font-weight: 700; color: #000; margin-top: 2px; }
+        .env-rep-stage-bar { text-align: center; font-size: 28px; font-weight: 900; padding: 10px 12px; border-top: 2px solid #000; border-bottom: 2px solid #000; color: #000; }
+        .env-rep-tbl, .env-rep-sign-tbl { width: 100%; border-collapse: collapse; font-size: 17px; }
+        .env-rep-tbl th, .env-rep-tbl td, .env-rep-sign-tbl th, .env-rep-sign-tbl td { border: 1.5px solid #000; padding: 10px 12px; text-align: center; vertical-align: middle; }
+        .env-rep-tbl th, .env-rep-sign-tbl th { background: #f1f5f9; font-weight: 700; color: #0f2942; }
+        .env-rep-big { font-size: 25px; font-weight: 900; font-family: 'Arial', sans-serif; }
+        .env-rep-huge { font-size: 32px; font-weight: 900; color: #b91c1c; font-family: 'Arial', sans-serif; }
+        .env-rep-bold { font-size: 19px; font-weight: 700; }
+        .env-rep-models { text-align: right !important; font-size: 15px; line-height: 1.7; }
+        .env-rep-sign-cell { text-align: right !important; vertical-align: top !important; height: 95px; font-size: 16px; font-weight: 700; }
+        .env-rep-stamp-cell { height: 95px; }
         `
       }
 
@@ -907,6 +1256,129 @@ watch(
   padding: 8px;
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
   overflow-x: auto;
+}
+
+.packet-report-sheet {
+  margin: 12px auto;
+  width: 100%;
+  max-width: 100%;
+}
+
+.env-rep-card {
+  border: 2.2px solid #000000;
+  padding: 18px 22px;
+  background: #ffffff;
+  font-family: 'MinistryArabic', 'Traditional Arabic', 'Arial', serif !important;
+  color: #000000;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.env-rep-card * {
+  font-family: 'MinistryArabic', 'Traditional Arabic', 'Arial', serif !important;
+}
+
+.env-rep-hdr-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 2px solid #000000;
+  padding-bottom: 10px;
+}
+
+.env-rep-hdr-right { text-align: center; }
+.env-rep-calligraphy { height: 32px; display: block; margin: 0 auto 3px auto; }
+.env-rep-gov { font-size: 16px !important; font-weight: 700 !important; color: #000000; }
+.env-rep-sub { font-size: 13.5px !important; font-weight: 700 !important; color: #1e293b; }
+.env-rep-eagle { height: 78px; width: auto; display: block; margin: 0 auto; }
+.env-rep-hdr-left { text-align: left; }
+
+.env-rep-badge {
+  display: inline-block;
+  background: #1e3a5f;
+  color: #ffffff;
+  padding: 5px 14px;
+  border-radius: 5px;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  margin-bottom: 4px;
+}
+
+.env-rep-meta {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: #000000;
+}
+
+.env-rep-stage-bar {
+  text-align: center;
+  font-size: 22px !important;
+  font-weight: 900 !important;
+  padding: 8px 12px;
+  border-top: 1.6px solid #000000;
+  border-bottom: 1.6px solid #000000;
+  color: #000000;
+}
+
+.env-rep-tbl,
+.env-rep-sign-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px !important;
+}
+
+.env-rep-tbl th,
+.env-rep-tbl td,
+.env-rep-sign-tbl th,
+.env-rep-sign-tbl td {
+  border: 1.3px solid #000000;
+  padding: 7px 10px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.env-rep-tbl th,
+.env-rep-sign-tbl th {
+  background: #f1f5f9;
+  color: #0f2942;
+  font-weight: 700 !important;
+}
+
+.env-rep-big {
+  font-size: 20px !important;
+  font-weight: 900 !important;
+  font-family: 'Arial', sans-serif !important;
+}
+
+.env-rep-huge {
+  font-size: 26px !important;
+  font-weight: 900 !important;
+  color: #b91c1c;
+  font-family: 'Arial', sans-serif !important;
+}
+
+.env-rep-bold {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+}
+
+.env-rep-models {
+  text-align: right !important;
+  font-size: 13.5px !important;
+  line-height: 1.6;
+}
+
+.env-rep-sign-cell {
+  text-align: right !important;
+  vertical-align: top !important;
+  height: 68px;
+  font-weight: 700 !important;
+}
+
+.env-rep-stamp-cell {
+  height: 68px;
 }
 
 .gap-2 { gap: 8px; }

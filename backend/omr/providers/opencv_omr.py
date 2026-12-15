@@ -1102,8 +1102,13 @@ class OpenCVOMREngine(BaseEngine):
             elif d_val >= filled_threshold and pred_lbl == "empty":
                 ai_lbl = classical_lbl if classical_lbl != "empty" else "filled"
                 pred["confidence"] = max(pred_conf, 0.85)
-            # Safeguard 3: Never upgrade a clean white bubble (<=empty_threshold) to filled
-            elif d_val <= empty_threshold and pred_lbl in ["filled", "crossed"]:
+            # Safeguard 3: Never upgrade a clean white bubble (<=empty_threshold) to filled,
+            # and only suppress 'crossed' if ink is bare paper (<0.18) or low confidence (<0.72)
+            # so thin pen checkmarks ✓ / slashes (darkness ~0.22-0.28, CNN crossed >=85%) are preserved!
+            elif (
+                (d_val <= empty_threshold and pred_lbl == "filled")
+                or (pred_lbl == "crossed" and (d_val < 0.18 or (d_val <= empty_threshold and pred_conf < 0.72)))
+            ):
                 ai_lbl = "empty"
                 pred["confidence"] = 0.95
             # Safeguard 4: Reject ultra-low-confidence (<50%) YOLO "filled" noise on low-ink empty printed letters
