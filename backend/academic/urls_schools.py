@@ -10,7 +10,6 @@ from academic.apis.schools.SchoolUnitMVS import SchoolUnitMVS
 from academic.apis.schools.SchoolLessonMVS import SchoolLessonMVS
 from academic.apis.schools.SchoolExamPeriodMVS import SchoolExamPeriodMVS
 from academic.apis.schools.SchoolLearningOutcomeMVS import SchoolLearningOutcomeMVS
-from academic.apis.schools.SchoolSectionMVS import SchoolSectionMVS
 from academic.apis.schools.ExamCenterMVS import ExamCenterMVS
 from academic.apis.schools.ExamCommitteeMVS import ExamCommitteeMVS
 from academic.apis.schools.StudentEnrollmentMVS import StudentEnrollmentMVS
@@ -29,13 +28,12 @@ router_schools.register(r'tracks', SchoolTrackMVS, basename='track')
 router_schools.register(r'class-tracks', SchoolClassTrackMVS, basename='class-track')
 router_schools.register(r'class-subjects', SchoolClassSubjectMVS, basename='class-subject')
 
-# مسارات المدارس المستقلة (Independent School Content & Sections)
+# مسارات المدارس المستقلة (Independent School Content)
 router_schools.register(r'school-subjects', SchoolSubjectMVS, basename='school-subject')
 router_schools.register(r'school-units', SchoolUnitMVS, basename='school-unit')
 router_schools.register(r'school-lessons', SchoolLessonMVS, basename='school-lesson')
 router_schools.register(r'school-exam-periods', SchoolExamPeriodMVS, basename='school-exam-period')
 router_schools.register(r'school-learning-outcomes', SchoolLearningOutcomeMVS, basename='school-learning-outcome')
-router_schools.register(r'school-sections', SchoolSectionMVS, basename='school-section')
 
 # المراكز الامتحانية واللجان والقيود وأرقام الجلوس (Control Parity)
 router_schools.register(r'exam-centers', ExamCenterMVS, basename='exam-center')

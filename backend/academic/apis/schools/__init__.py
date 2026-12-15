@@ -7,7 +7,6 @@ from .SchoolClassSubjectMVS import SchoolClassSubjectMVS
 from .SchoolUnitMVS import SchoolUnitMVS
 from .SchoolLessonMVS import SchoolLessonMVS
 from .SchoolLearningOutcomeMVS import SchoolLearningOutcomeMVS
-from .SchoolSectionMVS import SchoolSectionMVS
 from .ExamCenterMVS import ExamCenterMVS
 from .ExamCommitteeMVS import ExamCommitteeMVS
 from .StudentEnrollmentMVS import StudentEnrollmentMVS
@@ -31,7 +30,6 @@ __all__ = [
     'SchoolUnitMVS',
     'SchoolLessonMVS',
     'SchoolLearningOutcomeMVS',
-    'SchoolSectionMVS',
     'ExamCenterMVS',
     'ExamCommitteeMVS',
     'StudentEnrollmentMVS',

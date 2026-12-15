@@ -11,7 +11,6 @@ class StudentEnrollmentMVS(AllMVS):
         'class_track',
         'class_track__level',
         'class_track__track',
-        'section',
         'academic_year',
     ).all()
     serializer_class = StudentEnrollmentSerializer
@@ -23,7 +22,6 @@ class StudentEnrollmentMVS(AllMVS):
         'student': ['exact'],
         'organization': ['exact'],
         'class_track': ['exact'],
-        'section': ['exact'],
         'academic_year': ['exact'],
         'status': ['exact'],
         'study_mode': ['exact'],

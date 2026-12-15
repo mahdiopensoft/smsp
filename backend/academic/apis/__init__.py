@@ -27,7 +27,6 @@ from .schools.SchoolClassSubjectMVS import SchoolClassSubjectMVS
 from .schools.SchoolUnitMVS import SchoolUnitMVS
 from .schools.SchoolLessonMVS import SchoolLessonMVS
 from .schools.SchoolLearningOutcomeMVS import SchoolLearningOutcomeMVS
-from .schools.SchoolSectionMVS import SchoolSectionMVS
 
 # Schools Aliases
 EducationalStageMVS = SchoolStageMVS
@@ -97,7 +96,6 @@ __all__ = [
     'SchoolUnitMVS',
     'SchoolLessonMVS',
     'SchoolLearningOutcomeMVS',
-    'SchoolSectionMVS',
     # Schools (Aliases)
     'EducationalStageMVS',
     'LevelMVS',

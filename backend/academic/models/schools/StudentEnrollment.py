@@ -44,14 +44,6 @@ class StudentEnrollment(BaseSyncModel):
         on_delete=models.CASCADE,
         verbose_name=_("الصف والمسار"),
     )
-    section = models.ForeignKey(
-        'academic.SchoolSection',
-        related_name='student_enrollments',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        verbose_name=_("الشعبة"),
-    )
     academic_year = models.ForeignKey(
         'academic.AcademicYear',
         related_name='student_enrollments',

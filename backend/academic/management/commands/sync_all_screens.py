@@ -42,6 +42,7 @@ OBSOLETE_ROUTES = (
     "institutes-batches",
     "institutes-short-courses",
     "institutes-special-tracks",
+    "school-sections",
 )
 
 OBSOLETE_COMPONENTS = (
@@ -51,6 +52,7 @@ OBSOLETE_COMPONENTS = (
     "InstituteBatchesView",
     "InstituteShortCoursesView",
     "InstituteSpecialTracksView",
+    "SchoolSectionsView",
 )
 
 OBSOLETE_IDS = (39, 42)
@@ -233,25 +235,22 @@ SCHOOL_SCREENS = [
         ],
     },
     {
-        "id": None,
-        "route": "school-sections",
-        "component": "SchoolSectionsView",
-        "name_ar": "الشُعب والفصول المدرسية",
-        "name_en": "School Sections",
-        "icon": "google-classroom",
-        "view": "SchoolSectionMVS",
-        "main_model": "SchoolSection",
+        "id": 37,
+        "route": "semesters",
+        "component": "SemestersView",
+        "name_ar": "الفصول الدراسية",
+        "name_en": "School Semesters",
+        "icon": "calendar-range",
+        "view": "UniversitySemesterMVS",
+        "main_model": "UniversitySemester",
         "order": 6,
         "fields": [
-            {"icon": "domain", "name": "organization", "index": 1, "label": "المدرسة / المؤسسة", "name_list": "Organization", "required": True},
-            {"icon": "routes", "name": "class_track", "index": 2, "label": "مسار الصف", "name_list": "SchoolClassTrack"},
-            {"icon": "calendar-clock", "name": "academic_year", "index": 3, "label": "العام الدراسي", "name_list": "AcademicYear"},
-            {"icon": "abjad-arabic", "name": "name_ar", "index": 4, "label": "اسم الشعبة / الفصل (عربي)", "required": True},
-            {"icon": "alpha-e", "name": "name_en", "index": 5, "label": "اسم الشعبة (إنجليزي)"},
-            {"icon": "barcode", "name": "section_code", "index": 6, "label": "كود الشعبة"},
-            {"icon": "gender-male-female", "name": "gender", "index": 7, "label": "نوع الشعبة", "type": "select", "options": [{"label": "بنين", "value": 1}, {"label": "بنات", "value": 2}, {"label": "مشترك", "value": 3}]},
-            {"icon": "counter", "name": "max_capacity", "index": 8, "label": "السعة الاستيعابية"},
-            {"icon": "check-circle-outline", "name": "is_active", "index": 9, "label": "مفعل"},
+            {"icon": "abjad-arabic", "name": "name_ar", "index": 1, "label": "اسم الفصل الدراسي (عربي)", "required": True},
+            {"icon": "alpha-e", "name": "name_en", "index": 2, "label": "اسم الفصل الدراسي (إنجليزي)"},
+            {"icon": "sort-numeric-ascending", "name": "order", "index": 3, "label": "ترتيب الفصل"},
+            {"icon": "calendar-check", "name": "is_current", "index": 4, "label": "الفصل الحالي"},
+            {"icon": "note-text", "name": "note", "index": 5, "label": "الملاحظة"},
+            {"icon": "check-circle-outline", "name": "is_active", "index": 6, "label": "نشط"},
         ],
     },
     {
@@ -474,25 +473,6 @@ UNIVERSITY_SCREENS = [
         ],
     },
     {
-        "id": 37,
-        "route": "semesters",
-        "component": "SemestersView",
-        "name_ar": "الفصول الدراسية",
-        "name_en": "University Semesters",
-        "icon": "calendar-range",
-        "view": "UniversitySemesterMVS",
-        "main_model": "UniversitySemester",
-        "order": 8,
-        "fields": [
-            {"icon": "abjad-arabic", "name": "name_ar", "index": 1, "label": "اسم الفصل الدراسي (عربي)", "required": True},
-            {"icon": "alpha-e", "name": "name_en", "index": 2, "label": "اسم الفصل الدراسي (إنجليزي)"},
-            {"icon": "sort-numeric-ascending", "name": "order", "index": 3, "label": "ترتيب الفصل"},
-            {"icon": "calendar-check", "name": "is_current", "index": 4, "label": "الفصل الحالي"},
-            {"icon": "note-text", "name": "note", "index": 5, "label": "الملاحظة"},
-            {"icon": "check-circle-outline", "name": "is_active", "index": 6, "label": "نشط"},
-        ],
-    },
-    {
         "id": 81,
         "route": "semester-subjects",
         "component": "SemesterSubjectsView",
@@ -501,7 +481,7 @@ UNIVERSITY_SCREENS = [
         "icon": "book-cog",
         "view": "UniversitySemesterSubjectMVS",
         "main_model": "UniversitySemesterSubject",
-        "order": 9,
+        "order": 8,
         "fields": [
             {"icon": "book-open-variant", "name": "fk_specialization", "index": 1, "label": "التخصص الأكاديمي", "name_list": "UniversitySpecialization", "required": True},
             {"icon": "book-education-outline", "name": "course", "index": 2, "label": "المقرر الجامعي", "name_list": "UniversityCourse"},
@@ -526,7 +506,7 @@ UNIVERSITY_SCREENS = [
         "icon": "clock-outline",
         "view": "ExamPeriodMVS",
         "main_model": "ExamPeriod",
-        "order": 10,
+        "order": 9,
         "fields": [
             {"icon": "calendar-range", "name": "fk_semester", "index": 1, "label": "الفصل الدراسي الجامعي", "name_list": "UniversitySemester", "required": True},
             {"icon": "abjad-arabic", "name": "name_ar", "index": 2, "label": "الاسم (عربي)", "required": True},
@@ -1076,7 +1056,7 @@ def _sync_academic_screens() -> None:
         company_level=20,
     )
 
-    ref_school = Screen.objects.filter(id=87, is_deleted=False).first() or school_folder
+    ref_school = Screen.objects.filter(id=41, is_deleted=False).first() or school_folder
 
     for cfg in COMMON_ACADEMIC_SCREENS:
         _upsert_screen(
@@ -1205,7 +1185,7 @@ def _sync_exam_screens() -> None:
         name_en="Exam & Answer Sheet Printing",
         icon="printer-pos-outline",
         system_id=3,
-        order=4,
+        order=9,
         ref_screen=ref_exam,
     )
     _upsert_screen(
@@ -1215,7 +1195,7 @@ def _sync_exam_screens() -> None:
         name_en="Ready Exam Models Archive",
         icon="file-excel-box",
         system_id=3,
-        order=5,
+        order=6,
         view="ExamArchiveMVS",
         ref_screen=ref_exam,
     )
@@ -1226,7 +1206,7 @@ def _sync_exam_screens() -> None:
         name_en="Print & Envelopes Settings",
         icon="printer-settings",
         system_id=3,
-        order=6,
+        order=8,
         view="PrintSettingsProfileMVS",
         ref_screen=ref_exam,
     )
@@ -1237,7 +1217,7 @@ def _sync_exam_screens() -> None:
         name_en="Exam Distribution & Export",
         icon="send-clock-outline",
         system_id=3,
-        order=8,
+        order=7,
         view="ExamDistributionMVS",
         json_fields={
             "main_model": "ExamDistribution",
@@ -1266,7 +1246,7 @@ def _sync_exam_screens() -> None:
         name_en="Curriculum Exclusions",
         icon="book-remove-outline",
         system_id=3,
-        order=9,
+        order=1,
         view="CurriculumExclusionMVS",
         json_fields={
             "main_model": "CurriculumExclusion",
@@ -1286,15 +1266,15 @@ def _sync_exam_screens() -> None:
     )
 
     canonical_order = {
-        "exams-create": 1,
-        "exams-models": 2,
-        "exams-archive": 3,
-        "omr-print-registry": 4,
-        "ready-exams-archive": 5,
-        "exam-print-settings": 6,
-        "table-of-specifications": 7,
-        "exam-dispatch": 8,
-        "curriculum-exclusions": 9,
+        "curriculum-exclusions": 1,
+        "table-of-specifications": 2,
+        "exams-create": 3,
+        "exams-models": 4,
+        "exams-archive": 5,
+        "ready-exams-archive": 6,
+        "exam-dispatch": 7,
+        "exam-print-settings": 8,
+        "omr-print-registry": 9,
     }
     for route, ord_val in canonical_order.items():
         Screen.objects.filter(route=route, is_deleted=False).update(

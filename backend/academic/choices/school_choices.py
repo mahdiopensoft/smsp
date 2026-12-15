@@ -98,12 +98,6 @@ class SchoolTermChoice(BaseIntegerChoices):
     SUMMER_TERM = 3, _('الفصل الصيفي')
 
 
-class SchoolSectionGenderChoice(BaseIntegerChoices):
-    BOYS = 1, _('بنين')
-    GIRLS = 2, _('بنات')
-    MIXED = 3, _('مختلط')
-
-
 class ClassTypeChoice(BaseIntegerChoices):
     REGULAR = 1, _('منتظم')
     SPECIAL = 2, _('مخصص')
