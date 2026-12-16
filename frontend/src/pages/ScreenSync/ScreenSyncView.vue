@@ -7,7 +7,7 @@
     <!-- Main Content Stage -->
     <v-container fluid class="pa-6 pa-md-8 pb-md-2 position-relative" style="z-index: 1">
       <!-- Global Health Matrix -->
-      <v-row class="mb-10">
+      <v-row class="mb-4">
         <v-col
           v-for="(metric, idx) in metricCards"
           :key="idx"
@@ -83,6 +83,153 @@
           </div>
         </v-col>
       </v-row>
+
+      <!-- Unified Live Sync Activity & Background Jobs Strip (Directly below the 4 KPI cards) -->
+      <v-row v-if="hasAnyLiveDirectSync || directGroupNotice || backgroundJobsSummary.totalVisible > 0 || backgroundEnabled" class="mb-4 mt-0">
+        <v-col cols="12" class="py-0">
+          <!-- Dismissible Non-Blocking Direct Sync Summary Banner (after failure/partial completion) -->
+          <v-alert
+            v-if="directGroupNotice && !hasAnyLiveDirectSync"
+            :type="directGroupNotice.type || 'warning'"
+            variant="tonal"
+            density="compact"
+            closable
+            rounded="lg"
+            class="mb-3"
+            @click:close="directGroupNotice = null"
+          >
+            <div class="d-flex align-center justify-space-between gap-2 flex-wrap">
+              <span class="text-body-2 font-weight-bold">{{ directGroupNotice.title }}</span>
+              <span v-if="directGroupNotice.detail" class="text-caption opacity-80">
+                {{ directGroupNotice.detail }}
+              </span>
+            </div>
+          </v-alert>
+
+          <!-- Active Direct Sync Banner (Single Screen / Multi-Screen / Group) -->
+          <v-card
+            v-if="hasAnyLiveDirectSync"
+            class="live-sync-banner mb-3 pa-3"
+            variant="outlined"
+            rounded="lg"
+          >
+            <div class="d-flex align-center justify-space-between gap-2 mb-2 flex-wrap">
+              <div class="d-flex align-center gap-2 flex-wrap">
+                <v-icon icon="mdi-sync" color="primary" size="18" class="spin-animation" />
+                <span class="text-body-2 font-weight-bold">جاري المزامنة الآن</span>
+                <v-chip
+                  v-if="activeDirectGroupsList.length > 0"
+                  size="x-small"
+                  color="primary"
+                  variant="flat"
+                  class="font-weight-bold"
+                >
+                  {{ activeDirectGroupsList[0].completed }} / {{ activeDirectGroupsList[0].total }} شاشة
+                </v-chip>
+                <v-chip
+                  v-else
+                  size="x-small"
+                  color="primary"
+                  variant="flat"
+                  class="font-weight-bold"
+                >
+                  {{ activeDirectScreensList.length }} شاشة قيد المزامنة
+                </v-chip>
+              </div>
+              <span class="text-caption opacity-70">يتحدث تلقائياً</span>
+            </div>
+
+            <!-- Active Direct Group(s) Summary -->
+            <div
+              v-for="grp in activeDirectGroupsList"
+              :key="'live-grp-' + grp.groupId"
+              class="live-sync-row mb-2 px-3 py-2"
+            >
+              <div class="d-flex align-center justify-space-between gap-2 flex-wrap">
+                <div class="d-flex align-center gap-2 flex-wrap">
+                  <v-chip size="x-small" color="deep-purple" variant="tonal">مجموعة</v-chip>
+                  <span class="text-body-2 font-weight-bold">{{ grp.groupName }}</span>
+                  <span class="text-caption opacity-80">
+                    تمت مزامنة <strong>{{ grp.completed }}</strong> من <strong>{{ grp.total }}</strong> شاشة
+                  </span>
+                  <v-chip v-if="grp.screenName" size="x-small" color="primary" variant="tonal">
+                    الحالية: {{ grp.screenName }}
+                    <template v-if="grp.currentScreenPercent != null">
+                      ({{ grp.currentScreenPercent }}%)
+                    </template>
+                  </v-chip>
+                </div>
+                <div class="d-flex align-center gap-2">
+                  <span class="text-caption font-weight-bold text-primary">{{ grp.percent }}%</span>
+                  <v-btn
+                    variant="tonal"
+                    size="x-small"
+                    color="error"
+                    @click="stop_group_sequence = true"
+                  >
+                    <v-icon icon="mdi-stop" start size="14"></v-icon>
+                    إيقاف
+                  </v-btn>
+                </div>
+              </div>
+              <v-progress-linear
+                :model-value="grp.percent"
+                color="primary"
+                height="6"
+                rounded
+                class="mt-2"
+              ></v-progress-linear>
+            </div>
+
+            <!-- Active Direct Screen(s) Progress -->
+            <div
+              v-for="item in activeDirectScreensList"
+              :key="'live-scr-' + item.screen_id"
+              class="live-sync-row mb-1 px-3 py-2"
+            >
+              <div class="d-flex align-center justify-space-between gap-2 flex-wrap">
+                <div class="d-flex align-center gap-2 flex-wrap">
+                  <v-chip
+                    size="x-small"
+                    :color="item.direction === 'pull' ? 'secondary' : 'primary'"
+                    variant="tonal"
+                  >
+                    {{ item.direction === "pull" ? "سحب" : "دفع" }}
+                  </v-chip>
+                  <span class="text-body-2 font-weight-bold">
+                    {{ screenNameMap[item.screen_id] || item.screen_name || `شاشة #${item.screen_id}` }}
+                  </span>
+                  <span v-if="item.total > 0" class="text-caption opacity-70">
+                    {{ Number(item.processed || 0).toLocaleString() }} / {{ Number(item.total || 0).toLocaleString() }} سجل
+                  </span>
+                  <span v-else class="text-caption opacity-70">جاري تجهيز البيانات...</span>
+                </div>
+                <span class="text-caption font-weight-bold text-primary">{{ item.percent }}%</span>
+              </div>
+              <v-progress-linear
+                :model-value="item.percent"
+                :indeterminate="item.total === 0 && item.percent === 0"
+                color="primary"
+                height="5"
+                rounded
+                class="mt-2"
+              ></v-progress-linear>
+            </div>
+          </v-card>
+
+          <!-- Background Celery Sync Jobs & Pipelines Strip -->
+          <SyncJobsAndSettingsPanel
+            ref="syncPanel"
+            :screens-map="screenNameMap"
+            @refresh-screens="onSyncActivityFinished"
+            @jobs-summary="backgroundJobsSummary = $event"
+            @active-screen-progress="activeScreenProgress = $event"
+            @active-group-progress="activeGroupProgress = $event"
+            @screen-issues="handleBackgroundScreenIssues"
+          />
+        </v-col>
+      </v-row>
+
       <!-- Logic groups Stage -->
       <v-row>
         <v-col cols="12">
@@ -125,6 +272,46 @@
               }}</v-tooltip>
             </v-text-field>
             <div class="d-flex gap-3">
+              <v-btn
+                v-if="backgroundEnabled || backgroundJobsSummary.totalVisible > 0"
+                variant="tonal"
+                size="small"
+                :color="
+                  backgroundJobsSummary.activeCount > 0
+                    ? 'primary'
+                    : backgroundJobsSummary.failedCount > 0
+                    ? 'error'
+                    : 'secondary'
+                "
+                @click="$refs.syncPanel?.togglePanel()"
+              >
+                <v-icon class="me-1" icon="mdi-rocket-launch-outline" size="16"></v-icon>
+                مهام الخلفية
+                <v-chip
+                  v-if="
+                    backgroundJobsSummary.activeCount +
+                      backgroundJobsSummary.pausedCount +
+                      backgroundJobsSummary.failedCount >
+                    0
+                  "
+                  size="x-small"
+                  class="ms-2"
+                  :color="
+                    backgroundJobsSummary.activeCount > 0
+                      ? 'primary'
+                      : backgroundJobsSummary.failedCount > 0
+                      ? 'error'
+                      : 'amber-darken-2'
+                  "
+                  variant="flat"
+                >
+                  {{
+                    backgroundJobsSummary.activeCount +
+                    backgroundJobsSummary.pausedCount +
+                    backgroundJobsSummary.failedCount
+                  }}
+                </v-chip>
+              </v-btn>
               <v-btn
                 variant="tonal"
                 size="small"
@@ -353,11 +540,11 @@
                     "
                     class="logic-node-card"
                     :class="{
-                      'is-active': element?.push?.loading || element?.pull?.loading,
-                      'is-success': element.status === 2 || element.status === 'success',
-                      'is-new-updates': element.status === 3,
-                      'is-partial': element.status === 4,
-                      'is-failed': element.status === 99,
+                      'is-active': isScreenSyncing(element),
+                      'is-success': !isScreenSyncing(element) && (element.status === 2 || element.status === 'success'),
+                      'is-new-updates': !isScreenSyncing(element) && element.status === 3,
+                      'is-partial': !isScreenSyncing(element) && (element.status === 4 || element.status === 5),
+                      'is-failed': !isScreenSyncing(element) && element.status === 99,
                       'is-compact': !isCompact(group?.id),
                     }"
                   >
@@ -376,28 +563,57 @@
                           element?.screen
                         }}</span>
                         <v-chip
+                          v-if="getScreenProgress(element)"
+                          size="x-small"
+                          color="primary"
+                          variant="flat"
+                          class="ms-2 font-weight-bold flex-shrink-0"
+                        >
+                          {{ getScreenProgress(element).percent }}%
+                          <v-tooltip
+                            v-if="getScreenProgress(element).total > 0"
+                            activator="parent"
+                            location="top"
+                          >
+                            {{ getScreenProgress(element).processed }} /
+                            {{ getScreenProgress(element).total }} سجل
+                          </v-tooltip>
+                        </v-chip>
+                        <v-chip
+                          v-else
                           size="x-small"
                           class="ms-2 type-chip-enhanced"
                           :color="statusScreen[element.status]?.color"
                           :prepend-icon="statusScreen[element.status]?.icon"
                           :class="element?.status_name"
                         >
-                          {{ element?.status_name }}
+                          {{
+                            element.status === 5
+                              ? "غير مكتملة (استئناف)"
+                              : element?.status_name
+                          }}
                         </v-chip>
                       </div>
-                      <!-- <v-progress-linear
-                        :model-value="element?.successRate || 75"
+                      <v-progress-linear
+                        v-if="getScreenProgress(element)"
+                        :model-value="getScreenProgress(element).percent"
+                        :indeterminate="
+                          getScreenProgress(element).total === 0 &&
+                          getScreenProgress(element).percent === 0
+                        "
                         height="3"
                         rounded
-                        class="node-health-progress"
-                        :color="getHealthColor(element?.successRate || 75)"
-                        bg-color="transparent"
-                      ></v-progress-linear> -->
+                        class="mt-1"
+                        color="primary"
+                      ></v-progress-linear>
                     </div>
 
-                    <div class="node-status-indicator me-1">
+                    <div v-if="!isScreenSyncing(element)" class="node-status-indicator me-1">
                       <v-tooltip activator="parent" location="top" open-delay="300">
-                        {{ element?.sync_error || element?.status_name }}
+                        {{
+                          element?.sync_error ||
+                          (element.status === 5 ? "غير مكتملة — اضغط للاستئناف" : element?.status_name)
+                        }}
                         <template #activator="{ props }">
                           <v-icon
                             v-bind="props"
@@ -405,71 +621,57 @@
                             :icon="getStatusIcon(element.status)"
                             size="18"
                           >
-                            <!-- :class="{
-                              'spin-animation':
-                                element?.push?.loading ||
-                                element?.pull?.loading,
-                            }" -->
                           </v-icon>
                         </template>
                       </v-tooltip>
-                      <!-- <v-icon
-                        v-else
-                        v-bind="props"
-                        :color="getStatusColor(element.status)"
-                        :icon="getStatusIcon(element.status)"
-                        size="18"
-                      >
-                      </v-icon> -->
                     </div>
 
                     <div class="node-actions d-flex align-center">
                       <v-btn
-                        v-if="element?.settings?.can_pull"
-                        variant="text"
-                        color="secondary"
+                        v-if="isScreenSyncing(element)"
+                        variant="tonal"
+                        color="error"
                         size="x-small"
                         class="node-action-btn"
                         icon
-                        @click="syncScreen(element, 'pull')"
-                        :loading="element?.pull?.loading"
+                        :loading="Boolean(stoppingScreens[element.id])"
+                        @click="stopScreenSync(element)"
                       >
-                        <v-icon icon="mdi-cloud-download-outline" size="16"></v-icon>
-                        <v-tooltip activator="parent" location="top" open-delay="300">
-                          {{ $t("download") }}
+                        <v-icon icon="mdi-stop" size="16"></v-icon>
+                        <v-tooltip activator="parent" location="top" open-delay="200">
+                          إيقاف المزامنة
                         </v-tooltip>
                       </v-btn>
-                      <!-- <v-btn
-                        variant="text"
-                        color="secondary"
-                        size="x-small"
-                        class="node-action-btn"
-                        icon
-                        @click="
-                          OpenDialogSettingEdit(element.group_id, element, 'setting_edit')
-                        "
-                        :loading="element?.setting_edit?.loading"
-                      >
-                        <v-icon icon="mdi-cog-outline" size="16"></v-icon>
-                        <v-tooltip activator="parent" location="top" open-delay="300">
-                          {{ $t("setting_edit") }}
-                        </v-tooltip>
-                      </v-btn> -->
-                      <v-btn
-                        v-if="element?.status != 2"
-                        variant="text"
-                        color="primary"
-                        size="x-small"
-                        class="node-action-btn"
-                        icon
-                        @click="syncScreen(element, 'push')"
-                        :loading="element?.push?.loading"
-                      >
-                        <v-icon icon="mdi-cloud-upload-outline" size="16"></v-icon>
-                        <v-tooltip activator="parent" location="top" open-delay="300">
-                          {{ $t("upload") }}
-                        </v-tooltip>
-                      </v-btn>
+                      <template v-else>
+                        <v-btn
+                          v-if="element?.settings?.can_pull"
+                          variant="text"
+                          color="secondary"
+                          size="x-small"
+                          class="node-action-btn"
+                          icon
+                          @click="syncScreen(element, 'pull')"
+                        >
+                          <v-icon icon="mdi-cloud-download-outline" size="16"></v-icon>
+                          <v-tooltip activator="parent" location="top" open-delay="300">
+                            {{ $t("download") }}
+                          </v-tooltip>
+                        </v-btn>
+                        <v-btn
+                          v-if="element?.status != 2"
+                          variant="text"
+                          color="primary"
+                          size="x-small"
+                          class="node-action-btn"
+                          icon
+                          @click="syncScreen(element, 'push')"
+                        >
+                          <v-icon icon="mdi-cloud-upload-outline" size="16"></v-icon>
+                          <v-tooltip activator="parent" location="top" open-delay="300">
+                            {{ element.status === 5 ? "استئناف المزامنة" : $t("upload") }}
+                          </v-tooltip>
+                        </v-btn>
+                      </template>
 
                       <!-- <v-btn
                         variant="text"
@@ -517,7 +719,8 @@
               <div class="d-flex gap-2 flex-grow-1 justify-end">
                 <template
                   v-if="
-                    !(loading[`pull_${group?.id}`] || loading[`push_${group?.id}`]) ||
+                    !(loading[`pull_${group?.id}`] || loading[`push_${group?.id}`]) &&
+                    !activeGroupProgress[group?.id] ||
                     stop_group_sequence
                   "
                 >
@@ -548,30 +751,74 @@
                     {{ $t("uploadAll") }}
                   </v-btn>
                 </template>
-                <template v-else>
-                  <div class="d-flex w-100 justify-space-between">
-                    <div class="d-flex align-center gap-2">
-                      <span class="text-caption font-weight-bold opacity-60">{{
-                        $t("syncing")
-                      }}</span>
-
-                      <v-progress-circular
-                        indeterminate
-                        size="16"
-                        width="2"
-                        color="primary"
-                      ></v-progress-circular>
+                <template v-else-if="activeGroupProgress[group?.id]">
+                  <div class="d-flex flex-column w-100 gap-1">
+                    <div class="d-flex w-100 justify-space-between align-center gap-2">
+                      <div class="d-flex align-center gap-2 overflow-hidden">
+                        <v-progress-circular
+                          indeterminate
+                          size="14"
+                          width="2"
+                          color="primary"
+                        ></v-progress-circular>
+                        <span class="text-caption font-weight-bold text-truncate">
+                          مزامنة بالخلفية
+                        </span>
+                      </div>
+                      <span class="text-caption font-weight-bold text-primary flex-shrink-0">
+                        {{ activeGroupProgress[group?.id].completed }} /
+                        {{ activeGroupProgress[group?.id].total }} شاشة
+                        ({{ activeGroupProgress[group?.id].percent }}%)
+                      </span>
                     </div>
-                    <v-btn
-                      variant="flat"
-                      size="small"
-                      color="error"
-                      class="action-btn-premium px-4"
-                      @click="stop_group_sequence = true"
-                    >
-                      <v-icon icon="mdi-stop" start size="16"></v-icon>
-                      {{ $t("stop") }}
-                    </v-btn>
+                    <v-progress-linear
+                      :model-value="activeGroupProgress[group?.id].percent"
+                      color="primary"
+                      height="5"
+                      rounded
+                    ></v-progress-linear>
+                  </div>
+                </template>
+                <template v-else>
+                  <div class="d-flex flex-column w-100 gap-1">
+                    <div class="d-flex w-100 justify-space-between align-center gap-2">
+                      <div class="d-flex align-center gap-2 overflow-hidden">
+                        <v-progress-circular
+                          indeterminate
+                          size="14"
+                          width="2"
+                          color="primary"
+                        ></v-progress-circular>
+                        <span class="text-caption font-weight-bold text-truncate">
+                          {{ groupProgress[group?.id]?.screenName || $t("syncing") }}
+                        </span>
+                        <span
+                          v-if="groupProgress[group?.id]?.total > 0"
+                          class="text-caption font-weight-bold text-primary flex-shrink-0"
+                        >
+                          {{ groupProgress[group?.id].completed }} /
+                          {{ groupProgress[group?.id].total }} شاشة
+                          ({{ groupProgress[group?.id].percent }}%)
+                        </span>
+                      </div>
+                      <v-btn
+                        variant="flat"
+                        size="x-small"
+                        color="error"
+                        class="action-btn-premium px-3"
+                        @click="stop_group_sequence = true"
+                      >
+                        <v-icon icon="mdi-stop" start size="14"></v-icon>
+                        {{ $t("stop") }}
+                      </v-btn>
+                    </div>
+                    <v-progress-linear
+                      v-if="groupProgress[group?.id]?.total > 0"
+                      :model-value="groupProgress[group?.id].percent"
+                      color="primary"
+                      height="5"
+                      rounded
+                    ></v-progress-linear>
                   </div>
                 </template>
               </div>
@@ -895,15 +1142,36 @@
 
 <script>
 import draggable from "vuedraggable";
+import SyncJobsAndSettingsPanel from "./SyncJobsAndSettingsPanel.vue";
 
 export default {
   components: {
     draggable,
+    SyncJobsAndSettingsPanel,
   },
   data() {
     return {
       loading: {},
       loading_save: false,
+      backgroundEnabled: false,
+      backgroundJobsSummary: {
+        activeCount: 0,
+        pausedCount: 0,
+        failedCount: 0,
+        totalVisible: 0,
+      },
+      activeScreenProgress: {},
+      activeGroupProgress: {},
+      bgScreenIssues: {},
+      stoppingScreens: {},
+      screenAbortControllers: {},
+      directGroupNotice: null,
+      directScreenProgress: {},
+      directProgressTimer: null,
+      activeDirectSyncCount: 0,
+      lastLiveScreenIds: new Set(),
+      livePollTickCount: 0,
+      groupProgress: {},
       group_data: {},
       errorDialog: {},
       single_group: {},
@@ -945,13 +1213,19 @@ export default {
         1: { color: "", icon: "mdi-sync-off" },
         2: { color: "teal", icon: "mdi-sync" },
         3: { color: "secondary", icon: "mdi-sync-alert" },
+        4: { color: "amber-darken-2", icon: "mdi-cloud-alert-outline" },
+        5: { color: "indigo", icon: "mdi-progress-clock" },
         99: { color: "error", icon: "mdi-alert-circle-outline" },
       },
       newGroupName: "",
     };
   },
   created() {
+    this.loadSyncConfig();
     this.getGroup();
+  },
+  beforeUnmount() {
+    this.stopDirectProgressPolling();
   },
   computed: {
     isValidJson() {
@@ -961,6 +1235,75 @@ export default {
       } catch (e) {
         return false;
       }
+    },
+    screenNameMap() {
+      const map = {};
+      for (const s of this.screens_list || []) {
+        if (s?.id && s?.screen) map[s.id] = s.screen;
+      }
+      for (const g of this.sync_groups || []) {
+        for (const s of g?.screens || []) {
+          if (s?.id && s?.screen) map[s.id] = s.screen;
+        }
+      }
+      return map;
+    },
+    activeDirectGroupsList() {
+      const list = [];
+      for (const [gid, gp] of Object.entries(this.groupProgress || {})) {
+        if (!gp || !(gp.total > 0)) continue;
+        const grpObj = (this.sync_groups || []).find((g) => String(g.id) === String(gid));
+        const curProg = gp.screenId ? this.getScreenProgress({ id: gp.screenId }) : null;
+        list.push({
+          groupId: gid,
+          groupName: grpObj?.name_ar || `#${gid}`,
+          completed: gp.completed || 0,
+          total: gp.total || 0,
+          percent: gp.percent || 0,
+          screenName: gp.screenName || "",
+          currentScreenPercent: curProg ? curProg.percent : null,
+        });
+      }
+      return list;
+    },
+    activeDirectScreensList() {
+      const seen = new Set();
+      const list = [];
+      for (const [sid, info] of Object.entries(this.directScreenProgress || {})) {
+        if (!info || seen.has(String(sid))) continue;
+        // Never duplicate a screen already shown in the Background Jobs strip
+        if (this.activeScreenProgress?.[sid] || this.activeScreenProgress?.[Number(sid)]) continue;
+        seen.add(String(sid));
+        list.push({
+          screen_id: info.screen_id || Number(sid),
+          screen_name: info.screen_name || "",
+          processed: Number(info.processed || 0),
+          total: Number(info.total || 0),
+          percent: Math.round(Number(info.percent || 0)),
+          direction: info.direction || "push",
+        });
+      }
+      // Also include any locally clicked screen before first poll responds (direct mode only)
+      for (const g of this.sync_groups || []) {
+        for (const s of g?.screens || []) {
+          if (this.activeScreenProgress?.[s.id] || this.activeScreenProgress?.[String(s.id)]) continue;
+          if ((s?.push?.loading || s?.pull?.loading) && !seen.has(String(s.id))) {
+            seen.add(String(s.id));
+            list.push({
+              screen_id: s.id,
+              screen_name: s.screen || "",
+              processed: 0,
+              total: 0,
+              percent: 0,
+              direction: s?.pull?.loading ? "pull" : "push",
+            });
+          }
+        }
+      }
+      return list;
+    },
+    hasAnyLiveDirectSync() {
+      return this.activeDirectGroupsList.length > 0 || this.activeDirectScreensList.length > 0;
     },
     filteredGroups() {
       let groups = this.sync_groups;
@@ -1039,6 +1382,8 @@ export default {
         const response = await this.$axios("sync/groups/all/");
         this.sync_groups = response.data?.data?.sort((a, b) => a.id - b.id);
         await this.getData();
+        // Immediately detect any in-flight sync (even from another tab/process) and track it live
+        this.checkLiveProgressAndMonitor();
       } catch (error) {
         console.log(error);
       } finally {
@@ -1046,14 +1391,14 @@ export default {
       }
     },
 
-    async getData(fk_group) {
+    async getData(fk_group, { silent = false } = {}) {
       try {
-        if (!this.loading?.groups) {
+        if (!silent && !this.loading?.groups && fk_group != null) {
           this.loading[`screens_${fk_group}`] = true;
         }
-        const response = await this.$axios(this.url + "all/");
+        const response = await this.$axios(this.url + "all/", { skipInterceptor: silent });
         this.items = response.data?.data;
-        await this.filter_items(this.items);
+        await this.filter_items(this.items, { preserveState: silent });
 
         this.screens_list = response.data?.data
           ?.filter((sc) => sc?.screen)
@@ -1061,11 +1406,14 @@ export default {
       } catch (error) {
         console.log(error);
       } finally {
-        this.loading[`screens_${fk_group}`] = false;
+        if (fk_group != null) {
+          this.loading[`screens_${fk_group}`] = false;
+        }
       }
     },
     // formate and joins the screens to its own group
-    async filter_items(items) {
+    async filter_items(items, { preserveState = false } = {}) {
+      if (!Array.isArray(items)) return;
       let result = this.sync_groups?.reduce((acc, obj) => {
         acc[obj?.name_ar] = [];
         return acc;
@@ -1108,51 +1456,395 @@ export default {
           Object.prototype.hasOwnProperty.call(result, key) &&
           Array.isArray(result[key])
         ) {
-          if (this.sync_groups.find((g) => g?.name_ar == key)) {
-            this.sync_groups.find((g) => g?.name_ar == key).screens = result[key].sort(
-              (a, b) => a.order - b.order
-            );
+          const grpObj = this.sync_groups.find((g) => g?.name_ar == key);
+          if (!grpObj) continue;
+          const sortedNext = result[key].sort((a, b) => a.order - b.order);
+          if (
+            preserveState &&
+            Array.isArray(grpObj.screens) &&
+            grpObj.screens.length === sortedNext.length &&
+            grpObj.screens.every((s, i) => s.id === sortedNext[i].id)
+          ) {
+            // Update in-place so icons & KPI cards refresh live with ZERO flicker and without resetting button loaders
+            for (let i = 0; i < sortedNext.length; i++) {
+              const cur = grpObj.screens[i];
+              const nxt = sortedNext[i];
+              const issue = this.bgScreenIssues?.[cur.id];
+              cur.status =
+                nxt.status !== 2 && issue?.status === "FAILED"
+                  ? 99
+                  : nxt.status;
+              cur.status_name =
+                nxt.status !== 2 && issue?.status === "FAILED"
+                  ? "فشلت المزامنة"
+                  : nxt.status_name;
+              cur.last_synced_at = nxt.last_synced_at;
+              cur.settings = nxt.settings;
+              cur.order = nxt.order;
+              cur.screen = nxt.screen;
+              if (nxt.status === 2) {
+                cur.sync_error = null;
+              } else if (issue?.error) {
+                cur.sync_error = issue.error;
+              }
+            }
+          } else {
+            grpObj.screens = sortedNext;
           }
         }
       }
     },
 
-    async syncScreen(screen, method, group) {
+    handleBackgroundScreenIssues(issuesMap) {
+      this.bgScreenIssues = issuesMap || {};
+      for (const group of this.sync_groups || []) {
+        for (const screen of group?.screens || []) {
+          const iss = this.bgScreenIssues?.[screen.id];
+          if (!iss) continue;
+          if (screen.status !== 2) {
+            screen.sync_error = iss.error || screen.sync_error;
+            if (iss.status === "FAILED") {
+              screen.status = 99;
+              screen.status_name = "فشلت المزامنة";
+            }
+          }
+        }
+      }
+    },
+    refreshSystemNotificationsBell() {
+      try {
+        const notifStore = this.$pinia?._s?.get("notification");
+        if (notifStore && typeof notifStore.fetchSystemNotifications === "function") {
+          notifStore.fetchSystemNotifications(1, false, true);
+        }
+      } catch (_e) {
+        // notification store is optional across frontends
+      }
+    },
+    onSyncActivityFinished() {
+      this.getData(null, { silent: true });
+      this.refreshSystemNotificationsBell();
+    },
+    handleSyncAuth401(error) {
+      if (error?.response?.status === 401) {
+        window.location.reload();
+        return true;
+      }
+      return false;
+    },
+    async loadSyncConfig() {
+      try {
+        const res = await this.$axios("sync/jobs/config/", { skipInterceptor: true });
+        this.backgroundEnabled = Boolean(res?.data?.data?.background_enabled);
+      } catch (_e) {
+        this.backgroundEnabled = false;
+      }
+    },
+    cleanToastMessage(msg, fallback) {
+      const s = msg == null ? "" : String(msg).trim();
+      if (!s || s === "None" || s === "null" || s === "undefined") {
+        return fallback;
+      }
+      return s;
+    },
+    isScreenSyncing(screen, direction = null) {
+      if (!screen?.id) return false;
+      if (direction === "push" && screen?.push?.loading) return true;
+      if (direction === "pull" && screen?.pull?.loading) return true;
+      if (!direction && (screen?.push?.loading || screen?.pull?.loading)) return true;
+
+      const bg = this.activeScreenProgress?.[screen.id];
+      if (bg && ["QUEUED", "RUNNING", "PAUSING", "CANCELLING"].includes(bg.status)) {
+        if (!direction) return true;
+        return String(bg.direction || "push").toLowerCase() === direction;
+      }
+      const direct =
+        this.directScreenProgress?.[screen.id] ||
+        this.directScreenProgress?.[String(screen.id)];
+      if (direct) {
+        if (!direction) return true;
+        return String(direct.direction || "push").toLowerCase() === direction;
+      }
+      return false;
+    },
+    getScreenProgress(screen) {
+      if (!screen?.id) return null;
+      const bg = this.activeScreenProgress?.[screen.id];
+      if (bg) return bg;
+      const direct =
+        this.directScreenProgress?.[screen.id] ||
+        this.directScreenProgress?.[String(screen.id)];
+      if (direct) return direct;
+      if (screen?.push?.loading || screen?.pull?.loading) {
+        return { percent: 0, processed: 0, total: 0, status: "RUNNING" };
+      }
+      return null;
+    },
+    async checkLiveProgressAndMonitor() {
+      try {
+        const res = await this.$axios("sync/screens/live-progress/", { skipInterceptor: true });
+        const map = res?.data?.data;
+        if (map && typeof map === "object") {
+          const nextIds = new Set(Object.keys(map));
+          const hadAnyBefore = this.lastLiveScreenIds.size > 0;
+          const anyCompleted = Array.from(this.lastLiveScreenIds).some((id) => !nextIds.has(id));
+          this.directScreenProgress = map;
+          this.lastLiveScreenIds = nextIds;
+
+          if (anyCompleted || (hadAnyBefore && nextIds.size === 0)) {
+            await this.getData(null, { silent: true });
+          } else if (nextIds.size > 0) {
+            this.livePollTickCount += 1;
+            if (this.livePollTickCount % 3 === 0) {
+              await this.getData(null, { silent: true });
+            }
+          }
+
+          if (nextIds.size > 0 || this.activeDirectSyncCount > 0) {
+            this.startDirectProgressPolling();
+          }
+        }
+      } catch (_e) {
+        // ignore transient poll errors
+      }
+    },
+    startDirectProgressPolling() {
+      if (this.directProgressTimer) return;
+      const tick = async () => {
+        this.directProgressTimer = null;
+        await this.checkLiveProgressAndMonitor();
+        const stillLive =
+          this.activeDirectSyncCount > 0 || Object.keys(this.directScreenProgress || {}).length > 0;
+        if (stillLive) {
+          this.directProgressTimer = setTimeout(tick, 1200);
+        } else {
+          this.livePollTickCount = 0;
+        }
+      };
+      this.directProgressTimer = setTimeout(tick, 900);
+    },
+    stopDirectProgressPolling() {
+      if (this.directProgressTimer) {
+        clearTimeout(this.directProgressTimer);
+        this.directProgressTimer = null;
+      }
+      this.directScreenProgress = {};
+      this.lastLiveScreenIds = new Set();
+      this.livePollTickCount = 0;
+    },
+    async stopScreenSync(screen) {
+      if (!screen?.id || this.stoppingScreens[screen.id]) return;
+      this.stoppingScreens = { ...this.stoppingScreens, [screen.id]: true };
+      try {
+        const bg = this.activeScreenProgress?.[screen.id];
+        if (bg?.jobId) {
+          const res = await this.$axios.post(
+            `sync/jobs/${bg.jobId}/cancel/`,
+            {},
+            { skipInterceptor: true }
+          );
+          this.$snack("success", {
+            message: this.cleanToastMessage(res?.data?.message, "تم إرسال أمر إيقاف المزامنة"),
+          });
+          this.$refs.syncPanel?.fetchJobs({ includeRecent: false });
+          return;
+        }
+        if (bg?.pipelineId) {
+          const res = await this.$axios.post(
+            `sync/pipelines/${bg.pipelineId}/cancel/`,
+            {},
+            { skipInterceptor: true }
+          );
+          this.$snack("success", {
+            message: this.cleanToastMessage(res?.data?.message, "تم إرسال أمر إيقاف المزامنة"),
+          });
+          this.$refs.syncPanel?.fetchJobs({ includeRecent: false });
+          return;
+        }
+        // Direct-mode fallback: abort in-flight request cleanly
+        const ctrl = this.screenAbortControllers?.[screen.id];
+        if (ctrl) {
+          ctrl.abort();
+          delete this.screenAbortControllers[screen.id];
+        }
+        this.stop_group_sequence = true;
+        this.$snack("success", { message: `${screen?.screen}: تم إيقاف المزامنة` });
+      } catch (error) {
+        if (this.handleSyncAuth401(error)) return;
+        const msg = this.cleanToastMessage(
+          error?.response?.data?.message,
+          "تعذّر إيقاف المزامنة"
+        );
+        this.$snack("errorData", { message: msg });
+      } finally {
+        this.stoppingScreens = { ...this.stoppingScreens, [screen.id]: false };
+      }
+    },
+    async syncScreen(screen, method, { silentToast = false } = {}) {
+      if (this.isScreenSyncing(screen)) {
+        return { ok: false, stopGroup: false };
+      }
+      this.activeDirectSyncCount += 1;
+      if (!this.backgroundEnabled) {
+        this.startDirectProgressPolling();
+      }
+      const abortCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      if (abortCtrl && screen?.id) {
+        this.screenAbortControllers[screen.id] = abortCtrl;
+      }
       try {
         if (!screen[method]) {
           screen[method] = {};
         }
         screen[method].loading = true;
+        screen.sync_error = null;
         const res = await this.$axios(`sync/screens/${screen.id}/${method}-by-id/`, {
           params: {
             group: screen.fk_sync_group,
+            mode: "auto",
+            ...(silentToast ? { silent_notify: "1" } : {}),
           },
+          skipInterceptor: true,
+          ...(abortCtrl ? { signal: abortCtrl.signal } : {}),
         });
         const res_data = res?.data?.data;
-        if (method == "push") {
-          this.updateScreensStatus(res_data?.screen_id, res_data);
+        if (res?.status === 202) {
+          this.$refs.syncPanel?.trackNewJob(res_data);
+          if (!silentToast) {
+            this.$snack("success", {
+              message: this.cleanToastMessage(
+                res?.data?.message,
+                `${screen?.screen}: تم بدء المزامنة في الخلفية`
+              ),
+            });
+          }
+          return { ok: true, stopGroup: false };
         }
-        this.$snack("success", {
-          message: `${screen?.screen} ( ${res_data?.sync_status_display} )`,
-        });
-        // await this.getData();
+        if (method == "push" && res_data?.screen_id) {
+          this.updateScreensStatus(res_data?.screen_id, res_data, screen.fk_sync_group);
+        }
+        // Silently refresh icons, KPI cards & top notification bell without page reload
+        this.getData(null, { silent: true });
+        if (!silentToast) {
+          this.refreshSystemNotificationsBell();
+        }
+        if (!silentToast) {
+          const fallbackMsg = `${screen?.screen}${
+            res_data?.sync_status_display ? ` (${res_data.sync_status_display})` : ": تمت المزامنة بنجاح"
+          }`;
+          this.$snack("success", {
+            message: this.cleanToastMessage(res?.data?.message, fallbackMsg),
+          });
+        }
+        return { ok: true, stopGroup: false };
       } catch (error) {
-        const err = error?.response?.data;
-        if (method == "push" && !err?.success && error?.response) {
-          screen.status_name = "فشلت المزامنه";
-          screen.status = 99;
-          console.log(err);
-          screen.sync_error = err?.message;
-          return false;
+        if (error?.code === "ERR_CANCELED" || error?.name === "CanceledError") {
+          this.getData(null, { silent: true });
+          return { ok: false, stopGroup: true, errMsg: "تم إيقاف المزامنة" };
         }
-        console.log(error);
-        return false;
+        if (this.handleSyncAuth401(error)) {
+          return { ok: false, stopGroup: true };
+        }
+        const httpStatus = error?.response?.status;
+        const err = error?.response?.data;
+        const errCode = String(err?.code || err?.errors?.error_code || "");
+        const errMsg = this.cleanToastMessage(
+          err?.message || err?.detail || error?.message,
+          "تعذّر إتمام المزامنة — تحقق من اتصال الخادم المستقبِل"
+        );
+
+        const isTargetOffline =
+          !error?.response ||
+          [502, 503, 504].includes(httpStatus) ||
+          errCode.startsWith("REMOTE_PORT") ||
+          errCode.startsWith("REMOTE_DNS") ||
+          errCode === "REMOTE_UNAVAILABLE";
+
+        if (httpStatus === 409) {
+          this.$refs.syncPanel?.fetchJobs({ includeRecent: true });
+          this.checkLiveProgressAndMonitor();
+          if (!silentToast) {
+            this.$snack("errorData", { message: errMsg });
+          }
+          return { ok: false, stopGroup: false, errMsg };
+        }
+
+        screen.sync_error = errMsg;
+        if (method == "push" && screen.status !== 4) {
+          screen.status_name = "فشلت المزامنة";
+          screen.status = 99;
+        }
+        this.getData(null, { silent: true });
+        if (!silentToast) {
+          this.$snack("errorData", { message: `${screen?.screen}: ${errMsg}` });
+        }
+        return { ok: false, stopGroup: isTargetOffline, errMsg };
       } finally {
+        if (screen?.id && this.screenAbortControllers?.[screen.id]) {
+          delete this.screenAbortControllers[screen.id];
+        }
         screen[method].loading = false;
+        this.activeDirectSyncCount = Math.max(0, this.activeDirectSyncCount - 1);
+        if (this.directScreenProgress?.[screen.id] || this.directScreenProgress?.[String(screen.id)]) {
+          const next = { ...this.directScreenProgress };
+          delete next[screen.id];
+          delete next[String(screen.id)];
+          this.directScreenProgress = next;
+        }
+        if (this.activeDirectSyncCount === 0 && Object.keys(this.directScreenProgress || {}).length === 0) {
+          this.stopDirectProgressPolling();
+        }
       }
     },
-    updateScreensStatus(fk_screen, new_data) {
+    async runGroupInBackground(group, direction = "PUSH") {
+      if (!group?.id) return;
+      this.confirmDialog.show = false;
+      this.directGroupNotice = null;
+      const isPull = String(direction || "").toUpperCase() === "PULL";
+      const targets = (group.screens || [])
+        .filter((s) => (isPull ? s?.settings?.can_pull : s?.status != 2))
+        .map((s) => s.id)
+        .filter(Boolean);
+
+      try {
+        this.loading[`${direction.toLowerCase()}_${group?.id}`] = true;
+        const res = await this.$axios.post(
+          `sync/groups/${group.id}/run-background/`,
+          {
+            direction,
+            stop_on_error: false,
+            ...(targets.length > 0 ? { screen_ids: targets } : {}),
+          },
+          { skipInterceptor: true }
+        );
+        const pipe = res?.data?.data;
+        if (pipe && pipe.id) {
+          this.$refs.syncPanel?.trackNewPipeline(pipe);
+        }
+        this.$snack("success", {
+          message: this.cleanToastMessage(
+            res?.data?.message,
+            "تم بدء مزامنة المجموعة في الخلفية"
+          ),
+        });
+      } catch (error) {
+        if (this.handleSyncAuth401(error)) return;
+        const httpStatus = error?.response?.status;
+        if (httpStatus === 409) {
+          this.$refs.syncPanel?.fetchJobs({ includeRecent: false });
+        }
+        const msg = this.cleanToastMessage(
+          error?.response?.data?.message,
+          "خدمة الخلفية غير متاحة حالياً"
+        );
+        this.$snack("errorData", { message: msg });
+      } finally {
+        this.loading[`${direction.toLowerCase()}_${group?.id}`] = false;
+      }
+    },
+    updateScreensStatus(fk_screen, new_data, groupId = null) {
       for (const group of this.sync_groups) {
+        if (groupId && group?.id != groupId) continue;
         const screens = group?.screens;
 
         if (!screens) continue;
@@ -1160,27 +1852,81 @@ export default {
         if (screen) {
           screen.status = new_data?.sync_status;
           screen.status_name = new_data?.sync_status_display;
+          screen.sync_error = null;
         }
       }
     },
 
     async runGroupSequence(group, method) {
+      const failedNames = [];
+      let succeededCount = 0;
+      let stoppedReason = null;
       try {
         this.confirmDialog.show = false;
+        this.directGroupNotice = null;
         this.loading[`${method}_${group?.id}`] = true;
-        for (const screen of group.screens?.filter((s) =>
+        const targets = (group.screens || []).filter((s) =>
           method == "pull" ? s?.settings?.can_pull : s?.status != 2
-        )) {
-          const res = await this.syncScreen(screen, method);
-          if (res == false || this.stop_group_sequence) {
+        );
+        const total = targets.length;
+        let doneCount = 0;
+        for (let idx = 0; idx < total; idx++) {
+          const screen = targets[idx];
+          this.groupProgress[group.id] = {
+            completed: doneCount,
+            current: idx + 1,
+            total,
+            screenId: screen?.id || null,
+            screenName: screen?.screen || "",
+            percent: total > 0 ? Math.round((doneCount / total) * 100) : 0,
+          };
+          const outcome = await this.syncScreen(screen, method, { silentToast: true });
+          doneCount += 1;
+          if (outcome?.ok) {
+            succeededCount += 1;
+          } else {
+            failedNames.push(screen?.screen || `شاشة #${screen?.id}`);
+          }
+          this.groupProgress[group.id] = {
+            completed: doneCount,
+            current: idx + 1,
+            total,
+            screenId: screen?.id || null,
+            screenName: screen?.screen || "",
+            percent: total > 0 ? Math.round((doneCount / total) * 100) : 100,
+          };
+          if (this.stop_group_sequence) {
             this.stop_group_sequence = false;
+            stoppedReason = "تم إيقاف المزامنة بواسطة المستخدم";
             break;
           }
+          // Only halt on target-server-offline; single-screen data/partial errors NEVER stop the rest!
+          if (outcome?.stopGroup) {
+            stoppedReason = outcome?.errMsg || "توقف الاتصال بالخادم المستقبِل";
+            break;
+          }
+        }
+        if (stoppedReason || failedNames.length > 0) {
+          this.directGroupNotice = {
+            type: stoppedReason ? "error" : "warning",
+            title: stoppedReason
+              ? `${group?.name_ar}: ${stoppedReason}`
+              : `${group?.name_ar}: تمت مزامنة ${succeededCount} شاشة وتعذّر ${failedNames.length} شاشة`,
+            detail:
+              failedNames.length > 0
+                ? `الشاشات المتعثرة: ${failedNames.slice(0, 5).join("، ")}${failedNames.length > 5 ? "…" : ""}`
+                : "",
+          };
+        } else if (succeededCount > 0) {
+          this.$snack("success", {
+            message: `${group?.name_ar}: تمت مزامنة ${succeededCount} شاشة بنجاح`,
+          });
         }
       } catch (error) {
         console.log(error);
       } finally {
         this.loading[`${method}_${group?.id}`] = false;
+        delete this.groupProgress[group?.id];
       }
     },
 
@@ -1203,7 +1949,11 @@ export default {
         title,
         message,
         () => {
-          this.runGroupSequence(group, type);
+          if (this.backgroundEnabled) {
+            this.runGroupInBackground(group, type.toUpperCase());
+          } else {
+            this.runGroupSequence(group, type);
+          }
         },
         "primary"
       );
@@ -1289,6 +2039,7 @@ export default {
     getStatusColor(status) {
       if (status == 3) return "blue";
       if (status == 4) return "amber";
+      if (status == 5) return "indigo";
       if (status == 2) return "success";
       if (status == 99) return "error";
       return "grey";
@@ -1297,6 +2048,7 @@ export default {
       if (status == 3) return "mdi-timer-sand";
       if (status == 2) return "mdi-check-circle";
       if (status == 4) return "mdi-cloud-alert-outline";
+      if (status == 5) return "mdi-progress-clock";
       if (status == 99) return "mdi-alert-circle";
       return "mdi-clock-outline";
     },
@@ -1451,6 +2203,9 @@ export default {
           1: "unsynced",
           2: "synced",
           3: "update",
+          4: "update",
+          5: "unsynced",
+          99: "unsynced",
         };
 
         const seen = new Set();
@@ -1513,7 +2268,7 @@ export default {
         return (
           group?.screens?.length === 0 ||
           !group?.screens?.find((s) =>
-            method == "pull" ? s?.settings?.can_pull : [1, 3, 99]?.includes(s?.status)
+            method == "pull" ? s?.settings?.can_pull : s?.status != 2
           )
         );
       }
@@ -2333,6 +3088,17 @@ export default {
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(var(--v-theme-on-surface), 0.2);
+}
+
+.live-sync-banner {
+  border-color: rgba(var(--v-theme-primary), 0.28) !important;
+  background: rgba(var(--v-theme-surface), 0.96) !important;
+}
+
+.live-sync-row {
+  border-radius: 10px;
+  border: 1px solid rgba(var(--v-border-color), 0.12);
+  background: rgba(var(--v-theme-on-surface), 0.02);
 }
 
 .gap-1 {

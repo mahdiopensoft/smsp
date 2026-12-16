@@ -62,8 +62,8 @@ async function bootstarApp() {
     pinia.use(piniaPluginPersistedstate);
     app.use(pinia);
 
-    i18n.global.messages.ar = { ...i18n.global?.messages?.ar, ...shared.ar };
-    i18n.global.messages.en = { ...i18n.global?.messages?.en, ...shared.en };
+    i18n.global.messages.ar = { ...shared.ar, ...i18n.global?.messages?.ar };
+    i18n.global.messages.en = { ...shared.en, ...i18n.global?.messages?.en };
      // =========================
     // i18n
     // =========================
