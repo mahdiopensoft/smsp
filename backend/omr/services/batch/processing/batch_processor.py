@@ -16,10 +16,16 @@ from ..extraction import extract_uploads_with_report
 from ..persistence import BatchRepository
 from ..progress import BatchProgressTracker
 from ..validation import ArchivePolicy, is_blank_duplex_page
+from .pipeline_engine import run_gpu_batched_pipeline
 from .sheet_processor import process_single_sheet
 
 logger = logging.getLogger("omr.batch.processing.batch")
-DEFAULT_PARALLEL_WORKERS = max(1, min(6, int(os.environ.get("OMR_BATCH_WORKERS", "4"))))
+CPU_CORES_TOTAL = os.cpu_count() or 1
+_AUTO_WORKERS = min(4, max(1, CPU_CORES_TOTAL // 2))
+DEFAULT_PARALLEL_WORKERS = max(
+    1,
+    min(6, int(os.environ.get("OMR_BATCH_WORKERS", str(_AUTO_WORKERS)))),
+)
 
 
 def run_batch_processing(
@@ -149,7 +155,21 @@ def run_batch_processing(
                     error_breakdown[outcome.error_code.value] += 1
             processed_papers = success_count + needs_review_count
 
+        parallel_runtime: Dict[str, Any] = {
+            "pipeline_mode": "gpu_batched_producer_consumer" if use_parallel else "sequential_single_sheet",
+            "cpu_cores_total": CPU_CORES_TOTAL,
+            "cpu_workers_used": 1,
+            "db_workers_used": 1,
+            "gpu_batches_executed": 0,
+            "total_crops_batched": 0,
+            "avg_crops_per_gpu_batch": 0.0,
+            "sheets_per_sec": 0.0,
+            "wall_seconds": 0.0,
+        }
+
         if not use_parallel:
+            import time as _time
+            t_seq_0 = _time.perf_counter()
             for source_idx, (img_name, img_bytes) in enumerate(extracted_images):
                 source_page_number = source_idx + 1
                 tracker.begin_sheet(source_index=source_page_number, filename=img_name)
@@ -176,82 +196,44 @@ def run_batch_processing(
                     continue
                 sheet_sequence_number += 1
                 _record_outcome(outcome)
+            seq_wall = max(_time.perf_counter() - t_seq_0, 1e-6)
+            parallel_runtime["wall_seconds"] = round(seq_wall, 3)
+            parallel_runtime["sheets_per_sec"] = round(sheet_sequence_number / seq_wall, 2)
         else:
-            # 1. Fast pre-assignment of deterministic sheet_sequence_number (skips blank duplex pages upfront)
-            work_items = []
-            for source_idx, (img_name, img_bytes) in enumerate(extracted_images):
-                source_page_number = source_idx + 1
-                if skip_blank_pages and is_blank_duplex_page(img_bytes):
-                    skipped_blank_count += 1
-                    tracker.finish_sheet("skipped_blank")
-                    continue
-                sheet_sequence_number += 1
-                work_items.append((source_page_number, sheet_sequence_number, img_name, img_bytes))
-
-            if work_items:
-                # 2. Warmup Sheet #1 sequentially to seed validated Envelope Template Cache & GPU singletons cleanly
-                first_src, first_seq, first_name, first_bytes = work_items[0]
-                tracker.begin_sheet(source_index=first_src, filename=first_name)
-                first_outcome = process_single_sheet(
-                    img_name=first_name,
-                    img_bytes=first_bytes,
-                    source_page_number=first_src,
-                    next_sheet_sequence_number=first_seq,
-                    exam_obj=exam_obj,
-                    batch_record=batch_record,
-                    template_id=template_id,
-                    dpi=dpi,
-                    request_user=request_user,
-                    request=request,
-                    render_annotated=render_annotated,
-                    skip_blank_pages=False,
-                    grade_fn=grade_fn,
-                    stage_callback=tracker.stage_callback if tracker.enabled else None,
-                    envelope_template_cache=envelope_template_cache,
-                )
-                tracker.finish_sheet(first_outcome.outcome_type)
-                ordered_outcomes: Dict[int, Any] = {first_seq: first_outcome}
-
-                # 3. Process remaining sheets (2..N) in parallel across CPU workers (C++ OpenCV/zxingcpp release GIL)
-                remaining = work_items[1:]
-                if remaining:
-                    from django.db import close_old_connections
-
-                    def _worker_task(item):
-                        src_pg, seq_no, fname, fbytes = item
-                        try:
-                            close_old_connections()
-                            return seq_no, process_single_sheet(
-                                img_name=fname,
-                                img_bytes=fbytes,
-                                source_page_number=src_pg,
-                                next_sheet_sequence_number=seq_no,
-                                exam_obj=exam_obj,
-                                batch_record=batch_record,
-                                template_id=template_id,
-                                dpi=dpi,
-                                request_user=request_user,
-                                request=request,
-                                render_annotated=render_annotated,
-                                skip_blank_pages=False,
-                                grade_fn=None,
-                                stage_callback=tracker.stage_callback if tracker.enabled else None,
-                                envelope_template_cache=envelope_template_cache,
-                            )
-                        finally:
-                            close_old_connections()
-
-                    eff_workers = min(configured_workers, len(remaining))
-                    with ThreadPoolExecutor(max_workers=eff_workers) as pool:
-                        futs = {pool.submit(_worker_task, it): it for it in remaining}
-                        for fut in as_completed(futs):
-                            seq_no, out_obj = fut.result()
-                            ordered_outcomes[seq_no] = out_obj
-                            tracker.finish_sheet(out_obj.outcome_type)
-
-                # 4. Aggregate in strict deterministic sheet_sequence_number order (1..N)
-                for seq_no in sorted(ordered_outcomes.keys()):
-                    _record_outcome(ordered_outcomes[seq_no])
+            # Live Producer–Consumer GPU-Batching Pipeline:
+            # Input Queue -> N CPU Workers -> AI Queue -> Single GPU Micro-Batcher -> Result Queue -> DB Workers
+            _, pipe_metrics = run_gpu_batched_pipeline(
+                extracted_images=extracted_images,
+                exam_obj=exam_obj,
+                batch_record=batch_record,
+                template_id=template_id,
+                dpi=dpi,
+                request_user=request_user,
+                request=request,
+                render_annotated=render_annotated,
+                skip_blank_pages=skip_blank_pages,
+                cpu_workers=configured_workers,
+                db_workers=2,
+                gpu_batch_max_crops=128,
+                gpu_batch_wait_ms=12.0,
+                persist_to_db=True,
+                dry_run_rollback=False,
+                progress_tracker=tracker,
+                include_raw_questions=False,
+            )
+            skipped_blank_count = pipe_metrics.skipped_blank
+            sheet_sequence_number = pipe_metrics.processed_sheets
+            for out_obj in pipe_metrics.outcomes_ordered:
+                _record_outcome(out_obj)
+            parallel_runtime.update({
+                "cpu_workers_used": pipe_metrics.cpu_workers_used,
+                "db_workers_used": pipe_metrics.db_workers_used,
+                "gpu_batches_executed": pipe_metrics.gpu_batches_executed,
+                "total_crops_batched": pipe_metrics.total_crops_batched,
+                "avg_crops_per_gpu_batch": pipe_metrics.avg_crops_per_gpu_batch,
+                "sheets_per_sec": pipe_metrics.sheets_per_sec,
+                "wall_seconds": pipe_metrics.wall_seconds,
+            })
 
         effective_total = sheet_sequence_number
         processed_papers = success_count + needs_review_count
@@ -369,6 +351,7 @@ def run_batch_processing(
             "error_breakdown": dict(error_breakdown),
             "failure_details": failure_details,
             "ai_runtime": ai_runtime,
+            "parallel_runtime": parallel_runtime,
             "average_score": round(total_scores / float(graded_cnt), 2),
             "sheets": processed_sheets,
         }

@@ -100,6 +100,10 @@ class PipelineMetrics:
     avg_cpu_prep_ms: float = 0.0
     avg_gpu_batch_ms: float = 0.0
     avg_db_write_ms: float = 0.0
+    cpu_cores_total: int = 0
+    cpu_workers_used: int = 0
+    db_workers_used: int = 0
+    outcomes_ordered: List[SheetProcessingOutcome] = field(default_factory=list)
 
 
 def _resolve_template_and_prepare_cpu(
@@ -445,6 +449,8 @@ def run_gpu_batched_pipeline(
     persist_to_db: bool = True,
     dry_run_rollback: bool = False,
     stage_callback: Optional[Callable[[str], None]] = None,
+    progress_tracker: Any = None,
+    include_raw_questions: bool = True,
 ) -> Tuple[List[Dict[str, Any]], PipelineMetrics]:
     """
     Execute the full Producer–Consumer GPU-Batching Pipeline over a list of `(filename, bytes)`.
@@ -456,8 +462,33 @@ def run_gpu_batched_pipeline(
     from submissions.models.Submission import Submission
 
     t_wall_0 = time.perf_counter()
-    metrics = PipelineMetrics(total_input=len(extracted_images))
+    cpu_cores_total = os.cpu_count() or 1
+    metrics = PipelineMetrics(total_input=len(extracted_images), cpu_cores_total=cpu_cores_total)
     if not extracted_images:
+        return [], metrics
+
+    # Pre-assign deterministic sheet_sequence_number (1..M) while skipping blank duplex pages upfront
+    work_jobs: List[_SheetJob] = []
+    outcomes_by_page: Dict[int, SheetProcessingOutcome] = {}
+    seq_counter = 0
+    for idx, (img_name, img_bytes) in enumerate(extracted_images):
+        src_page = idx + 1
+        if skip_blank_pages and is_blank_duplex_page(img_bytes):
+            outcomes_by_page[src_page] = SheetProcessingOutcome(outcome_type="skipped_blank")
+            if progress_tracker is not None and getattr(progress_tracker, "enabled", False):
+                progress_tracker.finish_sheet("skipped_blank")
+            continue
+        seq_counter += 1
+        work_jobs.append(_SheetJob(
+            source_page_number=src_page,
+            sheet_sequence_number=seq_counter,
+            img_name=img_name,
+            img_bytes=img_bytes,
+        ))
+
+    if not work_jobs:
+        metrics.skipped_blank = len(outcomes_by_page)
+        metrics.wall_seconds = round(max(time.perf_counter() - t_wall_0, 1e-6), 3)
         return [], metrics
 
     # Prevent OpenCV internal thread-oversubscription across CPU worker threads
@@ -471,30 +502,113 @@ def run_gpu_batched_pipeline(
     cache_lock = threading.Lock()
     results_lock = threading.Lock()
 
-    outcomes_by_page: Dict[int, SheetProcessingOutcome] = {}
     cpu_prep_times: List[float] = []
     gpu_batch_times: List[float] = []
     db_write_times: List[float] = []
 
+    n_cpu = max(1, min(int(cpu_workers), len(work_jobs)))
+    n_db = max(1, min(int(db_workers), 1 if len(work_jobs) <= 5 else len(work_jobs)))
+    metrics.cpu_workers_used = n_cpu
+    metrics.db_workers_used = n_db
+
     input_q: queue.Queue = queue.Queue()
-    ai_q: queue.Queue = queue.Queue(maxsize=max(16, cpu_workers * 4))
-    result_q: queue.Queue = queue.Queue(maxsize=max(16, db_workers * 8))
+    ai_q: queue.Queue = queue.Queue(maxsize=max(16, n_cpu * 4))
+    result_q: queue.Queue = queue.Queue(maxsize=max(16, n_db * 8))
 
     resolved_exam_id = exam_obj.id if exam_obj else None
     include_crops_mode = "review_only" if batch_record is not None else "review_only"
     user = request_user if (request_user and getattr(request_user, "is_authenticated", False)) else None
 
-    for idx, (img_name, img_bytes) in enumerate(extracted_images):
-        input_q.put(_SheetJob(
-            source_page_number=idx + 1,
-            sheet_sequence_number=idx + 1,
-            img_name=img_name,
-            img_bytes=img_bytes,
-        ))
+    effective_stage_cb = stage_callback or (
+        progress_tracker.stage_callback if (progress_tracker is not None and getattr(progress_tracker, "enabled", False)) else None
+    )
 
     def _record_outcome(page_num: int, outcome: SheetProcessingOutcome) -> None:
         with results_lock:
             outcomes_by_page[page_num] = outcome
+        if progress_tracker is not None and getattr(progress_tracker, "enabled", False):
+            progress_tracker.finish_sheet(outcome.outcome_type)
+
+    def _prepare_one_job(job: _SheetJob) -> None:
+        tmp_path = ""
+        try:
+            if progress_tracker is not None and getattr(progress_tracker, "enabled", False):
+                progress_tracker.begin_sheet(source_index=job.source_page_number, filename=job.img_name)
+            t_c0 = time.perf_counter()
+            try:
+                decode_and_validate_image(job.img_bytes, filename=job.img_name)
+            except CorruptedImageError as img_err:
+                _record_outcome(
+                    job.source_page_number,
+                    SheetProcessingOutcome(
+                        outcome_type="failed",
+                        summary=build_failure_sheet_summary(
+                            filename=job.img_name,
+                            sheet_sequence_number=job.sheet_sequence_number,
+                            source_page_number=job.source_page_number,
+                            error_code=ProcessingErrorCode.CORRUPTED_IMAGE,
+                            error_message=img_err.message,
+                        ),
+                        error_code=ProcessingErrorCode.CORRUPTED_IMAGE,
+                    ),
+                )
+                return
+
+            suffix = os.path.splitext(job.img_name)[1] or ".jpg"
+            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tf:
+                tf.write(job.img_bytes)
+                tmp_path = tf.name
+
+            if callable(effective_stage_cb):
+                try:
+                    effective_stage_cb("align")
+                except Exception:
+                    pass
+
+            prep, meta = _resolve_template_and_prepare_cpu(
+                img_bytes=job.img_bytes,
+                tmp_path=tmp_path,
+                img_name=job.img_name,
+                template_id=template_id,
+                dpi=dpi,
+                exam_id=resolved_exam_id,
+                include_choice_crops=include_crops_mode,
+                envelope_template_cache=envelope_template_cache,
+                cache_lock=cache_lock,
+                engine=engine,
+            )
+            cpu_ms = (time.perf_counter() - t_c0) * 1000.0
+            with results_lock:
+                cpu_prep_times.append(cpu_ms)
+
+            ai_q.put(_PreparedBundle(
+                job=job,
+                tmp_path=tmp_path,
+                prep=prep,
+                meta=meta,
+                cpu_prep_ms=cpu_ms,
+            ))
+        except Exception as exc:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+            err_code, err_msg = classify_processing_exception(exc)
+            _record_outcome(
+                job.source_page_number,
+                SheetProcessingOutcome(
+                    outcome_type="failed",
+                    summary=build_failure_sheet_summary(
+                        filename=job.img_name,
+                        sheet_sequence_number=job.sheet_sequence_number,
+                        source_page_number=job.source_page_number,
+                        error_code=err_code,
+                        error_message=err_msg,
+                    ),
+                    error_code=err_code,
+                ),
+            )
 
     # ── Stage 1: CPU Workers ─────────────────────────────────────────────────
     def _cpu_worker():
@@ -505,84 +619,8 @@ def run_gpu_batched_pipeline(
                 if item is _SENTINEL:
                     input_q.task_done()
                     break
-                job: _SheetJob = item
-                tmp_path = ""
                 try:
-                    t_c0 = time.perf_counter()
-                    # Validate raster & skip blank duplex pages
-                    try:
-                        gray = decode_and_validate_image(job.img_bytes, filename=job.img_name)
-                    except CorruptedImageError as img_err:
-                        _record_outcome(
-                            job.source_page_number,
-                            SheetProcessingOutcome(
-                                outcome_type="failed",
-                                summary=build_failure_sheet_summary(
-                                    filename=job.img_name,
-                                    sheet_sequence_number=job.sheet_sequence_number,
-                                    source_page_number=job.source_page_number,
-                                    error_code=ProcessingErrorCode.CORRUPTED_IMAGE,
-                                    error_message=img_err.message,
-                                ),
-                                error_code=ProcessingErrorCode.CORRUPTED_IMAGE,
-                            ),
-                        )
-                        continue
-
-                    if skip_blank_pages and is_blank_duplex_page(job.img_bytes, predecoded_gray=gray):
-                        _record_outcome(job.source_page_number, SheetProcessingOutcome(outcome_type="skipped_blank"))
-                        continue
-
-                    # Write temp file for raw scan archival in DB worker
-                    suffix = os.path.splitext(job.img_name)[1] or ".jpg"
-                    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tf:
-                        tf.write(job.img_bytes)
-                        tmp_path = tf.name
-
-                    prep, meta = _resolve_template_and_prepare_cpu(
-                        img_bytes=job.img_bytes,
-                        tmp_path=tmp_path,
-                        img_name=job.img_name,
-                        template_id=template_id,
-                        dpi=dpi,
-                        exam_id=resolved_exam_id,
-                        include_choice_crops=include_crops_mode,
-                        envelope_template_cache=envelope_template_cache,
-                        cache_lock=cache_lock,
-                        engine=engine,
-                    )
-                    cpu_ms = (time.perf_counter() - t_c0) * 1000.0
-                    with results_lock:
-                        cpu_prep_times.append(cpu_ms)
-
-                    ai_q.put(_PreparedBundle(
-                        job=job,
-                        tmp_path=tmp_path,
-                        prep=prep,
-                        meta=meta,
-                        cpu_prep_ms=cpu_ms,
-                    ))
-                except Exception as exc:
-                    if tmp_path and os.path.exists(tmp_path):
-                        try:
-                            os.unlink(tmp_path)
-                        except OSError:
-                            pass
-                    err_code, err_msg = classify_processing_exception(exc)
-                    _record_outcome(
-                        job.source_page_number,
-                        SheetProcessingOutcome(
-                            outcome_type="failed",
-                            summary=build_failure_sheet_summary(
-                                filename=job.img_name,
-                                sheet_sequence_number=job.sheet_sequence_number,
-                                source_page_number=job.source_page_number,
-                                error_code=err_code,
-                                error_message=err_msg,
-                            ),
-                            error_code=err_code,
-                        ),
-                    )
+                    _prepare_one_job(item)
                 finally:
                     input_q.task_done()
         finally:
@@ -627,6 +665,11 @@ def run_gpu_batched_pipeline(
                 slices.append((start, len(mega_crops)))
 
             t_g0 = time.perf_counter()
+            if callable(effective_stage_cb):
+                try:
+                    effective_stage_cb("ai")
+                except Exception:
+                    pass
             mega_preds: List[Dict[str, Any]] = []
             gpu_err: Optional[Exception] = None
             if mega_crops:
@@ -714,7 +757,7 @@ def run_gpu_batched_pipeline(
                                 request_user=user,
                                 render_annotated=render_annotated,
                                 store_annotated_on_disk=False,
-                                stage_callback=stage_callback,
+                                stage_callback=effective_stage_cb,
                                 envelope_template_cache=envelope_template_cache,
                                 precomputed_grade_result=bundle.grade_result,
                             )
@@ -731,7 +774,7 @@ def run_gpu_batched_pipeline(
                             request_user=user,
                             render_annotated=render_annotated,
                             store_annotated_on_disk=render_annotated,
-                            stage_callback=stage_callback,
+                            stage_callback=effective_stage_cb,
                             envelope_template_cache=envelope_template_cache,
                             precomputed_grade_result=bundle.grade_result,
                         )
@@ -765,8 +808,9 @@ def run_gpu_batched_pipeline(
                             summary=summary,
                             score=summary["score"],
                         )
-                    # Attach raw questions when caller wants parity inspection
-                    summary["_questions"] = raw_res.get("questions", [])
+                    # Attach raw questions ONLY when caller explicitly requests parity inspection
+                    if include_raw_questions:
+                        summary["_questions"] = raw_res.get("questions", [])
                     _record_outcome(job.source_page_number, out)
                 except Exception as exc:
                     err_code, err_msg = classify_processing_exception(exc)
@@ -796,8 +840,6 @@ def run_gpu_batched_pipeline(
             close_old_connections()
 
     # ── Launch Pipeline Threads ──────────────────────────────────────────────
-    n_cpu = max(1, int(cpu_workers))
-    n_db = max(1, int(db_workers))
     cpu_threads = [threading.Thread(target=_cpu_worker, name=f"omr-cpu-{i}", daemon=True) for i in range(n_cpu)]
     gpu_thread = threading.Thread(target=_gpu_batcher, name="omr-gpu-batcher", daemon=True)
     db_threads = [threading.Thread(target=_db_worker, name=f"omr-db-{i}", daemon=True) for i in range(n_db)]
@@ -806,6 +848,14 @@ def run_gpu_batched_pipeline(
         for t in db_threads:
             t.start()
         gpu_thread.start()
+
+        # Seed validated Envelope Template Cache on Sheet #1 so Sheets 2..N hit cache immediately
+        # while Sheet #1 overlaps into GPU/DB stages without blocking.
+        if work_jobs:
+            _prepare_one_job(work_jobs[0])
+            for job in work_jobs[1:]:
+                input_q.put(job)
+
         for t in cpu_threads:
             t.start()
 
@@ -829,12 +879,14 @@ def run_gpu_batched_pipeline(
 
     # ── Aggregate Ordered Results & Metrics ──────────────────────────────────
     ordered_summaries: List[Dict[str, Any]] = []
+    ordered_outcomes: List[SheetProcessingOutcome] = []
     for page_num in sorted(outcomes_by_page.keys()):
         out = outcomes_by_page[page_num]
         if out.outcome_type == "skipped_blank":
             metrics.skipped_blank += 1
             continue
         metrics.processed_sheets += 1
+        ordered_outcomes.append(out)
         if out.outcome_type == "completed":
             metrics.completed += 1
         elif out.outcome_type == "needs_review":
@@ -845,6 +897,7 @@ def run_gpu_batched_pipeline(
             metrics.failed += 1
         if out.summary is not None:
             ordered_summaries.append(out.summary)
+    metrics.outcomes_ordered = ordered_outcomes
 
     wall_s = max(time.perf_counter() - t_wall_0, 1e-6)
     metrics.wall_seconds = round(wall_s, 3)
