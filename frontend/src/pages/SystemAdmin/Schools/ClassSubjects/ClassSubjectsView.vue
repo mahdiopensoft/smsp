@@ -31,6 +31,7 @@
             label="تصفية"
             color="primary"
             class="font-weight-bold flex-grow-1 mb-6"
+            :loading="loading"
             :click="applyFilters"
           />
           <custom-btn
@@ -40,6 +41,7 @@
             color="error"
             label="تفريغ"
             class="font-weight-bold flex-grow-1 mb-6"
+            :disabled="loading || saving"
           />
         </v-col>
       </v-row>
@@ -58,11 +60,6 @@
       </p>
     </v-card>
 
-    <!-- Loading Skeleton -->
-    <v-card rounded="lg" v-else-if="loading && items.length === 0">
-      <v-skeleton-loader type="table" height="350" />
-    </v-card>
-
     <!-- Main Data Table Using custom-data-table-with-save Component -->
     <div v-else class="table-container">
       <custom-data-table-with-save
@@ -74,21 +71,184 @@
           top: false,
           itemValue: 'school_subject_id',
         }"
+        :showIndex="true"
         :canAdd="false"
+        :customLoading="loading || saving"
         :click="saveData"
+        @vue:mounted="tableMounted = true"
+        @vue:unmounted="tableMounted = false"
       >
         <template v-slot:action>
-          <div class="d-flex align-center gap-2">
+          <div class="d-flex align-center flex-wrap gap-2">
+            <v-chip
+              size="small"
+              color="primary"
+              variant="tonal"
+              class="font-weight-bold"
+            >
+              إجمالي المواد: {{ items.length }}
+            </v-chip>
+            <v-chip
+              size="small"
+              color="success"
+              variant="tonal"
+              class="font-weight-bold"
+            >
+              المسندة: {{ assignedCount }}
+            </v-chip>
             <custom-btn
               icon="account-multiple-check-outline"
               color="primary"
               variant="tonal"
               label="تحديد الكل"
               class="font-weight-bold"
-              :disabled="!$refs.tableWithSave?.isEditing"
+              :disabled="!isTableEditing || loading || saving"
               @click="toggleSelectAllAssigned"
             />
           </div>
+        </template>
+
+        <!-- Lightweight custom cell rendering: instant view mode + fast inline edit mode -->
+        <template #item="{ item, key }">
+          <!-- إسناد -->
+          <template v-if="key === 'is_assigned'">
+            <div class="d-flex justify-center">
+              <v-checkbox-btn
+                v-if="isTableEditing"
+                v-model="item.is_assigned"
+                color="primary"
+                density="compact"
+                hide-details
+                @update:model-value="onAssignedChange(item)"
+              />
+              <v-icon
+                v-else
+                :icon="item.is_assigned ? 'mdi-check-circle' : 'mdi-checkbox-blank-circle-outline'"
+                :color="item.is_assigned ? 'primary' : 'grey-lighten-1'"
+                size="20"
+              />
+            </div>
+          </template>
+
+          <!-- المادة -->
+          <template v-else-if="key === 'subject_name'">
+            <span class="font-weight-medium text-body-2">{{ item.subject_name }}</span>
+          </template>
+
+          <!-- الأنظمة -->
+          <template v-else-if="key === 'grading_system_id'">
+            <v-select
+              v-if="isTableEditing"
+              v-model="item.grading_system_id"
+              :items="gradingSystems"
+              item-title="name_ar"
+              item-value="id"
+              density="compact"
+              variant="outlined"
+              hide-details
+              clearable
+              placeholder="اختر النظام"
+              class="matrix-select my-1"
+              :menu-props="{ zIndex: 10050 }"
+              @update:model-value="onGradingSystemChange(item)"
+            />
+            <span v-else class="text-body-2">
+              {{ getGradingSystemName(item.grading_system_id) }}
+            </span>
+          </template>
+
+          <!-- الحقول الرقمية: درجة الرسوب / أعلى درجة / وزن الرأفة -->
+          <template
+            v-else-if="
+              key === 'min_score' ||
+              key === 'max_score' ||
+              key === 'priority_weight'
+            "
+          >
+            <v-text-field
+              v-if="isTableEditing"
+              v-model.number="item[key]"
+              type="number"
+              min="0"
+              density="compact"
+              variant="outlined"
+              hide-details
+              class="matrix-num-input my-1"
+            />
+            <span v-else class="text-body-2">
+              {{ item[key] !== null && item[key] !== undefined && item[key] !== "" ? item[key] : "—" }}
+            </span>
+          </template>
+
+          <!-- الحقول المنطقية -->
+          <template
+            v-else-if="
+              key === 'added_to_total' ||
+              key === 'optional' ||
+              key === 'is_core_subject' ||
+              key === 'requires_double_entry'
+            "
+          >
+            <div class="d-flex justify-center">
+              <v-checkbox-btn
+                v-if="isTableEditing"
+                v-model="item[key]"
+                color="primary"
+                density="compact"
+                hide-details
+              />
+              <v-icon
+                v-else
+                :icon="item[key] ? 'mdi-check' : 'mdi-minus'"
+                :color="item[key] ? 'success' : 'grey'"
+                size="18"
+              />
+            </div>
+          </template>
+
+          <!-- مفعل -->
+          <template v-else-if="key === 'is_active'">
+            <div class="d-flex justify-center">
+              <v-checkbox-btn
+                v-if="isTableEditing"
+                v-model="item.is_active"
+                color="success"
+                density="compact"
+                hide-details
+              />
+              <v-chip
+                v-else
+                size="x-small"
+                :color="item.is_active ? 'success' : 'error'"
+                variant="tonal"
+                class="font-weight-bold"
+              >
+                {{ item.is_active ? "مفعل" : "معطل" }}
+              </v-chip>
+            </div>
+          </template>
+
+          <!-- ملاحظة -->
+          <template v-else-if="key === 'note'">
+            <v-text-field
+              v-if="isTableEditing"
+              v-model="item.note"
+              maxlength="250"
+              density="compact"
+              variant="outlined"
+              hide-details
+              placeholder="ملاحظة..."
+              class="matrix-note-input my-1"
+            />
+            <span v-else class="text-caption text-medium-emphasis">
+              {{ item.note || "—" }}
+            </span>
+          </template>
+
+          <!-- افتراضي لأي عمود إضافي -->
+          <template v-else>
+            <span>{{ item[key] ?? "—" }}</span>
+          </template>
         </template>
       </custom-data-table-with-save>
     </div>
@@ -105,170 +265,41 @@ export default {
       appliedClassTrack: null,
       loading: false,
       saving: false,
+      tableMounted: false,
       items: [],
       gradingSystems: [],
       url: "api/academic/class-subjects/",
+      headers: [
+        { title: "اسناد", key: "is_assigned", width: "75", align: "center" },
+        { title: "المادة", key: "subject_name", width: "170" },
+        { title: "الانظمة", key: "grading_system_id", width: "220" },
+        { title: "درجة الرسوب", key: "min_score", width: "110", align: "center" },
+        { title: "اعلى درجة", key: "max_score", width: "110", align: "center" },
+        { title: "تضاف للمجموع؟", key: "added_to_total", width: "115", align: "center" },
+        { title: "اختياري", key: "optional", width: "85", align: "center" },
+        { title: "رسوب كلي", key: "is_core_subject", width: "90", align: "center" },
+        { title: "وزن الرأفة", key: "priority_weight", width: "95", align: "center" },
+        { title: "إدخال مزدوج", key: "requires_double_entry", width: "105", align: "center" },
+        { title: "مفعل", key: "is_active", width: "85", align: "center" },
+        { title: "ملاحظة", key: "note", width: "180" },
+      ],
     };
   },
   computed: {
-    headers() {
-      return [
-        {
-          title: "اسناد",
-          key: "is_assigned",
-          field: (field_data) => ({
-            name: "is_assigned",
-            type: "BooleanField",
-            null: false,
-            width: "70",
-            update: () => {
-              if (field_data.is_assigned) {
-                if (!field_data.grading_system_id && this.gradingSystems.length > 0) {
-                  const defaultSys = this.gradingSystems[0];
-                  field_data.grading_system_id = defaultSys.id;
-                  if (defaultSys.success_grade != null) {
-                    field_data.min_score = defaultSys.success_grade;
-                  }
-                  if (defaultSys.grade_total != null) {
-                    field_data.max_score = defaultSys.grade_total;
-                  }
-                }
-                if (field_data.is_active == null) field_data.is_active = true;
-                if (field_data.added_to_total == null) field_data.added_to_total = true;
-                if (field_data.optional == null) field_data.optional = false;
-                if (field_data.is_core_subject == null) field_data.is_core_subject = false;
-                if (field_data.priority_weight == null) field_data.priority_weight = 1;
-              }
-            },
-          }),
-        },
-        {
-          title: "المادة",
-          key: "subject_name",
-          width: "160",
-        },
-        {
-          title: "الانظمة",
-          key: "grading_system_id",
-          field: (field_data) => ({
-            name: "grading_system_id",
-            type: "ForeignKey",
-            name_list: "GradingSystem",
-            objects: this.gradingSystems,
-            icon: "school-outline",
-            label: "الانظمة",
-            null: true,
-            width: "220",
-            update: () => {
-              const sys = this.gradingSystems.find(
-                (g) => g.id === field_data.grading_system_id
-              );
-              if (sys) {
-                if (sys.success_grade != null) {
-                  field_data.min_score = sys.success_grade;
-                }
-                if (sys.grade_total != null) {
-                  field_data.max_score = sys.grade_total;
-                }
-              }
-            },
-          }),
-        },
-        {
-          title: "درجة الرسوب",
-          key: "min_score",
-          field: {
-            name: "min_score",
-            type: "PositiveIntegerField",
-            icon: "number",
-            null: true,
-            width: "120",
-          },
-        },
-        {
-          title: "اعلى درجة",
-          key: "max_score",
-          field: {
-            name: "max_score",
-            type: "PositiveIntegerField",
-            icon: "number",
-            null: true,
-            width: "120",
-          },
-        },
-        {
-          title: "تضاف للمجموع؟",
-          key: "added_to_total",
-          field: {
-            name: "added_to_total",
-            type: "BooleanField",
-            null: false,
-            width: "110",
-          },
-        },
-        {
-          title: "اختياري",
-          key: "optional",
-          field: {
-            name: "optional",
-            type: "BooleanField",
-            null: false,
-            width: "90",
-          },
-        },
-        {
-          title: "رسوب كلي",
-          key: "is_core_subject",
-          field: {
-            name: "is_core_subject",
-            type: "BooleanField",
-            null: false,
-            width: "95",
-          },
-        },
-        {
-          title: "وزن الرأفة",
-          key: "priority_weight",
-          field: {
-            name: "priority_weight",
-            type: "PositiveIntegerField",
-            icon: "number",
-            null: false,
-            width: "95",
-          },
-        },
-        {
-          title: "إدخال مزدوج",
-          key: "requires_double_entry",
-          field: {
-            name: "requires_double_entry",
-            type: "BooleanField",
-            null: true,
-            width: "105",
-          },
-        },
-        {
-          title: "مفعل",
-          key: "is_active",
-          field: {
-            name: "is_active",
-            type: "BooleanField",
-            null: false,
-            width: "90",
-          },
-        },
-        {
-          title: "ملاحظة",
-          key: "note",
-          field: {
-            name: "note",
-            type: "CharField",
-            null: true,
-            max_length: 250,
-            width: "180",
-          },
-        },
-      ];
+    isTableEditing() {
+      return Boolean(this.tableMounted && this.$refs.tableWithSave?.isEditing);
+    },
+    assignedCount() {
+      return this.items.filter((i) => i.is_assigned).length;
+    },
+    gradingSystemMap() {
+      const map = {};
+      for (const g of this.gradingSystems) {
+        if (g && g.id != null) {
+          map[g.id] = g;
+        }
+      }
+      return map;
     },
   },
   watch: {
@@ -283,6 +314,44 @@ export default {
     await this.fetchGradingSystems();
   },
   methods: {
+    getGradingSystemName(id) {
+      if (id == null || id === "") return "—";
+      const sys = this.gradingSystemMap[id];
+      return sys ? sys.name_ar || sys.name || "—" : "—";
+    },
+
+    onAssignedChange(item) {
+      if (item.is_assigned) {
+        if (!item.grading_system_id && this.gradingSystems.length > 0) {
+          const defaultSys = this.gradingSystems[0];
+          item.grading_system_id = defaultSys.id;
+          if (defaultSys.success_grade != null) {
+            item.min_score = defaultSys.success_grade;
+          }
+          if (defaultSys.grade_total != null) {
+            item.max_score = defaultSys.grade_total;
+          }
+        }
+        if (item.is_active == null) item.is_active = true;
+        if (item.added_to_total == null) item.added_to_total = true;
+        if (item.optional == null) item.optional = false;
+        if (item.is_core_subject == null) item.is_core_subject = false;
+        if (item.priority_weight == null) item.priority_weight = 1;
+      }
+    },
+
+    onGradingSystemChange(item) {
+      const sys = this.gradingSystemMap[item.grading_system_id];
+      if (sys) {
+        if (sys.success_grade != null) {
+          item.min_score = sys.success_grade;
+        }
+        if (sys.grade_total != null) {
+          item.max_score = sys.grade_total;
+        }
+      }
+    },
+
     onStageChange() {
       this.filterClassTrack = null;
       this.appliedClassTrack = null;
@@ -298,6 +367,9 @@ export default {
         }
         return;
       }
+      if (this.$refs.tableWithSave) {
+        this.$refs.tableWithSave.isEditing = false;
+      }
       this.appliedClassTrack = this.filterClassTrack;
       await this.loadMatrixData();
     },
@@ -309,15 +381,23 @@ export default {
       this.items = [];
     },
 
+    normalizeGradingSystems(list) {
+      return (Array.isArray(list) ? list : []).map((g) => ({
+        ...g,
+        name_ar: g.name_ar || g.name || g.title || "",
+      }));
+    },
+
     async fetchGradingSystems() {
       try {
         if (this.$dataList && this.$dataList().GradingSystem) {
           const res = await this.$dataList().GradingSystem.method();
-          this.gradingSystems = Array.isArray(res) ? res : res?.data ?? [];
+          const raw = Array.isArray(res) ? res : res?.data ?? [];
+          this.gradingSystems = this.normalizeGradingSystems(raw);
         } else {
           const res = await this.$axios.get("api/academic/grading-systems/all/");
           const raw = res.data?.data ?? res.data?.results ?? res.data ?? [];
-          this.gradingSystems = Array.isArray(raw) ? raw : [];
+          this.gradingSystems = this.normalizeGradingSystems(raw);
         }
       } catch (e) {
         console.warn("Could not fetch grading systems:", e);
@@ -326,7 +406,7 @@ export default {
             "api/academic/grading-systems/?hasPagination=false"
           );
           const raw2 = res2.data?.data ?? res2.data?.results ?? res2.data ?? [];
-          this.gradingSystems = Array.isArray(raw2) ? raw2 : [];
+          this.gradingSystems = this.normalizeGradingSystems(raw2);
         } catch (e2) {
           console.warn("Fallback grading systems failed:", e2);
         }
@@ -386,7 +466,7 @@ export default {
             subject_id: cs?.subject || s.id,
             subject_name: s.name_ar,
             is_assigned: !!cs,
-            grading_system_id: null,
+            grading_system_id: cs?.grading_system ?? null,
             min_score: cs?.min_score ?? null,
             max_score: cs?.max_score ?? null,
             added_to_total: cs?.added_to_total ?? true,
@@ -410,21 +490,7 @@ export default {
       this.items.forEach((item) => {
         item.is_assigned = target;
         if (target) {
-          if (!item.grading_system_id && this.gradingSystems.length > 0) {
-            const defaultSys = this.gradingSystems[0];
-            item.grading_system_id = defaultSys.id;
-            if (defaultSys.success_grade != null) {
-              item.min_score = defaultSys.success_grade;
-            }
-            if (defaultSys.grade_total != null) {
-              item.max_score = defaultSys.grade_total;
-            }
-          }
-          if (item.is_active == null) item.is_active = true;
-          if (item.added_to_total == null) item.added_to_total = true;
-          if (item.optional == null) item.optional = false;
-          if (item.is_core_subject == null) item.is_core_subject = false;
-          if (item.priority_weight == null) item.priority_weight = 1;
+          this.onAssignedChange(item);
         }
       });
     },
@@ -480,5 +546,15 @@ export default {
 }
 .table-container {
   width: 100%;
+}
+.matrix-select {
+  min-width: 190px;
+}
+.matrix-num-input {
+  min-width: 85px;
+  max-width: 110px;
+}
+.matrix-note-input {
+  min-width: 150px;
 }
 </style>

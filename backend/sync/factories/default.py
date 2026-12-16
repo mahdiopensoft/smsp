@@ -126,6 +126,29 @@ class BaseInboundFactory(GenericModelFactory):
     and skips redundant per-row cross-DB audit logging during bulk sync.
     """
 
+    _request = None
+
+    @property
+    def request(self):
+        return self._request
+
+    @request.setter
+    def request(self, value):
+        if value is not None:
+            for attr, default in (
+                ('headers', {'Accept-Language': 'ar'}),
+                ('META', {'HTTP_ACCEPT_LANGUAGE': 'ar'}),
+                ('query_params', {}),
+                ('GET', {}),
+                ('data', {}),
+            ):
+                if not hasattr(value, attr):
+                    try:
+                        setattr(value, attr, default)
+                    except Exception:
+                        pass
+        self._request = value
+
     def validate_inbound_data(self, data: Dict[str, Any], system_id: Optional[str] = None) -> Dict[str, Any]:
         if isinstance(self.inbound_serializer_class, str):
             self.inbound_serializer_class = import_string(self.inbound_serializer_class)

@@ -144,6 +144,7 @@ class DatabaseRouter:
     # النماذج المستثناة (تذهب لقاعدة البيانات الافتراضية)
     EXCLUDED_MODELS: Set[str] = {
         'deletedobjectlog',
+        'syncchangeoutbox',
     }
     
     # التطبيقات التي تستخدم قاعدة البيانات الافتراضية فقط

@@ -141,14 +141,17 @@ def resolve_core_org_geo_ids(org):
     dir_id = getattr(org, 'fk_directorate_id', None)
     gov_id = getattr(org, 'fk_governorate_id', None)
     parent = getattr(org, 'fk_parent_organization', None)
-    if parent:
+    visited = {getattr(org, 'pk', None)}
+    while parent is not None and (not dir_id or not gov_id):
+        pid = getattr(parent, 'pk', None)
+        if pid in visited:
+            break
+        visited.add(pid)
         if not dir_id:
-            dir_id = getattr(parent, 'fk_directorate_id', None) or (parent.id if getattr(parent, 'company_level', None) == 40 else None)
+            dir_id = getattr(parent, 'fk_directorate_id', None)
         if not gov_id:
             gov_id = getattr(parent, 'fk_governorate_id', None)
-        grandparent = getattr(parent, 'fk_parent_organization', None)
-        if grandparent and not gov_id:
-            gov_id = getattr(grandparent, 'fk_governorate_id', None) or (grandparent.id if getattr(grandparent, 'company_level', None) == 30 else None)
+        parent = getattr(parent, 'fk_parent_organization', None)
     return gov_id, dir_id
 
 

@@ -1,8 +1,12 @@
 <template>
-  <div class="qb-print-questions-v4" :class="dialogMode ? 'pa-2' : 'pa-4 pa-md-6'">
-    <!-- Non-printable Action Header -->
-    <div class="d-print-none mb-4 pa-3 px-4 rounded-2xl main-card">
-      <div class="d-flex align-center justify-space-between flex-wrap gap-3">
+  <div class="qb-print-questions-v4" :class="dialogMode ? 'pa-1' : 'pa-4 pa-md-6'">
+    <!-- Non-printable Compact Grouped Action Header -->
+    <div
+      class="d-print-none main-card"
+      :class="dialogMode ? 'sticky-dialog-toolbar mb-2 pa-2 px-3 rounded-xl' : 'mb-4 pa-3 px-4 rounded-2xl'"
+    >
+      <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+        <!-- Right Side: Title (Standalone) or Compact Meta (Dialog) -->
         <div v-if="!dialogMode" class="d-flex align-center">
           <back-to class="me-2" @click="router.back()" />
           <v-avatar size="40" color="primary" variant="tonal" class="me-3 rounded-xl">
@@ -17,15 +21,18 @@
           </div>
         </div>
         <div v-else class="d-flex align-center gap-2 text-body-2">
-          <v-icon size="18" color="primary">mdi-file-document-edit-outline</v-icon>
+          <v-chip size="small" color="primary" variant="tonal" class="font-weight-black font-mono">
+            {{ activeVersionCode }}
+          </v-chip>
           <span class="font-weight-bold">{{ activeVersionLabel || activeVersionCode }}</span>
           <span v-if="enrichedQuestions.length" class="text-caption text-medium-emphasis">
             • {{ enrichedQuestions.length }} سؤالاً • {{ totalScore }} درجة
           </span>
         </div>
 
+        <!-- Left Side: Grouped Controls by Function (Layout • Settings • Export • Print) -->
         <div class="d-flex align-center gap-2 flex-wrap">
-          <!-- Model Switcher (only in standalone page mode when exam has multiple models) -->
+          <!-- Model Switcher (standalone page mode only) -->
           <div v-if="!dialogMode && allVersions.length > 1" class="d-flex align-center gap-1">
             <custom-btn
               type="show"
@@ -61,7 +68,7 @@
             />
           </div>
 
-          <!-- Layout Toggle: Official A3 / Official A4 / Classic -->
+          <!-- Group 1: Paper Layout Mode (A3 / A4 Only) -->
           <v-btn-toggle
             v-model="viewMode"
             mandatory
@@ -76,127 +83,213 @@
             <v-btn value="official_a4" size="small" class="font-weight-bold" prepend-icon="mdi-file-outline">
               A4 صفحتان
             </v-btn>
-            <v-btn value="classic" size="small" class="font-weight-bold" prepend-icon="mdi-view-agenda-outline">
-              مبسّط
-            </v-btn>
           </v-btn-toggle>
 
-          <custom-btn
-            type="show"
-            label="تنزيل صورة (600 DPI)"
-            icon="mdi-image-outline"
-            color="teal"
-            variant="tonal"
-            v-if="viewMode !== 'classic' && exam"
-            class="font-weight-bold px-3"
-            :loading="exportingImage"
-            :disabled="exportingPdf || loading"
-            title="تنزيل الورقة كصورة PNG فائقة الدقة 300 DPI جاهزة للإرسال والطباعة"
-            :click="downloadHighResImage"
-          />
-
-          <custom-btn
-            type="show"
-            label="تنزيل PDF"
-            icon="mdi-file-pdf-box"
-            color="deep-orange"
-            variant="tonal"
-            v-if="viewMode !== 'classic' && exam"
-            class="font-weight-bold px-3"
-            :loading="exportingPdf"
-            :disabled="exportingImage || exportingBatchPdf || loading"
-            title="تنزيل ملف PDF مطابق لمقاس الورقة الفعلي (A3 عرضي أو A4 طولي) جاهز للطباعة"
-            :click="downloadOfficialPdf"
-          />
-
-          <div v-if="viewMode !== 'classic' && exam" class="d-flex align-center gap-1">
-            <v-select
-              v-model="batchPdfCount"
-              :items="batchCountOptions"
-              density="compact"
-              variant="outlined"
-              hide-details
-              style="width: 86px;"
-            />
-            <custom-btn
-              type="show"
-              :label="exportingBatchPdf ? `PDF (${batchProgressText})` : `تنزيل ${batchPdfCount} أوراق PDF`"
-              icon="mdi-file-document-multiple-outline"
-              color="indigo"
-              variant="tonal"
-              class="font-weight-bold px-3"
-              :loading="exportingBatchPdf"
-              :disabled="exportingImage || exportingPdf || loading"
-              title="تنزيل عدة نماذج أو نسخ من أوراق الأسئلة مدمجة في ملف PDF واحد جاهز للطباعة"
-              :click="downloadBatchOfficialPdf"
-            />
-          </div>
-
-          <custom-btn
-            type="add"
-            label="طباعة الورقة"
-            icon="mdi-printer"
-            color="primary"
-            class="font-weight-bold px-5"
-            :click="print"
-          />
-        </div>
-      </div>
-
-      <!-- Fine-Grained Print Options Bar (for Official Ministerial Paper) -->
-      <div
-        v-if="viewMode !== 'classic' && exam"
-        class="mt-3 pt-3 border-t d-flex align-center justify-space-between flex-wrap gap-3"
-      >
-        <div class="d-flex align-center flex-wrap gap-4">
-          <v-switch
-            v-model="showStudentBar"
-            label="سطر بيانات الطالب"
-            density="compact"
-            color="primary"
-            hide-details
-            inset
-          />
-          <v-switch
-            v-model="showWatermark"
-            label="العلامة المائية"
-            density="compact"
-            color="primary"
-            hide-details
-            inset
-          />
-          <div class="d-flex align-center gap-2">
-            <span class="text-caption font-weight-bold text-medium-emphasis">الآلة الحاسبة:</span>
-            <v-btn-toggle
-              v-model="calculatorPolicy"
-              mandatory
-              density="compact"
-              color="primary"
-              variant="outlined"
-              rounded="lg"
-            >
-              <v-btn value="none" size="x-small" class="font-weight-bold">بدون</v-btn>
-              <v-btn value="allowed" size="x-small" class="font-weight-bold">يُسمح</v-btn>
-              <v-btn value="prohibited" size="x-small" class="font-weight-bold">يُمنع</v-btn>
-            </v-btn-toggle>
-          </div>
-        </div>
-
-        <div class="d-flex align-center gap-2">
-          <span class="text-caption font-weight-bold text-medium-emphasis">كثافة الأسطر:</span>
-          <v-btn-toggle
-            v-model="densityMode"
-            mandatory
-            density="compact"
-            color="teal"
-            variant="outlined"
-            rounded="lg"
+          <!-- Group 2: Paper Display Settings Menu (Student Bar, Watermark, Calculator, Line Density) -->
+          <v-menu
+            v-if="exam"
+            v-model="settingsMenuOpen"
+            :close-on-content-click="false"
+            location="bottom end"
+            offset="6"
           >
-            <v-btn value="auto" size="x-small" class="font-weight-bold">تلقائي</v-btn>
-            <v-btn value="normal" size="x-small" class="font-weight-bold">عادي</v-btn>
-            <v-btn value="compact" size="x-small" class="font-weight-bold">مضغوط</v-btn>
-            <v-btn value="ultra" size="x-small" class="font-weight-bold">فائق</v-btn>
-          </v-btn-toggle>
+            <template #activator="{ props: menuProps }">
+              <v-btn
+                v-bind="menuProps"
+                size="small"
+                variant="tonal"
+                color="secondary"
+                rounded="lg"
+                prepend-icon="mdi-tune-variant"
+                append-icon="mdi-chevron-down"
+                class="font-weight-bold px-3 toolbar-action-btn"
+              >
+                إعدادات الورقة
+              </v-btn>
+            </template>
+
+            <v-card rounded="xl" elevation="8" class="border-subtle pa-4" min-width="320" max-width="360">
+              <div class="d-flex align-center gap-2 mb-3 pb-2 border-b">
+                <v-icon size="18" color="primary">mdi-tune-variant</v-icon>
+                <span class="text-subtitle-2 font-weight-black">خيارات عرض وتنسيق الورقة</span>
+              </div>
+
+              <div class="d-flex flex-column gap-3">
+                <div class="d-flex align-center justify-space-between">
+                  <span class="text-body-2 font-weight-medium">سطر بيانات الطالب</span>
+                  <v-switch
+                    v-model="showStudentBar"
+                    density="compact"
+                    color="primary"
+                    hide-details
+                    inset
+                  />
+                </div>
+
+                <div class="d-flex align-center justify-space-between">
+                  <span class="text-body-2 font-weight-medium">العلامة المائية</span>
+                  <v-switch
+                    v-model="showWatermark"
+                    density="compact"
+                    color="primary"
+                    hide-details
+                    inset
+                  />
+                </div>
+
+                <v-divider />
+
+                <div>
+                  <div class="text-caption font-weight-bold text-medium-emphasis mb-2">الآلة الحاسبة</div>
+                  <v-btn-toggle
+                    v-model="calculatorPolicy"
+                    mandatory
+                    density="compact"
+                    color="primary"
+                    variant="outlined"
+                    rounded="lg"
+                    class="w-100"
+                  >
+                    <v-btn value="none" size="small" class="flex-grow-1 font-weight-bold">بدون</v-btn>
+                    <v-btn value="allowed" size="small" class="flex-grow-1 font-weight-bold">يُسمح</v-btn>
+                    <v-btn value="prohibited" size="small" class="flex-grow-1 font-weight-bold">يُمنع</v-btn>
+                  </v-btn-toggle>
+                </div>
+
+                <div>
+                  <div class="text-caption font-weight-bold text-medium-emphasis mb-2">كثافة الأسطر</div>
+                  <v-btn-toggle
+                    v-model="densityMode"
+                    mandatory
+                    density="compact"
+                    color="teal"
+                    variant="outlined"
+                    rounded="lg"
+                    class="w-100"
+                  >
+                    <v-btn value="auto" size="small" class="flex-grow-1 font-weight-bold">تلقائي</v-btn>
+                    <v-btn value="normal" size="small" class="flex-grow-1 font-weight-bold">عادي</v-btn>
+                    <v-btn value="compact" size="small" class="flex-grow-1 font-weight-bold">مضغوط</v-btn>
+                    <v-btn value="ultra" size="small" class="flex-grow-1 font-weight-bold">فائق</v-btn>
+                  </v-btn-toggle>
+                </div>
+              </div>
+            </v-card>
+          </v-menu>
+
+          <!-- Group 3: Unified Export & Download Menu (PDF + High-Res PNG + Multi-Sheet PDF Pack) -->
+          <v-menu
+            v-if="exam"
+            v-model="exportMenuOpen"
+            :close-on-content-click="false"
+            location="bottom end"
+            offset="6"
+          >
+            <template #activator="{ props: menuProps }">
+              <v-btn
+                v-bind="menuProps"
+                size="small"
+                variant="tonal"
+                color="indigo"
+                rounded="lg"
+                prepend-icon="mdi-download-outline"
+                append-icon="mdi-chevron-down"
+                class="font-weight-bold px-3 toolbar-action-btn"
+                :loading="exportingImage || exportingPdf || exportingBatchPdf"
+                :disabled="loading"
+              >
+                {{ exportingBatchPdf ? `PDF (${batchProgressText})` : 'تصدير وتنزيل' }}
+              </v-btn>
+            </template>
+
+            <v-card rounded="xl" elevation="8" class="border-subtle pa-2" min-width="290">
+              <div class="px-3 py-2 text-caption font-weight-black text-medium-emphasis">
+                تصدير الورقة الحالية
+              </div>
+              <v-list density="compact" class="pa-0 bg-transparent">
+                <v-list-item
+                  rounded="lg"
+                  :disabled="exportingImage || exportingPdf || exportingBatchPdf || loading"
+                  @click="exportMenuOpen = false; downloadOfficialPdf()"
+                >
+                  <template #prepend>
+                    <v-icon color="deep-orange" size="20" class="me-2">mdi-file-pdf-box</v-icon>
+                  </template>
+                  <v-list-item-title class="text-body-2 font-weight-bold">
+                    تنزيل ملف PDF
+                  </v-list-item-title>
+                  <v-list-item-subtitle class="text-caption">
+                    مطابق لمقاس الطباعة (600 DPI)
+                  </v-list-item-subtitle>
+                </v-list-item>
+
+                <v-list-item
+                  rounded="lg"
+                  :disabled="exportingImage || exportingPdf || exportingBatchPdf || loading"
+                  @click="exportMenuOpen = false; downloadHighResImage()"
+                >
+                  <template #prepend>
+                    <v-icon color="teal" size="20" class="me-2">mdi-image-outline</v-icon>
+                  </template>
+                  <v-list-item-title class="text-body-2 font-weight-bold">
+                    تنزيل صورة PNG
+                  </v-list-item-title>
+                  <v-list-item-subtitle class="text-caption">
+                    صورة فائقة الدقة (600 DPI)
+                  </v-list-item-subtitle>
+                </v-list-item>
+              </v-list>
+
+              <v-divider class="my-2" />
+
+              <div class="px-3 py-1">
+                <div class="text-caption font-weight-black text-medium-emphasis mb-2">
+                  حزمة PDF متعددة الأوراق
+                </div>
+                <div class="d-flex align-center flex-wrap gap-1 mb-2" @click.stop>
+                  <v-chip
+                    v-for="cnt in batchCountOptions"
+                    :key="cnt"
+                    size="x-small"
+                    :color="batchPdfCount === cnt ? 'indigo' : undefined"
+                    :variant="batchPdfCount === cnt ? 'flat' : 'outlined'"
+                    class="font-weight-bold cursor-pointer"
+                    @click.stop="batchPdfCount = cnt"
+                  >
+                    {{ cnt }}
+                  </v-chip>
+                </div>
+                <v-btn
+                  block
+                  size="small"
+                  color="indigo"
+                  variant="tonal"
+                  rounded="lg"
+                  prepend-icon="mdi-file-document-multiple-outline"
+                  class="font-weight-bold"
+                  :loading="exportingBatchPdf"
+                  :disabled="exportingImage || exportingPdf || loading"
+                  @click="exportMenuOpen = false; downloadBatchOfficialPdf()"
+                >
+                  تنزيل {{ batchPdfCount }} أوراق PDF
+                </v-btn>
+              </div>
+            </v-card>
+          </v-menu>
+
+          <!-- Group 4: Primary Print Action -->
+          <v-btn
+            size="small"
+            color="primary"
+            variant="flat"
+            rounded="lg"
+            prepend-icon="mdi-printer"
+            class="font-weight-bold px-4 toolbar-action-btn"
+            :disabled="loading || !exam"
+            @click="print"
+          >
+            طباعة الورقة
+          </v-btn>
         </div>
       </div>
     </div>
@@ -207,8 +300,8 @@
       <p class="text-subtitle-1 font-weight-bold">جاري تحميل بيانات الاختبار والأسئلة...</p>
     </div>
 
-    <!-- ═══ MODE 1: OFFICIAL YEMENI MINISTRY QUESTION PAPER (A3 / A4 MILLIMETER EXACT) ═══ -->
-    <div v-else-if="exam && viewMode !== 'classic'" class="official-paper-scroll-host">
+    <!-- OFFICIAL YEMENI MINISTRY QUESTION PAPER (A3 / A4 MILLIMETER EXACT) -->
+    <div v-else-if="exam" class="official-paper-scroll-host">
       <YemeniOfficialQuestionPaper
         ref="officialPaperRef"
         :exam-title="exam.title || ''"
@@ -228,66 +321,6 @@
         :show-watermark="showWatermark"
         :density-override="densityMode"
       />
-    </div>
-
-    <!-- ═══ MODE 2: CLASSIC CARD PRINT SHEET (Preserved Legacy Option) ═══ -->
-    <div ref="classicPaperRef" class="print-paper-sheet pa-8 rounded-2xl mx-auto" v-else-if="exam">
-      <div class="exam-paper-header mb-8 pb-6 border-b-2 border-slate-300 text-center">
-        <div class="text-caption text-medium-emphasis mb-1">{{ ministryHeading }}</div>
-        <h1 class="text-h4 font-weight-black mb-3">{{ exam.title }}</h1>
-        <div class="d-flex justify-center flex-wrap gap-4 text-body-1 font-weight-bold mb-4">
-          <span v-if="activeVersionLabel" class="paper-badge"><strong>النموذج:</strong> {{ activeVersionLabel }}</span>
-          <span class="paper-badge"><strong>المادة:</strong> {{ subjectName }}</span>
-          <span class="paper-badge"><strong>{{ exam.institution_type === 'institute' ? 'التخصص:' : exam.institution_type === 'university' ? 'القسم:' : 'الصف:' }}</strong> {{ levelName }}</span>
-          <span class="paper-badge"><strong>الزمن:</strong> ساعتان</span>
-          <span class="paper-badge"><strong>الدرجة الكلية:</strong> {{ totalScore }}</span>
-        </div>
-      </div>
-
-      <div class="questions-list d-flex flex-column gap-6">
-        <div
-          v-for="(q, index) in enrichedQuestions"
-          :key="q.orderId || q.id || index"
-          class="question-paper-item break-inside-avoid pa-4 rounded-xl border-subtle"
-        >
-          <div v-if="q.sectionHeader" class="mb-3 pb-2 border-b text-subtitle-2 font-weight-black text-primary">
-            {{ q.sectionHeader }}
-          </div>
-          <div class="d-flex align-start mb-2">
-            <span class="q-number-badge font-weight-black me-3 flex-shrink-0">{{ q.orderIndex || index + 1 }}</span>
-            <div class="flex-grow-1">
-              <div class="d-flex justify-space-between align-start gap-2 mb-3">
-                <div v-if="q.content" class="text-body-1 font-weight-bold quran-print-text" v-html="$sanitizeHtml(q.content)" />
-                <div v-else class="text-caption text-medium-emphasis font-weight-medium">سؤال مصوّر:</div>
-                <span class="score-chip font-weight-bold">({{ q.assignedMark }} درجات)</span>
-              </div>
-
-              <div v-if="q.image" class="mb-3">
-                <img :src="resolvePaperMediaUrl(q.image)" alt="صورة السؤال" class="print-question-img rounded-lg bg-white" />
-              </div>
-
-              <div
-                v-if="!(!q.content && q.image) && ((q.options && q.options.length > 0) || q.questionType === 'mcq' || q.questionType === 'Single Choice' || q.questionType === 'Multiple Choice')"
-                class="options-grid mt-3"
-              >
-                <div v-for="(opt, idx) in q.options" :key="opt.id || idx" class="option-pill d-flex align-center">
-                  <span class="option-circle me-2 flex-shrink-0">{{ ['أ', 'ب', 'ج', 'د', 'هـ', 'و'][idx] || idx + 1 }}</span>
-                  <div class="flex-grow-1">
-                    <span v-if="opt.text" class="font-weight-medium quran-print-text">{{ opt.text }}</span>
-                    <div v-if="opt.image" class="mt-1">
-                      <img :src="resolvePaperMediaUrl(opt.image)" alt="صورة الخيار" class="print-option-img rounded" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="footer mt-12 text-center text-body-2 pt-6 border-t border-slate-200">
-        <p class="font-weight-bold text-medium-emphasis mb-0">*** انتهت الأسئلة - مع تمنياتنا بالتوفيق والنجاح ***</p>
-      </div>
     </div>
 
     <div v-else class="text-center py-12 main-card rounded-2xl">
@@ -316,9 +349,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '@/stores/dataStore'
 import { examsService } from '@/services/examsService'
 import YemeniOfficialQuestionPaper from '@/components/omr_templates/YemeniOfficialQuestionPaper.vue'
-import { resolvePaperMediaUrl } from '@/components/omr_templates/questionPaperEngine'
 import { captureOfficialQuestionPaperCanvases, downloadCanvasesAsPdf } from '@/components/omr_templates/questionPaperExporter'
-import { printElementInIframe } from './utils/dialogPrintHelper'
 
 const props = defineProps({
   dialogMode: { type: Boolean, default: false },
@@ -338,16 +369,16 @@ const allVersions = ref([])
 const activeVersionId = ref(null)
 const auxiliaryAssets = ref([])
 const subjectName = ref('')
-const levelName = ref('')
 
 // Print layout controls
 const officialPaperRef = ref(null)
-const classicPaperRef = ref(null)
 const viewMode = ref('official_a3')
 const showStudentBar = ref(true)
 const calculatorPolicy = ref('none')
 const showWatermark = ref(true)
 const densityMode = ref('auto')
+const settingsMenuOpen = ref(false)
+const exportMenuOpen = ref(false)
 const exportingImage = ref(false)
 const exportingPdf = ref(false)
 const exportingBatchPdf = ref(false)
@@ -390,12 +421,6 @@ const stageTitleText = computed(() => {
   if (!exam.value) return ''
   if (exam.value.classTrackName) return `اختبار ${exam.value.classTrackName}`
   return exam.value.title || 'اختبار الشهادة العامة'
-})
-
-const ministryHeading = computed(() => {
-  if (exam.value?.institution_type === 'institute') return 'الجمهورية اليمنية - وزارة التعليم الفني والتدريب المهني'
-  if (exam.value?.institution_type === 'university') return 'الجمهورية اليمنية - وزارة التعليم العالي والبحث العلمي'
-  return 'الجمهورية اليمنية - وزارة التربية والتعليم'
 })
 
 const totalScore = computed(() =>
@@ -460,9 +485,6 @@ async function loadQuestionsPrintData() {
     if (props.examData && props.examData.id) {
       exam.value = props.examData
       subjectName.value = props.examData.subjectName || props.examData.subject_name || 'المادة الدراسية'
-      levelName.value = props.examData.institution_type === 'institute'
-        ? (props.examData.specialization_name || props.examData.curriculum_name || 'التخصص المهني')
-        : (props.examData.classTrackName || props.examData.class_track_name || props.examData.level_name || 'الصف العام')
       auxiliaryAssets.value = Array.isArray(props.examData.auxiliary_assets) ? props.examData.auxiliary_assets : []
       detectCalculatorPolicy(subjectName.value, props.examData.title)
 
@@ -483,9 +505,6 @@ async function loadQuestionsPrintData() {
       if (details && details.id) {
         exam.value = details
         subjectName.value = details.subjectName || 'المادة الدراسية'
-        levelName.value = details.institution_type === 'institute'
-          ? (details.specialization_name || details.curriculum_name || 'التخصص المهني')
-          : (details.classTrackName || details.level_name || 'الصف العام')
         auxiliaryAssets.value = Array.isArray(details.auxiliary_assets) ? details.auxiliary_assets : []
         allVersions.value = details.versions || []
         detectCalculatorPolicy(subjectName.value, details.title)
@@ -514,7 +533,6 @@ async function loadQuestionsPrintData() {
     if (!loadedExam) return
     exam.value = loadedExam
     subjectName.value = loadedExam.subject_name || 'المادة الدراسية'
-    levelName.value = loadedExam.level_name || 'الصف العام'
   } catch (err) {
     console.error('Error loading print view:', err)
   } finally {
@@ -534,14 +552,8 @@ watch(
 )
 
 const print = async () => {
-  if (viewMode.value !== 'classic' && officialPaperRef.value?.printOfficialPaper) {
+  if (officialPaperRef.value?.printOfficialPaper) {
     await officialPaperRef.value.printOfficialPaper()
-    return
-  }
-  if (props.dialogMode && classicPaperRef.value) {
-    await printElementInIframe(classicPaperRef.value, {
-      title: `ورقة_الأسئلة_${exam.value?.title || ''}_${activeVersionCode.value || ''}`,
-    })
     return
   }
   window.print()
@@ -661,6 +673,16 @@ const downloadBatchOfficialPdf = async () => {
   color: rgb(var(--v-theme-on-surface));
 }
 
+.sticky-dialog-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+}
+
+.toolbar-action-btn {
+  height: 36px !important;
+}
+
 .main-card {
   background: rgb(var(--v-theme-surface)) !important;
   border: 1px solid rgba(var(--v-border-color), 0.12);
@@ -670,81 +692,16 @@ const downloadBatchOfficialPdf = async () => {
 .official-paper-scroll-host {
   width: 100%;
   overflow-x: auto;
-  padding: 12px 4px 28px 4px;
+  padding: 14px 8px 24px 8px;
   background: rgba(15, 23, 42, 0.04);
-  border-radius: 16px;
+  border-radius: 14px;
 }
 
-.print-paper-sheet {
-  background: rgb(var(--v-theme-surface)) !important;
-  max-width: 210mm;
-  min-height: 297mm;
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-}
-
-.paper-badge {
-  padding: 4px 12px;
-  border-radius: 8px;
-  background: rgba(var(--v-theme-primary), 0.08);
-  font-size: 0.85rem;
-}
+.gap-1 { gap: 4px; }
+.gap-2 { gap: 8px; }
+.gap-3 { gap: 12px; }
 
 .border-subtle {
   border: 1px solid rgba(var(--v-border-color), 0.15);
-}
-
-.q-number-badge {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: rgb(var(--v-theme-primary));
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.9rem;
-}
-
-.score-chip {
-  font-size: 0.8rem;
-  color: rgb(var(--v-theme-primary));
-  white-space: nowrap;
-}
-
-.print-question-img {
-  max-width: 100%;
-  height: auto;
-  display: block;
-}
-
-.print-option-img {
-  max-width: 180px;
-  max-height: 90px;
-  object-fit: contain;
-}
-
-.options-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.option-pill {
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(var(--v-border-color), 0.15);
-}
-
-.option-circle {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  background: rgba(var(--v-theme-primary), 0.12);
-  color: rgb(var(--v-theme-primary));
-  font-weight: 800;
-  font-size: 0.8rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
 </style>
