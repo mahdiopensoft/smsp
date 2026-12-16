@@ -10,6 +10,7 @@ import base64
 import json
 import logging
 import os
+import re
 import tempfile
 import time
 import uuid
@@ -192,12 +193,12 @@ def _process_and_grade_image_file(
             candidate_seats.append(clean_b)
             if len(clean_b) >= 6 and clean_b[:6].isdigit():
                 candidate_seats.append(clean_b[:6])
-    # Extract seat/secret code from authentic Ministry compact format (e.g. '7P.1N300001' or '1P.1N94101')
+    # Extract seat/secret code from authentic Ministry compact format (e.g. '7P.1N300001' or '1P.1N100' or '1P.AN100')
     # Keep pure numeric 1D seat barcode ahead of QR fallback when both exist
     has_pure_numeric_barcode = bool(barcode_val and barcode_val.strip().isdigit())
     for raw_code in (barcode_val, qr_val):
         if raw_code:
-            m_ministry = re.search(r'(\d+)P\.(\d+)N(\d+)', str(raw_code), re.IGNORECASE)
+            m_ministry = _MINISTRY_COMPACT_RE.search(str(raw_code))
             if m_ministry:
                 extracted_n = m_ministry.group(3)
                 if has_pure_numeric_barcode:
@@ -1331,6 +1332,386 @@ def _rank_templates_by_physical_footprint(
     return ranked
 
 
+_GENERIC_MINISTRY_DEMO_CODES = frozenset({"41848501164148", "YE-MOE-1444-418485-SUB1"})
+_MINISTRY_COMPACT_RE = re.compile(r"(?:^|\b)(\d+)\s*P\.([A-Za-z0-9]+)N(\d+)(?:\b|$)", re.IGNORECASE)
+
+_CODE128_PATTERNS = {
+    "212222": 0, "222122": 1, "222221": 2, "121223": 3, "121322": 4, "131222": 5,
+    "122213": 6, "122312": 7, "132212": 8, "221213": 9, "221312": 10, "231212": 11,
+    "112232": 12, "122132": 13, "122231": 14, "113222": 15, "123122": 16, "123221": 17,
+    "223211": 18, "221132": 19, "221231": 20, "213212": 21, "223112": 22, "312131": 23,
+    "311222": 24, "321122": 25, "321221": 26, "312212": 27, "322112": 28, "322211": 29,
+    "212123": 30, "212321": 31, "232121": 32, "111323": 33, "131123": 34, "131321": 35,
+    "112313": 36, "132113": 37, "132311": 38, "211313": 39, "231113": 40, "231311": 41,
+    "112133": 42, "112331": 43, "132131": 44, "113123": 45, "113321": 46, "133121": 47,
+    "313121": 48, "211331": 49, "231131": 50, "213113": 51, "213311": 52, "213131": 53,
+    "311123": 54, "311321": 55, "331121": 56, "312113": 57, "312311": 58, "332111": 59,
+    "314111": 60, "221411": 61, "431111": 62, "111224": 63, "111422": 64, "121124": 65,
+    "121421": 66, "141122": 67, "141221": 68, "112214": 69, "112412": 70, "122114": 71,
+    "122411": 72, "142112": 73, "142211": 74, "241211": 75, "221114": 76, "413111": 77,
+    "241112": 78, "134111": 79, "111242": 80, "121142": 81, "121241": 82, "114212": 83,
+    "124112": 84, "124211": 85, "411212": 86, "421112": 87, "421211": 88, "212141": 89,
+    "214121": 90, "412121": 91, "111143": 92, "111341": 93, "131141": 94, "114113": 95,
+    "114311": 96, "411113": 97, "411311": 98, "113141": 99, "114131": 100, "311141": 101,
+    "411131": 102, "211412": 103, "211214": 104, "211232": 105,
+}
+
+
+def _extract_ministry_seat_candidates(*raw_codes) -> list:
+    """
+    Extract verified numeric seat/secret candidates from raw barcode/QR values in priority order:
+      1) Pure numeric 1D barcodes (e.g., '100'), excluding generic ministry demo numbers.
+      2) Structured/compact codes: 'EXAM_12_VER_A_SEAT_100', 'CODE|A|100', '1P.1N100', '1P.PAT09N100'.
+    """
+    numeric_first = []
+    structured_next = []
+    for raw in raw_codes:
+        val = str(raw or "").strip()
+        if not val or val in _GENERIC_MINISTRY_DEMO_CODES or "418485" in val or "YE-MOE" in val:
+            continue
+        if val.isdigit():
+            numeric_first.append(val)
+            continue
+        m_seat = re.search(r"EXAM_\d+(?:_VER_[A-Za-z0-9]+)?_SEAT_(\d+)", val)
+        if m_seat:
+            structured_next.append(m_seat.group(1))
+        if "|" in val:
+            parts = [p.strip() for p in val.split("|")]
+            if len(parts) >= 3 and parts[2].isdigit():
+                structured_next.append(parts[2])
+        m_ministry = _MINISTRY_COMPACT_RE.search(val)
+        if m_ministry:
+            structured_next.append(m_ministry.group(3))
+
+    dedup = []
+    seen = set()
+    for s in numeric_first + structured_next:
+        if s and s not in seen:
+            seen.add(s)
+            dedup.append(s)
+    return dedup
+
+
+def _decode_code128_widths(widths: list):
+    """Validate Code-128 Stop pattern and Mod-103 checksum and decode A/B/C payload."""
+    if len(widths) < 25 or (len(widths) - 7) % 6 != 0:
+        return None
+    stop_grp = widths[-7:]
+    stop_unit = sum(stop_grp) / 13.0
+    if stop_unit <= 0:
+        return None
+    stop_norm = "".join(str(max(1, min(4, int(round(x / stop_unit))))) for x in stop_grp)
+    if stop_norm != "2331112":
+        return None
+
+    syms = []
+    for pos in range(0, len(widths) - 7, 6):
+        grp = widths[pos:pos + 6]
+        unit = sum(grp) / 11.0
+        if unit <= 0:
+            return None
+        norm = "".join(str(max(1, min(4, int(round(x / unit))))) for x in grp)
+        val = _CODE128_PATTERNS.get(norm)
+        if val is None:
+            return None
+        syms.append(val)
+
+    if len(syms) < 3 or syms[0] not in (103, 104, 105):
+        return None
+    csum = syms[0]
+    data_syms = syms[1:-1]
+    for i, s in enumerate(data_syms, start=1):
+        csum += i * s
+    if (csum % 103) != syms[-1]:
+        return None
+
+    mode = "A" if syms[0] == 103 else ("B" if syms[0] == 104 else "C")
+    out = []
+    for s in data_syms:
+        if s in (98, 102):
+            continue
+        if mode == "C":
+            if s == 100:
+                mode = "B"
+            elif s == 101:
+                mode = "A"
+            elif s <= 99:
+                out.append(f"{s:02d}")
+        elif mode == "B":
+            if s == 99:
+                mode = "C"
+            elif s == 101:
+                mode = "A"
+            elif s <= 95:
+                out.append(chr(s + 32))
+        else:
+            if s == 99:
+                mode = "C"
+            elif s == 100:
+                mode = "B"
+            elif s <= 63:
+                out.append(chr(s + 32))
+    decoded = "".join(out).strip()
+    return decoded or None
+
+
+def _decode_code128_band(roi_gray) -> str:
+    """Decode a horizontal 1D Code-128 barcode crop using pure OpenCV/NumPy with Mod-103 verification."""
+    import cv2
+    import numpy as np
+
+    if roi_gray is None or roi_gray.size == 0:
+        return ""
+    rh, rw = roi_gray.shape[:2]
+    if rh < 6 or rw < 30:
+        return ""
+
+    target_w = max(rw * 10, 1200)
+    for y0_f, y1_f in ((0.30, 0.70), (0.20, 0.55), (0.45, 0.80)):
+        band = roi_gray[int(rh * y0_f):max(int(rh * y1_f), int(rh * y0_f) + 2), :]
+        if band.size == 0:
+            continue
+        prof = band.mean(axis=0).astype(np.float32)
+        p10, p90 = float(np.percentile(prof, 10)), float(np.percentile(prof, 90))
+        if p90 - p10 < 28.0:
+            continue
+        up = cv2.resize(prof[None, :], (target_w, 1), interpolation=cv2.INTER_CUBIC)[0]
+        otsu_thr, _ = cv2.threshold(np.clip(up, 0, 255).astype(np.uint8), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        mid_thr = (p10 + p90) / 2.0
+        for thr in (float(otsu_thr), mid_thr):
+            bits = (up < thr).astype(np.uint8)
+            idx = np.where(np.diff(bits) != 0)[0] + 1
+            starts = np.concatenate(([0], idx))
+            ends = np.concatenate((idx, [len(bits)]))
+            runs = [(int(bits[s]), int(e - s)) for s, e in zip(starts, ends)]
+            while runs and runs[0][0] == 0:
+                runs.pop(0)
+            while runs and runs[-1][0] == 0:
+                runs.pop()
+            if len(runs) < 25 or (len(runs) - 7) % 6 != 0:
+                continue
+            widths = [r[1] for r in runs]
+            res = _decode_code128_widths(widths) or _decode_code128_widths(widths[::-1])
+            if res:
+                return res
+    return ""
+
+
+def _scan_1d_code128_opencv(img) -> list:
+    """Fallback 1D Code-128 scan across Yemeni Ministry & generic barcode header/footer zones."""
+    import cv2
+
+    gh0, gw0 = img.shape[:2]
+    orientations = (
+        (img, cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE), cv2.rotate(img, cv2.ROTATE_90_COUNTERCLOCKWISE))
+        if gh0 > gw0 * 1.15 else (img,)
+    )
+    zones = (
+        (0.02, 0.11, 0.48, 0.86),  # Top-Right (seat number / EXAM barcode)
+        (0.02, 0.11, 0.06, 0.34),  # Top-Left (sheet/model compact code)
+        (0.78, 0.94, 0.04, 0.32),  # Bottom-Left (A5 footer 1D barcode)
+        (0.88, 0.99, 0.12, 0.56),  # Bottom inverted Top-Right mirror
+    )
+    found = []
+    seen = set()
+    for view in orientations:
+        gray = cv2.cvtColor(view, cv2.COLOR_BGR2GRAY) if len(view.shape) == 3 else view
+        gh, gw = gray.shape[:2]
+        for y0, y1, x0, x1 in zones:
+            roi = gray[int(gh * y0):int(gh * y1), int(gw * x0):int(gw * x1)]
+            val = _decode_code128_band(roi)
+            if val and val not in seen:
+                seen.add(val)
+                found.append(val)
+        if found:
+            break
+    return found
+
+
+def _detect_qr_opencv_multiscale(img) -> tuple:
+    """Run cv2.QRCodeDetector on full frame and fall back to upscaled corner crops if needed."""
+    import cv2
+
+    detector = cv2.QRCodeDetector()
+    ih, iw = img.shape[:2]
+    for src, ox, oy, scale in [
+        (img, 0, 0, 1.0),
+        (img[int(ih * 0.65):ih, int(iw * 0.72):iw], int(iw * 0.72), int(ih * 0.65), 2.0),
+        (img[0:int(ih * 0.35), 0:int(iw * 0.28)], 0, 0, 2.0),
+    ]:
+        if src is None or src.size == 0:
+            continue
+        target = cv2.resize(src, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC) if scale != 1.0 else src
+        try:
+            data, pts, _ = detector.detectAndDecode(target)
+            if data and data.strip():
+                cx, cy = None, None
+                if pts is not None and pts.size >= 8:
+                    cx = float(pts[0][:, 0].mean()) / scale + ox
+                    cy = float(pts[0][:, 1].mean()) / scale + oy
+                return data.strip(), cx, cy
+        except Exception:
+            continue
+    return "", None, None
+
+
+def _scan_sheet_barcodes_and_qr(
+    img,
+    *,
+    fast_half_pass: bool = False,
+    enable_ocr_fallback: bool = False,
+) -> dict:
+    """
+    Unified barcode & QR scanner shared by `_detect_template_from_sheet` and `_read_fast_sheet_codes`:
+      zxingcpp (with optional 0.5x fast pass on >2200px scans) -> pyzbar -> cv2.QRCodeDetector ->
+      pure-OpenCV 1D Code-128 fallback -> optional pytesseract fallback.
+    """
+    import cv2
+
+    ih, iw = img.shape[:2]
+    is_portrait_scan = ih > iw * 1.15
+    detected_barcode = ""
+    detected_qr = ""
+    found_codes = []
+    has_horizontal_1d_barcode = False
+    qr_in_a4_bottom_right = False
+    qr_cx, qr_cy = None, None
+
+    def _record_1d(code_str: str, fmt: str):
+        nonlocal detected_barcode
+        if not detected_barcode or (code_str.isdigit() and not detected_barcode.isdigit()):
+            detected_barcode = code_str
+        found_codes.append((code_str, fmt))
+
+    def _run_zxing(src_img, scale_back: float = 1.0):
+        nonlocal detected_qr, has_horizontal_1d_barcode, qr_in_a4_bottom_right, qr_cx, qr_cy
+        try:
+            import zxingcpp
+            for zr in zxingcpp.read_barcodes(src_img):
+                txt = (zr.text or "").strip()
+                if not txt:
+                    continue
+                fmt = str(zr.format).upper()
+                is_2d = ("QR" in fmt or "MATRIX" in fmt or "AZTEC" in fmt)
+                try:
+                    pos = zr.position
+                    dx = abs(pos.top_right.x - pos.top_left.x)
+                    dy = abs(pos.bottom_left.y - pos.top_left.y)
+                    cx = ((pos.top_left.x + pos.bottom_right.x) / 2.0) * scale_back
+                    cy = ((pos.top_left.y + pos.bottom_right.y) / 2.0) * scale_back
+                    if is_2d:
+                        if qr_cx is None:
+                            qr_cx, qr_cy = cx, cy
+                        if is_portrait_scan and cx > 0.65 * iw and cy > 0.72 * ih:
+                            qr_in_a4_bottom_right = True
+                    elif dx > dy * 1.3:
+                        has_horizontal_1d_barcode = True
+                except Exception:
+                    pass
+                if is_2d:
+                    if not detected_qr:
+                        detected_qr = txt
+                    found_codes.append((txt, fmt))
+                else:
+                    _record_1d(txt, fmt)
+                logger.info("Auto-detected code via zxingcpp: %s (%s)", txt, zr.format)
+        except Exception as z_err:
+            logger.debug("zxingcpp scan error: %s", z_err)
+
+    def _has_complete_identity() -> bool:
+        return (
+            (bool(detected_qr) and "|" in detected_qr and len([p for p in detected_qr.split("|") if p.strip()]) >= 3)
+            or (bool(detected_barcode) and "EXAM_" in detected_barcode and "_SEAT_" in detected_barcode)
+        )
+
+    if fast_half_pass and max(ih, iw) > 2200:
+        half_img = cv2.resize(img, (iw // 2, ih // 2), interpolation=cv2.INTER_AREA)
+        _run_zxing(half_img, scale_back=2.0)
+
+    if not fast_half_pass or not _has_complete_identity():
+        _run_zxing(img, scale_back=1.0)
+
+    if not _has_complete_identity() and (not detected_barcode or not detected_qr):
+        try:
+            from pyzbar import pyzbar
+            for b in pyzbar.decode(img):
+                c = b.data.decode("utf-8", errors="ignore").strip()
+                b_type = str(b.type).upper()
+                if not c:
+                    continue
+                if "QR" in b_type:
+                    if not detected_qr:
+                        detected_qr = c
+                        try:
+                            rect = b.rect
+                            qr_cx = rect.left + rect.width / 2.0
+                            qr_cy = rect.top + rect.height / 2.0
+                        except Exception:
+                            pass
+                    found_codes.append((c, b_type))
+                else:
+                    _record_1d(c, b_type)
+                logger.info("Auto-detected code via pyzbar: %s (%s)", c, b_type)
+        except Exception as b_err:
+            logger.debug("pyzbar scan error: %s", b_err)
+
+    if not detected_qr:
+        qr_txt, cx_cv, cy_cv = _detect_qr_opencv_multiscale(img)
+        if qr_txt:
+            detected_qr = qr_txt
+            qr_cx, qr_cy = cx_cv, cy_cv
+            found_codes.append((detected_qr, "QR_CV2"))
+            logger.info("Auto-detected QR via cv2: %s", detected_qr)
+
+    # Pure-OpenCV Code-128 fallback when zxingcpp/pyzbar are missing or missed 1D barcodes
+    if not detected_barcode:
+        for c128_val in _scan_1d_code128_opencv(img):
+            has_horizontal_1d_barcode = True
+            _record_1d(c128_val, "CODE128_CV2")
+            logger.info("Auto-detected 1D Code-128 via cv2 fallback: %s", c128_val)
+
+    if enable_ocr_fallback and not detected_barcode and not detected_qr:
+        try:
+            import pytesseract
+            bc_roi = img[int(ih * 0.65):int(ih * 0.98), int(iw * 0.03):int(iw * 0.40)]
+            ocr_txt = pytesseract.image_to_string(bc_roi).strip()
+            m_ocr = re.search(r"EXAM_\d+_VER_[A-Za-z0-9]+(_SEAT_\d+)?", ocr_txt)
+            if m_ocr:
+                detected_barcode = m_ocr.group(0)
+                found_codes.append((detected_barcode, "OCR"))
+                logger.info("Auto-detected exam barcode via OCR fallback: %s", detected_barcode)
+        except Exception as ocr_err:
+            logger.debug("OCR barcode fallback error: %s", ocr_err)
+
+    detected_code = None
+    for c, _ in found_codes:
+        if "EXAM_" in c:
+            detected_code = c
+            break
+    if not detected_code:
+        for c, _ in found_codes:
+            if "|" in c and "YE-MOE" not in c:
+                detected_code = c
+                break
+    if not detected_code and detected_barcode and detected_barcode not in _GENERIC_MINISTRY_DEMO_CODES:
+        detected_code = detected_barcode
+    if not detected_code and detected_qr and detected_qr not in _GENERIC_MINISTRY_DEMO_CODES:
+        detected_code = detected_qr
+    if not detected_code:
+        detected_code = detected_barcode or detected_qr or (found_codes[0][0] if found_codes else None)
+
+    return {
+        "detected_code": detected_code,
+        "detected_barcode": detected_barcode,
+        "detected_qr": detected_qr,
+        "found_codes": found_codes,
+        "has_horizontal_1d_barcode": has_horizontal_1d_barcode,
+        "qr_in_a4_bottom_right": qr_in_a4_bottom_right,
+        "qr_cx": qr_cx,
+        "qr_cy": qr_cy,
+    }
+
+
 def _detect_template_from_sheet(
     image_path: str,
     requested_template_id: str = "",
@@ -1674,112 +2055,16 @@ def _detect_template_from_sheet(
             return None, v_q_cnt
 
     # ── 2. كشف الباركود والـ QR + تمييز مقاس الورقة (A4 طولي مقابل A5 عرضي) ─────
-    detected_code = None
-    found_codes = []
-    has_horizontal_1d_barcode = False
-    qr_in_a4_bottom_right = False
-    is_portrait_scan = (h > w * 1.15)
-    try:
-        import zxingcpp
-        for zr in zxingcpp.read_barcodes(img):
-            if zr.text and zr.text.strip():
-                txt = zr.text.strip()
-                fmt = str(zr.format).upper()
-                try:
-                    pos = zr.position
-                    dx = abs(pos.top_right.x - pos.top_left.x)
-                    dy = abs(pos.bottom_left.y - pos.top_left.y)
-                    cx = (pos.top_left.x + pos.bottom_right.x) / 2.0
-                    cy = (pos.top_left.y + pos.bottom_right.y) / 2.0
-                    if "QR" in fmt or "MATRIX" in fmt or "AZTEC" in fmt:
-                        if is_portrait_scan and cx > 0.65 * w and cy > 0.72 * h:
-                            qr_in_a4_bottom_right = True
-                    else:
-                        if dx > dy * 1.3:
-                            has_horizontal_1d_barcode = True
-                except Exception:
-                    pass
-                if "QR" in fmt or "MATRIX" in fmt or "AZTEC" in fmt:
-                    if not detected_qr:
-                        detected_qr = txt
-                else:
-                    # Prefer pure numeric 1D seat barcode (e.g. '94101') over alphanumeric model barcode (e.g. '1P.1N...')
-                    if not detected_barcode or (txt.isdigit() and not detected_barcode.isdigit()):
-                        detected_barcode = txt
-                found_codes.append((txt, fmt))
-                logger.info("Auto-detected code via zxingcpp: %s (%s)", txt, zr.format)
-    except Exception as z_err:
-        logger.debug("zxingcpp scan error: %s", z_err)
-
     # كل أوراق الإجابة الوزارية (سواء طُبعت على A5 عرضي 210×148.5 أو A4 عرضي 297×210)
     # تحمل نفس النسبة الهندسية (1:√2) وتُحاذيها Homography الزوايا الأربع بدقة 0.00 مم على القالب المعياري!
     detected_paper_size = "A5"
-
-    # Skip slow 600ms full-frame pyzbar scan when zxingcpp ALREADY extracted complete exam+version+seat identity
-    has_complete_zxing_identity = (
-        (bool(detected_qr) and "|" in detected_qr and len([p for p in detected_qr.split("|") if p.strip()]) >= 3)
-        or (bool(detected_barcode) and "EXAM_" in detected_barcode and "_SEAT_" in detected_barcode)
-    )
-    if not has_complete_zxing_identity and (not detected_barcode or not detected_qr):
-        try:
-            from pyzbar import pyzbar
-            for b in pyzbar.decode(img):
-                c = b.data.decode("utf-8", errors="ignore").strip()
-                b_type = str(b.type).upper()
-                if c:
-                    if "QR" in b_type:
-                        if not detected_qr:
-                            detected_qr = c
-                    else:
-                        if not detected_barcode or (c.isdigit() and not detected_barcode.isdigit()):
-                            detected_barcode = c
-                    found_codes.append((c, b_type))
-                    logger.info("Auto-detected code via pyzbar: %s (%s)", c, b_type)
-        except Exception as b_err:
-            logger.debug("pyzbar scan error: %s", b_err)
-
-    if not detected_qr:
-        try:
-            qr_detector = cv2.QRCodeDetector()
-            data, _, _ = qr_detector.detectAndDecode(img)
-            if data:
-                detected_qr = data.strip()
-                found_codes.append((detected_qr, "QR_CV2"))
-                logger.info("Auto-detected QR via cv2: %s", detected_qr)
-        except Exception as q_err:
-            logger.debug("cv2 QR scan error: %s", q_err)
-
-    import re
-    if not detected_barcode and not detected_qr:
-        try:
-            import pytesseract
-            # فحص حجرة الباركود النصية أسفل يسار الورقة (OCR Barcode Text Fallback)
-            bc_roi = img[int(h * 0.65):int(h * 0.98), int(w * 0.03):int(w * 0.40)]
-            ocr_txt = pytesseract.image_to_string(bc_roi).strip()
-            m_ocr = re.search(r"EXAM_\d+_VER_[A-Za-z0-9]+(_SEAT_\d+)?", ocr_txt)
-            if m_ocr:
-                detected_barcode = m_ocr.group(0)
-                found_codes.append((detected_barcode, "OCR"))
-                logger.info("Auto-detected exam barcode via OCR fallback: %s", detected_barcode)
-        except Exception as ocr_err:
-            logger.debug("OCR barcode fallback error: %s", ocr_err)
-
-    # اختيار الكود الأنسب للتعرف على القالب (detected_code)
-    for c, _ in found_codes:
-        if "EXAM_" in c:
-            detected_code = c
-            break
-    if not detected_code:
-        for c, _ in found_codes:
-            if "|" in c and "YE-MOE" not in c:
-                detected_code = c
-                break
-    if not detected_code and detected_barcode and detected_barcode not in ("41848501164148", "YE-MOE-1444-418485-SUB1"):
-        detected_code = detected_barcode
-    if not detected_code and detected_qr and detected_qr not in ("41848501164148", "YE-MOE-1444-418485-SUB1"):
-        detected_code = detected_qr
-    if not detected_code:
-        detected_code = detected_barcode or detected_qr or (found_codes[0][0] if found_codes else None)
+    scan_res = _scan_sheet_barcodes_and_qr(img, fast_half_pass=False, enable_ocr_fallback=True)
+    detected_code = scan_res["detected_code"]
+    detected_barcode = scan_res["detected_barcode"]
+    detected_qr = scan_res["detected_qr"]
+    found_codes = scan_res["found_codes"]
+    has_horizontal_1d_barcode = scan_res["has_horizontal_1d_barcode"]
+    qr_in_a4_bottom_right = scan_res["qr_in_a4_bottom_right"]
 
     # ── 3. التحقق الصارم (Strict Verification) ─────────────────────────
     # رفض أي ورقة لا تحتوي على باركود أو رمز QR معتمد ومسجل رسمياً بالنظام
@@ -1887,31 +2172,50 @@ def _detect_template_from_sheet(
                 logger.debug("Error resolving exam QR: %s", qr_err)
                 return _make_ret(None, detected_code, 0)
 
-    # ── 3.3 مطابقة رقم جلوس طالب مسجل في النظام (مقيد بالاختبار المحدد إن وجد!) ──
+    # ── 3.3 مطابقة رقم جلوس طالب مسجل في النظام (بصيغة رقمية أو وزارية مثل 1P.1N100 — مقيد بالاختبار المحدد إن وجد!) ──
     try:
         from exams.models.StudentExamRegistration import StudentExamRegistration
-        clean_seat = str(detected_code).strip() if detected_code else ""
-        if clean_seat and clean_seat.isdigit():
+        seat_candidates = _extract_ministry_seat_candidates(
+            detected_code,
+            detected_barcode,
+            detected_qr,
+            *[c for c, _ in found_codes],
+        )
+        if seat_candidates:
             reg_qs = StudentExamRegistration.objects.filter(
-                seatNumber=clean_seat, is_deleted=False
+                seatNumber__in=seat_candidates, is_deleted=False
             ).select_related('examVersion__exam')
 
-            reg_match = None
+            ex_int = None
             if exam_id:
                 try:
-                    reg_match = reg_qs.filter(examVersion__exam_id=int(exam_id)).first()
+                    ex_int = int(exam_id)
                 except (ValueError, TypeError):
-                    reg_match = None
+                    ex_int = None
 
-            if reg_match and reg_match.examVersion:
-                ex_obj = reg_match.examVersion.exam
-                tpl_match, v_q_cnt = _resolve_or_build_exam_template(ex_obj, reg_match.examVersion)
-                if tpl_match and v_q_cnt > 0:
-                    logger.info(
-                        "Auto-bound sheet via student seat %s + exam_id=%s to template: %s (%d Qs)",
-                        clean_seat, ex_obj.id, tpl_match.name, v_q_cnt
+            if ex_int is not None:
+                reg_match = None
+                for cand_s in seat_candidates:
+                    reg_match = reg_qs.filter(examVersion__exam_id=ex_int, seatNumber=cand_s).first()
+                    if reg_match:
+                        break
+                if reg_match and reg_match.examVersion:
+                    ex_obj = reg_match.examVersion.exam
+                    tpl_match, v_q_cnt = _resolve_or_build_exam_template(ex_obj, reg_match.examVersion)
+                    if tpl_match and v_q_cnt > 0:
+                        logger.info(
+                            "Auto-bound sheet via student seat %s + exam_id=%s to template: %s (%d Qs)",
+                            reg_match.seatNumber, ex_obj.id, tpl_match.name, v_q_cnt
+                        )
+                        return _make_ret(tpl_match, detected_code, v_q_cnt)
+                other_reg = reg_qs.exclude(examVersion__exam_id=ex_int).first()
+                if other_reg:
+                    logger.warning(
+                        "التحقق الصارم (Cross-Exam): رقم الجلوس %s غير مسجل في الاختبار %s بل في الاختبار %s (%s). تم رفض الورقة.",
+                        seat_candidates, ex_int, other_reg.examVersion.exam_id,
+                        getattr(other_reg.examVersion.exam, "title", ""),
                     )
-                    return _make_ret(tpl_match, detected_code, v_q_cnt)
+                    return _make_ret(None, detected_code, 0)
             else:
                 all_regs = [r for r in reg_qs if r.examVersion and r.examVersion.exam]
                 by_exam = {}
@@ -1924,14 +2228,14 @@ def _detect_template_from_sheet(
                     if tpl_match and v_q_cnt > 0:
                         logger.info(
                             "Auto-bound sheet via unique student seat %s (exam %s) to template: %s (%d Qs)",
-                            clean_seat, ex_obj.id, tpl_match.name, v_q_cnt
+                            only_reg.seatNumber, ex_obj.id, tpl_match.name, v_q_cnt
                         )
                         return _make_ret(tpl_match, detected_code, v_q_cnt)
                 elif len(by_exam) > 1:
                     # الطالب مسجل في عدة اختبارات ولم يُمرر exam_id: نجهز قوالب كل اختباراته ونترك Step 6 (بصمة الدوائر) تختار القالب الفيزيائي المطابق!
                     logger.info(
-                        "Seat %s is registered in %d exams %s without matching exam_id=%s — deferring to physical bubble footprint matcher",
-                        clean_seat, len(by_exam), list(by_exam.keys()), exam_id
+                        "Seats %s are registered in %d exams %s without matching exam_id=%s — deferring to physical bubble footprint matcher",
+                        seat_candidates, len(by_exam), list(by_exam.keys()), exam_id
                     )
                     for r in by_exam.values():
                         _resolve_or_build_exam_template(r.examVersion.exam, r.examVersion)
@@ -2315,114 +2619,26 @@ def _extract_exam_identity_prefixes(*codes, exam_id=None) -> set:
 
 def _read_fast_sheet_codes(img) -> tuple:
     """
-    Fast QR/Barcode extraction (zxingcpp primary, pyzbar/cv2 fallback only when incomplete).
+    Fast QR/Barcode extraction using shared `_scan_sheet_barcodes_and_qr`
+    (0.5x fast zxingcpp pass on >2200px scans + pyzbar/cv2/Code-128 fallbacks).
     Also auto-normalizes 90° portrait and 180° upside-down scans (QR in Top-Left instead of Bottom-Right)
     so cached-template fiducial alignment receives a canonical upright landscape image in <5 ms.
     """
     import cv2
 
-    # 1. If A5 sheet was scanned in portrait (h > w * 1.15), rotate 90° CW once
     ih, iw = img.shape[:2]
     if ih > iw * 1.15:
         img = cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE)
         ih, iw = img.shape[:2]
 
-    detected_barcode = ""
-    detected_qr = ""
-    found_codes = []
-    qr_cx, qr_cy = None, None
-
-    def _run_zxing(src_img, scale_back: float = 1.0):
-        nonlocal detected_barcode, detected_qr, qr_cx, qr_cy
-        try:
-            import zxingcpp
-            for zr in zxingcpp.read_barcodes(src_img):
-                txt = (zr.text or "").strip()
-                if not txt:
-                    continue
-                fmt = str(zr.format).upper()
-                if "QR" in fmt or "MATRIX" in fmt or "AZTEC" in fmt:
-                    if not detected_qr:
-                        detected_qr = txt
-                        try:
-                            pos = zr.position
-                            qr_cx = ((pos.top_left.x + pos.bottom_right.x) / 2.0) * scale_back
-                            qr_cy = ((pos.top_left.y + pos.bottom_right.y) / 2.0) * scale_back
-                        except Exception:
-                            pass
-                else:
-                    if not detected_barcode or (txt.isdigit() and not detected_barcode.isdigit()):
-                        detected_barcode = txt
-                found_codes.append((txt, fmt))
-        except Exception:
-            pass
-
-    def _is_complete_identity() -> bool:
-        return (
-            (bool(detected_qr) and "|" in detected_qr and len([p for p in detected_qr.split("|") if p.strip()]) >= 3)
-            or (bool(detected_barcode) and "EXAM_" in detected_barcode and "_SEAT_" in detected_barcode)
-        )
-
-    # Fail-safe fast pass: on huge high-DPI scans (>2200px), try 0.5x copy for QR/Barcode ONLY (~25ms).
-    # If incomplete or not found, IMMEDIATELY fall back to full 1.0x original resolution (zero missed barcodes).
-    if max(ih, iw) > 2200:
-        half_img = cv2.resize(img, (iw // 2, ih // 2), interpolation=cv2.INTER_AREA)
-        _run_zxing(half_img, scale_back=2.0)
-
-    if not _is_complete_identity():
-        _run_zxing(img, scale_back=1.0)
-
-    has_complete = _is_complete_identity()
-    if not has_complete and (not detected_barcode or not detected_qr):
-        try:
-            from pyzbar import pyzbar
-            for b in pyzbar.decode(img):
-                c = b.data.decode("utf-8", errors="ignore").strip()
-                b_type = str(b.type).upper()
-                if c:
-                    if "QR" in b_type and not detected_qr:
-                        detected_qr = c
-                        try:
-                            rect = b.rect
-                            qr_cx = rect.left + rect.width / 2.0
-                            qr_cy = rect.top + rect.height / 2.0
-                        except Exception:
-                            pass
-                    elif "QR" not in b_type and (not detected_barcode or (c.isdigit() and not detected_barcode.isdigit())):
-                        detected_barcode = c
-                    found_codes.append((c, b_type))
-        except Exception:
-            pass
-
-    if not detected_qr:
-        try:
-            data, pts, _ = cv2.QRCodeDetector().detectAndDecode(img)
-            if data:
-                detected_qr = data.strip()
-                found_codes.append((detected_qr, "QR_CV2"))
-                if pts is not None and pts.size >= 8:
-                    qr_cx = float(pts[0][:, 0].mean())
-                    qr_cy = float(pts[0][:, 1].mean())
-        except Exception:
-            pass
+    scan_res = _scan_sheet_barcodes_and_qr(img, fast_half_pass=True, enable_ocr_fallback=False)
+    qr_cx, qr_cy = scan_res["qr_cx"], scan_res["qr_cy"]
 
     # Official Yemeni A5 sheet places QR in Bottom-Right; if detected in Top-Left, sheet is inverted 180°
     if qr_cx is not None and qr_cy is not None and qr_cx < 0.45 * iw and qr_cy < 0.48 * ih:
         img = cv2.rotate(img, cv2.ROTATE_180)
 
-    detected_code = None
-    for c, _ in found_codes:
-        if "EXAM_" in c:
-            detected_code = c
-            break
-    if not detected_code:
-        for c, _ in found_codes:
-            if "|" in c and "YE-MOE" not in c:
-                detected_code = c
-                break
-    if not detected_code:
-        detected_code = detected_barcode or detected_qr or (found_codes[0][0] if found_codes else None)
-    return detected_code, detected_barcode, detected_qr, img
+    return scan_res["detected_code"], scan_res["detected_barcode"], scan_res["detected_qr"], img
 
 
 def _fast_validate_aligned_sheet_compatibility(
