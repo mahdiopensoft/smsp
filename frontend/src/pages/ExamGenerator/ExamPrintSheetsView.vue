@@ -1,5 +1,5 @@
 <template>
-  <div class="qb-print-sheets-v4" :class="dialogMode ? 'pa-2' : 'pa-4 pa-md-8'">
+  <div class="qb-print-sheets-v4" :class="dialogMode ? 'pa-1' : 'pa-4 pa-md-8'">
     <!-- Non-printable Standalone Action Header -->
     <div
       v-if="!dialogMode"
@@ -34,56 +34,83 @@
           />
         </div>
 
-        <custom-btn
-          type="show"
-          label="صورة PNG"
-          icon="mdi-image-outline"
-          variant="tonal"
-          color="teal"
-          class="font-weight-bold"
-          :loading="exportingImage"
-          :disabled="loading || !exam || exportingPdf || exportingBatchPdf"
-          :click="exportImage"
-        />
-        <custom-btn
-          type="show"
-          :label="`PDF (${sheetLayout === 'full_a4' ? 'A4' : 'A5'})`"
-          icon="mdi-file-pdf-box"
-          variant="tonal"
-          color="indigo"
-          class="font-weight-bold"
-          :loading="exportingPdf"
-          :disabled="loading || !exam || exportingImage || exportingBatchPdf"
-          :click="exportPdf"
-        />
-        <custom-btn
-          type="show"
-          :label="exportingBatchPdf ? `تجهيز PDF (${batchProgressText})...` : `تنزيل ${batchPdfCount} أوراق في PDF`"
-          icon="mdi-file-document-multiple-outline"
-          variant="tonal"
-          color="deep-orange"
-          class="font-weight-bold"
-          :loading="exportingBatchPdf"
-          :disabled="loading || !exam || exportingPdf || exportingImage"
-          :click="exportBatchPdf"
-        />
-        <custom-btn
-          type="add"
-          label="طباعة ورقة OMR"
-          icon="mdi-printer"
+        <!-- Grouped Export Menu -->
+        <v-menu location="bottom end" offset="6">
+          <template #activator="{ props: menuProps }">
+            <v-btn
+              v-bind="menuProps"
+              size="small"
+              variant="tonal"
+              color="indigo"
+              rounded="lg"
+              prepend-icon="mdi-download-outline"
+              append-icon="mdi-chevron-down"
+              class="font-weight-bold px-3 toolbar-action-btn"
+              :loading="exportingImage || exportingPdf"
+              :disabled="loading || !exam"
+            >
+              تصدير وتنزيل
+            </v-btn>
+          </template>
+          <v-card rounded="xl" elevation="8" class="border-subtle pa-2" min-width="250">
+            <v-list density="compact" class="pa-0 bg-transparent">
+              <v-list-item
+                rounded="lg"
+                :disabled="loading || !exam || exportingImage || exportingPdf"
+                @click="exportPdf"
+              >
+                <template #prepend>
+                  <v-icon color="indigo" size="20" class="me-2">mdi-file-pdf-box</v-icon>
+                </template>
+                <v-list-item-title class="text-body-2 font-weight-bold">
+                  تنزيل ملف PDF ({{ sheetLayout === 'full_a4' ? 'A4' : 'A5' }})
+                </v-list-item-title>
+                <v-list-item-subtitle class="text-caption">
+                  ملف طباعة رسمي بدقة 600 DPI
+                </v-list-item-subtitle>
+              </v-list-item>
+              <v-list-item
+                rounded="lg"
+                :disabled="loading || !exam || exportingImage || exportingPdf"
+                @click="exportImage"
+              >
+                <template #prepend>
+                  <v-icon color="teal" size="20" class="me-2">mdi-image-outline</v-icon>
+                </template>
+                <v-list-item-title class="text-body-2 font-weight-bold">
+                  تنزيل صورة PNG
+                </v-list-item-title>
+                <v-list-item-subtitle class="text-caption">
+                  صورة فائقة الدقة (600 DPI)
+                </v-list-item-subtitle>
+              </v-list-item>
+            </v-list>
+          </v-card>
+        </v-menu>
+
+        <!-- Primary Print Action -->
+        <v-btn
+          size="small"
           color="primary"
-          class="font-weight-bold px-6"
+          variant="flat"
+          rounded="lg"
+          prepend-icon="mdi-printer"
+          class="font-weight-bold px-4 toolbar-action-btn"
           :disabled="loading || !exam"
-          :click="print"
-        />
+          @click="print"
+        >
+          طباعة الورقة
+        </v-btn>
       </div>
     </div>
 
-    <!-- Unified Controls Bar (Blank vs Key + A5 vs A4 + Actions in Dialog Mode) -->
+    <!-- Unified Compact Grouped Toolbar (Display & Size Group + Export & Print Group) -->
     <div
-      class="d-print-none mb-4 d-flex align-center justify-space-between flex-wrap gap-3 pa-3 px-4 rounded-xl main-card"
+      class="d-print-none d-flex align-center justify-space-between flex-wrap gap-2 rounded-xl main-card"
+      :class="dialogMode ? 'sticky-dialog-toolbar mb-3 pa-2 px-3' : 'mb-4 pa-3 px-4'"
     >
-      <div class="d-flex align-center gap-3 flex-wrap">
+      <!-- Group 1: Sheet Type & Paper Size -->
+      <div class="d-flex align-center gap-2 flex-wrap">
         <!-- Blank Sheet vs Filled Answer Key -->
         <div class="segmented-mode-bar pa-1 rounded-xl">
           <button
@@ -92,8 +119,8 @@
             :class="{ 'is-active': sheetMode === 'blank' }"
             @click="sheetMode = 'blank'"
           >
-            <v-icon start size="16">mdi-file-outline</v-icon>
-            ورقة الطالب الفارغة
+            <v-icon size="15">mdi-file-outline</v-icon>
+            <span>ورقة الطالب</span>
           </button>
           <button
             type="button"
@@ -101,10 +128,11 @@
             :class="{ 'is-active': sheetMode === 'key' }"
             @click="sheetMode = 'key'"
           >
-            <v-icon start size="16">mdi-key</v-icon>
-            مفتاح الإجابة المظلل
+            <v-icon size="15">mdi-key</v-icon>
+            <span>مفتاح الإجابة</span>
           </button>
         </div>
+
         <!-- A5 vs A4 Paper Size Switcher -->
         <div class="segmented-mode-bar pa-1 rounded-xl">
           <button
@@ -113,8 +141,8 @@
             :class="{ 'is-active': sheetLayout === 'compact_a5' }"
             @click="sheetLayout = 'compact_a5'"
           >
-            <v-icon start size="16">mdi-card-outline</v-icon>
-            A5 عرضي (وزاري قياسي)
+            <v-icon size="15">mdi-card-outline</v-icon>
+            <span>A5 وزاري</span>
           </button>
           <button
             type="button"
@@ -122,68 +150,79 @@
             :class="{ 'is-active': sheetLayout === 'full_a4' }"
             @click="sheetLayout = 'full_a4'"
           >
-            <v-icon start size="16">mdi-file-document-outline</v-icon>
-            A4 عرضي (نفس التصميم مكبّر)
+            <v-icon size="15">mdi-file-document-outline</v-icon>
+            <span>A4 مكبّر</span>
           </button>
-        </div>
-
-        <!-- Batch PDF Count Selector -->
-        <div class="d-flex align-center gap-2">
-          <span class="text-caption font-weight-bold text-medium-emphasis">عدد أوراق PDF:</span>
-          <v-select
-            v-model="batchPdfCount"
-            :items="batchCountOptions"
-            density="compact"
-            variant="outlined"
-            hide-details
-            style="width: 96px;"
-          />
         </div>
       </div>
 
+      <!-- Group 2: Export Dropdown + Primary Print Button (Dialog Mode) -->
       <div v-if="dialogMode" class="d-flex align-center gap-2 flex-wrap">
-        <custom-btn
-          type="show"
-          label="صورة"
-          icon="mdi-image-outline"
-          variant="tonal"
-          color="teal"
-          class="font-weight-bold"
-          :loading="exportingImage"
-          :disabled="loading || !exam || exportingPdf || exportingBatchPdf"
-          :click="exportImage"
-        />
-        <custom-btn
-          type="show"
-          :label="`PDF (${sheetLayout === 'full_a4' ? 'A4' : 'A5'})`"
-          icon="mdi-file-pdf-box"
-          variant="tonal"
-          color="indigo"
-          class="font-weight-bold"
-          :loading="exportingPdf"
-          :disabled="loading || !exam || exportingImage || exportingBatchPdf"
-          :click="exportPdf"
-        />
-        <custom-btn
-          type="show"
-          :label="exportingBatchPdf ? `PDF (${batchProgressText})` : `${batchPdfCount} أوراق PDF`"
-          icon="mdi-file-document-multiple-outline"
-          variant="tonal"
-          color="deep-orange"
-          class="font-weight-bold"
-          :loading="exportingBatchPdf"
-          :disabled="loading || !exam || exportingPdf || exportingImage"
-          :click="exportBatchPdf"
-        />
-        <custom-btn
-          type="add"
-          label="طباعة ورقة OMR"
-          icon="mdi-printer"
+        <v-menu location="bottom end" offset="6">
+          <template #activator="{ props: menuProps }">
+            <v-btn
+              v-bind="menuProps"
+              size="small"
+              variant="tonal"
+              color="indigo"
+              rounded="lg"
+              prepend-icon="mdi-download-outline"
+              append-icon="mdi-chevron-down"
+              class="font-weight-bold px-3 toolbar-action-btn"
+              :loading="exportingImage || exportingPdf"
+              :disabled="loading || !exam"
+            >
+              تصدير وتنزيل
+            </v-btn>
+          </template>
+          <v-card rounded="xl" elevation="8" class="border-subtle pa-2" min-width="250">
+            <v-list density="compact" class="pa-0 bg-transparent">
+              <v-list-item
+                rounded="lg"
+                :disabled="loading || !exam || exportingImage || exportingPdf"
+                @click="exportPdf"
+              >
+                <template #prepend>
+                  <v-icon color="indigo" size="20" class="me-2">mdi-file-pdf-box</v-icon>
+                </template>
+                <v-list-item-title class="text-body-2 font-weight-bold">
+                  تنزيل ملف PDF ({{ sheetLayout === 'full_a4' ? 'A4' : 'A5' }})
+                </v-list-item-title>
+                <v-list-item-subtitle class="text-caption">
+                  ملف طباعة رسمي بدقة 600 DPI
+                </v-list-item-subtitle>
+              </v-list-item>
+              <v-list-item
+                rounded="lg"
+                :disabled="loading || !exam || exportingImage || exportingPdf"
+                @click="exportImage"
+              >
+                <template #prepend>
+                  <v-icon color="teal" size="20" class="me-2">mdi-image-outline</v-icon>
+                </template>
+                <v-list-item-title class="text-body-2 font-weight-bold">
+                  تنزيل صورة PNG
+                </v-list-item-title>
+                <v-list-item-subtitle class="text-caption">
+                  صورة فائقة الدقة (600 DPI)
+                </v-list-item-subtitle>
+              </v-list-item>
+            </v-list>
+          </v-card>
+        </v-menu>
+
+        <v-btn
+          size="small"
           color="primary"
-          class="font-weight-bold px-5"
+          variant="flat"
+          rounded="lg"
+          prepend-icon="mdi-printer"
+          class="font-weight-bold px-4 toolbar-action-btn"
           :disabled="loading || !exam"
-          :click="print"
-        />
+          @click="print"
+        >
+          طباعة الورقة
+        </v-btn>
       </div>
 
       <div v-else class="d-flex align-center gap-2 text-caption text-medium-emphasis">
@@ -249,13 +288,12 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '@/stores/dataStore'
 import { examsService } from '@/services/examsService'
 import YemeniMinistrySheet from '@/components/omr_templates/YemeniMinistrySheet.vue'
 import { printElementInIframe } from './utils/dialogPrintHelper'
-import { captureSvgSheetCanvas, downloadCanvasesAsPdf } from '@/components/omr_templates/questionPaperExporter'
 
 const props = defineProps({
   dialogMode: { type: Boolean, default: false },
@@ -273,10 +311,6 @@ const store = useDataStore()
 const loading = ref(true)
 const exportingPdf = ref(false)
 const exportingImage = ref(false)
-const exportingBatchPdf = ref(false)
-const batchProgressText = ref('')
-const batchPdfCount = ref(5)
-const batchCountOptions = [2, 3, 5, 10, 15, 20, 30]
 const exam = ref(null)
 const versionsList = ref([])
 const selectedVersionId = ref(null)
@@ -638,57 +672,6 @@ const exportPdf = async () => {
   }
 }
 
-const exportBatchPdf = async () => {
-  if (!exam.value?.id || exportingBatchPdf.value) return
-  exportingBatchPdf.value = true
-  const count = Math.max(1, Number(batchPdfCount.value) || 5)
-  const originalVersion = activeVersion.value
-  const isA4 = sheetLayout.value === 'full_a4'
-  const widthMm = isA4 ? 297 : 210
-  const heightMm = isA4 ? 210 : 148.5
-  const sizeTag = isA4 ? 'A4' : 'A5'
-  const canvases = []
-
-  try {
-    const versions = versionsList.value.length > 0 ? versionsList.value : [activeVersion.value].filter(Boolean)
-    for (let i = 0; i < count; i++) {
-      batchProgressText.value = `${i + 1}/${count}`
-      const targetVer = versions[i % versions.length]
-      if (targetVer && Number(targetVer.id) !== Number(activeVersion.value?.id)) {
-        await loadVersionQuestions(exam.value.id, targetVer)
-        await nextTick()
-        await new Promise((r) => setTimeout(r, 180))
-      }
-      const svgEl = paperSheetRef.value?.querySelector('svg')
-      if (svgEl) {
-        const canvas = await captureSvgSheetCanvas(svgEl, {
-          filenameBase: `ورقة_الإجابة_${subjectName.value}`,
-          widthMm,
-          heightMm,
-          dpi: 300,
-        })
-        if (canvas) canvases.push(canvas)
-      }
-    }
-
-    if (canvases.length > 0) {
-      downloadCanvasesAsPdf({
-        canvases,
-        widthMm,
-        heightMm,
-        filenameBase: `حزمة_أوراق_الإجابة_${subjectName.value}_${count}_أوراق`,
-        sizeTag,
-      })
-    }
-  } finally {
-    if (originalVersion && Number(originalVersion.id) !== Number(activeVersion.value?.id)) {
-      await loadVersionQuestions(exam.value.id, originalVersion)
-    }
-    exportingBatchPdf.value = false
-    batchProgressText.value = ''
-  }
-}
-
 const print = async () => {
   if (paperSheetRef.value) {
     const isA4 = sheetLayout.value === 'full_a4'
@@ -776,6 +759,20 @@ watch(
   background: rgb(var(--v-theme-surface)) !important;
   border: 1px solid rgba(var(--v-border-color), 0.14);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03);
+}
+
+.sticky-dialog-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+}
+
+.border-subtle {
+  border: 1px solid rgba(var(--v-border-color), 0.15);
+}
+
+.toolbar-action-btn {
+  height: 36px !important;
 }
 
 .segmented-mode-bar {

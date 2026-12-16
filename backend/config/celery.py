@@ -4,14 +4,18 @@ from celery import Celery
 from config.settings.sync_setting import SYSTEM_ID
 from kombu import Exchange, Queue
 
-FINANCE_COMMANDS_EXCHANGE = Exchange("finance.commands", "topic",durable=True,auto_delete=False)
-FINANCE_EVENTS_EXCHANGE = Exchange("finance.events", "topic",durable=True,auto_delete=False)
-
+FINANCE_COMMANDS_EXCHANGE = Exchange("finance.commands", "topic", durable=True, auto_delete=False)
+FINANCE_EVENTS_EXCHANGE = Exchange("finance.events", "topic", durable=True, auto_delete=False)
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
+from OpenSoftCoreV41.gate_sync.celery_config import (
+    build_celery_broker_url,
+    configure_gate_sync_celery,
+)
+
 app_integration = Celery(
     main=f"{SYSTEM_ID}_integration",
-    broker=config('CELERY_BROKER_URL', default='amqp://guest:guest@127.0.0.1:5672/'),
+    broker=build_celery_broker_url(),
     backend=config('CELERY_RESULT_BACKEND', default='rpc://'),
 )
 app_integration.config_from_object('django.conf:settings', namespace='CELERY')
@@ -22,13 +26,17 @@ app_integration.conf.task_queues = (
         routing_key=f"{SYSTEM_ID}.#",
         durable=True,
         exclusive=False,
-        auto_delete=False
+        auto_delete=False,
     ),
 )
-app_integration.conf.task_create_missing_queues=True
+app_integration.conf.task_create_missing_queues = True
+configure_gate_sync_celery(app_integration, SYSTEM_ID)
 app_integration.autodiscover_tasks()
+
+# Alias for celery CLI discovery (celery -A config inspect ping)
+app = app_integration
+
 
 @app_integration.task(bind=True)
 def debug_task(self):
     print('Request: {0!r}'.format(self.request))
-

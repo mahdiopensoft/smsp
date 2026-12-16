@@ -19,8 +19,8 @@ PLATFORM_SYNC_TIMESTAMP_TOLERANCE = 600  # seconds (10 min) — reject older req
 # =============================================================================
 # Gate Sync Settings (SYNC_*) — SMSP as Pure Receiver (Control Pushes -> SMSP)
 # =============================================================================
-IS_SYNC_RECIVER = True
-CONTROL_BACKEND_URL = config("CONTROL_BACKEND_URL", default="http://127.0.0.1:8000")
+IS_SYNC_RECIVER = config("IS_SYNC_RECIVER", default=True, cast=bool)
+CONTROL_BACKEND_URL = config("CONTROL_BACKEND_URL", default="http://localhost:8101")
 CONTROL_SYNC_SYSTEM_ID = config("CONTROL_SYNC_SYSTEM_ID", default="uds-001")
 CONTROL_SYNC_SECRET_KEY = config(
     "CONTROL_SYNC_SECRET_KEY",
@@ -67,8 +67,35 @@ PORTAL_API_URL = config("PORTAL_BACKEND_URL", default="http://localhost:33364") 
 # نوع هذا النظام — يحدد أي حقل مزامنة يخص هذا النظام
 # القيم المتاحة: "university" | "school" | "institute"
 PORTAL_SYNC_SYSTEM_TYPE = "school"
-BATCH_SIZE=300
-SYNC_REQUEST_TIMEOUT=1000
+BATCH_SIZE = config("SYNC_BATCH_SIZE", default=200, cast=int)
+SYNC_REQUEST_TIMEOUT = config("SYNC_REQUEST_TIMEOUT", default=120, cast=int)
+SYNC_IMPORT_CHUNK_SIZE = config("SYNC_IMPORT_CHUNK_SIZE", default=200, cast=int)
+
+# Change tracking mode: False = Django Signals (Phase 1), True = PostgreSQL Outbox Triggers (Phase 2)
+GATE_SYNC_USE_PG_TRIGGERS = config("GATE_SYNC_USE_PG_TRIGGERS", default=False, cast=bool)
+
+# Background Celery sync defaults (Phase 2)
+GATE_SYNC_BACKGROUND_ENABLED = config("GATE_SYNC_BACKGROUND_ENABLED", default=False, cast=bool)
+GATE_SYNC_BACKGROUND_THRESHOLD = config("GATE_SYNC_BACKGROUND_THRESHOLD", default=0, cast=int)
+GATE_SYNC_BACKGROUND_EXECUTOR = config("GATE_SYNC_BACKGROUND_EXECUTOR", default="celery")
+GATE_SYNC_NOTIFICATIONS_ENABLED = config("GATE_SYNC_NOTIFICATIONS_ENABLED", default=True, cast=bool)
+GATE_SYNC_CHUNK_BATCHES = config("GATE_SYNC_CHUNK_BATCHES", default=10, cast=int)
+GATE_SYNC_STALE_JOB_MINUTES = config("GATE_SYNC_STALE_JOB_MINUTES", default=5, cast=int)
+GATE_SYNC_FILE_CHUNK_SIZE_MB = config("GATE_SYNC_FILE_CHUNK_SIZE_MB", default=5.0, cast=float)
+GATE_SYNC_QUEUE = config("GATE_SYNC_QUEUE", default=f"{SYNC_SYSTEM_ID}.sync")
+GATE_SYNC_HEAVY_QUEUE = config("GATE_SYNC_HEAVY_QUEUE", default=f"{SYNC_SYSTEM_ID}.sync_heavy")
+GATE_SYNC_OUTBOX_POLL_SECONDS = config("GATE_SYNC_OUTBOX_POLL_SECONDS", default=10.0, cast=float)
+GATE_SYNC_OUTBOX_RETENTION_DAYS = config("GATE_SYNC_OUTBOX_RETENTION_DAYS", default=7, cast=int)
+
+# Optional bidirectional file/image sync settings
+GATE_SYNC_FILES_ENABLED = config("GATE_SYNC_FILES_ENABLED", default=True, cast=bool)
+GATE_SYNC_FILES_DEFAULT_ON = config("GATE_SYNC_FILES_DEFAULT_ON", default=False, cast=bool)
+GATE_SYNC_FILES_MAX_SIZE_MB = config("GATE_SYNC_FILES_MAX_SIZE_MB", default=50, cast=int)
+GATE_SYNC_FILES_MAX_REQUEST_MB = config("GATE_SYNC_FILES_MAX_REQUEST_MB", default=10, cast=int)
+GATE_SYNC_MEDIA_BASE_URL = config("GATE_SYNC_MEDIA_BASE_URL", default="")
+GATE_SYNC_ALLOWED_MEDIA_HOSTS = [
+    h.strip() for h in config("GATE_SYNC_ALLOWED_MEDIA_HOSTS", default="").split(",") if h.strip()
+]
 
 
 

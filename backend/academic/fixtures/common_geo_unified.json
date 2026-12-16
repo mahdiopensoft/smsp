@@ -1,0 +1,3009 @@
+{
+  "root_org": {
+    "id": 1,
+    "ex_id": "6fe6419f-c5f1-4768-9bd4-e26c104c8fe3",
+    "name_ar": "النظام الرئيسي",
+    "branch_no": "100000",
+    "company_level": 10
+  },
+  "countries": [
+    {
+      "ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144",
+      "code": null,
+      "name_ar": "اليمن",
+      "name_en": "Yemen",
+      "nationality_name_ar": "يمني"
+    }
+  ],
+  "governorates": [
+    {
+      "ex_id": "1a827dbb-25ae-45ed-bfb7-2d2bd5222d9b",
+      "code": "1300",
+      "name_ar": "أمانة العاصمة",
+      "name_en": "Amanat Al Asimah",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360",
+      "code": "2300",
+      "name_ar": "صنعاء",
+      "name_en": "Sana'a",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "dc08f29e-9d33-4e35-b16e-1927c633e64d",
+      "code": "2500",
+      "name_ar": "عدن",
+      "name_en": "Aden",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8",
+      "code": "1800",
+      "name_ar": "الحديدة",
+      "name_en": "Al-Hudaydah",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "dfbed392-cfb0-4c5e-8e9f-25862948b6ab",
+      "code": "2000",
+      "name_ar": "ذمار",
+      "name_en": "Dhamar",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c",
+      "code": "2600",
+      "name_ar": "عمران",
+      "name_en": "Amran",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71",
+      "code": "1700",
+      "name_ar": "حجة",
+      "name_en": "Hajjah",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "a926403e-9938-4f1b-bf88-c0576719db64",
+      "code": "1100",
+      "name_ar": "إب",
+      "name_en": "Ibb",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "88fc7eb7-a970-4131-9977-d85793f67035",
+      "code": "2200",
+      "name_ar": "صعدة",
+      "name_en": "Sa'ada",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36",
+      "code": "1400",
+      "name_ar": "البيضاء",
+      "name_en": "Al-Bayda",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4",
+      "code": "2700",
+      "name_ar": "لحج",
+      "name_en": "Lahj",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4",
+      "code": "1500",
+      "name_ar": "تعز",
+      "name_en": "Taiz",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "1c29356a-04f0-4637-a94a-cb4390640219",
+      "code": "1600",
+      "name_ar": "الجوف",
+      "name_en": "Al-Jawf",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905",
+      "code": "2800",
+      "name_ar": "مأرب",
+      "name_en": "Marib",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "8b2a8d98-ad27-4dc1-b1d8-b195da41a08e",
+      "code": "1200",
+      "name_ar": "أبين",
+      "name_en": "Abyan",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "3a70651c-40a0-415d-ac45-45451f85245b",
+      "code": "2100",
+      "name_ar": "شبوة",
+      "name_en": "Shabwah",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "7b6e631e-c7df-4c86-af67-b9d6baea358e",
+      "code": "2400",
+      "name_ar": "الضالع",
+      "name_en": "Al-Dhale'e",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "27a405d4-1362-442b-9f74-367b1169dd60",
+      "code": "2900",
+      "name_ar": "المحويت",
+      "name_en": "Al-Mahwit",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390",
+      "code": "1900",
+      "name_ar": "حضرموت",
+      "name_en": "Hadhramaut",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "00c2ae37-a305-4948-b1a7-a9cb627cb241",
+      "code": "3200",
+      "name_ar": "ريمة",
+      "name_en": "Raymah",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "984844df-b493-4208-8193-22f03c09fdeb",
+      "code": "3000",
+      "name_ar": "المهرة",
+      "name_en": "Al-Mahrah",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    },
+    {
+      "ex_id": "798492b5-1448-4ab0-9852-ae8440087640",
+      "code": "3300",
+      "name_ar": "أرخبيل سقطرى",
+      "name_en": "Socotra",
+      "country_ex_id": "cb642d3a-1767-49af-945c-aca5faa2d144"
+    }
+  ],
+  "directorates": [
+    {
+      "ex_id": "50184676-1b4f-45bf-8f4d-537dab6f25c2",
+      "code": "1301",
+      "name_ar": "صنعاء القديمه",
+      "name_en": "Sanea' Al-Qadima",
+      "gov_code": "1300",
+      "gov_ex_id": "1a827dbb-25ae-45ed-bfb7-2d2bd5222d9b"
+    },
+    {
+      "ex_id": "fda387db-b67b-4b8f-b397-1f715905864a",
+      "code": "1302",
+      "name_ar": "ازال",
+      "name_en": "Azal",
+      "gov_code": "1300",
+      "gov_ex_id": "1a827dbb-25ae-45ed-bfb7-2d2bd5222d9b"
+    },
+    {
+      "ex_id": "f000f5e3-953a-4d39-ad1c-2857c66e6fc9",
+      "code": "1303",
+      "name_ar": "الصافيه",
+      "name_en": "Al-Saafia",
+      "gov_code": "1300",
+      "gov_ex_id": "1a827dbb-25ae-45ed-bfb7-2d2bd5222d9b"
+    },
+    {
+      "ex_id": "7a605b16-ba4b-4b40-84d7-0375ae5d22b1",
+      "code": "1304",
+      "name_ar": "السبعين",
+      "name_en": "Al-Sabeyn",
+      "gov_code": "1300",
+      "gov_ex_id": "1a827dbb-25ae-45ed-bfb7-2d2bd5222d9b"
+    },
+    {
+      "ex_id": "0f6e88da-560c-4546-a15b-141f2179b71c",
+      "code": "1309",
+      "name_ar": "شعوب",
+      "name_en": "Shueub",
+      "gov_code": "1300",
+      "gov_ex_id": "1a827dbb-25ae-45ed-bfb7-2d2bd5222d9b"
+    },
+    {
+      "ex_id": "bc561756-e3ed-4cb8-9ce4-5a5161fb7ed8",
+      "code": "1305",
+      "name_ar": "الوحده",
+      "name_en": "Al-Wahda",
+      "gov_code": "1300",
+      "gov_ex_id": "1a827dbb-25ae-45ed-bfb7-2d2bd5222d9b"
+    },
+    {
+      "ex_id": "82876638-0cfd-4b19-b4f4-df8b7c956873",
+      "code": "1306",
+      "name_ar": "التحرير",
+      "name_en": "Al-Tahrir",
+      "gov_code": "1300",
+      "gov_ex_id": "1a827dbb-25ae-45ed-bfb7-2d2bd5222d9b"
+    },
+    {
+      "ex_id": "bf4df472-005b-4915-9716-a3e4a284169c",
+      "code": "1308",
+      "name_ar": "الثوره",
+      "name_en": "Al-Thawra",
+      "gov_code": "1300",
+      "gov_ex_id": "1a827dbb-25ae-45ed-bfb7-2d2bd5222d9b"
+    },
+    {
+      "ex_id": "b881570b-afff-4a46-95c4-994849b53023",
+      "code": "1307",
+      "name_ar": "معين",
+      "name_en": "Mueayan",
+      "gov_code": "1300",
+      "gov_ex_id": "1a827dbb-25ae-45ed-bfb7-2d2bd5222d9b"
+    },
+    {
+      "ex_id": "82d556a4-6e00-4046-9c04-3c1a46f2c466",
+      "code": "1310",
+      "name_ar": "بني الحارث",
+      "name_en": "Buni Al-Harith",
+      "gov_code": "1300",
+      "gov_ex_id": "1a827dbb-25ae-45ed-bfb7-2d2bd5222d9b"
+    },
+    {
+      "ex_id": "c9c2a3d3-29fb-4944-9474-17ee1ea1801c",
+      "code": "2321",
+      "name_ar": "همدان",
+      "name_en": "Hamdan",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "72380d71-8f4a-45cf-848a-8c5b094d2fab",
+      "code": "2301",
+      "name_ar": "ارحب",
+      "name_en": "'arahab",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "c4e81eaf-20c5-41e4-970f-0a02e6a62541",
+      "code": "2308",
+      "name_ar": "جحانة",
+      "name_en": "Juhanah",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "5c250d59-3bee-494f-84df-1da667d054b9",
+      "code": "2302",
+      "name_ar": "بلاد الروس",
+      "name_en": "Bilad Al-Ruws",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "96cddf8c-5311-4d7a-9cee-3a13d2095148",
+      "code": "2315",
+      "name_ar": "سنحان وبني بهلول",
+      "name_en": "Sanhan W Buni Bahlul",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "bd014e39-db5c-478d-ad3d-9dcd4a23a8d1",
+      "code": "2310",
+      "name_ar": "الحصن",
+      "name_en": "Al-Hisn",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "96b3ea92-f00d-4b01-afaf-2645ccbc459f",
+      "code": "2316",
+      "name_ar": "صعفان",
+      "name_en": "Saefan",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "ad7a3461-8bc3-4158-adab-1e16e3b7e976",
+      "code": "2304",
+      "name_ar": "بني حشيش",
+      "name_en": "Banaa Hashish",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "e6d75f48-7158-4946-803c-52a92e4278ac",
+      "code": "2317",
+      "name_ar": "الطيال",
+      "name_en": "Al-Ttyal",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "13d63449-85a1-4593-951d-13d8a89f732a",
+      "code": "2313",
+      "name_ar": "خولان",
+      "name_en": "Khawlan",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "ef92849c-2f8d-456d-b698-a6ff55faac8e",
+      "code": "2305",
+      "name_ar": "بني ضبيان",
+      "name_en": "Bani Dabyan",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "09ca3de0-4705-4fb3-bf95-a86caeda50c4",
+      "code": "2311",
+      "name_ar": "الحيمة الخارجية /صنعاء",
+      "name_en": "Al-Hayamuh Al-Kharijih",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "785abe8d-4fb2-478b-a40d-5d812bfb8b22",
+      "code": "2312",
+      "name_ar": "الحيمة الداخلية /صنعاء",
+      "name_en": "Al-Hayamuh Al-Daakhilih",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "210ec439-ae66-4a5e-8325-238f612e1095",
+      "code": "2319",
+      "name_ar": "مناخة",
+      "name_en": "Munakha",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "4f557cd7-e2a6-4cd5-a197-9cc3c7d522b7",
+      "code": "2320",
+      "name_ar": "نهم",
+      "name_en": "Naham",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "7a9397af-03fa-4669-811d-d602b60f2ca1",
+      "code": "2306",
+      "name_ar": "بني مطر",
+      "name_en": "Bunaa Matar",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "10eabec2-1cd5-4f73-94a8-bcfa8c9a5070",
+      "code": "1806",
+      "name_ar": "بيت الفقية",
+      "name_en": "Bayt Al-Faqih",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "9e1eb377-b740-44c4-b9de-ca2642dbfddd",
+      "code": "1807",
+      "name_ar": "التحيتا",
+      "name_en": "Al-Tahita",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "d60b9925-28f0-46d1-97c9-f22f43775a52",
+      "code": "1821",
+      "name_ar": "كمران",
+      "name_en": "Kamiran",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "7b2d2d99-9300-4a96-9a17-741ca64f2c54",
+      "code": "1812",
+      "name_ar": "الخوخة",
+      "name_en": "Al-Khukhuh",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "41d4149e-3b59-4a2d-8f98-7bcda8311b15",
+      "code": "1813",
+      "name_ar": "الدريهمي",
+      "name_en": "Al-Dirihmi",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "d9765778-e25b-46c8-bae4-0a1c90c0e697",
+      "code": "1822",
+      "name_ar": "اللحية",
+      "name_en": "Al-Lihya",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "50e7a807-5d48-4434-8ce7-93e26fe73aca",
+      "code": "1814",
+      "name_ar": "زبيد",
+      "name_en": "Zubayd",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "4d22b31e-ff80-41ab-9fa1-7fe288c78ddc",
+      "code": "1808",
+      "name_ar": "جبل رأس",
+      "name_en": "Jabal Ras",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "3bd4d28d-8672-4c76-9b1d-1f6a261d6f6b",
+      "code": "1823",
+      "name_ar": "المراوعه",
+      "name_en": "Al-Marawieuh",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "92ab8df7-d160-4e48-bf75-a32b6560bbcd",
+      "code": "1809",
+      "name_ar": "الجراحي",
+      "name_en": "Al-Jirahi",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "444d1752-e3a4-4230-bea4-b2d411fffcb1",
+      "code": "1815",
+      "name_ar": "الزهره",
+      "name_en": "Al-Zahruh",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "e2a25ca6-3266-422e-b016-d13762f30859",
+      "code": "1824",
+      "name_ar": "المغلاف",
+      "name_en": "Al-Mighlaf",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "b2af9d8b-c9f6-478f-9e04-9b6cf4ff0ce6",
+      "code": "1825",
+      "name_ar": "المنصورية",
+      "name_en": "Al-Mansuria",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "c5b90840-9bd2-41f6-a2a5-c947487ff3ed",
+      "code": "1816",
+      "name_ar": "الزيدية",
+      "name_en": "Al-Zaydia",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "13cbeb9b-a1d0-4403-a4a9-a7d33f6a20c6",
+      "code": "1803",
+      "name_ar": "الحالي مدينة الحديده",
+      "name_en": "Al-Halia",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "8e410479-dc06-4b0c-a17c-3e2b8531bcc7",
+      "code": "1810",
+      "name_ar": "الحجيلة",
+      "name_en": "Al-Hajiluh",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "24303d5b-4b78-4c8f-aff8-b0e9158d20ea",
+      "code": "1817",
+      "name_ar": "السخنة",
+      "name_en": "Al-Sukhnuh",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "0a79e73c-0e34-48bc-91de-ea4118a9460f",
+      "code": "1826",
+      "name_ar": "المنيرة",
+      "name_en": "Al-Muniruh",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "b58a5222-70d6-403d-b999-0a6fa79c86a2",
+      "code": "1801",
+      "name_ar": "الحوك مدينة الحديده",
+      "name_en": "Al-Huk",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "de3446a6-6280-4eb5-bb67-63af4142255d",
+      "code": "1818",
+      "name_ar": "الصليف",
+      "name_en": "Al-Salif",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "348ecf95-d489-4526-b1ce-e4b54ae78f0e",
+      "code": "1802",
+      "name_ar": "الميناء مدينة الحديده",
+      "name_en": "Al-Mina'",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "f0462305-2aa6-4a5a-9805-3881d6ea3c5e",
+      "code": "1804",
+      "name_ar": "باجل",
+      "name_en": "Bajil",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "9a870e4a-23f7-48ee-bc26-f2e7e2dc0e14",
+      "code": "1819",
+      "name_ar": "الضحي",
+      "name_en": "Al-Duhaa",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "25358926-d48b-40af-9394-a48ac36eb13b",
+      "code": "1811",
+      "name_ar": "حيس",
+      "name_en": "His",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "acbd570c-4a49-4059-a998-b2fae21d314d",
+      "code": "1820",
+      "name_ar": "القناوص",
+      "name_en": "Al-Qanawis",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "7326fac6-b706-4446-9ae7-273b3a135256",
+      "code": "1805",
+      "name_ar": "برع",
+      "name_en": "Barae",
+      "gov_code": "1800",
+      "gov_ex_id": "092bdb6f-f53f-431c-9b3e-68c236d8a6d8"
+    },
+    {
+      "ex_id": "b6fd2961-21e4-41a0-812d-a3d233cce33a",
+      "code": "2003",
+      "name_ar": "جهران",
+      "name_en": "Jahran",
+      "gov_code": "2000",
+      "gov_ex_id": "dfbed392-cfb0-4c5e-8e9f-25862948b6ab"
+    },
+    {
+      "ex_id": "3d9212ef-9628-4794-a6ad-3276c7c25667",
+      "code": "2006",
+      "name_ar": "عتمة",
+      "name_en": "Eatmah",
+      "gov_code": "2000",
+      "gov_ex_id": "dfbed392-cfb0-4c5e-8e9f-25862948b6ab"
+    },
+    {
+      "ex_id": "8eeeb07c-1968-4f8b-9bed-45824d6b6159",
+      "code": "2010",
+      "name_ar": "ميفعة عنس /ذمار",
+      "name_en": "Mayfaeat Eans",
+      "gov_code": "2000",
+      "gov_ex_id": "dfbed392-cfb0-4c5e-8e9f-25862948b6ab"
+    },
+    {
+      "ex_id": "fd2305de-bb70-4850-b0ed-e1f968d5746a",
+      "code": "2004",
+      "name_ar": "الحداء",
+      "name_en": "Al-Hida'",
+      "gov_code": "2000",
+      "gov_ex_id": "dfbed392-cfb0-4c5e-8e9f-25862948b6ab"
+    },
+    {
+      "ex_id": "834b1cc4-f0a7-4306-adf3-b9f684586eaf",
+      "code": "2007",
+      "name_ar": "عنس /ذمار",
+      "name_en": "Eans",
+      "gov_code": "2000",
+      "gov_ex_id": "dfbed392-cfb0-4c5e-8e9f-25862948b6ab"
+    },
+    {
+      "ex_id": "ef21e8d0-7f09-4e03-b72b-f19739409e0f",
+      "code": "2011",
+      "name_ar": "وصاب السافل /ذمار",
+      "name_en": "Wasab Al-Saafil",
+      "gov_code": "2000",
+      "gov_ex_id": "dfbed392-cfb0-4c5e-8e9f-25862948b6ab"
+    },
+    {
+      "ex_id": "b8b5f902-3aff-438a-89e2-ce9951018d73",
+      "code": "2012",
+      "name_ar": "وصاب العالي /ذمار",
+      "name_en": "Wasab Al-Eali",
+      "gov_code": "2000",
+      "gov_ex_id": "dfbed392-cfb0-4c5e-8e9f-25862948b6ab"
+    },
+    {
+      "ex_id": "ad2cdabb-80fe-42e5-8f04-31fc114a4f5d",
+      "code": "2002",
+      "name_ar": "جبل الشرق",
+      "name_en": "Jabal Al-Sharq",
+      "gov_code": "2000",
+      "gov_ex_id": "dfbed392-cfb0-4c5e-8e9f-25862948b6ab"
+    },
+    {
+      "ex_id": "2c9de6c6-efba-4eaa-a08c-55e4f30a1612",
+      "code": "2009",
+      "name_ar": "المنار",
+      "name_en": "Al-Manar",
+      "gov_code": "2000",
+      "gov_ex_id": "dfbed392-cfb0-4c5e-8e9f-25862948b6ab"
+    },
+    {
+      "ex_id": "c23c2e1a-ddf2-406c-bb5a-7b57b6c09c0e",
+      "code": "2008",
+      "name_ar": "مغرب عنس /ذمار",
+      "name_en": "Maghrib Eans",
+      "gov_code": "2000",
+      "gov_ex_id": "dfbed392-cfb0-4c5e-8e9f-25862948b6ab"
+    },
+    {
+      "ex_id": "31841e29-dde5-4f3d-bf19-b64f71118b8d",
+      "code": "2005",
+      "name_ar": "ضوران انس",
+      "name_en": "Dawaran Ans",
+      "gov_code": "2000",
+      "gov_ex_id": "dfbed392-cfb0-4c5e-8e9f-25862948b6ab"
+    },
+    {
+      "ex_id": "3874c3ef-1108-430e-8409-eb8067bae827",
+      "code": "2001",
+      "name_ar": "مدينة ذمار",
+      "name_en": "Madinat Dhimar",
+      "gov_code": "2000",
+      "gov_ex_id": "dfbed392-cfb0-4c5e-8e9f-25862948b6ab"
+    },
+    {
+      "ex_id": "2e30bac5-7aa1-4980-a498-757efabbc568",
+      "code": "2605",
+      "name_ar": "حرف سفيان",
+      "name_en": "Harf Sufyan",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "fbd8b8ee-c536-4d41-9897-8e61ca7952cd",
+      "code": "2606",
+      "name_ar": "حوث",
+      "name_en": "Huth",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "302681fa-fd68-4a98-af43-6a2cbe1a12c7",
+      "code": "2616",
+      "name_ar": "العشة",
+      "name_en": "Al-Eushh",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "f0e17291-2cae-4732-b723-97dd19b025b5",
+      "code": "2618",
+      "name_ar": "قفلة عذر",
+      "name_en": "Quflat Eudhr",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "ca58292c-2501-479a-9c31-3de071c3a3e1",
+      "code": "2613",
+      "name_ar": "شهارة",
+      "name_en": "Shaharuh",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "f1f49506-271e-4b12-8986-5a48196bedff",
+      "code": "2619",
+      "name_ar": "المدان",
+      "name_en": "Al-Mudan",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "5477109f-0929-4086-9f11-c4dcab4ffd39",
+      "code": "2614",
+      "name_ar": "صوير",
+      "name_en": "Swir",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "419f7332-29ed-4e2a-9e7c-3f7847fc26c2",
+      "code": "2615",
+      "name_ar": "ظليمة حبور",
+      "name_en": "Zalimat Hubur",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "ae98be9f-d781-46a7-944a-2bb72442cf61",
+      "code": "2612",
+      "name_ar": "السودة /عمران",
+      "name_en": "Al-Suwdah",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "473dc67e-c730-49dd-a708-db62e76515e6",
+      "code": "2608",
+      "name_ar": "خمر",
+      "name_en": "Khamr",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "cffce05c-232e-4830-81b1-20dacb69e094",
+      "code": "2609",
+      "name_ar": "ذيبين",
+      "name_en": "Dhibin",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "14405de3-2c3f-4f7b-b65e-0b6d0a925e7e",
+      "code": "2607",
+      "name_ar": "خارف",
+      "name_en": "Kharif",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "029b92d1-ca52-47a4-8502-4b3b45cb5c2e",
+      "code": "2610",
+      "name_ar": "ريدة",
+      "name_en": "Ridah",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "caf0f3e1-0d51-4427-8e69-873d7cc72109",
+      "code": "2604",
+      "name_ar": "جبل عيال يزيد /عمران",
+      "name_en": "Jabal Eial Yazid",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "a814580b-33bf-4986-868a-85e14028c1be",
+      "code": "2611",
+      "name_ar": "السود /عمران",
+      "name_en": "Al-Suwd",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "d7dbb062-7c66-4a4e-bc8d-8e89dbbbab20",
+      "code": "2601",
+      "name_ar": "عمران /عمران",
+      "name_en": "Eimran",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "4e70a96f-1eaf-4743-8f28-90b34b7b6fd2",
+      "code": "2620",
+      "name_ar": "مسور",
+      "name_en": "Musawar",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "df96de72-4d7b-4c92-b3e9-e3486cbc1723",
+      "code": "2603",
+      "name_ar": "ثلا",
+      "name_en": "Thala'",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "3cded50d-5af2-46cd-82c8-3f3bbad7e2c9",
+      "code": "2617",
+      "name_ar": "عيال سريح /عمران",
+      "name_en": "Eial Sarih",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "5cde5bcf-a970-465f-ac2c-f82d046805cb",
+      "code": "2602",
+      "name_ar": "بني صريم",
+      "name_en": "Bani Sarim",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "060a2cfa-e815-441c-b793-4924219693eb",
+      "code": "1706",
+      "name_ar": "بكيل المير",
+      "name_en": "Bikil Al-Mir",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "6bf3d205-ccb7-4ffa-810f-aa502cb9fb44",
+      "code": "1707",
+      "name_ar": "بني العوام",
+      "name_en": "Buni Al-Eawami",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "858ac03c-53e6-4299-b754-e462c33ddac0",
+      "code": "1704",
+      "name_ar": "افلح الشام /حجة",
+      "name_en": "Aiflah Al-Shaam",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "b69e4d35-3648-4893-a539-7f318cd88862",
+      "code": "1705",
+      "name_ar": "افلح اليمن/حجة",
+      "name_en": "Aiflah Al-Yaman",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "bd8ba5fe-1899-4e51-9efb-7b6539f28111",
+      "code": "1708",
+      "name_ar": "بني قيس",
+      "name_en": "Buni Qays Al-Tuwr",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "da78dbfe-5823-4e4f-8dce-7aa07d3186ab",
+      "code": "1719",
+      "name_ar": "كحلان الشرف /حجة",
+      "name_en": "Kahalan Al-Sharaf",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "e029dbdf-8a07-4b14-b7f8-1bf8e233db20",
+      "code": "1720",
+      "name_ar": "كحلان عفار /حجة",
+      "name_en": "Kahalan Eafaar",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "73a558aa-e6e0-430d-a3b7-8e3eba35f86e",
+      "code": "1712",
+      "name_ar": "خيران",
+      "name_en": "Khayran Al-Mahriq",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "a70310e7-9dbd-4f5b-951e-5558bf739c0f",
+      "code": "1702",
+      "name_ar": "حجة /حجة",
+      "name_en": "Mudiriat Huja",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "c40553f8-13ce-431d-9d83-3c0f5808d2f1",
+      "code": "1701",
+      "name_ar": "مدينة حجة",
+      "name_en": "Madinat Huja",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "216a543a-db1b-4bed-92d2-e6ce29180e68",
+      "code": "1718",
+      "name_ar": "قفل شمر",
+      "name_en": "Qufl Shamr",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "99470325-8029-4e0a-a1bb-852d9705849f",
+      "code": "1717",
+      "name_ar": "قاره",
+      "name_en": "Qarah",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "01dfd504-846b-4508-a412-4a8f7f0d8f01",
+      "code": "1703",
+      "name_ar": "اسلم",
+      "name_en": "Aslam",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "8b6dcf81-4b15-44ae-b85b-11a543f1b8c0",
+      "code": "1709",
+      "name_ar": "الجميمة",
+      "name_en": "Al-Jamimuh",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "1c6ad3c3-1cea-4754-91c5-c80e6779e1de",
+      "code": "1730",
+      "name_ar": "وشحة",
+      "name_en": "Washahh",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "bd998f98-14c2-4815-be71-31db6bb3da3a",
+      "code": "1715",
+      "name_ar": "الشغادرة",
+      "name_en": "Al-Shaghadirah",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "40f9ea99-246a-4bf2-98de-cc748704112d",
+      "code": "1724",
+      "name_ar": "المحابشة",
+      "name_en": "Al-Mahabishuh",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "67f6de5d-f69e-42d5-b8fc-f6846527c16d",
+      "code": "1726",
+      "name_ar": "المغربة",
+      "name_en": "Al-Maghribah",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "596aa6d5-a0a3-4d0f-b68b-732f0aa39b76",
+      "code": "1727",
+      "name_ar": "المفتاح",
+      "name_en": "Al-Muftaah",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "e8ff1b22-0aaa-456c-85ba-fc79cc8b8d8d",
+      "code": "1710",
+      "name_ar": "حرض",
+      "name_en": "Harad",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "2eca4740-1e19-4837-b41b-a1519f089cae",
+      "code": "1721",
+      "name_ar": "كشر",
+      "name_en": "Kashr",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "bd0951d6-7e45-4780-9f77-654f682a1594",
+      "code": "1714",
+      "name_ar": "شرس",
+      "name_en": "Shars",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "ef3375c7-88be-4ba6-a5a3-7990c9d0545e",
+      "code": "1716",
+      "name_ar": "عبس",
+      "name_en": "Eabs",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "a2aab2c4-9f5f-4c50-b331-44293b805889",
+      "code": "1722",
+      "name_ar": "كعيدنة",
+      "name_en": "Kaeidanih",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "54363424-486b-4be5-9478-99f31fe9e7b9",
+      "code": "1723",
+      "name_ar": "مبين",
+      "name_en": "Mubin",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "39023f1d-54db-4928-a834-8e8507219fc7",
+      "code": "1713",
+      "name_ar": "الشاهل",
+      "name_en": "Al-Shaahil",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "8aa14a82-ec2d-4bd5-b40f-e87797ce5c0a",
+      "code": "1731",
+      "name_ar": "وضرة",
+      "name_en": "Wadaruh",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "6a82debf-844a-4729-8d29-7aab50d2db77",
+      "code": "1725",
+      "name_ar": "مستبا",
+      "name_en": "Mustaba'",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "227ecef6-9b3f-4ee9-ba5a-86e2cb906ac8",
+      "code": "1728",
+      "name_ar": "ميدي",
+      "name_en": "Midi",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "4a857fe5-3aa5-44bd-b942-becb448559d1",
+      "code": "1729",
+      "name_ar": "نجرة",
+      "name_en": "Najara",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "153d6bdf-d451-42ad-a4b3-2860506d1786",
+      "code": "1114",
+      "name_ar": "العدين",
+      "name_en": "Al-Eadayn",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "19f1b9c5-e292-458f-a4bf-64d887bba144",
+      "code": "1103",
+      "name_ar": "مديرية اب",
+      "name_en": "Ab",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "235bb01c-1fcb-4f2c-8fa4-e779c381a18d",
+      "code": "1104",
+      "name_ar": "بعدان",
+      "name_en": "Buedan",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "1fd23dc5-ae8f-4844-9d53-9383e73b92d3",
+      "code": "1105",
+      "name_ar": "جبلة",
+      "name_en": "Jabalah",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "1f98aaff-ed67-438b-9ff4-5317ab6aa3d1",
+      "code": "1119",
+      "name_ar": "النادرة",
+      "name_en": "Al-Naadirah",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "58afc714-7965-4997-ad2b-f652546d7ab8",
+      "code": "1106",
+      "name_ar": "حبيش",
+      "name_en": "Habish",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "f3458df0-bde1-441a-87f7-cae5a3b182ea",
+      "code": "1107",
+      "name_ar": "الحزم/اب",
+      "name_en": "Hazm Al-Eadayn",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "55499948-0952-4eb7-9cec-ea1556696d8b",
+      "code": "1108",
+      "name_ar": "ذي السفال",
+      "name_en": "Dhi Al-Safaal",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "48ed6057-72ed-4051-8bb5-2a8a3bf03f88",
+      "code": "1109",
+      "name_ar": "الرضمة",
+      "name_en": "Al-Radmuh",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "3535bb8f-541e-4020-af0b-5d68e91fc7e2",
+      "code": "1110",
+      "name_ar": "السبرة",
+      "name_en": "Al-Sabrah",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "231cdc04-6f96-4acd-91dd-a98eb5e51150",
+      "code": "1111",
+      "name_ar": "السدة",
+      "name_en": "Al-Sadah",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "b87ea676-9d89-495a-9854-bb582791f768",
+      "code": "1112",
+      "name_ar": "السياني",
+      "name_en": "Al-Siyani",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "167ca134-1673-4a65-8696-dc3ff6a4b098",
+      "code": "1113",
+      "name_ar": "الشعر",
+      "name_en": "Al-Shier",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "e031a01d-3128-4305-9947-811f82b7bbf8",
+      "code": "1102",
+      "name_ar": "الظهار مدينة اب",
+      "name_en": "Al-Zihar",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "8248044a-e976-4e95-a7b9-8139617d5102",
+      "code": "1115",
+      "name_ar": "الفرع /اب",
+      "name_en": "Fare Al-Eadayn",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "582acbac-04b5-409f-9c92-692af64f8275",
+      "code": "1116",
+      "name_ar": "القفر",
+      "name_en": "Al-Qafr",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "d1f19e33-b0a2-49f2-b32f-ab23dfafbd0e",
+      "code": "1117",
+      "name_ar": "المخادر",
+      "name_en": "Al-Makhadir",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "567f1559-567e-4164-b7bf-3d391ec3e538",
+      "code": "1118",
+      "name_ar": "مذيخرة",
+      "name_en": "Mudhikhirih",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "2d42d3d7-0a0c-4437-a314-2b4c105529e2",
+      "code": "1101",
+      "name_ar": "المشنة مدينة اب",
+      "name_en": "Al-Mashanah",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "3ced71e1-b080-4d85-b98b-e361bb6b935a",
+      "code": "1120",
+      "name_ar": "يريم",
+      "name_en": "Yirim",
+      "gov_code": "1100",
+      "gov_ex_id": "a926403e-9938-4f1b-bf88-c0576719db64"
+    },
+    {
+      "ex_id": "814f9280-bd73-436a-ae1f-0d7d51bd5064",
+      "code": "2203",
+      "name_ar": "الحشوة",
+      "name_en": "Al-Hashwuh",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "2565faa1-0651-4658-bc34-23730d314f68",
+      "code": "2209",
+      "name_ar": "الصفراء",
+      "name_en": "Al-Safra'",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "9da244fc-b0ba-42b4-b20c-9e112709a7ce",
+      "code": "2210",
+      "name_ar": "الظاهر /صعده",
+      "name_en": "Al-Zaahir",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "fa11e833-be9b-46d2-ba95-89bb27782cba",
+      "code": "2202",
+      "name_ar": "باقم",
+      "name_en": "Baqim",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "034c525a-ef0d-45f7-a086-13445ac77173",
+      "code": "2204",
+      "name_ar": "حيدان",
+      "name_en": "Hidan",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "6a1ce4ed-759d-452f-a285-5a2edbf203e3",
+      "code": "2205",
+      "name_ar": "رازح",
+      "name_en": "Razih",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "0a3477a4-d0f6-4efc-a327-81340c97059a",
+      "code": "2206",
+      "name_ar": "ساقين",
+      "name_en": "Saqayn",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "2612c4a3-8cd0-4e9e-9946-7c122d60ca74",
+      "code": "2207",
+      "name_ar": "سحار",
+      "name_en": "Sahaar",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "ae2954ff-3106-47ea-927b-e19a0917399e",
+      "code": "2208",
+      "name_ar": "شدا",
+      "name_en": "Shida'",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "fb0c73b1-8dd7-4428-a0ac-abb1ceea2cbb",
+      "code": "2201",
+      "name_ar": "مدينة صعده/صعدة",
+      "name_en": "Saeidah",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "bc6dd6ef-4c7b-4299-9be4-445ecf02f891",
+      "code": "2211",
+      "name_ar": "غمر",
+      "name_en": "Ghamar",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "8f93ec56-c201-41b7-a0da-85d537a3b130",
+      "code": "2212",
+      "name_ar": "قطابر",
+      "name_en": "Qatabir",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "5b7ff8a1-8c26-443e-bff4-7187b97164d7",
+      "code": "2213",
+      "name_ar": "كتاف البقع",
+      "name_en": "Kataf W-Al-Buqae",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "7e92a137-41b0-44fd-8f29-945e111148b5",
+      "code": "2214",
+      "name_ar": "مجز",
+      "name_en": "Majaz",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "5883ee6e-049f-45b4-9ca7-8bb09f3d35b0",
+      "code": "2215",
+      "name_ar": "منبه",
+      "name_en": "Munabah",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "d76fbe2f-8e3b-4d8f-b1f3-6fba1f91150e",
+      "code": "1401",
+      "name_ar": "مدينة البيضاء /البيضاء",
+      "name_en": "Madinat Al-Bayda'",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "94ef98c0-aac3-4408-b6a8-ca43ac2853fd",
+      "code": "1402",
+      "name_ar": "البيضاء /البيضاء",
+      "name_en": "Al-Bayda'",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "916af258-7b8b-44d4-9a57-f01eb4dd736f",
+      "code": "1403",
+      "name_ar": "ال حميقان(الزاهر)/البيضاء",
+      "name_en": "Al-Zaahir",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "afcc9dca-bd6b-456d-b23a-f82802678357",
+      "code": "1406",
+      "name_ar": "ردمان",
+      "name_en": "Radman",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "612c3fc8-cc38-4dcc-bc14-8d25ee650516",
+      "code": "1407",
+      "name_ar": "الرياشية",
+      "name_en": "Al-Rayashih",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "d099a8bb-e89c-4b53-a89e-4ba41c009df0",
+      "code": "1408",
+      "name_ar": "السوادية",
+      "name_en": "Al-Sawadih",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "d0fa50ce-53a9-4f2b-8e3a-0acd8644af2a",
+      "code": "1409",
+      "name_ar": "الشرية",
+      "name_en": "Al-Sharia",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "bb63bb73-425f-4cf5-b36a-294379b72471",
+      "code": "1410",
+      "name_ar": "صباح",
+      "name_en": "Sabah",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "e13a6031-3a41-4709-88ba-4faba57264e5",
+      "code": "1411",
+      "name_ar": "الصومعة",
+      "name_en": "Al-Sawmaeah",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "c411a6f5-5744-4fcd-92b1-99f82553234e",
+      "code": "1412",
+      "name_ar": "الطفة",
+      "name_en": "Al-Tafah",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "3c695ebf-f99c-4007-b2dc-7d33f896bc32",
+      "code": "1413",
+      "name_ar": "العرش",
+      "name_en": "Al-Earsh",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "bfe8b991-216b-4587-84d2-3600cd602246",
+      "code": "1414",
+      "name_ar": "القريشية",
+      "name_en": "Al-Qurayshih",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "c15caa47-7b17-4ed4-9ffc-8bca3c4ef5ce",
+      "code": "1404",
+      "name_ar": "ذي ناعم",
+      "name_en": "Dhi Naeim",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "afbb6ed7-2286-415d-aed5-caf7198d311d",
+      "code": "1415",
+      "name_ar": "مسوره",
+      "name_en": "Musuruh",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "cd4e9c04-0e7d-4d66-aa8c-660ae1bb1a22",
+      "code": "1416",
+      "name_ar": "مكيراس",
+      "name_en": "Makiras",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "f6345fed-9c59-4c7e-8323-c2acc300cb31",
+      "code": "1417",
+      "name_ar": "الملاجم",
+      "name_en": "Al-Malajim",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "1dff7a84-1fd5-4485-9eb6-f802db33f34e",
+      "code": "1418",
+      "name_ar": "ناطع",
+      "name_en": "Natie",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "ca722702-244a-478d-aabc-4fa0666ad5e6",
+      "code": "1419",
+      "name_ar": "نعمان",
+      "name_en": "Nueman",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "50e3a844-0ce2-4912-a4f2-788aa08a0843",
+      "code": "1420",
+      "name_ar": "ولد ربيع",
+      "name_en": "W-Al-Idarbie",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "582861b4-cf54-4b5e-93f3-d915e5a36b95",
+      "code": "1405",
+      "name_ar": "رداع",
+      "name_en": "Rudae",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "157464d2-cb08-4a46-a946-f39f635609ce",
+      "code": "1515",
+      "name_ar": "ماوية",
+      "name_en": "Mawih",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "fc87e83e-d4bf-4581-91d0-02d02e718777",
+      "code": "1511",
+      "name_ar": "شرعب السلام /تعز",
+      "name_en": "Shareab Al-Salam",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "c243644b-fda3-4315-b550-cd742a1e8b16",
+      "code": "1510",
+      "name_ar": "شرعب الرونة /تعز",
+      "name_en": "Shareab Al-Ruwnah",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "92a9390e-2f0d-4a46-9a0c-08e1ebd14aa0",
+      "code": "1520",
+      "name_ar": "مقبنة",
+      "name_en": "Muqbinuh",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "0b65b544-461e-4ed6-bb8a-0abf04454bc4",
+      "code": "1513",
+      "name_ar": "صبر الموادم",
+      "name_en": "Sabr Al-Mawadim",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "9460199c-6da8-4f58-90eb-2833a8b1242c",
+      "code": "1507",
+      "name_ar": "دمنة خدير",
+      "name_en": "Khadir",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "0d7f44cb-9bca-4f78-b063-49bf75a89561",
+      "code": "1514",
+      "name_ar": "الصلو",
+      "name_en": "Al-Salw",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "e5295c4f-a038-43d2-9034-2c183df342bc",
+      "code": "1506",
+      "name_ar": "حيفان",
+      "name_en": "Hifan",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "c6f01ccd-0d77-4b52-8c33-2e5bde03fcf9",
+      "code": "1503",
+      "name_ar": "صالة مدينة تعز",
+      "name_en": "Saluh",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "00b4c95f-04ef-4a4c-b808-79981f261d88",
+      "code": "1504",
+      "name_ar": "التعزية /تعز",
+      "name_en": "Al-Taezia",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "ae36acb5-350c-40b8-958d-ceb492aa38b3",
+      "code": "1509",
+      "name_ar": "سامع",
+      "name_en": "Samie",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "0fe9cd62-1013-415e-954b-c8b1c8a98e56",
+      "code": "1611",
+      "name_ar": "برط العنان /الجوف",
+      "name_en": "Bart Al-Einan",
+      "gov_code": "1600",
+      "gov_ex_id": "1c29356a-04f0-4637-a94a-cb4390640219"
+    },
+    {
+      "ex_id": "cb4d67d7-2a6f-4692-9c02-50f39deeefa8",
+      "code": "1601",
+      "name_ar": "الحزم/م.الجوف",
+      "name_en": "Al-Hazm",
+      "gov_code": "1600",
+      "gov_ex_id": "1c29356a-04f0-4637-a94a-cb4390640219"
+    },
+    {
+      "ex_id": "22dde2f6-590a-49b0-b3b9-0b4d402b0c93",
+      "code": "1602",
+      "name_ar": "الحميدات",
+      "name_en": "Al-Hamidat",
+      "gov_code": "1600",
+      "gov_ex_id": "1c29356a-04f0-4637-a94a-cb4390640219"
+    },
+    {
+      "ex_id": "3296ec41-f338-48de-a446-f69a40528b25",
+      "code": "1603",
+      "name_ar": "خب والشعف",
+      "name_en": "Khabun W-Al-Shaef",
+      "gov_code": "1600",
+      "gov_ex_id": "1c29356a-04f0-4637-a94a-cb4390640219"
+    },
+    {
+      "ex_id": "f66cd76b-fc9f-4269-9398-b6ea8f6089f6",
+      "code": "1612",
+      "name_ar": "برط المراشي /الجوف",
+      "name_en": "Kharab Al-Marashaa",
+      "gov_code": "1600",
+      "gov_ex_id": "1c29356a-04f0-4637-a94a-cb4390640219"
+    },
+    {
+      "ex_id": "e8474a8a-58f8-45d4-a087-560886f3cdc9",
+      "code": "1604",
+      "name_ar": "الخلق",
+      "name_en": "Al-Khulq",
+      "gov_code": "1600",
+      "gov_ex_id": "1c29356a-04f0-4637-a94a-cb4390640219"
+    },
+    {
+      "ex_id": "ed1596d9-4a43-414d-a1f8-9369392bbf45",
+      "code": "1605",
+      "name_ar": "رجوزة",
+      "name_en": "Rujuzuh",
+      "gov_code": "1600",
+      "gov_ex_id": "1c29356a-04f0-4637-a94a-cb4390640219"
+    },
+    {
+      "ex_id": "a207a09e-022e-4f3b-99d5-d0bb5fef442f",
+      "code": "1606",
+      "name_ar": "الزاهر/الجوف",
+      "name_en": "Al-Zaahir",
+      "gov_code": "1600",
+      "gov_ex_id": "1c29356a-04f0-4637-a94a-cb4390640219"
+    },
+    {
+      "ex_id": "d1c510f7-2808-4476-8cde-99d6367e9261",
+      "code": "1607",
+      "name_ar": "الغيل/الجوف",
+      "name_en": "Al-Ghayl",
+      "gov_code": "1600",
+      "gov_ex_id": "1c29356a-04f0-4637-a94a-cb4390640219"
+    },
+    {
+      "ex_id": "c20f433a-5862-484a-bec5-2fa54c75b70a",
+      "code": "1608",
+      "name_ar": "المتون",
+      "name_en": "Al-Mutun",
+      "gov_code": "1600",
+      "gov_ex_id": "1c29356a-04f0-4637-a94a-cb4390640219"
+    },
+    {
+      "ex_id": "f64845f8-2e7d-40f4-90cd-021c7341cb0e",
+      "code": "1609",
+      "name_ar": "المصلوب",
+      "name_en": "Al-Maslub",
+      "gov_code": "1600",
+      "gov_ex_id": "1c29356a-04f0-4637-a94a-cb4390640219"
+    },
+    {
+      "ex_id": "1a257e66-41bc-4b47-9e3e-b231a23fe028",
+      "code": "1610",
+      "name_ar": "المطمه",
+      "name_en": "Al-Matamah",
+      "gov_code": "1600",
+      "gov_ex_id": "1c29356a-04f0-4637-a94a-cb4390640219"
+    },
+    {
+      "ex_id": "ade72e1f-22fb-4229-b592-abff1121a06e",
+      "code": "2803",
+      "name_ar": "بدبده",
+      "name_en": "Bidabdih",
+      "gov_code": "2800",
+      "gov_ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905"
+    },
+    {
+      "ex_id": "e6816857-6260-47d5-af72-85ae5f75aaa4",
+      "code": "2807",
+      "name_ar": "حريب القراميش /مارب",
+      "name_en": "Harib Al-Qaramish",
+      "gov_code": "2800",
+      "gov_ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905"
+    },
+    {
+      "ex_id": "2f6fce7d-d242-4e07-b11f-c56a7eddd7bd",
+      "code": "2808",
+      "name_ar": "رحبه",
+      "name_en": "Rahabah",
+      "gov_code": "2800",
+      "gov_ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905"
+    },
+    {
+      "ex_id": "b2a40df9-b1e7-4866-bac4-df0393f5a49d",
+      "code": "2811",
+      "name_ar": "العبدية",
+      "name_en": "Al-Eabdia",
+      "gov_code": "2800",
+      "gov_ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905"
+    },
+    {
+      "ex_id": "9958469d-e18f-43c1-be5a-360086834bf4",
+      "code": "2812",
+      "name_ar": "مأهليه",
+      "name_en": "Mahlih",
+      "gov_code": "2800",
+      "gov_ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905"
+    },
+    {
+      "ex_id": "a4593f55-e668-4d1f-8a02-35f76642f810",
+      "code": "2813",
+      "name_ar": "مجزر",
+      "name_en": "Majzar",
+      "gov_code": "2800",
+      "gov_ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905"
+    },
+    {
+      "ex_id": "1f4a02ef-044d-4dab-bc9c-538d0cc18fb2",
+      "code": "2405",
+      "name_ar": "الحشأ",
+      "name_en": "Al-Hisha'",
+      "gov_code": "2400",
+      "gov_ex_id": "7b6e631e-c7df-4c86-af67-b9d6baea358e"
+    },
+    {
+      "ex_id": "6128cfd7-8f6a-427a-8855-bf11c968e20b",
+      "code": "2408",
+      "name_ar": "الشعيب",
+      "name_en": "Al-Shueayb",
+      "gov_code": "2400",
+      "gov_ex_id": "7b6e631e-c7df-4c86-af67-b9d6baea358e"
+    },
+    {
+      "ex_id": "c0c3feb7-c6b7-43bb-8780-d9733744d457",
+      "code": "2403",
+      "name_ar": "جبن",
+      "name_en": "Jubn",
+      "gov_code": "2400",
+      "gov_ex_id": "7b6e631e-c7df-4c86-af67-b9d6baea358e"
+    },
+    {
+      "ex_id": "86799bdb-4683-4c47-a0c7-d9074b78924e",
+      "code": "2404",
+      "name_ar": "جحاف",
+      "name_en": "Jihaf",
+      "gov_code": "2400",
+      "gov_ex_id": "7b6e631e-c7df-4c86-af67-b9d6baea358e"
+    },
+    {
+      "ex_id": "c97327ab-a1e7-49f4-bdf4-05ca3ff739ea",
+      "code": "2407",
+      "name_ar": "دمت",
+      "name_en": "Dumt",
+      "gov_code": "2400",
+      "gov_ex_id": "7b6e631e-c7df-4c86-af67-b9d6baea358e"
+    },
+    {
+      "ex_id": "2c217889-3608-460d-8660-f7fefafd3228",
+      "code": "2409",
+      "name_ar": "قعطبة",
+      "name_en": "Qaetabuh",
+      "gov_code": "2400",
+      "gov_ex_id": "7b6e631e-c7df-4c86-af67-b9d6baea358e"
+    },
+    {
+      "ex_id": "b16707db-fbd2-456a-9910-fb2a59fc18e3",
+      "code": "2909",
+      "name_ar": "ملحان",
+      "name_en": "Milhan",
+      "gov_code": "2900",
+      "gov_ex_id": "27a405d4-1362-442b-9f74-367b1169dd60"
+    },
+    {
+      "ex_id": "2f33aeba-db44-4bf6-ba3b-648812479ec0",
+      "code": "2905",
+      "name_ar": "الخبت",
+      "name_en": "Al-Khubt",
+      "gov_code": "2900",
+      "gov_ex_id": "27a405d4-1362-442b-9f74-367b1169dd60"
+    },
+    {
+      "ex_id": "e54b4add-c166-45b7-95de-1109895ed548",
+      "code": "2908",
+      "name_ar": "الطويلة",
+      "name_en": "Al-Tawila",
+      "gov_code": "2900",
+      "gov_ex_id": "27a405d4-1362-442b-9f74-367b1169dd60"
+    },
+    {
+      "ex_id": "2c29c7c8-7943-4725-87fa-84acb2f1393f",
+      "code": "2903",
+      "name_ar": "بني سعد",
+      "name_en": "Bunaa Saed",
+      "gov_code": "2900",
+      "gov_ex_id": "27a405d4-1362-442b-9f74-367b1169dd60"
+    },
+    {
+      "ex_id": "6f8d4549-d90d-4614-8ef2-2a21bdbb7062",
+      "code": "2906",
+      "name_ar": "الرجم",
+      "name_en": "Al-Rajm",
+      "gov_code": "2900",
+      "gov_ex_id": "27a405d4-1362-442b-9f74-367b1169dd60"
+    },
+    {
+      "ex_id": "7c508104-c134-426c-9a13-174945af71f9",
+      "code": "2902",
+      "name_ar": "مديرية المحويت /المحويت",
+      "name_en": "Mudiriat Al-Mihwit",
+      "gov_code": "2900",
+      "gov_ex_id": "27a405d4-1362-442b-9f74-367b1169dd60"
+    },
+    {
+      "ex_id": "06919882-7a4e-4a51-b363-8c0e42a9008e",
+      "code": "2901",
+      "name_ar": "مدينة المحويت",
+      "name_en": "Madinat Al-Mahwit",
+      "gov_code": "2900",
+      "gov_ex_id": "27a405d4-1362-442b-9f74-367b1169dd60"
+    },
+    {
+      "ex_id": "a556b512-bbb1-4529-98fa-f34c18d0666e",
+      "code": "2907",
+      "name_ar": "شبام كوكبان/المحويت",
+      "name_en": "Shibam Kawkaban",
+      "gov_code": "2900",
+      "gov_ex_id": "27a405d4-1362-442b-9f74-367b1169dd60"
+    },
+    {
+      "ex_id": "69930eb8-04aa-4aef-80b5-d84cab88b122",
+      "code": "2904",
+      "name_ar": "حفاش",
+      "name_en": "Hufash",
+      "gov_code": "2900",
+      "gov_ex_id": "27a405d4-1362-442b-9f74-367b1169dd60"
+    },
+    {
+      "ex_id": "cb3f50d9-c329-443c-9d74-43f31d098b72",
+      "code": "3202",
+      "name_ar": "بلاد الطعام",
+      "name_en": "Bilad Al-Taeam",
+      "gov_code": "3200",
+      "gov_ex_id": "00c2ae37-a305-4948-b1a7-a9cb627cb241"
+    },
+    {
+      "ex_id": "1b47eb1f-abcc-48cc-8423-a7158e5fa3ca",
+      "code": "3204",
+      "name_ar": "السلفية",
+      "name_en": "Al-Salafiah",
+      "gov_code": "3200",
+      "gov_ex_id": "00c2ae37-a305-4948-b1a7-a9cb627cb241"
+    },
+    {
+      "ex_id": "1005bafe-68de-4ca9-b7b6-e8afe8ac3d98",
+      "code": "3201",
+      "name_ar": "الجبين",
+      "name_en": "Al-Jabin",
+      "gov_code": "3200",
+      "gov_ex_id": "00c2ae37-a305-4948-b1a7-a9cb627cb241"
+    },
+    {
+      "ex_id": "c9a61b48-10ef-4e97-9607-f6d8d687dbc0",
+      "code": "3206",
+      "name_ar": "مزهر",
+      "name_en": "Muzhir",
+      "gov_code": "3200",
+      "gov_ex_id": "00c2ae37-a305-4948-b1a7-a9cb627cb241"
+    },
+    {
+      "ex_id": "e3bef839-f18a-4e06-85fd-3a9ef2fc0a98",
+      "code": "3205",
+      "name_ar": "كسمة",
+      "name_en": "Kasamah",
+      "gov_code": "3200",
+      "gov_ex_id": "00c2ae37-a305-4948-b1a7-a9cb627cb241"
+    },
+    {
+      "ex_id": "7e49e3fc-b3dc-4f3d-85fb-2743d62234cd",
+      "code": "3203",
+      "name_ar": "الجعفرية",
+      "name_en": "Al-Jaefarih",
+      "gov_code": "3200",
+      "gov_ex_id": "00c2ae37-a305-4948-b1a7-a9cb627cb241"
+    },
+    {
+      "ex_id": "446ee090-ad0a-4d0a-8c1c-6ed06b4cafa0",
+      "code": "2322",
+      "name_ar": "صنعاء الجديدة",
+      "name_en": "Sanea' Al-Jadida",
+      "gov_code": "2300",
+      "gov_ex_id": "9769b4da-721a-4cb4-a20b-a097039e0360"
+    },
+    {
+      "ex_id": "ad87b8c6-48d5-4bee-99f8-406b06f997ab",
+      "code": "1201",
+      "name_ar": "مدينة زنجبار/ابين",
+      "name_en": "Zinjibar",
+      "gov_code": "1200",
+      "gov_ex_id": "8b2a8d98-ad27-4dc1-b1d8-b195da41a08e"
+    },
+    {
+      "ex_id": "8e44ae7a-1e83-4aee-b993-7eff6a496efb",
+      "code": "1202",
+      "name_ar": "احور",
+      "name_en": "Ahwar",
+      "gov_code": "1200",
+      "gov_ex_id": "8b2a8d98-ad27-4dc1-b1d8-b195da41a08e"
+    },
+    {
+      "ex_id": "59b9fa4d-81c2-4c52-a2d7-f5ea4cdddb91",
+      "code": "1203",
+      "name_ar": "جيشان",
+      "name_en": "Jayshan",
+      "gov_code": "1200",
+      "gov_ex_id": "8b2a8d98-ad27-4dc1-b1d8-b195da41a08e"
+    },
+    {
+      "ex_id": "7dca08d7-722b-47dd-941f-bdac2d5acf44",
+      "code": "1204",
+      "name_ar": "خنفر",
+      "name_en": "Khanfar",
+      "gov_code": "1200",
+      "gov_ex_id": "8b2a8d98-ad27-4dc1-b1d8-b195da41a08e"
+    },
+    {
+      "ex_id": "a73b084f-d633-4df5-bab2-db331a0a4006",
+      "code": "1205",
+      "name_ar": "رصد(القاره)",
+      "name_en": "Rasad",
+      "gov_code": "1200",
+      "gov_ex_id": "8b2a8d98-ad27-4dc1-b1d8-b195da41a08e"
+    },
+    {
+      "ex_id": "e5ff70f8-fa0a-4cff-bab5-e2292ad9b7c0",
+      "code": "1206",
+      "name_ar": "سباح",
+      "name_en": "Sibah",
+      "gov_code": "1200",
+      "gov_ex_id": "8b2a8d98-ad27-4dc1-b1d8-b195da41a08e"
+    },
+    {
+      "ex_id": "9a540737-7c4e-4d0b-9c09-a0bca283307b",
+      "code": "1207",
+      "name_ar": "سرار",
+      "name_en": "Sarar",
+      "gov_code": "1200",
+      "gov_ex_id": "8b2a8d98-ad27-4dc1-b1d8-b195da41a08e"
+    },
+    {
+      "ex_id": "cd24fd2b-a71b-4bb2-9e02-d9eef1d62e59",
+      "code": "1208",
+      "name_ar": "لودر",
+      "name_en": "Lawdar",
+      "gov_code": "1200",
+      "gov_ex_id": "8b2a8d98-ad27-4dc1-b1d8-b195da41a08e"
+    },
+    {
+      "ex_id": "37a91471-2e10-4935-be23-b77fe302cddc",
+      "code": "1209",
+      "name_ar": "المحفد",
+      "name_en": "Al-Mahfad",
+      "gov_code": "1200",
+      "gov_ex_id": "8b2a8d98-ad27-4dc1-b1d8-b195da41a08e"
+    },
+    {
+      "ex_id": "45a440bf-b126-4620-b745-34b92e636108",
+      "code": "1210",
+      "name_ar": "مودية",
+      "name_en": "Mudiyah",
+      "gov_code": "1200",
+      "gov_ex_id": "8b2a8d98-ad27-4dc1-b1d8-b195da41a08e"
+    },
+    {
+      "ex_id": "c4d9c1b4-d5d8-430d-96fb-3dc8e8e9978e",
+      "code": "1211",
+      "name_ar": "الوضيع",
+      "name_en": "Al-Wadhea",
+      "gov_code": "1200",
+      "gov_ex_id": "8b2a8d98-ad27-4dc1-b1d8-b195da41a08e"
+    },
+    {
+      "ex_id": "6dbc5c55-dfe7-4347-b6c1-bdf73aff067d",
+      "code": "1421",
+      "name_ar": "الوهبية",
+      "name_en": "Al-Wahbiah",
+      "gov_code": "1400",
+      "gov_ex_id": "c5f1260e-3ae4-4118-9628-75c7be720d36"
+    },
+    {
+      "ex_id": "21fedbc7-9d62-4827-af46-d77653b885fa",
+      "code": "1501",
+      "name_ar": "المظفر مدينة تعز",
+      "name_en": "Al-Mudhaffar",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "f1bb2e99-4827-42e2-aa75-f256508908b4",
+      "code": "1502",
+      "name_ar": "القاهرة مدينة تعز",
+      "name_en": "Al-Qahirah",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "20693ee9-8784-4b73-98a4-9c5ee5065451",
+      "code": "1505",
+      "name_ar": "جبل حبشي",
+      "name_en": "Jabal Habashy",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "4044c691-f0fe-4e29-852d-f45235bd6f19",
+      "code": "1508",
+      "name_ar": "ذباب",
+      "name_en": "Dhubab",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "d6a48b48-e0e3-4844-8a49-2a68798c772c",
+      "code": "1512",
+      "name_ar": "الشمايتين",
+      "name_en": "Ash Shamayatayn",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "a1c99bc8-539e-4bc1-85e9-24a7357614c5",
+      "code": "1516",
+      "name_ar": "المخاء",
+      "name_en": "Al-Mukha",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "791d4cfd-e67c-47cb-84ed-250d5db3fa89",
+      "code": "1517",
+      "name_ar": "المسراخ",
+      "name_en": "Al-Misrakh",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "90e6f5f1-2fac-4d26-8380-c061f9d502be",
+      "code": "1518",
+      "name_ar": "مشرعة وحدنان",
+      "name_en": "Mashra'a Wa Hadnan",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "0a5d32de-dc49-4ef6-9921-cbfea1084cbd",
+      "code": "1519",
+      "name_ar": "المعافر",
+      "name_en": "Al-Ma'afer",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "98178ed7-d9e4-4806-91af-b24887b99ff8",
+      "code": "1521",
+      "name_ar": "المواسط",
+      "name_en": "Al-Mawasit",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "e64f2411-5613-4361-8817-a96613db7f2d",
+      "code": "1522",
+      "name_ar": "موزع",
+      "name_en": "Mawza",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "d5f1f26b-684d-4069-8cd9-e0cc95777e9b",
+      "code": "1523",
+      "name_ar": "الوازعية",
+      "name_en": "Al-Wazi'iyah",
+      "gov_code": "1500",
+      "gov_ex_id": "785329cc-527a-4587-ba3b-cf9a1aa9d1c4"
+    },
+    {
+      "ex_id": "5f8251c5-3e52-4d43-af33-856840f6a520",
+      "code": "1613",
+      "name_ar": "السيل / الجوف",
+      "name_en": "As-Sayl",
+      "gov_code": "1600",
+      "gov_ex_id": "1c29356a-04f0-4637-a94a-cb4390640219"
+    },
+    {
+      "ex_id": "3a99c2ba-b158-4887-920c-a8e69430c4d9",
+      "code": "1711",
+      "name_ar": "حيران",
+      "name_en": "Hayran",
+      "gov_code": "1700",
+      "gov_ex_id": "16d2a42e-05db-4a03-b4ce-bedc86561b71"
+    },
+    {
+      "ex_id": "3a78ba44-7f7c-4c3c-9b96-67394a0c3874",
+      "code": "1901",
+      "name_ar": "مدينة المكلا",
+      "name_en": "Madinat Al-Mukalla",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "2045cbd5-d250-4982-8100-32669b633b20",
+      "code": "1902",
+      "name_ar": "المكلا /حضرموت",
+      "name_en": "Aryaf Al-Mukalla",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "50a13d1f-5b1e-4a44-b6c0-90dbcd34526e",
+      "code": "1903",
+      "name_ar": "بروم وميفع",
+      "name_en": "Brom Mayfa",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "1f9b6da5-de28-4919-92e2-56016d9a2c56",
+      "code": "1904",
+      "name_ar": "حجر والجول /حضرموت",
+      "name_en": "Hajr",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "352764dd-4d9c-48d9-b1f6-bb8b53827174",
+      "code": "1906",
+      "name_ar": "حريضة /حضرموت",
+      "name_en": "Huraidhah",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "738334ec-da77-401c-a41f-9ec6779d7dbd",
+      "code": "1907",
+      "name_ar": "دوعن",
+      "name_en": "Daw'an",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "ad0d2c52-1269-476a-880c-e39cadc99f48",
+      "code": "1908",
+      "name_ar": "الديس والحامي",
+      "name_en": "Ad Dis",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "91990d12-35e7-438e-8f77-c306617b4cf3",
+      "code": "1909",
+      "name_ar": "الريدة وقصيعر",
+      "name_en": "Ar Raydah Wa Qusayar",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "2bb88553-5edc-43b3-a20e-10516941b9cd",
+      "code": "1910",
+      "name_ar": "الشحر",
+      "name_en": "Ash Shihr",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "dace67f3-ed10-4d72-8c6e-8f6889b99f11",
+      "code": "1911",
+      "name_ar": "الضليعة",
+      "name_en": "Adh Dhulaiah",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "aba94ca4-8c52-4f54-9743-b05d2478dd19",
+      "code": "1912",
+      "name_ar": "عمد /حضرموت",
+      "name_en": "Amd",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "4f502c69-7b79-4f2f-8ecf-9ee2a81117a5",
+      "code": "1913",
+      "name_ar": "غيل باوزير /حضرموت",
+      "name_en": "Ghayl Ba Wazir",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "a83fab87-5607-427d-8112-17b83efc3486",
+      "code": "1914",
+      "name_ar": "غيل بن يامين /حضرموت",
+      "name_en": "Ghayl Bin Yamin",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "311c5f11-61bc-4c2c-913c-37d27ce20eb4",
+      "code": "1916",
+      "name_ar": "يبعث",
+      "name_en": "Yabuth",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "e7cf711c-1215-43a3-a16b-785c584e5106",
+      "code": "1951",
+      "name_ar": "سيئون /الوادي والصحراء",
+      "name_en": "Al-Wadi Wa As-Sahra / Sayun",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "1d25f014-7f9e-48b3-bca5-2b17bc5aacf7",
+      "code": "1952",
+      "name_ar": "تريم",
+      "name_en": "Tarim",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "bd3b3df9-e060-40b0-9cbc-06fca7cb54b5",
+      "code": "1953",
+      "name_ar": "ثمود",
+      "name_en": "Thamud",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "bdb8a9e8-3156-4e30-ae0e-205b780e1efe",
+      "code": "1954",
+      "name_ar": "حجر الصعير /الوادي والصحراء",
+      "name_en": "Hajr As Sai'ar",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "d34c062a-7687-47d4-853b-f689cd52614f",
+      "code": "1955",
+      "name_ar": "حوره ووادي العين",
+      "name_en": "Hawrah",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "da8d86bf-0683-452e-8e9f-f8514dec2c5c",
+      "code": "1956",
+      "name_ar": "رخية",
+      "name_en": "Rakhyah",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "3d6f816a-ae61-4a15-b944-72ae3d3caa53",
+      "code": "1957",
+      "name_ar": "رماه",
+      "name_en": "Rumah",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "b6bfdca0-340e-4da9-aab6-daa54b718749",
+      "code": "1958",
+      "name_ar": "رمخ ومتوخ",
+      "name_en": "Zamakh Wa Manwakh",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "ead9363c-9b05-4c30-a3d2-bb03058af488",
+      "code": "1959",
+      "name_ar": "ساه",
+      "name_en": "Sah",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "dec5e2e6-cb1a-4e54-a628-c8465ae83185",
+      "code": "1960",
+      "name_ar": "السوم",
+      "name_en": "As Sawm",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "23cd5ad3-4727-44eb-be1c-2e8a21c56b42",
+      "code": "1961",
+      "name_ar": "شبام /الوادي والصحراء",
+      "name_en": "Shibam",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "db275a11-684d-437d-bb1a-bfd44aeb4fe5",
+      "code": "1962",
+      "name_ar": "العبر",
+      "name_en": "Al Abr",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "a20bae13-8a1b-470e-8234-681fc698da22",
+      "code": "1963",
+      "name_ar": "القطن",
+      "name_en": "Al Qatn",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "9fc1805b-1b89-419d-a8ca-4a419ce8c34a",
+      "code": "1964",
+      "name_ar": "قف العوامر",
+      "name_en": "Al Qaf",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "cf2f2323-3e70-48c4-a3fa-9cee90e551f2",
+      "code": "2101",
+      "name_ar": "عتق",
+      "name_en": "Ataq",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "cf4813b5-b721-4438-9c6d-c5dc0817c0b9",
+      "code": "2102",
+      "name_ar": "بيحان",
+      "name_en": "Bayhan",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "e8fbed77-e1df-41ec-9750-eaa3345439d0",
+      "code": "2103",
+      "name_ar": "جردان",
+      "name_en": "Jardan",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "8913b512-0e78-4eac-9a13-ba512b355899",
+      "code": "2104",
+      "name_ar": "حبان",
+      "name_en": "Habban",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "8142fd6d-074a-4005-b4c9-689b07f17a42",
+      "code": "2105",
+      "name_ar": "حطيب",
+      "name_en": "Hatib",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "4e998c26-d908-4385-bb10-e7447927fbb8",
+      "code": "2106",
+      "name_ar": "دهـر",
+      "name_en": "Dhar",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "c910e744-ee0f-4124-8ff7-148407481614",
+      "code": "2107",
+      "name_ar": "رضـوم",
+      "name_en": "Rudum",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "1c68c8b5-cd45-4347-b102-7fe6e9f073f9",
+      "code": "2108",
+      "name_ar": "الروضـة",
+      "name_en": "Ar Rawdah",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "f85cb19e-efc7-42ae-84a2-9e5fad597f4c",
+      "code": "2109",
+      "name_ar": "الصعيد",
+      "name_en": "As Said",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "070c65db-b043-4436-a48b-034c4f57809e",
+      "code": "2110",
+      "name_ar": "الطلح",
+      "name_en": "At Talh",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "9e6496b7-7909-4199-9c10-4508aad8301e",
+      "code": "2111",
+      "name_ar": "عرماء",
+      "name_en": "Arma",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "39b6ba97-ccf3-407e-b463-a7dea4520c3b",
+      "code": "2112",
+      "name_ar": "عسيلان",
+      "name_en": "Usaylan",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "429af19e-c271-47c2-a341-05ddb18160fe",
+      "code": "2113",
+      "name_ar": "عيــن",
+      "name_en": "Ayn",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "896513db-153b-4c4e-84b2-3bb253d18e66",
+      "code": "2114",
+      "name_ar": "مرخة السفلى /شبوة",
+      "name_en": "Markhah As Sufla",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "69103415-8a72-4643-a789-568343da78b4",
+      "code": "2115",
+      "name_ar": "مرخة العليا /شبوة",
+      "name_en": "Markhah Al Ulya",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "8d62edb2-696a-4994-987a-dfe51b36084e",
+      "code": "2116",
+      "name_ar": "ميفعة /شبوة",
+      "name_en": "Mayfa'ah",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "bab867bc-25ef-4ebc-a9cd-2f44a0b22f62",
+      "code": "2117",
+      "name_ar": "نصاب",
+      "name_en": "Nisab",
+      "gov_code": "2100",
+      "gov_ex_id": "3a70651c-40a0-415d-ac45-45451f85245b"
+    },
+    {
+      "ex_id": "437289c0-7e31-4039-b883-eff8aef2dab0",
+      "code": "2216",
+      "name_ar": "ال سالم",
+      "name_en": "Al Salim",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "0e7030a8-d1dc-40fb-afee-c02b70fa2a7a",
+      "code": "2217",
+      "name_ar": "بني بحر",
+      "name_en": "Bani Bahr",
+      "gov_code": "2200",
+      "gov_ex_id": "88fc7eb7-a970-4131-9977-d85793f67035"
+    },
+    {
+      "ex_id": "8fe0a56b-7d87-45af-8c4e-ab8e05cca3d1",
+      "code": "2401",
+      "name_ar": "الضالع /الضالع",
+      "name_en": "Ad Dhale'e",
+      "gov_code": "2400",
+      "gov_ex_id": "7b6e631e-c7df-4c86-af67-b9d6baea358e"
+    },
+    {
+      "ex_id": "b77a6fbb-e884-40cc-b6ef-27771db18a5a",
+      "code": "2402",
+      "name_ar": "الازارق",
+      "name_en": "Al Azariq",
+      "gov_code": "2400",
+      "gov_ex_id": "7b6e631e-c7df-4c86-af67-b9d6baea358e"
+    },
+    {
+      "ex_id": "7611af89-0d30-4b65-8b2d-db53e432c6a2",
+      "code": "2406",
+      "name_ar": "الحصين",
+      "name_en": "Al Hussein",
+      "gov_code": "2400",
+      "gov_ex_id": "7b6e631e-c7df-4c86-af67-b9d6baea358e"
+    },
+    {
+      "ex_id": "33c1cd9f-3341-49d5-ae34-1e68f723c8d3",
+      "code": "2501",
+      "name_ar": "البريقة",
+      "name_en": "Al Buraiqeh",
+      "gov_code": "2500",
+      "gov_ex_id": "dc08f29e-9d33-4e35-b16e-1927c633e64d"
+    },
+    {
+      "ex_id": "3382c3f0-cfb4-41d1-bd32-11598bc1383c",
+      "code": "2502",
+      "name_ar": "التواهي",
+      "name_en": "Attawahi",
+      "gov_code": "2500",
+      "gov_ex_id": "dc08f29e-9d33-4e35-b16e-1927c633e64d"
+    },
+    {
+      "ex_id": "7766b82f-7341-4373-a2b9-e0ad1d4d936b",
+      "code": "2503",
+      "name_ar": "خورمكسر",
+      "name_en": "Khormaksar",
+      "gov_code": "2500",
+      "gov_ex_id": "dc08f29e-9d33-4e35-b16e-1927c633e64d"
+    },
+    {
+      "ex_id": "14e0d54a-6021-408b-9b94-f24907b0f155",
+      "code": "2504",
+      "name_ar": "دارسعد",
+      "name_en": "Dar Sad",
+      "gov_code": "2500",
+      "gov_ex_id": "dc08f29e-9d33-4e35-b16e-1927c633e64d"
+    },
+    {
+      "ex_id": "ea53565b-314f-45b1-a1c8-17267e9c6a84",
+      "code": "2505",
+      "name_ar": "الشيخ عثمان",
+      "name_en": "Ash Shaikh Othman",
+      "gov_code": "2500",
+      "gov_ex_id": "dc08f29e-9d33-4e35-b16e-1927c633e64d"
+    },
+    {
+      "ex_id": "9e0fa7f9-3d7c-47e7-839f-84e8541a72fa",
+      "code": "2506",
+      "name_ar": "كريتر",
+      "name_en": "Craiter",
+      "gov_code": "2500",
+      "gov_ex_id": "dc08f29e-9d33-4e35-b16e-1927c633e64d"
+    },
+    {
+      "ex_id": "f9c8b7ef-570d-4f0e-b375-66294f6a53d7",
+      "code": "2507",
+      "name_ar": "المعلا",
+      "name_en": "Al Mualla",
+      "gov_code": "2500",
+      "gov_ex_id": "dc08f29e-9d33-4e35-b16e-1927c633e64d"
+    },
+    {
+      "ex_id": "5a1727d8-6b1c-49d0-b107-ba9a9dfa74dc",
+      "code": "2508",
+      "name_ar": "المنصورة",
+      "name_en": "Al Mansura",
+      "gov_code": "2500",
+      "gov_ex_id": "dc08f29e-9d33-4e35-b16e-1927c633e64d"
+    },
+    {
+      "ex_id": "0c729ff3-92de-4afd-9017-bffa7266571a",
+      "code": "2621",
+      "name_ar": "بكيل السواد",
+      "name_en": "Bakil As-Sawad",
+      "gov_code": "2600",
+      "gov_ex_id": "25abae92-09e4-4f0e-bfc0-fe5b94586e2c"
+    },
+    {
+      "ex_id": "0d2502a1-3b05-4f54-b6e4-e0eb250a116e",
+      "code": "2701",
+      "name_ar": "مدينة الحوطة م/لحج",
+      "name_en": "Al Hawtah",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "4eed6903-795c-4c82-953a-cf79bdbae05e",
+      "code": "2702",
+      "name_ar": "الحد",
+      "name_en": "Al Hadd",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "a2b10526-ecc0-46a4-998b-62693a08af93",
+      "code": "2703",
+      "name_ar": "تبن",
+      "name_en": "Tuban",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "35dbd4e4-12ce-4c83-8c79-c4e6572a974f",
+      "code": "2704",
+      "name_ar": "حالمين(حبيل الريده)",
+      "name_en": "Halmin",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "88d1428c-9c9f-4e93-8819-015df36b9762",
+      "code": "2705",
+      "name_ar": "حبيل جبر",
+      "name_en": "Habil Jabr",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "9b3c8cfc-3e5e-4f9d-ac70-eb261a74dbd1",
+      "code": "2706",
+      "name_ar": "الحبيلين",
+      "name_en": "Radfan",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "d7c5a2b0-82b2-4943-8079-71b9275c17d0",
+      "code": "2707",
+      "name_ar": "طور الباحة",
+      "name_en": "Tour Al Baha",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "a0d9b5d7-3d6c-4470-ae2a-43d6826f5b0b",
+      "code": "2708",
+      "name_ar": "القبيطة",
+      "name_en": "Al Qabbaytah",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "255cfcd3-8d96-4174-9e52-521dabf2b886",
+      "code": "2709",
+      "name_ar": "لبعوس",
+      "name_en": "Yafa' Lab'us",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "ee694e43-6f07-4351-85d6-874883edb9e3",
+      "code": "2710",
+      "name_ar": "المسيمير",
+      "name_en": "Al Musaymir",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "47a44bd5-1c27-4bff-a3c9-084c9a745791",
+      "code": "2711",
+      "name_ar": "المضاربة ورأس العاره",
+      "name_en": "Al Madaribah Wa Ras Al Arah",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "c32d5ff6-b607-4483-9a4c-0e463f9baa8d",
+      "code": "2712",
+      "name_ar": "المفلحي",
+      "name_en": "Al Muflihi",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "4f916875-e380-4280-91fb-d3c969c78be7",
+      "code": "2713",
+      "name_ar": "المقاطرة",
+      "name_en": "Al Maqatirah",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "342859d3-2d52-4fde-905f-42564e7a1d63",
+      "code": "2714",
+      "name_ar": "الملاح",
+      "name_en": "Al Milah",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "92edc8c9-8179-4a95-8fda-ae8ea52d0816",
+      "code": "2715",
+      "name_ar": "يهر",
+      "name_en": "Yahr",
+      "gov_code": "2700",
+      "gov_ex_id": "02b2c061-c450-4abe-a5b6-9fdbf64ffda4"
+    },
+    {
+      "ex_id": "6742d06f-bea4-4968-b511-1e4cdba91268",
+      "code": "2801",
+      "name_ar": "مدينة مارب",
+      "name_en": "Madinat Marib",
+      "gov_code": "2800",
+      "gov_ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905"
+    },
+    {
+      "ex_id": "8c8b364d-1762-4b80-853d-bfaaa4d8ef98",
+      "code": "2802",
+      "name_ar": "مديرية مارب",
+      "name_en": "Marib",
+      "gov_code": "2800",
+      "gov_ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905"
+    },
+    {
+      "ex_id": "468443a1-095f-4c4f-910d-984beb174592",
+      "code": "2804",
+      "name_ar": "جبل مراد",
+      "name_en": "Jabal Murad",
+      "gov_code": "2800",
+      "gov_ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905"
+    },
+    {
+      "ex_id": "7aaeb090-2966-4517-b674-e1839e02163a",
+      "code": "2805",
+      "name_ar": "الجوبة",
+      "name_en": "Al Jubah",
+      "gov_code": "2800",
+      "gov_ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905"
+    },
+    {
+      "ex_id": "a4a81d3a-027f-4edd-ba06-fde80a4ce257",
+      "code": "2806",
+      "name_ar": "حريب/مارب",
+      "name_en": "Harib",
+      "gov_code": "2800",
+      "gov_ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905"
+    },
+    {
+      "ex_id": "0c039d81-7968-42d7-9f4f-fb53cb5c067b",
+      "code": "2809",
+      "name_ar": "رغوان",
+      "name_en": "Raghwan",
+      "gov_code": "2800",
+      "gov_ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905"
+    },
+    {
+      "ex_id": "6a71f625-6e2a-4d91-94cf-7fbd60af754d",
+      "code": "2810",
+      "name_ar": "صرواح",
+      "name_en": "Sirwah",
+      "gov_code": "2800",
+      "gov_ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905"
+    },
+    {
+      "ex_id": "c670547c-edb8-41ae-8047-58b9dadb2c16",
+      "code": "2814",
+      "name_ar": "مدغل",
+      "name_en": "Madghal",
+      "gov_code": "2800",
+      "gov_ex_id": "4970d48f-1936-488b-b738-72a6ffa7a905"
+    },
+    {
+      "ex_id": "133b130f-4342-4830-aa74-deaf488bcd12",
+      "code": "3001",
+      "name_ar": "الغيظة /المهرة",
+      "name_en": "Al Ghaydah",
+      "gov_code": "3000",
+      "gov_ex_id": "984844df-b493-4208-8193-22f03c09fdeb"
+    },
+    {
+      "ex_id": "f47bbfcc-ebb6-4004-8948-3bd13080c5c3",
+      "code": "3002",
+      "name_ar": "حات",
+      "name_en": "Hat",
+      "gov_code": "3000",
+      "gov_ex_id": "984844df-b493-4208-8193-22f03c09fdeb"
+    },
+    {
+      "ex_id": "c33b0539-1573-4f73-828a-d80f65482f33",
+      "code": "3003",
+      "name_ar": "حصوين",
+      "name_en": "Huswain",
+      "gov_code": "3000",
+      "gov_ex_id": "984844df-b493-4208-8193-22f03c09fdeb"
+    },
+    {
+      "ex_id": "56322e42-2a95-41fd-8652-4dbdb4d5b944",
+      "code": "3004",
+      "name_ar": "حوف",
+      "name_en": "Hawf",
+      "gov_code": "3000",
+      "gov_ex_id": "984844df-b493-4208-8193-22f03c09fdeb"
+    },
+    {
+      "ex_id": "30d8429e-7965-499a-a03a-f8f5a20c7892",
+      "code": "3005",
+      "name_ar": "سيحوت",
+      "name_en": "Sayhut",
+      "gov_code": "3000",
+      "gov_ex_id": "984844df-b493-4208-8193-22f03c09fdeb"
+    },
+    {
+      "ex_id": "ff0f4c10-dd52-4b1a-aace-6d1cb0a3776b",
+      "code": "3006",
+      "name_ar": "شحن",
+      "name_en": "Shahan",
+      "gov_code": "3000",
+      "gov_ex_id": "984844df-b493-4208-8193-22f03c09fdeb"
+    },
+    {
+      "ex_id": "328374b9-0ac8-4e34-8d9c-dc9015e3b6bb",
+      "code": "3007",
+      "name_ar": "قشن",
+      "name_en": "Qishn",
+      "gov_code": "3000",
+      "gov_ex_id": "984844df-b493-4208-8193-22f03c09fdeb"
+    },
+    {
+      "ex_id": "9435e671-a28b-4f4e-b409-f0cfaa402328",
+      "code": "3008",
+      "name_ar": "المسيلة",
+      "name_en": "Al Masilah",
+      "gov_code": "3000",
+      "gov_ex_id": "984844df-b493-4208-8193-22f03c09fdeb"
+    },
+    {
+      "ex_id": "ab252c1f-0e34-4e54-9f4e-f664e5682daf",
+      "code": "3009",
+      "name_ar": "منعر",
+      "name_en": "Man'ar",
+      "gov_code": "3000",
+      "gov_ex_id": "984844df-b493-4208-8193-22f03c09fdeb"
+    },
+    {
+      "ex_id": "471bec98-e0b5-482d-ba2b-dc3bfcd0060e",
+      "code": "3301",
+      "name_ar": "حديبو",
+      "name_en": "Hadibu",
+      "gov_code": "3300",
+      "gov_ex_id": "798492b5-1448-4ab0-9852-ae8440087640"
+    },
+    {
+      "ex_id": "47ece997-86c7-4da8-828c-14d8e7d72b4c",
+      "code": "3302",
+      "name_ar": "قلنسية وعبدالكوري",
+      "name_en": "Qulensya Wa Abd Al Kuri",
+      "gov_code": "3300",
+      "gov_ex_id": "798492b5-1448-4ab0-9852-ae8440087640"
+    },
+    {
+      "ex_id": "d03ea63e-9360-42e6-b5d2-22267e0b0315",
+      "code": "1905",
+      "name_ar": "حديبو(سقطرى) /حضرموت",
+      "name_en": "Hadibu (Socotra) / Hadramout",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "dd0b7a6e-6504-4799-9a60-b96d18cc0726",
+      "code": "1915",
+      "name_ar": "قلنسيا وعبده الكوري /حضرموت",
+      "name_en": "Qulensya / Hadramout",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "3314b9e6-24f0-4dfe-a06e-1127b32f42f9",
+      "code": "1949",
+      "name_ar": "المكلا",
+      "name_en": "Al Mukalla",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "016750b7-6710-42e5-889e-41071e1a8d6f",
+      "code": "1950",
+      "name_ar": "الوادي والصحراء",
+      "name_en": "Al-Wadi Wa As-Sahra",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "9f5dfee5-78a5-4528-9d3b-377063cc56c7",
+      "code": "1965",
+      "name_ar": "حريضة/الوادي والصحراء",
+      "name_en": "Huraidhah / Wadi Hadramout",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "0c46218c-b2ab-4f33-becb-36f59a4123c1",
+      "code": "1966",
+      "name_ar": "عمد/الوادي والصحراء",
+      "name_en": "Amd / Wadi Hadramout",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    },
+    {
+      "ex_id": "b656645c-e63a-4a3e-b171-7613dca6ac3e",
+      "code": "1999",
+      "name_ar": "سيئون",
+      "name_en": "Sayun",
+      "gov_code": "1900",
+      "gov_ex_id": "b19bb32e-b16d-4296-bfbd-38c91fbc5390"
+    }
+  ],
+  "regions": [
+    {
+      "ex_id": "97c0e115-098e-46e5-bbf2-96b28f0054c8",
+      "code": null,
+      "name_ar": "ازال",
+      "name_en": null,
+      "dir_code": "1302",
+      "dir_name_ar": "ازال",
+      "dir_ex_id": "fda387db-b67b-4b8f-b397-1f715905864a"
+    },
+    {
+      "ex_id": "e677552a-0e77-4de1-9689-65dc7b665c45",
+      "code": null,
+      "name_ar": "الصافية",
+      "name_en": null,
+      "dir_code": "1303",
+      "dir_name_ar": "الصافيه",
+      "dir_ex_id": "f000f5e3-953a-4d39-ad1c-2857c66e6fc9"
+    },
+    {
+      "ex_id": "fa242322-7020-4310-9c7d-37785c409992",
+      "code": null,
+      "name_ar": "صنعاء القديمة",
+      "name_en": null,
+      "dir_code": "1301",
+      "dir_name_ar": "صنعاء القديمه",
+      "dir_ex_id": "50184676-1b4f-45bf-8f4d-537dab6f25c2"
+    },
+    {
+      "ex_id": "87943ff9-bd99-4941-9b5d-aaab2527303e",
+      "code": null,
+      "name_ar": "السبعين",
+      "name_en": null,
+      "dir_code": "1304",
+      "dir_name_ar": "السبعين",
+      "dir_ex_id": "7a605b16-ba4b-4b40-84d7-0375ae5d22b1"
+    },
+    {
+      "ex_id": "11240ba7-2a24-4843-855b-0b999a45dbe0",
+      "code": null,
+      "name_ar": "شعوب",
+      "name_en": null,
+      "dir_code": "1309",
+      "dir_name_ar": "شعوب",
+      "dir_ex_id": "0f6e88da-560c-4546-a15b-141f2179b71c"
+    },
+    {
+      "ex_id": "ac11a1a9-8322-4ed2-b508-0faa37d1d2e8",
+      "code": null,
+      "name_ar": "الوحدة",
+      "name_en": null,
+      "dir_code": "1305",
+      "dir_name_ar": "الوحده",
+      "dir_ex_id": "bc561756-e3ed-4cb8-9ce4-5a5161fb7ed8"
+    },
+    {
+      "ex_id": "58d5e5c7-9530-4886-8f24-ce6692497dd6",
+      "code": null,
+      "name_ar": "الثورة",
+      "name_en": null,
+      "dir_code": "1308",
+      "dir_name_ar": "الثوره",
+      "dir_ex_id": "bf4df472-005b-4915-9716-a3e4a284169c"
+    }
+  ]
+}

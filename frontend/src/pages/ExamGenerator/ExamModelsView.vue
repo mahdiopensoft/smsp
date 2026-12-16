@@ -471,103 +471,177 @@
         </div>
       </div>
 
-    <!-- Model Preview Dialog (Spacious, Clean Sectioned Review + Quick Filter + Unified Print Actions) -->
+    <!-- Model Preview Dialog (Compact Size + Full Top Model Boxes + Clean Sectioned Review) -->
     <CustomDialog
       v-model="previewDialog"
-      width="92vw"
-      height="90vh"
+      width="860"
+      height="80vh"
       :title="previewVersion ? `معاينة ${previewVersion.display_label || 'نموذج ' + previewVersion.versionCode}` : 'معاينة النموذج'"
       :subTitle="previewVersionSubtitle"
       :showClose="true"
     >
-      <div v-if="previewVersion" class="preview-modal-shell">
-        <!-- Sticky Unified Preview Toolbar -->
-        <div class="preview-toolbar-card pa-3 px-4 mb-3 rounded-xl border-subtle">
-          <div class="d-flex flex-wrap align-center justify-space-between gap-3">
-            <!-- Model Summary Chips -->
-            <div class="d-flex align-center gap-2 flex-wrap">
-              <v-chip size="small" color="primary" variant="flat" class="font-weight-black font-mono">
-                {{ previewVersion.versionCode }}
-              </v-chip>
-              <v-chip size="small" color="secondary" variant="tonal" class="font-weight-bold">
-                {{ previewVersion.questions_count ?? (previewVersion.questions ? previewVersion.questions.length : 0) }} سؤالاً
-              </v-chip>
-              <v-chip size="small" color="success" variant="tonal" class="font-weight-bold">
-                {{ previewVersion.total_marks ?? calculateTotalScore(previewVersion) }} درجة
-              </v-chip>
-              <v-chip v-if="previewVersion.key_status === 'FROZEN'" size="small" color="teal-darken-1" variant="tonal" class="font-weight-bold">
-                <v-icon start size="13">mdi-lock-check-outline</v-icon>
-                معتمد
-              </v-chip>
+      <div v-if="previewVersion" class="preview-modal-shell pa-2">
+        <!-- Single-Row Models Switcher Carousel (Small Squares + Left/Right Scroll Arrows) -->
+        <div
+          v-if="exam?.versions?.length"
+          class="models-switcher-panel pa-2 px-3 mb-2 rounded-xl border-subtle flex-shrink-0"
+        >
+          <div class="d-flex align-center justify-space-between gap-2 mb-1">
+            <div class="d-flex align-center gap-1">
+              <v-icon size="15" color="primary">mdi-view-sequential-outline</v-icon>
+              <span class="text-caption font-weight-black">
+                نماذج الاختبار ({{ exam.versions.length }})
+              </span>
             </div>
-
-            <!-- Unified Action Buttons -->
-            <div class="d-flex align-center gap-2 flex-wrap">
-              <custom-btn
-                type="show"
-                :label="showAnswers ? 'إخفاء الإجابات' : 'إظهار مفتاح الإجابة'"
-                :icon="showAnswers ? 'mdi-eye-off-outline' : 'mdi-eye-check-outline'"
-                :variant="showAnswers ? 'flat' : 'tonal'"
-                :color="showAnswers ? 'success' : 'primary'"
-                class="font-weight-bold"
-                :click="() => showAnswers = !showAnswers"
-              />
-            </div>
+            <span class="text-caption text-medium-emphasis">
+              مرّر بالأسهم واختر النموذج للانتقال المباشر
+            </span>
           </div>
 
-          <!-- Quick Section Filter & Search Row -->
-          <div class="d-flex flex-wrap align-center justify-space-between gap-2 mt-3 pt-2 border-t border-slate-200">
-            <div class="preview-filter-pills pa-1 rounded-lg">
+          <div class="models-carousel-row">
+            <!-- Right Scroll Arrow (Towards start PAT01 in RTL) -->
+            <v-btn
+              icon="mdi-chevron-right"
+              size="x-small"
+              variant="tonal"
+              color="primary"
+              class="models-arrow-btn flex-shrink-0"
+              :disabled="!canScrollModelsRight"
+              title="تمرير لليمين"
+              @click="scrollModelsStrip('right')"
+            />
+
+            <!-- Single-Row Horizontally Scrollable Strip -->
+            <div
+              ref="modelsStripRef"
+              class="models-strip-track"
+              @scroll.passive="updateModelsScrollState"
+              @wheel.prevent="onModelsStripWheel"
+            >
               <button
+                v-for="(ver, vIdx) in exam.versions"
+                :key="ver.id || vIdx"
                 type="button"
-                class="preview-filter-pill"
-                :class="{ 'is-active': previewTypeFilter === 'all' }"
-                @click="previewTypeFilter = 'all'"
+                class="model-tile-box"
+                :class="{ 'is-active': vIdx === previewVersionIdx }"
+                :title="`${ver.display_label || 'نموذج ' + ver.versionCode} — ${ver.questions_count ?? (ver.questions ? ver.questions.length : 0)} سؤالاً`"
+                @click="selectPreviewVersion(vIdx)"
               >
-                الكل ({{ previewStats.total }})
-              </button>
-              <button
-                v-if="previewStats.tf > 0"
-                type="button"
-                class="preview-filter-pill"
-                :class="{ 'is-active': previewTypeFilter === 'tf' }"
-                @click="previewTypeFilter = 'tf'"
-              >
-                الصواب والخطأ ({{ previewStats.tf }})
-              </button>
-              <button
-                v-if="previewStats.mcq > 0"
-                type="button"
-                class="preview-filter-pill"
-                :class="{ 'is-active': previewTypeFilter === 'mcq' }"
-                @click="previewTypeFilter = 'mcq'"
-              >
-                الاختيار من متعدد ({{ previewStats.mcq }})
+                <div class="d-flex align-center justify-space-between w-100 gap-1">
+                  <span class="model-tile-code font-mono">
+                    {{ ver.versionCode || (vIdx + 1) }}
+                  </span>
+                  <v-icon
+                    v-if="ver.key_status === 'FROZEN'"
+                    size="12"
+                    :color="vIdx === previewVersionIdx ? 'primary' : 'success'"
+                  >
+                    mdi-check-decagram
+                  </v-icon>
+                </div>
+                <span class="model-tile-label text-truncate">
+                  {{ getModelBoxLabel(ver, vIdx) }}
+                </span>
               </button>
             </div>
 
-            <div style="width: 260px; max-width: 100%;">
-              <v-text-field
-                v-model="previewSearchQuery"
-                placeholder="بحث برقم السؤال أو النص..."
-                prepend-inner-icon="mdi-magnify"
-                variant="outlined"
-                density="compact"
-                hide-details
-                clearable
-              />
+            <!-- Left Scroll Arrow (Towards later models PAT25 in RTL) -->
+            <v-btn
+              icon="mdi-chevron-left"
+              size="x-small"
+              variant="tonal"
+              color="primary"
+              class="models-arrow-btn flex-shrink-0"
+              :disabled="!canScrollModelsLeft"
+              title="تمرير لليسار"
+              @click="scrollModelsStrip('left')"
+            />
+          </div>
+        </div>
+
+        <!-- Compact Single-Row Preview Toolbar -->
+        <div class="preview-toolbar-card pa-2 px-3 mb-2 rounded-xl border-subtle flex-shrink-0">
+          <div class="d-flex flex-wrap align-center justify-space-between gap-2">
+            <!-- Summary Chips + Quick Section Filter Pills -->
+            <div class="d-flex align-center gap-2 flex-wrap">
+              <v-chip size="x-small" color="secondary" variant="tonal" class="font-weight-bold">
+                {{ previewVersion.questions_count ?? (previewVersion.questions ? previewVersion.questions.length : 0) }} سؤالاً
+              </v-chip>
+              <v-chip size="x-small" color="success" variant="tonal" class="font-weight-bold">
+                {{ previewVersion.total_marks ?? calculateTotalScore(previewVersion) }} درجة
+              </v-chip>
+
+              <div class="preview-filter-pills pa-1 rounded-lg">
+                <button
+                  type="button"
+                  class="preview-filter-pill"
+                  :class="{ 'is-active': previewTypeFilter === 'all' }"
+                  @click="previewTypeFilter = 'all'"
+                >
+                  الكل ({{ previewStats.total }})
+                </button>
+                <button
+                  v-if="previewStats.tf > 0"
+                  type="button"
+                  class="preview-filter-pill"
+                  :class="{ 'is-active': previewTypeFilter === 'tf' }"
+                  @click="previewTypeFilter = 'tf'"
+                >
+                  صواب وخطأ ({{ previewStats.tf }})
+                </button>
+                <button
+                  v-if="previewStats.mcq > 0"
+                  type="button"
+                  class="preview-filter-pill"
+                  :class="{ 'is-active': previewTypeFilter === 'mcq' }"
+                  @click="previewTypeFilter = 'mcq'"
+                >
+                  اختيار متعدد ({{ previewStats.mcq }})
+                </button>
+              </div>
+            </div>
+
+            <!-- Compact Search + Answer Key Toggle -->
+            <div class="d-flex align-center gap-2 flex-wrap">
+              <div style="width: 195px; max-width: 100%;">
+                <v-text-field
+                  v-model="previewSearchQuery"
+                  placeholder="بحث برقم أو نص..."
+                  prepend-inner-icon="mdi-magnify"
+                  variant="outlined"
+                  density="compact"
+                  hide-details
+                  clearable
+                />
+              </div>
+
+              <v-btn
+                size="small"
+                :prepend-icon="showAnswers ? 'mdi-eye-off-outline' : 'mdi-eye-check-outline'"
+                :variant="showAnswers ? 'flat' : 'tonal'"
+                :color="showAnswers ? 'success' : 'primary'"
+                rounded="lg"
+                class="font-weight-bold"
+                @click="showAnswers = !showAnswers"
+              >
+                {{ showAnswers ? 'إخفاء الإجابات' : 'مفتاح الإجابة' }}
+              </v-btn>
             </div>
           </div>
         </div>
 
         <!-- Loading state for lazy-loaded version questions -->
-        <div v-if="loadingPreviewQuestions" class="text-center pa-10">
+        <div v-if="loadingPreviewQuestions" class="text-center pa-10 flex-grow-1 d-flex flex-column align-center justify-center">
           <v-progress-circular indeterminate color="primary" size="36" class="mb-3" />
           <div class="text-body-2 font-weight-bold">جاري تحميل أسئلة النموذج...</div>
         </div>
 
         <!-- Questions List (Clean Sectioned Compact Cards) -->
-        <div class="preview-questions-scroll d-flex flex-column gap-2" v-else-if="filteredPreviewQuestions.length">
+        <div
+          ref="previewScrollHost"
+          class="preview-questions-scroll d-flex flex-column gap-2"
+          v-else-if="filteredPreviewQuestions.length"
+        >
           <template v-for="(entry, listIdx) in filteredPreviewQuestions" :key="entry.question.orderId || entry.origIdx">
             <!-- Standalone Ministerial Section Header (Outside Question Card) -->
             <div v-if="entry.question.sectionHeader" class="preview-section-banner">
@@ -748,27 +822,27 @@
 
       <template #actions>
         <div class="d-flex align-center justify-space-between w-100 flex-wrap gap-2">
-          <div class="d-flex align-center gap-2">
-            <custom-btn
-              type="show"
-              label="النموذج السابق"
+          <div class="d-flex align-center gap-1">
+            <v-btn
               icon="mdi-chevron-right"
+              size="x-small"
               variant="tonal"
               color="secondary"
               :disabled="previewVersionIdx <= 0"
-              :click="() => previewVersionIdx = Math.max(0, previewVersionIdx - 1)"
+              title="النموذج السابق"
+              @click="selectPreviewVersion(previewVersionIdx - 1)"
             />
             <v-chip size="small" variant="tonal" color="primary" class="font-mono font-weight-bold">
               {{ previewVersionIdx + 1 }} / {{ exam?.versions?.length || 0 }}
             </v-chip>
-            <custom-btn
-              type="show"
-              label="النموذج التالي"
+            <v-btn
               icon="mdi-chevron-left"
+              size="x-small"
               variant="tonal"
               color="secondary"
               :disabled="!exam || previewVersionIdx >= exam.versions.length - 1"
-              :click="() => previewVersionIdx = Math.min(exam.versions.length - 1, previewVersionIdx + 1)"
+              title="النموذج التالي"
+              @click="selectPreviewVersion(previewVersionIdx + 1)"
             />
           </div>
 
@@ -783,13 +857,12 @@
       </template>
     </CustomDialog>
 
-    <!-- Print Model (Question Paper) Dialog -->
+    <!-- Print Model (Question Paper) Dialog — Maximized Paper Viewing Stage -->
     <CustomDialog
       v-model="printQuestionsDialog"
-      width="95vw"
-      height="92vh"
-      :title="activePrintVersion ? `طباعة النموذج — ${activePrintVersion.display_label || 'نموذج ' + activePrintVersion.versionCode}` : 'طباعة النموذج'"
-      :subTitle="exam ? `${exam.title}${exam.subjectName && exam.subjectName !== exam.title ? ' • ' + exam.subjectName : ''}` : ''"
+      width="98vw"
+      height="96vh"
+      :title="printQuestionsDialogTitle"
       :showClose="true"
     >
       <ExamPrintQuestionsView
@@ -801,15 +874,6 @@
         :exam-data="exam"
         :version-data="activePrintVersion"
       />
-      <template #actions>
-        <custom-btn
-          label="إغلاق"
-          variant="outlined"
-          color="secondary"
-          class="font-weight-bold px-5"
-          :click="() => printQuestionsDialog = false"
-        />
-      </template>
     </CustomDialog>
 
     <!-- Print Answer Key Dialog -->
@@ -844,10 +908,9 @@
     <!-- Print OMR Bubble Sheet Dialog -->
     <CustomDialog
       v-model="printSheetsDialog"
-      width="1060"
-      height="90vh"
-      :title="activePrintVersion ? `ورقة التظليل (OMR) — ${activePrintVersion.display_label || 'نموذج ' + activePrintVersion.versionCode}` : 'ورقة التظليل (OMR)'"
-      :subTitle="exam ? `${exam.title}${exam.subjectName && exam.subjectName !== exam.title ? ' • ' + exam.subjectName : ''}` : ''"
+      width="1140"
+      height="93vh"
+      :title="printSheetsDialogTitle"
       :showClose="true"
     >
       <ExamPrintSheetsView
@@ -859,15 +922,6 @@
         :exam-data="exam"
         :version-data="activePrintVersion"
       />
-      <template #actions>
-        <custom-btn
-          label="إغلاق"
-          variant="outlined"
-          color="secondary"
-          class="font-weight-bold px-5"
-          :click="() => printSheetsDialog = false"
-        />
-      </template>
     </CustomDialog>
 
     <!-- Approve, Seat & Freeze Confirmation Dialog -->
@@ -998,6 +1052,8 @@ export default {
       previewDialog: false,
       previewVersionIdx: 0,
       loadingPreviewQuestions: false,
+      canScrollModelsRight: false,
+      canScrollModelsLeft: false,
 
       // Per-Model Print Dialogs state (Model Paper, Answer Key, OMR Sheet)
       printQuestionsDialog: false,
@@ -1114,6 +1170,30 @@ export default {
       return this.exam.versions[this.previewVersionIdx] || this.exam.versions[0]
     },
 
+    printQuestionsDialogTitle() {
+      const verLabel = this.activePrintVersion
+        ? (this.activePrintVersion.display_label || `نموذج ${this.activePrintVersion.versionCode}`)
+        : ''
+      const examPart = this.exam?.subjectName || this.exam?.title || ''
+      return [
+        'طباعة النموذج',
+        verLabel,
+        examPart,
+      ].filter(Boolean).join(' — ')
+    },
+
+    printSheetsDialogTitle() {
+      const verLabel = this.activePrintVersion
+        ? (this.activePrintVersion.display_label || `نموذج ${this.activePrintVersion.versionCode}`)
+        : ''
+      const examPart = this.exam?.subjectName || this.exam?.title || ''
+      return [
+        'ورقة التظليل (OMR)',
+        verLabel,
+        examPart,
+      ].filter(Boolean).join(' — ')
+    },
+
     previewVersionSubtitle() {
       if (!this.previewVersion) return ''
       const parts = []
@@ -1227,6 +1307,18 @@ export default {
     previewVersionIdx() {
       if (this.previewDialog && this.previewVersion) {
         this.ensureVersionQuestionsLoaded(this.previewVersion)
+        this.$nextTick(() => this.scrollActiveModelTileIntoView())
+      }
+    },
+    previewDialog(val) {
+      if (val) {
+        this.$nextTick(() => {
+          setTimeout(() => {
+            this.updateModelsScrollState()
+            this.scrollActiveModelTileIntoView()
+          }, 90)
+          setTimeout(() => this.updateModelsScrollState(), 360)
+        })
       }
     },
   },
@@ -1388,6 +1480,72 @@ export default {
       if (target) {
         await this.ensureVersionQuestionsLoaded(target)
       }
+    },
+
+    selectPreviewVersion(idx) {
+      if (!this.exam?.versions?.length) return
+      const clamped = Math.max(0, Math.min(this.exam.versions.length - 1, idx))
+      this.previewVersionIdx = clamped
+      this.$nextTick(() => {
+        if (this.$refs.previewScrollHost) {
+          this.$refs.previewScrollHost.scrollTop = 0
+        }
+      })
+    },
+
+    getModelBoxLabel(version, idx) {
+      const label = String(version?.display_label || '').trim()
+      const code = String(version?.versionCode || '').trim()
+      if (label && label !== code) return label
+      return `نموذج ${idx + 1}`
+    },
+
+    updateModelsScrollState() {
+      const el = this.$refs.modelsStripRef
+      if (!el || !el.firstElementChild || !el.lastElementChild) {
+        this.canScrollModelsRight = false
+        this.canScrollModelsLeft = false
+        return
+      }
+      const hostRect = el.getBoundingClientRect()
+      if (!hostRect.width) return
+      const firstRect = el.firstElementChild.getBoundingClientRect()
+      const lastRect = el.lastElementChild.getBoundingClientRect()
+      const minLeft = Math.min(firstRect.left, lastRect.left)
+      const maxRight = Math.max(firstRect.right, lastRect.right)
+      this.canScrollModelsRight = maxRight > hostRect.right + 2
+      this.canScrollModelsLeft = minLeft < hostRect.left - 2
+    },
+
+    scrollModelsStrip(direction) {
+      const el = this.$refs.modelsStripRef
+      if (!el) return
+      const step = Math.max(200, Math.round(el.clientWidth * 0.7))
+      el.scrollBy({
+        left: direction === 'left' ? -step : step,
+        behavior: 'smooth',
+      })
+      setTimeout(() => this.updateModelsScrollState(), 320)
+    },
+
+    onModelsStripWheel(event) {
+      const el = this.$refs.modelsStripRef
+      if (!el) return
+      const rawDelta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+      if (!rawDelta) return
+      const isRtl = getComputedStyle(el).direction === 'rtl'
+      el.scrollBy({ left: isRtl ? -rawDelta : rawDelta })
+      this.updateModelsScrollState()
+    },
+
+    scrollActiveModelTileIntoView() {
+      const el = this.$refs.modelsStripRef
+      if (!el) return
+      const activeTile = el.children?.[this.previewVersionIdx]
+      if (activeTile && typeof activeTile.scrollIntoView === 'function') {
+        activeTile.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+      }
+      setTimeout(() => this.updateModelsScrollState(), 250)
     },
 
     goToAppendModels() {
@@ -1880,6 +2038,92 @@ export default {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
+}
+
+.models-switcher-panel {
+  background: rgba(var(--v-theme-background), 0.72);
+  border: 1px solid rgba(var(--v-border-color), 0.16);
+}
+
+.models-carousel-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.models-arrow-btn {
+  width: 30px !important;
+  height: 38px !important;
+  border-radius: 8px !important;
+}
+
+.models-strip-track {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 2px 1px;
+}
+
+.models-strip-track::-webkit-scrollbar {
+  display: none;
+}
+
+.model-tile-box {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  min-width: 74px;
+  max-width: 108px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(var(--v-border-color), 0.24);
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
+  cursor: pointer;
+  text-align: start;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.model-tile-box:hover {
+  border-color: rgba(var(--v-theme-primary), 0.55);
+  background: rgba(var(--v-theme-primary), 0.04);
+}
+
+.model-tile-box.is-active {
+  border: 2px solid rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), 0.09);
+  color: rgb(var(--v-theme-primary));
+  box-shadow: 0 2px 8px rgba(var(--v-theme-primary), 0.12);
+  padding: 4px 8px;
+}
+
+.model-tile-code {
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.model-tile-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 0.86;
+  max-width: 100%;
+  white-space: nowrap;
 }
 
 .preview-toolbar-card {
@@ -1896,9 +2140,9 @@ export default {
 }
 
 .preview-filter-pill {
-  padding: 4px 12px;
+  padding: 4px 11px;
   border-radius: 7px;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: rgba(var(--v-theme-on-surface), 0.72);
   background: transparent;
@@ -1914,11 +2158,13 @@ export default {
 }
 
 .preview-questions-scroll {
-  max-height: calc(90vh - 260px);
-  min-height: 360px;
+  flex: 1 1 auto;
+  min-height: 200px;
   overflow-y: auto;
   padding-inline-end: 6px;
 }
+
+.gap-1 { gap: 4px; }
 
 .preview-section-banner {
   display: flex;
