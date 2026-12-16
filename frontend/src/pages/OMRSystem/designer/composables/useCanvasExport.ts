@@ -55,7 +55,7 @@ export function useCanvasExport() {
       filenameBase: `ورقة_الإجابة_${subject}${seat ? `_${seat}` : ''}`,
       widthMm,
       heightMm,
-      dpi: 600,
+      dpi: 300,
     })
   }
 
@@ -72,7 +72,7 @@ export function useCanvasExport() {
       filenameBase: `ورقة_الإجابة_${subject}${seat ? `_${seat}` : ''}`,
       widthMm,
       heightMm,
-      dpi: 600,
+      dpi: 300,
     })
   }
 

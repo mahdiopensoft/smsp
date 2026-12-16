@@ -37,6 +37,23 @@ export interface PaperExportResult {
 
 const MM_TO_CSS_PX = 96 / 25.4
 const MM_TO_PDF_PT = 72 / 25.4
+const DEFAULT_EXPORT_DPI = 300
+// Classic Windows Paint rejects 32-bit RGBA bitmaps above ~256 MB (67.1M px) or >8192 px textures
+const MAX_SAFE_PNG_PIXELS = 55_000_000
+const MAX_SAFE_PNG_DIMENSION = 8192
+
+function clampSafePngDpi(widthMm: number, heightMm: number, requestedDpi: number): number {
+  const baseDpi = Math.max(72, Math.round(requestedDpi || DEFAULT_EXPORT_DPI))
+  const pxW = Math.round((widthMm * baseDpi) / 25.4)
+  const pxH = Math.round((heightMm * baseDpi) / 25.4)
+  if (pxW <= MAX_SAFE_PNG_DIMENSION && pxH <= MAX_SAFE_PNG_DIMENSION && pxW * pxH <= MAX_SAFE_PNG_PIXELS) {
+    return baseDpi
+  }
+  const maxSideMm = Math.max(widthMm, heightMm)
+  const dimCappedDpi = Math.floor((MAX_SAFE_PNG_DIMENSION * 25.4) / maxSideMm)
+  const areaCappedDpi = Math.floor(Math.sqrt(MAX_SAFE_PNG_PIXELS / ((widthMm / 25.4) * (heightMm / 25.4))))
+  return Math.max(150, Math.min(baseDpi, dimCappedDpi, areaCappedDpi))
+}
 
 const imageDataUrlCache = new Map<string, string>()
 const crispInkDataUrlCache = new Map<string, string>()
@@ -212,8 +229,14 @@ function utf8ToBase64(str: string): string {
 }
 
 function dataUrlToUint8Array(dataUrl: string): Uint8Array {
+  if (!dataUrl || dataUrl === 'data:,' || !dataUrl.includes(',')) {
+    throw new Error('Failed to encode canvas image payload')
+  }
   const commaIdx = dataUrl.indexOf(',')
-  const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl
+  const base64 = dataUrl.slice(commaIdx + 1)
+  if (!base64) {
+    throw new Error('Empty canvas image payload')
+  }
   const binary = atob(base64)
   const out = new Uint8Array(binary.length)
   for (let i = 0; i < binary.length; i++) {
@@ -399,7 +422,7 @@ async function renderOfficialPaperCanvases(
   dpi: number
   formatLabel: string
 }> {
-  const dpi = options.dpi ?? 600
+  const dpi = options.dpi ?? DEFAULT_EXPORT_DPI
   const isLtr = (targetEl.getAttribute('dir') || '').toLowerCase() === 'ltr'
   const isA3 = options.isA3 === true
   const widthMm = isA3 ? 420 : 210
@@ -480,11 +503,24 @@ function buildExactSizePdfFromCanvases(
   const wPt = (widthMm * MM_TO_PDF_PT).toFixed(2)
   const hPt = (heightMm * MM_TO_PDF_PT).toFixed(2)
 
-  const pageJpegs = canvases.map((canvas) => ({
-    width: canvas.width,
-    height: canvas.height,
-    bytes: dataUrlToUint8Array(canvas.toDataURL('image/jpeg', jpegQuality)),
-  }))
+  const pageJpegs = canvases.map((canvas) => {
+    if (!canvas.width || !canvas.height) {
+      throw new Error('Cannot build PDF from an empty canvas page')
+    }
+    const jpegUrl = canvas.toDataURL('image/jpeg', jpegQuality)
+    if (!jpegUrl.startsWith('data:image/jpeg')) {
+      throw new Error('Browser did not return valid JPEG page data for PDF')
+    }
+    const bytes = dataUrlToUint8Array(jpegUrl)
+    if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+      throw new Error('Invalid JPEG stream header generated for PDF')
+    }
+    return {
+      width: canvas.width,
+      height: canvas.height,
+      bytes,
+    }
+  })
 
   const chunks: Uint8Array[] = []
   let byteOffset = 0
@@ -520,7 +556,7 @@ function buildExactSizePdfFromCanvases(
     pushStr(
       `${pageObj} 0 obj\n` +
         `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wPt} ${hPt}] ` +
-        `/Resources << /XObject << /Im0 ${imgObj} 0 R >> >> /Contents ${contentObj} 0 R >>\n` +
+        `/Resources << /ProcSet [ /PDF /ImageC ] /XObject << /Im0 ${imgObj} 0 R >> >> /Contents ${contentObj} 0 R >>\n` +
         `endobj\n`
     )
 
@@ -598,7 +634,12 @@ export async function exportOfficialQuestionPaperImage(
 ): Promise<PaperExportResult> {
   if (!targetEl) throw new Error('Target question paper element was not found')
 
-  const { canvases, widthMm, heightMm, dpi, formatLabel } = await renderOfficialPaperCanvases(targetEl, options)
+  const isA3 = options.isA3 === true
+  const safeDpi = clampSafePngDpi(isA3 ? 420 : 210, 297, options.dpi ?? DEFAULT_EXPORT_DPI)
+  const { canvases, widthMm, heightMm, dpi, formatLabel } = await renderOfficialPaperCanvases(targetEl, {
+    ...options,
+    dpi: safeDpi,
+  })
   const safeBase = sanitizeFilename(options.filenameBase)
   const sizeTag = options.isA3 ? 'A3' : 'A4'
 
@@ -661,7 +702,7 @@ async function renderSvgSheetToCanvas(
   svgEl: SVGSVGElement,
   options: SvgSheetExportOptions
 ): Promise<{ canvas: HTMLCanvasElement; widthMm: number; heightMm: number; dpi: number; formatLabel: string }> {
-  const dpi = options.dpi ?? 600
+  const dpi = options.dpi ?? DEFAULT_EXPORT_DPI
   const { widthMm, heightMm } = options
   const targetPxW = Math.round((widthMm * dpi) / 25.4)
   const targetPxH = Math.round((heightMm * dpi) / 25.4)
@@ -751,14 +792,18 @@ async function renderSvgSheetToCanvas(
 }
 
 /**
- * Download an SVG Answer Sheet (OMR A5/A4) as Ultra-High-Resolution PNG (600 DPI).
+ * Download an SVG Answer Sheet (OMR A5/A4) as High-Resolution PNG (300 DPI).
  */
 export async function exportSvgSheetImage(
   svgEl: SVGSVGElement | null,
   options: SvgSheetExportOptions
 ): Promise<PaperExportResult> {
   if (!svgEl) throw new Error('Target SVG sheet element was not found')
-  const { canvas, widthMm, heightMm, dpi, formatLabel } = await renderSvgSheetToCanvas(svgEl, options)
+  const safeDpi = clampSafePngDpi(options.widthMm, options.heightMm, options.dpi ?? DEFAULT_EXPORT_DPI)
+  const { canvas, widthMm, heightMm, dpi, formatLabel } = await renderSvgSheetToCanvas(svgEl, {
+    ...options,
+    dpi: safeDpi,
+  })
   const blob = await canvasToPngBlob(canvas)
   const safeBase = sanitizeFilename(options.filenameBase)
   const sizeTag = Math.abs(heightMm - 148.5) < 2 ? 'A5' : 'A4'
@@ -775,7 +820,7 @@ export async function exportSvgSheetImage(
 }
 
 /**
- * Download an SVG Answer Sheet (OMR A5/A4) as an exact-millimeter ISO 32000-1 Print-Ready PDF (600 DPI).
+ * Download an SVG Answer Sheet (OMR A5/A4) as an exact-millimeter ISO 32000-1 Print-Ready PDF (300 DPI).
  */
 export async function exportSvgSheetPdf(
   svgEl: SVGSVGElement | null,

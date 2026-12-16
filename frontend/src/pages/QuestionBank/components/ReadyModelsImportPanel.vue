@@ -1,62 +1,5 @@
 <template>
   <div class="ready-models-import-panel">
-    <!-- Top Unified Header & Official Excel Templates -->
-    <div class="main-card pa-5 rounded-2xl mb-6">
-      <div class="d-flex flex-column flex-md-row align-start align-md-center justify-space-between gap-4">
-        <div class="d-flex align-center gap-3">
-          <v-avatar size="46" color="teal-darken-1" variant="tonal" class="rounded-xl flex-shrink-0">
-            <v-icon size="26" color="teal-darken-1">mdi-file-excel-box</v-icon>
-          </v-avatar>
-          <div>
-            <div class="d-flex align-center gap-2 flex-wrap mb-1">
-              <h3 class="text-subtitle-1 font-weight-black mb-0">
-                {{ activeAppendExamId ? `إضافة دفعة نماذج جاهزة إلى الاختبار #${activeAppendExamId}` : 'استيراد نماذج الاختبار الجاهزة (Excel)' }}
-              </h3>
-              <v-chip size="x-small" color="success" variant="tonal" class="font-weight-bold">
-                <v-icon start size="12">mdi-shield-lock-outline</v-icon>
-                بدون خلط (Zero-Mix) • معزول عن بنك الأسئلة
-              </v-chip>
-            </div>
-            <p class="text-caption text-medium-emphasis mb-0">
-              رفع نماذج الموجهين الجاهزة كما هي (بتشكيلها وصورها وترتيبها الدقيق) مع فحص تلقائي قبل الحفظ.
-            </p>
-          </div>
-        </div>
-
-        <div class="d-flex align-center gap-2 flex-wrap flex-shrink-0">
-          <custom-btn
-            type="show"
-            label="دليل التجهيز والصور"
-            icon="mdi-book-information-variant"
-            color="primary"
-            variant="outlined"
-            class="font-weight-bold"
-            :click="() => { guideDialog = true }"
-          />
-          <custom-btn
-            type="show"
-            label="قالب نموذج واحد"
-            icon="mdi-download"
-            variant="tonal"
-            color="primary"
-            class="font-weight-bold"
-            :loading="downloadingTemplate === 'single'"
-            :click="() => downloadTemplate('single')"
-          />
-          <custom-btn
-            type="show"
-            label="قالب متعدد الشيتات"
-            icon="mdi-microsoft-excel"
-            variant="tonal"
-            color="primary"
-            class="font-weight-bold"
-            :loading="downloadingTemplate === 'multi_sheet'"
-            :click="() => downloadTemplate('multi_sheet')"
-          />
-        </div>
-      </div>
-    </div>
-
     <v-row class="align-stretch">
       <!-- Right Sidebar: Exam Metadata & Upload Mode -->
       <v-col cols="12" md="4" lg="3">
@@ -364,6 +307,54 @@
       <v-col cols="12" md="8" lg="9">
         <v-card rounded="xl" variant="outlined" class="pa-5 bg-surface border h-100 d-flex flex-column justify-space-between">
           <div>
+            <!-- Guide & Official Excel Templates Strip above Delivery Method -->
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2 pb-3 mb-4 border-b">
+              <div class="d-flex align-center gap-2">
+                <v-icon color="teal-darken-1" size="20">mdi-file-excel-box</v-icon>
+                <span class="text-subtitle-2 font-weight-black">القوالب ودليل التجهيز</span>
+                <v-chip
+                  v-if="activeAppendExamId"
+                  size="x-small"
+                  color="primary"
+                  variant="tonal"
+                  class="font-weight-bold font-mono"
+                >
+                  إلحاق بالاختبار #{{ activeAppendExamId }}
+                </v-chip>
+              </div>
+              <div class="d-flex align-center gap-2 flex-wrap">
+                <custom-btn
+                  type="show"
+                  label="دليل التجهيز والصور"
+                  icon="mdi-book-information-variant"
+                  color="primary"
+                  variant="outlined"
+                  class="font-weight-bold"
+                  :click="() => { guideDialog = true }"
+                />
+                <custom-btn
+                  type="show"
+                  label="قالب نموذج واحد"
+                  icon="mdi-download"
+                  variant="tonal"
+                  color="primary"
+                  class="font-weight-bold"
+                  :loading="downloadingTemplate === 'single'"
+                  :click="() => downloadTemplate('single')"
+                />
+                <custom-btn
+                  type="show"
+                  label="قالب متعدد الشيتات"
+                  icon="mdi-microsoft-excel"
+                  variant="tonal"
+                  color="primary"
+                  class="font-weight-bold"
+                  :loading="downloadingTemplate === 'multi_sheet'"
+                  :click="() => downloadTemplate('multi_sheet')"
+                />
+              </div>
+            </div>
+
             <!-- Upload Mode Selector -->
             <div class="mb-4">
               <div class="text-caption font-weight-bold text-medium-emphasis mb-2">طريقة تسليم النماذج:</div>

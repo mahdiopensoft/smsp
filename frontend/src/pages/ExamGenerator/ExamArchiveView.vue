@@ -3,24 +3,6 @@
 
     <!-- VIEW 1: LIST -->
     <div v-if="!selectedExam">
-      <!-- Dedicated Official Screen Header (Ready Models Archive Only) -->
-      <div
-        v-if="isReadyModelsArchive"
-        class="main-card rounded-2xl pa-4 px-5 mb-5 d-flex align-center gap-3"
-      >
-        <v-avatar color="teal-darken-1" variant="tonal" size="44" class="rounded-xl">
-          <v-icon size="24">mdi-file-excel-box</v-icon>
-        </v-avatar>
-        <div>
-          <h1 class="text-h6 font-weight-black mb-0">
-            أرشيف وإدارة النماذج الجاهزة (Excel / حزم الوزارة)
-          </h1>
-          <div class="text-caption text-medium-emphasis mt-0.5">
-            إدارة كاملة للنماذج الوزارية المرفوعة: مراجعة النماذج، الاعتماد والتسكين، توزيع المظاريف، الطباعة والملصقات، والتوزيع.
-          </div>
-        </div>
-      </div>
-
       <!-- Filters -->
       <filter-fields :label="isReadyModelsArchive ? 'خيارات تصفية والبحث في النماذج الجاهزة' : 'خيارات تصفية والبحث في أرشيف الاختبارات'" class="main-card border-0 pa-5 rounded-2xl mb-6">
         <v-row dense class="align-center">
@@ -232,7 +214,7 @@
               type="add"
               label="رفع نماذج جاهزة جديدة"
               icon="mdi-file-excel-box"
-              color="teal-darken-1"
+              color="primary"
               class="font-weight-bold"
               :click="() => $router.push({ path: '/question-bank-import', query: { mode: 'ready-models' } })"
             />

@@ -1,61 +1,47 @@
 <template>
   <div class="qb-import-container">
-    <!-- Top Mode Switcher: Bank Questions Import vs Ready-Made Exam Models Import -->
-    <div class="mb-5 pa-2 rounded-xl border bg-surface">
-      <v-btn-toggle
-        v-model="importTabMode"
-        mandatory
-        color="primary"
-        variant="flat"
-        density="comfortable"
-        rounded="lg"
-        class="w-100 d-flex flex-wrap"
-      >
-        <v-btn value="bank" class="flex-grow-1 font-weight-black" prepend-icon="mdi-database-import-outline">
-          1. استيراد أسئلة لبنك الأسئلة (وحدات ودروس)
-        </v-btn>
-        <v-btn value="ready-models" class="flex-grow-1 font-weight-black" prepend-icon="mdi-file-excel-box-outline">
-          2. استيراد نماذج اختبار جاهزة من Excel (بدون بنك أسئلة)
-        </v-btn>
-      </v-btn-toggle>
-    </div>
-
-    <!-- MODE 2: Ready-Made Exam Models Importer -->
-    <ReadyModelsImportPanel
-      v-if="importTabMode === 'ready-models'"
-      :append-exam-id="appendExamId"
-      :append-exam-title="appendExamTitle"
-    />
-
-    <!-- MODE 1: Existing Bank Questions Importer -->
-    <template v-else>
-    <!-- Header -->
-    <div class="d-flex flex-column flex-md-row align-start align-md-center justify-space-between gap-4 mb-5">
-      <div>
-        <h2 class="text-h5 font-weight-bold mb-1">استيراد بنك الأسئلة</h2>
-        <p class="text-body-2 text-medium-emphasis mb-0">رفع ملفات الأسئلة (Excel/CSV)، معاينتها وتجهيزها، ثم استيرادها إلى بنك الأسئلة</p>
-      </div>
-      <div class="d-flex align-center gap-3">
-        <custom-btn
-          type="add"
-          icon="mdi-download"
-          label="تحميل نموذج الإكسل المعتمد"
+    <!-- Unified Integrated Import Shell: Tabs merged seamlessly with workspace below -->
+    <div class="qb-import-shell rounded-2xl border bg-surface overflow-hidden">
+      <!-- Attached Integrated Mode Tabs -->
+      <div class="qb-import-tabs-bar">
+        <v-tabs
+          v-model="importTabMode"
+          grow
           color="primary"
-          class="font-weight-bold px-5"
-          :click="downloadTemplate"
-        />
-        <custom-btn
-          label="استكمال بيانات الأسئلة"
-          icon="mdi-playlist-edit"
-          color="indigo"
-          variant="tonal"
-          class="font-weight-bold px-5"
-          :click="() => $router.push('/question-bulk-complete')"
-        />
+          hide-slider
+          height="52"
+          class="qb-import-tabs"
+        >
+          <v-tab value="bank" class="qb-import-tab font-weight-bold">
+            <v-icon start size="20">mdi-database-import-outline</v-icon>
+            <span>استيراد بنك الأسئلة</span>
+          </v-tab>
+          <v-tab value="ready-models" class="qb-import-tab font-weight-bold">
+            <v-icon start size="20">mdi-file-excel-box-outline</v-icon>
+            <span>استيراد نماذج الاختبار الجاهزة (Excel)</span>
+            <v-chip
+              v-if="appendExamId"
+              size="x-small"
+              color="primary"
+              variant="tonal"
+              class="ms-2 font-weight-bold font-mono"
+            >
+              #{{ appendExamId }}
+            </v-chip>
+          </v-tab>
+        </v-tabs>
       </div>
-    </div>
 
-    <v-row class="align-stretch">
+      <div class="qb-import-workspace pa-4 pa-md-5">
+        <!-- MODE 2: Ready-Made Exam Models Importer -->
+        <ReadyModelsImportPanel
+          v-if="importTabMode === 'ready-models'"
+          :append-exam-id="appendExamId"
+          :append-exam-title="appendExamTitle"
+        />
+
+        <!-- MODE 1: Existing Bank Questions Importer -->
+        <v-row v-else class="align-stretch">
       <!-- Academic Classification Sidebar -->
       <v-col cols="12" md="4" lg="3">
         <v-card rounded="xl" variant="outlined" class="pa-5 h-100 d-flex flex-column justify-space-between bg-surface border">
@@ -264,6 +250,23 @@
       <v-col cols="12" md="8" lg="9">
         <v-card rounded="xl" variant="outlined" class="pa-5 h-100 d-flex flex-column justify-space-between bg-surface border">
           <div>
+            <!-- Compact Top Action Bar: Download Excel Template directly above Dropzone -->
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2 pb-3 mb-4 border-b">
+              <div class="d-flex align-center gap-2">
+                <v-icon color="primary" size="20">mdi-file-excel-outline</v-icon>
+                <span class="text-subtitle-2 font-weight-black">ملف استيراد الأسئلة</span>
+              </div>
+              <custom-btn
+                type="show"
+                icon="mdi-download"
+                label="تحميل نموذج الإكسل المعتمد"
+                color="primary"
+                variant="tonal"
+                class="font-weight-bold px-4"
+                :click="downloadTemplate"
+              />
+            </div>
+
             <!-- Dropzone (if no file loaded) -->
             <div
               v-if="!parsedPreview || parsedPreview.total === 0"
@@ -744,7 +747,8 @@
         </v-card>
       </v-col>
     </v-row>
-    </template>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -1491,6 +1495,42 @@ export default {
 <style scoped>
 .qb-import-container {
   color: rgb(var(--v-theme-on-surface));
+}
+
+.qb-import-shell {
+  border-color: rgba(var(--v-border-color), 0.16) !important;
+  box-shadow: 0 2px 14px rgba(15, 23, 42, 0.04);
+}
+
+.qb-import-tabs-bar {
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  box-shadow: inset 0 -1px 0 rgba(var(--v-border-color), 0.14);
+}
+
+.qb-import-tab {
+  letter-spacing: 0 !important;
+  font-size: 0.92rem !important;
+  text-transform: none !important;
+  border-radius: 0 !important;
+  color: rgba(var(--v-theme-on-surface), 0.68);
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.qb-import-tab + .qb-import-tab {
+  border-inline-start: 1px solid rgba(var(--v-border-color), 0.12);
+}
+
+.qb-import-tab.v-tab--selected {
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-primary));
+  font-weight: 800 !important;
+  position: relative;
+  z-index: 1;
+  box-shadow: inset 0 3px 0 0 rgb(var(--v-theme-primary));
+}
+
+.qb-import-workspace {
+  background: rgb(var(--v-theme-surface));
 }
 
 /* Official Upload Dropzone */

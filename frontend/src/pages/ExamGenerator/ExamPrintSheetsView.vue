@@ -66,7 +66,7 @@
                   تنزيل ملف PDF ({{ sheetLayout === 'full_a4' ? 'A4' : 'A5' }})
                 </v-list-item-title>
                 <v-list-item-subtitle class="text-caption">
-                  ملف طباعة رسمي بدقة 600 DPI
+                  ملف طباعة رسمي بدقة 300 DPI
                 </v-list-item-subtitle>
               </v-list-item>
               <v-list-item
@@ -81,7 +81,7 @@
                   تنزيل صورة PNG
                 </v-list-item-title>
                 <v-list-item-subtitle class="text-caption">
-                  صورة فائقة الدقة (600 DPI)
+                  صورة عالية الدقة متوافقة للفتح والطباعة (300 DPI)
                 </v-list-item-subtitle>
               </v-list-item>
             </v-list>
@@ -189,7 +189,7 @@
                   تنزيل ملف PDF ({{ sheetLayout === 'full_a4' ? 'A4' : 'A5' }})
                 </v-list-item-title>
                 <v-list-item-subtitle class="text-caption">
-                  ملف طباعة رسمي بدقة 600 DPI
+                  ملف طباعة رسمي بدقة 300 DPI
                 </v-list-item-subtitle>
               </v-list-item>
               <v-list-item
@@ -204,7 +204,7 @@
                   تنزيل صورة PNG
                 </v-list-item-title>
                 <v-list-item-subtitle class="text-caption">
-                  صورة فائقة الدقة (600 DPI)
+                  صورة عالية الدقة متوافقة للفتح والطباعة (300 DPI)
                 </v-list-item-subtitle>
               </v-list-item>
             </v-list>
@@ -656,7 +656,7 @@ const exportImage = async () => {
   if (!yemeniSheetRef.value?.exportHighResImage) return
   exportingImage.value = true
   try {
-    await yemeniSheetRef.value.exportHighResImage(600)
+    await yemeniSheetRef.value.exportHighResImage(300)
   } finally {
     exportingImage.value = false
   }
@@ -666,7 +666,7 @@ const exportPdf = async () => {
   if (!yemeniSheetRef.value?.exportOfficialPdf) return
   exportingPdf.value = true
   try {
-    await yemeniSheetRef.value.exportOfficialPdf(600)
+    await yemeniSheetRef.value.exportOfficialPdf(300)
   } finally {
     exportingPdf.value = false
   }

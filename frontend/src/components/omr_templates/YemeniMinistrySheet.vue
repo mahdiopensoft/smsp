@@ -228,7 +228,7 @@ const topLeftBarcodeDataUrl = ref('')
 const qrDataUrl = ref('')
 const svgSheetRef = ref<SVGSVGElement | null>(null)
 
-async function exportHighResImage(dpi = 600) {
+async function exportHighResImage(dpi = 300) {
   const isA4 = props.layoutMode === 'full_a4'
   return exportSvgSheetImage(svgSheetRef.value, {
     filenameBase: `ورقة_الإجابة_${props.examSubject || 'الاختبار'}_${props.seatNumber || props.modelCode || 'نموذج'}`,
@@ -238,7 +238,7 @@ async function exportHighResImage(dpi = 600) {
   })
 }
 
-async function exportOfficialPdf(dpi = 600) {
+async function exportOfficialPdf(dpi = 300) {
   const isA4 = props.layoutMode === 'full_a4'
   return exportSvgSheetPdf(svgSheetRef.value, {
     filenameBase: `ورقة_الإجابة_${props.examSubject || 'الاختبار'}_${props.seatNumber || props.modelCode || 'نموذج'}`,

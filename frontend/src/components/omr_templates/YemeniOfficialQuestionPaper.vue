@@ -1100,7 +1100,7 @@ async function printOfficialPaper() {
   })
 }
 
-async function exportHighResImage(dpi = 600) {
+async function exportHighResImage(dpi = 300) {
   return exportOfficialQuestionPaperImage(paperRootRef.value, {
     filenameBase: `ورقة_أسئلة_${props.examSubject || 'اختبار'}_النموذج_${props.modelCode || 'M01'}`,
     isA3: isA3Landscape.value && hasSecondPage.value,
@@ -1108,7 +1108,7 @@ async function exportHighResImage(dpi = 600) {
   })
 }
 
-async function exportOfficialPdf(dpi = 600) {
+async function exportOfficialPdf(dpi = 300) {
   return exportOfficialQuestionPaperPdf(paperRootRef.value, {
     filenameBase: `ورقة_أسئلة_${props.examSubject || 'اختبار'}_النموذج_${props.modelCode || 'M01'}`,
     isA3: isA3Landscape.value && hasSecondPage.value,
@@ -1131,8 +1131,11 @@ defineExpose({
 /* Only screen-wrapper layout rules live here; all paper internals come from the single-source buildOfficialQuestionPaperSharedCss()! */
 .measure-sandbox-hidden {
   position: absolute;
-  left: -99999px;
   top: 0;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
   visibility: hidden;
   pointer-events: none;
   z-index: -1;

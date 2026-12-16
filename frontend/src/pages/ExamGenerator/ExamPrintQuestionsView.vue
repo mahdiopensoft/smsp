@@ -1,5 +1,5 @@
 <template>
-  <div class="qb-print-questions-v4" :class="dialogMode ? 'pa-1' : 'pa-4 pa-md-6'">
+  <div class="qb-print-questions-v4" :class="dialogMode ? 'pa-1 is-dialog-mode' : 'pa-4 pa-md-6'">
     <!-- Non-printable Compact Grouped Action Header -->
     <div
       class="d-print-none main-card"
@@ -219,7 +219,7 @@
                     تنزيل ملف PDF
                   </v-list-item-title>
                   <v-list-item-subtitle class="text-caption">
-                    مطابق لمقاس الطباعة (600 DPI)
+                    مطابق لمقاس الطباعة (300 DPI)
                   </v-list-item-subtitle>
                 </v-list-item>
 
@@ -235,7 +235,7 @@
                     تنزيل صورة PNG
                   </v-list-item-title>
                   <v-list-item-subtitle class="text-caption">
-                    صورة فائقة الدقة (600 DPI)
+                    صورة عالية الدقة متوافقة للفتح والطباعة (300 DPI)
                   </v-list-item-subtitle>
                 </v-list-item>
               </v-list>
@@ -563,7 +563,7 @@ const downloadHighResImage = async () => {
   if (!officialPaperRef.value?.exportHighResImage) return
   exportingImage.value = true
   try {
-    const res = await officialPaperRef.value.exportHighResImage(600)
+    const res = await officialPaperRef.value.exportHighResImage(300)
     exportNotice.value = {
       show: true,
       color: 'success',
@@ -585,7 +585,7 @@ const downloadOfficialPdf = async () => {
   if (!officialPaperRef.value?.exportOfficialPdf) return
   exportingPdf.value = true
   try {
-    const res = await officialPaperRef.value.exportOfficialPdf(600)
+    const res = await officialPaperRef.value.exportOfficialPdf(300)
     exportNotice.value = {
       show: true,
       color: 'success',
@@ -689,12 +689,27 @@ const downloadBatchOfficialPdf = async () => {
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
 }
 
+.qb-print-questions-v4.is-dialog-mode {
+  display: flex;
+  flex-direction: column;
+}
+
 .official-paper-scroll-host {
   width: 100%;
-  overflow-x: auto;
-  padding: 14px 8px 24px 8px;
+  overflow: auto;
+  padding: 12px 16px;
   background: rgba(15, 23, 42, 0.04);
   border-radius: 14px;
+}
+
+.qb-print-questions-v4.is-dialog-mode .official-paper-scroll-host {
+  max-height: calc(96vh - 165px);
+}
+
+@media (max-width: 960px) {
+  .qb-print-questions-v4.is-dialog-mode .official-paper-scroll-host {
+    max-height: calc(100vh - 190px);
+  }
 }
 
 .gap-1 { gap: 4px; }
