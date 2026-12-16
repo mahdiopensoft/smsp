@@ -15,6 +15,74 @@
     <v-progress-linear v-if="loading" indeterminate color="primary" class="mb-4 rounded" />
 
     <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- 0. وحدة عتاد الذكاء الاصطناعي (التبديل الحي بين GPU و CPU)         -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <filter-fields
+      label="عتاد تشغيل الذكاء الاصطناعي (كرت الشاشة GPU / المعالج CPU)"
+      class="main-card border-0 pa-5 rounded-2xl mb-5"
+    >
+      <div class="d-flex flex-wrap align-center justify-space-between" style="gap: 12px;">
+        <div class="d-flex flex-wrap align-center" style="gap: 8px;">
+          <v-chip
+            :color="aiHardware.is_gpu ? 'success' : 'info'"
+            variant="flat"
+            size="small"
+            class="font-weight-bold"
+          >
+            <v-icon start size="16">{{ aiHardware.is_gpu ? 'mdi-expansion-card' : 'mdi-cpu-64-bit' }}</v-icon>
+            {{ aiHardware.is_gpu ? `يعمل على كرت الشاشة (${aiHardware.gpu_name || 'CUDA GPU'})` : `يعمل على المعالج المركزي (CPU — ${aiHardware.cpu_threads} خيوط)` }}
+          </v-chip>
+
+          <v-chip variant="tonal" size="small" color="primary">
+            YOLO: {{ aiHardware.yolo_device }}
+          </v-chip>
+          <v-chip variant="tonal" size="small" color="secondary">
+            CNN: {{ aiHardware.cnn_device }}
+          </v-chip>
+          <v-chip v-if="aiHardware.cuda_available" variant="outlined" size="small" color="grey-darken-2">
+            VRAM: {{ aiHardware.gpu_vram_used_mb }} / {{ aiHardware.gpu_vram_total_mb }} MB
+          </v-chip>
+        </div>
+
+        <div class="d-flex flex-wrap align-center" style="gap: 8px;">
+          <v-btn
+            size="small"
+            :color="aiHardware.is_gpu ? 'success' : 'grey-darken-1'"
+            :variant="aiHardware.is_gpu ? 'flat' : 'outlined'"
+            :disabled="!aiHardware.cuda_available || switchingDevice"
+            :loading="switchingDevice && pendingDevice === 'gpu'"
+            prepend-icon="mdi-expansion-card"
+            @click="switchAiDevice('gpu')"
+          >
+            تشغيل على كرت الشاشة (GPU)
+          </v-btn>
+          <v-btn
+            size="small"
+            :color="!aiHardware.is_gpu ? 'primary' : 'grey-darken-1'"
+            :variant="!aiHardware.is_gpu ? 'flat' : 'outlined'"
+            :disabled="switchingDevice"
+            :loading="switchingDevice && pendingDevice === 'cpu'"
+            prepend-icon="mdi-cpu-64-bit"
+            @click="switchAiDevice('cpu')"
+          >
+            تشغيل على المعالج (CPU)
+          </v-btn>
+          <v-btn
+            size="small"
+            variant="tonal"
+            color="secondary"
+            :disabled="switchingDevice"
+            :loading="switchingDevice && pendingDevice === 'auto'"
+            prepend-icon="mdi-auto-fix"
+            @click="switchAiDevice('auto')"
+          >
+            تلقائي
+          </v-btn>
+        </div>
+      </div>
+    </filter-fields>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
     <!-- 1. نطاق تطبيق سياسات التصحيح والقوالب الجاهزة                      -->
     <!-- ══════════════════════════════════════════════════════════════════ -->
     <filter-fields
@@ -300,6 +368,46 @@ import api from '@/services/omr/client.js'
 const router = useRouter()
 const loading = ref(false)
 const saving = ref(false)
+const switchingDevice = ref(false)
+const pendingDevice = ref('')
+const aiHardware = reactive({
+  active_device: 'auto',
+  requested_mode: 'auto',
+  is_gpu: false,
+  cuda_available: false,
+  gpu_name: '',
+  gpu_vram_used_mb: 0,
+  gpu_vram_total_mb: 0,
+  yolo_device: '—',
+  cnn_device: '—',
+  cpu_threads: 1,
+})
+
+const loadAiDeviceStatus = async () => {
+  try {
+    const { data } = await api.get('/api/omr/ai-device/')
+    if (data?.hardware) Object.assign(aiHardware, data.hardware)
+  } catch {
+    // non-blocking
+  }
+}
+
+const switchAiDevice = async (mode: 'gpu' | 'cpu' | 'auto') => {
+  switchingDevice.value = true
+  pendingDevice.value = mode
+  try {
+    const { data } = await api.post('/api/omr/ai-device/', { device: mode })
+    if (data?.hardware) Object.assign(aiHardware, data.hardware)
+    feedback.type = 'success'
+    feedback.text = data?.message || 'تم تبديل معالج الذكاء الاصطناعي بنجاح.'
+  } catch (err: any) {
+    feedback.type = 'error'
+    feedback.text = err?.response?.data?.error || 'تعذر تبديل معالج الذكاء الاصطناعي.'
+  } finally {
+    switchingDevice.value = false
+    pendingDevice.value = ''
+  }
+}
 const scope = ref<'global' | 'template'>('global')
 const selectedTemplateId = ref<number | null>(null)
 const selectedPreset = ref<string>('custom')
@@ -572,5 +680,6 @@ const simulatedCases = computed(() => {
 
 onMounted(() => {
   loadPolicy()
+  loadAiDeviceStatus()
 })
 </script>

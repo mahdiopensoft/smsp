@@ -1,0 +1,1519 @@
+{
+  "captured_at": "2026-12-16T16:28:11+0300",
+  "hardware": {
+    "active_device": "cuda:0",
+    "requested_mode": "cuda:0",
+    "is_gpu": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "gpu_vram_used_mb": 0.0,
+    "gpu_vram_total_mb": 7805.1,
+    "yolo_device": "not_loaded",
+    "cnn_device": "not_loaded",
+    "cpu_threads": 20
+  },
+  "sheets": {
+    "112": {
+      "submission_id": 112,
+      "filename": "أوراق_الإجابة_القران_الكريم_ENV-35-701-01_5_أوراق_A5_1_page_3.jpg",
+      "seat_number": "300103",
+      "version_code": "M03",
+      "score": 0.0,
+      "max_score": 76.0,
+      "total_correct": 0,
+      "total_wrong": 0,
+      "total_empty": 46,
+      "status": "completed",
+      "median_metrics": {
+        "wall_ms": 826.55,
+        "papers_per_sec": 1.21,
+        "cpu_preprocessing_ms": 356.82,
+        "qr_detect_ms": 152.1,
+        "alignment_ms": 50.36,
+        "crop_ms": 96.89,
+        "ai_latency_ms": 220.89,
+        "db_latency_ms": 179.6,
+        "gpu_util_pct": 18.0,
+        "cpu_util_pct": 115.2,
+        "pytorch_vram_mb": 46.1,
+        "nvidia_smi_vram_mb": 3088.0
+      },
+      "runs": [
+        {
+          "wall_ms": 826.55,
+          "timings": {
+            "read_ms": 39.26,
+            "qr_detect_ms": 152.1,
+            "engine_ms": 436.55,
+            "alignment_ms": 57.77,
+            "crop_ms": 103.56,
+            "ai_inference_ms": 245.52,
+            "decision_ms": 29.08,
+            "rendering_ms": 0.0,
+            "total_ms": 630.0,
+            "db_commit_ms": 179.6,
+            "total_pipeline_ms": 809.6
+          },
+          "cpu_util_pct": 117.3,
+          "gpu_util_pct": 9.0,
+          "pytorch_vram_mb": 46.1,
+          "nvidia_smi_vram_mb": 3088.0
+        },
+        {
+          "wall_ms": 845.89,
+          "timings": {
+            "read_ms": 27.63,
+            "qr_detect_ms": 138.6,
+            "engine_ms": 401.97,
+            "alignment_ms": 50.36,
+            "crop_ms": 96.89,
+            "ai_inference_ms": 220.89,
+            "decision_ms": 33.32,
+            "rendering_ms": 0.0,
+            "total_ms": 570.0,
+            "db_commit_ms": 249.5,
+            "total_pipeline_ms": 819.5
+          },
+          "cpu_util_pct": 124.1,
+          "gpu_util_pct": 3.0,
+          "pytorch_vram_mb": 46.1,
+          "nvidia_smi_vram_mb": 3088.0
+        },
+        {
+          "wall_ms": 680.29,
+          "timings": {
+            "read_ms": 28.39,
+            "qr_detect_ms": 152.9,
+            "engine_ms": 329.94,
+            "alignment_ms": 49.32,
+            "crop_ms": 94.44,
+            "ai_inference_ms": 171.05,
+            "decision_ms": 14.73,
+            "rendering_ms": 0.0,
+            "total_ms": 513.1,
+            "db_commit_ms": 154.6,
+            "total_pipeline_ms": 667.7
+          },
+          "cpu_util_pct": 104.3,
+          "gpu_util_pct": 42.0,
+          "pytorch_vram_mb": 46.1,
+          "nvidia_smi_vram_mb": 3088.0
+        }
+      ],
+      "frozen_questions": [
+        {
+          "q": 1,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 2,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 3,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 4,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 5,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 6,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 7,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 8,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 9,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 10,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 11,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 12,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 13,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 14,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 15,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 16,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 17,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 18,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 19,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 20,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 21,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 22,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 23,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 24,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 25,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 26,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 27,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 28,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 29,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 30,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 31,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 32,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 33,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 34,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 35,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 36,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 37,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 38,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 39,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 40,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 41,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 42,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 43,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 44,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 45,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 46,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        }
+      ]
+    },
+    "109": {
+      "submission_id": 109,
+      "filename": "002_Vwk3Sl9.jpg",
+      "seat_number": "300101",
+      "version_code": "M01",
+      "score": 32.5,
+      "max_score": 76.0,
+      "total_correct": 22,
+      "total_wrong": 14,
+      "total_empty": 4,
+      "status": "needs_review",
+      "median_metrics": {
+        "wall_ms": 1735.98,
+        "papers_per_sec": 0.576,
+        "cpu_preprocessing_ms": 1373.31,
+        "qr_detect_ms": 701.6,
+        "alignment_ms": 209.35,
+        "crop_ms": 418.2,
+        "ai_latency_ms": 143.37,
+        "db_latency_ms": 179.4,
+        "gpu_util_pct": 4.0,
+        "cpu_util_pct": 99.3,
+        "pytorch_vram_mb": 46.1,
+        "nvidia_smi_vram_mb": 3089.0
+      },
+      "runs": [
+        {
+          "wall_ms": 2093.3,
+          "timings": {
+            "read_ms": 29.14,
+            "qr_detect_ms": 910.9,
+            "engine_ms": 973.2,
+            "alignment_ms": 209.35,
+            "crop_ms": 598.08,
+            "ai_inference_ms": 148.9,
+            "decision_ms": 16.38,
+            "rendering_ms": 0.0,
+            "total_ms": 1915.4,
+            "db_commit_ms": 164.1,
+            "total_pipeline_ms": 2079.5
+          },
+          "cpu_util_pct": 100.3,
+          "gpu_util_pct": 8.0,
+          "pytorch_vram_mb": 46.1,
+          "nvidia_smi_vram_mb": 3090.0
+        },
+        {
+          "wall_ms": 1735.98,
+          "timings": {
+            "read_ms": 29.38,
+            "qr_detect_ms": 701.6,
+            "engine_ms": 809.57,
+            "alignment_ms": 232.75,
+            "crop_ms": 418.2,
+            "ai_inference_ms": 143.37,
+            "decision_ms": 14.79,
+            "rendering_ms": 0.0,
+            "total_ms": 1542.9,
+            "db_commit_ms": 179.4,
+            "total_pipeline_ms": 1722.3
+          },
+          "cpu_util_pct": 98.5,
+          "gpu_util_pct": 2.0,
+          "pytorch_vram_mb": 46.1,
+          "nvidia_smi_vram_mb": 3090.0
+        },
+        {
+          "wall_ms": 1553.91,
+          "timings": {
+            "read_ms": 28.82,
+            "qr_detect_ms": 607.8,
+            "engine_ms": 720.16,
+            "alignment_ms": 177.6,
+            "crop_ms": 385.97,
+            "ai_inference_ms": 140.94,
+            "decision_ms": 15.02,
+            "rendering_ms": 0.0,
+            "total_ms": 1359.0,
+            "db_commit_ms": 180.2,
+            "total_pipeline_ms": 1539.2
+          },
+          "cpu_util_pct": 99.1,
+          "gpu_util_pct": 2.0,
+          "pytorch_vram_mb": 46.1,
+          "nvidia_smi_vram_mb": 3089.0
+        }
+      ],
+      "frozen_questions": [
+        {
+          "q": 1,
+          "marked_choice": "صح",
+          "final_marked_choice": "صح",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 1.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "filled",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 2,
+          "marked_choice": "خطأ",
+          "final_marked_choice": "خطأ",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 1.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "filled"
+          }
+        },
+        {
+          "q": 3,
+          "marked_choice": "صح",
+          "final_marked_choice": "صح",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 1.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "filled",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 4,
+          "marked_choice": "خطأ",
+          "final_marked_choice": "خطأ",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 1.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "filled"
+          }
+        },
+        {
+          "q": 5,
+          "marked_choice": "صح",
+          "final_marked_choice": "صح",
+          "bubble_state": "filled",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "filled",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 6,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "half_filled",
+          "is_correct": null,
+          "marks_awarded": 0.0,
+          "needs_review": true,
+          "ai_results": {
+            "صح": "half_filled",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 7,
+          "marked_choice": "خطأ",
+          "final_marked_choice": "خطأ",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 1.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "filled"
+          }
+        },
+        {
+          "q": 8,
+          "marked_choice": "صح",
+          "final_marked_choice": "صح",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 1.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "filled",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 9,
+          "marked_choice": "صح",
+          "final_marked_choice": "صح",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 1.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "filled",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 10,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "half_filled",
+          "is_correct": null,
+          "marks_awarded": 0.0,
+          "needs_review": true,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "half_filled"
+          }
+        },
+        {
+          "q": 11,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "half_filled",
+          "is_correct": null,
+          "marks_awarded": 0.0,
+          "needs_review": true,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "half_filled"
+          }
+        },
+        {
+          "q": 12,
+          "marked_choice": "خطأ",
+          "final_marked_choice": "خطأ",
+          "bubble_state": "filled",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "filled"
+          }
+        },
+        {
+          "q": 13,
+          "marked_choice": "خطأ",
+          "final_marked_choice": "خطأ",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 1.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "filled"
+          }
+        },
+        {
+          "q": 14,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "multiple",
+          "is_correct": true,
+          "marks_awarded": 0.5,
+          "needs_review": true,
+          "ai_results": {
+            "صح": "filled",
+            "خطأ": "filled"
+          }
+        },
+        {
+          "q": 15,
+          "marked_choice": "صح",
+          "final_marked_choice": "صح",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 1.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "filled",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 16,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "صح": "empty",
+            "خطأ": "empty"
+          }
+        },
+        {
+          "q": 17,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "crossed",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "crossed",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 18,
+          "marked_choice": "2",
+          "final_marked_choice": "2",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 2.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "filled",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 19,
+          "marked_choice": "4",
+          "final_marked_choice": "4",
+          "bubble_state": "filled",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "filled"
+          }
+        },
+        {
+          "q": 20,
+          "marked_choice": "4",
+          "final_marked_choice": "4",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 2.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "filled"
+          }
+        },
+        {
+          "q": 21,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "crossed",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "crossed",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 22,
+          "marked_choice": "4",
+          "final_marked_choice": "4",
+          "bubble_state": "filled",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "filled"
+          }
+        },
+        {
+          "q": 23,
+          "marked_choice": "3",
+          "final_marked_choice": "3",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 2.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "filled",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 24,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "ambiguous",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "crossed",
+            "3": "crossed",
+            "4": "filled"
+          }
+        },
+        {
+          "q": 25,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "half_filled",
+          "is_correct": null,
+          "marks_awarded": 0.0,
+          "needs_review": true,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "half_filled"
+          }
+        },
+        {
+          "q": 26,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "multiple",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": true,
+          "ai_results": {
+            "1": "filled",
+            "2": "empty",
+            "3": "filled",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 27,
+          "marked_choice": "2",
+          "final_marked_choice": "2",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 2.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "filled",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 28,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "half_filled",
+          "is_correct": null,
+          "marks_awarded": 0.0,
+          "needs_review": true,
+          "ai_results": {
+            "1": "empty",
+            "2": "half_filled",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 29,
+          "marked_choice": "2",
+          "final_marked_choice": "2",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 2.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "filled",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 30,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 31,
+          "marked_choice": "1",
+          "final_marked_choice": "1",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 2.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "filled",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 32,
+          "marked_choice": "1",
+          "final_marked_choice": "1",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 2.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "filled",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 33,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "multiple",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "crossed",
+            "3": "crossed",
+            "4": "crossed"
+          }
+        },
+        {
+          "q": 34,
+          "marked_choice": "1",
+          "final_marked_choice": "1",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 2.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "filled",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 35,
+          "marked_choice": "4",
+          "final_marked_choice": "4",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 2.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "filled"
+          }
+        },
+        {
+          "q": 36,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "ambiguous",
+          "is_correct": true,
+          "marks_awarded": 1.0,
+          "needs_review": true,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "filled",
+            "4": "half_filled"
+          }
+        },
+        {
+          "q": 37,
+          "marked_choice": "3",
+          "final_marked_choice": "3",
+          "bubble_state": "filled",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "filled",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 38,
+          "marked_choice": "1",
+          "final_marked_choice": "1",
+          "bubble_state": "filled",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "filled",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 39,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "half_filled",
+          "is_correct": null,
+          "marks_awarded": 0.0,
+          "needs_review": true,
+          "ai_results": {
+            "1": "half_filled",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 40,
+          "marked_choice": "4",
+          "final_marked_choice": "4",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 2.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "filled"
+          }
+        },
+        {
+          "q": 41,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "crossed",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "crossed",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 42,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "crossed",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "crossed",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 43,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "crossed",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "crossed",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 44,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        },
+        {
+          "q": 45,
+          "marked_choice": "4",
+          "final_marked_choice": "4",
+          "bubble_state": "filled",
+          "is_correct": true,
+          "marks_awarded": 2.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "filled"
+          }
+        },
+        {
+          "q": 46,
+          "marked_choice": null,
+          "final_marked_choice": null,
+          "bubble_state": "empty",
+          "is_correct": false,
+          "marks_awarded": 0.0,
+          "needs_review": false,
+          "ai_results": {
+            "1": "empty",
+            "2": "empty",
+            "3": "empty",
+            "4": "empty"
+          }
+        }
+      ]
+    }
+  },
+  "aggregate": {
+    "mean_wall_ms": 1281.26,
+    "papers_per_sec": 0.78,
+    "mean_gpu_util_pct": 11.0,
+    "mean_cpu_util_pct": 107.3
+  }
+}

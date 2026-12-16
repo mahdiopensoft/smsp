@@ -344,6 +344,7 @@ class SubmissionMVS(AllMVS):
             request_user=request.user,
             request=request,
             render_annotated=want_annotated,
+            progress_token=request.data.get('progress_token'),
         )
         http_code = payload.pop('http_status', status.HTTP_200_OK)
         return Response(payload, status=http_code)

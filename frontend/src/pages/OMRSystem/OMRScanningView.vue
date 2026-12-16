@@ -333,8 +333,31 @@
 
                         <!-- حالة التصحيح -->
                         <template v-else-if="key === 'status'">
+                          <v-tooltip v-if="item.status === 'duplicate_seat_conflict'" :text="item.error_message || 'ورقة مكررة لنفس رقم الجلوس داخل الدفعة'" location="top">
+                            <template #activator="{ props: tipProps }">
+                              <v-chip v-bind="tipProps" size="small" color="error" variant="flat" class="font-weight-bold">
+                                تعارض: ورقة مكررة
+                              </v-chip>
+                            </template>
+                          </v-tooltip>
                           <v-chip
-                            v-if="String(item.status || '').toLowerCase() === 'needs_review' || item.needs_review || item.error_message"
+                            v-else-if="item.status === 'locked_in_control'"
+                            size="small"
+                            color="deep-purple"
+                            variant="flat"
+                            class="font-weight-bold"
+                          >
+                            مقفل بالكنترول
+                          </v-chip>
+                          <v-tooltip v-else-if="String(item.status || '').toLowerCase() === 'failed' || item.processing_failed" :text="item.error_message || 'فشل في معالجة الورقة'" location="top">
+                            <template #activator="{ props: tipProps }">
+                              <v-chip v-bind="tipProps" size="small" color="error" variant="tonal" class="font-weight-bold">
+                                خطأ معالجة
+                              </v-chip>
+                            </template>
+                          </v-tooltip>
+                          <v-chip
+                            v-else-if="String(item.status || '').toLowerCase() === 'needs_review' || item.needs_review"
                             size="small"
                             color="warning"
                             variant="flat"
@@ -1036,7 +1059,11 @@
                   <div class="text-caption text-medium-emphasis mt-1 d-flex align-center flex-wrap gap-2">
                     <span>المظروف: <bdi class="font-mono font-weight-bold text-high-emphasis">{{ currentEnvelope.envelopeCode || 'مسح حر' }}</bdi></span>
                     <span>•</span>
-                    <span>الأوراق: <strong class="font-mono text-primary">{{ processedSheetsCount }} / {{ batchFiles.length }}</strong></span>
+                    <span>الأوراق: <strong class="font-mono text-primary">{{ processedSheetsCount }} / {{ totalSheetsCount }}</strong></span>
+                    <template v-if="liveThroughput > 0">
+                      <span>•</span>
+                      <span>السرعة الفعلية: <strong class="font-mono text-success">{{ liveThroughput }} ورقة/ث</strong></span>
+                    </template>
                     <span>•</span>
                     <span>المحرك: <strong class="text-high-emphasis">OpenCV + YOLO + CNN</strong></span>
                   </div>
@@ -1468,20 +1495,20 @@ export default {
       { id: 'prep', label: 'تغذية وسحب الأوراق', icon: 'mdi-tray-arrow-down' },
       { id: 'align', label: 'محاذاة الزوايا والباركود', icon: 'mdi-crop-free' },
       { id: 'ai', label: 'الذكاء الاصطناعي OMR', icon: 'mdi-brain' },
-      { id: 'audit', label: 'التدقيق والكنترول', icon: 'mdi-shield-check-outline' },
+      { id: 'audit', label: 'المطابقة وحفظ النتائج', icon: 'mdi-shield-check-outline' },
     ]
 
-    const currentProcessingStepIndex = computed(() => {
-      if (gradingProgress.value >= 100) return 4
-      if (gradingProgress.value >= 88) return 3
-      if (gradingProgress.value >= 58) return 2
-      if (gradingProgress.value >= 24) return 1
-      return 0
+    const currentProcessingStepIndex = ref(0)
+    const serverDoneSheets = ref(0)
+    const serverTotalSheets = ref(0)
+    const liveThroughput = ref(0)
+
+    const totalSheetsCount = computed(() => {
+      return serverTotalSheets.value > 0 ? serverTotalSheets.value : (batchFiles.value.length || 0)
     })
 
     const processedSheetsCount = computed(() => {
-      const total = batchFiles.value.length || 1
-      return Math.min(total, Math.max(1, Math.ceil((gradingProgress.value / 100) * total)))
+      return serverDoneSheets.value
     })
 
     // Hot-Folder
@@ -2181,39 +2208,65 @@ export default {
 
     const formatTotalSize = () => totalBatchSizeFormatted.value
 
-    // Real Batch Grading via Backend
+    // Real Event-Driven Batch Grading via Backend (ZERO fake client timers)
     const startBatchGrading = async () => {
       if (batchFiles.value.length === 0 || !selectedExamId.value) return
       isGrading.value = true
       gradingError.value = null
-      gradingProgress.value = 8
-      gradingStatus.value = `تغذية وسحب أوراق المظروف (${batchFiles.value.length} ورقة)...`
+      gradingProgress.value = 0
+      currentProcessingStepIndex.value = 0
+      serverDoneSheets.value = 0
+      serverTotalSheets.value = batchFiles.value.length
+      liveThroughput.value = 0
+      gradingStatus.value = `رفع الملفات إلى الخادم (${batchFiles.value.length} ملف)...`
 
-      let currentStep = 0
-      const steps = [
-        { threshold: 24, text: 'محاذاة الزوايا الهندسية (Fiducials) وقراءة الباركود...' },
-        { threshold: 58, text: 'فحص التظليل واستدلال الذكاء الاصطناعي OMR...' },
-        { threshold: 88, text: 'تدقيق النتائج ومطابقة درجات الكنترول...' },
-      ]
+      const progressToken = `omr_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
+      let pollInFlight = false
+      let uploadDone = false
 
-      const startTime = Date.now()
-      const timer = setInterval(() => {
-        if (gradingProgress.value < 94) {
-          const elapsed = Date.now() - startTime
-          // Dynamic smooth acceleration curve - never halts or crawls
-          const target = Math.min(94, Math.round(12 + Math.sqrt(elapsed * 2.2)))
-          if (target > gradingProgress.value) {
-            gradingProgress.value = target
-          } else {
-            gradingProgress.value = Math.min(94, gradingProgress.value + 1)
-          }
-
-          if (currentStep < steps.length && gradingProgress.value >= steps[currentStep].threshold) {
-            gradingStatus.value = steps[currentStep].text
-            currentStep++
-          }
+      const applyServerProgress = (st) => {
+        if (!st || !st.found) return
+        if (typeof st.stage_index === 'number') {
+          currentProcessingStepIndex.value = st.stage_index
         }
-      }, 100)
+        if (typeof st.total_sheets === 'number' && st.total_sheets > 0) {
+          serverTotalSheets.value = st.total_sheets
+        }
+        if (typeof st.done_sheets === 'number') {
+          serverDoneSheets.value = st.done_sheets
+        }
+        if (typeof st.sheets_per_sec === 'number') {
+          liveThroughput.value = Number(st.sheets_per_sec.toFixed(2))
+        }
+        const total = Math.max(1, serverTotalSheets.value || batchFiles.value.length || 1)
+        const done = Math.min(total, serverDoneSheets.value || 0)
+        const intraSheet = st.status === 'running' && done < total
+          ? Math.min(0.92, ((st.stage_index || 0) * 0.25))
+          : 0
+        const realPct = st.status === 'running'
+          ? Math.min(99, Math.round(10 + ((done + intraSheet) / total) * 90))
+          : 100
+        if (realPct >= gradingProgress.value) {
+          gradingProgress.value = realPct
+        }
+        const fname = st.current_filename ? ` (${st.current_filename})` : ''
+        if (st.stage_label) {
+          gradingStatus.value = `${st.stage_label}${fname}`
+        }
+      }
+
+      const pollTimer = setInterval(async () => {
+        if (!uploadDone || pollInFlight) return
+        pollInFlight = true
+        try {
+          const { data } = await submissionsAPI.getBatchProgress(progressToken)
+          applyServerProgress(data)
+        } catch {
+          // ignore transient poll hiccup while batch request is active
+        } finally {
+          pollInFlight = false
+        }
+      }, 180)
 
       try {
         if (selectedExamId.value && registeredStudents.value.length === 0) {
@@ -2225,10 +2278,36 @@ export default {
         })
         formData.append('exam_id', String(selectedExamId.value))
         formData.append('template_id', 'AUTO')
+        formData.append('progress_token', progressToken)
         formData.append('title', `مظروف ${currentEnvelope.envelopeCode} - ${currentEnvelope.examCenter} - ${currentEnvelope.hallNumber}`)
 
-        const resp = await submissionsAPI.bulkUpload(formData)
-        clearInterval(timer)
+        const resp = await submissionsAPI.bulkUpload(formData, {
+          onUploadProgress: (evt) => {
+            if (evt.total && evt.total > 0) {
+              const upRatio = Math.min(1, evt.loaded / evt.total)
+              gradingProgress.value = Math.max(gradingProgress.value, Math.round(upRatio * 10))
+              if (upRatio >= 1) {
+                uploadDone = true
+                gradingStatus.value = 'تغذية وسحب الأوراق على الخادم...'
+              } else {
+                gradingStatus.value = `رفع الملفات إلى الخادم... ${Math.round(upRatio * 100)}%`
+              }
+            } else {
+              uploadDone = true
+            }
+          },
+        })
+        uploadDone = true
+        clearInterval(pollTimer)
+        try {
+          const { data: finalProg } = await submissionsAPI.getBatchProgress(progressToken)
+          applyServerProgress(finalProg)
+        } catch {
+          // non-blocking
+        }
+        currentProcessingStepIndex.value = 4
+        serverTotalSheets.value = resp.data?.total_papers ?? serverTotalSheets.value
+        serverDoneSheets.value = resp.data?.total_papers ?? serverDoneSheets.value
         gradingProgress.value = 100
         gradingStatus.value = 'اكتملت المعالجة وتصحيح المظروف بنجاح!'
         batchResult.value = resp.data
@@ -2236,7 +2315,7 @@ export default {
         await new Promise((r) => setTimeout(r, 350))
         showUploadDialog.value = false
       } catch (err) {
-        clearInterval(timer)
+        clearInterval(pollTimer)
         console.error('Failed to grade batch:', err)
         gradingError.value = err.response?.data?.message || err.message || 'تعذر استكمال المعالجة، يرجى فحص ملفات المظروف'
       } finally {
@@ -2464,6 +2543,8 @@ export default {
       scanningPipelineSteps,
       currentProcessingStepIndex,
       processedSheetsCount,
+      totalSheetsCount,
+      liveThroughput,
       handleFileSelect,
       handleDrop,
       clearFiles,

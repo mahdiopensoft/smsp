@@ -1,0 +1,136 @@
+{
+  "captured_at": "2026-12-16T16:45:49+0300",
+  "hardware": {
+    "active_device": "cuda:0",
+    "requested_mode": "cuda:0",
+    "is_gpu": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "gpu_vram_used_mb": 0.0,
+    "gpu_vram_total_mb": 7805.1,
+    "yolo_device": "not_loaded",
+    "cnn_device": "not_loaded",
+    "cpu_threads": 20
+  },
+  "sheets_uncached": {
+    "112": {
+      "score": 0.0,
+      "max_score": 76.0,
+      "status": "completed",
+      "crops_sent_to_ai": 16,
+      "median_metrics": {
+        "wall_ms": 596.1,
+        "papers_per_sec": 1.678,
+        "cpu_preprocessing_ms": 437.16,
+        "qr_detect_ms": 164.5,
+        "alignment_ms": 62.65,
+        "crop_ms": 145.0,
+        "ai_latency_ms": 19.45,
+        "db_latency_ms": 134.4,
+        "gpu_util_pct": 9.7,
+        "cpu_util_pct": 107.3,
+        "pytorch_vram_mb": 46.0,
+        "nvidia_smi_vram_mb": 2025.0
+      }
+    },
+    "109": {
+      "score": 32.5,
+      "max_score": 76.0,
+      "status": "needs_review",
+      "crops_sent_to_ai": 59,
+      "median_metrics": {
+        "wall_ms": 1361.67,
+        "papers_per_sec": 0.734,
+        "cpu_preprocessing_ms": 1077.33,
+        "qr_detect_ms": 628.5,
+        "alignment_ms": 136.89,
+        "crop_ms": 262.58,
+        "ai_latency_ms": 59.07,
+        "db_latency_ms": 183.9,
+        "gpu_util_pct": 4.3,
+        "cpu_util_pct": 100.3,
+        "pytorch_vram_mb": 46.0,
+        "nvidia_smi_vram_mb": 2009.0
+      }
+    }
+  },
+  "sheets_with_envelope_cache": {
+    "112": {
+      "score": 0.0,
+      "max_score": 76.0,
+      "status": "completed",
+      "crops_sent_to_ai": 16,
+      "median_metrics": {
+        "wall_ms": 709.81,
+        "papers_per_sec": 1.409,
+        "cpu_preprocessing_ms": 583.85,
+        "qr_detect_ms": 272.7,
+        "alignment_ms": 122.45,
+        "crop_ms": 112.53,
+        "ai_latency_ms": 18.51,
+        "db_latency_ms": 115.4,
+        "gpu_util_pct": 7.0,
+        "cpu_util_pct": 108.8,
+        "pytorch_vram_mb": 46.0,
+        "nvidia_smi_vram_mb": 2011.0
+      }
+    },
+    "109": {
+      "score": 32.5,
+      "max_score": 76.0,
+      "status": "needs_review",
+      "crops_sent_to_ai": 60,
+      "median_metrics": {
+        "wall_ms": 1025.15,
+        "papers_per_sec": 0.975,
+        "cpu_preprocessing_ms": 830.98,
+        "qr_detect_ms": 301.1,
+        "alignment_ms": 135.81,
+        "crop_ms": 334.65,
+        "ai_latency_ms": 70.11,
+        "db_latency_ms": 183.2,
+        "gpu_util_pct": 3.3,
+        "cpu_util_pct": 100.1,
+        "pytorch_vram_mb": 46.0,
+        "nvidia_smi_vram_mb": 2080.0
+      }
+    }
+  },
+  "parity_audit": {
+    "uncached_first_sheet_sub_112": {
+      "questions_checked": 46,
+      "differences_count": 0,
+      "differences": [],
+      "score_before": 0.0,
+      "score_after": 0.0
+    },
+    "uncached_first_sheet_sub_109": {
+      "questions_checked": 46,
+      "differences_count": 0,
+      "differences": [],
+      "score_before": 32.5,
+      "score_after": 32.5
+    },
+    "envelope_cached_sub_112": {
+      "questions_checked": 46,
+      "differences_count": 0,
+      "differences": [],
+      "score_before": 0.0,
+      "score_after": 0.0
+    },
+    "envelope_cached_sub_109": {
+      "questions_checked": 46,
+      "differences_count": 0,
+      "differences": [],
+      "score_before": 32.5,
+      "score_after": 32.5
+    }
+  },
+  "mixed_layout_safety_test": {
+    "tested_file": "001_vCoiybO_bxetFEl_QoaIAUs_rnkKqx6.jpg",
+    "cached_template_before": "40 (46 Qs)",
+    "resolved_template_id": "41",
+    "resolved_total_questions": 47,
+    "safely_detected_mismatch": true
+  }
+}
