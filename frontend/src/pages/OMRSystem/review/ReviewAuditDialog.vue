@@ -48,13 +48,13 @@
           </div>
         </div>
 
-        <!-- أزرار التنقل والحفظ والتحكم بالشاشة -->
-        <div class="d-flex align-center gap-2 flex-wrap">
-          <!-- بطاقة الدرجة المحتسبة بنمط مؤشرات KPI الموحد الأنيق -->
-          <div class="px-3 py-1.5 rounded-lg border bg-surface-variant-subtle d-flex align-center gap-3 me-2">
+        <!-- أزرار التنقل والدرجة والتحكم بالشاشة (بدون تكرار زر الاعتماد) -->
+        <div class="d-flex align-center flex-wrap" style="gap: 10px;">
+          <!-- بطاقة الدرجة المحتسبة -->
+          <div class="px-3 py-1.5 rounded-lg border bg-surface-variant-subtle d-flex align-center" style="gap: 10px;">
             <div>
               <div class="text-caption text-medium-emphasis font-weight-medium" style="font-size: 11px !important;">الدرجة المحتسبة</div>
-              <div class="d-flex align-baseline gap-1">
+              <div class="d-flex align-baseline" style="gap: 4px;">
                 <span class="font-weight-black text-h6 text-primary font-mono leading-none">
                   {{ currentScore.toFixed(2) }}
                 </span>
@@ -63,21 +63,19 @@
                 </span>
               </div>
             </div>
-            <div
-              class="center-count-badge unified-badge-primary px-2 py-0.5 text-caption font-mono font-weight-bold"
-              style="font-size: 11px !important;"
-            >
+            <v-chip size="small" color="primary" variant="tonal" class="font-mono font-weight-bold">
               {{ Math.round((currentScore / (activeReviewSheet.mcq_max_score || activeReviewSheet.total_questions || 1)) * 100) }}%
-            </div>
+            </v-chip>
           </div>
 
           <!-- التنقل بين الأوراق السابقة والتالية -->
-          <v-btn-group density="comfortable" rounded="lg" variant="outlined" class="me-2">
+          <div class="d-flex align-center" style="gap: 4px;">
             <custom-btn
               type="show"
               :isIcon="true"
               label="الورقة السابقة (K)"
               icon="mdi-chevron-right"
+              variant="outlined"
               :disabled="!hasPrevSheet"
               title="الورقة السابقة (K)"
               :click="() => { $emit('prev-sheet') }"
@@ -87,11 +85,12 @@
               :isIcon="true"
               label="الورقة التالية (J)"
               icon="mdi-chevron-left"
+              variant="outlined"
               :disabled="!hasNextSheet"
               title="الورقة التالية (J)"
               :click="() => { $emit('next-sheet') }"
             />
-          </v-btn-group>
+          </div>
 
           <!-- زر ملء الشاشة -->
           <custom-btn
@@ -102,18 +101,6 @@
             variant="tonal"
             title="تبديل وضع ملء الشاشة"
             :click="() => { isFullScreen = !isFullScreen }"
-          />
-
-          <!-- زر الاعتماد السريع -->
-          <custom-btn
-            type="show"
-            label="اعتماد النتيجة"
-            icon="mdi-check-decagram"
-            color="primary"
-            variant="flat"
-            :loading="approvingLoading"
-            class="font-weight-bold"
-            :click="() => { $emit('approve-sheet', activeReviewSheet) }"
           />
         </div>
       </div>
@@ -144,36 +131,26 @@
     </div>
 
     <template #actions>
-      <div v-if="activeReviewSheet" class="d-flex align-center justify-space-between flex-wrap gap-2 w-100">
-        <div class="d-flex align-center gap-2 text-caption text-medium-emphasis">
-          <v-icon size="16" color="primary">mdi-shield-check-outline</v-icon>
-          <span>التدقيق الجنائي والرقابي موثق بنظام OMR Audit Log</span>
-          <span v-if="activeReviewSheet.ambiguous_count > 0" class="text-primary font-weight-bold">
-            • توجد {{ activeReviewSheet.ambiguous_count }} إجابات بحاجة لمراجعة
-          </span>
-        </div>
-
-        <div class="d-flex align-center gap-2">
-          <custom-btn
-            type="show"
-            label="إغلاق"
-            icon="mdi-close"
-            color="secondary"
-            variant="text"
-            class="font-weight-bold"
-            :click="() => { $emit('update:modelValue', false) }"
-          />
-          <custom-btn
-            type="show"
-            label="اعتماد ومصادقة"
-            icon="mdi-check-all"
-            color="primary"
-            variant="flat"
-            :loading="approvingLoading"
-            class="font-weight-bold px-5"
-            :click="() => { $emit('approve-sheet', activeReviewSheet) }"
-          />
-        </div>
+      <div v-if="activeReviewSheet" class="d-flex align-center justify-end flex-wrap w-100" style="gap: 10px;">
+        <custom-btn
+          type="show"
+          label="إغلاق"
+          icon="mdi-close"
+          color="secondary"
+          variant="outlined"
+          class="font-weight-bold"
+          :click="() => { $emit('update:modelValue', false) }"
+        />
+        <custom-btn
+          type="show"
+          label="اعتماد ومصادقة"
+          icon="mdi-check-all"
+          color="primary"
+          variant="flat"
+          :loading="approvingLoading"
+          class="font-weight-bold px-5"
+          :click="() => { $emit('approve-sheet', activeReviewSheet) }"
+        />
       </div>
     </template>
   </custom-dialog>

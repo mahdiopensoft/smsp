@@ -10,75 +10,19 @@
       @change="handleFileSelect"
     />
 
-    <!-- ── 1. بيانات المظروف الامتحاني والقاعة (Envelope Manifest & Dispatch Details) ── -->
+    <!-- ── 1. شريط اختيار الاختبار والمظروف الامتحاني الحقيقي (نظيف ومربوط بقاعدة المظاريف) ── -->
     <filter-fields
-      label="1. بيانات المظروف الامتحاني والقاعة (Envelope Manifest & Dispatch Details)"
-      class="main-card border-0 pa-5 rounded-2xl mb-5 shadow-sm"
+      label="اختيار الاختبار والمظروف الامتحاني"
+      class="main-card border-0 pa-4 rounded-2xl mb-4 shadow-sm"
     >
       <v-row dense class="align-center">
-        <!-- 1. نوع المؤسسة التعليمية (حقل واحد قياسي موحد بنمط students-master) -->
-        <v-col cols="12" sm="6" md="3">
-          <auto-list
-            v-model="filterInstitutionType"
-            name="InstitutionType"
-            placeholder="نوع المؤسسة التعليمية"
-            label="نوع المؤسسة التعليمية"
-            cols="12"
-            :add="false"
-            @update:model-value="onInstitutionTypeChange"
-          />
-        </v-col>
-
-        <!-- 2. المحافظة -->
-        <v-col cols="12" sm="6" md="3">
-          <auto-list
-            v-model="filterGovernorate"
-            name="Governorate"
-            placeholder="المحافظة *"
-            label="المحافظة"
-            cols="12"
-            :add="false"
-            @update:model-value="onGovernorateChange"
-          />
-        </v-col>
-
-        <!-- 3. المديرية (تظهر للمدارس فقط) -->
-        <v-col v-if="isSchoolFilter" cols="12" sm="6" md="3">
-          <auto-list
-            v-model="filterDirectorate"
-            name="Directorate"
-            :param="filterGovernorate"
-            :placeholder="filterGovernorate ? 'المديرية *' : 'اختر المحافظة أولاً'"
-            label="المديرية"
-            cols="12"
-            :add="false"
-            :disabled="!filterGovernorate"
-            @update:model-value="onDirectorateChange"
-          />
-        </v-col>
-
-        <!-- 4. المركز الامتحاني (المدرسة / الكلية / المعهد) -->
-        <v-col cols="12" sm="6" md="3">
-          <auto-list
-            v-model="filterOrganization"
-            name="Organization"
-            :param="orgParam"
-            :placeholder="orgPlaceholder"
-            :label="orgFieldLabel"
-            cols="12"
-            :add="false"
-            :disabled="isOrgDisabled"
-            @update:model-value="onOrganizationChange"
-          />
-        </v-col>
-
-        <!-- 5. الاختبار والمادة الدراسية -->
-        <v-col cols="12" sm="6" md="3">
+        <!-- 1. الاختبار والمادة -->
+        <v-col cols="12" sm="6" md="4">
           <auto-list
             v-model="selectedExamId"
             name="Exam"
             :param="examFilterParam"
-            placeholder="الاختبار والمادة الدراسية *"
+            placeholder="اختر الاختبار والمادة *"
             label="الاختبار والمادة الدراسية"
             cols="12"
             :add="false"
@@ -86,796 +30,241 @@
           />
         </v-col>
 
-        <!-- الهيكلية الأكاديمية التخصصية المشروطة -->
-        <!-- أ. فلاتر المدارس -->
-        <template v-if="filterInstitutionType === 'school'">
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterStage"
-              name="Stage"
-              placeholder="المرحلة الدراسية"
-              label="المرحلة الدراسية"
-              cols="12"
-              :add="false"
-              @update:model-value="onStageChange"
-            />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterClassTrack"
-              name="ClassTrackByStage"
-              :param="filterStage"
-              placeholder="الصف والمسار"
-              label="الصف والمسار"
-              cols="12"
-              :add="false"
-              :disabled="!filterStage"
-              @update:model-value="onClassTrackChange"
-            />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterSubject"
-              name="Subject"
-              :param="subjectFilterParam"
-              placeholder="المادة الدراسية"
-              label="المادة الدراسية"
-              cols="12"
-              :add="false"
-              @update:model-value="onSubjectChange"
-            />
-          </v-col>
-        </template>
-
-        <!-- ب. فلاتر الجامعات -->
-        <template v-if="filterInstitutionType === 'university'">
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterCollege"
-              name="College"
-              placeholder="الكلية الجامعية"
-              label="الكلية الجامعية"
-              cols="12"
-              :add="false"
-              @update:model-value="onCollegeChange"
-            />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterDepartment"
-              name="DepartmentByCollege"
-              :param="filterCollege"
-              placeholder="القسم الأكاديمي"
-              label="القسم الأكاديمي"
-              cols="12"
-              :add="false"
-              :disabled="!filterCollege"
-              @update:model-value="onDepartmentChange"
-            />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterSpecialization"
-              name="Specialization"
-              :param="filterDepartment"
-              placeholder="التخصص والبرنامج"
-              label="التخصص والبرنامج"
-              cols="12"
-              :add="false"
-              :disabled="!filterDepartment"
-              @update:model-value="onSpecializationChange"
-            />
-          </v-col>
-        </template>
-
-        <!-- ج. فلاتر المعاهد -->
-        <template v-if="filterInstitutionType === 'institute'">
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterInstituteField"
-              name="InstituteField"
-              placeholder="المجال المهني"
-              label="المجال المهني"
-              cols="12"
-              :add="false"
-              @update:model-value="onInstituteFieldChange"
-            />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterInstituteEducationSystem"
-              name="InstituteEducationSystem"
-              :param="filterInstituteField"
-              placeholder="نظام التعليم"
-              label="نظام التعليم"
-              cols="12"
-              :add="false"
-              :disabled="!filterInstituteField"
-              @update:model-value="onInstituteEducationSystemChange"
-            />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterInstituteSpecialization"
-              name="InstituteSpecialization"
-              :param="instituteSpecParam"
-              placeholder="التخصص المهني"
-              label="التخصص المهني"
-              cols="12"
-              :add="false"
-              :disabled="!filterInstituteEducationSystem"
-              @update:model-value="onInstituteSpecializationChange"
-            />
-          </v-col>
-        </template>
-
-        <!-- أرقام المظروف والقاعة وسعة الطلاب وفق حافظة التسليم الرسمية -->
-        <!-- رقم القاعة -->
-        <v-col cols="12" sm="6" md="3">
-          <custom-text-field
-            v-model="currentEnvelope.hallNumber"
-            label="رقم القاعة *"
-            placeholder="مثال: قاعة 03"
-            icon="map-marker-outline"
+        <!-- 2. المظروف الامتحاني الحقيقي للاختبار -->
+        <v-col cols="12" sm="6" md="4">
+          <auto-list
+            v-model="selectedRealEnvelopeId"
+            name="LocalTextOption"
+            :objects="realEnvelopeOptions"
+            placeholder="اختر المظروف الامتحاني..."
+            label="المظروف الامتحاني (مظاريف الاختبار)"
+            icon="package-variant-closed"
             cols="12"
-            :clearable="false"
-            @update:model-value="generateEnvelopeBarcode"
+            :add="false"
+            :disabled="!selectedExamId || loadingEnvelopes"
+            @update:model-value="onRealEnvelopeSelect"
           />
         </v-col>
 
-        <!-- باركود / كود المظروف الامتحاني -->
-        <v-col cols="12" sm="6" md="3">
+        <!-- 3. قراءة / بحث سريع بباركود المظروف -->
+        <v-col cols="12" sm="6" md="2">
           <custom-text-field
-            v-model="currentEnvelope.envelopeCode"
-            label="باركود / كود المظروف الامتحاني *"
-            placeholder="كود المظروف..."
-            icon="barcode"
+            v-model="envelopeBarcodeSearch"
+            label="مسح / بحث باركود المظروف"
+            placeholder="ENV-... أو رقم المركز"
+            icon="barcode-scan"
             cols="12"
-            :clearable="false"
-          >
-            <template #append-inner>
-              <custom-btn
-                type="show"
-                :isIcon="true"
-                label="توليد كود المظروف تلقائياً"
-                icon="mdi-refresh"
-                color="primary"
-                variant="text"
-                aria-label="توليد كود المظروف تلقائياً"
-                title="توليد كود المظروف تلقائياً"
-                style="min-width: 32px; min-height: 32px;"
-                :click="generateEnvelopeBarcode"
-              />
-            </template>
-          </custom-text-field>
-        </v-col>
-
-        <!-- سعة القاعة المقيدة (الطلاب المقيدون) -->
-        <v-col cols="12" sm="6" md="3">
-          <custom-text-field
-            v-model.number="currentEnvelope.expectedCount"
-            type="number"
-            min="0"
-            max="1000"
-            label="سعة القاعة المقيدة (الطلاب المقيدون) *"
-            icon="account-group-outline"
-            cols="12"
-            :clearable="false"
+            :clearable="true"
+            @keyup.enter="matchEnvelopeByBarcode"
+            @update:model-value="matchEnvelopeByBarcode"
           />
         </v-col>
 
-        <!-- عدد الغائبين (وفق حافظة الكشف) -->
-        <v-col cols="12" sm="6" md="3">
+        <!-- 4. عدد الغائبين (وفق الحافظة - اختياري) -->
+        <v-col cols="12" sm="6" md="2">
           <custom-text-field
             v-model.number="currentEnvelope.absentCount"
             type="number"
             min="0"
-            :max="currentEnvelope.expectedCount"
-            label="عدد الغائبين (وفق حافظة الكشف) *"
+            :max="currentEnvelope.expectedCount || 1000"
+            label="عدد الغائبين (حافظة)"
             icon="account-remove-outline"
             cols="12"
             :clearable="false"
           />
         </v-col>
-
-        <!-- أزرار التحكم والتصفية والتفريغ -->
-        <v-col cols="auto" class="d-flex align-center gap-2 mb-6">
-          <custom-btn
-            type="show"
-            label="عرض"
-            color="primary"
-            class="font-weight-bold px-5"
-            :click="() => onExamChange(selectedExamId)"
-          />
-          <custom-btn
-            type="cancel_filter"
-            label="إلغاء الفلترة"
-            color="error"
-            variant="tonal"
-            class="font-weight-bold"
-            :click="resetAllFilters"
-          />
-        </v-col>
       </v-row>
 
-      <!-- ── معادلة مطابقة القاعة والمطلوب سحبه (تظهر فقط قبل المسح لتجنب التكرار) ── -->
-      <div
-        v-if="!reconciliationCalculated && currentEnvelope.expectedCount > 0"
-        class="d-flex align-center justify-space-between flex-wrap ga-3 pa-2.5 mt-3 rounded-lg border bg-surface"
-        style="gap: 12px;"
-      >
+      <!-- شريط بيانات المظروف الحقيقي المختار + أزرار الرفع والتشغيل -->
+      <div class="d-flex align-center justify-space-between flex-wrap ga-3 pa-3 mt-2 rounded-xl border bg-surface" style="gap: 12px;">
         <div class="d-flex align-center flex-wrap ga-2" style="gap: 8px;">
-          <span class="text-caption font-weight-bold text-medium-emphasis me-1 d-flex align-center ga-1" style="gap: 4px;">
-            <v-icon size="16" color="primary">mdi-clipboard-text-outline</v-icon>
-            حصر مقيدي القاعة:
-          </span>
+          <v-chip
+            v-if="selectedRealEnvelope"
+            size="small"
+            color="primary"
+            variant="tonal"
+            class="font-weight-bold font-mono"
+          >
+            <v-icon start size="15">mdi-package-variant-closed</v-icon>
+            {{ selectedRealEnvelope.envelope_code }}
+          </v-chip>
+          <v-chip
+            v-else-if="selectedExamId"
+            size="small"
+            color="secondary"
+            variant="tonal"
+            class="font-weight-bold"
+          >
+            <v-icon start size="15">mdi-qrcode-scan</v-icon>
+            مسح حر (تحديد تلقائي من QR الورقة)
+          </v-chip>
 
-          <div class="audit-equation-strip d-flex align-center flex-wrap ga-2" style="gap: 8px;">
-            <!-- مقيد -->
-            <div class="audit-cell">
-              <span class="cell-label">المقيدون:</span>
-              <bdi class="cell-val font-mono text-high-emphasis ms-1">{{ currentEnvelope.expectedCount }}</bdi>
-            </div>
-
-            <span class="text-medium-emphasis font-weight-bold mx-1">=</span>
-
-            <!-- ورقة حاضرة -->
-            <div class="audit-cell">
-              <span class="cell-label text-success">الحضور:</span>
-              <bdi class="cell-val font-mono text-success ms-1">{{ expectedPresentSheets }} ورقة</bdi>
-            </div>
-
-            <span class="text-medium-emphasis font-weight-bold mx-1">+</span>
-
-            <!-- طالب غائب -->
-            <div class="audit-cell">
-              <span class="cell-label text-medium-emphasis">الغياب:</span>
-              <bdi class="cell-val font-mono text-medium-emphasis ms-1">{{ currentEnvelope.absentCount }}</bdi>
-            </div>
+          <div v-if="selectedRealEnvelope" class="audit-cell">
+            <span class="cell-label">المركز:</span>
+            <bdi class="cell-val text-high-emphasis ms-1">{{ selectedRealEnvelope.examCenterName || '—' }} ({{ selectedRealEnvelope.examCenterCode || '—' }})</bdi>
           </div>
+
+          <div v-if="selectedRealEnvelope" class="audit-cell">
+            <span class="cell-label">نطاق الجلوس:</span>
+            <bdi class="cell-val font-mono text-primary ms-1">{{ selectedRealEnvelope.seat_from }} ← {{ selectedRealEnvelope.seat_to }}</bdi>
+          </div>
+
+          <div v-if="currentEnvelope.expectedCount > 0" class="audit-cell">
+            <span class="cell-label">المقيدون:</span>
+            <bdi class="cell-val font-mono text-high-emphasis ms-1">{{ currentEnvelope.expectedCount }}</bdi>
+          </div>
+
+          <div v-if="displaySheets.length > 0" class="audit-cell">
+            <span class="cell-label text-success">الممسوح:</span>
+            <bdi class="cell-val font-mono text-success ms-1">{{ actualScannedCount }} / {{ expectedPresentSheets }}</bdi>
+          </div>
+
+          <span v-if="realEnvelopes.length > 0" class="text-caption text-medium-emphasis font-mono">
+            ({{ realEnvelopes.length }} مظروف)
+          </span>
         </div>
 
-        <!-- المطلوب سحبه من الماسح -->
-        <div class="d-flex align-center ga-2 px-3 py-1.5 rounded-lg border" style="background: rgba(var(--v-theme-surface-variant), 0.12); gap: 8px;">
-          <v-icon size="16" color="primary">mdi-tray-arrow-down</v-icon>
-          <span class="text-caption text-medium-emphasis font-weight-bold">المطلوب سحبه:</span>
-          <bdi class="font-mono font-weight-bold text-primary ms-1">{{ expectedPresentSheets }} ورقة</bdi>
+        <!-- أزرار العمل الرئيسية (نظيفة بدون تكرار) -->
+        <div class="d-flex align-center flex-wrap gap-2">
+          <custom-btn
+            type="add"
+            :label="displaySheets.length > 0 ? 'رفع أوراق إضافية' : 'رفع أوراق المظروف'"
+            icon="mdi-cloud-upload-outline"
+            color="primary"
+            class="font-weight-bold px-5"
+            :disabled="!selectedExamId"
+            :click="openUploadModal"
+          />
+
+          <custom-btn
+            v-if="realEnvelopes.length > 1"
+            type="show"
+            label="المظروف التالي"
+            icon="mdi-arrow-left"
+            color="primary"
+            variant="outlined"
+            class="font-weight-bold"
+            :click="prepareNextEnvelope"
+          />
+
+          <custom-btn
+            type="show"
+            :isIcon="true"
+            label="سياسات التصحيح"
+            title="سياسات التصحيح واحتساب الدرجات"
+            icon="mdi-scale-balance"
+            color="secondary"
+            variant="tonal"
+            :click="() => $router.push('/omr-scoring-policy')"
+          />
+
+          <custom-btn
+            type="show"
+            :isIcon="true"
+            label="مراقبة الذكاء الاصطناعي"
+            title="مراقبة الأداء والذكاء الاصطناعي"
+            icon="mdi-speedometer"
+            color="indigo"
+            variant="tonal"
+            :click="() => (showTelemetryDialog = true)"
+          />
         </div>
       </div>
     </filter-fields>
 
-          <!-- ── 2. ملقم تغذية أوراق المظروف من الماسح الضوئي (يختفي بعد اكتمال المسح لمنع التكرار) ── -->
-          <v-card
-            v-show="!reconciliationCalculated || isGrading"
-            class="main-card pa-4 rounded-xl border mb-4"
-          >
-            <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
-              <div class="d-flex align-center gap-2">
-                <v-icon size="20" color="primary">mdi-tray-arrow-down</v-icon>
-                <span class="text-subtitle-2 font-weight-black text-on-surface">
-                  2. تغذية أوراق المظروف من الماسح الضوئي
-                </span>
-              </div>
+    <!-- ── 2. جدول نتائج التصحيح والمطابقة والإجراء التالي (نظيف ومباشر بدون أشرطة مكررة) ── -->
+    <v-card class="main-card rounded-2xl border mb-5 overflow-hidden shadow-sm bg-surface">
+      <!-- شريط واحد يجمع التبويبات + أزرار الخطوة التالية بعد التصحيح -->
+      <div class="d-flex align-center justify-space-between flex-wrap gap-2 px-4 border-b bg-surface">
+        <v-tabs v-model="activeConsoleTab" color="primary" density="comfortable" class="bg-transparent">
+          <v-tab value="scanned" class="font-weight-bold">
+            <v-icon start size="18">mdi-file-document-check-outline</v-icon>
+            الأوراق المصححة
+            <v-chip size="x-small" color="primary" variant="tonal" class="ms-2 font-weight-black font-mono rounded-s">
+              {{ displaySheets.length }}
+            </v-chip>
+          </v-tab>
 
-              <!-- خيارات ربط الماسح والمراقبة باستخدام custom-btn -->
-              <div class="d-flex align-center gap-2 flex-wrap">
-                <custom-btn
-                  color="indigo"
-                  variant="tonal"
-                  label="مراقبة الأداء والذكاء الاصطناعي"
-                  icon="mdi-speedometer"
-                  density="comfortable"
-                  class="font-weight-bold"
-                  :click="() => (showTelemetryDialog = true)"
-                />
+          <v-tab value="roster" class="font-weight-bold">
+            <v-icon start size="18">mdi-clipboard-list-outline</v-icon>
+            حافظة طلاب المظروف
+            <v-chip size="x-small" color="secondary" variant="tonal" class="ms-2 font-weight-black font-mono rounded-s">
+              {{ registeredStudents.length }}
+            </v-chip>
+          </v-tab>
 
-                <custom-btn
-                  :color="hotFolderActive ? 'success' : 'grey'"
-                  :variant="hotFolderActive ? 'flat' : 'tonal'"
-                  :label="hotFolderActive ? 'مجلد الماسح متصل ومراقب' : 'ربط مجلد الماسح (Hot-Folder)'"
-                  icon="mdi-folder-sync-outline"
-                  density="comfortable"
-                  class="font-weight-bold"
-                  :click="toggleHotFolder"
-                />
+          <v-tab v-if="needsReviewSheets.length > 0" value="needs_review" class="font-weight-bold">
+            <v-icon start size="18" color="error">mdi-alert-circle-outline</v-icon>
+            تحتاج تدقيق
+            <v-chip size="x-small" color="error" variant="tonal" class="ms-2 font-weight-black font-mono rounded-s">
+              {{ needsReviewSheets.length }}
+            </v-chip>
+          </v-tab>
+        </v-tabs>
 
-                <custom-btn
-                  type="imports"
-                  label="استعراض ملفات الماسح"
-                  density="comfortable"
-                  class="font-weight-bold"
-                  :click="() => $refs.fileInput.click()"
-                />
-              </div>
-            </div>
+        <!-- أزرار الخطوة التالية الصحيحة في مسار التصحيح (بدون ترحيل مبكر للكنترول) -->
+        <div v-if="displaySheets.length > 0" class="d-flex align-center flex-wrap gap-2 py-2">
+          <custom-btn
+            v-if="needsReviewSheets.length > 0"
+            type="show"
+            :label="`التدقيق البشري (${needsReviewSheets.length})`"
+            color="warning"
+            variant="tonal"
+            icon="mdi-eye-check-outline"
+            density="comfortable"
+            class="font-weight-bold"
+            :click="() => $router.push(`/omr-human-review?exam=${selectedExamId}`)"
+          />
 
-            <!-- مساحة إفلات وتلقيم حزمة أوراق المظروف (تصميم أنيق ومنظم ومحدد) -->
-            <div
-              v-if="batchFiles.length === 0"
-              class="upload-dropzone pa-6 rounded-xl text-center d-flex flex-column align-center justify-center transition-all cursor-pointer"
-              :class="{ 'is-dragover': isDragging }"
-              @dragover.prevent="isDragging = true"
-              @dragleave.prevent="isDragging = false"
-              @drop.prevent="handleDrop"
-              @click="$refs.fileInput.click()"
-            >
-              <v-avatar size="56" color="primary" variant="tonal" class="mb-3 rounded-circle">
-                <v-icon size="30" color="primary">mdi-cloud-upload-outline</v-icon>
-              </v-avatar>
-              <div class="text-subtitle-1 font-weight-black mb-1">
-                إفلات حزمة أوراق المظروف هنا أو النقر للاستعراض
-              </div>
-              <div class="text-caption text-medium-emphasis mb-3" style="max-width: 520px; margin: 0 auto; line-height: 1.5;">
-                يدعم ملفات PDF متعددة الصفحات الصادرة من الماسحات الضوئية (300 DPI) أو حزم الصور
-              </div>
-              <div class="d-flex align-center flex-wrap gap-2 justify-center mb-1">
-                <custom-btn
-                  type="imports"
-                  label="استعراض واختيار ملفات المظروف"
-                  icon="mdi-file-document-plus-outline"
-                  density="comfortable"
-                  class="font-weight-bold px-4"
-                  :click="(e) => { if(e) e.stopPropagation(); $refs.fileInput.click(); }"
-                />
-              </div>
-              <div class="d-flex align-center justify-center flex-wrap ga-2 mt-2.5" style="gap: 8px;">
-                <span class="text-caption font-mono font-weight-bold px-2.5 py-1 rounded border" style="background: rgba(var(--v-theme-surface-variant), 0.15);">PDF متعدد الصفحات</span>
-                <span class="text-caption font-mono font-weight-bold px-2.5 py-1 rounded border" style="background: rgba(var(--v-theme-surface-variant), 0.15);">صور JPG / PNG</span>
-                <span class="text-caption font-mono font-weight-bold px-2.5 py-1 rounded border" style="background: rgba(var(--v-theme-surface-variant), 0.15);">أرشيف ZIP</span>
-              </div>
-            </div>
+          <custom-btn
+            type="show"
+            label="سجل الأوراق المصححة"
+            icon="mdi-file-document-check-outline"
+            color="primary"
+            variant="tonal"
+            density="comfortable"
+            class="font-weight-bold"
+            :click="() => $router.push(`/omr-submissions?exam=${selectedExamId}`)"
+          />
 
-            <!-- حالة جاهزية حزمة المظروف بعد الرفع (نفس الهيكل الأنيق والمتناسق دون تكرار بيانات القاعة والمظروف) -->
-            <div
-              v-else
-              class="upload-dropzone upload-dropzone-ready pa-6 rounded-xl text-center d-flex flex-column align-center justify-center transition-all"
-              :class="{ 'is-dragover': isDragging }"
-              @dragover.prevent="isDragging = true"
-              @dragleave.prevent="isDragging = false"
-              @drop.prevent="handleDrop"
-            >
-
-              <!-- أيقونة دائرية رسمية معتمدة مماثلة لأيقونة الرفع التي أعجبت المستخدم -->
-              <v-avatar size="56" color="primary" variant="tonal" class="mb-2 rounded-circle">
-                <v-icon size="30" color="primary">mdi-file-document-check-outline</v-icon>
-              </v-avatar>
-
-              <!-- عنوان الجاهزية الرسمي -->
-              <div class="d-flex align-center justify-center gap-2 mb-1 flex-wrap">
-                <span class="text-subtitle-1 font-weight-black text-high-emphasis">
-                  تم تجهيز حزمة أوراق المظروف بنجاح
-                </span>
-                <v-chip size="x-small" color="success" variant="flat" class="font-weight-bold rounded-s">
-                  جاهز للتصحيح
-                </v-chip>
-              </div>
-
-              <!-- بطاقات تفاصيل الحزمة الفعلية فقط (العدد والحجم دون تكرار القاعة والمظروف) -->
-              <div class="d-flex align-center justify-center flex-wrap ga-2.5 mb-4" style="gap: 10px;">
-                <!-- 1. العدد: [الأيقونة] ثم [التسمية :] ثم مسافة ثم [القيمة] -->
-                <div class="metadata-badge px-3 py-1 rounded-lg">
-                  <v-icon size="16" color="primary" class="meta-icon">mdi-file-document-multiple-outline</v-icon>
-                  <span class="meta-label">العدد:</span>
-                  <span class="meta-value text-primary font-weight-bold">{{ batchFiles.length }} ورقة</span>
-                </div>
-
-                <!-- 2. الحجم: [الأيقونة] ثم [التسمية :] ثم مسافة ثم [القيمة] -->
-                <div class="metadata-badge px-3 py-1 rounded-lg">
-                  <v-icon size="16" class="meta-icon text-medium-emphasis">mdi-database-outline</v-icon>
-                  <span class="meta-label">الحجم:</span>
-                  <span class="meta-value font-mono">{{ totalBatchSizeFormatted }}</span>
-                </div>
-              </div>
-
-              <!-- زر بدء التصحيح الأساسي والأزرار المساعدة بتناسق تام ومسافات بينية مريحة -->
-              <div class="d-flex align-center justify-center flex-wrap ga-3 w-100" style="max-width: 540px; gap: 12px;">
-                <custom-btn
-                  type="show"
-                  :label="`بدء المسح والتصحيح الآلي ( ${batchFiles.length} ورقة)`"
-                  icon="mdi-barcode-scan"
-                  color="primary"
-                  variant="flat"
-                  v-if="!isGrading"
-                  class="font-weight-black px-6 rounded-lg elevation-1 flex-grow-1"
-                  style="min-height: 42px;"
-                  :disabled="!selectedExamId"
-                  :click="startBatchGrading"
-                />
-
-                <custom-btn
-                  type="show"
-                  label="إضافة أوراق"
-                  icon="mdi-plus"
-                  color="primary"
-                  variant="outlined"
-                  class="font-weight-bold px-4 rounded-lg"
-                  style="min-height: 42px;"
-                  title="إضافة أوراق أو ملفات أخرى لنفس المظروف"
-                  :click="() => { $refs.fileInput.click() }"
-                />
-
-                <custom-btn
-                  type="show"
-                  label="إلغاء"
-                  icon="mdi-delete-outline"
-                  color="error"
-                  variant="text"
-                  class="font-weight-bold px-3 rounded-lg"
-                  style="min-height: 42px;"
-                  title="تفريغ الحزمة وإلغاء الملفات"
-                  :click="clearFiles"
-                />
-              </div>
-            </div>
-
-            <!-- شريط تقدم المعالجة الرسمي (OMR Scanner Live Pipeline Console) -->
-            <div v-if="isGrading" class="scanning-live-console pa-4 rounded-xl mt-3">
-              <!-- Top Row: Active Operation + Live Metrics -->
-              <div class="d-flex align-center justify-space-between mb-2 flex-wrap gap-2">
-                <div class="d-flex align-center gap-3">
-                  <v-avatar color="primary" variant="tonal" size="38" class="rounded-lg flex-shrink-0">
-                    <v-icon size="20" color="primary">mdi-shield-check-outline</v-icon>
-                  </v-avatar>
-                  <div>
-                    <div class="d-flex align-center gap-2">
-                      <span class="text-subtitle-2 font-weight-black text-primary">{{ gradingStatus }}</span>
-                      <v-chip size="x-small" color="primary" variant="flat" class="font-weight-bold rounded-s">
-                        معالجة نشطة
-                      </v-chip>
-                    </div>
-                    <div class="text-caption text-medium-emphasis d-flex align-center gap-2 mt-0.5">
-                      <span>كود المظروف: <strong class="font-mono text-high-emphasis">{{ currentEnvelope.envelopeCode }}</strong></span>
-                      <span>•</span>
-                      <span>القاعة: <strong class="text-high-emphasis">{{ currentEnvelope.hallNumber }}</strong></span>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="d-flex align-center gap-2">
-                  <div class="scanner-sheet-counter-pill">
-                    <v-icon size="15" color="primary" class="me-1.5">mdi-file-document-check-outline</v-icon>
-                    <span class="font-weight-bold">ورقة {{ processedSheetsCount }} من {{ batchFiles.length }}</span>
-                  </div>
-                  <div class="scanner-percentage-pill">
-                    <span class="font-mono font-weight-black">{{ gradingProgress }}%</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Circular Stepper Pipeline (المسار التفاعلي الموحد بالدوائر دون خطوط علوية مكررة) -->
-              <div class="stepper-pipeline-container mt-3 pt-1">
-                <div class="stepper-track-wrapper">
-                  <div
-                    v-for="(step, sIdx) in scanningPipelineSteps"
-                    :key="step.id"
-                    class="stepper-node-wrapper"
-                    :class="{
-                      'node-completed': currentProcessingStepIndex > sIdx,
-                      'node-active': currentProcessingStepIndex === sIdx && gradingProgress < 100,
-                      'node-pending': currentProcessingStepIndex < sIdx
-                    }"
-                  >
-                    <!-- Step Node (Circle + Icon + Pulse Wave) -->
-                    <div class="stepper-circle-anchor">
-                      <!-- Active pulsing wave ring -->
-                      <span
-                        v-if="currentProcessingStepIndex === sIdx && gradingProgress < 100"
-                        class="stepper-pulse-ring"
-                      ></span>
-
-                      <div class="stepper-circle">
-                        <!-- If Completed: Show Crisp Green Checkmark -->
-                        <v-icon
-                          v-if="currentProcessingStepIndex > sIdx"
-                          size="20"
-                          color="success"
-                          class="checkmark-pop text-success"
-                        >
-                          mdi-check-bold
-                        </v-icon>
-
-                        <!-- If Active or Pending: Show Step Icon -->
-                        <v-icon
-                          v-else
-                          size="18"
-                          :class="{ 'icon-active-breath': currentProcessingStepIndex === sIdx }"
-                        >
-                          {{ step.icon }}
-                        </v-icon>
-                      </div>
-                    </div>
-
-                    <!-- Step Labels -->
-                    <div class="stepper-node-text mt-2 text-center">
-                      <div class="node-title font-weight-black">
-                        {{ step.label }}
-                      </div>
-                      <div class="node-subtitle text-caption">
-                        <span v-if="currentProcessingStepIndex > sIdx" class="status-completed-text text-success font-weight-bold">
-                          <v-icon size="12" class="me-0.5" color="success">mdi-check</v-icon> تم بنجاح
-                        </span>
-                        <span v-else-if="currentProcessingStepIndex === sIdx && gradingProgress < 100" class="status-active-text">
-                          جاري الفحص...
-                        </span>
-                        <span v-else class="status-pending-text">
-                          في الانتظار
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- تنبيه الخطأ إن وجد -->
-            <v-alert
-              v-if="gradingError"
-              type="error"
-              variant="tonal"
-              density="compact"
-              class="mt-3 rounded-xl font-weight-bold"
-              closable
-              @click:close="gradingError = null"
-            >
-              {{ gradingError }}
-            </v-alert>
-          </v-card>
-
-          <!-- ── 3. مركز التحكم والمتابعة ومطابقة المظروف (Unified Envelope Control & Audit Console) ── -->
-          <v-card class="main-card rounded-2xl border mb-5 overflow-hidden shadow-sm bg-surface">
-            <!-- شريط رأس الكونسول والمؤشرات السريعة (تصميم رسمي هادئ) -->
-            <div class="pa-4 border-b d-flex align-center justify-space-between flex-wrap gap-3 bg-surface">
-              <div class="d-flex align-center flex-wrap gap-2">
-                <v-avatar color="primary" variant="tonal" size="36" class="rounded-lg">
-                  <v-icon size="20" color="primary">mdi-folder-text-outline</v-icon>
-                </v-avatar>
-                <div>
-                  <div class="d-flex align-center gap-2">
-                    <span class="text-subtitle-2 font-weight-bold text-on-surface">سجل ومطابقة المظروف:</span>
-                    <span class="seat-number-box font-mono text-caption">
-                      {{ currentEnvelope.envelopeCode || 'لم يُحدد كود المظروف بعد' }}
-                    </span>
-                  </div>
-                  <div class="text-caption text-medium-emphasis">
-                    {{ currentEnvelope.examCenter || 'المركز الامتحاني' }} — {{ currentEnvelope.hallNumber || 'القاعة' }}
-                  </div>
-                </div>
-              </div>
-
-              <!-- مؤشرات سريعة وأزرار الإجراءات (هوية زرقاء رسمية موحدة) -->
-              <div class="d-flex align-center flex-wrap gap-2">
-                <!-- متوسط درجات القاعة -->
-                <v-chip
-                  v-if="displaySheets.length > 0"
-                  size="small"
-                  color="primary"
-                  variant="tonal"
-                  class="font-weight-bold rounded-s"
-                >
-                  <v-icon start size="14">mdi-chart-line</v-icon>
-                  متوسط القاعة: {{ currentEnvelopeAvgScore }}%
-                </v-chip>
-
-                <!-- زر مراجعة وتدقيق إن وجد أوراق تحتاج تدقيق -->
-                <custom-btn
-                  v-if="needsReviewSheets.length > 0"
-                  type="show"
-                  :label="`مراجعة وتدقيق (${needsReviewSheets.length})`"
-                  color="primary"
-                  variant="tonal"
-                  icon="mdi-eye-outline"
-                  density="comfortable"
-                  class="font-weight-bold rounded-s"
-                  :click="() => $router.push(`/omr-human-review?exam=${selectedExamId}`)"
-                />
-
-                <!-- زر سياسات التصحيح واحتساب الدرجات -->
-                <custom-btn
-                  type="show"
-                  label="سياسات التصحيح"
-                  color="secondary"
-                  variant="outlined"
-                  icon="mdi-scale-balance"
-                  density="comfortable"
-                  class="font-weight-bold rounded-s"
-                  :click="() => $router.push('/omr-scoring-policy')"
-                />
-
-                <!-- زر إضافة أوراق أخرى لنفس المظروف -->
-                <custom-btn
-                  v-if="reconciliationCalculated"
-                  type="add"
-                  label="إضافة أوراق"
-                  color="primary"
-                  variant="outlined"
-                  icon="mdi-plus"
-                  density="comfortable"
-                  class="font-weight-bold rounded-s"
-                  :click="() => $refs.fileInput.click()"
-                />
-
-                <!-- زر إعادة المسح والتصحيح -->
-                <custom-btn
-                  v-if="reconciliationCalculated"
-                  type="refresh"
-                  label="إعادة المسح"
-                  color="primary"
-                  variant="text"
-                  icon="mdi-refresh"
-                  density="comfortable"
-                  class="font-weight-bold rounded-s"
-                  :click="startBatchGrading"
-                />
-
-                <custom-btn
-                  type="add"
-                  label="المظروف التالي"
-                  color="primary"
-                  variant="flat"
-                  density="comfortable"
-                  class="font-weight-bold px-4 rounded-s"
-                  :click="prepareNextEnvelope"
-                />
-              </div>
-            </div>
-
-            <!-- شريط حالة المطابقة الرسمية والعجز/الفائض مدمج بسلاسة داخل كونسول المظروف دون تكرار -->
-            <div
-              v-if="reconciliationCalculated"
-              class="px-4 py-2.5 border-b d-flex align-center justify-space-between flex-wrap ga-2"
-              :style="{
-                background: reconciliationStatus === 'BALANCED'
-                  ? 'rgba(16, 185, 129, 0.05)'
-                  : reconciliationStatus === 'DEFICIT'
-                    ? 'rgba(239, 68, 68, 0.04)'
-                    : 'rgba(245, 158, 11, 0.05)'
-              }"
-            >
-              <div class="d-flex align-center flex-wrap ga-2.5" style="gap: 10px;">
-                <!-- شارة الحالة الرسمية -->
-                <v-chip
-                  size="small"
-                  variant="tonal"
-                  :color="reconciliationStatus === 'BALANCED' ? 'success' : reconciliationStatus === 'DEFICIT' ? 'error' : 'warning'"
-                  class="font-weight-bold rounded-s"
-                >
-                  <v-icon start size="14">
-                    {{ reconciliationStatus === 'BALANCED' ? 'mdi-check-decagram' : 'mdi-alert-circle-outline' }}
-                  </v-icon>
-                  <template v-if="reconciliationStatus === 'BALANCED'">
-                    المطابقة مكتملة: {{ actualScannedCount + currentEnvelope.absentCount }} / {{ currentEnvelope.expectedCount }} ورقة
-                  </template>
-                  <template v-else-if="reconciliationStatus === 'DEFICIT'">
-                    تنبيه عجز: نقص {{ discrepancyAmount }} ورقة مفقودة
-                  </template>
-                  <template v-else>
-                    تنبيه فائض: زيادة {{ Math.abs(discrepancyAmount) }} ورقة
-                  </template>
-                </v-chip>
-
-                <!-- معادلة المطابقة المنظمة -->
-                <div class="audit-equation-strip d-flex align-center ga-2 px-3 py-1 rounded-s text-caption" style="gap: 8px;">
-                  <span>سعة القاعة: <bdi class="font-mono text-high-emphasis ms-1">{{ currentEnvelope.expectedCount }}</bdi></span>
-                  <span class="text-disabled mx-1">=</span>
-                  <span>الممسوح: <bdi class="font-mono text-high-emphasis ms-1">{{ actualScannedCount }}</bdi></span>
-                  <span class="text-disabled mx-1">+</span>
-                  <span>الغياب: <bdi class="font-mono text-high-emphasis ms-1">{{ currentEnvelope.absentCount }}</bdi></span>
-                </div>
-
-                <span v-if="reconciliationStatus === 'DEFICIT'" class="text-caption text-medium-emphasis">
-                  (يرجى فحص سلة الماسح أو المظروف)
-                </span>
-              </div>
-
-              <!-- إجراء المطابقة -->
-              <div>
-                <custom-btn
-                  v-if="reconciliationStatus === 'BALANCED'"
-                  type="done"
-                  :label="isCommitted ? 'تم الاعتماد' : 'اعتماد وترحيل المظروف'"
-                  color="primary"
-                  variant="flat"
-                  density="comfortable"
-                  class="font-weight-bold rounded-s"
-                  :disabled="isCommitted"
-                  :click="commitEnvelopeToControl"
-                />
-                <custom-btn
-                  v-else-if="reconciliationStatus === 'DEFICIT'"
-                  type="show"
-                  label="تحرير محضر عجز مظروف"
-                  color="primary"
-                  variant="outlined"
-                  icon="mdi-file-document-edit-outline"
-                  density="comfortable"
-                  class="font-weight-bold rounded-s"
-                  :click="openDiscrepancyReport"
-                />
-                <custom-btn
-                  v-else
-                  type="show"
-                  label="مراجعة الرزمة"
-                  color="primary"
-                  variant="outlined"
-                  density="comfortable"
-                  class="font-weight-bold rounded-s"
-                  :click="openDiscrepancyReport"
-                />
-              </div>
-            </div>
-
-            <!-- تبويبات العرض الموحدة والمتزامنة -->
-            <v-tabs v-model="activeConsoleTab" color="primary" density="comfortable" class="border-b px-4 bg-surface">
-              <!-- تبويب 1: الأوراق الممسوحة بالمظروف -->
-              <v-tab value="scanned" class="font-weight-bold">
-                <v-icon start size="18">mdi-file-document-check-outline</v-icon>
-                الأوراق الممسوحة بالمظروف
-                <v-chip size="x-small" color="primary" variant="tonal" class="ms-2 font-weight-black font-mono rounded-s">
-                  {{ displaySheets.length }}
-                </v-chip>
-              </v-tab>
-
-              <!-- تبويب 2: حافظة كشف الطلاب والمطابقة اللحظية -->
-              <v-tab value="roster" class="font-weight-bold">
-                <v-icon start size="18">mdi-clipboard-list-outline</v-icon>
-                حافظة كشف الطلاب والمطابقة
-                <v-chip size="x-small" color="primary" variant="tonal" class="ms-2 font-weight-black font-mono rounded-s">
-                  {{ registeredStudents.length }}
-                </v-chip>
-              </v-tab>
-
-              <!-- تبويب 3: أوراق تحتاج تدقيق بشري -->
-              <v-tab v-if="needsReviewSheets.length > 0" value="needs_review" class="font-weight-bold">
-                <v-icon start size="18" color="error">mdi-alert-circle-outline</v-icon>
-                أوراق تحتاج تدقيق بشري
-                <v-chip size="x-small" color="error" variant="tonal" class="ms-2 font-weight-black font-mono rounded-s">
-                  {{ needsReviewSheets.length }}
-                </v-chip>
-              </v-tab>
-            </v-tabs>
+          <custom-btn
+            type="show"
+            label="التحقق والمطابقة"
+            icon="mdi-shield-check-outline"
+            color="secondary"
+            variant="outlined"
+            density="comfortable"
+            class="font-weight-bold"
+            :click="() => $router.push(`/omr-verification?exam=${selectedExamId}`)"
+          />
+        </div>
+      </div>
 
             <v-card-text class="pa-4 bg-surface">
               <!-- ═══════════ التبويب 1: الأوراق الممسوحة بالمظروف ═══════════ -->
               <div v-if="activeConsoleTab === 'scanned'">
                 <!-- في حال لم يتم سحب أي ورقة بعد -->
                 <div v-if="displaySheets.length === 0" class="pa-8 text-center">
-                  <v-avatar size="64" color="primary" variant="tonal" class="mb-3 rounded-2xl">
-                    <v-icon size="32" color="primary">mdi-file-document-multiple-outline</v-icon>
+                  <v-avatar size="60" color="primary" variant="tonal" class="mb-3 rounded-2xl">
+                    <v-icon size="30" color="primary">mdi-cloud-upload-outline</v-icon>
                   </v-avatar>
-                  <div class="text-subtitle-1 font-weight-bold">لا توجد أوراق ممسوحة في هذا المظروف حتى الآن</div>
-                  <div class="text-caption text-medium-emphasis mb-3">
-                    قم بإفلات حزمة أوراق المظروف في قسم التغذية أعلاه ثم انقر "بدء المسح والتصحيح الآلي"
+                  <div class="text-subtitle-1 font-weight-bold mb-1">لا توجد أوراق ممسوحة في هذا المظروف حتى الآن</div>
+                  <div class="text-caption text-medium-emphasis mb-4">
+                    اضغط على «رفع أوراق المظروف» لاختيار صور أو ملف PDF لأوراق الإجابة وبدء التصحيح الآلي
                   </div>
                   <custom-btn
-                    type="show"
-                    label="معاينة كشف الطلاب المقيدين في القاعة"
-                    density="comfortable"
-                    class="font-weight-bold rounded-s"
-                    :click="() => activeConsoleTab = 'roster'"
+                    type="add"
+                    label="رفع أوراق المظروف للمسح"
+                    icon="mdi-cloud-upload-outline"
+                    color="primary"
+                    class="font-weight-bold px-5"
+                    :disabled="!selectedExamId"
+                    :click="openUploadModal"
                   />
                 </div>
 
                 <!-- في حال وجود أوراق ممسوحة -->
                 <div v-else>
-                  <!-- شريط الأدوات والخيارات: إحصائيات الفحص والتدقيق الداخلي -->
-                  <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-3 pa-2.5 rounded-lg border bg-surface" style="gap: 8px;">
-                    <div class="d-flex align-center flex-wrap ga-2.5 text-caption" style="gap: 10px;">
-                      <span class="stat-pill-badge d-inline-flex align-center px-3 py-1 rounded-lg border font-weight-bold">
-                        <v-icon size="14" color="success" class="me-1">mdi-check-circle-outline</v-icon>
-                        <span class="text-medium-emphasis">أوراق سليمة:</span>
-                        <bdi class="font-mono text-success font-weight-black ms-1.5">{{ successfulSheets.length }}</bdi>
-                      </span>
-                      <span
-                        v-if="needsReviewSheets.length > 0"
-                        class="stat-pill-badge d-inline-flex align-center px-3 py-1 rounded-lg border font-weight-bold"
-                      >
-                        <v-icon size="14" color="error" class="me-1">mdi-alert-circle-outline</v-icon>
-                        <span class="text-medium-emphasis">تحتاج تدقيق:</span>
-                        <bdi class="font-mono text-error font-weight-black ms-1.5">{{ needsReviewSheets.length }}</bdi>
-                      </span>
-                    </div>
-                  </div>
-
                   <!-- تنبيه أمني إذا تم رصد أوراق دخيلة لا تخص حافظة القاعة (تصميم هادئ رسمي) -->
                   <div
                     v-if="intruderSheets.length > 0"
@@ -1504,6 +893,250 @@
       </template>
     </custom-dialog>
 
+    <!-- ── نافذة رفع ومعالجة أوراق المظروف الاحترافية (مطابقة لنمط ImportExcel في الكور) ── -->
+    <v-dialog v-model="showUploadDialog" max-width="760" :persistent="isGrading">
+      <v-card class="omr-import-card d-flex flex-column rounded-2xl overflow-hidden" elevation="0" dir="rtl">
+        <!-- Header matching Core ImportExcel -->
+        <div class="omr-import-header">
+          <div class="omr-import-header__brand">
+            <div class="omr-import-header__icon">
+              <v-icon size="22" color="primary">mdi-file-document-multiple-outline</v-icon>
+            </div>
+            <div>
+              <div class="omr-import-header__title">رفع ومعالجة أوراق الإجابة (OMR)</div>
+              <div class="omr-import-header__subtitle">
+                <span v-if="selectedRealEnvelope" class="font-mono">
+                  {{ selectedRealEnvelope.envelope_code }} — {{ selectedRealEnvelope.examCenterName }} ({{ selectedRealEnvelope.seat_from }} ← {{ selectedRealEnvelope.seat_to }})
+                </span>
+                <span v-else>مسح حر — سيتم التعرف تلقائياً على الطالب والنموذج من QR الورقة</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="omr-steps-track">
+            <template v-for="(s, i) in [
+              { label: 'اختيار الأوراق', icon: 'mdi-cloud-upload-outline' },
+              { label: 'معالجة AI', icon: 'mdi-robot-outline' },
+              { label: 'النتائج', icon: 'mdi-check-decagram-outline' }
+            ]" :key="i">
+              <div v-if="i > 0" class="omr-steps-track__line" :class="{ 'is-done': uploadModalStep > i }" />
+              <div class="omr-steps-track__step">
+                <div
+                  class="omr-steps-track__bubble"
+                  :class="{
+                    'is-active': uploadModalStep === i + 1,
+                    'is-done': uploadModalStep > i + 1,
+                    'is-pending': uploadModalStep < i + 1
+                  }"
+                >
+                  <v-icon v-if="uploadModalStep > i + 1" size="14" color="white">mdi-check</v-icon>
+                  <v-icon v-else size="14" :color="uploadModalStep === i + 1 ? 'white' : 'grey-lighten-1'">{{ s.icon }}</v-icon>
+                </div>
+                <div
+                  class="omr-steps-track__label"
+                  :class="{ 'is-active': uploadModalStep === i + 1, 'is-done': uploadModalStep > i + 1 }"
+                >
+                  {{ s.label }}
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <v-divider />
+
+        <!-- Content -->
+        <div class="pa-5">
+          <!-- Step 1: Dropzone & File Picker -->
+          <div v-if="!isGrading">
+            <div
+              class="omr-dropzone"
+              :class="{ 'is-dragover': isDragging, 'is-active': batchFiles.length > 0 }"
+              @dragover.prevent="isDragging = true"
+              @dragleave.prevent="isDragging = false"
+              @drop.prevent="handleDrop"
+            >
+              <div class="omr-dropzone__icon" :class="{ 'is-ok': batchFiles.length > 0 }">
+                <v-icon size="38" :color="batchFiles.length > 0 ? 'success' : 'primary'">
+                  {{ batchFiles.length > 0 ? 'mdi-check-circle-outline' : 'mdi-cloud-upload-outline' }}
+                </v-icon>
+              </div>
+              <div class="text-subtitle-1 font-weight-bold text-high-emphasis">
+                {{ batchFiles.length > 0 ? `تم اختيار ${batchFiles.length} ملف (${totalBatchSizeFormatted})` : 'اسحب أوراق المظروف هنا أو اضغط للاختيار' }}
+              </div>
+              <div class="text-caption text-medium-emphasis mb-3">
+                يدعم صور JPG / PNG، ملفات PDF متعددة الصفحات، أو أرشيف ZIP مباشرة من الماسح الضوئي
+              </div>
+
+              <div class="d-flex align-center justify-center flex-wrap gap-2">
+                <custom-btn
+                  type="imports"
+                  :label="batchFiles.length > 0 ? 'إضافة ملفات أخرى' : 'استعراض واختيار الملفات'"
+                  icon="mdi-folder-open-outline"
+                  color="primary"
+                  variant="outlined"
+                  class="font-weight-bold"
+                  :click="() => $refs.fileInput.click()"
+                />
+                <custom-btn
+                  :color="hotFolderActive ? 'success' : 'secondary'"
+                  :variant="hotFolderActive ? 'flat' : 'tonal'"
+                  :label="hotFolderActive ? 'مجلد الماسح متصل' : 'ربط مجلد الماسح (Hot-Folder)'"
+                  icon="mdi-folder-sync-outline"
+                  class="font-weight-bold"
+                  :click="toggleHotFolder"
+                />
+                <custom-btn
+                  v-if="batchFiles.length > 0"
+                  type="cancel_filter"
+                  label="تفريغ القائمة"
+                  icon="mdi-delete-outline"
+                  color="error"
+                  variant="tonal"
+                  class="font-weight-bold"
+                  :click="clearFiles"
+                />
+              </div>
+
+              <!-- Preview of selected filenames (max 6 chips) -->
+              <div v-if="batchFiles.length > 0" class="d-flex align-center justify-center flex-wrap gap-1 mt-4">
+                <v-chip
+                  v-for="(f, idx) in batchFiles.slice(0, 6)"
+                  :key="idx"
+                  size="x-small"
+                  color="primary"
+                  variant="tonal"
+                  class="font-mono"
+                >
+                  {{ f.name }}
+                </v-chip>
+                <v-chip v-if="batchFiles.length > 6" size="x-small" color="secondary" variant="tonal">
+                  +{{ batchFiles.length - 6 }} ملف آخر
+                </v-chip>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 2: Live AI Processing (4-Stage Executive Pipeline) -->
+          <div v-else class="omr-live-box pa-4 rounded-xl border">
+            <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-3">
+              <div class="d-flex align-center gap-3">
+                <div class="omr-live-ring">
+                  <v-progress-circular indeterminate color="primary" size="42" width="3.5" />
+                  <v-icon size="18" color="primary" class="omr-live-ring__icon">mdi-robot-outline</v-icon>
+                </div>
+                <div>
+                  <div class="d-flex align-center gap-2 flex-wrap">
+                    <span class="text-subtitle-2 font-weight-black text-high-emphasis">{{ gradingStatus }}</span>
+                    <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">
+                      <span class="omr-live-dot me-1"></span>
+                      يعمل الآن
+                    </v-chip>
+                  </div>
+                  <div class="text-caption text-medium-emphasis mt-1 d-flex align-center flex-wrap gap-2">
+                    <span>المظروف: <bdi class="font-mono font-weight-bold text-high-emphasis">{{ currentEnvelope.envelopeCode || 'مسح حر' }}</bdi></span>
+                    <span>•</span>
+                    <span>الأوراق: <strong class="font-mono text-primary">{{ processedSheetsCount }} / {{ batchFiles.length }}</strong></span>
+                    <span>•</span>
+                    <span>المحرك: <strong class="text-high-emphasis">OpenCV + YOLO + CNN</strong></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="text-left">
+                <div class="text-h5 font-weight-black text-primary font-mono leading-none">{{ gradingProgress }}%</div>
+                <div class="text-caption text-medium-emphasis">التقدم الكلي</div>
+              </div>
+            </div>
+
+            <v-progress-linear
+              :model-value="gradingProgress"
+              color="primary"
+              bg-color="primary"
+              bg-opacity="0.12"
+              height="10"
+              rounded="pill"
+              striped
+              class="mb-4"
+            />
+
+            <!-- 4-Stage Live Pipeline Checklist -->
+            <div class="omr-pipeline-grid">
+              <div
+                v-for="(st, sIdx) in scanningPipelineSteps"
+                :key="st.id || sIdx"
+                class="omr-pipeline-item"
+                :class="{
+                  'is-done': currentProcessingStepIndex > sIdx,
+                  'is-active': currentProcessingStepIndex === sIdx && gradingProgress < 100,
+                  'is-pending': currentProcessingStepIndex < sIdx
+                }"
+              >
+                <div class="omr-pipeline-item__icon">
+                  <v-icon v-if="currentProcessingStepIndex > sIdx" size="15" color="white">mdi-check</v-icon>
+                  <v-progress-circular
+                    v-else-if="currentProcessingStepIndex === sIdx && gradingProgress < 100"
+                    indeterminate
+                    size="14"
+                    width="2"
+                    color="white"
+                  />
+                  <v-icon v-else size="15" color="grey-darken-1">{{ st.icon }}</v-icon>
+                </div>
+                <div class="omr-pipeline-item__body">
+                  <div class="omr-pipeline-item__title">{{ st.label }}</div>
+                  <div class="omr-pipeline-item__state">
+                    <span v-if="currentProcessingStepIndex > sIdx" class="text-success">مكتمل</span>
+                    <span v-else-if="currentProcessingStepIndex === sIdx && gradingProgress < 100" class="text-primary">جاري التنفيذ...</span>
+                    <span v-else class="text-medium-emphasis">في الانتظار</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <v-alert
+            v-if="gradingError"
+            type="error"
+            variant="tonal"
+            density="compact"
+            class="mt-3 rounded-xl font-weight-bold"
+            closable
+            @click:close="gradingError = null"
+          >
+            {{ gradingError }}
+          </v-alert>
+        </div>
+
+        <v-divider />
+
+        <!-- Footer Actions -->
+        <div class="pa-4 d-flex align-center justify-space-between bg-surface">
+          <custom-btn
+            label="إغلاق"
+            variant="outlined"
+            color="secondary"
+            :disabled="isGrading"
+            :click="() => { showUploadDialog = false }"
+          />
+          <div v-if="isGrading" class="d-flex align-center gap-2 px-4 py-2 rounded-lg" style="background: rgba(var(--v-theme-primary), 0.08);">
+            <v-progress-circular indeterminate size="16" width="2" color="primary" />
+            <span class="text-caption font-weight-bold text-primary">جاري التصحيح بالذكاء الاصطناعي — يرجى الانتظار...</span>
+          </div>
+          <custom-btn
+            v-else
+            type="add"
+            label="بدء المسح والتصحيح بالذكاء الاصطناعي"
+            icon="mdi-play-circle-outline"
+            color="primary"
+            class="font-weight-bold px-6"
+            :disabled="batchFiles.length === 0 || !selectedExamId"
+            :click="startBatchGrading"
+          />
+        </div>
+      </v-card>
+    </v-dialog>
+
     <!-- ── نافذة المراقبة الزمنية الحية والعتاد ونماذج الذكاء الاصطناعي ── -->
     <v-dialog v-model="showTelemetryDialog" max-width="1240" scrollable>
       <v-card rounded="xl" class="pa-3 pa-md-5">
@@ -1536,6 +1169,7 @@ import { useRoute } from 'vue-router'
 import settings from '../../../settings'
 import api from '@/services/omr/client.js'
 import { submissionsAPI, gradebookAPI } from '@/services/omr/endpoints'
+import { examsService } from '@/services/examsService'
 import OMRTelemetryMonitor from './components/OMRTelemetryMonitor.vue'
 
 export default {
@@ -1548,6 +1182,45 @@ export default {
     const route = useRoute()
     const stationNumber = ref('04')
     const showTelemetryDialog = ref(false)
+    const showUploadDialog = ref(false)
+
+    // Real Exam Envelopes (PrintEnvelope linkage)
+    const loadingEnvelopes = ref(false)
+    const realEnvelopes = ref([])
+    const selectedRealEnvelopeId = ref('__free__')
+    const envelopeBarcodeSearch = ref('')
+    const allExamRegisteredStudents = ref([])
+
+    const selectedRealEnvelope = computed(() => {
+      if (!selectedRealEnvelopeId.value || selectedRealEnvelopeId.value === '__free__') return null
+      return realEnvelopes.value.find((e) => String(e.id) === String(selectedRealEnvelopeId.value)) || null
+    })
+
+    const realEnvelopeOptions = computed(() => {
+      const opts = [
+        { value: '__free__', text: 'مسح حر (تحديد تلقائي من QR الورقة)' },
+      ]
+      for (const env of realEnvelopes.value) {
+        const centerLabel = env.examCenterName || env.exam_center_name || 'مركز'
+        const codePart = env.examCenterCode ? ` (${env.examCenterCode})` : ''
+        opts.push({
+          value: env.id,
+          text: `مظروف ${env.envelope_number} — ${centerLabel}${codePart} | ${env.seat_from} ← ${env.seat_to} (${env.students_count} طالب)`,
+        })
+      }
+      return opts
+    })
+
+    const uploadModalStep = computed(() => {
+      if (isGrading.value) return 2
+      if (batchResult.value && !isGrading.value) return 3
+      return 1
+    })
+
+    const openUploadModal = () => {
+      gradingError.value = null
+      showUploadDialog.value = true
+    }
 
     // Exams
     const loadingExams = ref(false)
@@ -2334,25 +2007,83 @@ export default {
       getNeedsReviewData({ page: 1, page_size: needsReviewPageSize.value })
     }, { immediate: true })
 
-    // Fetch Real Exam Details and Real Registered Students from Database
+    const applySelectedRealEnvelope = () => {
+      const env = selectedRealEnvelope.value
+      if (env) {
+        currentEnvelope.envelopeCode = env.envelope_code || `ENV-${selectedExamId.value}-${env.envelope_number}`
+        currentEnvelope.examCenter = env.examCenterName || env.exam_center_name || ''
+        currentEnvelope.governorate = env.governorateName || env.governorate_name || ''
+        currentEnvelope.directorate = env.directorateName || env.directorate_name || ''
+        currentEnvelope.hallNumber = `مظروف ${env.envelope_number}`
+        currentEnvelope.expectedCount = Number(env.students_count || 0)
+        currentEnvelope.absentCount = 0
+
+        // Filter registered students to this real envelope's exact seat range [seat_from .. seat_to]
+        const sFrom = Number(env.seat_from)
+        const sTo = Number(env.seat_to)
+        if (!Number.isNaN(sFrom) && !Number.isNaN(sTo) && sFrom > 0 && sTo >= sFrom) {
+          registeredStudents.value = allExamRegisteredStudents.value.filter((st) => {
+            const seat = Number(st.seat_number)
+            return !Number.isNaN(seat) && seat >= sFrom && seat <= sTo
+          })
+        } else {
+          registeredStudents.value = [...allExamRegisteredStudents.value]
+        }
+      } else {
+        registeredStudents.value = [...allExamRegisteredStudents.value]
+        currentEnvelope.expectedCount = registeredStudents.value.length
+        currentEnvelope.absentCount = 0
+        currentEnvelope.hallNumber = 'مسح حر'
+        generateEnvelopeBarcode()
+      }
+    }
+
+    const onRealEnvelopeSelect = (val) => {
+      selectedRealEnvelopeId.value = val || '__free__'
+      batchResult.value = null
+      batchFiles.value = []
+      gradingError.value = null
+      isCommitted.value = false
+      applySelectedRealEnvelope()
+    }
+
+    const matchEnvelopeByBarcode = () => {
+      const q = String(envelopeBarcodeSearch.value || '').trim().toLowerCase()
+      if (!q || realEnvelopes.value.length === 0) return
+      const found = realEnvelopes.value.find(
+        (e) =>
+          String(e.envelope_code || '').toLowerCase() === q ||
+          String(e.envelope_code || '').toLowerCase().includes(q) ||
+          String(e.examCenterCode || '').toLowerCase() === q
+      )
+      if (found && String(selectedRealEnvelopeId.value) !== String(found.id)) {
+        onRealEnvelopeSelect(found.id)
+      }
+    }
+
+    // Fetch Real Exam Details, Real Print Envelopes, and Real Registered Students from Database
     const fetchExamDetails = async () => {
       if (!selectedExamId.value) {
         examDetails.value = null
+        allExamRegisteredStudents.value = []
         registeredStudents.value = []
+        realEnvelopes.value = []
+        selectedRealEnvelopeId.value = '__free__'
         currentEnvelope.expectedCount = 0
         currentEnvelope.absentCount = 0
         currentEnvelope.envelopeCode = ''
         return
       }
+      loadingEnvelopes.value = true
       try {
-        const resp = await api.get(`/api/omr/exam-linking/${selectedExamId.value}/`)
+        const [resp, envRes] = await Promise.all([
+          api.get(`/api/omr/exam-linking/${selectedExamId.value}/`),
+          examsService.getExamEnvelopes(selectedExamId.value, { page: 1, page_size: 500, hasPagination: true }).catch(() => ({ results: [] })),
+        ])
         const data = resp.data || {}
         examDetails.value = data
-        registeredStudents.value = data.registered_students || []
-
-        // Set real capacity from database
-        currentEnvelope.expectedCount = data.registered_students_count ?? registeredStudents.value.length ?? 0
-        currentEnvelope.absentCount = 0
+        allExamRegisteredStudents.value = data.registered_students || []
+        realEnvelopes.value = envRes?.results || []
 
         if (data.exam) {
           if (data.exam.governorate) currentEnvelope.governorate = data.exam.governorate
@@ -2360,16 +2091,25 @@ export default {
           if (data.exam.governorate_id && !filterGovernorate.value) filterGovernorate.value = data.exam.governorate_id
           if (data.exam.directorate_id && !filterDirectorate.value) filterDirectorate.value = data.exam.directorate_id
         }
-        if (registeredStudents.value.length > 0) {
-          const first = registeredStudents.value[0]
+        if (allExamRegisteredStudents.value.length > 0) {
+          const first = allExamRegisteredStudents.value[0]
           if (first.school_name) currentEnvelope.examCenter = first.school_name
           if (first.school_id && !filterOrganization.value) filterOrganization.value = first.school_id
           if (first.governorate && !currentEnvelope.governorate) currentEnvelope.governorate = first.governorate
           if (first.directorate && !currentEnvelope.directorate) currentEnvelope.directorate = first.directorate
         }
-        generateEnvelopeBarcode()
+
+        // Auto-select first real envelope if available, otherwise free scan
+        if (realEnvelopes.value.length > 0) {
+          selectedRealEnvelopeId.value = realEnvelopes.value[0].id
+        } else {
+          selectedRealEnvelopeId.value = '__free__'
+        }
+        applySelectedRealEnvelope()
       } catch (err) {
         console.error('Failed to load real exam details:', err)
+      } finally {
+        loadingEnvelopes.value = false
       }
     }
 
@@ -2493,7 +2233,8 @@ export default {
         gradingStatus.value = 'اكتملت المعالجة وتصحيح المظروف بنجاح!'
         batchResult.value = resp.data
         activeConsoleTab.value = 'scanned'
-        await new Promise((r) => setTimeout(r, 300))
+        await new Promise((r) => setTimeout(r, 350))
+        showUploadDialog.value = false
       } catch (err) {
         clearInterval(timer)
         console.error('Failed to grade batch:', err)
@@ -2523,8 +2264,14 @@ export default {
       }
     }
 
-    // Next Envelope Transition
+    // Next Envelope Transition (advances to next REAL PrintEnvelope in the exam!)
     const prepareNextEnvelope = () => {
+      if (realEnvelopes.value.length > 0) {
+        const idx = realEnvelopes.value.findIndex((e) => String(e.id) === String(selectedRealEnvelopeId.value))
+        const nextIdx = idx >= 0 && idx + 1 < realEnvelopes.value.length ? idx + 1 : 0
+        onRealEnvelopeSelect(realEnvelopes.value[nextIdx].id)
+        return
+      }
       const match = currentEnvelope.hallNumber.match(/\d+/)
       const nextHall = match ? Number(match[0]) + 1 : 2
       currentEnvelope.hallNumber = `قاعة ${String(nextHall).padStart(2, '0')}`
@@ -2755,10 +2502,21 @@ export default {
       needsReviewHeaders,
       needsReviewTableItems,
       getNeedsReviewData,
-      // Hot-Folder & Telemetry
+      // Hot-Folder & Telemetry & Core Import Dialog & Real Envelopes
       hotFolderActive,
       toggleHotFolder,
       showTelemetryDialog,
+      showUploadDialog,
+      openUploadModal,
+      uploadModalStep,
+      loadingEnvelopes,
+      realEnvelopes,
+      selectedRealEnvelopeId,
+      selectedRealEnvelope,
+      realEnvelopeOptions,
+      envelopeBarcodeSearch,
+      onRealEnvelopeSelect,
+      matchEnvelopeByBarcode,
       // Preview Dialog
       previewDialog,
       activePreviewSheet,
@@ -2800,6 +2558,197 @@ export default {
 .kpi-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+}
+
+/* ── Core ImportExcel-Style Upload Dialog ──────────────────── */
+.omr-import-card {
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(var(--v-border-color), 0.14);
+}
+.omr-import-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 20px;
+  background: rgba(var(--v-theme-primary), 0.04);
+}
+.omr-import-header__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.omr-import-header__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(var(--v-theme-primary), 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.omr-import-header__title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: rgb(var(--v-theme-on-surface));
+}
+.omr-import-header__subtitle {
+  font-size: 0.78rem;
+  color: rgba(var(--v-theme-on-surface), 0.65);
+}
+.omr-steps-track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.omr-steps-track__step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.omr-steps-track__bubble {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--v-border-color), 0.25);
+}
+.omr-steps-track__bubble.is-active {
+  background: rgb(var(--v-theme-primary));
+}
+.omr-steps-track__bubble.is-done {
+  background: rgb(var(--v-theme-success));
+}
+.omr-steps-track__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.55);
+}
+.omr-steps-track__label.is-active {
+  color: rgb(var(--v-theme-primary));
+  font-weight: 800;
+}
+.omr-steps-track__label.is-done {
+  color: rgb(var(--v-theme-success));
+}
+.omr-steps-track__line {
+  width: 22px;
+  height: 2px;
+  background: rgba(var(--v-border-color), 0.28);
+}
+.omr-steps-track__line.is-done {
+  background: rgb(var(--v-theme-success));
+}
+.omr-dropzone {
+  border: 2px dashed rgba(var(--v-theme-primary), 0.35);
+  border-radius: 14px;
+  padding: 28px 20px;
+  text-align: center;
+  background: rgba(var(--v-theme-primary), 0.02);
+  transition: all 0.2s ease;
+}
+.omr-dropzone.is-dragover,
+.omr-dropzone.is-active {
+  border-color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), 0.05);
+}
+.omr-dropzone__icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  margin: 0 auto 10px auto;
+  background: rgba(var(--v-theme-primary), 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.omr-dropzone__icon.is-ok {
+  background: rgba(var(--v-theme-success), 0.12);
+}
+.omr-live-box {
+  background: rgba(var(--v-theme-primary), 0.025);
+  border-color: rgba(var(--v-theme-primary), 0.18) !important;
+}
+.omr-live-ring {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.omr-live-ring__icon {
+  position: absolute;
+}
+.omr-live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-primary));
+  animation: omrPulseDot 1.2s ease-in-out infinite;
+}
+@keyframes omrPulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.75); }
+}
+.omr-pipeline-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 600px) {
+  .omr-pipeline-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.omr-pipeline-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(var(--v-border-color), 0.16);
+  background: rgb(var(--v-theme-surface));
+  transition: all 0.2s ease;
+}
+.omr-pipeline-item.is-active {
+  border-color: rgba(var(--v-theme-primary), 0.55);
+  background: rgba(var(--v-theme-primary), 0.05);
+}
+.omr-pipeline-item.is-done {
+  border-color: rgba(var(--v-theme-success), 0.35);
+  background: rgba(var(--v-theme-success), 0.04);
+}
+.omr-pipeline-item__icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(var(--v-border-color), 0.25);
+}
+.omr-pipeline-item.is-active .omr-pipeline-item__icon {
+  background: rgb(var(--v-theme-primary));
+}
+.omr-pipeline-item.is-done .omr-pipeline-item__icon {
+  background: rgb(var(--v-theme-success));
+}
+.omr-pipeline-item__title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: rgb(var(--v-theme-on-surface));
+  line-height: 1.3;
+}
+.omr-pipeline-item__state {
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 /* ── Formula Box ───────────────────────────────────────────── */

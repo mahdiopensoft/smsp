@@ -175,24 +175,18 @@
                   <h3 class="text-subtitle-1 font-weight-black mb-0">ورقة الإجابة المصححة</h3>
                 </div>
 
-                <div class="d-flex align-center gap-2">
-                  <v-btn-toggle v-model="activeImageMode" mandatory density="compact" color="primary" rounded="lg">
-                    <v-btn value="aligned" size="x-small" prepend-icon="mdi-bullseye-arrow">
-                      صورة فحص الدوائر
+                <div class="d-flex align-center" style="gap: 8px;">
+                  <v-btn-toggle v-model="activeImageMode" mandatory density="compact" color="primary" rounded="lg" variant="outlined">
+                    <v-btn value="annotated" size="x-small" class="font-weight-bold px-3">
+                      المصححة (AI)
                     </v-btn>
-                    <v-btn value="original" size="x-small" prepend-icon="mdi-image-outline">
+                    <v-btn value="aligned" size="x-small" class="font-weight-bold px-3">
+                      المُحاذاة
+                    </v-btn>
+                    <v-btn value="original" size="x-small" class="font-weight-bold px-3">
                       الأصلية
                     </v-btn>
                   </v-btn-toggle>
-
-                  <custom-btn
-                    :label="showOverlays ? 'إخفاء التظليل' : 'إظهار التظليل'"
-                    :icon="showOverlays ? 'mdi-eye-off' : 'mdi-eye'"
-                    variant="tonal"
-                    color="primary"
-                    class="font-weight-bold"
-                    :click="toggleOverlays"
-                  />
                 </div>
               </div>
 
@@ -260,18 +254,11 @@
                   <v-icon size="20" color="primary">mdi-format-list-checks</v-icon>
                 </v-avatar>
                 <div>
-                  <h3 class="text-subtitle-1 font-weight-black mb-0">جدول تدقيق الأسئلة والذكاء الاصطناعي</h3>
+                  <h3 class="text-subtitle-1 font-weight-black mb-0">جدول إجابات الورقة</h3>
                   <span class="text-caption text-medium-emphasis">
                     عرض {{ filteredQuestions.length }} من إجمالي {{ mcqQuestions.length }} سؤال
                   </span>
                 </div>
-              </div>
-
-              <div class="d-flex align-center gap-2">
-                <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">
-                  <v-icon start size="12">mdi-check-all</v-icon>
-                  استدلال YOLOv8 و CNN الهجين
-                </v-chip>
               </div>
             </div>
 
@@ -338,6 +325,15 @@
                   <template v-else-if="key === 'score'">
                     <div class="text-center font-weight-black font-mono text-body-2" :class="Number(item.marks_awarded) > 0 ? 'text-success' : 'text-medium-emphasis'" dir="ltr">
                       {{ item.marks_awarded != null ? Number(item.marks_awarded).toFixed(1).replace('.0', '') : '0' }} / {{ item.max_mark || 1 }}
+                    </div>
+                  </template>
+
+                  <!-- حالة السؤال الفعلية -->
+                  <template v-else-if="key === 'status_label'">
+                    <div class="text-center">
+                      <v-chip size="x-small" :color="getQuestionStateInfo(item).color" variant="tonal" class="font-weight-bold">
+                        {{ getQuestionStateInfo(item).text }}
+                      </v-chip>
                     </div>
                   </template>
 
@@ -575,7 +571,7 @@ export default {
       submission: null,
       hoveredQ: null,
       showOverlays: false,
-      activeImageMode: 'aligned',
+      activeImageMode: 'annotated',
 
       cropDialog: false,
       selectedCrop: null,
@@ -598,13 +594,13 @@ export default {
       },
 
       questionHeaders: [
-        { title: "رقم السؤال", key: "question_id", sortable: true, align: "center", width: "95px" },
-        { title: "نوع السؤال", key: "question_type", sortable: true, align: "center", width: "110px" },
-        { title: "تظليل الطالب", key: "student_answer", sortable: true, align: "center", width: "135px" },
-        { title: "الإجابة النموذجية", key: "correct_answer", sortable: true, align: "center", width: "135px" },
+        { title: "رقم السؤال", key: "question_id", sortable: true, align: "center", width: "90px" },
+        { title: "نوع السؤال", key: "question_type", sortable: true, align: "center", width: "105px" },
+        { title: "تظليل الطالب", key: "student_answer", sortable: true, align: "center", width: "120px" },
+        { title: "الإجابة النموذجية", key: "correct_answer", sortable: true, align: "center", width: "120px" },
+        { title: "الحالة", key: "status_label", sortable: false, align: "center", width: "145px" },
         { title: "الدرجة", key: "score", sortable: true, align: "center", width: "85px" },
-        { title: "مقتطفات الذكاء الاصطناعي (AI Crops)", key: "ai_crops", sortable: false, align: "center", width: "210px" },
-        { title: "نسبة الثقة", key: "confidence", sortable: true, align: "center", width: "95px" },
+        { title: "نسبة الثقة", key: "confidence", sortable: true, align: "center", width: "90px" },
       ],
     }
   },
@@ -680,6 +676,16 @@ export default {
     },
 
     activeImage() {
+      if (this.activeImageMode === 'annotated' && this.submission?.id) {
+        const token =
+          localStorage.getItem('token') ||
+          localStorage.getItem('access_token') ||
+          sessionStorage.getItem('token') ||
+          sessionStorage.getItem('access_token') ||
+          ''
+        const base = `/api/omr/annotated/${this.submission.id}/`
+        return token ? `${base}?token=${encodeURIComponent(token)}` : base
+      }
       if (this.activeImageMode === 'original') {
         return this.submission?.original_image
       }
@@ -687,7 +693,10 @@ export default {
     },
 
     maxExamScore() {
-      return this.submission?.layout_result?.max_score || this.submission?.exam_max_score || this.mcqQuestions.length || 50
+      const explicit = Number(this.submission?.layout_result?.max_score || this.submission?.exam_max_score || 0)
+      if (explicit > 0) return explicit
+      const sumMax = this.mcqQuestions.reduce((acc, q) => acc + Number(q.max_mark ?? q.assigned_weight ?? 1), 0)
+      return sumMax > 0 ? sumMax : (this.mcqQuestions.length || 50)
     },
 
     scorePercent() {
@@ -759,7 +768,7 @@ export default {
     getMediaUrl(path) {
       if (!path) return ''
       if (typeof path !== 'string') return ''
-      if (path.startsWith('data:') || path.startsWith('blob:')) return path
+      if (path.startsWith('data:') || path.startsWith('blob:') || path.startsWith('/api/')) return path
       let cleanUrl = path
       if (path.startsWith('http://') || path.startsWith('https://')) {
         cleanUrl = path
@@ -911,14 +920,32 @@ export default {
     formatChoiceLabel(val, q) {
       if (!val) return 'فارغ'
       const s = String(val).trim().toUpperCase()
-      if (q && q.choices && q.choices.length) {
-        if (s === 'A') return q.choices[0] || 'A'
-        if (s === 'B') return q.choices[1] || 'B'
-        if (s === 'C') return q.choices[2] || 'C'
-        if (s === 'D') return q.choices[3] || 'D'
-        if (s === 'E') return q.choices[4] || 'E'
+      const isTF = this.isTrueFalseQ(q)
+      if (isTF) {
+        if (['A', '1', 'صح', 'ص', 'T', 'TRUE'].includes(s)) return 'صح'
+        if (['B', '2', 'خطأ', 'خطا', 'خ', 'F', 'FALSE'].includes(s)) return 'خطأ'
+        return val
       }
-      return val
+      if (q && q.choices && q.choices.length) {
+        if (s === 'A') return q.choices[0] || '1'
+        if (s === 'B') return q.choices[1] || '2'
+        if (s === 'C') return q.choices[2] || '3'
+        if (s === 'D') return q.choices[3] || '4'
+        if (s === 'E') return q.choices[4] || '5'
+      }
+      const letterToNum = { A: '1', B: '2', C: '3', D: '4', E: '5' }
+      return letterToNum[s] || val
+    },
+
+    getQuestionStateInfo(q) {
+      const st = String(q?.bubble_state || '').toLowerCase().trim()
+      if (st === 'multiple' || st === 'double_marked') return { text: 'تظليل مزدوج', color: 'purple' }
+      if (st === 'crossed' || st === 'crossed_out' || st === 'invalid_mark') return { text: 'مشطوب / غير معتمد', color: 'deep-purple' }
+      if (st === 'half_filled' || st === 'partial') return { text: 'نصف مظللة (تدقيق)', color: 'warning' }
+      if (st === 'ambiguous' || q?.needs_review) return { text: 'ملتبس (تدقيق)', color: 'warning' }
+      if (st === 'empty' || !q?.marked_choice) return { text: 'لم يُجب (فارغ)', color: 'grey' }
+      if (q?.is_correct) return { text: 'صحيحة', color: 'success' }
+      return { text: 'خاطئة', color: 'error' }
     },
 
     isTrueVariant(val, q) {
@@ -937,9 +964,14 @@ export default {
 
     isTrueFalseQ(q) {
       if (!q) return false
+      if (q.is_true_false === true || q.question_type === 'true_false' || q.question_type === 'صح وخطأ') return true
       if (q.choices && q.choices.length === 2) return true
-      const c = String(q.correct_choice).trim().toLowerCase()
-      return c === 'صح' || c === 'خطأ' || c === 'ص' || c === 'خ' || (q.choices && (q.choices.includes('صح') || q.choices.includes('ص')))
+      const c = String(q.correct_choice || '').trim().toLowerCase()
+      const m = String(q.marked_choice || '').trim().toLowerCase()
+      const tfVals = ['صح', 'خطأ', 'خطا', 'ص', 'خ', 'true', 'false']
+      if (tfVals.includes(c) || tfVals.includes(m)) return true
+      if (q.choices && (q.choices.includes('صح') || q.choices.includes('ص'))) return true
+      return false
     },
 
     async reprocessSheet() {

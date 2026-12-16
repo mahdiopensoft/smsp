@@ -1,49 +1,52 @@
 <template>
   <div class="review-sheet-viewer-container d-flex flex-column h-100">
-    <!-- ── شريط أدوات التحكم بالصورة الحقيقية الممسوحة ── -->
-    <div class="image-controls-bar d-flex align-center justify-space-between flex-wrap gap-2 mb-2 px-3 py-1.5 bg-surface-variant-subtle rounded-xl border">
-      <!-- تبديل نوع الصورة الممسوحة الحقيقية (المحاذاة vs الأصلية) -->
-      <div class="d-flex align-center gap-2">
-        <div class="d-flex align-center gap-1.5 text-caption font-weight-bold text-medium-emphasis">
-          <v-icon size="16" color="primary">mdi-camera-metering-spot</v-icon>
-          <span>صورة المسح:</span>
-        </div>
+    <!-- ── شريط أدوات التحكم بالصورة الحقيقية الممسوحة (منظم وبمسافات مريحة) ── -->
+    <div class="image-controls-bar d-flex align-center justify-space-between flex-wrap mb-2 px-3 py-2 bg-surface-variant-subtle rounded-xl border" style="gap: 10px;">
+      <!-- تبديل نوع الصورة الممسوحة الحقيقية (المصححة بالدوائر vs المحاذاة vs الأصلية) -->
+      <div class="d-flex align-center flex-wrap" style="gap: 8px;">
+        <span class="text-caption font-weight-bold text-medium-emphasis d-inline-flex align-center" style="gap: 4px;">
+          <v-icon size="16" color="primary">mdi-image-search-outline</v-icon>
+          <span>العرض:</span>
+        </span>
         <v-btn-toggle
           v-model="imageMode"
           mandatory
           density="compact"
           color="primary"
           rounded="lg"
-          variant="flat"
+          variant="outlined"
         >
-          <v-btn value="aligned" size="x-small" prepend-icon="mdi-image-filter-center-focus" class="font-weight-bold">
-            المُحاذاة (Aligned)
+          <v-btn value="annotated" size="x-small" class="font-weight-bold px-3">
+            المصححة (AI)
           </v-btn>
-          <v-btn value="original" size="x-small" prepend-icon="mdi-image-outline" class="font-weight-bold">
-            الأصلية (Raw)
+          <v-btn value="aligned" size="x-small" class="font-weight-bold px-3">
+            المُحاذاة
+          </v-btn>
+          <v-btn value="original" size="x-small" class="font-weight-bold px-3">
+            الأصلية
           </v-btn>
         </v-btn-toggle>
       </div>
 
-      <!-- أدوات التكبير والتدوير والتباين للصورة الحقيقية -->
-      <div class="d-flex align-center gap-1.5">
+      <!-- أدوات التكبير والتدوير والتباين بمسافات واضحة -->
+      <div class="d-flex align-center flex-wrap" style="gap: 6px;">
         <custom-btn
           type="show"
           :isIcon="true"
-          label="تصغير (-15%)"
+          label="تصغير"
           icon="mdi-magnify-minus-outline"
           variant="tonal"
           title="تصغير (-15%)"
           :disabled="imageZoom <= 0.4"
           :click="() => { zoomImage(-0.15) }"
         />
-        <div class="center-count-badge unified-badge-primary px-2.5 py-0.5 text-caption font-mono font-weight-black" style="min-width: 48px;">
+        <span class="px-2 py-1 rounded-lg border text-caption font-mono font-weight-bold text-primary bg-surface" style="min-width: 48px; text-align: center;">
           {{ Math.round(imageZoom * 100) }}%
-        </div>
+        </span>
         <custom-btn
           type="show"
           :isIcon="true"
-          label="تكبير (+15%)"
+          label="تكبير"
           icon="mdi-magnify-plus-outline"
           variant="tonal"
           title="تكبير (+15%)"
@@ -53,31 +56,30 @@
         <custom-btn
           type="show"
           :isIcon="true"
-          label="إعادة ضبط الحجم والتدوير"
-          icon="mdi-restore"
-          variant="tonal"
-          title="إعادة ضبط الحجم والتدوير"
-          :click="resetImageControls"
-        />
-        <v-divider vertical class="mx-1" />
-        <custom-btn
-          type="show"
-          :isIcon="true"
-          label="تدوير 90 درجة مع عقارب الساعة"
+          label="تدوير 90°"
           icon="mdi-rotate-right"
           variant="tonal"
-          title="تدوير 90 درجة مع عقارب الساعة"
+          title="تدوير 90 درجة"
           :click="() => { rotateImage(90) }"
         />
         <custom-btn
           type="show"
           :isIcon="true"
-          label="تعزيز تباين الرصاص الخافت (High Contrast)"
+          label="تباين عالٍ"
           :icon="isHighContrast ? 'mdi-contrast-circle' : 'mdi-contrast'"
           :color="isHighContrast ? 'primary' : undefined"
           variant="tonal"
-          title="تعزيز تباين الرصاص الخافت (High Contrast)"
+          title="تعزيز تباين الرصاص الخافت"
           :click="() => { isHighContrast = !isHighContrast }"
+        />
+        <custom-btn
+          type="show"
+          :isIcon="true"
+          label="إعادة ضبط"
+          icon="mdi-restore"
+          variant="tonal"
+          title="إعادة ضبط الحجم والتدوير"
+          :click="resetImageControls"
         />
         <v-btn
           v-if="sheetImageUrl"
@@ -86,7 +88,7 @@
           variant="tonal"
           density="comfortable"
           rounded="lg"
-          title="فتح الصورة الحقيقية بحجمها الكامل في نافذة جديدة"
+          title="فتح الصورة بحجمها الكامل"
           :href="sheetImageUrl"
           target="_blank"
         />
@@ -138,65 +140,7 @@
       </div>
     </div>
 
-    <!-- ── بطاقة فحص السؤال المحدد وكثافة التظليل (Spotlight Card) بتصميم موحد أنيق ── -->
-    <div class="question-spotlight-bar mt-2 pa-2.5 rounded-xl border bg-surface" v-if="selectedQuestion">
-      <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-        <!-- شارة رقم السؤال ونوعه وحالته -->
-        <div class="d-flex align-center gap-2 flex-wrap">
-          <!-- رقم السؤال عادي بدون إفراط -->
-          <div class="center-count-badge unified-badge-primary px-3 py-1 text-caption font-weight-black d-inline-flex align-center gap-1.5">
-            <v-icon size="15" color="primary">mdi-crosshairs-gps</v-icon>
-            <span>السؤال</span>
-            <span class="font-mono text-body-2 font-weight-black">{{ selectedQuestion.question_number }}</span>
-          </div>
-
-          <!-- نوع السؤال -->
-          <div class="center-count-badge unified-badge-secondary px-2.5 py-1 text-caption font-weight-bold d-inline-flex align-center gap-1">
-            <v-icon size="14">{{ selectedQuestion.is_true_false ? 'mdi-check-all' : 'mdi-format-list-bulleted' }}</v-icon>
-            <span>{{ selectedQuestion.is_true_false ? 'صح وخطأ' : 'اختيارات' }}</span>
-          </div>
-
-          <!-- حالة السؤال -->
-          <div
-            class="center-count-badge px-2.5 py-1 text-caption font-weight-bold d-inline-flex align-center gap-1"
-            :class="selectedQuestion.is_correct ? 'unified-badge-primary' : (selectedQuestion.marked_choice && selectedQuestion.marked_choice !== 'لم يُجب (فارغ)' ? 'unified-badge-error' : 'unified-badge-primary')"
-          >
-            <v-icon size="14">{{ statusChipIcon }}</v-icon>
-            <span>{{ selectedQuestion.status || (selectedQuestion.is_correct ? 'صحيحة' : 'خاطئة') }}</span>
-          </div>
-        </div>
-
-        <!-- تفاصيل تظليل الطالب والنموذجية والدرجة -->
-        <div class="d-flex align-center gap-2 flex-wrap">
-          <!-- تظليل الطالب -->
-          <div class="d-flex align-center gap-1.5 px-2.5 py-1 rounded-lg border bg-surface-variant-subtle text-caption">
-            <span class="text-medium-emphasis font-weight-medium">تظليل الطالب:</span>
-            <div
-              class="center-count-badge px-2 py-0.5 font-weight-black text-caption"
-              :class="selectedQuestion.is_correct ? 'unified-badge-primary' : (selectedQuestion.marked_choice && selectedQuestion.marked_choice !== 'لم يُجب (فارغ)' ? 'unified-badge-error' : 'unified-badge-grey')"
-            >
-              {{ selectedQuestion.marked_choice_display || selectedQuestion.marked_choice || 'فارغ' }}
-            </div>
-          </div>
-
-          <!-- الإجابة النموذجية -->
-          <div class="d-flex align-center gap-1.5 px-2.5 py-1 rounded-lg border bg-surface-variant-subtle text-caption">
-            <span class="text-medium-emphasis font-weight-medium">النموذجية:</span>
-            <div class="center-count-badge unified-badge-primary px-2 py-0.5 font-weight-black text-caption">
-              {{ selectedQuestion.correct_choice_display || selectedQuestion.correct_choice || 'لم تُحدد' }}
-            </div>
-          </div>
-
-          <!-- الدرجة -->
-          <div class="d-flex align-center gap-1.5 px-2.5 py-1 rounded-lg border bg-surface-variant-subtle text-caption">
-            <span class="text-medium-emphasis font-weight-medium">الدرجة:</span>
-            <span class="font-mono font-weight-black text-body-2" :class="selectedQuestion.is_correct ? 'text-primary' : 'text-medium-emphasis'">
-              {{ selectedQuestion.score || (selectedQuestion.is_correct ? '1.0' : '0.0') }}
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
+    <!-- شريط السؤال المحدد أزيل لتبسيط الواجهة ومنع التكرار مع الجدول -->
   </div>
 </template>
 
@@ -209,7 +153,7 @@ const props = defineProps<{
   selectedQuestion: any
 }>()
 
-const imageMode = ref<'aligned' | 'original'>('aligned')
+const imageMode = ref<'annotated' | 'aligned' | 'original'>('annotated')
 const imageZoom = ref<number>(1.0)
 const imageRotation = ref<number>(0)
 const isHighContrast = ref<boolean>(false)

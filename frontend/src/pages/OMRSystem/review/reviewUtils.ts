@@ -146,10 +146,18 @@ export function fixImageUrl(url: any): string {
   return cleanUrl
 }
 
-export function resolveSheetImageUrl(sheet: any, imageMode: 'aligned' | 'original' = 'aligned'): string {
+export function resolveSheetImageUrl(sheet: any, imageMode: 'annotated' | 'aligned' | 'original' = 'annotated'): string {
   if (!sheet) return ''
+  if (imageMode === 'annotated') {
+    const subId = sheet.submission || sheet.id
+    if (subId) {
+      const token = localStorage.getItem('token') || localStorage.getItem('access_token') || ''
+      const base = `/api/omr/annotated/${subId}/`
+      return token ? `${base}?token=${encodeURIComponent(token)}` : base
+    }
+  }
   let rawUrl = ''
-  if (imageMode === 'aligned') {
+  if (imageMode === 'aligned' || imageMode === 'annotated') {
     rawUrl = sheet.aligned_image || sheet.sheet_image || sheet.original_image || sheet.image_url || sheet.sheet_image_url || sheet.file || ''
   } else {
     rawUrl = sheet.original_image || sheet.sheet_image || sheet.aligned_image || sheet.image_url || sheet.sheet_image_url || sheet.file || ''
@@ -157,15 +165,61 @@ export function resolveSheetImageUrl(sheet: any, imageMode: 'aligned' | 'origina
   return fixImageUrl(rawUrl)
 }
 
+const REVIEWABLE_BUBBLE_STATES = new Set([
+  'ambiguous',
+  'multiple',
+  'double_marked',
+  'half_filled',
+  'partial',
+  'crossed',
+  'crossed_out',
+  'invalid_mark',
+])
+
+export function isQuestionReviewable(q: any): boolean {
+  if (!q) return false
+  const st = String(q.bubble_state || '').toLowerCase().trim()
+  if (REVIEWABLE_BUBBLE_STATES.has(st)) return true
+  if (q.needs_review === true) return true
+  if (q.final_confidence != null && Number(q.final_confidence) > 0 && Number(q.final_confidence) < 0.7 && st !== 'empty' && st !== 'filled') {
+    return true
+  }
+  return false
+}
+
+export function isQuestionTrulyEmpty(q: any): boolean {
+  if (!q) return true
+  const st = String(q.bubble_state || '').toLowerCase().trim()
+  if (st === 'empty' || st === 'blank' || st === 'unanswered') {
+    return !q.needs_review
+  }
+  if (isQuestionReviewable(q)) return false
+  return !q.marked_choice || q.marked_choice === 'لم يُجب (فارغ)'
+}
+
 export function getStatusChip(q: any): { text: string; color: string; icon: string } {
   if (!q) return { text: 'لم يُجب (فارغ)', color: 'grey', icon: 'mdi-circle-outline' }
-  if (q.bubble_state === 'ambiguous') {
-    return { text: 'ملتبس', color: 'primary', icon: 'mdi-help-circle-outline' }
+  const st = String(q.bubble_state || '').toLowerCase().trim()
+
+  if (st === 'multiple' || st === 'double_marked') {
+    return { text: 'تظليل مزدوج', color: 'purple', icon: 'mdi-checkbox-multiple-blank-circle-outline' }
+  }
+  if (st === 'crossed' || st === 'crossed_out' || st === 'invalid_mark') {
+    return { text: 'مشطوب / غير معتمد', color: 'deep-purple', icon: 'mdi-close-box-outline' }
+  }
+  if (st === 'half_filled' || st === 'partial') {
+    return { text: 'نصف مظللة (تدقيق)', color: 'warning', icon: 'mdi-circle-half-full' }
+  }
+  if (st === 'ambiguous' || q.needs_review === true) {
+    return { text: 'ملتبس (تدقيق)', color: 'warning', icon: 'mdi-help-circle-outline' }
+  }
+  if (st === 'empty' || st === 'blank' || !q.marked_choice || q.marked_choice === 'لم يُجب (فارغ)') {
+    return { text: 'لم يُجب (فارغ)', color: 'grey', icon: 'mdi-circle-outline' }
   }
   if (q.is_correct === true) {
     return { text: 'صحيحة', color: 'success', icon: 'mdi-check-circle-outline' }
   }
-  if (q.is_correct === false && q.marked_choice && q.marked_choice !== 'لم يُجب (فارغ)') {
+  if (q.is_correct === false) {
     return { text: 'خاطئة', color: 'error', icon: 'mdi-close-circle-outline' }
   }
   return { text: 'لم يُجب (فارغ)', color: 'grey', icon: 'mdi-circle-outline' }
@@ -180,8 +234,8 @@ export function enrichQuestion(q: any, totalQuestions: number = 50): ReviewQuest
   q.correct_choice_display = formatChoiceDisplay(q.correct_choice, isTF, 'لم تُحدد', q.options)
   q.marked_choice_display = formatChoiceDisplay(q.marked_choice, isTF, 'لم يُجب (فارغ)', q.options)
 
-  // مطابقة منطقية حاسمة لمنع أي تعارض بين تظليل الطالب والإجابة النموذجية
-  if (q.correct_choice && q.marked_choice && q.marked_choice !== 'لم يُجب (فارغ)') {
+  // مطابقة منطقية حاسمة للأسئلة المظللة بوضوح فقط (دون كسر حالات الالتباس أو التظليل المزدوج)
+  if (!isQuestionReviewable(q) && q.correct_choice && q.marked_choice && q.marked_choice !== 'لم يُجب (فارغ)') {
     const isMatch = normalizeChoice(q.marked_choice) === normalizeChoice(q.correct_choice)
     q.is_correct = isMatch
     const weight = Number(q.assigned_weight || 1.0)
@@ -194,9 +248,9 @@ export function enrichQuestion(q: any, totalQuestions: number = 50): ReviewQuest
 
   const statusInfo = getStatusChip(q)
   q.status = statusInfo.text
-  q.score = q.is_correct
-    ? (q.marks_awarded != null && Number(q.marks_awarded) > 0 ? Number(q.marks_awarded).toFixed(1).replace('.0', '') : '1.0')
-    : '0.0'
-  q.override = q.marked_choice ? `تظليل حالي: ${q.marked_choice_display}` : 'متاح للتعديل السريع'
+  q.score = q.marks_awarded != null
+    ? Number(q.marks_awarded).toFixed(1).replace(/\.0$/, '')
+    : (q.is_correct ? '1' : '0')
+  q.override = isQuestionReviewable(q) ? 'متاح للتدقيق البشري' : 'مقفل (قراءة واضحة)'
   return q
 }

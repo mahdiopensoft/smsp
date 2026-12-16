@@ -12,8 +12,8 @@
         <v-chip value="all" size="small" variant="tonal" filter style="border-radius: 6px !important;">
           الكل ({{ questions.length }})
         </v-chip>
-        <v-chip value="ambiguous" size="small" color="primary" variant="tonal" filter style="border-radius: 6px !important;">
-          ملتبسة ({{ ambiguousCount }})
+        <v-chip value="ambiguous" size="small" color="warning" variant="tonal" filter style="border-radius: 6px !important;">
+          ملتبسة / تدقيق ({{ ambiguousCount }})
         </v-chip>
         <v-chip value="wrong" size="small" color="error" variant="tonal" filter style="border-radius: 6px !important;">
           خاطئة ({{ wrongCount }})
@@ -92,9 +92,9 @@
             </div>
           </template>
 
-          <!-- أزرار التعديل السريع -->
+          <!-- أزرار التدقيق البشري (مسموحة فقط للأسئلة الملتبسة/الموقوفة ومقفلة تماماً على الأسئلة السليمة) -->
           <template v-else-if="key === 'quick_override'">
-            <div class="d-inline-flex align-center justify-center gap-1 py-1" @click.stop>
+            <div v-if="isQuestionReviewable(item)" class="d-inline-flex align-center justify-center py-1" style="gap: 4px;" @click.stop>
               <custom-btn
                 type="show"
                 :label="opt"
@@ -108,6 +108,10 @@
                 style="min-width: 34px; height: 26px; border-radius: 6px !important;"
                 :click="() => { onOverrideClick(item, opt) }"
               />
+            </div>
+            <div v-else class="d-inline-flex align-center justify-center text-caption text-medium-emphasis py-1" style="gap: 4px;" title="القراءة واضحة ومؤكدة — لا يُسمح بالتعديل إلا على الأسئلة الملتبسة">
+              <v-icon size="14" color="grey">mdi-lock-outline</v-icon>
+              <span>مقفل</span>
             </div>
           </template>
 
@@ -179,7 +183,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { normalizeChoice, getStatusChip } from './reviewUtils'
+import { normalizeChoice, getStatusChip, isQuestionReviewable, isQuestionTrulyEmpty } from './reviewUtils'
 
 const props = defineProps<{
   questions: any[]
@@ -208,19 +212,19 @@ const reviewHeaders = [
 ]
 
 const ambiguousCount = computed(() => {
-  return props.questions.filter(q => q.bubble_state === 'ambiguous' || (q.final_confidence && q.final_confidence < 0.7)).length
+  return props.questions.filter(q => isQuestionReviewable(q)).length
 })
 
 const wrongCount = computed(() => {
-  return props.questions.filter(q => q.is_correct === false && q.marked_choice && q.marked_choice !== 'لم يُجب (فارغ)').length
+  return props.questions.filter(q => !isQuestionReviewable(q) && !isQuestionTrulyEmpty(q) && q.is_correct === false).length
 })
 
 const correctCount = computed(() => {
-  return props.questions.filter(q => q.is_correct === true).length
+  return props.questions.filter(q => !isQuestionReviewable(q) && !isQuestionTrulyEmpty(q) && q.is_correct === true).length
 })
 
 const emptyCount = computed(() => {
-  return props.questions.filter(q => !q.marked_choice || q.marked_choice === 'لم يُجب (فارغ)').length
+  return props.questions.filter(q => isQuestionTrulyEmpty(q)).length
 })
 
 const filteredQuestions = computed(() => {
@@ -228,13 +232,13 @@ const filteredQuestions = computed(() => {
 
   // Apply Filter Tab
   if (activeFilter.value === 'ambiguous') {
-    list = list.filter(q => q.bubble_state === 'ambiguous' || (q.final_confidence && q.final_confidence < 0.7))
+    list = list.filter(q => isQuestionReviewable(q))
   } else if (activeFilter.value === 'wrong') {
-    list = list.filter(q => q.is_correct === false && q.marked_choice && q.marked_choice !== 'لم يُجب (فارغ)')
+    list = list.filter(q => !isQuestionReviewable(q) && !isQuestionTrulyEmpty(q) && q.is_correct === false)
   } else if (activeFilter.value === 'correct') {
-    list = list.filter(q => q.is_correct === true)
+    list = list.filter(q => !isQuestionReviewable(q) && !isQuestionTrulyEmpty(q) && q.is_correct === true)
   } else if (activeFilter.value === 'empty') {
-    list = list.filter(q => !q.marked_choice || q.marked_choice === 'لم يُجب (فارغ)')
+    list = list.filter(q => isQuestionTrulyEmpty(q))
   }
 
   // Apply Search

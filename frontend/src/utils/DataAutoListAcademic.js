@@ -1185,6 +1185,9 @@ export default function DataAutoListAcademic(param) {
             if (raw.year || raw.yearId || raw.year_id) {
               queryParams.year = raw.year || raw.yearId || raw.year_id;
             }
+            if (raw.is_approved !== undefined && raw.is_approved !== null) {
+              queryParams.is_approved = raw.is_approved;
+            }
           } else {
             queryParams.subject = raw;
           }
@@ -1207,6 +1210,10 @@ export default function DataAutoListAcademic(param) {
           if (Array.isArray(fallback)) list = fallback;
           else if (fallback?.data && Array.isArray(fallback.data)) list = fallback.data;
           else if (fallback?.results && Array.isArray(fallback.results)) list = fallback.results;
+        }
+
+        if (raw && typeof raw === 'object' && raw.is_approved === true) {
+          list = list.filter(item => item.is_approved === true || item.isApproved === true);
         }
 
         return list.map(item => ({
