@@ -1,24 +1,30 @@
 """
-Default Gate Sync registration module for SMSP (Question Bank — Pure Receiver).
+Default Gate Sync registration and inbound factories module for SMSP
+(Question Bank — Pure Receiver).
 
 Follows the official Gate Sync Core architecture (`OpenSoftCoreV41.gate_sync`):
+- All Gate Sync code lives strictly in `sync/factories/default.py` and
+  `sync/factories/serializers.py`.
 - SMSP operates strictly as a Receiver (`IS_SYNC_RECIVER = True`, `can_pull = False`).
 - ALL 15 receiver screens (receiving from 17 Control Push screens) use
   `remote_id='ex_id'` (UUID via `ExIdModel`) and resolve EVERY ForeignKey relation
   via `RelationMapType(..., field='ex_id')`.
 - Geography tables (`Country`, `Governorate`, `Directorate`, `Region`) are seeded once
-  via JSON fixtures rather than synced; `BaseInboundFactory` preserves `ex_id` resolution
-  for geo FKs and automatically falls back to `code`/`name_ar` matching if needed.
+  via a shared JSON fixture with unified `ex_id` UUIDs and resolved natively via
+  `RelationMapType(..., field='ex_id')`.
 - Uses `BaseInboundFactory(GenericModelFactory)` by default; custom `factory=` is
-  specified ONLY for the 3 narrow constraint-handling subclasses in `sync/factories/inbound.py`.
+  specified ONLY for the 3 narrow constraint-handling subclasses defined below.
 - Compatible with both `python manage.py register_sync_screen` and
   `python manage.py setup_control_gate_sync`.
 """
 from __future__ import annotations
 
 import sys
-from typing import List, Optional
+import threading
+from contextlib import contextmanager
+from typing import Any, Dict, List, Optional
 
+from django.utils.module_loading import import_string
 from OpenSoftCoreV41.common.models.Branch import Organization
 from OpenSoftCoreV41.common.models.Country import Country
 from OpenSoftCoreV41.common.models.Directorate import Directorate
@@ -68,6 +74,146 @@ from sync.factories.serializers import (
 CONTROL_SYNC_GROUP_NAME = 'control_sync'
 CONTROL_SYNC_GROUP_AR = 'استقبال مزامنة نظام الكنترول'
 
+_sync_tls = threading.local()
+_audit_log_lock = threading.Lock()
+_audit_log_patched = False
+
+
+def _ensure_sync_audit_guard():
+    """
+    Wrap OpenSoftCoreV41's `log_add_change_action` post_save receiver so bulk
+    Gate Sync imports (already audited by `SyncLog`) skip per-row writes to the
+    separate `log` database without modifying `OpenSoftCoreV41` or affecting
+    normal user operations.
+    """
+    global _audit_log_patched
+    if _audit_log_patched:
+        return
+    with _audit_log_lock:
+        if _audit_log_patched:
+            return
+        try:
+            from django.db.models.signals import post_save
+            from OpenSoftCoreV41.log.models.log import log_add_change_action
+
+            def _guarded_log_add_change_action(sender, instance, created, **kwargs):
+                if getattr(_sync_tls, 'skip_audit_log', False):
+                    return
+                return log_add_change_action(sender, instance, created, **kwargs)
+
+            if post_save.disconnect(log_add_change_action):
+                post_save.connect(_guarded_log_add_change_action, weak=False)
+        except Exception:
+            pass
+        _audit_log_patched = True
+
+
+@contextmanager
+def _skip_audit_log():
+    _ensure_sync_audit_guard()
+    prev = getattr(_sync_tls, 'skip_audit_log', False)
+    _sync_tls.skip_audit_log = True
+    try:
+        yield
+    finally:
+        _sync_tls.skip_audit_log = prev
+
+
+class BaseInboundFactory(GenericModelFactory):
+    """
+    Standard GenericModelFactory receiver that resolves dotted
+    `inbound_serializer_class` strings stored in `SyncScreen.settings`
+    and skips redundant per-row cross-DB audit logging during bulk sync.
+    """
+
+    def validate_inbound_data(self, data: Dict[str, Any], system_id: Optional[str] = None) -> Dict[str, Any]:
+        if isinstance(self.inbound_serializer_class, str):
+            self.inbound_serializer_class = import_string(self.inbound_serializer_class)
+        return super().validate_inbound_data(data, system_id=system_id)
+
+    def update_or_create_local(self, *args, **kwargs):
+        with _skip_audit_log():
+            return super().update_or_create_local(*args, **kwargs)
+
+
+class OrganizationInboundFactory(BaseInboundFactory):
+    """
+    Matches organizations strictly by `ex_id` (since `branch_no` is NOT unique
+    across levels/schools in Control) and protects root organization (`id=1`)
+    from being soft-deleted.
+    """
+
+    def save(self, remote_id, system_id, target_field, regular_data):
+        qs = self.use_all_object_func(self.model_class).using(self.using)
+        existing = qs.filter(ex_id=remote_id).first()
+        if existing is not None:
+            for k, v in regular_data.items():
+                if k == 'id':
+                    continue
+                if existing.id == 1 and k == 'is_deleted':
+                    continue
+                setattr(existing, k, v)
+            existing.save(using=self.using)
+            return existing, False
+        return super().save(remote_id, system_id, target_field, regular_data)
+
+
+class SchoolClassTrackInboundFactory(BaseInboundFactory):
+    """Prevents `unique_default_school_class_track_per_level` violation when Control marks >1 default per level."""
+
+    def save(self, remote_id, system_id, target_field, regular_data):
+        if regular_data.get('is_default') and regular_data.get('level') is not None:
+            conflict = SchoolClassTrack.objects.using(self.using).filter(
+                level=regular_data['level'],
+                is_default=True,
+                is_deleted=False,
+            ).exclude(ex_id=remote_id).exists()
+            if conflict:
+                regular_data['is_default'] = False
+        return super().save(remote_id, system_id, target_field, regular_data)
+
+
+class NaturalKeyFallbackInboundFactory(BaseInboundFactory):
+    """
+    Matches by `ex_id` first (native Gate Sync Core), with natural-key fallback for
+    models whose UniqueConstraint can collide on duplicate active Control rows
+    (`StudentSeatAssignment`, `StudentSubjectEnrollment`).
+    """
+
+    def save(self, remote_id, system_id, target_field, regular_data):
+        qs = self.use_all_object_func(self.model_class).using(self.using)
+        existing = qs.filter(ex_id=remote_id).first()
+        matched_by_fallback = False
+
+        if existing is None and self.model_class is StudentSeatAssignment:
+            if regular_data.get('enrollment') is not None:
+                existing = qs.filter(
+                    enrollment=regular_data['enrollment'],
+                    exam_round=regular_data.get('exam_round', 1),
+                    is_retake=regular_data.get('is_retake', False),
+                    is_deleted=False,
+                ).first()
+                matched_by_fallback = existing is not None
+        elif existing is None and self.model_class is StudentSubjectEnrollment:
+            if regular_data.get('enrollment') is not None and regular_data.get('class_subject') is not None:
+                existing = qs.filter(
+                    enrollment=regular_data['enrollment'],
+                    class_subject=regular_data['class_subject'],
+                    is_retake=regular_data.get('is_retake', False),
+                    is_deleted=False,
+                ).first()
+                matched_by_fallback = existing is not None
+
+        if existing is not None:
+            skip_keys = {'id', 'ex_id'} if matched_by_fallback else {'id'}
+            for k, v in regular_data.items():
+                if k not in skip_keys:
+                    setattr(existing, k, v)
+            existing.save(using=self.using)
+            return existing, False
+
+        return super().save(remote_id, system_id, target_field, regular_data)
+
 
 def get_control_sync_registrations() -> List[RegisterModelType]:
     """Ordered Gate Sync Core receiver registrations for SMSP (`can_pull=False`, 100% `ex_id`)."""
@@ -84,7 +230,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
                 'directorate_ex_id': RelationMapType(model=Directorate, field='ex_id', target_field='fk_directorate'),
                 'region_ex_id': RelationMapType(model=Region, field='ex_id', target_field='fk_region'),
             },
-            factory='sync.factories.inbound.OrganizationInboundFactory',
+            factory='sync.factories.default.OrganizationInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=50,
             remote_prefix_url='common/branch',
@@ -100,7 +246,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
             subject='AcademicYearMVS',
             model_class=AcademicYear,
             inbound_serializer_class=AcademicYearInboundSerializer,
-            factory='sync.factories.inbound.BaseInboundFactory',
+            factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=60,
             remote_prefix_url='api/academic/academic-years',
@@ -114,7 +260,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
             subject='SchoolLevelMVS',
             model_class=SchoolLevel,
             inbound_serializer_class=SchoolLevelInboundSerializer,
-            factory='sync.factories.inbound.BaseInboundFactory',
+            factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=70,
             remote_prefix_url='api/academic/levels',
@@ -128,7 +274,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
             subject='SchoolTrackMVS',
             model_class=SchoolTrack,
             inbound_serializer_class=SchoolTrackInboundSerializer,
-            factory='sync.factories.inbound.BaseInboundFactory',
+            factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=80,
             remote_prefix_url='api/academic/tracks',
@@ -146,7 +292,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
                 'level_ex_id': RelationMapType(model=SchoolLevel, field='ex_id', target_field='level'),
                 'track_ex_id': RelationMapType(model=SchoolTrack, field='ex_id', target_field='track'),
             },
-            factory='sync.factories.inbound.SchoolClassTrackInboundFactory',
+            factory='sync.factories.default.SchoolClassTrackInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=90,
             remote_prefix_url='api/academic/class-tracks',
@@ -160,7 +306,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
             subject='SchoolSubjectMVS',
             model_class=SchoolSubject,
             inbound_serializer_class=SchoolSubjectInboundSerializer,
-            factory='sync.factories.inbound.BaseInboundFactory',
+            factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=100,
             remote_prefix_url='api/academic/school-subjects',
@@ -178,7 +324,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
                 'class_track_ex_id': RelationMapType(model=SchoolClassTrack, field='ex_id', target_field='class_track'),
                 'subject_ex_id': RelationMapType(model=SchoolSubject, field='ex_id', target_field='school_subject'),
             },
-            factory='sync.factories.inbound.BaseInboundFactory',
+            factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=110,
             remote_prefix_url='api/academic/class-subjects',
@@ -197,7 +343,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
             relation_mappings={
                 'year_ex_id': RelationMapType(model=AcademicYear, field='ex_id', target_field='academic_year'),
             },
-            factory='sync.factories.inbound.BaseInboundFactory',
+            factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=130,
             remote_prefix_url='api/academic/school-exam-periods',
@@ -215,7 +361,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
                 'year_ex_id': RelationMapType(model=AcademicYear, field='ex_id', target_field='academic_year'),
                 'organization_ex_id': RelationMapType(model=Organization, field='ex_id', target_field='organization'),
             },
-            factory='sync.factories.inbound.BaseInboundFactory',
+            factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=140,
             remote_prefix_url='api/academic/exam-centers',
@@ -233,7 +379,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
                 'exam_center_ex_id': RelationMapType(model=ExamCenter, field='ex_id', target_field='exam_center'),
                 'year_ex_id': RelationMapType(model=AcademicYear, field='ex_id', target_field='academic_year'),
             },
-            factory='sync.factories.inbound.BaseInboundFactory',
+            factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=150,
             remote_prefix_url='api/academic/exam-committees',
@@ -256,7 +402,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
                 'directorate_ex_id': RelationMapType(model=Directorate, field='ex_id', target_field='directorate'),
                 'registration_year_ex_id': RelationMapType(model=AcademicYear, field='ex_id', target_field='registration_date'),
             },
-            factory='sync.factories.inbound.BaseInboundFactory',
+            factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=200,
             remote_prefix_url='api/academic/students',
@@ -276,7 +422,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
                 'class_track_ex_id': RelationMapType(model=SchoolClassTrack, field='ex_id', target_field='class_track'),
                 'year_ex_id': RelationMapType(model=AcademicYear, field='ex_id', target_field='academic_year'),
             },
-            factory='sync.factories.inbound.BaseInboundFactory',
+            factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=210,
             remote_prefix_url='api/academic/student-enrollments',
@@ -296,7 +442,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
                 'exam_center_ex_id': RelationMapType(model=ExamCenter, field='ex_id', target_field='exam_center'),
                 'committee_ex_id': RelationMapType(model=ExamCommittee, field='ex_id', target_field='committee'),
             },
-            factory='sync.factories.inbound.NaturalKeyFallbackInboundFactory',
+            factory='sync.factories.default.NaturalKeyFallbackInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=220,
             remote_prefix_url='api/academic/student-seat-assignments',
@@ -317,7 +463,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
                 'exam_period_ex_id': RelationMapType(model=SchoolExamPeriod, field='ex_id', target_field='school_exam_period'),
                 'class_subject_ex_id': RelationMapType(model=SchoolClassSubject, field='ex_id', target_field='class_subject'),
             },
-            factory='sync.factories.inbound.BaseInboundFactory',
+            factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=230,
             remote_prefix_url='api/exams/exam-schedules',
@@ -335,7 +481,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
                 'enrollment_ex_id': RelationMapType(model=StudentEnrollment, field='ex_id', target_field='enrollment'),
                 'class_subject_ex_id': RelationMapType(model=SchoolClassSubject, field='ex_id', target_field='class_subject'),
             },
-            factory='sync.factories.inbound.NaturalKeyFallbackInboundFactory',
+            factory='sync.factories.default.NaturalKeyFallbackInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
             priority=240,
             remote_prefix_url='api/academic/student-subject-enrollments',

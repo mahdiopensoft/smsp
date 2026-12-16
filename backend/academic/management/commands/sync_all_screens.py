@@ -22,11 +22,15 @@ from collections import defaultdict
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.management import BaseCommand, call_command
-from django.db import connections, router
+from django.db import IntegrityError, connections, router, transaction
 
 from OpenSoftCoreV41.screens.models.screen import Screen
 from OpenSoftCoreV41.screens.models.system import System
+
+# Runtime toggle controlled by --skip-existing CLI flag
+_SKIP_EXISTING: bool = False
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -883,13 +887,20 @@ def _ensure_folder(
     main_system: str = "access-login-role-unified-educational-platform",
     for_roles: dict | None = None,
 ) -> Screen:
-    folder = None
-    if folder_id is not None:
-        folder, _ = Screen.objects.get_or_create(id=folder_id)
-    else:
-        folder = Screen.objects.filter(screen_type=3, name_ar=name_ar, is_deleted=False).exclude(id=85).first()
-        if not folder:
-            folder = Screen(name_ar=name_ar, screen_type=3)
+    folder = (
+        Screen.objects.filter(screen_type=3, name_ar=name_ar, is_deleted=False).exclude(id=85).first()
+        or Screen.objects.filter(screen_type=3, name_en=name_en, is_deleted=False).exclude(id=85).first()
+    )
+    if folder is None and folder_id is not None:
+        candidate = Screen.objects.filter(id=folder_id, is_deleted=False).first()
+        if candidate and candidate.screen_type == 3:
+            folder = candidate
+
+    if folder is not None and _SKIP_EXISTING:
+        return folder
+
+    if folder is None:
+        folder = Screen(name_ar=name_ar, screen_type=3)
 
     folder.name_ar = name_ar
     folder.name_en = name_en
@@ -922,8 +933,67 @@ def _ensure_folder(
     for k, v in roles.items():
         if hasattr(folder, k):
             setattr(folder, k, v)
-    folder.save()
+
+    db_alias = router.db_for_write(Screen)
+    try:
+        with transaction.atomic(using=db_alias):
+            folder.save()
+    except (IntegrityError, ValidationError) as exc:
+        existing = (
+            Screen.objects.filter(screen_type=3, name_ar=name_ar, is_deleted=False).first()
+            or Screen.objects.filter(screen_type=3, name_en=name_en, is_deleted=False).first()
+            or (Screen.objects.filter(id=folder_id, is_deleted=False).first() if folder_id is not None else None)
+        )
+        if existing is not None:
+            print(f"  [SKIP existing folder] '{name_ar}' (id={existing.id}): {exc}")
+            return existing
+        raise
     return folder
+
+
+def _find_existing_screen(
+    *,
+    route: str,
+    component: str,
+    name_ar: str,
+    name_en: str,
+    parent_screen: Screen | None,
+    screen_id: int | None,
+    view: str | None,
+) -> Screen | None:
+    """Find an existing non-deleted Screen by any of Screen's unique keys."""
+    if route:
+        found = Screen.objects.filter(route=route, is_deleted=False).order_by("id").first()
+        if found:
+            return found
+    if component:
+        found = Screen.objects.filter(component=component, is_deleted=False).order_by("id").first()
+        if found:
+            return found
+    if view:
+        found = Screen.objects.filter(view=view, is_deleted=False).order_by("id").first()
+        if found:
+            return found
+    if name_ar:
+        found = Screen.objects.filter(
+            fk_parent_screen=parent_screen, name_ar=name_ar, is_deleted=False
+        ).order_by("id").first()
+        if found:
+            return found
+    if name_en:
+        found = Screen.objects.filter(
+            fk_parent_screen=parent_screen, name_en=name_en, is_deleted=False
+        ).order_by("id").first()
+        if found:
+            return found
+    if screen_id is not None:
+        candidate = Screen.objects.filter(id=screen_id, is_deleted=False).first()
+        if candidate and (
+            candidate.route in (None, "", route)
+            or candidate.component in (None, "", component)
+        ):
+            return candidate
+    return None
 
 
 def _upsert_screen(
@@ -946,18 +1016,49 @@ def _upsert_screen(
     for_roles: dict | None = None,
     ref_screen: Screen | None = None,
 ) -> tuple[Screen, bool]:
-    """Idempotently find by id/route/component and upsert a Screen + permissions."""
-    screen = None
-    if screen_id is not None:
-        screen = Screen.objects.filter(id=screen_id, is_deleted=False).first()
-    if screen is None:
-        screen = Screen.objects.filter(route=route, is_deleted=False).order_by("id").first()
-    if screen is None:
-        screen = Screen.objects.filter(component=component, is_deleted=False).order_by("id").first()
+    """Idempotently find by any unique key and upsert a Screen + permissions (skipping conflicts safely)."""
+    screen = _find_existing_screen(
+        route=route,
+        component=component,
+        name_ar=name_ar,
+        name_en=name_en,
+        parent_screen=parent_screen,
+        screen_id=screen_id,
+        view=view,
+    )
+
+    if screen is not None and _SKIP_EXISTING:
+        _copy_permissions(ref_screen, screen)
+        return screen, False
 
     created = screen is None
     if created:
         screen = Screen(route=route)
+
+    # Guard against colliding with a different existing active Screen on any unique field
+    exclude_pk = {"pk": screen.pk} if screen.pk else {}
+    conflict = None
+    if route:
+        conflict = Screen.objects.filter(route=route, is_deleted=False).exclude(**exclude_pk).first()
+    if conflict is None and view:
+        conflict = Screen.objects.filter(view=view, is_deleted=False).exclude(**exclude_pk).first()
+    if conflict is None and name_ar:
+        conflict = Screen.objects.filter(
+            fk_parent_screen=parent_screen, name_ar=name_ar, is_deleted=False
+        ).exclude(**exclude_pk).first()
+    if conflict is None and name_en:
+        conflict = Screen.objects.filter(
+            fk_parent_screen=parent_screen, name_en=name_en, is_deleted=False
+        ).exclude(**exclude_pk).first()
+    if conflict is None and component:
+        conflict = Screen.objects.filter(
+            fk_parent_screen=parent_screen, component=component, is_deleted=False
+        ).exclude(**exclude_pk).first()
+
+    if conflict is not None:
+        print(f"  [SKIP existing screen] route='{route}' / '{name_ar}' already exists as id={conflict.id}")
+        _copy_permissions(ref_screen, conflict)
+        return conflict, False
 
     screen.route = route
     screen.path = route
@@ -999,7 +1100,26 @@ def _upsert_screen(
         if hasattr(screen, k):
             setattr(screen, k, v)
 
-    screen.save()
+    db_alias = router.db_for_write(Screen)
+    try:
+        with transaction.atomic(using=db_alias):
+            screen.save()
+    except (IntegrityError, ValidationError) as exc:
+        print(f"  [SKIP existing screen] route='{route}' / '{name_ar}': {exc}")
+        existing = _find_existing_screen(
+            route=route,
+            component=component,
+            name_ar=name_ar,
+            name_en=name_en,
+            parent_screen=parent_screen,
+            screen_id=screen_id,
+            view=view,
+        )
+        if existing is not None:
+            _copy_permissions(ref_screen, existing)
+            return existing, False
+        return screen, False
+
     _copy_permissions(ref_screen, screen)
     return screen, created
 
@@ -1437,8 +1557,15 @@ class Command(BaseCommand):
             default=None,
             help="Optional Control server base URL passed to setup_control_gate_sync.",
         )
+        parser.add_argument(
+            "--skip-existing",
+            action="store_true",
+            help="Skip updating screens/folders that already exist and only create missing ones.",
+        )
 
     def handle(self, *args, **options):
+        global _SKIP_EXISTING
+        _SKIP_EXISTING = bool(options.get("skip_existing"))
         self.stdout.write(self.style.MIGRATE_HEADING("=" * 78))
         self.stdout.write(
             self.style.MIGRATE_HEADING(
