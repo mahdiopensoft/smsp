@@ -62,7 +62,7 @@ def _get_database_config(db_type: str, db_name: str, is_default: bool = False) -
             'PASSWORD': POSTGRES_PASSWORD,
             'HOST': POSTGRES_HOST,
             'PORT': POSTGRES_PORT,
-            'CONN_MAX_AGE': config('DB_CONN_MAX_AGE', default=0, cast=int),
+            'CONN_MAX_AGE': config('DB_CONN_MAX_AGE', default=60, cast=int),
             'OPTIONS': {
                 'connect_timeout': 10,
             },

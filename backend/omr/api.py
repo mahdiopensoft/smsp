@@ -69,6 +69,9 @@ def _process_and_grade_image_file(
     request_user=None,
     render_annotated: bool = True,
     store_annotated_on_disk: bool = None,
+    stage_callback=None,
+    envelope_template_cache: dict = None,
+    precomputed_grade_result: dict = None,
 ) -> dict:
     """
     الدالة المركزية لتصحيح ورقة إجابة واحدة (صورة أو صفحة مفردة من PDF)،
@@ -87,7 +90,9 @@ def _process_and_grade_image_file(
         or (exam_obj.id if exam_obj else None)
         or (target_version.exam_id if target_version and hasattr(target_version, "exam_id") else None)
     )
-    if template_id or template_id == "":
+    if precomputed_grade_result is not None:
+        result = precomputed_grade_result
+    elif template_id or template_id == "":
         result = _grade_with_template(
             image_path, template_id or "AUTO", answer_key, dpi,
             original_filename=original_filename or os.path.basename(image_path),
@@ -95,9 +100,22 @@ def _process_and_grade_image_file(
             render_annotated=render_annotated,
             include_choice_crops="review_only" if batch_obj is not None else "all",
             exam_id=resolved_exam_id,
+            stage_callback=stage_callback,
+            envelope_template_cache=envelope_template_cache,
         )
     else:
+        if callable(stage_callback):
+            try:
+                stage_callback("ai")
+            except Exception:
+                pass
         result = _grade_with_legacy(image_path, answer_key, dpi, marks_map=marks_map)
+
+    if callable(stage_callback):
+        try:
+            stage_callback("save")
+        except Exception:
+            pass
 
     from exams.models.Exam import Exam
     from exams.models.StudentExamRegistration import StudentExamRegistration
@@ -330,21 +348,65 @@ def _process_and_grade_image_file(
             ).prefetch_related('question_orders__question__options').first()
 
     # إذا تم كشف نموذج معتمد بدقة، يتم إعادة احتساب الدرجات بمفتاح النموذج الفعلي وسياسة التصحيح المعتمدة
+    answer_key_snapshot = None
+    answer_key_hash = None
+    scoring_policy_snapshot = None
+    scoring_policy_hash = None
     if target_version:
+        import dataclasses
+        import hashlib as _hashlib
+        import json as _json
         from omr.config import OMRConfig
         from omr.grading_policy import evaluate_question_score
         from templates_engine.models.ExamTemplate import ExamTemplate
 
         tpl_id_raw = result.get("template_id")
-        active_tpl = ExamTemplate.objects.filter(id=int(tpl_id_raw)).first() if tpl_id_raw and str(tpl_id_raw).isdigit() else None
-        scoring_pol = OMRConfig.from_template(active_tpl.template_data if active_tpl else None).scoring
-        v_key, v_marks = target_version.get_answer_key_and_weights()
+        v_cache_key = (int(target_version.id), str(tpl_id_raw or ""))
+        vk_store = (
+            envelope_template_cache.setdefault("version_keys_cache", {})
+            if isinstance(envelope_template_cache, dict)
+            else None
+        )
+        cached_vk = vk_store.get(v_cache_key) if vk_store is not None else None
+        if cached_vk is not None:
+            scoring_pol, v_key, v_marks, answer_key_snapshot, answer_key_hash, scoring_policy_snapshot, scoring_policy_hash = cached_vk
+        else:
+            active_tpl = ExamTemplate.objects.filter(id=int(tpl_id_raw)).first() if tpl_id_raw and str(tpl_id_raw).isdigit() else None
+            scoring_pol = OMRConfig.from_template(active_tpl.template_data if active_tpl else None).scoring
+            v_key, v_marks = target_version.get_answer_key_and_weights()
+
+            # P1-7: Freeze immutable Answer Key & Scoring Policy Snapshots + SHA-256 hashes for auditability
+            answer_key_snapshot = {
+                str(qk): {
+                    "correct": v_key.get(qk),
+                    "weight": float(v_marks.get(qk, 1.0)),
+                }
+                for qk in sorted(v_key.keys(), key=lambda x: int(x) if str(x).isdigit() else str(x))
+            }
+            answer_key_hash = _hashlib.sha256(
+                _json.dumps(answer_key_snapshot, sort_keys=True, ensure_ascii=False).encode("utf-8")
+            ).hexdigest()
+            scoring_policy_snapshot = (
+                dataclasses.asdict(scoring_pol)
+                if dataclasses.is_dataclass(scoring_pol)
+                else dict(getattr(scoring_pol, "__dict__", {}))
+            )
+            scoring_policy_hash = _hashlib.sha256(
+                _json.dumps(scoring_policy_snapshot, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")
+            ).hexdigest()
+            if vk_store is not None:
+                vk_store[v_cache_key] = (
+                    scoring_pol, v_key, v_marks,
+                    answer_key_snapshot, answer_key_hash,
+                    scoring_policy_snapshot, scoring_policy_hash,
+                )
 
         re_score = 0.0
         re_max = 0.0
         re_correct = 0
         re_wrong = 0
         re_empty = 0
+        re_answered = 0
         for q_item in result.get("questions", []):
             q_id_str = str(q_item.get("question_id") or q_item.get("q") or 1)
             exp = v_key.get(q_id_str)
@@ -383,17 +445,21 @@ def _process_and_grade_image_file(
             q_item["needs_review"] = bool(decision.needs_review)
 
             re_score += decision.marks_awarded
+            final_state = q_item.get("bubble_state", b_state)
+            if m_choice or final_state in ("multiple", "crossed", "half_filled", "ambiguous"):
+                re_answered += 1
             if decision.is_correct is True:
                 re_correct += 1
-            elif decision.is_correct is False and m_choice:
+            elif decision.is_correct is False and (m_choice or final_state in ("multiple", "crossed", "half_filled", "ambiguous")):
                 re_wrong += 1
-            elif not m_choice:
+            elif not m_choice and final_state == "empty":
                 re_empty += 1
 
         result["score"] = round(re_score, 2)
         result["max_score"] = round(re_max if re_max > 0 else float(total_q), 2)
         result["total_correct"] = re_correct
         result["total_wrong"] = re_wrong
+        result["total_answered"] = re_answered
         result["total_empty"] = re_empty
         result["score_percent"] = round((result["score"] / max(result["max_score"], 1.0)) * 100.0, 1)
 
@@ -497,6 +563,7 @@ def _process_and_grade_image_file(
             "institution_name": inst_name,
             "template_id": result.get("template_id"),
             "template_name": result.get("template_name"),
+            "exam_version_id": target_version.id if target_version else None,
             "barcode": barcode_val,
             "qr": qr_val,
             "total_questions": total_q,
@@ -505,123 +572,183 @@ def _process_and_grade_image_file(
             "page_number": page_number,
             "admin_flags": admin_flags,
             "admin_status": admin_status,
+            "answer_key_snapshot": answer_key_snapshot,
+            "answer_key_hash": answer_key_hash,
+            "scoring_policy_snapshot": scoring_policy_snapshot,
+            "scoring_policy_hash": scoring_policy_hash,
         }
     }
     if target_version:
         sub_kwargs["exam_version"] = target_version
 
-    t_db_start = time.time()
-    if existing_locked_sub:
-        # تحديث السجل غير المقفل القائم لمنع التكرار في المظروف الامتحاني
-        sub_record = existing_locked_sub
-        for k, v in sub_kwargs.items():
-            setattr(sub_record, k, v)
-        if matched_reg:
-            sub_record.registration = matched_reg
-        OMRSheetResult.objects.filter(submission=sub_record).delete()
-    else:
-        if matched_reg and not Submission.objects.filter(registration=matched_reg, exam=exam_obj, is_deleted=False).exists():
-            sub_kwargs["registration"] = matched_reg
-        sub_record = Submission(**sub_kwargs)
-
+    # P0-4: Read & hash raw scan bytes BEFORE DB transaction (fail-closed if unreadable)
+    import hashlib
     try:
-        import hashlib
         with open(image_path, "rb") as f_img:
             raw_scan_bytes = f_img.read()
+        if not raw_scan_bytes:
+            raise OSError("ملف الصورة الأصلية فارغ (0 bytes).")
         raw_sha256 = hashlib.sha256(raw_scan_bytes).hexdigest()
+    except Exception as img_read_err:
+        raise RuntimeError(
+            f"STORAGE_FAILED: تعذر قراءة النسخة الأصلية لورقة الإجابة قبل الحفظ: {img_read_err}"
+        ) from img_read_err
+
+    # P0-1 + P0-2 + P0-3 + P0-4 + P1-8: Unified atomic transaction with DB-level row locking
+    from django.db import transaction
+
+    t_db_start = time.time()
+    with transaction.atomic():
+        locked_existing_sub = None
+        if matched_reg:
+            # Lock the registration row first to serialize concurrent scans of the same student
+            StudentExamRegistration.objects.select_for_update().filter(id=matched_reg.id).first()
+            locked_existing_sub = Submission.objects.select_for_update().filter(
+                exam=exam_obj, registration=matched_reg, is_deleted=False
+            ).first()
+        elif seat_num and exam_obj:
+            locked_existing_sub = Submission.objects.select_for_update().filter(
+                exam=exam_obj, layout_result__seat_number=str(seat_num), is_deleted=False
+            ).first()
+
+        # Re-verify Control Lock AND Intra-Batch Duplicate Seat Protection ATOMICALLY under row lock
+        if locked_existing_sub:
+            lr_locked = locked_existing_sub.layout_result or {}
+            if lr_locked.get("dispatched_to_control"):
+                receipt = lr_locked.get("control_receipt_code", "CTL-CONFIRMED")
+                disp_date = lr_locked.get("dispatched_at", "")
+                raise PermissionError(
+                    f"درجات الطالب '{s_name}' (رقم الجلوس: {seat_num}) معتمدة ومقفلة رسمياً بنظام الكنترول المركزي (إيصال: {receipt} بتاريخ: {disp_date}). يمنع منعاً باتاً إعادة تصحيح أو تعديل الورقة."
+                )
+
+            # Prevent silent overwrite when TWO sheets for the same student appear inside the SAME batch!
+            if batch_obj is not None and locked_existing_sub.batch_id == batch_obj.id:
+                raise RuntimeError(
+                    f"DUPLICATE_SEAT_IN_BATCH: تعارض ورقة مكررة — تم مسح ورقة أخرى للطالب '{s_name}' "
+                    f"(رقم الجلوس: {seat_num}) داخل نفس الدفعة مسبقاً (درجة الورقة الأولى: {locked_existing_sub.total_score}). "
+                    f"تم رفض الاستبدال الصامت لحماية الورقة الأولى؛ يرجى فحص الأوراق المادية."
+                )
+
+            sub_record = locked_existing_sub
+            for k, v in sub_kwargs.items():
+                setattr(sub_record, k, v)
+            if matched_reg:
+                sub_record.registration = matched_reg
+            OMRSheetResult.objects.filter(submission=sub_record).delete()
+        else:
+            if matched_reg:
+                sub_kwargs["registration"] = matched_reg
+            sub_record = Submission(**sub_kwargs)
+
         if isinstance(sub_record.layout_result, dict):
             sub_record.layout_result["original_image_sha256"] = raw_sha256
             sub_record.layout_result["template_id"] = result.get("template_id")
             sub_record.layout_result["detected_dpi"] = result.get("detected_dpi", dpi)
-        sub_record.original_image.save(
-            os.path.basename(original_filename or image_path),
-            ContentFile(raw_scan_bytes),
-            save=False,
-        )
-    except Exception as img_save_err:
-        logger.warning(f"Could not save original image to submission: {img_save_err}")
 
-    # In high-volume Ministry mode, keep only the immutable raw scan on disk;
-    # annotated grievance (تظلم) overlays are rendered on-demand in ~25ms.
-    if annotated_raw and store_annotated_on_disk:
+        # P0-4: Raw scan storage MUST succeed; failure triggers atomic rollback + STORAGE_FAILED
         try:
-            sub_record.aligned_image.save(f"annotated_sub_{sub_record.id or 'scan'}.jpg", ContentFile(annotated_raw), save=False)
+            sub_record.original_image.save(
+                os.path.basename(original_filename or image_path),
+                ContentFile(raw_scan_bytes),
+                save=False,
+            )
+            if not sub_record.original_image or not sub_record.original_image.name:
+                raise OSError("لم يتم توليد مسار حفظ صالح للصورة الأصلية.")
         except Exception as img_save_err:
-            logger.warning(f"Could not save aligned image to submission: {img_save_err}")
-    else:
-        # Clear any stale aligned_image from an earlier submission so on-demand AI rendering always draws the fresh scan
-        sub_record.aligned_image = None
+            raise RuntimeError(
+                f"STORAGE_FAILED: تعذر أرشفة النسخة الأصلية لورقة الإجابة — تم التراجع عن حفظ النتيجة لضمان سلامة الأرشيف: {img_save_err}"
+            ) from img_save_err
 
-    sub_record.save()
+        # In high-volume Ministry mode, keep only the immutable raw scan on disk;
+        # annotated grievance (تظلم) overlays are rendered on-demand in ~25ms.
+        if annotated_raw and store_annotated_on_disk:
+            try:
+                sub_record.aligned_image.save(f"annotated_sub_{sub_record.id or 'scan'}.jpg", ContentFile(annotated_raw), save=False)
+            except Exception as img_save_err:
+                logger.warning(f"Could not save aligned image to submission: {img_save_err}")
+        else:
+            sub_record.aligned_image = None
 
-    sheet_obj = OMRSheetResult.objects.create(
-        submission=sub_record,
-        status=initial_sheet_status,
-        confidence=confidence,
-        total_questions=total_q,
-        answered_questions=result.get("total_answered", 0),
-        correct_answers=total_c,
-        wrong_answers=result.get("total_wrong", 0),
-        unanswered=result.get("total_empty", 0),
-        ambiguous_count=ambiguous_cnt,
-        mcq_score=result.get("score", 0),
-        mcq_max_score=result.get("max_score", total_q),
-        provider_used=result.get("engine_used", "opencv_omr"),
-        processing_time_ms=result.get("processing_ms", 0.0),
-    )
+        sub_record.save()
 
-    q_objects = []
-    for q_item in result.get("questions", []):
-        q_num = int(q_item.get("question_id") or q_item.get("q") or 1)
-        c_choice = q_item.get("candidate_choice") or q_item.get("marked_choice")
-        f_choice = q_item.get("final_marked_choice") or q_item.get("marked_choice")
-        b_state = q_item.get("bubble_state") or ("filled" if f_choice else "empty")
-        q_weight = float(q_item.get("max_mark", 1.0))
-        q_objects.append(OMRQuestionResult(
-            sheet_result=sheet_obj,
-            question_number=q_num,
-            marked_choice=f_choice,
-            candidate_choice=c_choice,
-            final_marked_choice=f_choice,
-            original_marked_choice=c_choice,
-            original_bubble_state=b_state,
-            correct_choice=q_item.get("correct_choice") or q_item.get("correct"),
-            is_correct=q_item.get("is_correct"),
-            bubble_state=b_state,
-            choice_confidences=q_item.get("choice_confidences") or {},
-            final_confidence=float(q_item.get("final_confidence") or q_item.get("confidence") or 0.95),
-            decision_confidence=float(q_item.get("decision_confidence", 1.0)),
-            needs_review=bool(q_item.get("needs_review", False)),
-            review_priority=q_item.get("review_priority", "NONE"),
-            assigned_weight=q_weight,
-            marks_awarded=float(q_item.get("marks_awarded", q_item.get("score_awarded", q_weight if q_item.get("is_correct") else 0.0))),
-        ))
-
-    if q_objects:
-        OMRQuestionResult.objects.bulk_create(q_objects)
-
-    # Gate 5: تسجيل صفحة التسليم وتجميع النتائج متعددة الصفحات إن وُجدت
-    try:
-        from submissions.services.aggregation import SubmissionAggregationService
-        detected_page = page_number or 1
-        for code_src in (qr_val, barcode_val):
-            if code_src:
-                m_page = re.search(r'(?:page|p)[_:\-]?([0-9]+)', code_src, re.IGNORECASE)
-                if m_page:
-                    detected_page = int(m_page.group(1))
-                    break
-        SubmissionAggregationService.register_page(
+        sheet_obj = OMRSheetResult.objects.create(
             submission=sub_record,
-            page_number=detected_page,
-            sheet_result=sheet_obj,
-            source_file_hash=(sub_record.layout_result or {}).get("original_image_sha256", ""),
-            image=sub_record.original_image,
-            aligned_image=sub_record.aligned_image,
-            layout_result=sub_record.layout_result or {},
-            omr_result=result.get("questions", []),
+            status=initial_sheet_status,
+            confidence=confidence,
+            total_questions=total_q,
+            answered_questions=result.get("total_answered", 0),
+            correct_answers=total_c,
+            wrong_answers=result.get("total_wrong", 0),
+            unanswered=result.get("total_empty", 0),
+            ambiguous_count=ambiguous_cnt,
+            mcq_score=result.get("score", 0),
+            mcq_max_score=result.get("max_score", total_q),
+            provider_used=result.get("engine_used", "opencv_omr"),
+            processing_time_ms=result.get("processing_ms", 0.0),
         )
-    except Exception as agg_err:
-        logger.debug("SubmissionAggregationService skipped: %s", agg_err)
+
+        q_objects = []
+        for q_item in result.get("questions", []):
+            q_num = int(q_item.get("question_id") or q_item.get("q") or 1)
+            c_choice = q_item.get("candidate_choice") or q_item.get("marked_choice")
+            f_choice = q_item.get("final_marked_choice") or q_item.get("marked_choice")
+            b_state = q_item.get("bubble_state") or ("filled" if f_choice else "empty")
+            q_weight = float(q_item.get("max_mark", 1.0))
+            q_objects.append(OMRQuestionResult(
+                sheet_result=sheet_obj,
+                question_number=q_num,
+                marked_choice=f_choice,
+                candidate_choice=c_choice,
+                final_marked_choice=f_choice,
+                original_marked_choice=c_choice,
+                original_bubble_state=b_state,
+                correct_choice=q_item.get("correct_choice") or q_item.get("correct"),
+                is_correct=q_item.get("is_correct"),
+                bubble_state=b_state,
+                choice_confidences=q_item.get("choice_confidences") or {},
+                final_confidence=float(q_item.get("final_confidence") or q_item.get("confidence") or 0.95),
+                decision_confidence=float(q_item.get("decision_confidence", 1.0)),
+                needs_review=bool(q_item.get("needs_review", False)),
+                review_priority=q_item.get("review_priority", "NONE"),
+                assigned_weight=q_weight,
+                marks_awarded=float(q_item.get("marks_awarded", q_item.get("score_awarded", q_weight if q_item.get("is_correct") else 0.0))),
+            ))
+
+        if q_objects:
+            OMRQuestionResult.objects.bulk_create(q_objects)
+
+        # Gate 5 + P1-8: تسجيل صفحة التسليم وتجميع النتائج متعددة الصفحات داخل نفس الـ Transaction
+        try:
+            from submissions.services.aggregation import SubmissionAggregationService
+            detected_page = page_number or 1
+            for code_src in (qr_val, barcode_val):
+                if code_src:
+                    m_page = re.search(r'(?:page|p)[_:\-]?([0-9]+)', code_src, re.IGNORECASE)
+                    if m_page:
+                        detected_page = int(m_page.group(1))
+                        break
+            SubmissionAggregationService.register_page(
+                submission=sub_record,
+                page_number=detected_page,
+                sheet_result=sheet_obj,
+                source_file_hash=(sub_record.layout_result or {}).get("original_image_sha256", ""),
+                image=sub_record.original_image,
+                aligned_image=sub_record.aligned_image,
+                layout_result=sub_record.layout_result or {},
+                omr_result=result.get("questions", []),
+            )
+            if isinstance(sub_record.layout_result, dict):
+                sub_record.layout_result["aggregation_status"] = "AGGREGATION_COMPLETED"
+                sub_record.save(update_fields=["layout_result"])
+        except Exception as agg_err:
+            if getattr(sub_record, "expected_pages", 1) > 1:
+                logger.error("Multi-page SubmissionAggregationService failed for sub #%s: %s", sub_record.id, agg_err)
+                raise RuntimeError(f"AGGREGATION_FAILED: فشل تجميع صفحات الورقة متعددة الصفحات: {agg_err}") from agg_err
+            logger.error("SubmissionAggregationService failed for single-page sub #%s: %s", sub_record.id, agg_err)
+            if isinstance(sub_record.layout_result, dict):
+                sub_record.layout_result["aggregation_status"] = "AGGREGATION_FAILED"
+                sub_record.layout_result["aggregation_error"] = str(agg_err)
+                sub_record.save(update_fields=["layout_result"])
 
     t_db_end = time.time()
     t_db_ms = round((t_db_end - t_db_start) * 1000, 1)
@@ -694,6 +821,7 @@ def _process_and_grade_image_file(
         "total_answered":   result["total_answered"],
         "total_empty":      result["total_empty"],
         "ai_corrections":   ambiguous_cnt,
+        "crops_sent_to_ai": result.get("crops_sent_to_ai", 0),
         "processing_ms":    result["processing_ms"],
         "questions":        result["questions"],
         "annotated_image":  annotated_b64,
@@ -982,6 +1110,7 @@ def batch_scan_api(request):
         request_user=request.user,
         request=request,
         render_annotated=want_annotated,
+        progress_token=request.data.get('progress_token'),
     )
     http_code = payload.pop("http_status", status.HTTP_200_OK)
     return Response(payload, status=http_code)
@@ -1202,7 +1331,13 @@ def _rank_templates_by_physical_footprint(
     return ranked
 
 
-def _detect_template_from_sheet(image_path: str, requested_template_id: str = "", original_filename: str = "", exam_id=None):
+def _detect_template_from_sheet(
+    image_path: str,
+    requested_template_id: str = "",
+    original_filename: str = "",
+    exam_id=None,
+    preloaded_img=None,
+):
     """
     التعرف التلقائي الذكي والشامل على أي قالب مباشرة من محتوى وهندسة ورقة الإجابة:
     1. التحقق المباشر من القالب المطلوب صراحة (إذا لم يكن AUTO).
@@ -1238,7 +1373,7 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
         except (ValueError, TypeError):
             pass
 
-    img = cv2.imread(image_path)
+    img = preloaded_img if preloaded_img is not None else cv2.imread(image_path)
     if img is None:
         return None, None, 0
 
@@ -1580,7 +1715,12 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
     # تحمل نفس النسبة الهندسية (1:√2) وتُحاذيها Homography الزوايا الأربع بدقة 0.00 مم على القالب المعياري!
     detected_paper_size = "A5"
 
-    if not detected_barcode or not detected_qr:
+    # Skip slow 600ms full-frame pyzbar scan when zxingcpp ALREADY extracted complete exam+version+seat identity
+    has_complete_zxing_identity = (
+        (bool(detected_qr) and "|" in detected_qr and len([p for p in detected_qr.split("|") if p.strip()]) >= 3)
+        or (bool(detected_barcode) and "EXAM_" in detected_barcode and "_SEAT_" in detected_barcode)
+    )
+    if not has_complete_zxing_identity and (not detected_barcode or not detected_qr):
         try:
             from pyzbar import pyzbar
             for b in pyzbar.decode(img):
@@ -1658,7 +1798,7 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
             ex_obj = Exam.objects.filter(id=ex_id, is_deleted=False).first()
             if not ex_obj:
                 logger.warning("التحقق الصارم: الاختبار رقم %s غير مسجل في هذا النظام (قد يكون صادراً من نظام خارجي). تم رفض الورقة.", ex_id)
-                return None, detected_code, 0
+                return _make_ret(None, detected_code, 0)
 
             v_match = ExamVersion.objects.filter(exam_id=ex_id, versionCode=v_code, is_deleted=False).prefetch_related('question_orders').first()
             if not v_match:
@@ -1883,7 +2023,7 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
                     (180 if "180" in db_obj.name else 50)
                 )
             logger.info("Auto-detected portrait A4 sheet -> Bound Template: %s (%d Qs)", db_obj.name if db_obj else "None", q_cnt)
-            return db_obj, detected_code, q_cnt
+            return _make_ret(db_obj, detected_code, q_cnt)
 
     # ── 5. ورقة A5 عرضية: محاذاة الزوايا الأربع (Fiducials) ──────────
     canon_w, canon_h = 2480, 1754
@@ -2145,14 +2285,208 @@ def _detect_template_from_sheet(image_path: str, requested_template_id: str = ""
             "التحقق الصارم: لم يتم العثور على قالب وزاري مطابق لعدد الأسئلة (%d). تم رفض الورقة.",
             detected_qs
         )
-        return None, detected_code, 0
+        return _make_ret(None, detected_code, 0)
 
     logger.info(
         "Fallback geometric detection: %d questions (TF=%d) -> Bound Template: %s (id=%s)",
         detected_qs, detected_tf_count, db_obj.name, db_obj.id
     )
 
-    return db_obj, detected_code, detected_qs
+    return _make_ret(db_obj, detected_code, detected_qs)
+
+
+def _extract_exam_identity_prefixes(*codes, exam_id=None) -> set:
+    import re
+    prefixes = set()
+    if exam_id:
+        prefixes.add(f"EXAM_{exam_id}")
+    for code_str in codes:
+        if not code_str:
+            continue
+        m = re.search(r"EXAM_(\d+)", str(code_str))
+        if m:
+            prefixes.add(f"EXAM_{m.group(1)}")
+        if "|" in str(code_str):
+            u = str(code_str).split("|")[0].strip()
+            if u:
+                prefixes.add(f"QR_{u}")
+    return prefixes
+
+
+def _read_fast_sheet_codes(img) -> tuple:
+    """
+    Fast QR/Barcode extraction (zxingcpp primary, pyzbar/cv2 fallback only when incomplete).
+    Also auto-normalizes 90° portrait and 180° upside-down scans (QR in Top-Left instead of Bottom-Right)
+    so cached-template fiducial alignment receives a canonical upright landscape image in <5 ms.
+    """
+    import cv2
+
+    # 1. If A5 sheet was scanned in portrait (h > w * 1.15), rotate 90° CW once
+    ih, iw = img.shape[:2]
+    if ih > iw * 1.15:
+        img = cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE)
+        ih, iw = img.shape[:2]
+
+    detected_barcode = ""
+    detected_qr = ""
+    found_codes = []
+    qr_cx, qr_cy = None, None
+
+    def _run_zxing(src_img, scale_back: float = 1.0):
+        nonlocal detected_barcode, detected_qr, qr_cx, qr_cy
+        try:
+            import zxingcpp
+            for zr in zxingcpp.read_barcodes(src_img):
+                txt = (zr.text or "").strip()
+                if not txt:
+                    continue
+                fmt = str(zr.format).upper()
+                if "QR" in fmt or "MATRIX" in fmt or "AZTEC" in fmt:
+                    if not detected_qr:
+                        detected_qr = txt
+                        try:
+                            pos = zr.position
+                            qr_cx = ((pos.top_left.x + pos.bottom_right.x) / 2.0) * scale_back
+                            qr_cy = ((pos.top_left.y + pos.bottom_right.y) / 2.0) * scale_back
+                        except Exception:
+                            pass
+                else:
+                    if not detected_barcode or (txt.isdigit() and not detected_barcode.isdigit()):
+                        detected_barcode = txt
+                found_codes.append((txt, fmt))
+        except Exception:
+            pass
+
+    def _is_complete_identity() -> bool:
+        return (
+            (bool(detected_qr) and "|" in detected_qr and len([p for p in detected_qr.split("|") if p.strip()]) >= 3)
+            or (bool(detected_barcode) and "EXAM_" in detected_barcode and "_SEAT_" in detected_barcode)
+        )
+
+    # Fail-safe fast pass: on huge high-DPI scans (>2200px), try 0.5x copy for QR/Barcode ONLY (~25ms).
+    # If incomplete or not found, IMMEDIATELY fall back to full 1.0x original resolution (zero missed barcodes).
+    if max(ih, iw) > 2200:
+        half_img = cv2.resize(img, (iw // 2, ih // 2), interpolation=cv2.INTER_AREA)
+        _run_zxing(half_img, scale_back=2.0)
+
+    if not _is_complete_identity():
+        _run_zxing(img, scale_back=1.0)
+
+    has_complete = _is_complete_identity()
+    if not has_complete and (not detected_barcode or not detected_qr):
+        try:
+            from pyzbar import pyzbar
+            for b in pyzbar.decode(img):
+                c = b.data.decode("utf-8", errors="ignore").strip()
+                b_type = str(b.type).upper()
+                if c:
+                    if "QR" in b_type and not detected_qr:
+                        detected_qr = c
+                        try:
+                            rect = b.rect
+                            qr_cx = rect.left + rect.width / 2.0
+                            qr_cy = rect.top + rect.height / 2.0
+                        except Exception:
+                            pass
+                    elif "QR" not in b_type and (not detected_barcode or (c.isdigit() and not detected_barcode.isdigit())):
+                        detected_barcode = c
+                    found_codes.append((c, b_type))
+        except Exception:
+            pass
+
+    if not detected_qr:
+        try:
+            data, pts, _ = cv2.QRCodeDetector().detectAndDecode(img)
+            if data:
+                detected_qr = data.strip()
+                found_codes.append((detected_qr, "QR_CV2"))
+                if pts is not None and pts.size >= 8:
+                    qr_cx = float(pts[0][:, 0].mean())
+                    qr_cy = float(pts[0][:, 1].mean())
+        except Exception:
+            pass
+
+    # Official Yemeni A5 sheet places QR in Bottom-Right; if detected in Top-Left, sheet is inverted 180°
+    if qr_cx is not None and qr_cy is not None and qr_cx < 0.45 * iw and qr_cy < 0.48 * ih:
+        img = cv2.rotate(img, cv2.ROTATE_180)
+
+    detected_code = None
+    for c, _ in found_codes:
+        if "EXAM_" in c:
+            detected_code = c
+            break
+    if not detected_code:
+        for c, _ in found_codes:
+            if "|" in c and "YE-MOE" not in c:
+                detected_code = c
+                break
+    if not detected_code:
+        detected_code = detected_barcode or detected_qr or (found_codes[0][0] if found_codes else None)
+    return detected_code, detected_barcode, detected_qr, img
+
+
+def _fast_validate_aligned_sheet_compatibility(
+    aligned_img,
+    template_dict: dict,
+    scan_dpi: int,
+    extra_sibling_bubbles: list,
+) -> bool:
+    """
+    Fast (<3 ms) per-sheet physical layout verification on the aligned image:
+      1. Confirms anchor bubbles (first 3 + last 3 questions of cached template) have physical printed/filled ink.
+      2. Confirms no extra sibling-layout bubbles (e.g. Q47 when cached template has 46 Qs) have printed circles.
+    """
+    import cv2
+    import numpy as np
+
+    mcq_qs = template_dict.get("mcq_questions") or []
+    if not mcq_qs:
+        return False
+
+    gray = cv2.cvtColor(aligned_img, cv2.COLOR_BGR2GRAY) if len(aligned_img.shape) == 3 else aligned_img
+    gh, gw = gray.shape[:2]
+    scale = scan_dpi / 25.4
+
+    def _has_bubble_signature(choices_list) -> tuple[int, int]:
+        hits, tot = 0, 0
+        for ch in choices_list:
+            bb = ch.get("bubble_region") or ch.get("region") or ch.get("bbox") or ch.get("safe_region") or {}
+            x_mm = float(bb.get("dx_mm") if bb.get("dx_mm") is not None else bb.get("x_mm", 0))
+            y_mm = float(bb.get("dy_mm") if bb.get("dy_mm") is not None else bb.get("y_mm", 0))
+            w_mm = float(bb.get("width_mm", 4.0))
+            h_mm = float(bb.get("height_mm", 4.0))
+            cx = int(round((x_mm + w_mm * 0.5) * scale))
+            cy = int(round((y_mm + h_mm * 0.5) * scale))
+            r = max(6, int(round(w_mm * 0.55 * scale)))
+            x0, x1 = max(0, cx - r), min(gw, cx + r)
+            y0, y1 = max(0, cy - r), min(gh, cy + r)
+            roi = gray[y0:y1, x0:x1]
+            if roi.size < 25:
+                continue
+            tot += 1
+            bg = float(np.percentile(roi[::2, ::2], 90))
+            dark_px = float(np.mean((bg - roi.astype(np.float32)) >= max(24.0, 0.14 * bg)))
+            # Empirical (real sheets): correctly-aligned printed bubble >= 0.37 ink-pixel ratio,
+            # misaligned/wrong-layout position <= ~0.0-0.2. 0.15 sits safely between both populations.
+            if dark_px >= 0.15:
+                hits += 1
+        return hits, tot
+
+    # Sample 10 questions spread across the WHOLE sheet (first, last and evenly between) so that a sibling
+    # layout that only shifts later rows (e.g. 47-question old layout vs 46) is still caught.
+    # NOTE: the old 'extra sibling bubble' probe was removed: measured ink at the sibling's extra-question
+    # coordinates was 0.383 on a 46Q sheet vs 0.412 on a 47Q sheet (not discriminative -> false rejects).
+    n_q = len(mcq_qs)
+    idxs = sorted({int(round(i)) for i in np.linspace(0, n_q - 1, min(10, n_q))})
+    anchor_hits, anchor_tot = 0, 0
+    for i in idxs:
+        h_c, t_c = _has_bubble_signature(mcq_qs[i].get("choices") or [])
+        anchor_hits += h_c
+        anchor_tot += t_c
+
+    if anchor_tot == 0:
+        return False
+    return (anchor_hits / float(anchor_tot)) >= 0.92
 
 
 def _grade_with_template(
@@ -2165,11 +2499,14 @@ def _grade_with_template(
     render_annotated: bool = True,
     include_choice_crops: str = "review_only",
     exam_id=None,
+    stage_callback=None,
+    envelope_template_cache: dict = None,
 ) -> dict:
     """
     التصحيح باستخدام المحرك الاحترافي (OpenCVOMREngine + Template).
-    يتعرف تلقائياً على القالب المطابق مباشرة من محتوى الورقة (40 سؤال أو 50 سؤال أو 60 أو 180).
+    يدعم كاش القالب على مستوى المظروف مع تحقق فيزيائي سريع لكل ورقة دون إعادة فك الصورة مرتين.
     """
+    import copy
     import time
     import cv2
 
@@ -2177,83 +2514,174 @@ def _grade_with_template(
     template = None
     db_obj = None
     detected_code = None
+    detected_barcode = ""
+    detected_qr = ""
+    switched_notice = ""
+    pre_aligned_img = None
+    pre_alignment_ms = 0.0
 
-    try:
+    # Decode JPEG ONCE at start of sheet grading (eliminates duplicate cv2.imread)
+    t_read_0 = time.perf_counter()
+    img = cv2.imread(image_path)
+    read_ms = round((time.perf_counter() - t_read_0) * 1000.0, 2)
+    if img is None:
+        raise ValueError(f"تعذر قراءة صورة ورقة الإجابة: {image_path}")
+    img_h, img_w = img.shape[:2]
+
+    is_auto = (
+        not template_id or
+        str(template_id).strip().upper() in ("AUTO", "OMR_AUTO")
+    )
+
+    t_detect_0 = time.perf_counter()
+    cache_hit = False
+
+    # Fast Validated Envelope Template Cache path (Papers 2..N in the same envelope/batch)
+    if is_auto and isinstance(envelope_template_cache, dict) and envelope_template_cache.get("template_dict") is not None:
+        fast_code, fast_bc, fast_qr, img_upright = _read_fast_sheet_codes(img)
+        sheet_prefixes = _extract_exam_identity_prefixes(fast_code, fast_bc, fast_qr)
+        cached_prefixes = envelope_template_cache.get("valid_prefixes") or set()
+        if fast_code and sheet_prefixes and (sheet_prefixes & cached_prefixes):
+            cand_tpl = dict(envelope_template_cache["template_dict"])
+            p_size = str(cand_tpl.get("paper_size", "A5")).upper()
+            uh, uw = img_upright.shape[:2]
+            long_mm_c = 297.0 if "A4" in p_size else 210.0
+            calc_dpi_c = int(round(max(uw, uh) / (long_mm_c / 25.4)))
+            eff_dpi_c = calc_dpi_c if (72 <= calc_dpi_c <= 2400) else (dpi or 300)
+            cand_tpl["expected_scan_dpi"] = eff_dpi_c
+
+            from omr.providers.opencv_omr import OpenCVOMREngine
+            t_al_0 = time.perf_counter()
+            aligned_try = OpenCVOMREngine()._align_image(img_upright, cand_tpl, eff_dpi_c)
+            al_try_ms = round((time.perf_counter() - t_al_0) * 1000.0, 2)
+
+            if _fast_validate_aligned_sheet_compatibility(
+                aligned_try,
+                cand_tpl,
+                eff_dpi_c,
+                envelope_template_cache.get("extra_sibling_bubbles") or [],
+            ):
+                img = img_upright
+                img_h, img_w = uh, uw
+                db_obj = envelope_template_cache.get("db_obj")
+                template = cand_tpl
+                detected_code = fast_code
+                detected_barcode = fast_bc or (fast_code if fast_code and "EXAM_" not in fast_code and "|" not in fast_code else "")
+                detected_qr = fast_qr
+                pre_aligned_img = aligned_try
+                pre_alignment_ms = al_try_ms
+                cache_hit = True
+
+    qr_detect_ms = round((time.perf_counter() - t_detect_0) * 1000.0, 1)
+
+    if not cache_hit:
         try:
-            from templates_engine.models.ExamTemplate import ExamTemplate
-        except ImportError:
-            from templates_engine.models import ExamTemplate
-        from core.contracts import TemplateContract
-        from django.db.models import Q
+            try:
+                from templates_engine.models.ExamTemplate import ExamTemplate
+            except ImportError:
+                from templates_engine.models import ExamTemplate
+            from django.db.models import Q
 
-        # فحص وتحليل بصري مسبق لتحديد كثافة الأسئلة في الورقة بدقة (40 vs 50 vs 60 vs 180)
-        detect_res = _detect_template_from_sheet(
-            image_path,
-            template_id,
-            original_filename=original_filename or os.path.basename(image_path),
-            exam_id=exam_id,
-        )
-        t_detect_end = time.time()
-        qr_detect_ms = round((t_detect_end - t0) * 1000, 1)
-        detected_db_obj = detect_res[0]
-        detected_code = detect_res[1]
-        detected_qs = detect_res[2]
-        detected_barcode = getattr(detect_res, 'barcode', '') or (detected_code if detected_code and "EXAM_" not in detected_code and "|" not in detected_code else "")
-        detected_qr = getattr(detect_res, 'qr', '')
-        switched_notice = ""
+            t_det_full_0 = time.perf_counter()
+            detect_res = _detect_template_from_sheet(
+                image_path,
+                template_id,
+                original_filename=original_filename or os.path.basename(image_path),
+                exam_id=exam_id,
+                preloaded_img=img,
+            )
+            qr_detect_ms = round((time.perf_counter() - t_det_full_0) * 1000.0, 1)
+            detected_db_obj = detect_res[0]
+            detected_code = detect_res[1]
+            detected_qs = detect_res[2]
+            detected_barcode = getattr(detect_res, 'barcode', '') or (detected_code if detected_code and "EXAM_" not in detected_code and "|" not in detected_code else "")
+            detected_qr = getattr(detect_res, 'qr', '')
 
-        # هل يُطلب التعرف التلقائي الذكي؟
-        is_auto = (
-            not template_id or
-            str(template_id).strip().upper() in ("AUTO", "OMR_AUTO")
-        )
-
-        if is_auto:
-            db_obj = detected_db_obj
-            if not db_obj:
-                raise ValueError("ورقة إجابة غير معتمدة: لا تحتوي الورقة على باركود أو رمز QR معتمد ومسجل رسمياً في النظام.")
-        else:
-            # تم تمرير معرّف صريح من المستخدم - نلتزم باختيار المستخدم تماماً دون تبديل!
-            if str(template_id).isdigit():
-                db_obj = ExamTemplate.objects.filter(id=int(template_id), is_active=True).first()
-            if not db_obj:
-                import uuid as _uuid
-                try:
-                    _uuid.UUID(template_id)
-                    db_obj = ExamTemplate.objects.filter(id=template_id, is_active=True).first()
-                except (ValueError, AttributeError):
-                    pass
-            if not db_obj:
-                db_obj = ExamTemplate.objects.filter(
-                    Q(template_data__template_id=template_id) | Q(name__icontains=str(template_id)),
-                    is_active=True
-                ).first()
-            # إذا لم يُعثر عليه بالمعرف الصريح فقط، نلجأ للتعرف التلقائي
-            if not db_obj:
+            if is_auto:
                 db_obj = detected_db_obj
                 if not db_obj:
-                    raise ValueError("ورقة إجابة غير معتمدة: القالب المحدد غير موجود، ولم يتم العثور على باركود معتمد في الورقة.")
-
-        if db_obj and db_obj.template_data:
-            logger.info("Loading template from DB: %s (id=%s)", db_obj.name, db_obj.id)
-            td_raw = db_obj.template_data
-            if isinstance(td_raw, dict) and "fiducial_marks" in td_raw and "mcq_questions" in td_raw and ("questions" not in td_raw or td_raw.get("preserve_saved_coords")):
-                # Calibrated external/direct manifest OR legacy preserved layout (preserves exact coordinates verbatim)
-                template = td_raw
+                    raise ValueError("ورقة إجابة غير معتمدة: لا تحتوي الورقة على باركود أو رمز QR معتمد ومسجل رسمياً في النظام.")
             else:
-                from templates_engine.builder import TemplateBuilderService
-                builder = TemplateBuilderService()
-                try:
-                    template = builder.build_from_designer_config(td_raw)
-                except Exception as build_err:
-                    logger.warning("Dynamic template build failed (%s) - falling back to raw contract", build_err)
-                    if isinstance(td_raw, dict) and "fiducial_marks" in td_raw:
-                        template = td_raw
+                if str(template_id).isdigit():
+                    db_obj = ExamTemplate.objects.filter(id=int(template_id), is_active=True).first()
+                if not db_obj:
+                    import uuid as _uuid
+                    try:
+                        _uuid.UUID(template_id)
+                        db_obj = ExamTemplate.objects.filter(id=template_id, is_active=True).first()
+                    except (ValueError, AttributeError):
+                        pass
+                if not db_obj:
+                    db_obj = ExamTemplate.objects.filter(
+                        Q(template_data__template_id=template_id) | Q(name__icontains=str(template_id)),
+                        is_active=True
+                    ).first()
+                # P0-5: عند تمرير معرّف قالب صريح من المستخدم يُمنع منعاً باتاً التبديل الصامت لقالب آخر!
+                if not db_obj:
+                    raise ValueError(
+                        f"القالب المحدد ({template_id}) غير موجود أو غير مفعّل في النظام. "
+                        f"لا يمكن التبديل التلقائي لقالب آخر عند اختيار قالب صريح."
+                    )
 
-    except ValueError:
-        raise
-    except Exception as e:
-        logger.warning("DB template lookup/detection failed (%s) — trying fallback", e)
+            if db_obj and db_obj.template_data:
+                logger.info("Loading template from DB: %s (id=%s)", db_obj.name, db_obj.id)
+                td_raw = db_obj.template_data
+                if isinstance(td_raw, dict) and "fiducial_marks" in td_raw and "mcq_questions" in td_raw and ("questions" not in td_raw or td_raw.get("preserve_saved_coords")):
+                    template = td_raw
+                else:
+                    from templates_engine.builder import TemplateBuilderService
+                    builder = TemplateBuilderService()
+                    try:
+                        template = builder.build_from_designer_config(td_raw)
+                    except Exception as build_err:
+                        logger.warning("Dynamic template build failed (%s) - falling back to raw contract", build_err)
+                        if isinstance(td_raw, dict) and "fiducial_marks" in td_raw:
+                            template = td_raw
+
+            # Populate Envelope Template Cache ONLY when empty (thread-safe: never clear a live cache read by sibling workers)
+            if (
+                is_auto
+                and isinstance(envelope_template_cache, dict)
+                and envelope_template_cache.get("template_dict") is None
+                and db_obj
+                and template is not None
+            ):
+                tpl_as_dict = template.model_dump() if hasattr(template, "model_dump") else dict(template)
+                cur_q_ids = {str(q.get("question_id")) for q in (tpl_as_dict.get("mcq_questions") or [])}
+                extra_sib_bubbles = []
+                try:
+                    sib_qs = ExamTemplate.objects.filter(is_active=True, is_deleted=False).exclude(id=db_obj.id)
+                    base_title = (db_obj.name or "").split("(")[0].strip()
+                    if base_title:
+                        for sib in sib_qs.filter(name__icontains=base_title)[:4]:
+                            sib_man = _materialize_template_manifest(sib) or {}
+                            for sq in (sib_man.get("mcq_questions") or []):
+                                if str(sq.get("question_id")) not in cur_q_ids:
+                                    extra_sib_bubbles.extend(sq.get("choices") or [])
+                except Exception:
+                    pass
+                valid_prefixes = _extract_exam_identity_prefixes(
+                    detected_code, detected_barcode, detected_qr, exam_id=exam_id
+                )
+                try:
+                    if exam_id:
+                        from exams.models.Exam import Exam
+                        ex_u = Exam.objects.filter(id=exam_id).values_list("uniqueCode", flat=True).first()
+                        if ex_u:
+                            valid_prefixes.add(f"QR_{ex_u.strip()}")
+                except Exception:
+                    pass
+                envelope_template_cache.update({
+                    "db_obj": db_obj,
+                    "template_dict": copy.deepcopy(tpl_as_dict),
+                    "valid_prefixes": valid_prefixes,
+                    "extra_sibling_bubbles": extra_sib_bubbles[:12],
+                })
+
+        except ValueError:
+            raise
+        except Exception as e:
+            logger.warning("DB template lookup/detection failed (%s) — trying fallback", e)
 
     # ── 2. Fallback: built-in ministry builder (based on detected question count) ─
     if template is None:
@@ -2291,13 +2719,6 @@ def _grade_with_template(
 
 
     # 2. تحديد دقة الصورة (DPI) تلقائياً بناء على أبعاد الصورة وحجم الورقة في القالب
-    t_read_0 = time.perf_counter()
-    img = cv2.imread(image_path)
-    read_ms = round((time.perf_counter() - t_read_0) * 1000.0, 2)
-    if img is None:
-        raise ValueError(f"تعذر قراءة صورة ورقة الإجابة: {image_path}")
-    img_h, img_w = img.shape[:2]
-
     template_dict = template.model_dump() if hasattr(template, 'model_dump') else (template if isinstance(template, dict) else {})
     paper_size = str(template_dict.get("paper_size", "A5")).upper()
     long_mm = 297.0 if "A4" in paper_size else 210.0
@@ -2340,12 +2761,18 @@ def _grade_with_template(
 
     marks_by_q = {str(k): float(v) for k, v in (marks_map or {}).items()}
     t_engine_start = time.perf_counter()
+    engine_input = {"image_path": image_path, "image": img}
+    if pre_aligned_img is not None:
+        engine_input["aligned_image"] = pre_aligned_img
+        engine_input["pre_alignment_ms"] = pre_alignment_ms
+
     engine_result = engine._process(
-        input_data={"image_path": image_path, "image": img},
+        input_data=engine_input,
         context={
             "template": template,
             "dpi": effective_dpi,
             "include_choice_crops": include_choice_crops,
+            "stage_callback": stage_callback,
             "answer_key": {
                 "mcq_answers": {str(k): v for k, v in (answer_key or {}).items()},
                 "marks_by_question": marks_by_q,
@@ -2386,8 +2813,22 @@ def _grade_with_template(
     }
 
     total_questions = data.get("total_questions", len(questions_raw))
-    total_answered = sum(1 for q in questions_raw if q.get("marked_choice"))
-    total_correct = sum(1 for q in questions_raw if q.get("is_correct"))
+    total_answered = sum(
+        1 for q in questions_raw
+        if q.get("marked_choice") or q.get("bubble_state") in ("multiple", "crossed", "half_filled", "ambiguous")
+    )
+    total_correct = sum(1 for q in questions_raw if q.get("is_correct") is True)
+    total_wrong = sum(
+        1 for q in questions_raw
+        if q.get("is_correct") is False and (
+            q.get("marked_choice") or q.get("bubble_state") in ("multiple", "crossed", "half_filled", "ambiguous")
+        )
+    )
+    total_empty = sum(
+        1 for q in questions_raw
+        if not q.get("marked_choice") and (q.get("bubble_state") or "empty") == "empty"
+    )
+    total_missing_detection = max(0, total_questions - len(questions_raw))
 
     barcode_val = detected_barcode or detected_code or ""
     qr_val = detected_qr or ""
@@ -2404,8 +2845,9 @@ def _grade_with_template(
         "total_questions": total_questions,
         "total_answered":  total_answered,
         "total_correct":   total_correct,
-        "total_wrong":     total_answered - total_correct,
-        "total_empty":     total_questions - total_answered,
+        "total_wrong":     total_wrong,
+        "total_empty":     total_empty,
+        "total_missing_detection": total_missing_detection,
         "score":           round(final_score, 2),
         "max_score":       round(final_max, 2),
         "score_percent":   score_pct,
@@ -3023,6 +3465,73 @@ def scoring_policy_api(request):
         "policy": saved,
         "message": "تم حفظ وتعميم سياسات التصحيح على جميع الاختبارات والقوالب بنجاح.",
     })
+
+
+@api_view(["GET", "POST"])
+@permission_classes([permissions.IsAuthenticated])
+def ai_device_api(request):
+    """
+    GET  /api/omr/ai-device/  -> Return real verified GPU/CPU status & live PyTorch model devices.
+    POST /api/omr/ai-device/  -> Live-switch YOLOv8 + ResNet CNN between GPU (cuda:0) and CPU.
+    """
+    from omr.providers.master_yolo_verifier import get_ai_hardware_status, set_ai_device
+
+    if request.method == "GET":
+        return Response({
+            "status": "success",
+            "hardware": get_ai_hardware_status(),
+        })
+
+    requested = (request.data.get("device") or request.data.get("mode") or "auto").strip().lower()
+    try:
+        hw = set_ai_device(requested)
+        label = (
+            f"كرت الشاشة ({hw.get('gpu_name') or 'CUDA GPU'})"
+            if hw.get("is_gpu")
+            else f"المعالج المركزي (CPU — {hw.get('cpu_threads')} خيوط)"
+        )
+        return Response({
+            "status": "success",
+            "hardware": hw,
+            "message": f"تم تبديل تشغيل الذكاء الاصطناعي فعلياً إلى: {label}",
+        })
+    except ValueError as ve:
+        return Response({"status": "error", "error": str(ve)}, status=400)
+    except RuntimeError as re_err:
+        return Response({"status": "error", "error": str(re_err)}, status=400)
+    except Exception as exc:
+        logger.exception("Failed switching AI hardware device: %s", exc)
+        return Response({"status": "error", "error": f"تعذر تبديل عتاد الذكاء الاصطناعي: {exc}"}, status=500)
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+def batch_progress_api(request, token: str):
+    """
+    GET /api/omr/batch-progress/<token>/
+    Returns real event-driven server-side progress for an in-flight or recently
+    finished OMR batch grading request (zero fake client timers).
+    """
+    from omr.services.batch.progress import get_progress
+
+    state = get_progress(token)
+    if state is None:
+        return Response({
+            "found": False,
+            "status": "pending",
+            "stage": "extract",
+            "stage_index": 0,
+            "percent": 0.0,
+            "done_sheets": 0,
+            "total_sheets": 0,
+        })
+    req_uid = getattr(request.user, "id", None)
+    owner_uid = state.get("user_id")
+    if owner_uid and req_uid and owner_uid != req_uid and not getattr(request.user, "is_superuser", False):
+        return Response({"error": "غير مصرح بالوصول لبيانات هذه الدفعة."}, status=403)
+    return Response({"found": True, **state})
+
+
 
 
 

@@ -1,0 +1,175 @@
+{
+  "timestamp": "2026-12-16 18:00:03",
+  "machine": {
+    "cpu_logical_threads": 20,
+    "ram_total_gb": 14.7
+  },
+  "parity": {
+    "checked_questions": 92,
+    "diffs_count": 0,
+    "diffs": [],
+    "passed": true
+  },
+  "stress_runs": [
+    {
+      "label": "Sequential_1CPU_1GPU_1DB (20sh)",
+      "sheets_count": 20,
+      "cpu_workers": 1,
+      "db_workers": 1,
+      "gpu_batch_max_crops": 64,
+      "wall_seconds": 9.38,
+      "throughput": {
+        "sheets_per_sec": 2.13,
+        "sheets_per_min": 127.8,
+        "sheets_per_hour": 7668,
+        "sheets_per_8h_shift": 61344,
+        "sheets_per_24h_day": 184032
+      },
+      "outcomes": {
+        "processed": 20,
+        "completed": 16,
+        "needs_review": 4,
+        "failed": 0,
+        "locked": 0
+      },
+      "gpu_batching": {
+        "gpu_batches_executed": 20,
+        "total_crops_batched": 496,
+        "avg_crops_per_gpu_batch": 24.8,
+        "avg_gpu_batch_ms": 34.0
+      },
+      "stage_avgs_ms": {
+        "cpu_prep_ms": 456.8,
+        "db_write_ms": 102.8
+      },
+      "hardware": {
+        "gpu_util_avg_pct": 1.5,
+        "gpu_util_peak_pct": 14.0,
+        "vram_peak_mb": 2388.0,
+        "cpu_avg_pct": 14.3,
+        "cpu_peak_pct": 59.1,
+        "proc_ram_peak_mb": 1880.1
+      }
+    },
+    {
+      "label": "Pipeline_4CPU_1GPU_2DB (50sh)",
+      "sheets_count": 50,
+      "cpu_workers": 4,
+      "db_workers": 2,
+      "gpu_batch_max_crops": 128,
+      "wall_seconds": 16.902,
+      "throughput": {
+        "sheets_per_sec": 2.96,
+        "sheets_per_min": 177.6,
+        "sheets_per_hour": 10656,
+        "sheets_per_8h_shift": 85248,
+        "sheets_per_24h_day": 255744
+      },
+      "outcomes": {
+        "processed": 50,
+        "completed": 40,
+        "needs_review": 10,
+        "failed": 0,
+        "locked": 0
+      },
+      "gpu_batching": {
+        "gpu_batches_executed": 41,
+        "total_crops_batched": 1240,
+        "avg_crops_per_gpu_batch": 30.2,
+        "avg_gpu_batch_ms": 218.2
+      },
+      "stage_avgs_ms": {
+        "cpu_prep_ms": 1278.3,
+        "db_write_ms": 219.6
+      },
+      "hardware": {
+        "gpu_util_avg_pct": 2.6,
+        "gpu_util_peak_pct": 22.0,
+        "vram_peak_mb": 2438.0,
+        "cpu_avg_pct": 32.3,
+        "cpu_peak_pct": 70.8,
+        "proc_ram_peak_mb": 2280.5
+      }
+    },
+    {
+      "label": "Pipeline_6CPU_1GPU_2DB (50sh)",
+      "sheets_count": 50,
+      "cpu_workers": 6,
+      "db_workers": 2,
+      "gpu_batch_max_crops": 128,
+      "wall_seconds": 22.316,
+      "throughput": {
+        "sheets_per_sec": 2.24,
+        "sheets_per_min": 134.4,
+        "sheets_per_hour": 8064,
+        "sheets_per_8h_shift": 64512,
+        "sheets_per_24h_day": 193536
+      },
+      "outcomes": {
+        "processed": 50,
+        "completed": 40,
+        "needs_review": 10,
+        "failed": 0,
+        "locked": 0
+      },
+      "gpu_batching": {
+        "gpu_batches_executed": 29,
+        "total_crops_batched": 1239,
+        "avg_crops_per_gpu_batch": 42.7,
+        "avg_gpu_batch_ms": 642.9
+      },
+      "stage_avgs_ms": {
+        "cpu_prep_ms": 2553.6,
+        "db_write_ms": 276.8
+      },
+      "hardware": {
+        "gpu_util_avg_pct": 1.8,
+        "gpu_util_peak_pct": 16.0,
+        "vram_peak_mb": 2438.0,
+        "cpu_avg_pct": 31.2,
+        "cpu_peak_pct": 55.3,
+        "proc_ram_peak_mb": 2715.3
+      }
+    },
+    {
+      "label": "Pipeline_4CPU_1GPU_2DB_CleanOnly (50sh)",
+      "sheets_count": 50,
+      "cpu_workers": 4,
+      "db_workers": 2,
+      "gpu_batch_max_crops": 128,
+      "wall_seconds": 19.058,
+      "throughput": {
+        "sheets_per_sec": 2.62,
+        "sheets_per_min": 157.2,
+        "sheets_per_hour": 9432,
+        "sheets_per_8h_shift": 75456,
+        "sheets_per_24h_day": 226368
+      },
+      "outcomes": {
+        "processed": 50,
+        "completed": 50,
+        "needs_review": 0,
+        "failed": 0,
+        "locked": 0
+      },
+      "gpu_batching": {
+        "gpu_batches_executed": 47,
+        "total_crops_batched": 800,
+        "avg_crops_per_gpu_batch": 17.0,
+        "avg_gpu_batch_ms": 217.1
+      },
+      "stage_avgs_ms": {
+        "cpu_prep_ms": 1459.2,
+        "db_write_ms": 202.0
+      },
+      "hardware": {
+        "gpu_util_avg_pct": 1.8,
+        "gpu_util_peak_pct": 9.0,
+        "vram_peak_mb": 2438.0,
+        "cpu_avg_pct": 35.6,
+        "cpu_peak_pct": 79.3,
+        "proc_ram_peak_mb": 2451.9
+      }
+    }
+  ]
+}

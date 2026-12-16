@@ -69,9 +69,11 @@ export const submissionsAPI = {
   updateReview: (id, data) => api.post(`/api/submissions/submissions/${id}/update_review/`, data),
   delete: (id) => api.delete(`/api/submissions/submissions/${id}/`),
   process: (id) => api.post(`/api/submissions/submissions/${id}/process/`),
-  bulkUpload: (formData) => api.post('/api/submissions/submissions/bulk-upload/', formData, {
+  bulkUpload: (formData, config = {}) => api.post('/api/submissions/submissions/bulk-upload/', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
+    ...config,
   }),
+  getBatchProgress: (token) => api.get(`/api/omr/batch-progress/${encodeURIComponent(token)}/`),
 }
 
 export const batchesAPI = {

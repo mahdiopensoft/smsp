@@ -580,12 +580,21 @@ class AIBubbleVerifier:
             "needs_review": True
         }
 
-    def _predict_batch_cnn(self, crops: List[np.ndarray]) -> List[Dict]:
-        """Classify a batch of bubble crops using the certified ResNet CNN."""
+    def _predict_batch_cnn(self, crops: List[np.ndarray], max_chunk: int = 256) -> List[Dict]:
+        """Classify a batch of bubble crops using the certified ResNet CNN (chunked at 256 for peak GPU throughput)."""
         if not crops:
             return []
         if not self.is_cnn_ready:
             raise RuntimeError("CNN verifier weights are not loaded.")
+
+        if len(crops) > max_chunk:
+            all_res: List[Dict] = []
+            for start in range(0, len(crops), max_chunk):
+                chunk_res = self._predict_batch_cnn(crops[start:start + max_chunk], max_chunk=max_chunk)
+                for offset, item in enumerate(chunk_res):
+                    item["crop_index"] = start + offset
+                all_res.extend(chunk_res)
+            return all_res
 
         normed = self.normalizer.normalize_batch(crops)     # (N, 48, 48)
         tensor = torch.tensor(normed, dtype=torch.float32).unsqueeze(1).to(self.device)
@@ -664,7 +673,17 @@ class AIBubbleVerifier:
         yolo_results = None
         if self.is_yolo_ready and self.yolo_verifier is not None:
             try:
-                yolo_results = self.yolo_verifier.predict_batch(crops)
+                # Empirical RTX 4060 peak for YOLOv8 (224x224) is batch 32..64; chunk large mega-batches at 64
+                yolo_chunk = 64
+                if len(crops) > yolo_chunk:
+                    yolo_results = []
+                    for start in range(0, len(crops), yolo_chunk):
+                        part = self.yolo_verifier.predict_batch(crops[start:start + yolo_chunk])
+                        for offset, item in enumerate(part):
+                            item["crop_index"] = start + offset
+                        yolo_results.extend(part)
+                else:
+                    yolo_results = self.yolo_verifier.predict_batch(crops)
             except Exception as e:
                 logger.warning(f"Master YOLO batch prediction failed: {e}")
                 yolo_results = None

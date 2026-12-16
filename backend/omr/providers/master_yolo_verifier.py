@@ -107,14 +107,20 @@ def format_unified_prediction(
 
 _GLOBAL_MASTER_YOLO: Optional["MasterYOLOVerifier"] = None
 _GLOBAL_YOLO_LOCK = threading.Lock()
+_RUNTIME_AI_DEVICE_OVERRIDE: Optional[str] = None
 
 
 def resolve_ai_device(requested: Optional[str] = None) -> str:
     """
     Auto-select CUDA GPU when genuinely usable (device_count > 0 and probe succeeds),
     otherwise gracefully fall back to CPU without crashing.
+    Respects live runtime override set via set_ai_device() before OMR_AI_DEVICE env var.
     """
-    pref = (requested or os.environ.get("OMR_AI_DEVICE", "auto")).strip().lower()
+    pref = (
+        requested
+        or _RUNTIME_AI_DEVICE_OVERRIDE
+        or os.environ.get("OMR_AI_DEVICE", "auto")
+    ).strip().lower()
     if pref == "cpu":
         return "cpu"
     try:
@@ -128,6 +134,120 @@ def resolve_ai_device(requested: Optional[str] = None) -> str:
     except Exception:
         pass
     return "cpu"
+
+
+def get_ai_hardware_status() -> Dict[str, Any]:
+    """Return real, verified PyTorch hardware & active model device telemetry."""
+    active_device = resolve_ai_device()
+    requested_mode = (
+        _RUNTIME_AI_DEVICE_OVERRIDE
+        or os.environ.get("OMR_AI_DEVICE", "auto")
+    ).strip().lower()
+
+    cuda_available = False
+    gpu_name = ""
+    gpu_vram_used_mb = 0.0
+    gpu_vram_total_mb = 0.0
+    cpu_threads = os.cpu_count() or 1
+
+    try:
+        import torch
+        if torch.cuda.is_available() and torch.cuda.device_count() > 0:
+            cuda_available = True
+            gpu_name = torch.cuda.get_device_name(0)
+            props = torch.cuda.get_device_properties(0)
+            gpu_vram_total_mb = round(props.total_memory / (1024 * 1024), 1)
+            gpu_vram_used_mb = round(torch.cuda.memory_allocated(0) / (1024 * 1024), 1)
+    except Exception:
+        pass
+
+    yolo_device = "not_loaded"
+    if _GLOBAL_MASTER_YOLO is not None:
+        yolo_device = str(getattr(_GLOBAL_MASTER_YOLO, "device", "unknown"))
+        try:
+            inner_model = getattr(_GLOBAL_MASTER_YOLO.model, "model", None)
+            if inner_model is not None:
+                yolo_device = str(next(inner_model.parameters()).device)
+        except Exception:
+            pass
+
+    cnn_device = "not_loaded"
+    try:
+        from . import ai_verification as _ai_v
+        if _ai_v._GLOBAL_AI_VERIFIER is not None:
+            cnn_device = str(_ai_v._GLOBAL_AI_VERIFIER.device)
+            try:
+                cnn_device = str(next(_ai_v._GLOBAL_AI_VERIFIER.model.parameters()).device)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+    return {
+        "active_device": active_device,
+        "requested_mode": requested_mode,
+        "is_gpu": active_device.startswith("cuda"),
+        "cuda_available": cuda_available,
+        "gpu_name": gpu_name,
+        "gpu_vram_used_mb": gpu_vram_used_mb,
+        "gpu_vram_total_mb": gpu_vram_total_mb,
+        "yolo_device": yolo_device,
+        "cnn_device": cnn_device,
+        "cpu_threads": cpu_threads,
+    }
+
+
+def set_ai_device(mode: str) -> Dict[str, Any]:
+    """
+    Live-switch BOTH MasterYOLOVerifier and BubbleClassifierCNN between GPU (cuda:0) and CPU.
+    Verifies CUDA availability, moves actual PyTorch weights in-memory under thread locks,
+    and releases GPU cache when moving to CPU.
+    """
+    global _RUNTIME_AI_DEVICE_OVERRIDE
+    normalized = (mode or "auto").strip().lower()
+    if normalized not in ("auto", "cpu", "gpu", "cuda", "cuda:0"):
+        raise ValueError(f"وضع المعالجة غير مدعوم: {mode}. القيم المسموحة: auto, gpu, cpu")
+
+    import torch
+
+    if normalized in ("gpu", "cuda", "cuda:0"):
+        if not (torch.cuda.is_available() and torch.cuda.device_count() > 0):
+            raise RuntimeError("كرت الشاشة (CUDA GPU) غير متوفر حالياً على هذا الخادم.")
+        target_override = "cuda:0"
+    elif normalized == "cpu":
+        target_override = "cpu"
+    else:
+        target_override = "auto"
+
+    _RUNTIME_AI_DEVICE_OVERRIDE = target_override
+    target_device = resolve_ai_device()
+
+    # 1. Move live YOLOv8 verifier singleton
+    with _GLOBAL_YOLO_LOCK:
+        if _GLOBAL_MASTER_YOLO is not None and _GLOBAL_MASTER_YOLO.model is not None:
+            with _GLOBAL_MASTER_YOLO._lock:
+                _GLOBAL_MASTER_YOLO.device = target_device
+                _GLOBAL_MASTER_YOLO.model.to(target_device)
+                logger.info("Switched live MasterYOLOVerifier to device: %s", target_device)
+
+    # 2. Move live ResNet CNN verifier singleton
+    try:
+        from . import ai_verification as _ai_v
+        with _ai_v._GLOBAL_VERIFIER_LOCK:
+            if _ai_v._GLOBAL_AI_VERIFIER is not None and _ai_v._GLOBAL_AI_VERIFIER.model is not None:
+                _ai_v._GLOBAL_AI_VERIFIER.device = torch.device(target_device)
+                _ai_v._GLOBAL_AI_VERIFIER.model.to(_ai_v._GLOBAL_AI_VERIFIER.device)
+                logger.info("Switched live AIBubbleVerifier (CNN) to device: %s", target_device)
+    except Exception as cnn_err:
+        logger.warning("Could not live-switch CNN verifier device: %s", cnn_err)
+
+    if target_device == "cpu" and torch.cuda.is_available():
+        try:
+            torch.cuda.empty_cache()
+        except Exception:
+            pass
+
+    return get_ai_hardware_status()
 
 
 def get_master_yolo_verifier(
