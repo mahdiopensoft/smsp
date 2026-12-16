@@ -93,12 +93,30 @@ def classify_processing_exception(exc: Exception) -> Tuple[ProcessingErrorCode, 
     ):
         return ProcessingErrorCode.GPU_ERROR, f"خطأ في معالج الرسوميات (GPU): {msg}"
 
-    # Missing template or invalid exam references
-    if isinstance(exc, (LookupError, ValueError)) or "doesnotexist" in exc_type_name:
-        if "template" in msg_lower or "قالب" in msg:
-            return ProcessingErrorCode.TEMPLATE_NOT_FOUND, f"القالب غير موجود أو غير متطابق: {msg}"
-        if "exam" in msg_lower or "اختبار" in msg or "version" in msg_lower or "نموذج" in msg:
-            return ProcessingErrorCode.INVALID_EXAM, f"بيانات الاختبار أو النموذج غير صالحة: {msg}"
+    # Missing template, unreadable/unregistered sheet barcode/QR, or invalid exam references
+    is_arabic = any("\u0600" <= ch <= "\u06ff" for ch in msg)
+    is_domain_validation = isinstance(exc, ValueError) or "doesnotexist" in exc_type_name
+    if isinstance(exc, LookupError) or is_domain_validation:
+        if "template" in msg_lower or "قالب" in msg or "تخطيط" in msg:
+            return (
+                ProcessingErrorCode.TEMPLATE_NOT_FOUND,
+                msg if is_arabic else f"القالب غير موجود أو غير متطابق: {msg}",
+            )
+        if (
+            "exam" in msg_lower or "اختبار" in msg or "version" in msg_lower or "نموذج" in msg
+            or "باركود" in msg or "qr" in msg_lower or "barcode" in msg_lower
+            or "جلوس" in msg or "seat" in msg_lower or "طالب" in msg or "مسجل" in msg
+            or "ورقة" in msg or "تعذر" in msg or "غير معتمدة" in msg
+        ):
+            return (
+                ProcessingErrorCode.INVALID_EXAM,
+                msg if is_arabic else f"بيانات الاختبار أو النموذج غير صالحة: {msg}",
+            )
+        if is_domain_validation:
+            return (
+                ProcessingErrorCode.INVALID_EXAM,
+                msg if is_arabic else "تعذر مطابقة الورقة مع بيانات الاختبار أو الطالب؛ يرجى التأكد من صحة الورقة ووضوحها.",
+            )
 
     # OpenCV / OMR engine failures
     if (
@@ -109,9 +127,17 @@ def classify_processing_exception(exc: Exception) -> Tuple[ProcessingErrorCode, 
         or "alignment" in msg_lower
         or "align" in msg_lower
     ):
-        return ProcessingErrorCode.OMR_ENGINE_FAILURE, f"خطأ في محرك التصحيح الضوئي (OMR): {msg}"
+        return (
+            ProcessingErrorCode.OMR_ENGINE_FAILURE,
+            msg if is_arabic else "تعذر محاذاة الورقة أو قراءة دوائر التظليل؛ تأكد من ظهور علامات الزوايا الأربع بوضوح.",
+        )
 
-    return ProcessingErrorCode.UNEXPECTED_BUG, f"خطأ برمجي غير متوقع ({type(exc).__name__}): {msg}"
+    if is_arabic:
+        return ProcessingErrorCode.UNEXPECTED_BUG, msg
+    return (
+        ProcessingErrorCode.UNEXPECTED_BUG,
+        "تعذر إتمام معالجة هذه الورقة؛ تأكد من وضوح الصورة وجودتها ثم أعد المحاولة.",
+    )
 
 
 def _build_url(request: Any, rel_path: str) -> str:

@@ -9,6 +9,7 @@ from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser
 from django.db import transaction
 from django.db.models import Q, Count, Avg
+from omr.services import batch_service as _batch_service
 
 class SubmissionMVS(AllMVS):
     """
@@ -308,7 +309,6 @@ class SubmissionMVS(AllMVS):
         يستقبل صور فردية، TIFF متعدد الصفحات، PDF متعدد الصفحات، أو ZIP.
         """
         from exams.models.Exam import Exam
-        from omr.services.batch_service import process_batch_uploads
 
         uploaded_files = request.FILES.getlist('files') or request.FILES.getlist('images') or []
         single_file = request.FILES.get('file')
@@ -335,7 +335,7 @@ class SubmissionMVS(AllMVS):
             )
 
         want_annotated = str(request.data.get('render_annotated', 'false')).strip().lower() in ('true', '1', 'yes')
-        payload = process_batch_uploads(
+        payload = _batch_service.process_batch_uploads(
             uploaded_files=uploaded_files,
             exam_obj=exam_obj,
             template_id=request.data.get('template_id', 'AUTO'),

@@ -1151,10 +1151,12 @@
               <div
                 v-for="(fd, fIdx) in gradingFailureDetails.slice(0, 6)"
                 :key="fIdx"
-                class="mb-1 font-mono"
-                style="word-break: break-word;"
+                class="mb-1"
+                style="word-break: break-word; line-height: 1.5;"
               >
-                • [{{ fd.error_code }}] {{ fd.filename || `ورقة #${fd.source_page_number || fIdx + 1}` }}: {{ fd.error_message }}
+                • <strong>{{ fd.filename || `ورقة #${fd.source_page_number || fIdx + 1}` }}</strong>
+                <span class="text-medium-emphasis">({{ formatFailureLabel(fd.error_code) }})</span>:
+                {{ fd.error_message }}
               </div>
               <div v-if="gradingFailureDetails.length > 6" class="text-medium-emphasis">
                 ... و {{ gradingFailureDetails.length - 6 }} أخطاء أخرى
@@ -2252,6 +2254,21 @@ export default {
     const formatTotalSize = () => totalBatchSizeFormatted.value
 
     // Real Event-Driven Batch Grading via Backend (ZERO fake client timers)
+    const FAILURE_CODE_LABELS_AR = {
+      CORRUPTED_IMAGE: 'صورة تالفة أو غير صالحة',
+      STORAGE_FAILED: 'تعذر حفظ الصورة',
+      DUPLICATE_SEAT_IN_BATCH: 'تكرار رقم الجلوس',
+      TEMPLATE_NOT_FOUND: 'ورقة أو قالب غير معرف',
+      INVALID_EXAM: 'عدم تطابق الورقة مع الاختبار',
+      AI_MODEL_UNAVAILABLE: 'عدم جاهزية محرك القراءة',
+      GPU_ERROR: 'انشغال أو خطأ في المعالج',
+      DATABASE_ERROR: 'خطأ في حفظ البيانات',
+      LOCKED_IN_CONTROL: 'ورقة مقفلة في الكنترول',
+      OMR_ENGINE_FAILURE: 'تعذر محاذاة أو قراءة التظليل',
+      UNEXPECTED_BUG: 'تعذر معالجة الورقة',
+    }
+    const formatFailureLabel = (code) => FAILURE_CODE_LABELS_AR[code] || 'تعذر المعالجة'
+
     const startBatchGrading = async () => {
       if (batchFiles.value.length === 0 || !selectedExamId.value) return
       isGrading.value = true
@@ -2375,34 +2392,38 @@ export default {
         serverTotalSheets.value = respData.total_papers ?? serverTotalSheets.value
         serverDoneSheets.value = processedCount
 
+        const firstFailText = failureList[0]
+          ? `${failureList[0].filename ? failureList[0].filename + ' — ' : ''}${failureList[0].error_message || formatFailureLabel(failureList[0].error_code)}`
+          : ''
+
         if (isTotalFailure) {
           const primaryErr =
             respData.error ||
             failureList[0]?.error_message ||
             respData.message ||
-            'فشلت معالجة جميع أوراق المظروف على الخادم'
+            'تعذر قراءة أو تصحيح أوراق المظروف. تأكد من وضوح الصور ومطابقتها للاختبار المحدد.'
           gradingFailed.value = true
           failedStageIndex.value = Math.min(3, Math.max(0, currentProcessingStepIndex.value || 2))
-          gradingStatus.value = 'فشل تصحيح المظروف — لم يتم اعتماد أي ورقة'
+          gradingStatus.value = 'تعذر إتمام التصحيح — يرجى مراجعة سبب الفشل أدناه'
           gradingError.value = primaryErr
           coreAlert('errorData', {
-            title: 'فشل تصحيح المظروف (OMR)',
+            title: 'تعذر تصحيح أوراق المظروف',
             message: primaryErr,
-            sub_message: runtimeSummary || respData.message || '',
+            sub_message: failureList[0]?.filename ? `الملف: ${failureList[0].filename}` : '',
           })
         } else if (isPartialFailure) {
           const primaryErr =
             respData.message ||
-            `اكتمل التصحيح جزئياً مع فشل ${failedCount} ورقة`
+            `اكتمل التصحيح جزئياً مع تعذر قراءة ${failedCount} ورقة`
           gradingFailed.value = true
           failedStageIndex.value = Math.min(3, Math.max(0, currentProcessingStepIndex.value || 2))
-          gradingStatus.value = `اكتمل جزئياً: نجحت ${processedCount} وفشلت ${failedCount} ورقة`
+          gradingStatus.value = `اكتمل جزئياً: نجحت ${processedCount} وتعذر قراءة ${failedCount} ورقة`
           gradingError.value = primaryErr
           activeConsoleTab.value = 'scanned'
           coreAlert('errorData', {
-            title: 'اكتمل التصحيح جزئياً مع وجود أخطاء',
+            title: 'اكتمل التصحيح جزئياً — توجد أوراق تعذر قراءتها',
             message: primaryErr,
-            sub_message: failureList[0] ? `[${failureList[0].error_code}] ${failureList[0].error_message}` : runtimeSummary,
+            sub_message: firstFailText,
           })
         } else {
           currentProcessingStepIndex.value = 4
@@ -2671,6 +2692,7 @@ export default {
       clearFiles,
       formatTotalSize,
       totalBatchSizeFormatted,
+      formatFailureLabel,
       startBatchGrading,
       // Reconciliation
       actualScannedCount,

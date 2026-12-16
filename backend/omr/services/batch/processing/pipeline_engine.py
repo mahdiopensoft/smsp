@@ -216,7 +216,11 @@ def _resolve_template_and_prepare_cpu(
         if is_auto:
             db_obj = detected_db_obj
             if not db_obj:
-                raise ValueError("ورقة إجابة غير معتمدة: لا تحتوي الورقة على باركود أو رمز QR معتمد ومسجل رسمياً في النظام.")
+                fail_reason = (getattr(detect_res, "reason", "") or "").strip()
+                raise ValueError(
+                    fail_reason
+                    or "تعذر التعرف على ورقة الإجابة: تأكد من وضوح الباركود أو رمز الـ QR ومطابقتهما للاختبار المختار."
+                )
         else:
             if str(template_id).isdigit():
                 db_obj = ExamTemplate.objects.filter(id=int(template_id), is_active=True).first()
@@ -281,7 +285,7 @@ def _resolve_template_and_prepare_cpu(
                     })
 
     if template is None:
-        raise ValueError("ورقة إجابة غير معتمدة: تعذر تحميل القالب الخاص بالورقة.")
+        raise ValueError("تعذر تحميل تخطيط الأسئلة لهذه الورقة؛ تأكد من ربط أسئلة النموذج بالاختبار.")
 
     template_dict = template.model_dump() if hasattr(template, "model_dump") else dict(template)
     paper_size = str(template_dict.get("paper_size", "A5")).upper()

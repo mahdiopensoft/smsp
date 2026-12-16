@@ -33,6 +33,8 @@ except ImportError:
 logger = logging.getLogger("omr.api")
 
 from django.core.cache import cache
+from omr.services import batch_service as _batch_service
+from omr.services.batch import progress as _batch_progress
 
 class ResultCacheWrapper:
     """Bounded, TTL-based cache wrapper to prevent memory leaks (Gate 7)."""
@@ -1081,7 +1083,6 @@ def batch_scan_api(request):
     يستقبل ملفات متعددة (صور فردية، TIFF متعدد الصفحات، PDF متعدد الصفحات، ZIP).
     """
     from exams.models.Exam import Exam
-    from omr.services.batch_service import process_batch_uploads
 
     uploaded_files = request.FILES.getlist('files') or request.FILES.getlist('images') or []
     single_file = request.FILES.get('file') or request.FILES.get('sheet_image')
@@ -1102,7 +1103,7 @@ def batch_scan_api(request):
         return Response({"error": "يرجى تحديد الاختبار المطلوب قبل بدء المسح الجماعي"}, status=status.HTTP_400_BAD_REQUEST)
 
     want_annotated = str(request.data.get("render_annotated", "false")).strip().lower() in ("true", "1", "yes")
-    payload = process_batch_uploads(
+    payload = _batch_service.process_batch_uploads(
         uploaded_files=uploaded_files,
         exam_obj=exam_obj,
         template_id=request.data.get('template_id', 'AUTO'),
@@ -1756,7 +1757,11 @@ def _detect_template_from_sheet(
 
     img = preloaded_img if preloaded_img is not None else cv2.imread(image_path)
     if img is None:
-        return None, None, 0
+        class _MissingImgResult(tuple):
+            reason = "تعذر فتح ملف الصورة أو قراءته؛ تأكد من سلامة الصورة وعدم تلفها."
+            barcode = ""
+            qr = ""
+        return _MissingImgResult((None, None, 0))
 
     h, w = img.shape[:2]
     fname = (original_filename or os.path.basename(image_path)).strip()
@@ -1767,21 +1772,22 @@ def _detect_template_from_sheet(
     )
 
     class DetectResult(tuple):
-        def __new__(cls, tpl, code, qs, barcode="", qr=""):
+        def __new__(cls, tpl, code, qs, barcode="", qr="", reason=""):
             return super().__new__(cls, (tpl, code, qs))
-        def __init__(self, tpl, code, qs, barcode="", qr=""):
+        def __init__(self, tpl, code, qs, barcode="", qr="", reason=""):
             self.tpl = tpl
             self.code = code
             self.qs = qs
             self.barcode = barcode
             self.qr = qr
+            self.reason = reason
 
     detected_barcode = ""
     detected_qr = ""
 
-    def _make_ret(tpl, code, qs):
+    def _make_ret(tpl, code, qs, reason: str = ""):
         bc = detected_barcode or (code if code and "|" not in code and "EXAM_" not in code else "")
-        return DetectResult(tpl, code, qs, barcode=bc, qr=detected_qr)
+        return DetectResult(tpl, code, qs, barcode=bc, qr=detected_qr, reason=reason)
 
     def _get_tpl_layout_counts(tpl):
         """Returns (total_q, tf_cnt, mcq_cnt, is_external_calibrated, paper_size) for an ExamTemplate."""
@@ -2070,7 +2076,12 @@ def _detect_template_from_sheet(
     # رفض أي ورقة لا تحتوي على باركود أو رمز QR معتمد ومسجل رسمياً بالنظام
     if not detected_code:
         logger.warning("التحقق الصارم: لم يتم العثور على أي باركود أو رمز QR في الورقة. تم رفض الورقة.")
-        return None, None, 0
+        return _make_ret(
+            None,
+            None,
+            0,
+            reason="تعذر قراءة الباركود أو رمز الاستجابة السريعة (QR) من هذه الورقة. تأكد من وضوح الصورة وعدم اقتصاص الزوايا أو طمس الباركود.",
+        )
 
     # ── 3.1 مطابقة باركود جلسات الاختبار EXAM_{id}_VER_{code}...
     exam_bar_m = re.search(r"EXAM_(\d+)_VER_([A-Za-z0-9]+)", detected_code)
@@ -2083,7 +2094,12 @@ def _detect_template_from_sheet(
             ex_obj = Exam.objects.filter(id=ex_id, is_deleted=False).first()
             if not ex_obj:
                 logger.warning("التحقق الصارم: الاختبار رقم %s غير مسجل في هذا النظام (قد يكون صادراً من نظام خارجي). تم رفض الورقة.", ex_id)
-                return _make_ret(None, detected_code, 0)
+                return _make_ret(
+                    None,
+                    detected_code,
+                    0,
+                    reason=f"الباركود المقروء ({detected_code}) يشير إلى اختبار غير مسجل في النظام.",
+                )
 
             v_match = ExamVersion.objects.filter(exam_id=ex_id, versionCode=v_code, is_deleted=False).prefetch_related('question_orders').first()
             if not v_match:
@@ -2097,10 +2113,20 @@ def _detect_template_from_sheet(
                         logger.info("Auto-bound sheet via exam barcode %s to template: %s (%d Qs)", detected_code, tpl_match.name, v_q_cnt)
                         return _make_ret(tpl_match, detected_code, v_q_cnt)
             logger.warning("التحقق الصارم: نموذج الاختبار %s غير صالح أو لا يحتوي على أسئلة. تم رفض الورقة.", detected_code)
-            return _make_ret(None, detected_code, 0)
+            return _make_ret(
+                None,
+                detected_code,
+                0,
+                reason=f"النموذج المرتبط بالباركود ({detected_code}) لا يحتوي على أسئلة أو غير مكتمل التهيئة.",
+            )
         except Exception as ex_err:
             logger.debug("Error resolving exam barcode: %s", ex_err)
-            return _make_ret(None, detected_code, 0)
+            return _make_ret(
+                None,
+                detected_code,
+                0,
+                reason=f"تعذر التحقق من بيانات الاختبار للباركود ({detected_code}).",
+            )
 
     # ── 3.2 مطابقة رمز QR المشفر بصيغة {uniqueCode}|{versionCode}|{seatNumber}
     if "|" in detected_code:
@@ -2113,7 +2139,12 @@ def _detect_template_from_sheet(
                 ex_match = Exam.objects.filter(uniqueCode=u_code, is_deleted=False).first()
                 if not ex_match:
                     logger.warning("التحقق الصارم: الكود الفريد %s غير مسجل في هذا النظام (قد يكون صادراً من نظام آخر). تم رفض الورقة.", u_code)
-                    return _make_ret(None, detected_code, 0)
+                    return _make_ret(
+                        None,
+                        detected_code,
+                        0,
+                        reason=f"رمز الورقة ({u_code}) غير مرتبط بأي اختبار معتمد في هذا النظام.",
+                    )
 
                 v_match = ExamVersion.objects.filter(exam=ex_match, versionCode=v_code, is_deleted=False).prefetch_related('question_orders').first()
                 if not v_match:
@@ -2167,12 +2198,23 @@ def _detect_template_from_sheet(
                             logger.info("Auto-bound sheet via QR %s to template: %s (%d Qs)", detected_code, tpl_match.name, v_q_cnt)
                             return _make_ret(tpl_match, detected_code, v_q_cnt)
                 logger.warning("التحقق الصارم: نموذج الاختبار عبر QR %s غير صالح أو لا يحتوي على أسئلة. تم رفض الورقة.", detected_code)
-                return _make_ret(None, detected_code, 0)
+                return _make_ret(
+                    None,
+                    detected_code,
+                    0,
+                    reason=f"النموذج المرتبط برمز الورقة ({detected_code}) غير صالح أو لا يحتوي على أسئلة.",
+                )
             except Exception as qr_err:
                 logger.debug("Error resolving exam QR: %s", qr_err)
-                return _make_ret(None, detected_code, 0)
+                return _make_ret(
+                    None,
+                    detected_code,
+                    0,
+                    reason=f"تعذر التحقق من رمز الورقة ({detected_code}).",
+                )
 
     # ── 3.3 مطابقة رقم جلوس طالب مسجل في النظام (بصيغة رقمية أو وزارية مثل 1P.1N100 — مقيد بالاختبار المحدد إن وجد!) ──
+    seat_candidates = []
     try:
         from exams.models.StudentExamRegistration import StudentExamRegistration
         seat_candidates = _extract_ministry_seat_candidates(
@@ -2210,12 +2252,18 @@ def _detect_template_from_sheet(
                         return _make_ret(tpl_match, detected_code, v_q_cnt)
                 other_reg = reg_qs.exclude(examVersion__exam_id=ex_int).first()
                 if other_reg:
+                    other_title = getattr(other_reg.examVersion.exam, "title", "") or f"اختبار #{other_reg.examVersion.exam_id}"
                     logger.warning(
                         "التحقق الصارم (Cross-Exam): رقم الجلوس %s غير مسجل في الاختبار %s بل في الاختبار %s (%s). تم رفض الورقة.",
                         seat_candidates, ex_int, other_reg.examVersion.exam_id,
-                        getattr(other_reg.examVersion.exam, "title", ""),
+                        other_title,
                     )
-                    return _make_ret(None, detected_code, 0)
+                    return _make_ret(
+                        None,
+                        detected_code,
+                        0,
+                        reason=f"هذه الورقة (رقم الجلوس: {other_reg.seatNumber}) تتبع اختباراً آخر («{other_title}») وليست للاختبار المحدد حالياً.",
+                    )
             else:
                 all_regs = [r for r in reg_qs if r.examVersion and r.examVersion.exam]
                 by_exam = {}
@@ -2267,7 +2315,17 @@ def _detect_template_from_sheet(
         else:
             # الباركود موجود لكنه غير مسجل في أي قالب أو اختبار معتمد في هذا النظام!
             logger.warning("التحقق الصارم: الباركود '%s' غير مسجل في أي قالب أو اختبار في هذا النظام. تم رفض الورقة.", detected_code)
-            return _make_ret(None, detected_code, 0)
+            if seat_candidates and exam_id:
+                seats_lbl = " / ".join(seat_candidates)
+                fail_msg = (
+                    f"رقم الجلوس المقروء ({seats_lbl}) غير مسجل ضمن طلاب هذا الاختبار. "
+                    f"تأكد من اختيار الاختبار الصحيح أو استيراد/مزامنة أرقام الجلوس."
+                )
+            else:
+                fail_msg = (
+                    f"الرمز المقروء من الورقة ({detected_code}) غير مطابق لأي اختبار أو طالب مسجل في النظام."
+                )
+            return _make_ret(None, detected_code, 0, reason=fail_msg)
 
     # ── 4. فحص هيئة وأبعاد الورقة وتصحيح التدوير (A4 طولي مقابل A5 عرضي) ───────────
     is_portrait = h > w * 1.15
@@ -2589,7 +2647,12 @@ def _detect_template_from_sheet(
             "التحقق الصارم: لم يتم العثور على قالب وزاري مطابق لعدد الأسئلة (%d). تم رفض الورقة.",
             detected_qs
         )
-        return _make_ret(None, detected_code, 0)
+        return _make_ret(
+            None,
+            detected_code,
+            0,
+            reason="لم يتم العثور على قالب إجابة معتمد يطابق تخطيط هذه الورقة وعدد أسئلتها في النظام.",
+        )
 
     logger.info(
         "Fallback geometric detection: %d questions (TF=%d) -> Bound Template: %s (id=%s)",
@@ -2816,7 +2879,11 @@ def _grade_with_template(
             if is_auto:
                 db_obj = detected_db_obj
                 if not db_obj:
-                    raise ValueError("ورقة إجابة غير معتمدة: لا تحتوي الورقة على باركود أو رمز QR معتمد ومسجل رسمياً في النظام.")
+                    fail_reason = (getattr(detect_res, "reason", "") or "").strip()
+                    raise ValueError(
+                        fail_reason
+                        or "تعذر التعرف على ورقة الإجابة: تأكد من وضوح الباركود أو رمز الـ QR ومطابقتهما للاختبار المختار."
+                    )
             else:
                 if str(template_id).isdigit():
                     db_obj = ExamTemplate.objects.filter(id=int(template_id), is_active=True).first()
@@ -2902,7 +2969,9 @@ def _grade_with_template(
     # ── 2. Fallback: built-in ministry builder (based on detected question count) ─
     if template is None:
         if is_auto or not db_obj:
-            raise ValueError("ورقة إجابة غير معتمدة: لا تحتوي الورقة على باركود أو رمز QR معتمد ومسجل رسمياً في النظام.")
+            raise ValueError(
+                "تعذر التعرف على ورقة الإجابة أو مطابقة تخطيطها؛ تأكد من وضوح الباركود والزوايا الأربع في الصورة."
+            )
         from templates_engine.builder import TemplateBuilderService
         builder = TemplateBuilderService()
 
@@ -3728,9 +3797,7 @@ def batch_progress_api(request, token: str):
     Returns real event-driven server-side progress for an in-flight or recently
     finished OMR batch grading request (zero fake client timers).
     """
-    from omr.services.batch.progress import get_progress
-
-    state = get_progress(token)
+    state = _batch_progress.get_progress(token)
     if state is None:
         return Response({
             "found": False,
