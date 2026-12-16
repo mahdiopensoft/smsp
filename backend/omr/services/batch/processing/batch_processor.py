@@ -256,13 +256,50 @@ def run_batch_processing(
         effective_total = sheet_sequence_number
         processed_papers = success_count + needs_review_count
 
-        # Determine exact terminal batch status
+        # Collect structured failure diagnostics for every failed/locked sheet
+        failure_details: List[Dict[str, Any]] = []
+        for s in processed_sheets:
+            if s.get("processing_failed") or str(s.get("status", "")).lower() in ("failed", "locked", "duplicate_seat_conflict"):
+                p_err = s.get("processing_error") or {}
+                failure_details.append({
+                    "filename": s.get("filename", ""),
+                    "source_page_number": s.get("source_page_number") or s.get("page_number"),
+                    "error_code": p_err.get("code") or s.get("error_code") or "PROCESSING_FAILED",
+                    "error_message": p_err.get("message") or s.get("error_message") or "فشل في معالجة الورقة",
+                })
+        for rej in rejected_dicts:
+            failure_details.append({
+                "filename": rej.get("filename", ""),
+                "source_page_number": None,
+                "error_code": rej.get("code") or "UPLOAD_REJECTED",
+                "error_message": rej.get("message") or "ملف مرفوض",
+            })
+
+        first_failure_msg = failure_details[0]["error_message"] if failure_details else ""
+
+        # Snapshot actual AI hardware/model readiness so frontend & logs know whether AI ran on GPU/CPU or failed to load
+        ai_runtime: Dict[str, Any] = {}
+        try:
+            from omr.providers.master_yolo_verifier import get_ai_hardware_status
+            ai_runtime = get_ai_hardware_status()
+        except Exception as hw_err:
+            ai_runtime = {
+                "active_device": "unavailable",
+                "is_gpu": False,
+                "yolo_device": "error",
+                "cnn_device": "error",
+                "init_error": str(hw_err),
+            }
+
+        # Determine exact terminal batch status and honest user-facing message
         if effective_total == 0:
             terminal_status = SubmissionBatch.Status.FAILED
             notes = "جميع الصفحات المرفوعة كانت فارغة وتم تخطيها تلقائياً."
+            user_message = notes
         elif failed_count == 0 and not rejected_dicts:
             terminal_status = SubmissionBatch.Status.COMPLETED
             notes = f"اكتملت المعالجة بنجاح ({processed_papers}/{effective_total})."
+            user_message = f"اكتملت المعالجة الجماعية بنجاح ({processed_papers}/{effective_total} ورقة)"
         elif processed_papers > 0 or locked_count > 0:
             terminal_status = SubmissionBatch.Status.PARTIALLY_COMPLETED
             notes = (
@@ -270,11 +307,20 @@ def run_batch_processing(
                 f"فشل تقني {failed_count}، مرفوض {len(rejected_dicts)}، "
                 f"تفصيل الأخطاء: {dict(error_breakdown)}"
             )
+            user_message = (
+                f"اكتمل التصحيح جزئياً ({processed_papers}/{effective_total} ورقة) — "
+                f"فشلت {failed_count + len(rejected_dicts)} ورقة"
+                + (f": {first_failure_msg}" if first_failure_msg else "")
+            )
         else:
             terminal_status = SubmissionBatch.Status.FAILED
             notes = (
                 f"فشلت جميع أوراق الدفعة ({failed_count}/{effective_total}). "
                 f"تفصيل الأخطاء: {dict(error_breakdown)}"
+            )
+            user_message = (
+                f"فشل تصحيح المظروف بالكامل ({failed_count}/{effective_total} ورقة)"
+                + (f": {first_failure_msg}" if first_failure_msg else "")
             )
 
         repository.finalize_batch(
@@ -288,7 +334,7 @@ def run_batch_processing(
         tracker.finish(
             status=terminal_status,
             batch_id=batch_record.id,
-            message=f"اكتملت المعالجة الجماعية ({processed_papers}/{effective_total} ورقة)",
+            message=user_message,
         )
         finalized = True
 
@@ -307,7 +353,8 @@ def run_batch_processing(
         return {
             "success": terminal_status != SubmissionBatch.Status.FAILED,
             "http_status": 200,
-            "message": f"اكتملت المعالجة الجماعية ({processed_papers}/{effective_total} ورقة)",
+            "message": user_message,
+            "error": first_failure_msg if terminal_status == SubmissionBatch.Status.FAILED else "",
             "batch_id": batch_record.id,
             "batch_name": batch_record.name,
             "batch_status": terminal_status,
@@ -320,6 +367,8 @@ def run_batch_processing(
             "failed_count": failed_count,
             "rejected_files": rejected_dicts,
             "error_breakdown": dict(error_breakdown),
+            "failure_details": failure_details,
+            "ai_runtime": ai_runtime,
             "average_score": round(total_scores / float(graded_cnt), 2),
             "sheets": processed_sheets,
         }

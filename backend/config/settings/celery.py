@@ -1,5 +1,18 @@
 from decouple import config
-from OpenSoftCoreV41.gate_sync.celery_config import build_celery_broker_url
+
+try:
+    from OpenSoftCoreV41.gate_sync.celery_config import build_celery_broker_url
+except ImportError:
+    def build_celery_broker_url(default_host='127.0.0.1'):
+        explicit_url = config('CELERY_BROKER_URL', default='').strip()
+        if explicit_url:
+            return explicit_url
+        user = config('RABBITMQ_USER', default='guest')
+        password = config('RABBITMQ_PASSWORD', default='guest')
+        host = config('RABBITMQ_HOST', default=default_host)
+        port = config('RABBITMQ_PORT', default=5672, cast=int)
+        vhost = config('RABBITMQ_VHOST', default='')
+        return f"amqp://{user}:{password}@{host}:{port}/{vhost}"
 
 # ==========================================
 # RabbitMQ Connection (from .env)

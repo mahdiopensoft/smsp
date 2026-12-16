@@ -971,7 +971,7 @@
         <!-- Content -->
         <div class="pa-5">
           <!-- Step 1: Dropzone & File Picker -->
-          <div v-if="!isGrading">
+          <div v-if="!isGrading && !gradingFailed">
             <div
               class="omr-dropzone"
               :class="{ 'is-dragover': isDragging, 'is-active': batchFiles.length > 0 }"
@@ -1041,17 +1041,23 @@
           </div>
 
           <!-- Step 2: Live AI Processing (4-Stage Executive Pipeline) -->
-          <div v-else class="omr-live-box pa-4 rounded-xl border">
+          <div v-else class="omr-live-box pa-4 rounded-xl border" :class="{ 'border-error': gradingFailed }">
             <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-3">
               <div class="d-flex align-center gap-3">
                 <div class="omr-live-ring">
-                  <v-progress-circular indeterminate color="primary" size="42" width="3.5" />
-                  <v-icon size="18" color="primary" class="omr-live-ring__icon">mdi-robot-outline</v-icon>
+                  <v-icon v-if="gradingFailed" size="34" color="error">mdi-alert-octagon-outline</v-icon>
+                  <template v-else>
+                    <v-progress-circular indeterminate color="primary" size="42" width="3.5" />
+                    <v-icon size="18" color="primary" class="omr-live-ring__icon">mdi-robot-outline</v-icon>
+                  </template>
                 </div>
                 <div>
                   <div class="d-flex align-center gap-2 flex-wrap">
-                    <span class="text-subtitle-2 font-weight-black text-high-emphasis">{{ gradingStatus }}</span>
-                    <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">
+                    <span class="text-subtitle-2 font-weight-black" :class="gradingFailed ? 'text-error' : 'text-high-emphasis'">{{ gradingStatus }}</span>
+                    <v-chip v-if="gradingFailed" size="x-small" color="error" variant="flat" class="font-weight-bold">
+                      توقف بسبب خطأ
+                    </v-chip>
+                    <v-chip v-else size="x-small" color="primary" variant="tonal" class="font-weight-bold">
                       <span class="omr-live-dot me-1"></span>
                       يعمل الآن
                     </v-chip>
@@ -1059,31 +1065,36 @@
                   <div class="text-caption text-medium-emphasis mt-1 d-flex align-center flex-wrap gap-2">
                     <span>المظروف: <bdi class="font-mono font-weight-bold text-high-emphasis">{{ currentEnvelope.envelopeCode || 'مسح حر' }}</bdi></span>
                     <span>•</span>
-                    <span>الأوراق: <strong class="font-mono text-primary">{{ processedSheetsCount }} / {{ totalSheetsCount }}</strong></span>
+                    <span>الأوراق: <strong class="font-mono" :class="gradingFailed ? 'text-error' : 'text-primary'">{{ processedSheetsCount }} / {{ totalSheetsCount }}</strong></span>
                     <template v-if="liveThroughput > 0">
                       <span>•</span>
                       <span>السرعة الفعلية: <strong class="font-mono text-success">{{ liveThroughput }} ورقة/ث</strong></span>
                     </template>
                     <span>•</span>
-                    <span>المحرك: <strong class="text-high-emphasis">OpenCV + YOLO + CNN</strong></span>
+                    <span>
+                      المحرك:
+                      <strong class="text-high-emphasis">
+                        {{ lastAiRuntime ? `OpenCV + YOLO (${lastAiRuntime.yolo_device || '—'}) + CNN (${lastAiRuntime.cnn_device || '—'})` : 'OpenCV + YOLO + CNN' }}
+                      </strong>
+                    </span>
                   </div>
                 </div>
               </div>
 
               <div class="text-left">
-                <div class="text-h5 font-weight-black text-primary font-mono leading-none">{{ gradingProgress }}%</div>
-                <div class="text-caption text-medium-emphasis">التقدم الكلي</div>
+                <div class="text-h5 font-weight-black font-mono leading-none" :class="gradingFailed ? 'text-error' : 'text-primary'">{{ gradingProgress }}%</div>
+                <div class="text-caption text-medium-emphasis">{{ gradingFailed ? 'توقف المعالجة' : 'التقدم الكلي' }}</div>
               </div>
             </div>
 
             <v-progress-linear
               :model-value="gradingProgress"
-              color="primary"
-              bg-color="primary"
+              :color="gradingFailed ? 'error' : 'primary'"
+              :bg-color="gradingFailed ? 'error' : 'primary'"
               bg-opacity="0.12"
               height="10"
               rounded="pill"
-              striped
+              :striped="!gradingFailed"
               class="mb-4"
             />
 
@@ -1094,15 +1105,17 @@
                 :key="st.id || sIdx"
                 class="omr-pipeline-item"
                 :class="{
-                  'is-done': currentProcessingStepIndex > sIdx,
-                  'is-active': currentProcessingStepIndex === sIdx && gradingProgress < 100,
-                  'is-pending': currentProcessingStepIndex < sIdx
+                  'is-failed': gradingFailed && failedStageIndex === sIdx,
+                  'is-done': (!gradingFailed && currentProcessingStepIndex > sIdx) || (gradingFailed && failedStageIndex !== null && sIdx < failedStageIndex),
+                  'is-active': !gradingFailed && currentProcessingStepIndex === sIdx && gradingProgress < 100,
+                  'is-pending': (!gradingFailed && currentProcessingStepIndex < sIdx) || (gradingFailed && failedStageIndex !== null && sIdx > failedStageIndex)
                 }"
               >
                 <div class="omr-pipeline-item__icon">
-                  <v-icon v-if="currentProcessingStepIndex > sIdx" size="15" color="white">mdi-check</v-icon>
+                  <v-icon v-if="gradingFailed && failedStageIndex === sIdx" size="15" color="white">mdi-close</v-icon>
+                  <v-icon v-else-if="(!gradingFailed && currentProcessingStepIndex > sIdx) || (gradingFailed && failedStageIndex !== null && sIdx < failedStageIndex)" size="15" color="white">mdi-check</v-icon>
                   <v-progress-circular
-                    v-else-if="currentProcessingStepIndex === sIdx && gradingProgress < 100"
+                    v-else-if="!gradingFailed && currentProcessingStepIndex === sIdx && gradingProgress < 100"
                     indeterminate
                     size="14"
                     width="2"
@@ -1113,9 +1126,10 @@
                 <div class="omr-pipeline-item__body">
                   <div class="omr-pipeline-item__title">{{ st.label }}</div>
                   <div class="omr-pipeline-item__state">
-                    <span v-if="currentProcessingStepIndex > sIdx" class="text-success">مكتمل</span>
-                    <span v-else-if="currentProcessingStepIndex === sIdx && gradingProgress < 100" class="text-primary">جاري التنفيذ...</span>
-                    <span v-else class="text-medium-emphasis">في الانتظار</span>
+                    <span v-if="gradingFailed && failedStageIndex === sIdx" class="text-error">فشل التنفيذ</span>
+                    <span v-else-if="(!gradingFailed && currentProcessingStepIndex > sIdx) || (gradingFailed && failedStageIndex !== null && sIdx < failedStageIndex)" class="text-success">مكتمل</span>
+                    <span v-else-if="!gradingFailed && currentProcessingStepIndex === sIdx && gradingProgress < 100" class="text-primary">جاري التنفيذ...</span>
+                    <span v-else class="text-medium-emphasis">لم يكتمل</span>
                   </div>
                 </div>
               </div>
@@ -1131,7 +1145,21 @@
             closable
             @click:close="gradingError = null"
           >
-            {{ gradingError }}
+            <div>{{ gradingError }}</div>
+            <div v-if="gradingFailureDetails.length > 0" class="mt-2 pt-2 border-t text-caption font-weight-medium">
+              <div class="font-weight-black mb-1">سجل تفاصيل الأخطاء ({{ gradingFailureDetails.length }}):</div>
+              <div
+                v-for="(fd, fIdx) in gradingFailureDetails.slice(0, 6)"
+                :key="fIdx"
+                class="mb-1 font-mono"
+                style="word-break: break-word;"
+              >
+                • [{{ fd.error_code }}] {{ fd.filename || `ورقة #${fd.source_page_number || fIdx + 1}` }}: {{ fd.error_message }}
+              </div>
+              <div v-if="gradingFailureDetails.length > 6" class="text-medium-emphasis">
+                ... و {{ gradingFailureDetails.length - 6 }} أخطاء أخرى
+              </div>
+            </div>
           </v-alert>
         </div>
 
@@ -1144,7 +1172,7 @@
             variant="outlined"
             color="secondary"
             :disabled="isGrading"
-            :click="() => { showUploadDialog = false }"
+            :click="() => { gradingFailed = false; showUploadDialog = false }"
           />
           <div v-if="isGrading" class="d-flex align-center gap-2 px-4 py-2 rounded-lg" style="background: rgba(var(--v-theme-primary), 0.08);">
             <v-progress-circular indeterminate size="16" width="2" color="primary" />
@@ -1191,7 +1219,7 @@
 </template>
 
 <script>
-import { ref, computed, watch, onMounted, onUnmounted, reactive } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, reactive, getCurrentInstance } from 'vue'
 import { useRoute } from 'vue-router'
 import settings from '../../../settings'
 import api from '@/services/omr/client.js'
@@ -1207,6 +1235,17 @@ export default {
 
   setup() {
     const route = useRoute()
+    const instance = getCurrentInstance()
+    const coreAlert = (type, payload = {}) => {
+      try {
+        const fn = instance?.appContext?.config?.globalProperties?.$alert
+        if (typeof fn === 'function') {
+          fn(type, payload)
+        }
+      } catch {
+        // non-blocking
+      }
+    }
     const stationNumber = ref('04')
     const showTelemetryDialog = ref(false)
     const showUploadDialog = ref(false)
@@ -1489,6 +1528,10 @@ export default {
     const gradingStatus = ref('')
     const batchResult = ref(null)
     const gradingError = ref(null)
+    const gradingFailed = ref(false)
+    const failedStageIndex = ref(null)
+    const gradingFailureDetails = ref([])
+    const lastAiRuntime = ref(null)
     const isCommitted = ref(false)
 
     const scanningPipelineSteps = [
@@ -2213,6 +2256,10 @@ export default {
       if (batchFiles.value.length === 0 || !selectedExamId.value) return
       isGrading.value = true
       gradingError.value = null
+      gradingFailed.value = false
+      failedStageIndex.value = null
+      gradingFailureDetails.value = []
+      lastAiRuntime.value = null
       gradingProgress.value = 0
       currentProcessingStepIndex.value = 0
       serverDoneSheets.value = 0
@@ -2305,19 +2352,89 @@ export default {
         } catch {
           // non-blocking
         }
-        currentProcessingStepIndex.value = 4
-        serverTotalSheets.value = resp.data?.total_papers ?? serverTotalSheets.value
-        serverDoneSheets.value = resp.data?.total_papers ?? serverDoneSheets.value
-        gradingProgress.value = 100
-        gradingStatus.value = 'اكتملت المعالجة وتصحيح المظروف بنجاح!'
-        batchResult.value = resp.data
-        activeConsoleTab.value = 'scanned'
-        await new Promise((r) => setTimeout(r, 350))
-        showUploadDialog.value = false
+        const respData = resp?.data || {}
+        const batchStatus = String(respData.batch_status || '').toLowerCase()
+        const failedCount = Number(respData.failed_count || 0) + (Array.isArray(respData.rejected_files) ? respData.rejected_files.length : 0)
+        const processedCount = Number(respData.completed_count || 0) + Number(respData.needs_review_count || 0)
+        const failureList = Array.isArray(respData.failure_details) ? respData.failure_details : []
+        const aiRt = respData.ai_runtime || null
+        lastAiRuntime.value = aiRt
+        gradingFailureDetails.value = failureList
+
+        const runtimeSummary = aiRt
+          ? `العتاد: ${aiRt.active_device || 'unknown'} | YOLO: ${aiRt.yolo_device || '—'} | CNN: ${aiRt.cnn_device || '—'}${aiRt.init_error ? ` (${aiRt.init_error})` : ''}`
+          : ''
+
+        const isTotalFailure =
+          respData.success === false ||
+          batchStatus === 'failed' ||
+          (failedCount > 0 && processedCount === 0)
+        const isPartialFailure = !isTotalFailure && (batchStatus === 'partially_completed' || failedCount > 0)
+
+        batchResult.value = respData
+        serverTotalSheets.value = respData.total_papers ?? serverTotalSheets.value
+        serverDoneSheets.value = processedCount
+
+        if (isTotalFailure) {
+          const primaryErr =
+            respData.error ||
+            failureList[0]?.error_message ||
+            respData.message ||
+            'فشلت معالجة جميع أوراق المظروف على الخادم'
+          gradingFailed.value = true
+          failedStageIndex.value = Math.min(3, Math.max(0, currentProcessingStepIndex.value || 2))
+          gradingStatus.value = 'فشل تصحيح المظروف — لم يتم اعتماد أي ورقة'
+          gradingError.value = primaryErr
+          coreAlert('errorData', {
+            title: 'فشل تصحيح المظروف (OMR)',
+            message: primaryErr,
+            sub_message: runtimeSummary || respData.message || '',
+          })
+        } else if (isPartialFailure) {
+          const primaryErr =
+            respData.message ||
+            `اكتمل التصحيح جزئياً مع فشل ${failedCount} ورقة`
+          gradingFailed.value = true
+          failedStageIndex.value = Math.min(3, Math.max(0, currentProcessingStepIndex.value || 2))
+          gradingStatus.value = `اكتمل جزئياً: نجحت ${processedCount} وفشلت ${failedCount} ورقة`
+          gradingError.value = primaryErr
+          activeConsoleTab.value = 'scanned'
+          coreAlert('errorData', {
+            title: 'اكتمل التصحيح جزئياً مع وجود أخطاء',
+            message: primaryErr,
+            sub_message: failureList[0] ? `[${failureList[0].error_code}] ${failureList[0].error_message}` : runtimeSummary,
+          })
+        } else {
+          currentProcessingStepIndex.value = 4
+          serverDoneSheets.value = respData.total_papers ?? serverDoneSheets.value
+          gradingProgress.value = 100
+          gradingStatus.value = 'اكتملت المعالجة وتصحيح المظروف بنجاح!'
+          activeConsoleTab.value = 'scanned'
+          coreAlert('success', {
+            title: 'اكتمل تصحيح المظروف',
+            message: respData.message || `تم تصحيح ${processedCount} ورقة بنجاح`,
+            sub_message: runtimeSummary,
+          })
+          await new Promise((r) => setTimeout(r, 350))
+          showUploadDialog.value = false
+        }
       } catch (err) {
         clearInterval(pollTimer)
         console.error('Failed to grade batch:', err)
-        gradingError.value = err.response?.data?.message || err.message || 'تعذر استكمال المعالجة، يرجى فحص ملفات المظروف'
+        const errMsg =
+          err.response?.data?.error ||
+          err.response?.data?.message ||
+          err.message ||
+          'تعذر استكمال المعالجة، يرجى فحص ملفات المظروف'
+        gradingFailed.value = true
+        failedStageIndex.value = Math.min(3, Math.max(0, currentProcessingStepIndex.value || 0))
+        gradingStatus.value = 'توقفت المعالجة بسبب خطأ في الخادم'
+        gradingError.value = errMsg
+        coreAlert('errorData', {
+          title: 'خطأ في معالجة المظروف',
+          message: errMsg,
+          sub_message: err.response?.status ? `HTTP ${err.response.status}` : '',
+        })
       } finally {
         isGrading.value = false
       }
@@ -2539,6 +2656,10 @@ export default {
       gradingProgress,
       gradingStatus,
       gradingError,
+      gradingFailed,
+      failedStageIndex,
+      gradingFailureDetails,
+      lastAiRuntime,
       batchResult,
       scanningPipelineSteps,
       currentProcessingStepIndex,
@@ -2805,6 +2926,10 @@ export default {
   border-color: rgba(var(--v-theme-success), 0.35);
   background: rgba(var(--v-theme-success), 0.04);
 }
+.omr-pipeline-item.is-failed {
+  border-color: rgba(var(--v-theme-error), 0.55);
+  background: rgba(var(--v-theme-error), 0.07);
+}
 .omr-pipeline-item__icon {
   width: 28px;
   height: 28px;
@@ -2820,6 +2945,9 @@ export default {
 }
 .omr-pipeline-item.is-done .omr-pipeline-item__icon {
   background: rgb(var(--v-theme-success));
+}
+.omr-pipeline-item.is-failed .omr-pipeline-item__icon {
+  background: rgb(var(--v-theme-error));
 }
 .omr-pipeline-item__title {
   font-size: 0.8rem;

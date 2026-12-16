@@ -8,10 +8,16 @@ FINANCE_COMMANDS_EXCHANGE = Exchange("finance.commands", "topic", durable=True, 
 FINANCE_EVENTS_EXCHANGE = Exchange("finance.events", "topic", durable=True, auto_delete=False)
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
-from OpenSoftCoreV41.gate_sync.celery_config import (
-    build_celery_broker_url,
-    configure_gate_sync_celery,
-)
+try:
+    from OpenSoftCoreV41.gate_sync.celery_config import (
+        build_celery_broker_url,
+        configure_gate_sync_celery,
+    )
+except ImportError:
+    from config.settings.celery import build_celery_broker_url
+
+    def configure_gate_sync_celery(app_instance, system_id):
+        return None
 
 app_integration = Celery(
     main=f"{SYSTEM_ID}_integration",

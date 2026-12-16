@@ -17,6 +17,7 @@ class ProcessingErrorCode(str, Enum):
     DUPLICATE_SEAT_IN_BATCH = "DUPLICATE_SEAT_IN_BATCH"
     TEMPLATE_NOT_FOUND = "TEMPLATE_NOT_FOUND"
     INVALID_EXAM = "INVALID_EXAM"
+    AI_MODEL_UNAVAILABLE = "AI_MODEL_UNAVAILABLE"
     GPU_ERROR = "GPU_ERROR"
     DATABASE_ERROR = "DATABASE_ERROR"
     LOCKED_IN_CONTROL = "LOCKED_IN_CONTROL"
@@ -59,6 +60,28 @@ def classify_processing_exception(exc: Exception) -> Tuple[ProcessingErrorCode, 
             return ProcessingErrorCode.DATABASE_ERROR, f"خطأ في قاعدة البيانات: {msg}"
     except Exception:
         pass
+
+    # Missing AI dependencies or weights (e.g., torch / ultralytics / zxingcpp not installed on machine)
+    if (
+        isinstance(exc, (ImportError, ModuleNotFoundError))
+        or "neither yolov8 nor cnn" in msg_lower
+        or "weights are not loaded" in msg_lower
+        or "model_unavailable" in msg_lower
+        or "no module named 'torch'" in msg_lower
+        or "no module named 'ultralytics'" in msg_lower
+        or "no module named 'zxingcpp'" in msg_lower
+    ):
+        missing_pkg = getattr(exc, "name", None) or ""
+        if not missing_pkg:
+            for pkg in ("torch", "ultralytics", "zxingcpp", "cv2", "fitz"):
+                if f"'{pkg}'" in msg_lower or pkg in msg_lower:
+                    missing_pkg = pkg
+                    break
+        detail = f"المكتبة المفقودة: {missing_pkg} — {msg}" if missing_pkg else msg
+        return (
+            ProcessingErrorCode.AI_MODEL_UNAVAILABLE,
+            f"محرك الذكاء الاصطناعي أو مكتبات القراءة غير جاهزة على هذا الجهاز ({detail})",
+        )
 
     # GPU / CUDA / PyTorch runtime errors
     if (
