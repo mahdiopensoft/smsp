@@ -11,6 +11,14 @@ class Answer(SoftDeleteModel):
     )
     text = models.TextField(null=True, blank=True, verbose_name=_("نص الخيار"))
     image = models.ImageField(upload_to='answers_images/', null=True, blank=True, verbose_name=_("صورة الخيار"))
+    media_asset = models.ForeignKey(
+        'bank.AcademicMediaAsset',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='answers',
+        verbose_name=_("صورة الخيار من أرشيف الوسائط"),
+    )
     latex = models.TextField(null=True, blank=True, verbose_name=_("معادلة رياضية (Latex)"))
     isTrue = models.BooleanField(default=False, verbose_name=_("هل هي الإجابة الصحيحة؟"))
     order_index = models.PositiveSmallIntegerField(

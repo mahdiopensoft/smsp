@@ -1,28 +1,18 @@
 /**
- * Scientific & Mathematical Markup Renderer
- * Supports LaTeX, KaTeX, Chemistry equations, Physics notation, Greek alphabet,
+ * Scientific, Mathematical & Quranic Markup Renderer (100% Offline — REQ-12 / REQ-13 / REQ-15)
+ * Uses locally bundled KaTeX + mhchem (zero CDN dependency), official Uthmani Hafs Quran styling,
  * Markdown tables, and Syntax-highlighted code blocks.
  */
+import katex from 'katex'
+import 'katex/dist/katex.min.css'
+import 'katex/contrib/mhchem'
 import { sanitizeHtml } from '@/utils/sanitizeHtml'
+import { renderKatexSmart } from '@/utils/arabicMathRtl'
 
 export function ensureKaTeXLoaded() {
-  if (typeof window === 'undefined') return
-  if (window.katex) return
-
-  if (!document.getElementById('katex-css')) {
-    const link = document.createElement('link')
-    link.id = 'katex-css'
-    link.rel = 'stylesheet'
-    link.href = 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css'
-    document.head.appendChild(link)
-  }
-
-  if (!document.getElementById('katex-js')) {
-    const script = document.createElement('script')
-    script.id = 'katex-js'
-    script.src = 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js'
-    script.async = true
-    document.head.appendChild(script)
+  // KaTeX + mhchem are now bundled locally offline; keep helper for backwards compatibility
+  if (typeof window !== 'undefined' && !window.katex) {
+    window.katex = katex
   }
 }
 
@@ -30,6 +20,38 @@ export function parseScientificMarkup(raw) {
   if (!raw || typeof raw !== 'string') return ''
 
   let html = raw
+
+  // 0. Extract Quran Uthmani tokens into placeholders first so math/markdown never corrupts them (REQ-12)
+  const quranPlaceholders = []
+  const stashQuran = (renderedHtml) => {
+    const token = `@@QURAN_BLOCK_${quranPlaceholders.length}@@`
+    quranPlaceholders.push(renderedHtml)
+    return token
+  }
+
+  // Block Quran verse: [[quran-block:ref]]...[[/quran-block]] or [[quran-block]]...[[/quran-block]]
+  html = html.replace(/\[\[quran-block(?::([^\]]*))?\]\]([\s\S]*?)\[\[\/quran-block\]\]/g, (_, refLabel, verseText) => {
+    const cleanRef = refLabel && refLabel.trim() ? `<span class="quran-ref-badge">[${escapeHtml(refLabel.trim())}]</span>` : ''
+    return stashQuran(`<div class="quran-verse-block" dir="rtl"><span class="quran-uthmani-text">${escapeHtml(verseText.trim())}</span>${cleanRef}</div>`)
+  })
+
+  // Inline Quran verse: [[quran:ref]]...[[/quran]] or [[quran]]...[[/quran]]
+  html = html.replace(/\[\[quran(?::([^\]]*))?\]\]([\s\S]*?)\[\[\/quran\]\]/g, (_, refLabel, verseText) => {
+    const cleanRef = refLabel && refLabel.trim() ? `<span class="quran-ref-badge">[${escapeHtml(refLabel.trim())}]</span>` : ''
+    return stashQuran(`<span class="quran-verse-inline" dir="rtl"><span class="quran-uthmani-text">${escapeHtml(verseText.trim())}</span>${cleanRef}</span>`)
+  })
+
+  // Standalone-line Uthmani verse (inserted in block mode: own line ﴿...﴾ [ref]) -> Majestic Mushaf block frame
+  html = html.replace(/(?:^|\n)[ \t]*﴿([^﴾]+)﴾(?:[ \t]*\[([^\]]+)\])?[ \t]*(?=\n|$)/g, (match, verseInner, refText) => {
+    const cleanRef = refText && refText.trim() ? `<span class="quran-ref-badge">[${escapeHtml(refText.trim())}]</span>` : ''
+    return stashQuran(`<div class="quran-verse-block" dir="rtl"><span class="quran-uthmani-text">﴿${escapeHtml(verseInner)}﴾</span>${cleanRef}</div>`)
+  })
+
+  // Inline Uthmani verses wrapped in ornate Quranic parentheses ﴿...﴾ with optional [سورة: آية] reference
+  html = html.replace(/﴿([^﴾]+)﴾(?:\s*\[([^\]]+)\])?/g, (_, verseInner, refText) => {
+    const cleanRef = refText && refText.trim() ? `<span class="quran-ref-badge">[${escapeHtml(refText.trim())}]</span>` : ''
+    return stashQuran(`<span class="quran-verse-inline quran-uthmani-text" dir="rtl">﴿${escapeHtml(verseInner)}﴾</span>${cleanRef}`)
+  })
 
   // 1. Parse Code Blocks ```lang ... ```
   html = html.replace(/```([a-zA-Z0-9_]*)\n([\s\S]*?)```/g, (match, lang, code) => {
@@ -66,20 +88,22 @@ export function parseScientificMarkup(raw) {
   // 5. Line Breaks
   html = html.replace(/\n/g, '<br>')
 
+  // 6. Restore Quran Uthmani blocks
+  for (let i = 0; i < quranPlaceholders.length; i++) {
+    html = html.replace(`@@QURAN_BLOCK_${i}@@`, quranPlaceholders[i])
+  }
+
   return sanitizeHtml(html)
 }
 
 function renderTex(tex, displayMode) {
-  // Option A: Use KaTeX if available
-  if (typeof window !== 'undefined' && window.katex) {
-    try {
-      return window.katex.renderToString(tex, {
-        displayMode: displayMode,
-        throwOnError: false
-      })
-    } catch (e) {
-      // Fallback
-    }
+  // Option A: Local Offline Bundled KaTeX (+ mhchem) with automatic Yemeni Arabic RTL support
+  try {
+    const rendered = renderKatexSmart(tex, { displayMode })
+    const modeTag = displayMode ? 'block' : 'inline'
+    return `<span class="math-formula-rendered math-mode-${modeTag}" data-latex="${escapeHtml(tex)}" data-display="${modeTag}" dir="ltr">${rendered}</span>`
+  } catch (e) {
+    // Fallback
   }
 
   // Option B: Built-in Resilient Fallback Math Engine (Pure HTML + CSS)

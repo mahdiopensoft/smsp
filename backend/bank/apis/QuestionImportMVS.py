@@ -34,19 +34,8 @@ def _parse_difficulty(val):
 
 
 def _parse_bloom(val):
-    s = _clean_str(val).strip()
-    valid_blooms = {
-        'تذكر': Question.BloomChoices.REMEMBER,
-        'فهم': Question.BloomChoices.UNDERSTAND,
-        'تطبيق': Question.BloomChoices.APPLY,
-        'تحليل': Question.BloomChoices.ANALYZE,
-        'تقييم': Question.BloomChoices.EVALUATE,
-        'ابتكار': Question.BloomChoices.CREATE,
-    }
-    for k, v in valid_blooms.items():
-        if k in s:
-            return v
-    return Question.BloomChoices.APPLY
+    from bank.utils.bloom import normalize_bloom_level
+    return normalize_bloom_level(_clean_str(val), default=Question.BloomChoices.APPLY)
 
 
 def _parse_mark(val, default=1.0):

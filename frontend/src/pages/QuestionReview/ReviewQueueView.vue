@@ -1251,31 +1251,9 @@ const getStatusText = (status) => {
   }
 }
 
-const getBloomText = (level) => {
-  const texts = {
-    'تذكر': 'تذكر',
-    'فهم': 'فهم',
-    'تطبيق': 'تطبيق',
-    'تحليل': 'تحليل',
-    'تقييم': 'تقويم',
-    'إبداع': 'إبداع',
-    'ابتكار': 'إبداع',
-  }
-  return texts[level] || level || '-'
-}
+const getBloomText = (level) => getBloomLabel(level, '-')
 
-const getBloomColor = (level) => {
-  const colors = {
-    'تذكر': '#6366f1',
-    'فهم': '#0284c7',
-    'تطبيق': '#059669',
-    'تحليل': '#d97706',
-    'تقييم': '#7c3aed',
-    'إبداع': '#db2777',
-    'ابتكار': '#db2777',
-  }
-  return colors[level] || '#6366f1'
-}
+const getBloomColor = (level) => getBloomHexColor(level, '#6366f1')
 
 const getTypeText = (type) => {
   const types = {

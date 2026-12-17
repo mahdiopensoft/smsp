@@ -13,6 +13,7 @@
 
 import QRCode from 'qrcode'
 import { sanitizeHtml } from '@/utils/sanitizeHtml'
+import { parseScientificMarkup } from '@/utils/scientificRenderer'
 import settings from '../../../settings'
 
 export type PaperDensity = 'normal' | 'compact' | 'ultra'
@@ -245,9 +246,14 @@ export function formatTfContent(content?: string | null, isEnglish = false): str
   return `<span class="tf-inline-paren">(&nbsp;&nbsp;&nbsp;)</span> ${formatted}`
 }
 
+const SCIENTIFIC_OR_QURAN_RE = /(\[\[quran|﴿|\$[^$\n]+\$|\$\$[\s\S]+\$\$|```)/
+
 export function formatQuestionContent(content?: string | null, isEnglish = false): string {
   if (!content) return ''
   let clean = String(content).replace(/^<p[^>]*>/i, '').replace(/<\/p>$/i, '').trim()
+  if (SCIENTIFIC_OR_QURAN_RE.test(clean)) {
+    return parseScientificMarkup(clean)
+  }
   if (isEnglish) {
     return sanitizeHtml(clean)
   }
@@ -263,6 +269,9 @@ export function formatQuestionContent(content?: string | null, isEnglish = false
 export function formatOptionContent(text?: string | null, isEnglish = false): string {
   if (!text) return ''
   let clean = String(text).replace(/^<p[^>]*>/i, '').replace(/<\/p>$/i, '').trim()
+  if (SCIENTIFIC_OR_QURAN_RE.test(clean)) {
+    return parseScientificMarkup(clean)
+  }
   if (isEnglish) {
     return sanitizeHtml(clean)
   }

@@ -17,6 +17,7 @@ from bank.apis.RejectedQuestionsReportMVS import RejectedQuestionsReportMVS
 from bank.apis.AuditLogMVS import AuditLogMVS
 from bank.apis.AnswerMVS import AnswerMVS
 from bank.apis.ApprovalWorkflowMVS import ApprovalWorkflowMVS
+from bank.apis.AcademicMediaAssetMVS import AcademicMediaAssetMVS
 
 router = DefaultRouter()
 
@@ -58,6 +59,7 @@ router.register(r'audit-logs', AuditLogMVS, basename='audit-log')
 
 # Auxiliaries
 router.register(r'answers', AnswerMVS, basename='answer')
+router.register(r'media-assets', AcademicMediaAssetMVS, basename='media-asset')
 router.register(r'import-sessions', ImportSessionMVS, basename='import-session')
 
 urlpatterns = [

@@ -77,19 +77,37 @@ class QuestionFastEntryMVS(AllMVS):
                         extra_lesson_kwargs['lesson_id'] = lesson_id
 
                     requested_status = q_data.get('status', 'قيد المراجعة')
+                    media_asset_id = q_data.get('media_asset') or q_data.get('media_asset_id') or None
+                    objective_ids = q_data.get('school_objectives') or q_data.get('objective_ids') or []
+                    is_deaf_mute = bool(q_data.get('is_suitable_for_deaf_mute', False))
+                    from bank.utils.bloom import normalize_bloom_level
+                    bloom_val = normalize_bloom_level(
+                        q_data.get('bloomLevel') or q_data.get('bloom_level'),
+                        default='تطبيق',
+                    )
                     q = Question.objects.create(
                         content=q_data.get('content', ''),
                         image=image_file,
+                        media_asset_id=media_asset_id,
                         questionType=q_data.get('questionType') or q_data.get('question_type', 'Single Choice'),
                         difficulty=q_data.get('difficulty', 2),
-                        bloomLevel=q_data.get('bloomLevel') or q_data.get('bloom_level', 'تطبيق'),
+                        bloomLevel=bloom_val,
                         defaultMark=q_data.get('defaultMark') or q_data.get('default_mark', 1),
                         expected_time_minutes=q_data.get('expected_time_minutes') or q_data.get('expectedTimeMinutes', 1),
+                        is_suitable_for_deaf_mute=is_deaf_mute,
                         status=Question.StatusChoices.DRAFT,
                         institution_type=institution_type,
                         createdBy=created_by,
                         **extra_lesson_kwargs
                     )
+                    if objective_ids and isinstance(objective_ids, (list, tuple)):
+                        clean_obj_ids = [int(oid) for oid in objective_ids if str(oid).isdigit()]
+                        if clean_obj_ids:
+                            q.school_objectives.set(clean_obj_ids)
+                            if not q.is_suitable_for_deaf_mute:
+                                if q.school_objectives.filter(is_suitable_for_deaf_mute=True).exists():
+                                    q.is_suitable_for_deaf_mute = True
+                                    q.save(update_fields=['is_suitable_for_deaf_mute'])
                     if requested_status == Question.StatusChoices.PENDING and created_by:
                         from bank.services.approval_workflow_service import submit_question_for_review
                         submit_question_for_review(q, actor=created_by, allow_from_create=True)

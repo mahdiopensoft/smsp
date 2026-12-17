@@ -302,6 +302,7 @@ import { useDataStore } from '@/stores/dataStore'
 import { examsService } from '@/services/examsService'
 import { resolveEmblemSrc } from '@/assets/omrEmblems'
 import { printElementInIframe } from './utils/dialogPrintHelper'
+import { getBloomLabel } from '@/utils/bloomConstants'
 
 const props = defineProps({
   dialogMode: { type: Boolean, default: false },
@@ -387,13 +388,7 @@ const isTrueFalseQuestion = (q) => {
   return false
 }
 
-const getBloomText = (level) => {
-  const map = {
-    1: 'تذكر', 2: 'فهم', 3: 'تطبيق', 4: 'تحليل', 5: 'تركيب', 6: 'تقويم',
-    remember: 'تذكر', understand: 'فهم', apply: 'تطبيق', analyze: 'تحليل', evaluate: 'تقويم', create: 'ابتكار',
-  }
-  return map[level] || (typeof level === 'string' && level.trim() ? level : '—')
-}
+const getBloomText = (level) => getBloomLabel(level, '—')
 
 const formatMark = (m) => {
   const num = Number(m || 0)

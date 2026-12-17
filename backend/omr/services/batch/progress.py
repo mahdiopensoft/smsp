@@ -16,6 +16,9 @@ multi-worker production so polling requests hitting another worker see the same 
 
 from __future__ import annotations
 
+import json
+import os
+import tempfile
 import threading
 import time
 from typing import Any, Dict, Optional
@@ -24,6 +27,7 @@ from django.core.cache import cache
 
 CACHE_PREFIX = "omr:batch_progress:"
 CACHE_TTL_SECONDS = 60 * 60  # 1 hour
+_PROGRESS_DIR = os.path.join(tempfile.gettempdir(), "omr_batch_progress_ipc")
 STAGE_ORDER = ("extract", "align", "ai", "save")
 STAGE_LABELS_AR = {
     "extract": "تغذية وسحب الأوراق",
@@ -50,10 +54,57 @@ def sanitize_token(token: Any) -> Optional[str]:
     return tok
 
 
+def _is_process_local_cache() -> bool:
+    try:
+        from django.conf import settings
+        backend = str((getattr(settings, "CACHES", {}) or {}).get("default", {}).get("BACKEND", "")).lower()
+        if "locmem" in backend or "dummy" in backend:
+            return True
+        if backend:
+            return False
+    except Exception:
+        pass
+    cls_name = type(cache).__name__.lower()
+    return "locmem" in cls_name or "dummy" in cls_name
+
+
+def _ipc_file_path(tok: str) -> str:
+    return os.path.join(_PROGRESS_DIR, f"{tok}.json")
+
+
+def _write_progress(tok: str, payload: Dict[str, Any]) -> None:
+    if _is_process_local_cache():
+        try:
+            os.makedirs(_PROGRESS_DIR, mode=0o700, exist_ok=True)
+            target = _ipc_file_path(tok)
+            tmp_path = f"{target}.{os.getpid()}.{threading.get_ident()}.tmp"
+            with open(tmp_path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh, ensure_ascii=False)
+            os.replace(tmp_path, target)
+            return
+        except OSError:
+            pass
+    cache.set(_cache_key(tok), payload, CACHE_TTL_SECONDS)
+
+
 def get_progress(token: str) -> Optional[Dict[str, Any]]:
     tok = sanitize_token(token)
     if not tok:
         return None
+    if _is_process_local_cache():
+        target = _ipc_file_path(tok)
+        try:
+            if os.path.exists(target):
+                if (time.time() - os.path.getmtime(target)) > CACHE_TTL_SECONDS:
+                    try:
+                        os.unlink(target)
+                    except OSError:
+                        pass
+                    return None
+                with open(target, "r", encoding="utf-8") as fh:
+                    return json.load(fh)
+        except Exception:
+            pass
     return cache.get(_cache_key(tok))
 
 
@@ -115,7 +166,7 @@ class BatchProgressTracker:
         st["percent"] = round((done / total) * 100.0, 1) if total > 0 else 0.0
         elapsed_s = max(now - st["started_at"], 1e-6)
         st["sheets_per_sec"] = round(done / elapsed_s, 3) if done else 0.0
-        cache.set(_cache_key(self.token), dict(st), CACHE_TTL_SECONDS)
+        _write_progress(self.token, dict(st))
 
     def _close_current_stage(self) -> None:
         if self._current_stage and self._stage_started_at is not None:

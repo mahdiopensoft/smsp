@@ -11,6 +11,9 @@
  *   - Huge HORIZONTAL (0deg) 74pt watermark strictly BELOW the header (Header stays 100% clean white).
  */
 
+import katexCssInline from 'katex/dist/katex.min.css?inline'
+import { ARABIC_KATEX_RTL_CSS } from '@/utils/arabicMathRtl'
+
 export interface OfficialPaperCssOptions {
   isA3: boolean
   isLtr: boolean
@@ -18,6 +21,10 @@ export interface OfficialPaperCssOptions {
 
 export function buildOfficialQuestionPaperSharedCss(): string {
   return `
+    ${katexCssInline}
+
+    ${ARABIC_KATEX_RTL_CSS}
+
     @font-face {
       font-family: 'MinistryArabic';
       src: url('/fonts/MinistryArabic-Regular.ttf') format('truetype');
@@ -31,6 +38,38 @@ export function buildOfficialQuestionPaperSharedCss(): string {
       font-weight: 700;
       font-style: normal;
       font-display: swap;
+    }
+    @font-face {
+      font-family: 'UthmanicHafs';
+      src: url('/fonts/UthmanicHafs.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    .yemeni-official-question-paper .quran-uthmani-text,
+    .yemeni-official-question-paper .quran-verse-inline,
+    .yemeni-official-question-paper .quran-verse-block {
+      font-family: 'UthmanicHafs', 'MinistryArabic', 'Traditional Arabic', serif !important;
+      font-weight: 400 !important;
+      font-feature-settings: "kern" 1, "liga" 1, "calt" 1 !important;
+      direction: rtl !important;
+      unicode-bidi: isolate !important;
+      line-height: 1.95 !important;
+      font-size: 1.18em !important;
+    }
+    .yemeni-official-question-paper .quran-verse-block {
+      display: block !important;
+      text-align: center !important;
+      margin: 2pt 0 !important;
+      padding: 2pt 6pt !important;
+      border-right: 1.5pt solid #000000 !important;
+    }
+    .yemeni-official-question-paper .quran-ref-badge {
+      font-family: 'MinistryArabic', 'Arial', sans-serif !important;
+      font-size: 0.78em !important;
+      font-weight: 700 !important;
+      margin-inline-start: 4pt !important;
     }
 
     .yemeni-official-question-paper,

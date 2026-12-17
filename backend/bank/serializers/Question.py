@@ -292,12 +292,38 @@ class QuestionSerializer(serializers.ModelSerializer):
                 data['school_lesson'] = None
                 data['institute_lesson'] = None
 
+        # If an archive media_asset is selected and image is a URL string (not base64 upload), avoid Base64ImageField error
+        if data.get('media_asset') and isinstance(data.get('image'), str):
+            img_str = data.get('image', '').strip()
+            if img_str.startswith('http://') or img_str.startswith('https://') or img_str.startswith('/media/'):
+                data.pop('image', None)
+
         return super().to_internal_value(data)
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)
         # Always return the active sector lesson ID in the canonical 'lesson' field for frontend compatibility
         ret['lesson'] = instance.school_lesson_id or instance.institute_lesson_id or instance.lesson_id
+        # Resolve archive media_asset seamlessly into 'image' so all print/preview screens render it automatically
+        asset = getattr(instance, 'media_asset', None)
+        if asset and asset.file:
+            request = self.context.get('request') if isinstance(self.context, dict) else None
+            try:
+                asset_url = request.build_absolute_uri(asset.file.url) if request else asset.file.url
+            except Exception:
+                asset_url = asset.file.url
+            if not ret.get('image'):
+                ret['image'] = asset_url
+            ret['media_asset_details'] = {
+                'id': asset.id,
+                'title': asset.title,
+                'file_url': asset_url,
+                'asset_type': asset.asset_type,
+                'version': asset.version,
+                'source_metadata': asset.source_metadata or {},
+            }
+        else:
+            ret['media_asset_details'] = None
         return ret
 
     def create(self, validated_data):

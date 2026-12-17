@@ -167,6 +167,18 @@ var routes_paths = {
       meta: { requiresAuth: true, title: "المزامنة الشبكية المباشرة مع الكنترول" },
     },
     {
+      path: "school-objectives",
+      name: "school-objectives",
+      component: () => import("../pages/SystemAdmin/Schools/LearningOutcomes/LearningOutcomesView.vue"),
+      meta: { requiresAuth: true, title: "أهداف الوحدات والدروس (التعليم العام والصم والبكم)" },
+    },
+    {
+      path: "learning-outcomes",
+      name: "learning-outcomes",
+      component: () => import("../pages/SystemAdmin/Schools/LearningOutcomes/LearningOutcomesView.vue"),
+      meta: { requiresAuth: true, title: "أهداف الوحدات والدروس (التعليم العام والصم والبكم)" },
+    },
+    {
       path: "/:pathMatch(.*)*",
       name: "NotFound",
       component: DashBoard,

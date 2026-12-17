@@ -24,7 +24,8 @@ import { makeGlobals } from "@/utils/initGloabals";
 import { createApp } from "vue";
 // assets
 import "@/styles/style.css";
-import"@/styles/index.css"
+import "@/styles/index.css";
+import "@/styles/quran-uthmani.css";
 import headers from "headers";
 import dataList from "./utils/DataAutoList";
 import {
