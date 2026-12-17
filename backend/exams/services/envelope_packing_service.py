@@ -51,7 +51,7 @@ def get_or_create_default_print_profile(user=None):
         show_attendance_bubbles=True,
         document_bundling_mode=PrintSettingsProfile.DocumentBundlingMode.SEPARATE_STREAMS,
         include_envelope_label=True,
-        envelope_label_size='A5',
+        envelope_label_size='A3_COVER',
         include_separator_sheet=True,
         include_center_manifest=True,
         require_reprint_reason=True,
@@ -83,6 +83,23 @@ def resolve_effective_print_profile(exam, profile_id=None, user=None):
     ).first()
     if scoped_default:
         return scoped_default
+
+    global_all_default = PrintSettingsProfile.objects.filter(
+        exam__isnull=True,
+        scope_mode=PrintSettingsProfile.ScopeMode.ALL,
+        is_default=True,
+        is_deleted=False,
+    ).first()
+    if global_all_default:
+        return global_all_default
+
+    scoped_any = PrintSettingsProfile.objects.filter(
+        exam__isnull=True,
+        scope_mode__in=[mode, PrintSettingsProfile.ScopeMode.ALL],
+        is_deleted=False,
+    ).order_by('-is_default', '-id').first()
+    if scoped_any:
+        return scoped_any
 
     return get_or_create_default_print_profile(user=user)
 

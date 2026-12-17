@@ -1,4 +1,5 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from bank.apis.mixins import QuestionAuditTrailMixin, RequestContextSerializerMixin
 from bank.models.Question import Question
 from bank.models.QuestionMetrics import QuestionMetrics
 from bank.models.DistractorAnalysis import DistractorAnalysis
@@ -22,7 +23,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.db.models import Q
 
-class QuestionMVS(AllMVS):
+class QuestionMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, AllMVS):
     """
     Dedicated ModelViewSet exclusively for Question Bank View.
     Endpoint: /api/bank/questions/
@@ -48,9 +49,10 @@ class QuestionMVS(AllMVS):
 
     def get_serializer(self, *args, **kwargs):
         # AllMVS's CustomListRetrieveMixin hardcodes self.serializer_class and
-        # ignores get_serializer_class(); bypass it for lightweight list payloads.
+        # ignores get_serializer_class(); bypass it for lightweight list payloads
+        # while relying on RequestContextSerializerMixin for request context.
+        self._ensure_serializer_request_context(kwargs)
         if getattr(self, 'action', None) in self.LIST_ACTIONS:
-            kwargs.setdefault('context', self.get_serializer_context(None))
             return QuestionListSerializer(*args, **kwargs)
         return super().get_serializer(*args, **kwargs)
 
@@ -453,17 +455,11 @@ class QuestionMVS(AllMVS):
             
         return Response(data)
 
-    @action(detail=True, methods=['get'])
-    def audit_trail(self, request, pk=None):
-        """Retrieve audit history and activity logs for this specific question."""
-        question = self.get_object()
-        serializer = self.get_serializer(question)
-        return Response({
-            "success": True,
-            "data": serializer.data.get('audit_trail', []),
-            "approval_summary": build_question_workflow_summary(question, user=request.user),
-            "approval_history": serialize_question_approval_history(question),
-        })
+    @action(detail=True, methods=['get'], url_path='audit_trail')
+    def audit_trail_legacy(self, request, pk=None):
+        """Backward-compatible underscore alias returning paginated audit logs."""
+        question = self._get_question_for_audit(request)
+        return self._paginated_question_audit_response(question, request)
 
     @action(detail=True, methods=['post'], url_path='submit-for-review')
     def submit_for_review(self, request, pk=None):

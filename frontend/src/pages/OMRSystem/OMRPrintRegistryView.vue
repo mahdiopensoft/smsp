@@ -4,65 +4,6 @@
     <!-- VIEW 1: DIRECT APPROVED BANK-GENERATED EXAMS LIST            -->
     <!-- ════════════════════════════════════════════════════════════ -->
     <div v-if="!selectedExam">
-      <!-- Official Screen Header -->
-      <div class="main-card rounded-2xl pa-4 px-5 mb-5">
-        <div class="d-flex flex-column flex-md-row align-start align-md-center justify-space-between gap-3">
-          <div class="d-flex align-center gap-3">
-            <v-avatar color="primary" variant="tonal" size="44" class="rounded-xl">
-              <v-icon size="24">mdi-printer-pos-outline</v-icon>
-            </v-avatar>
-            <div>
-              <h1 class="text-h6 font-weight-black mb-0">طباعة أوراق الاختبار والإجابة</h1>
-              <div class="text-caption text-medium-emphasis mt-0.5">
-                النماذج الجاهزة تصل هنا تلقائياً بعد <strong>الاعتماد</strong>، والاختبارات المولّدة من بنك الأسئلة تصل هنا بعد <strong>الاعتماد والتوزيع</strong>.
-              </div>
-            </div>
-          </div>
-
-          <div class="d-flex align-center gap-2 flex-wrap">
-            <custom-btn
-              type="show"
-              label="إعدادات الطباعة والمظاريف"
-              icon="mdi-printer-settings"
-              variant="outlined"
-              color="primary"
-              class="font-weight-bold"
-              :click="() => $router.push('/exam-print-settings')"
-            />
-            <custom-btn
-              type="show"
-              label="النماذج الجاهزة"
-              icon="mdi-file-excel-outline"
-              variant="tonal"
-              color="teal-darken-1"
-              class="font-weight-bold"
-              :click="() => $router.push('/ready-exams-archive')"
-            />
-            <custom-btn
-              type="show"
-              label="توزيع اختبارات البنك"
-              icon="mdi-send-clock-outline"
-              variant="tonal"
-              color="secondary"
-              class="font-weight-bold"
-              :click="() => $router.push('/exam-dispatch')"
-            />
-          </div>
-        </div>
-
-        <!-- Quick Visual Roadmap Strip -->
-        <div class="d-flex align-center gap-2 flex-wrap mt-3 pt-3 border-t border-slate-200 text-caption">
-          <span class="font-weight-black text-slate-700">مسار العمل:</span>
-          <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">1. اختيار الاختبار المعتمد</v-chip>
-          <v-icon size="14" color="grey">mdi-chevron-left</v-icon>
-          <v-chip size="x-small" color="indigo" variant="tonal" class="font-weight-bold">2. ضبط إعدادات المظاريف</v-chip>
-          <v-icon size="14" color="grey">mdi-chevron-left</v-icon>
-          <v-chip size="x-small" color="teal-darken-1" variant="tonal" class="font-weight-bold">3. توليد المظاريف والملصقات</v-chip>
-          <v-icon size="14" color="grey">mdi-chevron-left</v-icon>
-          <v-chip size="x-small" color="success" variant="tonal" class="font-weight-bold">4. طباعة الأسئلة وOMR بنقاط التوقف</v-chip>
-        </div>
-      </div>
-
       <!-- Unified Filter Bar (No complex office/directorate/school tabs) -->
       <filter-fields label="بحث وتصفية الاختبارات الجاهزة للطباعة" class="main-card border-0 pa-5 rounded-2xl mb-6">
         <v-row dense class="align-center">
@@ -76,20 +17,6 @@
             :add="false"
             @update:model-value="applyFilter"
           />
-          <v-col cols="12" sm="6" md="4">
-            <v-text-field
-              v-model="searchQuery"
-              label="بحث باسم الاختبار أو المادة أو الرمز"
-              prepend-inner-icon="mdi-magnify"
-              variant="outlined"
-              density="compact"
-              clearable
-              hide-details
-              class="mb-4"
-              @keyup.enter="applyFilter"
-              @click:clear="resetFilter"
-            />
-          </v-col>
           <v-col cols="auto" class="d-flex align-center gap-2 flex-wrap">
             <custom-btn
               type="show"
@@ -121,19 +48,15 @@
           :log="false"
           :restore="false"
           :showSelect="false"
+          :actions="true"
           class="bg-transparent"
-          :actionList="(item) => [
-            { title_ar: 'فتح المظاريف والطباعة', title_en: 'Open Envelopes & Print', click: () => openExamWorkspace(item) },
-            { title_ar: 'طباعة ورقة الأسئلة (600 DPI)', title_en: 'Print Question Paper', click: () => $router.push({ path: '/exams-print-questions', query: { examId: item.id } }) },
-            { title_ar: 'طباعة أوراق التظليل (OMR)', title_en: 'Print OMR Sheets', click: () => $router.push({ path: '/exams-print-sheets', query: { examId: item.id } }) },
-            { title_ar: 'طباعة مفتاح الإجابة', title_en: 'Print Answer Key', click: () => $router.push({ path: '/exams-print-key', query: { examId: item.id } }) },
-          ]"
+          :actionList="(item) => getRowActions(item)"
         >
           <template v-slot:item-slot="{ item, key }">
             <template v-if="key === 'title'">
-              <div class="py-1 cursor-pointer" @click="openExamWorkspace(item)">
+              <div class="py-1">
                 <div class="d-flex align-center gap-2 flex-wrap">
-                  <span class="font-weight-bold text-subtitle-2 text-primary">{{ item.title }}</span>
+                  <span class="font-weight-bold text-subtitle-2">{{ item.title }}</span>
                   <v-chip
                     size="x-small"
                     :color="item.creation_mode === 'imported_models' ? 'teal-darken-1' : 'indigo'"
@@ -168,13 +91,9 @@
             </template>
 
             <template v-else-if="key === 'approved_at'">
-              <span class="font-mono text-caption text-medium-emphasis">
+              <span class="text-body-2 font-weight-medium">
                 {{ item.approved_at ? String(item.approved_at).slice(0, 10) : '—' }}
               </span>
-            </template>
-
-            <template v-else>
-              {{ item[key] }}
             </template>
           </template>
         </custom-data-table>
@@ -185,53 +104,43 @@
     <!-- VIEW 2: EXAM DIRECT PRINT & ENVELOPES WORKSTATION            -->
     <!-- ════════════════════════════════════════════════════════════ -->
     <div v-else>
-      <div class="main-card rounded-2xl pa-5 mb-5">
-        <div class="d-flex flex-column flex-md-row align-start align-md-center justify-space-between gap-3">
-          <div class="d-flex align-center gap-3">
-            <back-to class="rounded-xl" @click="closeExamWorkspace" />
-            <div>
-              <div class="d-flex align-center gap-2 flex-wrap mb-1">
-                <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">{{ selectedExam.subjectName }}</v-chip>
-                <v-chip size="x-small" color="success" variant="flat" class="font-weight-bold">
-                  <v-icon start size="12">mdi-check-decagram</v-icon>
-                  معتمد ومسكّن ({{ selectedExam.studentsCount }} طالب)
-                </v-chip>
-                <v-chip size="x-small" color="indigo" variant="tonal" class="font-weight-bold font-mono">
-                  {{ selectedExam.versionsCount }} نموذج
-                </v-chip>
-              </div>
-              <h2 class="text-h5 font-weight-black mb-0">{{ selectedExam.title }}</h2>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Shared Clean 4-Step Envelopes, Settings, Guided Pause Printing & Reprints Workspace -->
-      <div class="main-card rounded-2xl pa-5">
-        <ExamPrintEnvelopesWorkspace
-          :exam="selectedExam"
-          @open-questions-print="goPrintQuestions"
-          @open-omr-print="goPrintOmrSheets"
-        />
-      </div>
+      <ExamPrintEnvelopesWorkspace
+        :exam="selectedExam"
+        :show-back="true"
+        @close="closeExamWorkspace"
+        @open-questions-print="openOfficialPrint(selectedExam, 'questions')"
+        @open-omr-print="openOfficialPrint(selectedExam, 'sheets')"
+      />
     </div>
+
+    <!-- Unified Official Print Dialog (Questions / Answer Key / OMR Sheet — Print & Export Enabled) -->
+    <ExamOfficialPrintDialog
+      v-model="officialPrintDialog"
+      :exam="printDialogExam"
+      :initial-type="printDialogType"
+      :preview-only="false"
+    />
   </div>
 </template>
 
 <script>
 import ExamPrintEnvelopesWorkspace from '../ExamGenerator/components/ExamPrintEnvelopesWorkspace.vue'
+import ExamOfficialPrintDialog from '../ExamGenerator/components/ExamOfficialPrintDialog.vue'
 
 export default {
   name: 'OMRPrintRegistryView',
 
   components: {
     ExamPrintEnvelopesWorkspace,
+    ExamOfficialPrintDialog,
   },
 
   data() {
     return {
       loading: false,
-      searchQuery: '',
+      officialPrintDialog: false,
+      printDialogExam: null,
+      printDialogType: 'questions',
       filterCreationMode: 'all',
       creationModeOptions: [
         { text: 'الكل (النماذج الجاهزة + بنك الأسئلة الموزّع)', value: 'all' },
@@ -294,9 +203,6 @@ export default {
         if (this.filterCreationMode && this.filterCreationMode !== 'all') {
           queryParams.creation_mode = this.filterCreationMode
         }
-        if (this.searchQuery && this.searchQuery.trim()) {
-          queryParams.search = this.searchQuery.trim()
-        }
 
         const response = await this.$axios.get('api/exams/exam-archive/', { params: queryParams })
         const raw = response.data || {}
@@ -333,9 +239,37 @@ export default {
     },
 
     resetFilter() {
-      this.searchQuery = ''
       this.filterCreationMode = 'all'
       this.getData({ params: { page: 1, perPage: 12 } })
+    },
+
+    getRowActions(item) {
+      return [
+        {
+          title_ar: 'فتح المظاريف والطباعة',
+          title_en: 'Open Envelopes & Print',
+          click: (blank = false) => {
+            if (blank) {
+              const resolved = this.$router.resolve({ path: '/omr-print-registry', query: { examId: item.id } })
+              window.open(resolved.href, '_blank')
+              return
+            }
+            this.openExamWorkspace(item)
+          },
+        },
+        {
+          title_ar: 'طباعة الأسئلة والمفتاح وOMR',
+          title_en: 'Print Questions, Key & OMR',
+          click: () => this.openOfficialPrint(item, 'questions'),
+        },
+      ]
+    },
+
+    openOfficialPrint(exam, type = 'questions') {
+      if (!exam?.id) return
+      this.printDialogExam = exam
+      this.printDialogType = type
+      this.officialPrintDialog = true
     },
 
     openExamWorkspace(exam) {
@@ -344,22 +278,8 @@ export default {
 
     closeExamWorkspace() {
       this.selectedExam = null
+      this.officialPrintDialog = false
       this.getData()
-    },
-
-    goPrintQuestions() {
-      if (!this.selectedExam?.id) return
-      this.$router.push({ path: '/exams-print-questions', query: { examId: this.selectedExam.id } })
-    },
-
-    goPrintOmrSheets() {
-      if (!this.selectedExam?.id) return
-      this.$router.push({ path: '/exams-print-sheets', query: { examId: this.selectedExam.id } })
-    },
-
-    goPrintKey() {
-      if (!this.selectedExam?.id) return
-      this.$router.push({ path: '/exams-print-key', query: { examId: this.selectedExam.id } })
     },
   },
 }

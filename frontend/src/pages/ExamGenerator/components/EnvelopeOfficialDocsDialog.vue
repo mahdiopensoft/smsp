@@ -19,42 +19,6 @@
               {{ modeSummaryText }}
             </v-chip>
 
-            <!-- Label / Envelope Template Mode Selector -->
-            <div v-if="mode !== 'center_manifest'" class="size-toggle-bar pa-1 rounded-lg">
-              <button
-                type="button"
-                class="size-toggle-btn"
-                :class="{ 'is-active': activeLabelSize === 'A3_COVER' }"
-                @click="activeLabelSize = 'A3_COVER'"
-              >
-                غلاف مظروف الأسئلة (A3)
-              </button>
-              <button
-                type="button"
-                class="size-toggle-btn"
-                :class="{ 'is-active': activeLabelSize === 'ANSWER_ENV' }"
-                @click="activeLabelSize = 'ANSWER_ENV'"
-              >
-                مظروف الإجابة المباشر
-              </button>
-              <button
-                type="button"
-                class="size-toggle-btn"
-                :class="{ 'is-active': activeLabelSize === 'A5' }"
-                @click="activeLabelSize = 'A5'"
-              >
-                ملصق A5 أفقي
-              </button>
-              <button
-                type="button"
-                class="size-toggle-btn"
-                :class="{ 'is-active': activeLabelSize === 'A4' }"
-                @click="activeLabelSize = 'A4'"
-              >
-                ملصق A4 عمودي
-              </button>
-            </div>
-
             <!-- Separator Sheet Toggle (for batch_labels mode) -->
             <v-switch
               v-if="mode === 'batch_labels'"
@@ -72,7 +36,7 @@
             <custom-btn
               type="add"
               :label="printing ? 'جاري تجهيز الطباعة...' : printButtonLabel"
-              icon="mdi-printer"
+              icon="mdi-printer-outline"
               color="primary"
               class="font-weight-bold px-5"
               :loading="printing"
@@ -80,18 +44,19 @@
               :click="printDocument"
             />
 
-            <!-- Single-Label Explicit Track Confirmation Button -->
-            <custom-btn
-              v-if="mode === 'single_label' && primaryEnvelope"
-              type="add"
-              :label="primaryEnvelope.label_printed ? 'تم توثيق الليبل ✓' : 'توثيق طباعة الليبل ✓'"
-              :icon="primaryEnvelope.label_printed ? 'mdi-check-decagram' : 'mdi-check-circle-outline'"
-              :color="primaryEnvelope.label_printed ? 'teal-darken-1' : 'success'"
-              :variant="primaryEnvelope.label_printed ? 'tonal' : 'flat'"
-              class="font-weight-bold"
-              :loading="confirmingLabel"
-              :click="confirmSingleLabelPrinted"
-            />
+            <template v-if="mode === 'single_label' && primaryEnvelope">
+              <div class="toolbar-divider"></div>
+              <custom-btn
+                type="show"
+                :label="primaryEnvelope.label_printed ? 'تم التوثيق ✓' : 'تأكيد خروج الغلاف سليماً'"
+                :icon="primaryEnvelope.label_printed ? 'mdi-check-decagram' : 'mdi-check-circle-outline'"
+                :color="primaryEnvelope.label_printed ? 'success' : 'primary'"
+                :variant="primaryEnvelope.label_printed ? 'tonal' : 'outlined'"
+                class="font-weight-bold"
+                :loading="confirmingLabel"
+                :click="confirmSingleLabelPrinted"
+              />
+            </template>
           </div>
         </div>
 
@@ -106,12 +71,12 @@
         >
           <div class="d-flex align-center justify-space-between flex-wrap gap-2">
             <div class="text-caption font-weight-bold">
-              أُرسل ملصق المظروف <strong class="font-mono">{{ primaryEnvelope.envelope_code }}</strong> إلى الطابعة.
-              تحقّق من وضوح النص ورمز QR ثم اضغط <strong>«توثيق طباعة الليبل ✓»</strong> لتسجيل المسار الثالث.
+              أُرسل غلاف المظروف <strong class="font-mono">{{ primaryEnvelope.envelope_code }}</strong> إلى الطابعة.
+              تحقّق من وضوح النص ورمز QR ثم اضغط <strong>«تأكيد خروج الغلاف سليماً»</strong> لتسجيل المسار الثالث.
             </div>
             <custom-btn
               type="add"
-              label="توثيق طباعة الليبل ✓"
+              label="تأكيد خروج الغلاف سليماً"
               icon="mdi-check"
               color="success"
               class="font-weight-bold"
@@ -141,11 +106,9 @@
               :key="page.key"
               class="ministerial-sheet"
               :class="[
-                activeLabelSize === 'A3_COVER'
-                  ? 'sheet-a3-landscape'
-                  : (activeLabelSize === 'ANSWER_ENV'
-                    ? 'sheet-answer-envelope'
-                    : (activeLabelSize === 'A5' ? 'sheet-a5-landscape' : 'sheet-a4-portrait')),
+                activeLabelSize === 'ANSWER_ENV'
+                  ? 'sheet-answer-envelope'
+                  : 'sheet-a3-landscape',
                 { 'is-last-sheet': pIdx === renderedLabelPages.length - 1 }
               ]"
             >
@@ -473,116 +436,6 @@
                   </div>
                 </div>
               </div>
-
-              <!-- ── SUB-TYPE 2C: OFFICIAL ENVELOPE COVER LABEL (A5/A4) ── -->
-              <div v-else class="sheet-double-frame label-frame">
-                <!-- 1. Official 3-Column Yemeni Ministry Header (Clean, Complete, No Extra Boxes) -->
-                <div class="ministry-header-grid">
-                  <!-- Right: Complete Official Calligraphy & Ministry Hierarchy -->
-                  <div class="hdr-right-col">
-                    <img src="/yemen_calligraphy.svg" alt="الجمهورية اليمنية" class="yemen-calligraphy" />
-                    <div class="gov-line-main">{{ headerLine2 }}</div>
-                    <div class="gov-line-sub">اللجنة العليا للاختبارات</div>
-                    <div class="gov-line-sub">لجنة المطبعة السرية المركزية</div>
-                  </div>
-
-                  <!-- Center: Official Republic Eagle + Direct Ministerial Title -->
-                  <div class="hdr-center-col">
-                    <img src="/yemen_eagle_official.png" alt="شعار الجمهورية اليمنية" class="republic-eagle" />
-                    <div class="official-doc-heading">ملصق مظروف اختبار سري</div>
-                    <div class="doc-exam-title">{{ examTitleLine }}</div>
-                    <div v-if="trackAndYearLine" class="doc-exam-sub">{{ trackAndYearLine }}</div>
-                    <div v-if="isReprint" class="reprint-stamp">نسخة بديلة / معاد طباعتها</div>
-                  </div>
-
-                  <!-- Left: Clean QR Code + Code Only (No Nested Card Boxes) -->
-                  <div class="hdr-left-col">
-                    <div class="qr-clean-stack">
-                      <img v-if="qrMap[page.env.envelope_code]" :src="qrMap[page.env.envelope_code]" alt="QR" class="clean-qr-img" />
-                      <div class="qr-caption font-mono">{{ page.env.envelope_code }}</div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- 2. Structured Ministerial Specification Table -->
-                <table class="ministerial-spec-table">
-                  <tbody>
-                    <tr>
-                      <th>المحافظة</th>
-                      <td>{{ page.env.governorateName || '—' }}</td>
-                      <th>المديرية</th>
-                      <td>{{ page.env.directorateName || '—' }}</td>
-                    </tr>
-                    <tr>
-                      <th>المركز الامتحاني</th>
-                      <td>
-                        <strong>{{ page.env.examCenterName || '—' }}</strong>
-                        <span v-if="page.env.examCenterCode" class="font-mono code-inline">({{ page.env.examCenterCode }})</span>
-                      </td>
-                      <th>رقم المظروف</th>
-                      <td class="highlight-num font-mono">
-                        {{ page.env.envelope_number }} / {{ page.env.total_envelopes_in_center }}
-                      </td>
-                    </tr>
-                    <tr>
-                      <th>نطاق أرقام الجلوس</th>
-                      <td class="highlight-num font-mono">{{ page.env.seat_from }} ← {{ page.env.seat_to }}</td>
-                      <th>التسلسلي العام</th>
-                      <td class="font-mono">{{ page.env.serial_from }} ← {{ page.env.serial_to }}</td>
-                    </tr>
-                    <tr>
-                      <th>محتوى الأوراق</th>
-                      <td>
-                        أساسي: <strong class="font-mono num-md">{{ page.env.students_count }}</strong>
-                        <span class="sep-bar">|</span>
-                        احتياط: <strong class="font-mono num-md">{{ page.env.reserve_count }}</strong>
-                        <span class="sep-bar">|</span>
-                        الإجمالي: <strong class="font-mono num-md">{{ page.env.total_sheets }}</strong>
-                      </td>
-                      <th>اللجان المشمولة</th>
-                      <td>{{ formatList(page.env.committees_summary, '، ', 'كافة لجان النطاق') }}</td>
-                    </tr>
-                    <tr>
-                      <th>المدارس المضمومة</th>
-                      <td colspan="3">{{ formatList(page.env.schools_summary, ' • ', '—') }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-
-                <!-- 3. Models Distribution Summary inside Envelope -->
-                <div class="models-summary-box">
-                  <div class="models-summary-hdr">
-                    <span>توزيع النماذج الامتحانية داخل المظروف</span>
-                    <span class="font-mono models-count-tag">{{ modelEntries(page.env).length }} نموذجاً</span>
-                  </div>
-                  <div class="models-pills-wrap">
-                    <span
-                      v-for="([mCode, mCnt]) in modelEntries(page.env)"
-                      :key="mCode"
-                      class="model-chip-box font-mono"
-                    >
-                      <strong>{{ mCode }}</strong>: {{ mCnt }}
-                    </span>
-                    <span v-if="!modelEntries(page.env).length" class="text-caption">—</span>
-                  </div>
-                </div>
-
-                <!-- 4. Official 3-Column Custody & Sealing Signatures -->
-                <div class="signatures-grid">
-                  <div class="sign-cell">
-                    <div class="sign-title">مسؤول الطباعة والعدّ</div>
-                    <div class="sign-line">الاسم / التوقيع: ........................</div>
-                  </div>
-                  <div class="sign-cell">
-                    <div class="sign-title">لجنة التغليف والختم السري</div>
-                    <div class="sign-line">الاسم / التوقيع: ........................</div>
-                  </div>
-                  <div class="sign-cell">
-                    <div class="sign-title">استلام رئيس المركز الامتحاني</div>
-                    <div class="sign-line">الاسم / التوقيع: ........................</div>
-                  </div>
-                </div>
-              </div>
             </div>
           </template>
 
@@ -738,7 +591,7 @@ const props = defineProps({
   mode: { type: String, default: 'single_label' }, // 'single_label' | 'batch_labels' | 'center_manifest'
   envelopes: { type: Array, default: () => [] },
   meta: { type: Object, default: () => ({}) },
-  labelSize: { type: String, default: 'A5' },
+  labelSize: { type: String, default: 'A3_COVER' },
   includeSeparators: { type: Boolean, default: true },
   isReprint: { type: Boolean, default: false },
   centerName: { type: String, default: '' },
@@ -751,7 +604,7 @@ const loadingQr = ref(false)
 const printing = ref(false)
 const confirmingLabel = ref(false)
 const awaitingConfirmation = ref(false)
-const activeLabelSize = ref('A5')
+const activeLabelSize = ref('A3_COVER')
 const showSeparators = ref(true)
 const qrMap = ref({})
 const barcodeMap = ref({})
@@ -890,10 +743,13 @@ const dialogTitle = computed(() => {
   if (props.mode === 'center_manifest') {
     return `كشف تسليم المركز — ${resolvedCenterName.value}`
   }
+  const docTitle = activeLabelSize.value === 'ANSWER_ENV'
+    ? 'مظروف الإجابة المباشر'
+    : 'غلاف مظروف الأسئلة (A3)'
   if (props.mode === 'single_label' && primaryEnvelope.value) {
-    return `ملصق المظروف السري — ${primaryEnvelope.value.envelope_code}`
+    return `${docTitle} — ${primaryEnvelope.value.envelope_code}`
   }
-  return `ملصقات المظاريف الرسمية — ${props.meta?.examTitle || ''}`
+  return `${docTitle} — ${props.meta?.examTitle || ''}`
 })
 
 const dialogSubtitle = computed(() => {
@@ -903,7 +759,8 @@ const dialogSubtitle = computed(() => {
   if (props.mode === 'single_label' && primaryEnvelope.value) {
     return `${primaryEnvelope.value.examCenterName || ''} • نطاق الجلوس: ${primaryEnvelope.value.seat_from} ← ${primaryEnvelope.value.seat_to}`
   }
-  return `${props.envelopes.length} ملصق مظروف • ${showSeparators.value ? 'مع أوراق فاصلة للمراكز' : 'بدون أوراق فاصلة'}`
+  const unitLabel = activeLabelSize.value === 'ANSWER_ENV' ? 'مظروف إجابة مباشر' : 'غلاف مظروف أسئلة (A3)'
+  return `${props.envelopes.length} ${unitLabel} • ${showSeparators.value ? 'مع أوراق فاصلة للمراكز' : 'بدون أوراق فاصلة'}`
 })
 
 const modeIcon = computed(() => {
@@ -914,26 +771,26 @@ const modeIcon = computed(() => {
 
 const modeSummaryText = computed(() => {
   if (props.mode === 'center_manifest') return `كشف تسليم (${props.envelopes.length} مظروف)`
-  const modeLbl = activeLabelSize.value === 'A3_COVER'
-    ? 'غلاف A3'
-    : (activeLabelSize.value === 'ANSWER_ENV' ? 'مظروف الإجابة' : activeLabelSize.value)
-  if (props.mode === 'single_label') return `وثيقة فردية (${modeLbl})`
+  const modeLbl = activeLabelSize.value === 'ANSWER_ENV'
+    ? 'مظروف الإجابة المباشر'
+    : 'غلاف مظروف الأسئلة (A3)'
+  if (props.mode === 'single_label') return modeLbl
   return `${renderedLabelPages.value.length} صفحة طباعة (${modeLbl})`
 })
 
 const printButtonLabel = computed(() => {
   if (props.mode === 'center_manifest') return 'طباعة كشف التسليم'
-  if (props.mode === 'single_label') return 'طباعة ملصق المظروف'
-  return `طباعة جميع الملصقات (${renderedLabelPages.value.length} صفحة)`
+  if (props.mode === 'single_label') {
+    return activeLabelSize.value === 'ANSWER_ENV' ? 'طباعة مظروف الإجابة' : 'طباعة غلاف الأسئلة'
+  }
+  return activeLabelSize.value === 'ANSWER_ENV'
+    ? `طباعة مظاريف الإجابة (${renderedLabelPages.value.length} صفحة)`
+    : `طباعة أغلفة الأسئلة (${renderedLabelPages.value.length} صفحة)`
 })
 
 function formatList(arr, sep = '، ', fallback = '—') {
   if (!Array.isArray(arr) || !arr.length) return fallback
   return arr.join(sep)
-}
-
-function modelEntries(env) {
-  return Object.entries(env?.models_summary || {})
 }
 
 async function generateQrCodes() {
@@ -990,20 +847,14 @@ async function printDocument() {
   if (!printableContainerRef.value || printing.value) return
   printing.value = true
   try {
-    let pageRule = '@page { size: A5 landscape; margin: 6mm; }'
-    let minH = '132mm'
+    let pageRule = '@page { size: A3 landscape; margin: 8mm; }'
+    let minH = '278mm'
     if (props.mode === 'center_manifest') {
       pageRule = '@page { size: A4 landscape; margin: 8mm; }'
       minH = '186mm'
-    } else if (activeLabelSize.value === 'A3_COVER') {
-      pageRule = '@page { size: A3 landscape; margin: 8mm; }'
-      minH = '278mm'
     } else if (activeLabelSize.value === 'ANSWER_ENV') {
       pageRule = '@page { size: A4 landscape; margin: 10mm; }'
       minH = '186mm'
-    } else if (activeLabelSize.value === 'A4') {
-      pageRule = '@page { size: A4 portrait; margin: 10mm; }'
-      minH = '270mm'
     }
 
     const extraCss = `
@@ -1077,11 +928,11 @@ async function confirmSingleLabelPrinted() {
 }
 
 watch(
-  () => [props.modelValue, props.mode, props.envelopes],
+  () => [props.modelValue, props.mode, props.envelopes, props.labelSize],
   ([isOpen]) => {
     if (isOpen) {
-      const sz = String(props.labelSize || 'A5').toUpperCase()
-      activeLabelSize.value = ['A4', 'A3_COVER', 'ANSWER_ENV'].includes(sz) ? sz : 'A5'
+      const sz = String(props.labelSize || 'A3_COVER').toUpperCase()
+      activeLabelSize.value = sz === 'ANSWER_ENV' ? 'ANSWER_ENV' : 'A3_COVER'
       showSeparators.value = Boolean(props.includeSeparators)
       awaitingConfirmation.value = false
       generateQrCodes()
@@ -1115,30 +966,11 @@ watch(
   flex-direction: column;
 }
 
-.size-toggle-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-}
-
-.size-toggle-btn {
-  padding: 5px 12px;
-  border-radius: 6px;
-  border: none;
-  background: transparent;
-  color: #475569;
-  font-size: 0.76rem;
-  font-weight: 800;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.size-toggle-btn.is-active {
-  background: #ffffff;
-  color: rgb(var(--v-theme-primary));
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+.toolbar-divider {
+  width: 1px;
+  height: 24px;
+  background: rgba(var(--v-border-color), 0.22);
+  margin: 0 2px;
 }
 
 .docs-preview-stage {
@@ -1165,22 +997,6 @@ watch(
   margin-bottom: 0;
 }
 
-.sheet-a5-landscape {
-  width: 210mm;
-  max-width: 100%;
-  min-height: 145mm;
-  display: flex;
-  flex-direction: column;
-}
-
-.sheet-a4-portrait {
-  width: 210mm;
-  max-width: 100%;
-  min-height: 282mm;
-  display: flex;
-  flex-direction: column;
-}
-
 .sheet-a4-landscape {
   width: 285mm;
   max-width: 100%;
@@ -1200,56 +1016,6 @@ watch(
   background: #ffffff;
 }
 
-/* Proportional breathing room on tall A4 Portrait */
-.sheet-a4-portrait .sheet-double-frame {
-  padding: 20px 24px;
-}
-
-.sheet-a4-portrait .ministerial-spec-table {
-  font-size: 13.5px;
-  margin-bottom: 16px;
-}
-
-.sheet-a4-portrait .ministerial-spec-table th,
-.sheet-a4-portrait .ministerial-spec-table td {
-  padding: 10px 12px;
-}
-
-.sheet-a4-portrait .models-summary-box {
-  margin-bottom: 18px;
-}
-
-.sheet-a4-portrait .models-pills-wrap {
-  padding: 12px 14px;
-  gap: 8px;
-}
-
-.sheet-a4-portrait .signatures-grid {
-  margin-top: auto;
-  padding-top: 16px;
-}
-
-.sheet-a4-portrait .sign-cell {
-  min-height: 82px;
-  padding: 10px 12px;
-}
-
-.sheet-a4-portrait .separator-hero-box {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 40px 28px;
-}
-
-.sheet-a5-landscape .separator-hero-box {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.sheet-a5-landscape .signatures-grid,
 .sheet-a4-landscape .signatures-grid {
   margin-top: auto;
 }
@@ -1479,48 +1245,6 @@ watch(
 .sep-bar {
   color: #94a3b8;
   margin: 0 6px;
-}
-
-/* 3. Models Distribution Box */
-.models-summary-box {
-  border: 1px solid #334155;
-  border-radius: 3px;
-  overflow: hidden;
-  margin-bottom: 11px;
-}
-
-.models-summary-hdr {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #f1f5f9;
-  border-bottom: 1px solid #cbd5e1;
-  padding: 4px 10px;
-  font-size: 11.5px;
-  font-weight: 800;
-  color: #1e293b;
-}
-
-.models-count-tag {
-  font-size: 11px;
-  color: #0f172a;
-}
-
-.models-pills-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  padding: 7px 10px;
-}
-
-.model-chip-box {
-  border: 1px solid #64748b;
-  background: #f8fafc;
-  padding: 1px 7px;
-  border-radius: 3px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #0f172a;
 }
 
 /* 4. Custody Signatures */

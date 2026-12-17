@@ -35,7 +35,7 @@
         </div>
 
         <!-- Grouped Export Menu -->
-        <v-menu location="bottom end" offset="6">
+        <v-menu v-if="!previewOnly" location="bottom end" offset="6">
           <template #activator="{ props: menuProps }">
             <v-btn
               v-bind="menuProps"
@@ -90,6 +90,7 @@
 
         <!-- Primary Print Action -->
         <v-btn
+          v-if="!previewOnly"
           size="small"
           color="primary"
           variant="flat"
@@ -157,7 +158,7 @@
       </div>
 
       <!-- Group 2: Export Dropdown + Primary Print Button (Dialog Mode) -->
-      <div v-if="dialogMode" class="d-flex align-center gap-2 flex-wrap">
+      <div v-if="dialogMode && !previewOnly" class="d-flex align-center gap-2 flex-wrap">
         <v-menu location="bottom end" offset="6">
           <template #activator="{ props: menuProps }">
             <v-btn
@@ -297,6 +298,7 @@ import { printElementInIframe } from './utils/dialogPrintHelper'
 
 const props = defineProps({
   dialogMode: { type: Boolean, default: false },
+  previewOnly: { type: Boolean, default: false },
   examId: { type: [Number, String], default: null },
   versionId: { type: [Number, String], default: null },
   examData: { type: Object, default: null },

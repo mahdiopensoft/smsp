@@ -232,7 +232,7 @@ const DEFAULT_FORM = () => ({
   omr_qr_pattern: '{subject}P.{model}N{serial}',
   document_bundling_mode: 'separate_streams',
   include_envelope_label: true,
-  envelope_label_size: 'A5',
+  envelope_label_size: 'A3_COVER',
   include_separator_sheet: true,
   include_center_manifest: true,
   require_reprint_reason: true,
@@ -358,10 +358,6 @@ export default {
         bundlingOptions: [
           { text: 'مظاريف الأسئلة مستقلة عن مظاريف التظليل (OMR)', value: 'separate_streams' },
           { text: 'الأسئلة + أوراق التظليل معاً لكل مظروف', value: 'interleaved_per_envelope' },
-        ],
-        labelSizeOptions: [
-          { text: 'A5 أفقي', value: 'A5' },
-          { text: 'A4 عمودي', value: 'A4' },
         ],
       },
     }

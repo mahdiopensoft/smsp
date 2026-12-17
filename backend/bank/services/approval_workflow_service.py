@@ -222,20 +222,37 @@ def can_user_edit_question(question, user):
     return is_workflow_admin(user)
 
 
-def can_user_review_question(question, user):
+def is_self_review_blocked(question, user, workflow=None):
+    """Return True if workflow forbids the question creator from reviewing their own question."""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    if question.createdBy_id != user.id:
+        return False
+    wf = workflow
+    if wf is None and getattr(question, 'approval_workflow_id', None):
+        wf = getattr(question, 'approval_workflow', None)
+    if wf is None or getattr(wf, 'is_deleted', False) or not getattr(wf, 'is_active', True):
+        wf, _ = resolve_workflow_for_question(question, prefer_bound=True)
+    return bool(wf and not getattr(wf, 'allow_self_review', False))
+
+
+def can_user_review_question(question, user, workflow=None):
     if not user or not getattr(user, 'is_authenticated', False):
         return False
     if question.status not in (Question.StatusChoices.PENDING, Question.StatusChoices.DEPT_HEAD_REVIEW):
         return False
 
-    if is_workflow_admin(user):
-        return True
+    if is_self_review_blocked(question, user, workflow=workflow):
+        return False
 
     if question.current_reviewer_id and question.current_reviewer_id == user.id:
         return True
 
     stage = getattr(question, 'current_approval_stage', None)
     if stage and stage.backup_user_id and stage.backup_user_id == user.id:
+        return True
+
+    if is_workflow_admin(user):
         return True
 
     return False
@@ -384,21 +401,16 @@ def approve_current_stage(question_or_id, actor, checklist_data=None, comment=''
         if question.status not in (Question.StatusChoices.PENDING, Question.StatusChoices.DEPT_HEAD_REVIEW):
             raise ApprovalWorkflowError("لا يمكن اعتماد هذا السؤال لأنه ليس في حالة قيد المراجعة حالياً.")
 
-        if not can_user_review_question(question, actor):
+        workflow, stages = resolve_workflow_for_question(question, prefer_bound=True)
+        if is_self_review_blocked(question, actor, workflow=workflow):
             raise ApprovalWorkflowError(
-                "لا تملك صلاحية اعتماد هذه المرحلة؛ السؤال موكّل حالياً لمحكّم آخر.",
+                "لا يُسمح لمُعدّ السؤال بتحكيم واعتماد سؤاله بنفسه وفق سياسة المسار.",
                 status_code=403,
             )
 
-        workflow, stages = resolve_workflow_for_question(question, prefer_bound=True)
-        if (
-            workflow
-            and not workflow.allow_self_review
-            and question.createdBy_id == actor.id
-            and not is_workflow_admin(actor)
-        ):
+        if not can_user_review_question(question, actor, workflow=workflow):
             raise ApprovalWorkflowError(
-                "لا يُسمح لمُعدّ السؤال بتحكيم واعتماد سؤاله بنفسه وفق سياسة المسار.",
+                "لا تملك صلاحية اعتماد هذه المرحلة؛ السؤال موكّل حالياً لمحكّم آخر.",
                 status_code=403,
             )
 
@@ -950,7 +962,12 @@ def build_question_workflow_summary(question, user=None, stages_map=None):
             'state': st_state,
         })
 
-    can_review = can_user_review_question(question, user) if user else False
+    self_review_blocked = bool(
+        is_pending
+        and user
+        and is_self_review_blocked(question, user, workflow=wf)
+    )
+    can_review = can_user_review_question(question, user, workflow=wf) if user else False
     can_edit = can_user_edit_question(question, user) if user else False
     can_submit = can_user_submit_question(question, user) if user else False
     can_revoke_final = bool(
@@ -985,6 +1002,7 @@ def build_question_workflow_summary(question, user=None, stages_map=None):
         'returned_by_name': get_user_display_name(getattr(question, 'returned_by', None)),
         'returned_at': question.returned_at,
         'can_user_review': can_review,
+        'self_review_blocked': self_review_blocked,
         'can_user_edit': can_edit,
         'can_user_submit': can_submit,
         'can_user_revoke_final': can_revoke_final,
