@@ -256,27 +256,9 @@
                   </h3>
                 </div>
 
-                <!-- State 1: No Image Attached -->
+                <!-- Attached Image Card (Shown ONLY when an image/diagram is attached) -->
                 <div
-                  v-if="!q.image"
-                  class="compact-image-strip pa-2 px-3 rounded-lg d-flex align-center justify-space-between mb-3 cursor-pointer"
-                  @click="triggerImageUpload(qIndex)"
-                >
-                  <div class="d-flex align-center gap-2">
-                    <v-icon size="18" color="primary">mdi-image-plus-outline</v-icon>
-                    <span class="text-caption font-weight-bold image-strip-text">
-                      الصورة المساعدة: اضغط لإرفاق رسم توضيحي أو مخطط للسؤال (اختياري)
-                    </span>
-                  </div>
-                  <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">
-                    <v-icon start size="12">mdi-paperclip</v-icon>
-                    استعراض صورة
-                  </v-chip>
-                </div>
-
-                <!-- State 2: Image Attached -->
-                <div
-                  v-else
+                  v-if="q.image"
                   class="compact-helper-image-card pa-2 px-3 rounded-xl mb-3 d-flex align-center justify-space-between flex-wrap gap-2"
                 >
                   <div class="d-flex align-center gap-3">
@@ -307,6 +289,15 @@
                       :click="() => openImagePreview(q.image)"
                     />
                     <custom-btn
+                      label="من الأرشيف"
+                      icon="mdi-image-multiple-outline"
+                      variant="tonal"
+                      color="teal-darken-1"
+                      density="compact"
+                      class="font-weight-bold"
+                      :click="() => openMediaArchive(qIndex)"
+                    />
+                    <custom-btn
                       label="تغيير"
                       icon="mdi-swap-horizontal"
                       variant="tonal"
@@ -326,18 +317,64 @@
                   </div>
                 </div>
 
-                <!-- Scientific Formula & Question Text Editor -->
+                <!-- Scientific Formula & Question Text Editor (Unified Clean 4-Button Bar) -->
                 <scientific-formula-editor
                   :ref="(el) => setFormulaEditorRef(qIndex, el)"
                   v-model="q.text"
                   v-model:active-target="q.activeTarget"
                   :available-targets="getAvailableTargetsForQuestion(q, qIndex)"
                   label="نص السؤال"
-                  placeholder="اكتب صياغة السؤال هنا... يمكنك النقر على زر (شريط الأدوات والرموز العلمية) بالأعلى لإدراج أي معادلات رياضية أو كيميائية أو كتل برمجية بنقرة واحدة."
+                  placeholder="اكتب صياغة السؤال هنا... واستخدم الأزرار بالأعلى لإدراج معادلة بصرية أو آية قرآنية أو رسم علمي أو صورة."
                   :rows="4"
                   class="mb-2"
                   @insert-symbol="(payload) => onInsertSymbolForQuestion(qIndex, payload)"
-                />
+                >
+                  <template #extra-actions>
+                    <v-menu location="bottom end">
+                      <template #activator="{ props: studioMenuProps }">
+                        <v-btn
+                          v-bind="studioMenuProps"
+                          size="small"
+                          color="deep-purple-darken-1"
+                          variant="tonal"
+                          rounded="lg"
+                          class="font-weight-bold"
+                          prepend-icon="mdi-palette-swatch-outline"
+                          append-icon="mdi-menu-down"
+                        >
+                          رسوم 2D / 3D
+                        </v-btn>
+                      </template>
+                      <v-list density="compact" rounded="lg" class="py-1">
+                        <v-list-item prepend-icon="mdi-flash" title="فيزياء 2D (دوائر، قوى، بصريات)" @click="openScienceStudio('physics', qIndex)" />
+                        <v-list-item prepend-icon="mdi-hexagon-multiple-outline" title="كيمياء 2D (صيغ بنائية ومركبات)" @click="openScienceStudio('chemistry', qIndex)" />
+                        <v-list-item prepend-icon="mdi-brain" title="أحياء (تأشير تشريحي + مربع بانيت)" @click="openScienceStudio('biology', qIndex)" />
+                        <v-list-item prepend-icon="mdi-cube-scan" title="ثلاثي الأبعاد 3D (طباعة 300 DPI)" @click="openScienceStudio('3d', qIndex)" />
+                      </v-list>
+                    </v-menu>
+
+                    <v-menu location="bottom end">
+                      <template #activator="{ props: imgMenuProps }">
+                        <v-btn
+                          v-bind="imgMenuProps"
+                          size="small"
+                          color="primary"
+                          variant="tonal"
+                          rounded="lg"
+                          class="font-weight-bold"
+                          prepend-icon="mdi-image-multiple-outline"
+                          append-icon="mdi-menu-down"
+                        >
+                          صورة / أرشيف
+                        </v-btn>
+                      </template>
+                      <v-list density="compact" rounded="lg" class="py-1">
+                        <v-list-item prepend-icon="mdi-image-multiple-outline" title="اختيار / إدارة أرشيف صور الدرس" @click="openMediaArchive(qIndex)" />
+                        <v-list-item prepend-icon="mdi-upload" title="رفع صورة سريعة من الجهاز" @click="triggerImageUpload(qIndex)" />
+                      </v-list>
+                    </v-menu>
+                  </template>
+                </scientific-formula-editor>
               </div>
 
               <v-divider class="my-6 opacity-20" />
@@ -431,17 +468,30 @@
                     </div>
                   </div>
 
-                  <!-- Quick fx button to activate symbols for this option -->
+                  <!-- Quick Visual Math (WYSIWYG) button for this option (REQ-13) -->
                   <custom-btn
                     type="show"
                     :isIcon="true"
-                    :label="q.activeTarget?.id === `q_${qIndex}_opt_${oIndex}` ? 'هذا الخيار هو الوجهة النشطة لشريط الرموز' : 'إدراج رموز ومعادلات لهذا الخيار'"
-                    icon="mdi-function-variant"
-                    :color="q.activeTarget?.id === `q_${qIndex}_opt_${oIndex}` ? 'primary' : undefined"
-                    :variant="q.activeTarget?.id === `q_${qIndex}_opt_${oIndex}` ? 'flat' : 'tonal'"
+                    label="فتح محرر المعادلات البصري لهذا الخيار"
+                    icon="mdi-math-integral-box"
+                    color="indigo-darken-1"
+                    variant="tonal"
                     class="rounded-lg"
-                    :title="q.activeTarget?.id === `q_${qIndex}_opt_${oIndex}` ? 'هذا الخيار هو الوجهة النشطة لشريط الرموز' : 'إدراج رموز ومعادلات لهذا الخيار'"
-                    :click="() => { activateOptionFormula(qIndex, oIndex) }"
+                    title="فتح محرر المعادلات البصري لهذا الخيار"
+                    :click="() => { activateOptionVisualMath(qIndex, oIndex) }"
+                  />
+
+                  <!-- Quick Uthmani Quran button for this option (REQ-12) -->
+                  <custom-btn
+                    type="show"
+                    :isIcon="true"
+                    label="إدراج آية قرآنية بالرسم العثماني لهذا الخيار"
+                    icon="mdi-book-open-page-variant"
+                    color="teal-darken-1"
+                    variant="tonal"
+                    class="rounded-lg"
+                    title="إدراج آية قرآنية بالرسم العثماني لهذا الخيار"
+                    :click="() => { activateOptionQuran(qIndex, oIndex) }"
                   />
 
                   <!-- Correct Answer Badge -->
@@ -835,6 +885,53 @@
                 :disabled="!academicContext.unitId"
                 @update:model-value="onLessonChange"
               />
+
+              <!-- School Unit & Lesson Objectives + Deaf & Mute Support (Core unified auto-list — REQ-11) -->
+              <div v-if="academicContext.institution_type === 'school'" class="objectives-linker-box rounded-xl pa-3 mt-1 border">
+                <div class="d-flex align-center justify-space-between mb-1">
+                  <span class="text-caption font-weight-bold text-teal-darken-2 d-flex align-center gap-1">
+                    <v-icon size="16" color="teal-darken-1">mdi-target</v-icon>
+                    أهداف الوحدة والدرس (مهم للصم والبكم)
+                  </span>
+                  <custom-btn
+                    type="add"
+                    label="هدف جديد"
+                    variant="tonal"
+                    color="teal-darken-1"
+                    density="compact"
+                    :disabled="!academicContext.unitId"
+                    :click="openQuickObjectiveDialog"
+                  />
+                </div>
+
+                <auto-list
+                  v-model="currentActiveQuestion.schoolObjectives"
+                  name="LocalTextOption"
+                  :objects="objectiveAutoListItems"
+                  label="اختر هدف الوحدة أو الدرس المرتبط بالسؤال"
+                  cols="12"
+                  :add="false"
+                  :multiple="true"
+                  :disabled="!academicContext.unitId"
+                  @update:model-value="onQuestionObjectivesChanged"
+                />
+
+                <v-switch
+                  v-model="currentActiveQuestion.isSuitableForDeafMute"
+                  color="teal-darken-1"
+                  density="compact"
+                  inset
+                  hide-details
+                  class="mt-1"
+                >
+                  <template #label>
+                    <span class="text-caption font-weight-bold">
+                      <v-icon size="15" color="teal-darken-1" class="me-1">mdi-ear-hearing-off</v-icon>
+                      مناسب ومعتمد لفئة الصم والبكم
+                    </span>
+                  </template>
+                </v-switch>
+              </div>
             </div>
           </div>
 
@@ -1015,6 +1112,97 @@
       </div>
     </custom-dialog>
 
+    <!-- Academic Image Archive Drawer (REQ-17) -->
+    <AcademicImageArchiveDrawer
+      v-model="mediaArchiveDialog"
+      :academic-context="academicContext"
+      @select="onMediaAssetSelected"
+    />
+
+    <!-- Scientific & 3D Studios (REQ-14, REQ-15, REQ-16, REQ-18) -->
+    <PhysicsDiagramStudioDialog
+      v-model="physicsStudioDialog"
+      :academic-context="academicContext"
+      @saved="onMediaAssetSelected"
+    />
+    <ChemistryStructureStudioDialog
+      v-model="chemistryStudioDialog"
+      :academic-context="academicContext"
+      @saved="onMediaAssetSelected"
+    />
+    <BiologyStudioDialog
+      v-model="biologyStudioDialog"
+      :academic-context="academicContext"
+      @saved="onMediaAssetSelected"
+      @insert-text="onStudioInsertText"
+    />
+    <Studio3DDialog
+      v-model="studio3dDialog"
+      :academic-context="academicContext"
+      @saved="onMediaAssetSelected"
+    />
+
+    <!-- Quick Add Unit / Lesson Objective Dialog (Core unified custom-dialog + auto-list — REQ-11) -->
+    <custom-dialog
+      v-model="quickObjectiveDialog"
+      title="إضافة هدف وحدة / درس جديد"
+      width="560"
+      height="auto"
+    >
+      <v-row dense>
+        <auto-list
+          v-model="quickObjectiveForm.scope_type"
+          name="LocalTextOption"
+          :objects="quickObjectiveScopeOptions"
+          label="نطاق الهدف"
+          cols="6"
+          :add="false"
+        />
+        <auto-list
+          v-model="quickObjectiveForm.target_group"
+          name="LocalTextOption"
+          :objects="[
+            { text: 'مشترك (عام + الصم والبكم)', value: 'both' },
+            { text: 'مخصص لفئة الصم والبكم', value: 'deaf_mute' },
+            { text: 'التعليم العام فقط', value: 'general' },
+          ]"
+          label="الفئة المستهدفة"
+          cols="6"
+          :add="false"
+        />
+        <v-col cols="12">
+          <custom-text-note
+            v-model="quickObjectiveForm.description"
+            label="نص الهدف التربوي *"
+            :rows="3"
+          />
+        </v-col>
+        <v-col cols="12">
+          <v-switch
+            v-model="quickObjectiveForm.is_suitable_for_deaf_mute"
+            color="teal-darken-1"
+            inset
+            hide-details
+            label="معتمد ومناسب لفئة الصم والبكم"
+          />
+        </v-col>
+      </v-row>
+      <template #actions>
+        <v-btn variant="text" color="secondary" class="font-weight-bold" @click="quickObjectiveDialog = false">
+          إلغاء
+        </v-btn>
+        <custom-btn
+          type="save"
+          label="حفظ وربط بالسؤال"
+          color="teal-darken-1"
+          variant="flat"
+          :loading="savingQuickObjective"
+          :disabled="!quickObjectiveForm.description.trim()"
+          :click="saveQuickObjective"
+        />
+      </template>
+    </custom-dialog>
+
   </div>
 </template>
 
@@ -1023,7 +1211,13 @@ import api from "@/services/api";
 import { bankService } from "@/services/bankService";
 import ScientificFormulaEditor from "@/components/common/ScientificFormulaEditor.vue";
 import ApprovalTrackStepper from "@/pages/QuestionReview/components/ApprovalTrackStepper.vue";
+import AcademicImageArchiveDrawer from "@/components/common/AcademicImageArchiveDrawer.vue";
+import PhysicsDiagramStudioDialog from "@/components/common/PhysicsDiagramStudioDialog.vue";
+import ChemistryStructureStudioDialog from "@/components/common/ChemistryStructureStudioDialog.vue";
+import BiologyStudioDialog from "@/components/common/BiologyStudioDialog.vue";
+import Studio3DDialog from "@/components/common/Studio3DDialog.vue";
 import { parseScientificMarkup, ensureKaTeXLoaded } from "@/utils/scientificRenderer";
+import { BLOOM_SELECT_OPTIONS } from "@/utils/bloomConstants";
 
 export default {
   name: "QuestionNewView",
@@ -1031,6 +1225,11 @@ export default {
   components: {
     ScientificFormulaEditor,
     ApprovalTrackStepper,
+    AcademicImageArchiveDrawer,
+    PhysicsDiagramStudioDialog,
+    ChemistryStructureStudioDialog,
+    BiologyStudioDialog,
+    Studio3DDialog,
   },
 
   data() {
@@ -1049,6 +1248,22 @@ export default {
 
       activeQuestionIndex: 0,
       activeImageQuestionIndex: null,
+      mediaArchiveDialog: false,
+      mediaArchiveTargetIndex: 0,
+      physicsStudioDialog: false,
+      chemistryStudioDialog: false,
+      biologyStudioDialog: false,
+      studio3dDialog: false,
+      availableObjectives: [],
+      loadingObjectives: false,
+      quickObjectiveDialog: false,
+      savingQuickObjective: false,
+      quickObjectiveForm: {
+        scope_type: "lesson",
+        target_group: "both",
+        description: "",
+        is_suitable_for_deaf_mute: true,
+      },
       previewImageDialog: false,
       previewImageSrc: "",
 
@@ -1164,14 +1379,7 @@ export default {
         { text: "متوسط", value: 2 },
         { text: "صعب", value: 3 },
       ],
-      bloomLevels: [
-        { text: "تذكر", value: "تذكر" },
-        { text: "فهم", value: "فهم" },
-        { text: "تطبيق", value: "تطبيق" },
-        { text: "تحليل", value: "تحليل" },
-        { text: "تقييم", value: "تقييم" },
-        { text: "ابتكار", value: "ابتكار" },
-      ],
+      bloomLevels: [...BLOOM_SELECT_OPTIONS],
       rules: {
         required: (v) => !!v || v === 0 || "هذا الحقل مطلوب",
         positive: (v) => (v && v > 0) || "يجب أن تكون القيمة أكبر من صفر",
@@ -1180,6 +1388,19 @@ export default {
   },
 
   computed: {
+    objectiveAutoListItems() {
+      return (this.availableObjectives || []).map((o) => ({
+        text: o.display_label || `${o.code ? `(${o.code}) ` : ""}${o.description}`,
+        value: o.id,
+      }));
+    },
+    quickObjectiveScopeOptions() {
+      const opts = [{ text: "هدف على مستوى الوحدة", value: "unit" }];
+      if (this.academicContext.lessonId) {
+        opts.unshift({ text: "هدف على مستوى الدرس", value: "lesson" });
+      }
+      return opts;
+    },
     currentActiveQuestion() {
       if (this.questions[this.activeQuestionIndex]) {
         return this.questions[this.activeQuestionIndex];
@@ -1301,7 +1522,13 @@ export default {
     // === SCIENTIFIC FORMULA HELPERS ===
     hasScientificMarkup(text) {
       if (!text || typeof text !== "string") return false;
-      return text.includes("$") || text.includes("\\") || /([A-Za-z]\^[0-9]|[A-Za-z]_[0-9]|->|⇌)/.test(text);
+      return (
+        text.includes("$") ||
+        text.includes("\\") ||
+        text.includes("[[quran") ||
+        text.includes("﴿") ||
+        /([A-Za-z]\^[0-9]|[A-Za-z]_[0-9]|->|⇌)/.test(text)
+      );
     },
 
     renderOptionMarkup(text) {
@@ -1310,7 +1537,11 @@ export default {
 
     renderSnippet(text) {
       if (!text) return "";
-      const plain = text.replace(/<[^>]*>/g, "").replace(/\$+/g, "").trim();
+      const plain = text
+        .replace(/\[\[\/?quran(?:-block)?(?::[^\]]*)?\]\]/g, "")
+        .replace(/<[^>]*>/g, "")
+        .replace(/\$+/g, "")
+        .trim();
       return plain.length > 60 ? plain.substring(0, 60) + "..." : plain;
     },
 
@@ -1374,6 +1605,22 @@ export default {
       }
     },
 
+    activateOptionQuran(qIndex, oIndex) {
+      this.setActiveTarget(qIndex, oIndex);
+      const editorRef = this.formulaEditorRefs[qIndex];
+      if (editorRef && typeof editorRef.openQuranPicker === "function") {
+        editorRef.openQuranPicker();
+      }
+    },
+
+    activateOptionVisualMath(qIndex, oIndex) {
+      this.setActiveTarget(qIndex, oIndex);
+      const editorRef = this.formulaEditorRefs[qIndex];
+      if (editorRef && typeof editorRef.openVisualMath === "function") {
+        editorRef.openVisualMath();
+      }
+    },
+
     activateEssayFormula(qIndex) {
       this.setEssayActiveTarget(qIndex);
       const editorRef = this.formulaEditorRefs[qIndex];
@@ -1403,10 +1650,12 @@ export default {
       const dollarCountBefore = (original.match(/\$/g) || []).length;
       const isInsideMath = dollarCountBefore % 2 === 1;
       const isLatex =
+        !item.rawInsert &&
         (textToInsert.includes("\\") || textToInsert.includes("^") || textToInsert.includes("_")) &&
         !textToInsert.startsWith("$") &&
         !textToInsert.startsWith("`") &&
-        !textToInsert.startsWith("\n|");
+        !textToInsert.startsWith("\n|") &&
+        !textToInsert.startsWith("[[quran");
 
       if (!isInsideMath && isLatex) {
         textToInsert = `$${textToInsert}$`;
@@ -1593,6 +1842,7 @@ export default {
       const reader = new FileReader();
       reader.onload = (e) => {
         targetQ.image = e.target.result;
+        targetQ.mediaAssetId = null;
         this.$alert("success", { message: "تم إرفاق الصورة المساعدة بنجاح" });
       };
       reader.readAsDataURL(file);
@@ -1601,7 +1851,36 @@ export default {
     removeImage(qIndex) {
       if (this.questions[qIndex]) {
         this.questions[qIndex].image = "";
+        this.questions[qIndex].mediaAssetId = null;
       }
+    },
+
+    openMediaArchive(qIndex) {
+      this.mediaArchiveTargetIndex = qIndex;
+      this.mediaArchiveDialog = true;
+    },
+
+    openScienceStudio(studioType, qIndex) {
+      this.mediaArchiveTargetIndex = qIndex;
+      if (studioType === "physics") this.physicsStudioDialog = true;
+      else if (studioType === "chemistry") this.chemistryStudioDialog = true;
+      else if (studioType === "biology") this.biologyStudioDialog = true;
+      else if (studioType === "3d") this.studio3dDialog = true;
+    },
+
+    onStudioInsertText(snippet) {
+      const targetQ = this.questions[this.mediaArchiveTargetIndex];
+      if (!targetQ || !snippet) return;
+      targetQ.text = (targetQ.text || "") + snippet;
+      this.$alert("success", { message: "تم إدراج المحتوى العلمي في نص السؤال بنجاح" });
+    },
+
+    onMediaAssetSelected(asset) {
+      const targetQ = this.questions[this.mediaArchiveTargetIndex];
+      if (!targetQ || !asset) return;
+      targetQ.image = asset.file_url || "";
+      targetQ.mediaAssetId = asset.id || null;
+      this.$alert("success", { message: `تم إدراج الصورة «${asset.title}» من أرشيف الوسائط الأكاديمي` });
     },
 
     openImagePreview(src) {
@@ -1896,12 +2175,93 @@ export default {
       this.academicContext.learningOutcomeId = null;
       this.persistAcademicAndSpecs();
       this.refreshResolvedWorkflow();
+      this.fetchUnitLessonObjectives();
     },
 
     onLessonChange() {
       if (this.isLoadingQuestion || this.isPreservingState) return;
       this.persistAcademicAndSpecs();
       this.refreshResolvedWorkflow();
+      this.fetchUnitLessonObjectives();
+    },
+
+    async fetchUnitLessonObjectives() {
+      if (this.academicContext.institution_type !== "school" || !this.academicContext.unitId) {
+        this.availableObjectives = [];
+        return;
+      }
+      this.loadingObjectives = true;
+      try {
+        const params = {
+          unit_id: this.academicContext.unitId,
+          include_unit_objectives: "true",
+        };
+        if (this.academicContext.lessonId) {
+          params.lesson_id = this.academicContext.lessonId;
+        }
+        const resp = await api.get("/api/academic/school-learning-outcomes/", { params });
+        const raw = resp?.data;
+        this.availableObjectives = Array.isArray(raw) ? raw : (raw?.results || raw?.data || []);
+      } catch {
+        this.availableObjectives = [];
+      } finally {
+        this.loadingObjectives = false;
+      }
+    },
+
+    onQuestionObjectivesChanged(selectedIds) {
+      if (!Array.isArray(selectedIds) || selectedIds.length === 0) return;
+      const hasDeafMuteObj = this.availableObjectives.some(
+        (obj) => selectedIds.includes(obj.id) && obj.is_suitable_for_deaf_mute
+      );
+      if (hasDeafMuteObj && this.currentActiveQuestion) {
+        this.currentActiveQuestion.isSuitableForDeafMute = true;
+      }
+    },
+
+    openQuickObjectiveDialog() {
+      this.quickObjectiveForm = {
+        scope_type: this.academicContext.lessonId ? "lesson" : "unit",
+        target_group: "both",
+        description: "",
+        is_suitable_for_deaf_mute: true,
+      };
+      this.quickObjectiveDialog = true;
+    },
+
+    async saveQuickObjective() {
+      if (!this.academicContext.unitId || !this.quickObjectiveForm.description.trim()) return;
+      this.savingQuickObjective = true;
+      try {
+        const payload = {
+          school_subject: this.academicContext.subjectId || null,
+          unit: this.academicContext.unitId,
+          lesson: this.quickObjectiveForm.scope_type === "lesson" ? this.academicContext.lessonId : null,
+          scope_type: this.quickObjectiveForm.scope_type,
+          target_group: this.quickObjectiveForm.target_group,
+          is_suitable_for_deaf_mute: this.quickObjectiveForm.is_suitable_for_deaf_mute,
+          description: this.quickObjectiveForm.description.trim(),
+        };
+        const resp = await api.post("/api/academic/school-learning-outcomes/", payload);
+        const created = resp?.data?.data || resp?.data;
+        this.quickObjectiveDialog = false;
+        await this.fetchUnitLessonObjectives();
+        if (created?.id && this.currentActiveQuestion) {
+          const cur = Array.isArray(this.currentActiveQuestion.schoolObjectives)
+            ? [...this.currentActiveQuestion.schoolObjectives]
+            : [];
+          if (!cur.includes(created.id)) cur.push(created.id);
+          this.currentActiveQuestion.schoolObjectives = cur;
+          if (created.is_suitable_for_deaf_mute) {
+            this.currentActiveQuestion.isSuitableForDeafMute = true;
+          }
+        }
+        this.$alert("success", { message: "تم حفظ الهدف التربوي وربطه بالسؤال بنجاح" });
+      } catch {
+        this.$alert("errorData", { message: "تعذر حفظ الهدف التربوي" });
+      } finally {
+        this.savingQuickObjective = false;
+      }
     },
 
     // === PERSISTENCE & WORKFLOW RESOLUTION HELPERS ===
@@ -2026,6 +2386,7 @@ export default {
 
           setTimeout(() => {
             this.isLoadingQuestion = false;
+            this.fetchUnitLessonObjectives();
           }, 350);
         }
       } catch (e) {
@@ -2057,6 +2418,9 @@ export default {
         firstQ.defaultScore = q.defaultMark || 1;
         firstQ.expectedTimeMinutes = q.expected_time_minutes || 1;
         firstQ.image = q.image || "";
+        firstQ.mediaAssetId = q.media_asset || null;
+        firstQ.schoolObjectives = Array.isArray(q.school_objectives) ? q.school_objectives : [];
+        firstQ.isSuitableForDeafMute = Boolean(q.is_suitable_for_deaf_mute);
 
         const typeMap = {
           "Single Choice": "single_choice",
@@ -2111,6 +2475,7 @@ export default {
             lessonId: this.academicContext.lessonId,
             learningOutcomeId: this.academicContext.learningOutcomeId,
           };
+          this.fetchUnitLessonObjectives();
         } else if (this.academicContext.institution_type === "institute") {
           this.instituteState = {
             instituteFieldId: this.academicContext.instituteFieldId,
@@ -2277,7 +2642,10 @@ export default {
             bloomLevel: q.bloomLevel,
             defaultMark: q.defaultScore,
             expected_time_minutes: q.expectedTimeMinutes,
-            image: q.image || null,
+            image: q.mediaAssetId ? null : (q.image || null),
+            media_asset: q.mediaAssetId || null,
+            school_objectives: Array.isArray(q.schoolObjectives) ? q.schoolObjectives : [],
+            is_suitable_for_deaf_mute: Boolean(q.isSuitableForDeafMute),
             options: optionsPayload,
           };
 
@@ -2296,7 +2664,10 @@ export default {
         const questionsPayload = this.questions.map((q) => {
           const questionData = {
             content: q.text,
-            image: q.image || "",
+            image: q.mediaAssetId ? "" : (q.image || ""),
+            media_asset: q.mediaAssetId || null,
+            school_objectives: Array.isArray(q.schoolObjectives) ? q.schoolObjectives : [],
+            is_suitable_for_deaf_mute: Boolean(q.isSuitableForDeafMute),
             questionType: this.mapQuestionType(q.type),
             institution_type: this.academicContext.institution_type || "school",
             difficulty: q.difficulty,

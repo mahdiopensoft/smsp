@@ -1,0 +1,94 @@
+/* Official King Fahd Glorious Quran Printing Complex (KFGQPC) Hafs Uthmani Font — 100% Offline (REQ-12) */
+@font-face {
+  font-family: 'UthmanicHafs';
+  src: url('/fonts/UthmanicHafs.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.v-application .quran-uthmani-text,
+.v-application .quran-verse-inline,
+.v-application .quran-verse-block,
+.quran-uthmani-text,
+.quran-verse-inline,
+.quran-verse-block {
+  font-family: 'UthmanicHafs', 'Traditional Arabic', serif !important;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "rlig" 1 !important;
+  direction: rtl !important;
+  unicode-bidi: isolate;
+  font-weight: 400 !important;
+  font-style: normal !important;
+  letter-spacing: 0 !important;
+  word-spacing: 2px;
+}
+
+.v-application .quran-verse-inline,
+.quran-verse-inline {
+  display: inline;
+  font-size: 24px !important;
+  line-height: 2.35 !important;
+  color: inherit;
+}
+
+.v-application .quran-verse-block,
+.quran-verse-block {
+  display: block;
+  margin: 10px 0;
+  padding: 14px 18px;
+  text-align: center;
+  font-size: 26px !important;
+  line-height: 2.45 !important;
+  background: linear-gradient(180deg, rgba(15, 118, 110, 0.045) 0%, rgba(15, 118, 110, 0.015) 100%);
+  border: 1px solid rgba(15, 118, 110, 0.22);
+  border-right: 4px solid #0f766e;
+  border-radius: 10px;
+}
+
+.v-application .quran-uthmani-text.preview-verse-text,
+.quran-uthmani-text.preview-verse-text {
+  font-size: 28px !important;
+  line-height: 2.45 !important;
+}
+
+.v-application .quran-word-chip.quran-uthmani-text,
+.quran-word-chip.quran-uthmani-text {
+  font-size: 21px !important;
+  line-height: 1.95 !important;
+}
+
+.v-application .quran-ref-badge,
+.quran-ref-badge {
+  font-family: 'Tajawal', 'Almarai', 'Cairo', sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #0f766e;
+  background: rgba(15, 118, 110, 0.1);
+  padding: 2px 8px;
+  border-radius: 6px;
+  margin-inline-start: 6px;
+  vertical-align: middle;
+  white-space: nowrap;
+  display: inline-block;
+}
+
+/* Smaller sizing inside compact MCQ option previews */
+.option-formula-preview .quran-verse-inline,
+.option-formula-preview .quran-uthmani-text {
+  font-size: 20px !important;
+  line-height: 2.1 !important;
+}
+
+@media print {
+  .quran-verse-block {
+    background: transparent !important;
+    border: none !important;
+    border-right: 2px solid #000000 !important;
+    padding: 4px 10px !important;
+  }
+  .quran-ref-badge {
+    color: #000000 !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+}

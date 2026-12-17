@@ -57,7 +57,7 @@ function clampSafePngDpi(widthMm: number, heightMm: number, requestedDpi: number
 
 const imageDataUrlCache = new Map<string, string>()
 const crispInkDataUrlCache = new Map<string, string>()
-let cachedFontCssPromise: Promise<{ regularDataUrl: string; boldDataUrl: string }> | null = null
+let cachedFontCssPromise: Promise<{ regularDataUrl: string; boldDataUrl: string; uthmaniDataUrl: string }> | null = null
 
 // Precomputed laser-print crisp-ink tone curve (maps <=105 -> 0 pure black, >=215 -> 255 pure white)
 const CRISP_INK_LUT = new Uint8ClampedArray(256)
@@ -177,12 +177,13 @@ async function fetchAsDataUrlCached(url: string): Promise<string> {
   return url
 }
 
-async function loadEmbeddedFonts(): Promise<{ regularDataUrl: string; boldDataUrl: string }> {
+async function loadEmbeddedFonts(): Promise<{ regularDataUrl: string; boldDataUrl: string; uthmaniDataUrl: string }> {
   if (!cachedFontCssPromise) {
     cachedFontCssPromise = Promise.all([
       fetchAsDataUrlCached('/fonts/MinistryArabic-Regular.ttf'),
       fetchAsDataUrlCached('/fonts/MinistryArabic-Bold.ttf'),
-    ]).then(([regularDataUrl, boldDataUrl]) => ({ regularDataUrl, boldDataUrl }))
+      fetchAsDataUrlCached('/fonts/UthmanicHafs.ttf'),
+    ]).then(([regularDataUrl, boldDataUrl, uthmaniDataUrl]) => ({ regularDataUrl, boldDataUrl, uthmaniDataUrl }))
   }
   return cachedFontCssPromise
 }
@@ -250,14 +251,18 @@ function buildExportEmbeddedCss(opts: {
   isLtr: boolean
   regularFontUrl: string
   boldFontUrl: string
+  uthmaniFontUrl?: string
 }): string {
-  const { isA3, isLtr, regularFontUrl, boldFontUrl } = opts
+  const { isA3, isLtr, regularFontUrl, boldFontUrl, uthmaniFontUrl = '' } = opts
   let shared = buildOfficialQuestionPaperSharedCss()
   if (regularFontUrl.startsWith('data:')) {
     shared = shared.replace(/url\(['"]?\/fonts\/MinistryArabic-Regular\.ttf['"]?\)/g, `url('${regularFontUrl}')`)
   }
   if (boldFontUrl.startsWith('data:')) {
     shared = shared.replace(/url\(['"]?\/fonts\/MinistryArabic-Bold\.ttf['"]?\)/g, `url('${boldFontUrl}')`)
+  }
+  if (uthmaniFontUrl.startsWith('data:')) {
+    shared = shared.replace(/url\(['"]?\/fonts\/UthmanicHafs\.ttf['"]?\)/g, `url('${uthmaniFontUrl}')`)
   }
 
   return `
@@ -435,7 +440,7 @@ async function renderOfficialPaperCanvases(
     .forEach((el) => el.remove())
 
   // Load fonts & inline all images in parallel
-  const [{ regularDataUrl, boldDataUrl }] = await Promise.all([
+  const [{ regularDataUrl, boldDataUrl, uthmaniDataUrl }] = await Promise.all([
     loadEmbeddedFonts(),
     inlineCloneImages(clonedRoot),
   ])
@@ -445,6 +450,7 @@ async function renderOfficialPaperCanvases(
     isLtr,
     regularFontUrl: regularDataUrl,
     boldFontUrl: boldDataUrl,
+    uthmaniFontUrl: uthmaniDataUrl,
   })
 
   const pageNodes: HTMLElement[] = []
@@ -724,7 +730,7 @@ async function renderSvgSheetToCanvas(
 
   // Inline all <image> href/xlink:href (e.g. /yemen_calligraphy.svg, emblem, photo, QR, barcode)
   const svgImgs = Array.from(clone.querySelectorAll('image'))
-  const [{ regularDataUrl, boldDataUrl }] = await Promise.all([
+  const [{ regularDataUrl, boldDataUrl, uthmaniDataUrl }] = await Promise.all([
     loadEmbeddedFonts(),
     Promise.all(
       svgImgs.map(async (imgEl) => {
@@ -738,7 +744,7 @@ async function renderSvgSheetToCanvas(
     ),
   ])
 
-  // Inject embedded MinistryArabic @font-face inside <defs><style> so SVG rasterizes crisp Arabic
+  // Inject embedded MinistryArabic + UthmanicHafs @font-face inside <defs><style> so SVG rasterizes crisp Arabic & Quran
   const fontStyle = document.createElementNS('http://www.w3.org/2000/svg', 'style')
   fontStyle.textContent = `
     @font-face {
@@ -751,6 +757,12 @@ async function renderSvgSheetToCanvas(
       font-family: 'MinistryArabic';
       src: url('${boldDataUrl}') format('truetype');
       font-weight: 700;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'UthmanicHafs';
+      src: url('${uthmaniDataUrl}') format('truetype');
+      font-weight: 400;
       font-style: normal;
     }
   `

@@ -3,6 +3,47 @@
 /* --- Global Overrides --- */
 :root {
     --v-font-family: "Tajawal", sans-serif !important;
+    --keyboard-zindex: 99999 !important;
+}
+
+/* Ensure MathLive virtual keyboard & popovers ALWAYS float cleanly above Vuetify custom-dialog overlays */
+.ML__keyboard,
+.ML__popover {
+    z-index: 99999 !important;
+}
+
+/* Guarantee crisp Arabic mathematical equations inside KaTeX (both classic LTR and authentic Yemeni RTL!) */
+.katex,
+.katex .katex-html {
+    direction: ltr !important;
+    unicode-bidi: isolate !important;
+}
+.katex .mord.text,
+.katex .text,
+.katex .mtext {
+    unicode-bidi: isolate !important;
+    display: inline-block;
+}
+.katex-arabic-rtl {
+    display: inline-block;
+    direction: ltr !important;
+    unicode-bidi: isolate !important;
+}
+.katex-arabic-rtl .katex {
+    display: inline-block;
+}
+.katex-arabic-rtl .katex-html {
+    display: inline-block;
+    transform: scaleX(-1);
+}
+.katex-arabic-rtl .katex-html .mord.text,
+.katex-arabic-rtl .katex-html .ar-unmirror {
+    display: inline-block;
+    transform: scaleX(-1);
+    unicode-bidi: isolate !important;
+}
+.katex-arabic-rtl .katex-html .mord.text * {
+    transform: none !important;
 }
 
 /* --- Global Base & Typography --- */
@@ -27,18 +68,18 @@ body {
 
 }
 
-/* Global Font Override (strictly exclude official millimeter-calibrated exam papers & SVGs) */
+/* Global Font Override (strictly exclude official exam papers, SVGs, Uthmani Quran script, KaTeX & MathLive) */
 .v-application,
-.v-application *:not(svg, svg *, .yemeni-official-question-paper, .yemeni-official-question-paper *) {
+.v-application *:not(svg, svg *, .yemeni-official-question-paper, .yemeni-official-question-paper *, .quran-uthmani-text, .quran-uthmani-text *, .quran-verse-inline, .quran-verse-inline *, .quran-verse-block, .quran-verse-block *, .katex, .katex *, math-field, math-field *) {
     font-family: "Tajawal", sans-serif !important;
 }
 
-/* Force Tajawal globally except for icons, SVG graphics, and official exam papers */
-*:not(svg, svg *, .v-icon, .mdi, [class*="mdi-"], .yemeni-official-question-paper, .yemeni-official-question-paper *) {
+/* Force Tajawal globally except for icons, SVG graphics, official exam papers, Uthmani Quran script, and Math fonts */
+*:not(svg, svg *, .v-icon, .mdi, [class*="mdi-"], .yemeni-official-question-paper, .yemeni-official-question-paper *, .quran-uthmani-text, .quran-uthmani-text *, .quran-verse-inline, .quran-verse-inline *, .quran-verse-block, .quran-verse-block *, .katex, .katex *, math-field, math-field *) {
     font-family: "Tajawal", sans-serif !important;
 }
 
-*:not(svg, svg *, h1, h2, h3, h4, h5, h6, p, small, strong, .v-icon, tr, td, .text-caption, .yemeni-official-question-paper, .yemeni-official-question-paper *) {
+*:not(svg, svg *, h1, h2, h3, h4, h5, h6, p, small, strong, .v-icon, tr, td, .text-caption, .yemeni-official-question-paper, .yemeni-official-question-paper *, .quran-uthmani-text, .quran-uthmani-text *, .quran-verse-inline, .quran-verse-inline *, .quran-verse-block, .quran-verse-block *, .katex, .katex *, math-field, math-field *) {
     font-size: 13px !important;
 }
 

@@ -17,6 +17,11 @@ from exams.models.ExamModelRegionAssignment import ExamModelRegionAssignment
 from exams.serializers.Exam import ExamSerializer
 from bank.models.Question import Question
 from bank.models.Answer import Answer
+from bank.utils.bloom import (
+    normalize_bloom_level,
+    get_bloom_percentage_from_blueprint,
+    build_default_bloom_distribution,
+)
 from django.db.models import Q
 from academic.models.universities.UniversityLesson import UniversityLesson as Lesson
 from academic.models.universities.UniversityUnit import UniversityUnit as Unit
@@ -166,6 +171,20 @@ class ExamCreateMVS(AllMVS):
                 candidate_qs = candidate_qs.exclude(lesson__unit_id__in=ex_unit_ids)
             if ex_lesson_ids:
                 candidate_qs = candidate_qs.exclude(lesson_id__in=ex_lesson_ids)
+
+        # REQ-11: Filter for Deaf & Mute student group or specific Unit/Lesson objectives
+        target_student_group = (data.get('target_student_group') or '').strip().lower()
+        if target_student_group == 'deaf_mute':
+            candidate_qs = candidate_qs.filter(
+                Q(is_suitable_for_deaf_mute=True)
+                | Q(school_objectives__is_suitable_for_deaf_mute=True)
+            ).distinct()
+
+        objective_ids = data.get('objective_ids') or data.get('school_objective_ids') or []
+        if isinstance(objective_ids, (list, tuple)) and objective_ids:
+            clean_obj_ids = [int(x) for x in objective_ids if str(x).isdigit()]
+            if clean_obj_ids:
+                candidate_qs = candidate_qs.filter(school_objectives__id__in=clean_obj_ids).distinct()
 
         # Exclude previously used questions if requested
         exclude_previously_used = data.get('exclude_previously_used', False)
@@ -980,7 +999,7 @@ class ExamCreateMVS(AllMVS):
         lesson_id = data.get('lessonId')
         scope = data.get('scope', 'lesson')  # 'lesson', 'unit', 'all'
         difficulty = data.get('difficulty')
-        bloom_level = data.get('bloomLevel')
+        bloom_level = normalize_bloom_level(data.get('bloomLevel'))
         q_type = data.get('questionType')
         exclude_ids = data.get('excludeIds', [])
         search_query = data.get('searchQuery', '').strip()
@@ -1125,7 +1144,7 @@ class ExamCreateMVS(AllMVS):
         content = data.get('content', '').strip()
         q_type = data.get('questionType') or 'Single Choice'
         difficulty = int(data.get('difficulty', 2))
-        bloom_level = data.get('bloomLevel') or 'تطبيق'
+        bloom_level = normalize_bloom_level(data.get('bloomLevel'), default='تطبيق')
         default_mark = float(data.get('defaultMark', 1.0))
         unit_id = data.get('unitId')
         lesson_id = data.get('lessonId')
@@ -1346,14 +1365,7 @@ class ExamCreateMVS(AllMVS):
             {"name": "متوسط", "percentage": 50, "color": "warning"},
             {"name": "صعب", "percentage": 20, "color": "error"}
         ]
-        bloom_distribution = [
-            {"name": "تذكر", "percentage": 20, "color": "info"},
-            {"name": "فهم", "percentage": 25, "color": "success"},
-            {"name": "تطبيق", "percentage": 25, "color": "primary"},
-            {"name": "تحليل", "percentage": 15, "color": "warning"},
-            {"name": "تقييم", "percentage": 10, "color": "deep-orange"},
-            {"name": "ابتكار", "percentage": 5, "color": "error"}
-        ]
+        bloom_distribution = build_default_bloom_distribution(exam.examGenerationSetting)
 
         if exam.examGenerationSetting:
             s = exam.examGenerationSetting
@@ -1361,14 +1373,6 @@ class ExamCreateMVS(AllMVS):
                 {"name": "سهل", "percentage": s.easyPercentage, "color": "success"},
                 {"name": "متوسط", "percentage": s.mediumPercentage, "color": "warning"},
                 {"name": "صعب", "percentage": s.hardPercentage, "color": "error"}
-            ]
-            bloom_distribution = [
-                {"name": "تذكر", "percentage": s.rememberPercentage, "color": "info"},
-                {"name": "فهم", "percentage": s.understandPercentage, "color": "success"},
-                {"name": "تطبيق", "percentage": s.applyPercentage, "color": "primary"},
-                {"name": "تحليل", "percentage": s.analyzePercentage, "color": "warning"},
-                {"name": "تقييم", "percentage": s.evaluatePercentage, "color": "deep-orange"},
-                {"name": "ابتكار", "percentage": s.createPercentage, "color": "error"}
             ]
 
         # Extract units distribution and types from existing question appearances
@@ -1613,12 +1617,12 @@ class ExamCreateMVS(AllMVS):
                     easyPercentage=next((d.get('percentage', 0) for d in diff_bp if d.get('name') == 'سهل'), 30),
                     mediumPercentage=next((d.get('percentage', 0) for d in diff_bp if d.get('name') == 'متوسط'), 50),
                     hardPercentage=next((d.get('percentage', 0) for d in diff_bp if d.get('name') == 'صعب'), 20),
-                    rememberPercentage=next((b.get('percentage', 0) for b in bloom_bp if b.get('name') == 'تذكر'), 0) if bloom_enabled else 0,
-                    understandPercentage=next((b.get('percentage', 0) for b in bloom_bp if b.get('name') == 'فهم'), 0) if bloom_enabled else 0,
-                    applyPercentage=next((b.get('percentage', 0) for b in bloom_bp if b.get('name') == 'تطبيق'), 0) if bloom_enabled else 0,
-                    analyzePercentage=next((b.get('percentage', 0) for b in bloom_bp if b.get('name') == 'تحليل'), 0) if bloom_enabled else 0,
-                    evaluatePercentage=next((b.get('percentage', 0) for b in bloom_bp if b.get('name') == 'تقويم'), 0) if bloom_enabled else 0,
-                    createPercentage=next((b.get('percentage', 0) for b in bloom_bp if b.get('name') == 'إبداع'), 0) if bloom_enabled else 0,
+                    rememberPercentage=get_bloom_percentage_from_blueprint(bloom_bp, 'تذكر', 0) if bloom_enabled else 0,
+                    understandPercentage=get_bloom_percentage_from_blueprint(bloom_bp, 'فهم', 0) if bloom_enabled else 0,
+                    applyPercentage=get_bloom_percentage_from_blueprint(bloom_bp, 'تطبيق', 0) if bloom_enabled else 0,
+                    analyzePercentage=get_bloom_percentage_from_blueprint(bloom_bp, 'تحليل', 0) if bloom_enabled else 0,
+                    evaluatePercentage=get_bloom_percentage_from_blueprint(bloom_bp, 'تقييم', 0) if bloom_enabled else 0,
+                    createPercentage=get_bloom_percentage_from_blueprint(bloom_bp, 'ابتكار', 0) if bloom_enabled else 0,
                 )
 
                 # 2. Create Main Exam

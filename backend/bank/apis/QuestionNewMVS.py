@@ -184,6 +184,14 @@ class QuestionNewMVS(AllMVS):
                 'latex': opt.latex,
             })
         
+        resolved_image = (
+            question.image.url
+            if getattr(question, 'image', None) and hasattr(question.image, 'url')
+            else (question.image if isinstance(question.image, str) else None)
+        )
+        if not resolved_image and getattr(question, 'media_asset', None) and question.media_asset.file:
+            resolved_image = question.media_asset.file.url
+
         # 2. Build exact needed fields payload
         data = {
             'id': question.id,
@@ -192,7 +200,10 @@ class QuestionNewMVS(AllMVS):
             'bloomLevel': question.bloomLevel,
             'defaultMark': question.defaultMark,
             'expected_time_minutes': question.expected_time_minutes,
-            'image': question.image.url if getattr(question, 'image', None) and hasattr(question.image, 'url') else (question.image if isinstance(question.image, str) else None),
+            'image': resolved_image,
+            'media_asset': question.media_asset_id,
+            'school_objectives': list(question.school_objectives.values_list('id', flat=True)),
+            'is_suitable_for_deaf_mute': bool(question.is_suitable_for_deaf_mute),
             'questionType': question.questionType,
             'status': question.status,
             'rejectionReason': question.rejectionReason,

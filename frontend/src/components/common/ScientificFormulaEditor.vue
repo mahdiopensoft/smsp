@@ -1,53 +1,54 @@
 <template>
   <div class="scientific-formula-editor">
-    <!-- Header with Label, Collapsible Toolbar Toggle, and View Modes -->
+    <!-- Unified Clean Header Bar (Zero Clutter) -->
     <div class="editor-header d-flex align-center justify-space-between mb-3 flex-wrap gap-2">
       <div class="d-flex align-center gap-2 flex-wrap">
         <v-icon color="primary" size="20">mdi-format-text</v-icon>
         <span class="text-subtitle-1 font-weight-bold editor-title-text">{{ label || 'نص السؤال' }}</span>
 
-        <!-- Toggle Button for Scientific Formula Toolbar (Collapsible: Only shows symbols when clicked) -->
-        <custom-btn
-          type="show"
-          :label="showToolbar ? 'إخفاء شريط الأدوات' : 'شريط الأدوات والرموز العلمية'"
-          :icon="showToolbar ? 'mdi-close-circle-outline' : 'mdi-function-variant'"
-          color="primary"
-          :variant="showToolbar ? 'flat' : 'tonal'"
-          class="font-weight-bold rounded-lg ms-1 formula-toggle-btn"
-          :click="() => { showToolbar = !showToolbar }"
-        />
+        <!-- 1. WYSIWYG Visual Math Editor Button (REQ-13) -->
+        <v-btn
+          size="small"
+          color="indigo-darken-1"
+          variant="flat"
+          rounded="lg"
+          class="font-weight-bold"
+          prepend-icon="mdi-math-integral-box"
+          @click="openVisualMathEditor()"
+        >
+          معادلة بصرية
+        </v-btn>
+
+        <!-- 2. Offline Uthmani Quran Verse Picker Button (REQ-12) -->
+        <v-btn
+          size="small"
+          color="teal-darken-1"
+          variant="tonal"
+          rounded="lg"
+          class="font-weight-bold"
+          prepend-icon="mdi-book-open-page-variant"
+          @click="quranDialog = true"
+        >
+          آية قرآنية
+        </v-btn>
+
+        <!-- 3 & 4. Extra Tools Slot (Science Studios & Image Archive from parent) -->
+        <slot name="extra-actions"></slot>
       </div>
 
-      <!-- View Modes: Edit / Split / Preview (Theme Compatible) -->
-      <div class="view-mode-toggle d-flex align-center gap-1 pa-1 rounded-lg">
-        <custom-btn
-          type="show"
-          label="تحرير"
-          icon="mdi-pencil-outline"
-          :color="viewMode === 'edit' ? 'primary' : undefined"
-          :variant="viewMode === 'edit' ? 'flat' : 'text'"
-          class="font-weight-bold view-toggle-btn"
-          :click="() => { viewMode = 'edit' }"
-        />
-        <custom-btn
-          type="show"
-          label="منقسم"
-          icon="mdi-view-split-vertical"
-          :color="viewMode === 'split' ? 'primary' : undefined"
-          :variant="viewMode === 'split' ? 'flat' : 'text'"
-          class="font-weight-bold view-toggle-btn"
-          :click="() => { viewMode = 'split' }"
-        />
-        <custom-btn
-          type="show"
-          label="معاينة ورقة الامتحان"
-          icon="mdi-eye-check-outline"
-          :color="viewMode === 'preview' ? 'primary' : undefined"
-          :variant="viewMode === 'preview' ? 'flat' : 'text'"
-          class="font-weight-bold view-toggle-btn"
-          :click="() => { viewMode = 'preview' }"
-        />
-      </div>
+      <!-- View Modes: Edit / Split / Preview (Compact & Clean) -->
+      <v-btn-toggle
+        v-model="viewMode"
+        mandatory
+        density="compact"
+        color="primary"
+        variant="outlined"
+        rounded="lg"
+      >
+        <v-btn value="edit" size="small" class="font-weight-bold" prepend-icon="mdi-pencil-outline">تحرير</v-btn>
+        <v-btn value="split" size="small" class="font-weight-bold" prepend-icon="mdi-view-split-vertical">منقسم</v-btn>
+        <v-btn value="preview" size="small" class="font-weight-bold" prepend-icon="mdi-eye-outline">معاينة</v-btn>
+      </v-btn-toggle>
     </div>
 
     <!-- Scientific Formula & Symbols Toolbar (Hidden by default, expands when clicked) -->
@@ -158,11 +159,9 @@
             @click="onTextareaFocus"
           ></textarea>
 
-          <!-- Character & Formula Counter / Hint -->
+          <!-- Character Counter -->
           <div class="editor-footer-hint d-flex align-center justify-space-between px-2 pt-1 text-caption text-medium-emphasis">
-            <span>
-              نصيحة: ضع الصيغ الرياضية بين علامتي <code>$معادلة$</code> للعرض المضمن أو <code>$$معادلة$$</code> للعرض المنفصل في سطر مستقل.
-            </span>
+            <span>اضغط «معادلة بصرية» أو «آية قرآنية» بالأعلى، أو انقر على أي معادلة في المعاينة لتعديلها مباشرة.</span>
             <span class="font-mono">{{ modelValue ? modelValue.length : 0 }} حرف</span>
           </div>
         </div>
@@ -186,8 +185,13 @@
             <div class="text-caption">اكتب نص السؤال أو اضغط على أي رمز بالأعلى لرؤية النتيجة المباشرة هنا</div>
           </div>
 
-          <!-- Formatted Rendered Output -->
-          <div v-else class="scientific-rendered-content text-body-1" v-html="$sanitizeHtml(renderedHtml)"></div>
+          <!-- Formatted Rendered Output (Click any rendered math formula to edit visually!) -->
+          <div
+            v-else
+            class="scientific-rendered-content text-body-1"
+            v-html="$sanitizeHtml(renderedHtml)"
+            @click="onPreviewClick"
+          ></div>
         </div>
       </div>
     </div>
@@ -277,12 +281,31 @@
         />
       </template>
     </custom-dialog>
+
+    <!-- Offline Uthmani Quran Verse Picker Dialog (REQ-12) -->
+    <QuranVersePickerDialog
+      v-model="quranDialog"
+      :target-label="activeTarget?.label || 'نص السؤال'"
+      @insert="handleQuranInsert"
+    />
+
+    <!-- WYSIWYG Visual Math Editor Dialog (MathLive + KaTeX Offline — REQ-13) -->
+    <VisualMathEditorDialog
+      v-model="visualMathDialog"
+      :initial-latex="visualMathInitialLatex"
+      :initial-display-mode="visualMathDisplayMode"
+      :edit-mode="visualMathEditRange !== null"
+      :target-label="activeTarget?.label || 'نص السؤال'"
+      @insert="handleVisualMathInsert"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { parseScientificMarkup, ensureKaTeXLoaded } from '@/utils/scientificRenderer'
+import QuranVersePickerDialog from '@/components/common/QuranVersePickerDialog.vue'
+import VisualMathEditorDialog from '@/components/common/VisualMathEditorDialog.vue'
 
 const props = defineProps({
   modelValue: {
@@ -326,6 +349,11 @@ const showToolbar = ref(false) // Hidden by default, toggles on button click
 const viewMode = ref('edit') // 'edit', 'split', 'preview'
 const activeCategory = ref('math')
 const helpDialog = ref(false)
+const quranDialog = ref(false)
+const visualMathDialog = ref(false)
+const visualMathInitialLatex = ref('')
+const visualMathDisplayMode = ref('inline')
+const visualMathEditRange = ref(null)
 
 // Dynamically load KaTeX from CDN for ultra-fast LaTeX typography if available
 onMounted(() => {
@@ -529,6 +557,40 @@ function insertSymbol(item) {
   })
 }
 
+function handleQuranInsert({ markup }) {
+  if (!markup) return
+  // Route to external target (Option / Essay) if active target is not the question stem
+  if (props.activeTarget && props.activeTarget.id !== 'question' && !String(props.activeTarget.id).endsWith('_content')) {
+    emit('insert-symbol', {
+      item: { snippet: markup, rawInsert: true },
+      target: props.activeTarget,
+    })
+    return
+  }
+
+  const textarea = textareaRef.value
+  if (!textarea) {
+    emit('update:modelValue', (props.modelValue || '') + markup)
+    return
+  }
+  const start = textarea.selectionStart || 0
+  const end = textarea.selectionEnd || 0
+  const original = props.modelValue || ''
+  const needsLeadingSpace = start > 0 && !/\s/.test(original[start - 1])
+  const needsTrailingSpace = end < original.length && !/\s/.test(original[end])
+  const inserted = `${needsLeadingSpace ? ' ' : ''}${markup}${needsTrailingSpace ? ' ' : ''}`
+  emit('update:modelValue', original.substring(0, start) + inserted + original.substring(end))
+  if (viewMode.value === 'edit') {
+    viewMode.value = 'split'
+  }
+
+  nextTick(() => {
+    textarea.focus()
+    const newPos = start + inserted.length
+    textarea.setSelectionRange(newPos, newPos)
+  })
+}
+
 // =========================================================================
 // Real-Time Scientific Renderer (KaTeX + Built-in Mathematical Typography)
 // =========================================================================
@@ -536,13 +598,117 @@ const renderedHtml = computed(() => {
   return parseScientificMarkup(props.modelValue || '')
 })
 
+function openVisualMathEditor(initialLatex = '', mode = 'inline', editRange = null) {
+  // If cursor is inside an existing $...$ or $$...$$ in textarea and no explicit editRange provided, detect it!
+  if (!initialLatex && editRange === null && textareaRef.value && (!props.activeTarget || props.activeTarget.id === 'question' || String(props.activeTarget.id).endsWith('_content'))) {
+    const pos = textareaRef.value.selectionStart || 0
+    const raw = props.modelValue || ''
+    const regex = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g
+    let match
+    while ((match = regex.exec(raw)) !== null) {
+      if (pos >= match.index && pos <= match.index + match[0].length) {
+        const isBlock = match[0].startsWith('$$')
+        visualMathInitialLatex.value = (isBlock ? match[1] : match[2]).trim()
+        visualMathDisplayMode.value = isBlock ? 'block' : 'inline'
+        visualMathEditRange.value = { start: match.index, end: match.index + match[0].length }
+        visualMathDialog.value = true
+        return
+      }
+    }
+  }
+  visualMathInitialLatex.value = initialLatex
+  visualMathDisplayMode.value = mode
+  visualMathEditRange.value = editRange
+  visualMathDialog.value = true
+}
+
+function onPreviewClick(evt) {
+  const formulaEl = evt.target?.closest?.('.math-formula-rendered')
+  if (!formulaEl) return
+  const latex = formulaEl.getAttribute('data-latex') || ''
+  const mode = formulaEl.getAttribute('data-display') === 'block' ? 'block' : 'inline'
+  if (!latex) return
+
+  // Locate this exact formula occurrence in modelValue so editing replaces it cleanly
+  const raw = props.modelValue || ''
+  const delim = mode === 'block' ? `$$${latex}$$` : `$${latex}$`
+  let idx = raw.indexOf(delim)
+  let matchLen = delim.length
+  if (idx === -1) {
+    // Fallback regex search ignoring inner whitespace
+    const regex = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g
+    let m
+    while ((m = regex.exec(raw)) !== null) {
+      const inner = (m[1] !== undefined ? m[1] : m[2]).trim()
+      if (inner === latex.trim()) {
+        idx = m.index
+        matchLen = m[0].length
+        break
+      }
+    }
+  }
+  const range = idx !== -1 ? { start: idx, end: idx + matchLen } : null
+  emit('update:activeTarget', { id: 'question', label: 'نص السؤال' })
+  openVisualMathEditor(latex, mode, range)
+}
+
+function handleVisualMathInsert({ markup }) {
+  if (!markup) return
+  // If editing a specific formula range in question stem
+  if (visualMathEditRange.value) {
+    const { start, end } = visualMathEditRange.value
+    const original = props.modelValue || ''
+    emit('update:modelValue', original.substring(0, start) + markup + original.substring(end))
+    visualMathEditRange.value = null
+    return
+  }
+
+  // If targeting an Option or Essay
+  if (props.activeTarget && props.activeTarget.id !== 'question' && !String(props.activeTarget.id).endsWith('_content')) {
+    emit('insert-symbol', {
+      item: { snippet: markup, rawInsert: true },
+      target: props.activeTarget,
+    })
+    return
+  }
+
+  // Insert at textarea cursor in question stem
+  const textarea = textareaRef.value
+  if (!textarea) {
+    emit('update:modelValue', (props.modelValue || '') + markup)
+    return
+  }
+  const start = textarea.selectionStart || 0
+  const end = textarea.selectionEnd || 0
+  const original = props.modelValue || ''
+  const needsSpaceBefore = start > 0 && !/\s/.test(original[start - 1])
+  const needsSpaceAfter = end < original.length && !/\s/.test(original[end])
+  const inserted = `${needsSpaceBefore ? ' ' : ''}${markup}${needsSpaceAfter ? ' ' : ''}`
+  emit('update:modelValue', original.substring(0, start) + inserted + original.substring(end))
+  if (viewMode.value === 'edit') {
+    viewMode.value = 'split'
+  }
+
+  nextTick(() => {
+    textarea.focus()
+    const newPos = start + inserted.length
+    textarea.setSelectionRange(newPos, newPos)
+  })
+}
+
 defineExpose({
   openToolbar: () => {
     showToolbar.value = true
   },
   toggleToolbar: () => {
     showToolbar.value = !showToolbar.value
-  }
+  },
+  openQuranPicker: () => {
+    quranDialog.value = true
+  },
+  openVisualMath: (initialLatex = '', mode = 'inline') => {
+    openVisualMathEditor(initialLatex, mode, null)
+  },
 })
 </script>
 
@@ -744,5 +910,17 @@ defineExpose({
 :deep(.scientific-table th), :deep(.scientific-table td) {
   border: 1px solid rgba(var(--v-border-color), 0.18);
   color: inherit;
+}
+
+:deep(.math-formula-rendered) {
+  cursor: pointer;
+  border-radius: 5px;
+  padding: 1px 3px;
+  transition: background-color 0.15s ease, outline 0.15s ease;
+}
+
+:deep(.math-formula-rendered:hover) {
+  background-color: rgba(var(--v-theme-primary), 0.12);
+  outline: 1px dashed rgb(var(--v-theme-primary));
 }
 </style>

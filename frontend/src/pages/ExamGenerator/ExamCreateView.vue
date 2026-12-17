@@ -340,6 +340,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '@/stores/dataStore'
 import { useTheme } from 'vuetify'
 import { rules } from '@/utils/validations'
+import { createDefaultBloomBlueprint, normalizeBloomBlueprintList } from '@/utils/bloomConstants'
 import { examsService } from '@/services/examsService'
 import { academicService } from '@/services/academicService'
 import api from '@/services/api'
@@ -1464,7 +1465,7 @@ const loadExamForEditing = async (id) => {
           blueprint.value.difficulty = d.blueprint.difficulty
         }
         if (Array.isArray(d.blueprint.bloom) && d.blueprint.bloom.length > 0) {
-          blueprint.value.bloom = d.blueprint.bloom
+          blueprint.value.bloom = normalizeBloomBlueprintList(d.blueprint.bloom)
         }
         if (Array.isArray(d.blueprint.types) && d.blueprint.types.length > 0) {
           blueprint.value.types = d.blueprint.types
@@ -1557,14 +1558,7 @@ const blueprint = ref({
     { name: 'متوسط', percentage: 50, color: 'warning' },
     { name: 'صعب', percentage: 20, color: 'error' },
   ],
-  bloom: [
-    { name: 'تذكر', percentage: 20, color: 'info' },
-    { name: 'فهم', percentage: 25, color: 'success' },
-    { name: 'تطبيق', percentage: 25, color: 'primary' },
-    { name: 'تحليل', percentage: 15, color: 'warning' },
-    { name: 'تقويم', percentage: 10, color: 'deep-orange' },
-    { name: 'إبداع', percentage: 5, color: 'error' },
-  ],
+  bloom: createDefaultBloomBlueprint(),
   types: [
     {
       id: 'single_choice',
@@ -2593,14 +2587,7 @@ const applyStandardCriteria = () => {
     { name: 'متوسط', percentage: 50, color: 'warning' },
     { name: 'صعب', percentage: 20, color: 'error' },
   ]
-  blueprint.value.bloom = [
-    { name: 'تذكر', percentage: 20, color: 'info' },
-    { name: 'فهم', percentage: 25, color: 'success' },
-    { name: 'تطبيق', percentage: 25, color: 'primary' },
-    { name: 'تحليل', percentage: 15, color: 'warning' },
-    { name: 'تقويم', percentage: 10, color: 'deep-orange' },
-    { name: 'إبداع', percentage: 5, color: 'error' },
-  ]
+  blueprint.value.bloom = createDefaultBloomBlueprint()
   autoDistribute('units')
   if (modelsMode.value === 'advanced') {
     autoDistributeAllGroupsUnits()

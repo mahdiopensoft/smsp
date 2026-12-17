@@ -631,17 +631,22 @@ export default function DataAutoListAcademic(param) {
     },
 
     SchoolLearningOutcome: {
-      label: "مخرج التعلم المدرسي",
+      label: "أهداف الوحدة والدرس (الصم والبكم)",
       icon: "bullseye-arrow",
       method: (p) => {
         const raw = (p !== undefined && p !== null) ? p : param;
-        const unitId = (raw && typeof raw === 'object') ? (raw.unit || raw.unitId || raw.id || raw.value) : raw;
-        return unitId ? shared.getData({
+        const unitId = (raw && typeof raw === 'object') ? (raw.unit_id || raw.unit || raw.unitId || raw.id || raw.value) : raw;
+        const lessonId = (raw && typeof raw === 'object') ? (raw.lesson_id || raw.lesson || raw.lessonId || null) : null;
+        if (!unitId && !lessonId) return Promise.resolve([]);
+        const params = { include_unit_objectives: 'true' };
+        if (unitId) params.unit_id = unitId;
+        if (lessonId) params.lesson_id = lessonId;
+        return shared.getData({
           path: "api/academic/school-learning-outcomes/all/",
-          params: { unit: unitId }
-        }) : Promise.resolve([]);
+          params,
+        });
       },
-      title: "code",
+      title: "display_label",
       value: "id",
     },
 

@@ -104,23 +104,21 @@ class BankStatusReportMVS(AllMVS):
             {"level": "صعب", "key": "hard", "count": hard_cnt, "pct": round((hard_cnt / diff_total) * 100, 1), "color": "rose"},
         ]
 
-        # 2. Bloom Distribution
-        bloom_defs = [
-            {"key": "تذكر", "label": "تذكر (Remember)", "color": "#38bdf8"},
-            {"key": "فهم", "label": "فهم (Understand)", "color": "#6366f1"},
-            {"key": "تطبيق", "label": "تطبيق (Apply)", "color": "#818cf8"},
-            {"key": "تحليل", "label": "تحليل (Analyze)", "color": "#a855f7"},
-            {"key": "تقييم", "label": "تقويم (Evaluate)", "color": "#c084fc"},
-            {"key": "ابتكار", "label": "ابتكار (Create)", "color": "#ec4899"},
-        ]
+        # 2. Bloom Distribution (canonical labels from bank.utils.bloom — REQ-08)
+        from bank.utils.bloom import BLOOM_DEFINITIONS, normalize_bloom_level
+
         bloom_counts = qs.values('bloomLevel').annotate(count=Count('id'))
-        bloom_map = {item['bloomLevel']: item['count'] for item in bloom_counts if item['bloomLevel']}
+        bloom_map = {}
+        for item in bloom_counts:
+            raw_b = item['bloomLevel']
+            if not raw_b:
+                continue
+            canon = normalize_bloom_level(raw_b, raw_b)
+            bloom_map[canon] = bloom_map.get(canon, 0) + item['count']
 
         bloom_distribution = []
-        for b in bloom_defs:
+        for b in BLOOM_DEFINITIONS:
             cnt = bloom_map.get(b['key'], 0)
-            if cnt == 0 and b['key'] == 'ابتكار':
-                cnt = bloom_map.get('إبداع', 0)
             pct = round((cnt / total_questions) * 100, 1) if total_questions > 0 else 0
             bloom_distribution.append({
                 "key": b['key'],

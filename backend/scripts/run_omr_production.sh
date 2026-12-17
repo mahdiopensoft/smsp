@@ -29,7 +29,7 @@ if [[ -z "${OMR_WEB_WORKERS:-}" ]]; then
 fi
 
 export OMR_BATCH_WORKERS="${OMR_BATCH_WORKERS:-3}"
-export DB_CONN_MAX_AGE="${DB_CONN_MAX_AGE:-60}"
+export DB_CONN_MAX_AGE="${DB_CONN_MAX_AGE:-0}"
 
 echo "========================================================================"
 echo "  OMR Production Multi-Process Server (Gunicorn + Uvicorn ASGI)"

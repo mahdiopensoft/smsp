@@ -84,6 +84,17 @@ class Question(SoftDeleteModel):
         related_name='questions', 
         verbose_name=_("مخرج التعلم")
     )
+    school_objectives = models.ManyToManyField(
+        'academic.SchoolLearningOutcome',
+        blank=True,
+        related_name='questions',
+        verbose_name=_("أهداف الوحدة والدرس المدرسية (REQ-11)"),
+    )
+    is_suitable_for_deaf_mute = models.BooleanField(
+        default=False,
+        db_index=True,
+        verbose_name=_("مناسب لفئة الصم والبكم؟"),
+    )
     
     difficulty = models.IntegerField(choices=DifficultyChoices.choices, default=DifficultyChoices.EASY, verbose_name=_("مستوى الصعوبة"))
     bloomLevel = models.CharField(max_length=50, choices=BloomChoices.choices, default=BloomChoices.REMEMBER, verbose_name=_("مستوى بلوم"))
@@ -121,6 +132,14 @@ class Question(SoftDeleteModel):
     defaultMark = models.FloatField(default=1.0, verbose_name=_("الدرجة الافتراضية"))
     expected_time_minutes = models.IntegerField(default=1, verbose_name=_("الزمن المتوقع للحل (بالدقائق)"))
     image = models.ImageField(upload_to='questions_images/', null=True, blank=True, verbose_name=_("صورة توضيحية"))
+    media_asset = models.ForeignKey(
+        'bank.AcademicMediaAsset',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='questions',
+        verbose_name=_("الصورة من أرشيف الوسائط الأكاديمي"),
+    )
     
     version_number = models.PositiveIntegerField(default=1, verbose_name=_("رقم الإصدار"))
     parent_version = models.ForeignKey(
