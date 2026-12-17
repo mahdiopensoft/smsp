@@ -181,9 +181,10 @@ export default {
 
 <style scoped>
 .approval-track-box {
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 12px;
+  border: 1px solid rgba(var(--v-border-color), 0.12);
+  border-radius: 16px;
   background: rgb(var(--v-theme-surface));
+  box-shadow: 0 2px 12px -4px rgba(15, 23, 42, 0.04);
   overflow: hidden;
 }
 
@@ -193,9 +194,9 @@ export default {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 10px 14px;
-  background: rgba(148, 163, 184, 0.06);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  padding: 12px 16px;
+  background: rgba(var(--v-theme-on-surface), 0.025);
+  border-bottom: 1px solid rgba(var(--v-border-color), 0.09);
 }
 
 .approval-track-title {
@@ -205,45 +206,45 @@ export default {
 }
 
 .approval-stage-pill {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  padding: 3px 10px;
+  padding: 3px 11px;
   border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(148, 163, 184, 0.08);
   color: rgb(var(--v-theme-on-surface));
 }
 
 .approval-stage-pill.is-ok {
-  border-color: rgba(22, 163, 74, 0.4);
-  background: rgba(22, 163, 74, 0.1);
-  color: #15803d;
+  border-color: rgba(16, 185, 129, 0.3);
+  background: rgba(16, 185, 129, 0.1);
+  color: #059669;
 }
 
 .approval-stage-pill.is-active {
-  border-color: rgba(var(--v-theme-primary), 0.4);
-  background: rgba(var(--v-theme-primary), 0.1);
+  border-color: rgba(var(--v-theme-primary), 0.3);
+  background: rgba(var(--v-theme-primary), 0.09);
   color: rgb(var(--v-theme-primary));
 }
 
 .approval-stage-pill.is-warn {
-  border-color: rgba(217, 119, 6, 0.45);
-  background: rgba(217, 119, 6, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.1);
   color: #b45309;
 }
 
 .approval-return-banner {
   display: flex;
   align-items: flex-start;
-  padding: 10px 14px;
-  background: rgba(217, 119, 6, 0.08);
-  border-bottom: 1px solid rgba(217, 119, 6, 0.25);
+  padding: 11px 16px;
+  background: rgba(245, 158, 11, 0.07);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.18);
   color: rgb(var(--v-theme-on-surface));
 }
 
 .approval-chain-scroll {
   overflow-x: auto;
-  padding: 12px 14px;
+  padding: 14px 16px;
 }
 
 .approval-chain-row {
@@ -256,12 +257,12 @@ export default {
 .chain-node {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 11px;
-  border-radius: 9px;
-  border: 1px solid rgba(148, 163, 184, 0.26);
-  background: rgba(148, 163, 184, 0.04);
-  transition: all 0.15s ease;
+  gap: 9px;
+  padding: 8px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--v-border-color), 0.11);
+  background: rgba(var(--v-theme-on-surface), 0.02);
+  transition: all 0.18s ease;
 }
 
 .chain-dot {
@@ -271,9 +272,9 @@ export default {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 800;
-  background: rgba(148, 163, 184, 0.18);
+  background: rgba(148, 163, 184, 0.16);
   color: rgba(var(--v-theme-on-surface), 0.72);
   flex-shrink: 0;
 }
@@ -282,29 +283,30 @@ export default {
   font-size: 0.76rem;
   font-weight: 800;
   color: rgb(var(--v-theme-on-surface));
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .chain-user {
   font-size: 0.7rem;
   font-weight: 600;
   color: rgba(var(--v-theme-on-surface), 0.58);
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 .chain-node.is-completed {
-  border-color: rgba(22, 163, 74, 0.35);
-  background: rgba(22, 163, 74, 0.06);
+  border-color: rgba(16, 185, 129, 0.28);
+  background: rgba(16, 185, 129, 0.06);
 }
 
 .chain-node.is-completed .chain-dot {
-  background: #16a34a;
+  background: #10b981;
   color: #ffffff;
 }
 
 .chain-node.is-current {
-  border-color: rgb(var(--v-theme-primary));
-  background: rgba(var(--v-theme-primary), 0.08);
+  border-color: rgba(var(--v-theme-primary), 0.55);
+  background: rgba(var(--v-theme-primary), 0.075);
+  box-shadow: 0 2px 10px -4px rgba(var(--v-theme-primary), 0.25);
 }
 
 .chain-node.is-current .chain-dot {
@@ -313,8 +315,8 @@ export default {
 }
 
 .chain-node.is-returned {
-  border-color: #d97706;
-  background: rgba(217, 119, 6, 0.1);
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.08);
 }
 
 .chain-node.is-returned .chain-dot {

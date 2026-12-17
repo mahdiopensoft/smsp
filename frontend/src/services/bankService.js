@@ -225,6 +225,12 @@ export const bankService = {
         return data
     },
 
+    async getQuestionAuditTrail(id, params = {}, source = 'review') {
+        const resource = source === 'bank' ? 'questions' : 'question-review'
+        const { data } = await api.get(`${BASE}${resource}/${id}/audit-trail/`, { params })
+        return data
+    },
+
 
     // ===================================================
     // Auxiliaries / Answers

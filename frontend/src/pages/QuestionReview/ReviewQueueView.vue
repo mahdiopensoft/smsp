@@ -309,10 +309,10 @@
       </custom-data-table>
     </div>
 
-    <!-- View Question Dialog (Balanced Official Institutional Dossier) -->
-    <CustomDialog v-model="viewDialog" width="980" height="86vh" :showClose="true">
+    <!-- View Question Dialog (Refined Modern Institutional Dossier) -->
+    <CustomDialog v-model="viewDialog" width="980" height="88vh" :showClose="true">
       <template #title>
-        <div class="d-flex align-center justify-space-between w-100 flex-wrap gap-3">
+        <div class="d-flex align-center justify-space-between w-100 flex-wrap gap-3 pe-2">
           <div class="d-flex align-center gap-3">
             <div class="q-header-emblem">
               <v-icon size="22" color="primary">mdi-file-document-check-outline</v-icon>
@@ -320,19 +320,21 @@
             <div class="d-flex flex-column gap-1">
               <div class="d-flex align-center gap-2 flex-wrap">
                 <span class="text-h6 font-weight-bold q-dossier-heading">
-                  استمارة فحص ومراجعة السؤال
+                  معاينة وفحص السؤال
+                </span>
+                <span v-if="selectedQuestion" class="q-ref-code font-mono">
+                  #{{ selectedQuestion.id }}
                 </span>
                 <span
                   v-if="selectedQuestion"
                   class="q-status-tag"
                   :class="`is-${getStatusColor(selectedQuestion.status)}`"
                 >
-                  {{ getStatusText(selectedQuestion.status) }}
+                  <span class="q-status-dot"></span>
+                  <span>{{ getStatusText(selectedQuestion.status) }}</span>
                 </span>
               </div>
               <div v-if="selectedQuestion" class="q-title-meta">
-                <span class="q-ref-code font-mono">#{{ selectedQuestion.id }}</span>
-                <span class="q-meta-sep">•</span>
                 <span>الإصدار v{{ selectedQuestion.version_number || 1 }}</span>
                 <span class="q-meta-sep">•</span>
                 <span>{{ getInstitutionLabel(selectedQuestion.institution_type) }}</span>
@@ -346,7 +348,7 @@
             <custom-btn
               text="مقارنة الإصدارات"
               icon="mdi-source-branch"
-              variant="outlined"
+              variant="tonal"
               color="primary"
               class="font-weight-bold"
               @click="openDiffDialog(selectedQuestion)"
@@ -357,58 +359,77 @@
 
       <template v-if="selectedQuestion">
         <div class="q-dossier-body">
-          <!-- 1. Official Specification Grid & Academic Pathway -->
+          <!-- 1. Specification Tiles & Academic Pathway -->
           <div class="q-dossier-section mb-4">
             <div class="q-meta-grid">
               <div class="q-meta-cell">
-                <div class="q-meta-label">
-                  <v-icon size="13" color="primary">mdi-shape-outline</v-icon>
-                  <span>نوع السؤال</span>
+                <div class="q-meta-icon">
+                  <v-icon size="16" color="primary">mdi-shape-outline</v-icon>
                 </div>
-                <div class="q-meta-val">{{ getTypeText(selectedQuestion.questionType) }}</div>
-              </div>
-              <div class="q-meta-cell">
-                <div class="q-meta-label">
-                  <v-icon size="13" color="primary">mdi-gauge</v-icon>
-                  <span>مستوى الصعوبة</span>
-                </div>
-                <div class="q-meta-val d-flex align-center gap-1">
-                  <span class="q-diff-dot" :class="`is-${getDifficultyColor(selectedQuestion.difficulty)}`"></span>
-                  <span>{{ getDifficultyText(selectedQuestion.difficulty) }}</span>
+                <div class="q-meta-info">
+                  <div class="q-meta-label">نوع السؤال</div>
+                  <div class="q-meta-val">{{ getTypeText(selectedQuestion.questionType) }}</div>
                 </div>
               </div>
+
               <div class="q-meta-cell">
-                <div class="q-meta-label">
-                  <v-icon size="13" color="primary">mdi-stairs</v-icon>
-                  <span>المستوى المعرفي (بلوم)</span>
+                <div class="q-meta-icon">
+                  <v-icon size="16" color="primary">mdi-gauge</v-icon>
                 </div>
-                <div class="q-meta-val">
-                  {{ selectedQuestion.bloomLevel ? getBloomText(selectedQuestion.bloomLevel) : 'غير محدد' }}
+                <div class="q-meta-info">
+                  <div class="q-meta-label">مستوى الصعوبة</div>
+                  <div class="q-meta-val d-flex align-center gap-1">
+                    <span class="q-diff-dot" :class="`is-${getDifficultyColor(selectedQuestion.difficulty)}`"></span>
+                    <span>{{ getDifficultyText(selectedQuestion.difficulty) }}</span>
+                  </div>
                 </div>
               </div>
+
               <div class="q-meta-cell">
-                <div class="q-meta-label">
-                  <v-icon size="13" color="primary">mdi-seal-variant</v-icon>
-                  <span>الدرجة المقررة</span>
+                <div class="q-meta-icon">
+                  <v-icon size="16" color="primary">mdi-stairs</v-icon>
                 </div>
-                <div class="q-meta-val">{{ selectedQuestion.defaultMark || 1 }} درجة</div>
-              </div>
-              <div class="q-meta-cell">
-                <div class="q-meta-label">
-                  <v-icon size="13" color="primary">mdi-clock-outline</v-icon>
-                  <span>الزمن المتوقع</span>
-                </div>
-                <div class="q-meta-val">
-                  {{ selectedQuestion.expected_time_minutes ? `${selectedQuestion.expected_time_minutes} دقيقة` : 'غير محدد' }}
+                <div class="q-meta-info">
+                  <div class="q-meta-label">المستوى (بلوم)</div>
+                  <div class="q-meta-val">
+                    {{ selectedQuestion.bloomLevel ? getBloomText(selectedQuestion.bloomLevel) : 'غير محدد' }}
+                  </div>
                 </div>
               </div>
+
               <div class="q-meta-cell">
-                <div class="q-meta-label">
-                  <v-icon size="13" color="primary">mdi-tray-arrow-down</v-icon>
-                  <span>مصدر الإدخال</span>
+                <div class="q-meta-icon">
+                  <v-icon size="16" color="primary">mdi-seal-variant</v-icon>
                 </div>
-                <div class="q-meta-val">
-                  {{ isImportedFromExcel(selectedQuestion) ? 'ملف إكسل' : 'إدخال يدوي مباشر' }}
+                <div class="q-meta-info">
+                  <div class="q-meta-label">الدرجة المقررة</div>
+                  <div class="q-meta-val">{{ selectedQuestion.defaultMark || 1 }} درجة</div>
+                </div>
+              </div>
+
+              <div class="q-meta-cell">
+                <div class="q-meta-icon">
+                  <v-icon size="16" color="primary">mdi-clock-outline</v-icon>
+                </div>
+                <div class="q-meta-info">
+                  <div class="q-meta-label">الزمن المتوقع</div>
+                  <div class="q-meta-val">
+                    {{ selectedQuestion.expected_time_minutes ? `${selectedQuestion.expected_time_minutes} دقيقة` : 'غير محدد' }}
+                  </div>
+                </div>
+              </div>
+
+              <div class="q-meta-cell">
+                <div class="q-meta-icon">
+                  <v-icon size="16" color="primary">
+                    {{ isImportedFromExcel(selectedQuestion) ? 'mdi-file-excel-outline' : 'mdi-keyboard-outline' }}
+                  </v-icon>
+                </div>
+                <div class="q-meta-info">
+                  <div class="q-meta-label">مصدر الإدخال</div>
+                  <div class="q-meta-val">
+                    {{ isImportedFromExcel(selectedQuestion) ? 'ملف إكسل' : 'إدخال يدوي' }}
+                  </div>
                 </div>
               </div>
             </div>
@@ -424,7 +445,7 @@
               </div>
               <div class="q-pathway-items">
                 <template v-for="(item, idx) in getAcademicHierarchy(selectedQuestion)" :key="idx">
-                  <span v-if="idx > 0" class="q-pathway-sep">‹</span>
+                  <v-icon v-if="idx > 0" size="14" class="q-pathway-sep">mdi-chevron-left</v-icon>
                   <span class="q-pathway-item">
                     <span class="q-pathway-key">{{ item.label }}:</span>
                     <span class="q-pathway-val">{{ item.value }}</span>
@@ -434,43 +455,26 @@
             </div>
           </div>
 
-          <!-- 2. Dynamic Multi-Stage Approval Stepper (Clean Chain & Return Banner) -->
-          <ApprovalTrackStepper
-            v-if="selectedQuestion.approval_summary"
-            class="mb-4"
-            :summary="selectedQuestion.approval_summary"
-            :history="selectedQuestion.approval_history || []"
-            :question-status="selectedQuestion.status"
-            :author-name="selectedQuestion.author_name || selectedQuestion.created_by_username || getAuthorName(selectedQuestion)"
-            :fallback-reason="selectedQuestion.returned_reason || selectedQuestion.rejectionReason"
-            :show-history="false"
-          />
-
-          <!-- 3. Rejection Reason Notice (if returned/rejected) -->
+          <!-- Rejection Reason Notice (if returned/rejected) -->
           <div
             v-if="selectedQuestion.status === 'مرفوض' && (selectedQuestion.rejectionReason || selectedQuestion.rejection_reason)"
             class="q-notice-box is-danger mb-4"
           >
-            <div class="q-notice-title">سبب الإرجاع / الملاحظات المدوّنة:</div>
+            <div class="d-flex align-center gap-2 mb-1">
+              <v-icon size="17" color="error">mdi-alert-circle-outline</v-icon>
+              <div class="q-notice-title mb-0">سبب الإرجاع / الملاحظات المدوّنة</div>
+            </div>
             <div class="q-notice-text">
               {{ selectedQuestion.rejectionReason || selectedQuestion.rejection_reason }}
             </div>
           </div>
 
-          <!-- 4. Official Question & Answers Paper -->
+          <!-- 4. Editorial Question & Answers Paper -->
           <div class="q-exam-sheet mb-4">
-            <div class="q-exam-sheet-head">
-              <div class="d-flex align-center gap-2">
-                <v-icon size="17" color="primary">mdi-text-box-check-outline</v-icon>
-                <span class="q-sheet-title">نص السؤال ومحتواه العلمي</span>
-              </div>
-              <span class="q-sheet-badge">الصيغة المعتمدة للعرض في الاختبار</span>
-            </div>
-
             <div class="q-exam-sheet-body">
               <!-- Description / Educational Note -->
               <div v-if="selectedQuestion.description" class="q-idea-strip mb-4">
-                <v-icon size="16" color="primary" class="flex-shrink-0">mdi-information-outline</v-icon>
+                <v-icon size="17" color="primary" class="flex-shrink-0 mt-0.5">mdi-lightbulb-on-outline</v-icon>
                 <div>
                   <span class="q-idea-label">المفهوم / الملاحظة التربوية:</span>
                   <span>{{ selectedQuestion.description }}</span>
@@ -492,18 +496,6 @@
 
             <!-- Answers Block -->
             <div class="q-answers-block">
-              <div class="q-answers-head">
-                <div class="d-flex align-center gap-2">
-                  <v-icon size="17" color="primary">mdi-format-list-checks</v-icon>
-                  <span class="q-sheet-title">
-                    {{ getQuestionAnswers(selectedQuestion.id).length > 0 ? 'بدائل الإجابة' : 'الإجابة المعتمدة' }}
-                  </span>
-                </div>
-                <span v-if="getQuestionAnswers(selectedQuestion.id).length > 0" class="q-sheet-sub">
-                  {{ getQuestionAnswers(selectedQuestion.id).length }} بدائل مسجلة
-                </span>
-              </div>
-
               <!-- A) Multiple Choice / Single Choice Options -->
               <div v-if="getQuestionAnswers(selectedQuestion.id).length > 0" class="q-options-list">
                 <div
@@ -581,290 +573,87 @@
               </div>
             </div>
           </div>
-
-          <!-- 5. Official Author & Reviewer Registry Strip -->
-          <div class="q-signoff-grid">
-            <div class="q-signoff-cell">
-              <div class="q-signoff-head">
-                <v-icon size="15" color="primary">mdi-account-edit-outline</v-icon>
-                <span class="q-signoff-role">جهة الإعداد</span>
-              </div>
-              <div class="q-signoff-name">{{ getAuthorName(selectedQuestion) }}</div>
-              <div class="q-signoff-date">
-                تاريخ الإعداد: {{ formatAuditDate(selectedQuestion.created_at || selectedQuestion.createdAt) }}
-              </div>
-            </div>
-            <div class="q-signoff-cell">
-              <div class="q-signoff-head">
-                <v-icon size="15" :color="selectedQuestion.approved_at || selectedQuestion.status === 'معتمد' ? 'success' : 'primary'">
-                  mdi-shield-check-outline
-                </v-icon>
-                <span class="q-signoff-role">جهة التحكيم والاعتماد</span>
-              </div>
-              <div class="q-signoff-name">
-                {{ selectedQuestion.reviewer_name || (selectedQuestion.status === 'معتمد' ? 'اللجنة العلمية المعتمدة' : 'بانتظار استكمال التحكيم') }}
-              </div>
-              <div class="q-signoff-date">
-                <template v-if="selectedQuestion.approved_at">
-                  تاريخ الاعتماد: {{ formatAuditDate(selectedQuestion.approved_at) }}
-                </template>
-                <template v-else-if="selectedQuestion.status === 'قيد المراجعة'">
-                  قيد الفحص والتدقيق حالياً
-                </template>
-                <template v-else>—</template>
-              </div>
-            </div>
-          </div>
         </div>
       </template>
 
       <template #actions>
-        <custom-btn
-          label="إغلاق"
-          variant="outlined"
-          color="primary"
-          class="font-weight-bold px-4"
-          :click="() => viewDialog = false"
-        />
-
-        <div class="d-flex align-center gap-2 ms-auto flex-wrap">
-          <template v-if="selectedQuestion && canReviewItem(selectedQuestion)">
-            <custom-btn
-              type="del"
-              :label="getReturnActionLabel(selectedQuestion)"
-              icon="mdi-undo-variant"
-              color="error"
-              variant="outlined"
-              class="font-weight-bold"
-              :click="() => { openRejectDialog(selectedQuestion); viewDialog = false; }"
-            />
-
-            <custom-btn
-              label="تدقيق المعايير"
-              icon="mdi-checkbox-marked-circle-outline"
-              color="primary"
-              variant="outlined"
-              class="font-weight-bold"
-              :click="() => { openChecklistDialog(selectedQuestion); viewDialog = false; }"
-            />
-
-            <custom-btn
-              type="add"
-              :label="getApproveActionLabel(selectedQuestion)"
-              icon="mdi-check-decagram"
-              color="success"
-              variant="flat"
-              class="font-weight-bold px-5"
-              :loading="approvingDirectId === selectedQuestion.id"
-              :click="() => { approveQuestion(selectedQuestion); viewDialog = false; }"
-            />
-          </template>
-
-          <template v-else-if="selectedQuestion && selectedQuestion.status === 'معتمد'">
-            <custom-btn
-              v-if="selectedQuestion.approval_summary?.can_user_revoke_final"
-              type="del"
-              label="إلغاء الاعتماد النهائي"
-              icon="mdi-undo-variant"
-              color="warning"
-              variant="outlined"
-              class="font-weight-bold"
-              :click="() => { openRevokeDialog(selectedQuestion); viewDialog = false; }"
-            />
-            <span class="q-status-tag is-success px-3 py-1">
-              السؤال معتمد نهائياً
-            </span>
-          </template>
-        </div>
-      </template>
-    </CustomDialog>
-
-    <!-- Audit Log Dialog -->
-    <CustomDialog v-model="auditDialog" width="800" :showClose="true">
-      <template #title>
-        <div class="d-flex align-center justify-space-between w-100 flex-wrap gap-2 pe-2">
-          <div class="d-flex align-center gap-3">
-            <v-avatar size="44" rounded="lg" color="indigo" variant="tonal" class="border">
-              <v-icon size="24" color="indigo">mdi-shield-account-outline</v-icon>
-            </v-avatar>
-            <div>
-              <div class="d-flex align-center gap-2">
-                <span class="text-h6 font-weight-bold" style="color: rgb(var(--v-theme-on-surface));">
-                  سجل تدقيق وتعديلات السؤال
-                </span>
-                <v-chip size="small" variant="tonal" color="primary" class="font-weight-black px-2">
-                  #{{ auditQuestion ? auditQuestion.id : '' }}
-                </v-chip>
-                <v-chip v-if="auditQuestion?.version_number" size="x-small" variant="tonal" color="secondary" class="font-weight-bold">
-                  v{{ auditQuestion.version_number }}.0
-                </v-chip>
-                <v-chip v-if="isImportedFromExcel(auditQuestion)" size="x-small" variant="flat" color="teal" class="font-weight-bold">
-                  <v-icon start size="12">mdi-file-excel</v-icon>
-                  مستورد من إكسل
-                </v-chip>
-                <v-chip v-else size="x-small" variant="tonal" color="primary" class="font-weight-bold">
-                  <v-icon start size="12">mdi-keyboard-outline</v-icon>
-                  إدخال يدوي
-                </v-chip>
-              </div>
-              <div class="text-caption text-medium-emphasis">
-                تتبع تفصيلي لمنشئ السؤال وآخر من قام بالتعديل والمراجعة والاعتماد
-              </div>
-            </div>
-          </div>
-        </div>
-      </template>
-
-      <template v-if="auditQuestion">
-        <div class="pa-2">
-          <v-progress-linear v-if="auditLoading" indeterminate color="indigo" class="mb-4 rounded" />
-
-          <!-- Summary 3-Column Grid -->
-          <v-row dense class="mb-4">
-            <!-- 1. Creator / Author -->
-            <v-col cols="12" sm="4">
-              <div class="audit-summary-tile pa-3 rounded-xl border d-flex align-center gap-3 h-100">
-                <v-avatar size="42" :color="(auditQuestion.is_imported || auditQuestion.import_session) ? 'teal' : 'primary'" variant="tonal" class="flex-shrink-0">
-                  <v-icon size="22" :color="(auditQuestion.is_imported || auditQuestion.import_session) ? 'teal' : 'primary'">
-                    {{ (auditQuestion.is_imported || auditQuestion.import_session) ? 'mdi-file-excel' : 'mdi-account-plus-outline' }}
-                  </v-icon>
-                </v-avatar>
-                <div class="overflow-hidden flex-grow-1">
-                  <div class="text-caption text-medium-emphasis">منشئ السؤال (المؤلف):</div>
-                  <div class="text-body-2 font-weight-bold text-truncate" style="color: rgb(var(--v-theme-on-surface));">
-                    {{ auditQuestion.author_name || auditQuestion.created_by_username || getAuthorName(auditQuestion) }}
-                  </div>
-                  <div class="d-flex align-center gap-1 flex-wrap mt-1">
-                    <v-chip
-                      size="x-small"
-                      :color="isImportedFromExcel(auditQuestion) ? 'teal' : 'primary'"
-                      :variant="isImportedFromExcel(auditQuestion) ? 'flat' : 'tonal'"
-                      class="font-weight-bold px-2"
-                      style="height: 20px;"
-                    >
-                      <v-icon start size="12">{{ isImportedFromExcel(auditQuestion) ? 'mdi-file-excel' : 'mdi-keyboard-outline' }}</v-icon>
-                      {{ isImportedFromExcel(auditQuestion) ? 'طريقة الإنشاء: مستورد من ملف إكسل' : 'طريقة الإنشاء: إدخال يدوي' }}
-                    </v-chip>
-                    <div class="text-caption text-disabled d-flex align-center gap-1">
-                      <v-icon size="12">mdi-clock-outline</v-icon>
-                      <span>{{ formatAuditDate(auditQuestion.created_at || auditQuestion.createdAt) }}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </v-col>
-
-            <!-- 2. Last Modifier -->
-            <v-col cols="12" sm="4">
-              <div class="audit-summary-tile pa-3 rounded-xl border d-flex align-center gap-3 h-100">
-                <v-avatar size="42" :color="auditQuestion.last_modified_by ? 'warning' : 'primary'" variant="tonal" class="flex-shrink-0">
-                  <v-icon size="22" :color="auditQuestion.last_modified_by ? 'warning' : 'primary'">mdi-pencil-clock-outline</v-icon>
-                </v-avatar>
-                <div class="overflow-hidden flex-grow-1">
-                  <div class="text-caption text-medium-emphasis">آخر من قام بالتعديل:</div>
-                  <div class="text-body-2 font-weight-bold text-truncate" :class="auditQuestion.last_modified_by ? 'text-warning-darken-1' : 'text-medium-emphasis'">
-                    {{ auditQuestion.last_modified_by || 'لا توجد تعديلات سابقة' }}
-                  </div>
-                  <div class="text-caption text-disabled d-flex align-center gap-1 mt-1">
-                    <v-icon size="12">mdi-clock-outline</v-icon>
-                    <span>{{ auditQuestion.last_modified_at ? formatAuditDate(auditQuestion.last_modified_at) : 'الإصدار الأصلي' }}</span>
-                    <v-chip v-if="auditQuestion.edit_count > 0" size="x-small" variant="tonal" color="warning" class="px-1 ms-1 font-weight-bold">
-                      {{ auditQuestion.edit_count }} تعديل
-                    </v-chip>
-                  </div>
-                </div>
-              </div>
-            </v-col>
-
-            <!-- 3. Reviewer / Approver -->
-            <v-col cols="12" sm="4">
-              <div class="audit-summary-tile pa-3 rounded-xl border d-flex align-center gap-3 h-100">
-                <v-avatar size="42" :color="auditQuestion.reviewer_name ? 'success' : 'primary'" variant="tonal" class="flex-shrink-0">
-                  <v-icon size="22" :color="auditQuestion.reviewer_name ? 'success' : 'primary'">mdi-account-check-outline</v-icon>
-                </v-avatar>
-                <div class="overflow-hidden flex-grow-1">
-                  <div class="text-caption text-medium-emphasis">المراجع المعتمد:</div>
-                  <div class="text-body-2 font-weight-bold text-truncate" :class="auditQuestion.reviewer_name ? 'text-success' : 'text-medium-emphasis'">
-                    {{ auditQuestion.reviewer_name || (auditQuestion.status === 'معتمد' ? 'اللجنة العلمية' : 'بانتظار المراجعة') }}
-                  </div>
-                  <div class="text-caption text-disabled d-flex align-center gap-1 mt-1">
-                    <v-icon size="12">mdi-calendar-check-outline</v-icon>
-                    <span>{{ auditQuestion.approved_at ? formatAuditDate(auditQuestion.approved_at) : 'لم يتم الاعتماد بعد' }}</span>
-                  </div>
-                </div>
-              </div>
-            </v-col>
-          </v-row>
-
-          <!-- Multi-Stage Approval Track inside Audit Dialog -->
-          <ApprovalTrackStepper
-            v-if="auditQuestion.approval_summary"
-            class="mb-4"
-            :summary="auditQuestion.approval_summary"
-            :history="auditQuestion.approval_history || []"
-            :question-status="auditQuestion.status"
-            :author-name="auditQuestion.author_name || auditQuestion.created_by_username || getAuthorName(auditQuestion)"
-            :fallback-reason="auditQuestion.returned_reason || auditQuestion.rejectionReason"
+        <div class="d-flex align-center justify-space-between w-100 flex-wrap gap-3">
+          <custom-btn
+            label="إغلاق"
+            variant="text"
+            color="secondary"
+            class="font-weight-bold px-4"
+            :click="() => viewDialog = false"
           />
 
-          <!-- Detailed Audit Timeline Section -->
-          <div class="pa-4 rounded-2xl border" style="background: rgba(var(--v-theme-surface), 0.7);">
-            <div class="d-flex align-center justify-space-between mb-3 border-b pb-2 flex-wrap gap-2">
-              <div class="d-flex align-center gap-2">
-                <v-icon size="18" color="indigo">mdi-timeline-clock-outline</v-icon>
-                <span class="text-subtitle-2 font-weight-bold">السجل الزمني لكافة العمليات على هذا السؤال</span>
-              </div>
-              <v-chip size="small" color="indigo" variant="tonal" class="font-weight-bold">
-                {{ (auditQuestion.audit_trail && auditQuestion.audit_trail.length) || 1 }} عمليات مسجلة
-              </v-chip>
-            </div>
+          <div class="d-flex align-center gap-2 flex-wrap">
+            <template v-if="selectedQuestion && canReviewItem(selectedQuestion)">
+              <custom-btn
+                type="del"
+                :label="getCompactReturnLabel(selectedQuestion)"
+                :title="getReturnActionLabel(selectedQuestion)"
+                icon="mdi-undo-variant"
+                color="secondary"
+                variant="tonal"
+                class="font-weight-bold px-4"
+                :click="() => { openRejectDialog(selectedQuestion); viewDialog = false; }"
+              />
 
-            <div v-if="auditQuestion.audit_trail && auditQuestion.audit_trail.length" class="audit-timeline-container d-flex flex-column gap-2">
-              <div
-                v-for="(log, idx) in auditQuestion.audit_trail"
-                :key="log.id || idx"
-                class="audit-timeline-row pa-3 rounded-xl border d-flex align-center justify-space-between gap-3 text-caption"
-              >
-                <div class="d-flex align-center gap-3 overflow-hidden">
-                  <v-avatar size="34" :color="getActionBadgeColor(log.action)" variant="tonal" class="flex-shrink-0">
-                    <v-icon size="18" :color="getActionBadgeColor(log.action)">{{ getActionIcon(log.action) }}</v-icon>
-                  </v-avatar>
-                  <div class="overflow-hidden">
-                    <div class="d-flex align-center gap-2 flex-wrap">
-                      <span class="font-weight-bold text-body-2" style="color: rgb(var(--v-theme-on-surface));">
-                        {{ log.user_name || log.username || 'مستخدم النظام' }}
-                      </span>
-                      <v-chip size="x-small" :color="getActionBadgeColor(log.action)" variant="flat" class="font-weight-bold px-2">
-                        {{ log.action }}
-                      </v-chip>
-                    </div>
-                    <div class="text-caption text-medium-emphasis text-truncate mt-1">
-                      {{ log.description || 'إجراء على السؤال' }}
-                    </div>
-                  </div>
-                </div>
+              <custom-btn
+                v-if="!selectedQuestion.approval_summary?.require_checklist"
+                label="تدقيق المعايير"
+                icon="checkbox-marked-circle-outline"
+                color="primary"
+                variant="tonal"
+                class="font-weight-bold px-4"
+                :click="() => { openChecklistDialog(selectedQuestion); viewDialog = false; }"
+              />
 
-                <div class="text-caption text-disabled d-flex align-center gap-1 flex-shrink-0 dir-ltr">
-                  <v-icon size="13">mdi-clock-time-four-outline</v-icon>
-                  <span class="font-weight-medium">{{ formatAuditDate(log.created_at) }}</span>
-                </div>
-              </div>
-            </div>
+              <custom-btn
+                type="add"
+                :label="getCompactApproveLabel(selectedQuestion)"
+                :title="getApproveActionLabel(selectedQuestion)"
+                icon="mdi-check-decagram-outline"
+                color="primary"
+                variant="flat"
+                class="font-weight-bold px-6"
+                :loading="approvingDirectId === selectedQuestion.id"
+                :click="() => { approveQuestion(selectedQuestion); viewDialog = false; }"
+              />
+            </template>
 
-            <div v-else class="text-center py-6 text-medium-emphasis">
-              <v-icon size="36" color="disabled" class="mb-2">mdi-history</v-icon>
-              <div class="text-caption font-weight-medium">تم إنشاء السؤال في {{ formatAuditDate(auditQuestion.created_at) }} ولا توجد أي تعديلات أو إجراءات إضافية مسجلة حتى الآن.</div>
-            </div>
+            <template v-else-if="selectedQuestion && selectedQuestion.status === 'معتمد'">
+              <custom-btn
+                v-if="selectedQuestion.approval_summary?.can_user_revoke_final"
+                type="del"
+                label="إلغاء الاعتماد النهائي"
+                icon="mdi-undo-variant"
+                color="secondary"
+                variant="tonal"
+                class="font-weight-bold px-4"
+                :click="() => { openRevokeDialog(selectedQuestion); viewDialog = false; }"
+              />
+              <span class="q-status-tag is-success px-3 py-1">
+                السؤال معتمد نهائياً
+              </span>
+            </template>
+
+            <template v-else-if="selectedQuestion && selectedQuestion.approval_summary?.self_review_blocked">
+              <span class="q-status-tag px-3 py-1">
+                أنت مُعدّ هذا السؤال — يُعتمد من محكّم آخر
+              </span>
+            </template>
           </div>
         </div>
       </template>
-
-      <template #actions>
-        <div class="d-flex align-center justify-end w-100 gap-2 pa-2">
-          <custom-btn label="إغلاق" color="primary" variant="outlined" class="font-weight-bold px-5" :click="() => auditDialog = false" />
-        </div>
-      </template>
     </CustomDialog>
+
+    <!-- Audit & Approval Log Dialog -->
+    <QuestionAuditDialog
+      v-model="auditDialog"
+      :question="auditQuestion"
+      :loading="auditLoading"
+    />
 
     <!-- Return / Revoke Approval Dialog -->
     <CustomDialog
@@ -901,47 +690,14 @@
       </template>
     </CustomDialog>
 
-    <!-- Review Checklist Dialog -->
-    <CustomDialog v-model="checklistDialog" width="620" title="قائمة تدقيق معايير المراجعة والاعتماد">
-      <div class="mb-4">
-        <v-alert type="info" variant="tonal" class="rounded-xl mb-4">
-          <template v-if="questionToApprove?.approval_summary?.is_final_stage">
-            هذه هي <strong>المرحلة النهائية</strong>؛ باعتمادك سيُدرج السؤال رسمياً في بنك الأسئلة المعتمد.
-          </template>
-          <template v-else-if="questionToApprove?.approval_summary?.next_stage_name">
-            باعتماد هذه المرحلة سينتقل السؤال تلقائياً إلى:
-            <strong>{{ questionToApprove.approval_summary.next_stage_name }}</strong>
-            <template v-if="questionToApprove.approval_summary.next_reviewer_name">
-              ({{ questionToApprove.approval_summary.next_reviewer_name }})
-            </template>
-            ويختفي من قائمتك الحالية.
-          </template>
-          <template v-else>
-            يرجى التحقق من معايير الجودة قبل اعتماد السؤال:
-          </template>
-        </v-alert>
-
-        <v-checkbox v-model="checklist.linguistic_check" label="1. السلامة اللغوية والإملائية وخلو السؤال من الأخطاء النحوية" hide-details density="compact" color="success" class="mb-2" />
-        <v-checkbox v-model="checklist.scientific_check" label="2. السلامة العلمية وصحة المفاهيم المطروحة" hide-details density="compact" color="success" class="mb-2" />
-        <v-checkbox v-model="checklist.image_check" label="3. وضوح وجودة الصور والرسومات المرفقة (إن وجدت)" hide-details density="compact" color="success" class="mb-2" />
-        <v-checkbox v-model="checklist.answer_check" label="4. دقة وصحة الإجابة المحددة وخلو البدائل من التمويه الخاطئ" hide-details density="compact" color="success" class="mb-2" />
-        <v-checkbox v-model="checklist.curriculum_check" label="5. توافق محتوى السؤال مع الدرس والوحدة المحددة" hide-details density="compact" color="success" class="mb-2" />
-        <v-checkbox v-model="checklist.bloom_check" label="6. صحة تصنيف مستوى بلوم المعرفي ودرجة الصعوبة" hide-details density="compact" color="success" class="mb-3" />
-
-        <v-textarea v-model="checklist.notes" label="ملاحظات المحكّم (اختياري)" variant="outlined" density="compact" rows="2" hide-details class="mt-3" />
-      </div>
-
-      <template #actions>
-        <custom-btn label="إلغاء" variant="text" :click="() => checklistDialog = false" />
-        <custom-btn
-          :label="questionToApprove ? getApproveActionLabel(questionToApprove) : 'تأكيد الاعتماد'"
-          color="success"
-          class="font-weight-bold px-6"
-          :loading="approvingWithChecklist"
-          :click="confirmApprovalWithChecklist"
-        />
-      </template>
-    </CustomDialog>
+    <!-- Approve & Quality Checklist Dialog -->
+    <QuestionApproveDialog
+      v-model="checklistDialog"
+      :question="questionToApprove"
+      :subject-name="questionToApprove ? getSubjectName(questionToApprove) : ''"
+      :loading="approvingWithChecklist"
+      @confirm="confirmApprovalWithChecklist"
+    />
 
     <!-- Question Diff Dialog -->
     <QuestionDiffDialog
@@ -962,7 +718,8 @@ import { bankService } from '@/services/bankService'
 import { academicService } from '@/services/academicService'
 import { usersService } from '@/services/usersService'
 import QuestionDiffDialog from './QuestionDiffDialog.vue'
-import ApprovalTrackStepper from './components/ApprovalTrackStepper.vue'
+import QuestionAuditDialog from './components/QuestionAuditDialog.vue'
+import QuestionApproveDialog from './components/QuestionApproveDialog.vue'
 
 const { proxy } = getCurrentInstance()
 
@@ -1080,35 +837,6 @@ const openAuditDialog = async (question) => {
   }
 }
 
-const getActionBadgeColor = (action) => {
-  if (!action) return "primary"
-  const act = String(action).trim()
-  if (act === "استيراد جماعي") return "teal"
-  if (act === "إنشاء") return "primary"
-  if (act === "تعديل") return "warning"
-  if (act === "اعتماد" || act === "استعادة") return "success"
-  if (act === "رفض" || act === "حذف") return "error"
-  if (act === "استنساخ") return "indigo"
-  if (act === "إصدار جديد") return "teal"
-  if (act === "أرشفة") return "purple"
-  return "info"
-}
-
-const getActionIcon = (action) => {
-  if (!action) return "mdi-checkbox-blank-circle-outline"
-  const act = String(action).trim()
-  if (act === "إنشاء") return "mdi-plus-circle"
-  if (act === "تعديل") return "mdi-pencil"
-  if (act === "اعتماد") return "mdi-check-decagram"
-  if (act === "رفض") return "mdi-close-octagon"
-  if (act === "استنساخ") return "mdi-content-copy"
-  if (act === "إصدار جديد") return "mdi-source-branch"
-  if (act === "أرشفة") return "mdi-archive-arrow-down"
-  if (act === "استعادة") return "mdi-archive-arrow-up"
-  if (act === "استيراد جماعي") return "mdi-file-excel-outline"
-  return "mdi-clock-outline"
-}
-
 const viewDialog = ref(false)
 const rejectDialog = ref(false)
 const checklistDialog = ref(false)
@@ -1118,16 +846,6 @@ const questionToApprove = ref(null)
 const diffDialog = ref(false)
 const diffV1Id = ref(null)
 const diffV2Id = ref(null)
-
-const checklist = ref({
-  linguistic_check: true,
-  scientific_check: true,
-  image_check: true,
-  answer_check: true,
-  curriculum_check: true,
-  bloom_check: true,
-  notes: '',
-})
 
 const selectedQuestion = ref(null)
 const questionToReject = ref(null)
@@ -1331,7 +1049,7 @@ const canReviewItem = (item) => {
   if (item.approval_summary && typeof item.approval_summary.can_user_review === 'boolean') {
     return item.approval_summary.can_user_review
   }
-  return item.status === 'قيد المراجعة'
+  return false
 }
 
 const getApproveActionLabel = (item) => {
@@ -1345,6 +1063,12 @@ const getApproveActionLabel = (item) => {
   return 'اعتماد المرحلة وتحويل للتالي'
 }
 
+const getCompactApproveLabel = (item) => {
+  const s = item?.approval_summary
+  if (!s || s.is_final_stage) return 'اعتماد نهائي'
+  return 'اعتماد وتحويل للتالي'
+}
+
 const getReturnActionLabel = (item) => {
   const s = item?.approval_summary
   if (!s || s.returns_to_author) {
@@ -1354,6 +1078,12 @@ const getReturnActionLabel = (item) => {
     return `إلغاء الاعتماد وإرجاع إلى (${s.prev_stage_name})`
   }
   return 'إلغاء الاعتماد وإرجاع للسابق'
+}
+
+const getCompactReturnLabel = (item) => {
+  const s = item?.approval_summary
+  if (!s || s.returns_to_author) return 'إرجاع للمُعدّ'
+  return 'إرجاع للسابق'
 }
 
 const getRowActionList = (item) => {
@@ -1374,11 +1104,13 @@ const getRowActionList = (item) => {
       title_en: 'Approve Stage',
       click: () => approveQuestion(item),
     })
-    actions.push({
-      title_ar: 'اعتماد مع قائمة تدقيق المعايير',
-      title_en: 'Approve with Checklist',
-      click: () => openChecklistDialog(item),
-    })
+    if (!item.approval_summary?.require_checklist) {
+      actions.push({
+        title_ar: 'اعتماد مع قائمة تدقيق المعايير',
+        title_en: 'Approve with Checklist',
+        click: () => openChecklistDialog(item),
+      })
+    }
     actions.push({
       title_ar: getReturnActionLabel(item),
       title_en: 'Return to Previous',
@@ -1442,24 +1174,15 @@ const viewQuestion = async (question) => {
 
 const openChecklistDialog = (question) => {
   questionToApprove.value = question
-  checklist.value = {
-    linguistic_check: true,
-    scientific_check: true,
-    image_check: true,
-    answer_check: true,
-    curriculum_check: true,
-    bloom_check: true,
-    notes: '',
-  }
   checklistDialog.value = true
 }
 
-const confirmApprovalWithChecklist = async () => {
+const confirmApprovalWithChecklist = async (checklistPayload) => {
   if (!questionToApprove.value) return
   approvingWithChecklist.value = true
   try {
     const res = await bankService.approveReviewQuestion(questionToApprove.value.id, {
-      checklist: checklist.value
+      checklist: checklistPayload || {}
     })
     proxy.$alert("success", { message: res?.message || "تم اعتماد المرحلة بنجاح", title: "عملية ناجحة" })
     checklistDialog.value = false
@@ -1746,13 +1469,13 @@ const formatAuditDate = (dateStr) => {
   color: #b45309;
 }
 
-/* ===== Balanced Official Institutional Question Dossier Styling ===== */
+/* ===== Refined Modern Institutional Question Dossier Styling ===== */
 .q-header-emblem {
-  width: 40px;
-  height: 40px;
-  border-radius: 9px;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
   background: rgba(var(--v-theme-primary), 0.1);
-  border: 1px solid rgba(var(--v-theme-primary), 0.24);
+  border: 1px solid rgba(var(--v-theme-primary), 0.22);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1770,15 +1493,16 @@ const formatAuditDate = (dateStr) => {
   flex-wrap: wrap;
   gap: 6px;
   font-size: 0.78rem;
-  color: rgba(var(--v-theme-on-surface), 0.68);
+  color: rgba(var(--v-theme-on-surface), 0.66);
 }
 
 .q-ref-code {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(var(--v-theme-primary), 0.08);
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(var(--v-theme-primary), 0.09);
   color: rgb(var(--v-theme-primary));
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: 800;
 }
 
 .q-meta-sep {
@@ -1788,36 +1512,44 @@ const formatAuditDate = (dateStr) => {
 .q-status-tag {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   padding: 2px 10px;
-  border-radius: 6px;
+  border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 800;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(148, 163, 184, 0.09);
   color: rgb(var(--v-theme-on-surface));
 }
 
+.q-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .q-status-tag.is-success {
-  border-color: rgba(22, 163, 74, 0.38);
-  background: rgba(22, 163, 74, 0.11);
-  color: #15803d;
+  border-color: rgba(16, 185, 129, 0.32);
+  background: rgba(16, 185, 129, 0.1);
+  color: #059669;
 }
 
 .q-status-tag.is-warning {
-  border-color: rgba(217, 119, 6, 0.42);
-  background: rgba(217, 119, 6, 0.11);
+  border-color: rgba(245, 158, 11, 0.34);
+  background: rgba(245, 158, 11, 0.1);
   color: #b45309;
 }
 
 .q-status-tag.is-error {
-  border-color: rgba(220, 38, 38, 0.38);
-  background: rgba(220, 38, 38, 0.1);
-  color: #b91c1c;
+  border-color: rgba(239, 68, 68, 0.3);
+  background: rgba(239, 68, 68, 0.09);
+  color: #dc2626;
 }
 
 .q-status-tag.is-info,
 .q-status-tag.is-primary {
-  border-color: rgba(var(--v-theme-primary), 0.35);
+  border-color: rgba(var(--v-theme-primary), 0.3);
   background: rgba(var(--v-theme-primary), 0.09);
   color: rgb(var(--v-theme-primary));
 }
@@ -1828,54 +1560,73 @@ const formatAuditDate = (dateStr) => {
 }
 
 .q-dossier-section {
-  border: 1px solid rgba(var(--v-theme-primary), 0.18);
-  border-top: 3px solid rgb(var(--v-theme-primary));
-  border-radius: 8px;
+  border: 1px solid rgba(var(--v-border-color), 0.11);
+  border-radius: 16px;
   background: rgb(var(--v-theme-surface));
+  box-shadow: 0 2px 12px -4px rgba(15, 23, 42, 0.04);
   overflow: hidden;
 }
 
 .q-meta-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 900px) {
   .q-meta-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 560px) {
   .q-meta-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 .q-meta-cell {
-  padding: 11px 13px;
-  border-inline-end: 1px solid rgba(148, 163, 184, 0.2);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--v-border-color), 0.09);
+  background: rgba(var(--v-theme-on-surface), 0.018);
+  min-width: 0;
 }
 
-.q-meta-cell:last-child {
-  border-inline-end: none;
+.q-meta-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: rgba(var(--v-theme-primary), 0.09);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.q-meta-info {
+  min-width: 0;
+  flex: 1;
 }
 
 .q-meta-label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.71rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  color: rgba(var(--v-theme-on-surface), 0.62);
-  margin-bottom: 4px;
+  color: rgba(var(--v-theme-on-surface), 0.56);
+  margin-bottom: 2px;
 }
 
 .q-meta-val {
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 800;
   color: rgb(var(--v-theme-on-surface));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .q-diff-dot {
@@ -1887,7 +1638,7 @@ const formatAuditDate = (dateStr) => {
 }
 
 .q-diff-dot.is-success {
-  background: #16a34a;
+  background: #10b981;
 }
 
 .q-diff-dot.is-warning {
@@ -1903,9 +1654,10 @@ const formatAuditDate = (dateStr) => {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 10px 14px;
-  background: rgba(var(--v-theme-primary), 0.055);
-  font-size: 0.8rem;
+  padding: 11px 16px;
+  background: rgba(var(--v-theme-on-surface), 0.025);
+  border-top: 1px solid rgba(var(--v-border-color), 0.08);
+  font-size: 0.79rem;
 }
 
 .q-pathway-title {
@@ -1917,18 +1669,25 @@ const formatAuditDate = (dateStr) => {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 6px;
+}
+
+.q-pathway-item {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(var(--v-border-color), 0.12);
 }
 
 .q-pathway-sep {
-  color: rgb(var(--v-theme-primary));
-  font-weight: 700;
-  opacity: 0.55;
+  color: rgba(var(--v-theme-on-surface), 0.4);
 }
 
 .q-pathway-key {
-  color: rgba(var(--v-theme-on-surface), 0.62);
-  margin-inline-end: 3px;
+  color: rgba(var(--v-theme-on-surface), 0.58);
+  margin-inline-end: 4px;
 }
 
 .q-pathway-val {
@@ -1937,86 +1696,50 @@ const formatAuditDate = (dateStr) => {
 }
 
 .q-notice-box {
-  padding: 11px 15px;
-  border-radius: 7px;
-  border: 1px solid rgba(220, 38, 38, 0.25);
-  border-inline-start: 3px solid rgb(var(--v-theme-error));
-  background: rgba(220, 38, 38, 0.055);
+  padding: 13px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(239, 68, 68, 0.22);
+  background: rgba(239, 68, 68, 0.055);
 }
 
 .q-notice-title {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 800;
   color: rgb(var(--v-theme-error));
-  margin-bottom: 3px;
 }
 
 .q-notice-text {
-  font-size: 0.85rem;
+  font-size: 0.86rem;
+  line-height: 1.65;
   color: rgb(var(--v-theme-on-surface));
 }
 
 .q-exam-sheet {
-  border: 1px solid rgba(var(--v-theme-primary), 0.2);
-  border-radius: 8px;
+  border: 1px solid rgba(var(--v-border-color), 0.12);
+  border-radius: 18px;
   background: rgb(var(--v-theme-surface));
+  box-shadow: 0 4px 20px -6px rgba(15, 23, 42, 0.05);
   overflow: hidden;
 }
 
-.q-exam-sheet-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 16px;
-  background: rgba(var(--v-theme-primary), 0.065);
-  border-bottom: 1px solid rgba(var(--v-theme-primary), 0.16);
-}
-
-.q-answers-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 16px;
-  background: rgba(var(--v-theme-primary), 0.04);
-  border-top: 1px solid rgba(var(--v-theme-primary), 0.14);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-}
-
-.q-sheet-title {
-  font-size: 0.86rem;
-  font-weight: 800;
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.q-sheet-badge {
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 9px;
-  border-radius: 5px;
-  background: rgba(var(--v-theme-primary), 0.1);
-  color: rgb(var(--v-theme-primary));
-}
-
-.q-sheet-sub {
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: rgba(var(--v-theme-on-surface), 0.62);
+.q-answers-block {
+  border-top: 1px solid rgba(var(--v-border-color), 0.08);
 }
 
 .q-exam-sheet-body {
-  padding: 20px 22px;
+  padding: 24px 26px;
 }
 
 .q-idea-strip {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 10px 13px;
-  border-radius: 6px;
-  border: 1px solid rgba(var(--v-theme-primary), 0.2);
-  border-inline-start: 3px solid rgb(var(--v-theme-primary));
+  gap: 10px;
+  padding: 12px 15px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--v-theme-primary), 0.16);
   background: rgba(var(--v-theme-primary), 0.04);
-  font-size: 0.84rem;
+  font-size: 0.85rem;
+  line-height: 1.65;
   color: rgb(var(--v-theme-on-surface));
 }
 
@@ -2027,69 +1750,77 @@ const formatAuditDate = (dateStr) => {
 }
 
 .q-image-box {
-  padding: 14px;
-  border: 1px solid rgba(var(--v-theme-primary), 0.18);
-  border-radius: 7px;
+  padding: 16px;
+  border: 1px solid rgba(var(--v-border-color), 0.12);
+  border-radius: 14px;
   text-align: center;
-  background: rgba(var(--v-theme-primary), 0.02);
+  background: rgba(var(--v-theme-on-surface), 0.02);
 }
 
 .q-image-caption {
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: 0.74rem;
-  color: rgba(var(--v-theme-on-surface), 0.58);
+  color: rgba(var(--v-theme-on-surface), 0.56);
 }
 
 .question-body-rendered {
   color: rgb(var(--v-theme-on-surface));
-  font-size: 1.09rem;
-  font-weight: 700;
-  line-height: 2;
+  font-size: 1.12rem;
+  font-weight: 600;
+  line-height: 2.05;
 }
 
 .question-body-rendered :deep(p) {
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.55rem;
 }
 
 .question-body-rendered :deep(table) {
   width: 100%;
   border-collapse: collapse;
-  margin: 0.75rem 0;
+  margin: 0.85rem 0;
 }
 
 .question-body-rendered :deep(th),
 .question-body-rendered :deep(td) {
-  border: 1px solid rgba(var(--v-border-color), 0.24);
-  padding: 7px 10px;
+  border: 1px solid rgba(var(--v-border-color), 0.18);
+  padding: 8px 12px;
 }
 
 .q-options-list {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding: 16px 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 18px 22px;
+}
+
+@media (max-width: 640px) {
+  .q-options-list {
+    grid-template-columns: 1fr;
+  }
 }
 
 .q-option-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 11px 14px;
-  border-radius: 7px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgb(var(--v-theme-surface));
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  gap: 10px;
+  padding: 12px 15px;
+  height: 100%;
+  min-width: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--v-border-color), 0.12);
+  background: rgba(var(--v-theme-on-surface), 0.015);
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
 }
 
 .q-option-row:hover {
-  border-color: rgba(var(--v-theme-primary), 0.35);
+  border-color: rgba(var(--v-theme-primary), 0.28);
   background: rgba(var(--v-theme-primary), 0.025);
 }
 
 .q-option-row.is-correct {
-  border-color: rgba(22, 163, 74, 0.55);
-  background: rgba(22, 163, 74, 0.07);
+  border-color: rgba(16, 185, 129, 0.42);
+  background: rgba(16, 185, 129, 0.075);
 }
 
 .q-option-main {
@@ -2101,10 +1832,10 @@ const formatAuditDate = (dateStr) => {
 }
 
 .q-option-letter {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  border: 1px solid rgba(var(--v-theme-primary), 0.34);
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid rgba(var(--v-theme-primary), 0.26);
   background: rgba(var(--v-theme-primary), 0.08);
   color: rgb(var(--v-theme-primary));
   display: inline-flex;
@@ -2116,8 +1847,8 @@ const formatAuditDate = (dateStr) => {
 }
 
 .q-option-letter.is-correct {
-  background: #16a34a;
-  border-color: #16a34a;
+  background: #10b981;
+  border-color: #10b981;
   color: #ffffff;
 }
 
@@ -2131,12 +1862,14 @@ const formatAuditDate = (dateStr) => {
 .q-option-text {
   font-size: 0.95rem;
   font-weight: 600;
+  line-height: 1.65;
+  word-break: break-word;
   color: rgb(var(--v-theme-on-surface));
 }
 
 .q-option-img {
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  border-radius: 6px;
+  border: 1px solid rgba(var(--v-border-color), 0.15);
+  border-radius: 8px;
 }
 
 .q-option-latex {
@@ -2148,12 +1881,12 @@ const formatAuditDate = (dateStr) => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 10px;
-  border-radius: 5px;
-  background: rgba(22, 163, 74, 0.14);
-  border: 1px solid rgba(22, 163, 74, 0.25);
-  color: #15803d;
-  font-size: 0.75rem;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.13);
+  border: 1px solid rgba(16, 185, 129, 0.26);
+  color: #059669;
+  font-size: 0.74rem;
   font-weight: 800;
   flex-shrink: 0;
   white-space: nowrap;
@@ -2162,8 +1895,8 @@ const formatAuditDate = (dateStr) => {
 .q-tf-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  padding: 16px 20px;
+  gap: 12px;
+  padding: 18px 22px;
 }
 
 @media (max-width: 600px) {
@@ -2177,82 +1910,31 @@ const formatAuditDate = (dateStr) => {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 14px;
-  border-radius: 7px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgb(var(--v-theme-surface));
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--v-border-color), 0.12);
+  background: rgba(var(--v-theme-on-surface), 0.015);
 }
 
 .q-tf-cell.is-correct {
-  border-color: rgba(22, 163, 74, 0.55);
-  background: rgba(22, 163, 74, 0.07);
+  border-color: rgba(16, 185, 129, 0.42);
+  background: rgba(16, 185, 129, 0.075);
 }
 
 .q-model-answer {
-  margin: 16px 20px;
-  padding: 13px 15px;
-  border-radius: 6px;
-  border: 1px solid rgba(22, 163, 74, 0.3);
-  border-inline-start: 3px solid #16a34a;
-  background: rgba(22, 163, 74, 0.05);
+  margin: 18px 22px;
+  padding: 15px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  background: rgba(16, 185, 129, 0.055);
 }
 
 .q-model-answer-title {
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 800;
-  color: #15803d;
-  margin-bottom: 5px;
+  color: #059669;
+  margin-bottom: 6px;
 }
-
-.q-signoff-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border: 1px solid rgba(var(--v-theme-primary), 0.18);
-  border-radius: 8px;
-  background: rgba(var(--v-theme-primary), 0.03);
-  overflow: hidden;
-}
-
-@media (max-width: 640px) {
-  .q-signoff-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.q-signoff-cell {
-  padding: 12px 16px;
-  border-inline-end: 1px solid rgba(var(--v-theme-primary), 0.14);
-}
-
-.q-signoff-cell:last-child {
-  border-inline-end: none;
-}
-
-.q-signoff-head {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-bottom: 3px;
-}
-
-.q-signoff-role {
-  font-size: 0.73rem;
-  font-weight: 700;
-  color: rgba(var(--v-theme-on-surface), 0.65);
-}
-
-.q-signoff-name {
-  font-size: 0.89rem;
-  font-weight: 800;
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.q-signoff-date {
-  font-size: 0.74rem;
-  color: rgba(var(--v-theme-on-surface), 0.6);
-  margin-top: 2px;
-}
-
 
 .audit-table-cell {
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -2274,28 +1956,6 @@ const formatAuditDate = (dateStr) => {
 .audit-table-cell:hover .audit-hover-icon {
   opacity: 0.9;
   transform: translateX(0);
-}
-
-.audit-summary-tile {
-  background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.14) !important;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02);
-  transition: transform 0.2s ease;
-}
-
-.audit-summary-tile:hover {
-  transform: translateY(-2px);
-}
-
-.audit-timeline-row {
-  background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.12) !important;
-  transition: all 0.2s ease;
-}
-
-.audit-timeline-row:hover {
-  background: rgba(var(--v-theme-primary), 0.02) !important;
-  border-color: rgba(var(--v-theme-primary), 0.25) !important;
 }
 
 </style>

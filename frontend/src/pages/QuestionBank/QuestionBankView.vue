@@ -619,7 +619,7 @@
 
         <div class="d-flex align-center gap-2 ms-auto">
           <custom-btn
-            v-if="selectedQuestion && selectedQuestion.status !== 'معتمد'"
+            v-if="selectedQuestion && canEditItem(selectedQuestion)"
             type="update"
             :click="() => { editQuestion(selectedQuestion); viewDialog = false; }"
             variant="tonal"
@@ -628,19 +628,11 @@
             class="font-weight-bold"
           />
           <custom-btn
-            v-if="selectedQuestion && selectedQuestion.status === 'مسودة'"
+            v-if="selectedQuestion && canSubmitItem(selectedQuestion)"
             type="add"
-            :click="() => { updateQuestionStatus(selectedQuestion, 'قيد المراجعة'); viewDialog = false; }"
+            :click="() => { submitForReview(selectedQuestion); viewDialog = false; }"
             color="info"
-            label="تقديم للمراجعة"
-            class="font-weight-bold"
-          />
-          <custom-btn
-            v-if="selectedQuestion && selectedQuestion.status === 'قيد المراجعة'"
-            type="confirm"
-            :click="() => { updateQuestionStatus(selectedQuestion, 'معتمد'); viewDialog = false; }"
-            color="success"
-            label="اعتماد السؤال"
+            :label="selectedQuestion.status === 'مرفوض' ? 'إعادة الإرسال للمراجعة' : 'تقديم للمراجعة'"
             class="font-weight-bold"
           />
         </div>
@@ -651,183 +643,13 @@
     <DeleteDialog v-model="deleteDialog" title="تأكيد الحذف"
       message="هل أنت متأكد من حذف هذا السؤال؟ سيتم نقله إلى سلة المحذوفات." @confirm-delete="executeDelete" />
 
-    <!-- Dedicated Audit & History Dialog (سجل التدقيق والتعديلات المستقل) -->
-    <CustomDialog v-model="auditDialog" width="800" :showClose="true">
-      <template #title>
-        <div class="d-flex align-center justify-space-between w-100 flex-wrap gap-2 pe-2">
-          <div class="d-flex align-center gap-3">
-            <v-avatar size="44" rounded="lg" color="indigo" variant="tonal" class="border">
-              <v-icon size="24" color="indigo">mdi-shield-account-outline</v-icon>
-            </v-avatar>
-            <div>
-              <div class="d-flex align-center gap-2">
-                <span class="text-h6 font-weight-bold" style="color: rgb(var(--v-theme-on-surface));">
-                  سجل تدقيق وتعديلات السؤال
-                </span>
-                <v-chip size="small" variant="tonal" color="primary" class="font-weight-black px-2">
-                  #{{ auditQuestion ? auditQuestion.id : '' }}
-                </v-chip>
-                <v-chip v-if="auditQuestion?.version_number" size="x-small" variant="tonal" color="secondary" class="font-weight-bold">
-                  v{{ auditQuestion.version_number }}.0
-                </v-chip>
-                <v-chip v-if="auditQuestion?.is_imported || auditQuestion?.import_session" size="x-small" variant="tonal" color="teal" class="font-weight-bold">
-                  <v-icon start size="12">mdi-file-excel</v-icon>
-                  مستورد من إكسل
-                </v-chip>
-              </div>
-              <div class="text-caption text-medium-emphasis">
-                تتبع تفصيلي لمنشئ السؤال وآخر من قام بالتعديل والمراجعة والاعتماد
-              </div>
-            </div>
-          </div>
-        </div>
-      </template>
-
-      <template v-if="auditQuestion">
-        <div class="pa-2">
-          <!-- Loading indicator -->
-          <v-progress-linear v-if="auditLoading" indeterminate color="indigo" class="mb-4 rounded" />
-
-          <!-- Summary 3-Column Grid -->
-          <v-row dense class="mb-4">
-            <!-- 1. Creator / Author -->
-            <v-col cols="12" sm="4">
-              <div class="audit-summary-tile pa-3 rounded-xl border d-flex align-center gap-3 h-100">
-                <v-avatar size="42" :color="(auditQuestion.is_imported || auditQuestion.import_session) ? 'teal' : 'primary'" variant="tonal" class="flex-shrink-0">
-                  <v-icon size="22" :color="(auditQuestion.is_imported || auditQuestion.import_session) ? 'teal' : 'primary'">
-                    {{ (auditQuestion.is_imported || auditQuestion.import_session) ? 'mdi-file-excel' : 'mdi-account-plus-outline' }}
-                  </v-icon>
-                </v-avatar>
-                <div class="overflow-hidden flex-grow-1">
-                  <div class="text-caption text-medium-emphasis">منشئ السؤال (المؤلف):</div>
-                  <div class="text-body-2 font-weight-bold text-truncate" style="color: rgb(var(--v-theme-on-surface));">
-                    {{ auditQuestion.author_name || auditQuestion.created_by_username || 'مستخدم النظام' }}
-                  </div>
-                  <div class="d-flex align-center gap-1 flex-wrap mt-1">
-                    <v-chip v-if="auditQuestion.is_imported || auditQuestion.import_session" size="x-small" color="teal" variant="flat" class="font-weight-bold px-1" style="height: 18px; font-size: 0.65rem !important;">
-                      <v-icon start size="10">mdi-file-excel</v-icon>
-                      مستورد من إكسل
-                    </v-chip>
-                    <div class="text-caption text-disabled d-flex align-center gap-1">
-                      <v-icon size="12">mdi-clock-outline</v-icon>
-                      <span>{{ formatAuditDate(auditQuestion.created_at || auditQuestion.createdAt) }}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </v-col>
-
-            <!-- 2. Last Modifier -->
-            <v-col cols="12" sm="4">
-              <div class="audit-summary-tile pa-3 rounded-xl border d-flex align-center gap-3 h-100">
-                <v-avatar size="42" :color="auditQuestion.last_modified_by ? 'warning' : 'grey'" variant="tonal" class="flex-shrink-0">
-                  <v-icon size="22" :color="auditQuestion.last_modified_by ? 'warning' : 'grey'">mdi-pencil-clock-outline</v-icon>
-                </v-avatar>
-                <div class="overflow-hidden flex-grow-1">
-                  <div class="text-caption text-medium-emphasis">آخر من قام بالتعديل:</div>
-                  <div class="text-body-2 font-weight-bold text-truncate" :class="auditQuestion.last_modified_by ? 'text-warning-darken-1' : 'text-medium-emphasis'">
-                    {{ auditQuestion.last_modified_by || 'لا توجد تعديلات سابقة' }}
-                  </div>
-                  <div class="text-caption text-disabled d-flex align-center gap-1 mt-1">
-                    <v-icon size="12">mdi-clock-outline</v-icon>
-                    <span>{{ auditQuestion.last_modified_at ? formatAuditDate(auditQuestion.last_modified_at) : 'الإصدار الأصلي' }}</span>
-                    <v-chip v-if="auditQuestion.edit_count > 0" size="x-small" variant="tonal" color="warning" class="px-1 ms-1 font-weight-bold">
-                      {{ auditQuestion.edit_count }} تعديل
-                    </v-chip>
-                  </div>
-                </div>
-              </div>
-            </v-col>
-
-            <!-- 3. Reviewer / Approver -->
-            <v-col cols="12" sm="4">
-              <div class="audit-summary-tile pa-3 rounded-xl border d-flex align-center gap-3 h-100">
-                <v-avatar size="42" :color="auditQuestion.reviewer_name ? 'success' : 'grey'" variant="tonal" class="flex-shrink-0">
-                  <v-icon size="22" :color="auditQuestion.reviewer_name ? 'success' : 'grey'">mdi-account-check-outline</v-icon>
-                </v-avatar>
-                <div class="overflow-hidden flex-grow-1">
-                  <div class="text-caption text-medium-emphasis">المراجع المعتمد:</div>
-                  <div class="text-body-2 font-weight-bold text-truncate" :class="auditQuestion.reviewer_name ? 'text-success' : 'text-medium-emphasis'">
-                    {{ auditQuestion.reviewer_name || (auditQuestion.status === 'معتمد' ? 'اللجنة العلمية' : 'بانتظار المراجعة') }}
-                  </div>
-                  <div class="text-caption text-disabled d-flex align-center gap-1 mt-1">
-                    <v-icon size="12">mdi-calendar-check-outline</v-icon>
-                    <span>{{ auditQuestion.approved_at ? formatAuditDate(auditQuestion.approved_at) : 'لم يتم الاعتماد بعد' }}</span>
-                  </div>
-                </div>
-              </div>
-            </v-col>
-          </v-row>
-
-          <!-- Multi-Stage Approval Track inside Audit Dialog -->
-          <ApprovalTrackStepper
-            v-if="auditQuestion.approval_summary"
-            class="mb-4"
-            :summary="auditQuestion.approval_summary"
-            :history="auditQuestion.approval_history || []"
-            :question-status="auditQuestion.status"
-            :author-name="auditQuestion.author_name || auditQuestion.created_by_username"
-            :fallback-reason="auditQuestion.returned_reason || auditQuestion.rejectionReason"
-          />
-
-          <!-- Detailed Audit Timeline Section -->
-          <div class="pa-4 rounded-2xl border" style="background: rgba(var(--v-theme-surface), 0.7);">
-            <div class="d-flex align-center justify-space-between mb-3 border-b pb-2 flex-wrap gap-2">
-              <div class="d-flex align-center gap-2">
-                <v-icon size="18" color="indigo">mdi-timeline-clock-outline</v-icon>
-                <span class="text-subtitle-2 font-weight-bold">السجل الزمني لكافة العمليات على هذا السؤال</span>
-              </div>
-              <v-chip size="small" color="indigo" variant="tonal" class="font-weight-bold">
-                {{ (auditQuestion.audit_trail && auditQuestion.audit_trail.length) || 1 }} عمليات مسجلة
-              </v-chip>
-            </div>
-
-            <div v-if="auditQuestion.audit_trail && auditQuestion.audit_trail.length" class="audit-timeline-container d-flex flex-column gap-2">
-              <div
-                v-for="(log, idx) in auditQuestion.audit_trail"
-                :key="log.id || idx"
-                class="audit-timeline-row pa-3 rounded-xl border d-flex align-center justify-space-between gap-3 text-caption"
-              >
-                <div class="d-flex align-center gap-3 overflow-hidden">
-                  <v-avatar size="34" :color="getActionBadgeColor(log.action)" variant="tonal" class="flex-shrink-0">
-                    <v-icon size="18" :color="getActionBadgeColor(log.action)">{{ getActionIcon(log.action) }}</v-icon>
-                  </v-avatar>
-                  <div class="overflow-hidden">
-                    <div class="d-flex align-center gap-2 flex-wrap">
-                      <span class="font-weight-bold text-body-2" style="color: rgb(var(--v-theme-on-surface));">
-                        {{ log.user_name || log.username || 'مستخدم النظام' }}
-                      </span>
-                      <v-chip size="x-small" :color="getActionBadgeColor(log.action)" variant="flat" class="font-weight-bold px-2">
-                        {{ log.action }}
-                      </v-chip>
-                    </div>
-                    <div class="text-caption text-medium-emphasis text-truncate mt-1">
-                      {{ log.description || 'إجراء على السؤال' }}
-                    </div>
-                  </div>
-                </div>
-
-                <div class="text-caption text-disabled d-flex align-center gap-1 flex-shrink-0 dir-ltr">
-                  <v-icon size="13">mdi-clock-time-four-outline</v-icon>
-                  <span class="font-weight-medium">{{ formatAuditDate(log.created_at) }}</span>
-                </div>
-              </div>
-            </div>
-
-            <div v-else class="text-center py-6 text-medium-emphasis">
-              <v-icon size="36" color="disabled" class="mb-2">mdi-history</v-icon>
-              <div class="text-caption font-weight-medium">تم إنشاء السؤال في {{ formatAuditDate(auditQuestion.created_at) }} ولا توجد أي تعديلات أو إجراءات إضافية مسجلة حتى الآن.</div>
-            </div>
-          </div>
-        </div>
-      </template>
-
-      <template #actions>
-        <div class="d-flex align-center justify-end w-100 gap-2 pa-2">
-          <custom-btn label="إغلاق" color="primary" variant="outlined" class="font-weight-bold px-5" :click="() => auditDialog = false" />
-        </div>
-      </template>
-    </CustomDialog>
+    <!-- Dedicated Audit & History Dialog (Shared Clean Component Without Workflow Stepper) -->
+    <QuestionAuditDialog
+      v-model="auditDialog"
+      :question="auditQuestion"
+      :loading="auditLoading"
+      source="bank"
+    />
 
 
   </div>
@@ -838,12 +660,14 @@
 import { bankService } from "@/services/bankService";
 import { academicService } from "@/services/academicService";
 import ApprovalTrackStepper from "@/pages/QuestionReview/components/ApprovalTrackStepper.vue";
+import QuestionAuditDialog from "@/pages/QuestionReview/components/QuestionAuditDialog.vue";
 import shared from "external-components";
 
 export default {
   name: "QuestionBankView",
   components: {
     ApprovalTrackStepper,
+    QuestionAuditDialog,
   },
 
   data() {
@@ -1535,35 +1359,6 @@ export default {
         return dateStr;
       }
     },
-
-    getActionBadgeColor(action) {
-      if (!action) return "grey";
-      const act = String(action).trim();
-      if (act === "استيراد جماعي") return "teal";
-      if (act === "إنشاء") return "primary";
-      if (act === "تعديل") return "warning";
-      if (act === "اعتماد" || act === "استعادة") return "success";
-      if (act === "رفض" || act === "حذف") return "error";
-      if (act === "استنساخ") return "indigo";
-      if (act === "إصدار جديد") return "teal";
-      if (act === "أرشفة") return "purple";
-      return "info";
-    },
-
-    getActionIcon(action) {
-      if (!action) return "mdi-checkbox-blank-circle-outline";
-      const act = String(action).trim();
-      if (act === "إنشاء") return "mdi-plus-circle";
-      if (act === "تعديل") return "mdi-pencil";
-      if (act === "اعتماد") return "mdi-check-decagram";
-      if (act === "رفض") return "mdi-close-octagon";
-      if (act === "استنساخ") return "mdi-content-copy";
-      if (act === "إصدار جديد") return "mdi-source-branch";
-      if (act === "أرشفة") return "mdi-archive-arrow-down";
-      if (act === "استعادة") return "mdi-archive-arrow-up";
-      if (act === "استيراد جماعي") return "mdi-file-excel-outline";
-      return "mdi-clock-outline";
-    },
   },
 };
 </script>
@@ -1732,28 +1527,6 @@ export default {
   background: rgb(var(--v-theme-surface)) !important;
   border: 1px solid rgba(var(--v-border-color), 0.14) !important;
   box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.02);
-}
-
-.audit-summary-tile {
-  background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.14) !important;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02);
-  transition: transform 0.2s ease;
-}
-
-.audit-summary-tile:hover {
-  transform: translateY(-2px);
-}
-
-.audit-timeline-row {
-  background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.12) !important;
-  transition: all 0.2s ease;
-}
-
-.audit-timeline-row:hover {
-  background: rgba(var(--v-theme-primary), 0.02) !important;
-  border-color: rgba(var(--v-theme-primary), 0.25) !important;
 }
 
 @media print {

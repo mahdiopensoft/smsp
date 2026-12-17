@@ -1,4 +1,5 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from bank.apis.mixins import RequestContextSerializerMixin
 from bank.models.Question import Question
 from bank.models.QuestionMetrics import QuestionMetrics
 from bank.models.AuditLog import AuditLog
@@ -21,7 +22,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from django.db import transaction
 
-class QuestionNewMVS(AllMVS):
+class QuestionNewMVS(RequestContextSerializerMixin, AllMVS):
     """
     Dedicated ModelViewSet for Question Creation & Single Question Editing.
     Endpoint: /api/bank/question-new/

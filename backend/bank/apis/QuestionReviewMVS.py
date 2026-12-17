@@ -6,6 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from bank.apis.mixins import QuestionAuditTrailMixin, RequestContextSerializerMixin
 from bank.models.ApprovalWorkflow import QuestionApprovalAction, QuestionApprovalStage
 from bank.models.Question import Question
 from bank.serializers.Question import QuestionSerializer
@@ -22,7 +23,7 @@ from bank.services.approval_workflow_service import (
 )
 
 
-class QuestionReviewMVS(AllMVS):
+class QuestionReviewMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, AllMVS):
     """
     Dedicated ModelViewSet for Dynamic Multi-Stage Question Review Queue.
     Endpoint: /api/bank/question-review/
@@ -37,6 +38,7 @@ class QuestionReviewMVS(AllMVS):
         'revoke_final',
         'reassign',
         'approval_history',
+        'audit_trail',
         'escalate_dept_head',
     )
 
