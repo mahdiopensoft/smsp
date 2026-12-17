@@ -656,39 +656,15 @@
     />
 
     <!-- Return / Revoke Approval Dialog -->
-    <CustomDialog
+    <QuestionReturnDialog
       v-model="rejectDialog"
-      width="540"
-      :title="returnDialogTitle"
-    >
-      <div class="d-flex align-center gap-3 mb-4">
-        <v-avatar color="warning" variant="tonal" size="44" rounded="xl">
-          <v-icon size="24">mdi-undo-variant</v-icon>
-        </v-avatar>
-        <div class="text-body-2">
-          <div class="font-weight-bold">{{ returnDialogSubtitle }}</div>
-          <span class="text-caption text-medium-emphasis">يرجى تدوين سبب الإلغاء / الملاحظة ليظهر بوضوح في سجل التتبع وللمستلم</span>
-        </div>
-      </div>
-
-      <custom-text-note v-model="rejectReason" placeholder="اكتب سبب الإلغاء أو الملاحظات المطلوبة بالتفصيل هنا..." rows="4"
-        :rules="[rules.requiredWithMessage('يرجى كتابة السبب')]" variant="outlined" density="comfortable"
-        rounded="xl" auto-grow hide-details="auto" class="mb-4" />
-
-      <div class="text-caption font-weight-bold text-medium-emphasis mb-2">ملاحظات سريعة:</div>
-      <v-chip-group v-model="selectedRejectReason" class="flex-wrap mb-4">
-        <v-chip v-for="reason in quickRejectReasons" :key="reason" filter variant="tonal" color="primary"
-          @click="rejectReason = reason">
-          {{ reason }}
-        </v-chip>
-      </v-chip-group>
-
-      <template #actions>
-        <custom-btn label="إلغاء" variant="text" class="font-weight-bold" :click="() => rejectDialog = false" />
-        <custom-btn type="del" :label="returnDialogConfirmLabel" color="error" class="font-weight-bold px-6"
-          :loading="returningLoading" :disabled="!rejectReason" :click="rejectQuestion" />
-      </template>
-    </CustomDialog>
+      :question="questionToReject"
+      :mode="returnDialogMode"
+      :subject-name="questionToReject ? getSubjectName(questionToReject) : ''"
+      :author-name="questionToReject ? getAuthorName(questionToReject) : ''"
+      :loading="returningLoading"
+      @confirm="rejectQuestion"
+    />
 
     <!-- Approve & Quality Checklist Dialog -->
     <QuestionApproveDialog
@@ -713,13 +689,13 @@
 
 <script setup>
 import { ref, computed, nextTick, watch, onMounted, getCurrentInstance } from 'vue'
-import { rules } from '@/utils/validations'
 import { bankService } from '@/services/bankService'
 import { academicService } from '@/services/academicService'
 import { usersService } from '@/services/usersService'
 import QuestionDiffDialog from './QuestionDiffDialog.vue'
 import QuestionAuditDialog from './components/QuestionAuditDialog.vue'
 import QuestionApproveDialog from './components/QuestionApproveDialog.vue'
+import QuestionReturnDialog from './components/QuestionReturnDialog.vue'
 
 const { proxy } = getCurrentInstance()
 
@@ -849,8 +825,6 @@ const diffV2Id = ref(null)
 
 const selectedQuestion = ref(null)
 const questionToReject = ref(null)
-const rejectReason = ref('')
-const selectedRejectReason = ref()
 
 // Local Data
 const subjects = ref([])
@@ -863,13 +837,6 @@ const statusOptions = [
   { text: 'معتمد', value: 'معتمد' },
   { text: 'مرفوض', value: 'مرفوض' },
   { text: 'مسودة', value: 'مسودة' },
-]
-
-const quickRejectReasons = [
-  'صياغة غير واضحة',
-  'الإجابة الصحيحة غير دقيقة',
-  'لا يتناسب مع المستوى المحدد',
-  'يحتاج إضافة صورة توضيحية',
 ]
 
 const headers = computed(() => [
@@ -1126,37 +1093,6 @@ const getRowActionList = (item) => {
   return actions
 }
 
-const returnDialogTitle = computed(() => {
-  if (returnDialogMode.value === 'revoke_final') {
-    return 'إلغاء الاعتماد النهائي للسؤال'
-  }
-  const s = questionToReject.value?.approval_summary
-  if (s && !s.returns_to_author && s.prev_stage_name) {
-    return `إلغاء الاعتماد وإرجاع إلى: ${s.prev_stage_name}`
-  }
-  return 'إرجاع السؤال إلى المُعدّ للتعديل'
-})
-
-const returnDialogSubtitle = computed(() => {
-  if (returnDialogMode.value === 'revoke_final') {
-    return 'سيتم إلغاء الاعتماد النهائي وإعادة السؤال إلى مسار المراجعة'
-  }
-  const s = questionToReject.value?.approval_summary
-  if (s && !s.returns_to_author && s.prev_stage_name) {
-    const rev = s.prev_reviewer_name ? ` (${s.prev_reviewer_name})` : ''
-    return `سينتقل السؤال تلقائياً إلى المرحلة السابقة: ${s.prev_stage_name}${rev} ويختفي من قائمتك`
-  }
-  const author = questionToReject.value?.author_name || questionToReject.value?.created_by_username || 'المُعدّ'
-  return `سيعود السؤال تلقائياً إلى المُعدّ (${author}) لتعديله وإعادة إرساله`
-})
-
-const returnDialogConfirmLabel = computed(() => {
-  if (returnDialogMode.value === 'revoke_final') return 'تأكيد إلغاء الاعتماد النهائي'
-  const s = questionToReject.value?.approval_summary
-  if (s && !s.returns_to_author) return 'تأكيد الإلغاء والإرجاع للمحكّم السابق'
-  return 'تأكيد الإرجاع للمُعدّ'
-})
-
 const viewQuestion = async (question) => {
   if (!question) return
   selectedQuestion.value = { ...question }
@@ -1228,22 +1164,18 @@ const approveQuestion = async (question) => {
 const openRejectDialog = (question) => {
   returnDialogMode.value = 'return_previous'
   questionToReject.value = question
-  rejectReason.value = ''
-  selectedRejectReason.value = undefined
   rejectDialog.value = true
 }
 
 const openRevokeDialog = (question) => {
   returnDialogMode.value = 'revoke_final'
   questionToReject.value = question
-  rejectReason.value = ''
-  selectedRejectReason.value = undefined
   rejectDialog.value = true
 }
 
-const rejectQuestion = async () => {
+const rejectQuestion = async (reasonInput) => {
   if (!questionToReject.value) return
-  const reason = (rejectReason.value || selectedRejectReason.value || '').trim()
+  const reason = String(reasonInput || '').trim()
   if (!reason) return
   returningLoading.value = true
   try {

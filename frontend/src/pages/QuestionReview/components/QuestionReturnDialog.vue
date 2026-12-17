@@ -28,7 +28,7 @@
       <div class="qrt-body">
         <!-- Formal Question Context & Transfer Strip -->
         <QuestionContextSummary
-          class="mb-5"
+          class="mb-4"
           :question="question"
           :subject-name="subjectName"
           route-verb="إلى"
@@ -36,6 +36,12 @@
           :to-label="routeToLabel"
           :to-tone="isRevoke ? 'danger' : 'warn'"
         />
+
+        <!-- Formal Notice for Final Approval Revocation -->
+        <div v-if="isRevoke" class="qrt-revoke-notice mb-4">
+          <v-icon size="16" class="flex-shrink-0">mdi-information-outline</v-icon>
+          <span>يُسحب السؤال مؤقتاً من بنك الأسئلة المعتمد لإعادة المراجعة، ويتعذّر السحب إذا كان مدرجاً داخل اختبار معتمد.</span>
+        </div>
 
         <!-- Symmetric 2-Column Formal Guidance Notes -->
         <div class="qrt-section mb-4">
@@ -420,5 +426,20 @@ const submitReturn = () => {
 
 .qrt-confirm-btn {
   border: 1px solid rgba(220, 38, 38, 0.24) !important;
+}
+
+.qrt-revoke-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border-radius: 8px;
+  border: 1px solid rgba(220, 38, 38, 0.2);
+  border-inline-start: 3px solid #dc2626;
+  background: rgba(220, 38, 38, 0.04);
+  color: rgba(var(--v-theme-on-surface), 0.82);
+  font-size: 0.75rem !important;
+  font-weight: 600;
+  line-height: 1.5;
 }
 </style>
