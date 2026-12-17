@@ -9,11 +9,11 @@
     :showClose="true"
   >
     <div v-if="envelope" class="packet-dialog-shell">
-      <!-- Top Control & Confirmation Strip -->
+      <!-- Top Control & Confirmation Strip (Clean Grouped Toolbar) -->
       <div class="d-print-none packet-toolbar rounded-xl border border-slate-200 bg-white pa-3 px-4 mb-3">
         <div class="d-flex align-center justify-space-between flex-wrap gap-3">
-          <!-- Packet Metadata & Track Switcher -->
-          <div class="d-flex align-center gap-2 flex-wrap">
+          <!-- Right Group: Track Switcher + Envelope Info -->
+          <div class="d-flex align-center gap-3 flex-wrap">
             <div class="packet-mode-switch pa-1 rounded-xl">
               <button
                 type="button"
@@ -37,109 +37,146 @@
               </button>
             </div>
 
-            <v-chip size="small" color="primary" variant="tonal" class="font-weight-bold font-mono">
-              {{ students.length }} ورقة
-            </v-chip>
-            <v-chip size="small" color="secondary" variant="tonal" class="font-weight-bold">
-              {{ effectiveOrder === 'descending' ? 'ترتيب عكسي (للآلات Face-Up)' : 'ترتيب تصاعدي (Face-Down)' }}
-            </v-chip>
-
-            <div v-if="activePacketType === 'questions'" class="packet-mode-switch pa-1 rounded-lg">
-              <button
-                type="button"
-                class="packet-mode-btn text-caption"
-                :class="{ 'is-active': questionLayout === 'a3' }"
-                @click="questionLayout = 'a3'"
-              >
-                A3 وزاري
-              </button>
-              <button
-                type="button"
-                class="packet-mode-btn text-caption"
-                :class="{ 'is-active': questionLayout === 'a4' }"
-                @click="questionLayout = 'a4'"
-              >
-                A4 صفحتان
-              </button>
-            </div>
-
-            <div v-else class="packet-mode-switch pa-1 rounded-lg">
-              <button
-                type="button"
-                class="packet-mode-btn text-caption"
-                :class="{ 'is-active': omrLayout === 'compact_a5' }"
-                @click="omrLayout = 'compact_a5'"
-              >
-                A5 عرضي
-              </button>
-              <button
-                type="button"
-                class="packet-mode-btn text-caption"
-                :class="{ 'is-active': omrLayout === 'full_a4' }"
-                @click="omrLayout = 'full_a4'"
-              >
-                A4 عرضي
-              </button>
-            </div>
-
-            <div class="d-flex align-center gap-1">
-              <span class="text-caption font-weight-bold text-medium-emphasis">تقرير المظروف:</span>
-              <v-select
-                v-model="reportPlacement"
-                :items="reportPlacementOptions"
-                item-title="title"
-                item-value="value"
-                density="compact"
-                variant="outlined"
-                hide-details
-                style="width: 145px;"
-              />
-            </div>
-
-            <div class="d-flex align-center gap-1">
-              <span class="text-caption font-weight-bold text-medium-emphasis">عدد PDF:</span>
-              <v-select
-                v-model="pdfBatchCount"
-                :items="pdfBatchCountOptions"
-                item-title="title"
-                item-value="value"
-                density="compact"
-                variant="outlined"
-                hide-details
-                style="width: 105px;"
-              />
+            <div class="packet-meta-pill">
+              <span class="font-mono font-weight-bold text-primary">{{ students.length }} ورقة</span>
+              <span class="meta-dot">•</span>
+              <span>{{ effectiveOrder === 'descending' ? 'ترتيب عكسي (Face-Up)' : 'ترتيب تصاعدي (Face-Down)' }}</span>
             </div>
           </div>
 
-          <!-- Primary Print, Batch PDF & Explicit Operator Confirmation Actions -->
+          <!-- Left Group: Organized Functional Groups (Layout + Options | Export + Print | Confirm) -->
           <div class="d-flex align-center gap-2 flex-wrap">
+            <!-- Group 1: Paper Size + Pack Options Menu -->
+            <div class="toolbar-cluster">
+              <div v-if="activePacketType === 'questions'" class="packet-mode-switch pa-1 rounded-lg">
+                <button
+                  type="button"
+                  class="packet-mode-btn is-compact"
+                  :class="{ 'is-active': questionLayout === 'a3' }"
+                  @click="questionLayout = 'a3'"
+                >
+                  A3 وزاري
+                </button>
+                <button
+                  type="button"
+                  class="packet-mode-btn is-compact"
+                  :class="{ 'is-active': questionLayout === 'a4' }"
+                  @click="questionLayout = 'a4'"
+                >
+                  A4 صفحتان
+                </button>
+              </div>
+
+              <div v-else class="packet-mode-switch pa-1 rounded-lg">
+                <button
+                  type="button"
+                  class="packet-mode-btn is-compact"
+                  :class="{ 'is-active': omrLayout === 'compact_a5' }"
+                  @click="omrLayout = 'compact_a5'"
+                >
+                  A5 عرضي
+                </button>
+                <button
+                  type="button"
+                  class="packet-mode-btn is-compact"
+                  :class="{ 'is-active': omrLayout === 'full_a4' }"
+                  @click="omrLayout = 'full_a4'"
+                >
+                  A4 عرضي
+                </button>
+              </div>
+
+              <v-menu
+                v-model="optionsMenuOpen"
+                :close-on-content-click="false"
+                location="bottom end"
+                offset="6"
+              >
+                <template #activator="{ props: menuProps }">
+                  <v-btn
+                    v-bind="menuProps"
+                    variant="tonal"
+                    color="secondary"
+                    density="comfortable"
+                    rounded="lg"
+                    prepend-icon="mdi-tune-variant"
+                    append-icon="mdi-chevron-down"
+                    class="font-weight-bold toolbar-uniform-btn"
+                  >
+                    خيارات الحزمة
+                  </v-btn>
+                </template>
+                <v-card rounded="xl" elevation="10" class="border pa-4" min-width="290">
+                  <div class="d-flex align-center gap-2 mb-3 pb-2 border-b">
+                    <v-icon size="18" color="primary">mdi-tune-variant</v-icon>
+                    <span class="text-subtitle-2 font-weight-black">خيارات تجهيز الحزمة</span>
+                  </div>
+                  <div class="d-flex flex-column gap-3">
+                    <div>
+                      <div class="text-caption font-weight-bold text-medium-emphasis mb-1">موضع تقرير المظروف</div>
+                      <v-select
+                        v-model="reportPlacement"
+                        :items="reportPlacementOptions"
+                        item-title="title"
+                        item-value="value"
+                        density="compact"
+                        variant="outlined"
+                        hide-details
+                      />
+                    </div>
+                    <div>
+                      <div class="text-caption font-weight-bold text-medium-emphasis mb-1">عدد الأوراق في ملف PDF</div>
+                      <v-select
+                        v-model="pdfBatchCount"
+                        :items="pdfBatchCountOptions"
+                        item-title="title"
+                        item-value="value"
+                        density="compact"
+                        variant="outlined"
+                        hide-details
+                      />
+                    </div>
+                  </div>
+                </v-card>
+              </v-menu>
+            </div>
+
+            <div class="toolbar-divider"></div>
+
+            <!-- Group 2: Export PDF & Print Actions -->
+            <div class="toolbar-cluster">
+              <custom-btn
+                type="show"
+                :label="exportingBatchPdf ? `تجهيز PDF (${pdfProgressText})...` : `تنزيل PDF (${effectivePdfCount})`"
+                icon="mdi-file-pdf-box"
+                color="secondary"
+                variant="outlined"
+                class="font-weight-bold"
+                :loading="exportingBatchPdf"
+                :disabled="loading || !students.length || printingAll"
+                :click="exportEnvelopeBatchPdf"
+              />
+              <custom-btn
+                type="add"
+                :label="printingAll ? 'جاري التجهيز...' : `طباعة الحزمة (${students.length} ورقة)`"
+                icon="mdi-printer-outline"
+                color="primary"
+                class="font-weight-bold"
+                :loading="printingAll"
+                :disabled="loading || !students.length || exportingBatchPdf"
+                :click="printEntireEnvelopePacket"
+              />
+            </div>
+
+            <div class="toolbar-divider"></div>
+
+            <!-- Group 3: Track Print Confirmation -->
             <custom-btn
               type="show"
-              :label="exportingBatchPdf ? `تجهيز PDF (${pdfProgressText})...` : `تنزيل PDF (${effectivePdfCount} ${activePacketType === 'questions' ? 'أسئلة' : 'إجابة'})`"
-              icon="mdi-file-pdf-box"
-              color="deep-orange"
-              variant="tonal"
-              class="font-weight-bold"
-              :loading="exportingBatchPdf"
-              :disabled="loading || !students.length || printingAll"
-              :click="exportEnvelopeBatchPdf"
-            />
-            <custom-btn
-              type="add"
-              :label="printingAll ? 'جاري تجهيز حزمة الطباعة...' : `طباعة حزمة المظروف كاملة (${students.length} ورقة)`"
-              icon="mdi-printer"
-              color="primary"
-              class="font-weight-bold px-5"
-              :loading="printingAll"
-              :disabled="loading || !students.length || exportingBatchPdf"
-              :click="printEntireEnvelopePacket"
-            />
-            <custom-btn
-              type="add"
-              :label="isCurrentTrackConfirmed ? 'تم توثيق الطباعة ✓' : confirmTrackLabel"
+              :label="isCurrentTrackConfirmed ? 'تم التوثيق ✓' : confirmTrackLabel"
               :icon="isCurrentTrackConfirmed ? 'mdi-check-decagram' : 'mdi-check-circle-outline'"
-              :color="isCurrentTrackConfirmed ? 'teal-darken-1' : 'success'"
-              :variant="isCurrentTrackConfirmed ? 'tonal' : 'flat'"
+              :color="isCurrentTrackConfirmed ? 'success' : 'primary'"
+              :variant="isCurrentTrackConfirmed ? 'tonal' : 'outlined'"
               class="font-weight-bold"
               :loading="confirmingTrack"
               :disabled="loading || !students.length"
@@ -211,7 +248,7 @@
         >
           <span class="text-caption font-weight-bold text-medium-emphasis">
             عرض المعاينة: الأوراق {{ pageStartIndex + 1 }} – {{ Math.min(pageStartIndex + perPage, students.length) }} من إجمالي {{ students.length }} ورقة
-            (زر «طباعة حزمة المظروف كاملة» يطبع جميع الـ {{ students.length }} ورقة دفعة واحدة)
+            (زر «طباعة الحزمة» يطبع جميع الـ {{ students.length }} ورقة دفعة واحدة)
           </span>
           <v-pagination
             v-model="currentPage"
@@ -613,6 +650,7 @@ const pdfExportSliceLimit = ref(null)
 const confirmingTrack = ref(false)
 const renderingAllForPrint = ref(false)
 const awaitingConfirmation = ref(false)
+const optionsMenuOpen = ref(false)
 const versionsLoadProgress = ref('')
 
 const activePacketType = ref(props.packetType || 'omr_sheets')
@@ -1189,11 +1227,47 @@ watch(
 </script>
 
 <style scoped>
+.packet-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  background: rgba(var(--v-theme-on-surface), 0.035);
+  border: 1px solid rgba(var(--v-border-color), 0.14);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.75);
+}
+
+.meta-dot {
+  opacity: 0.45;
+}
+
+.toolbar-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 24px;
+  background: rgba(var(--v-border-color), 0.22);
+  margin: 0 2px;
+}
+
+.toolbar-uniform-btn {
+  height: 36px !important;
+  font-size: 0.78rem !important;
+}
+
 .packet-mode-switch {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: rgba(var(--v-theme-on-surface), 0.05);
+  background: rgba(var(--v-theme-on-surface), 0.045);
   border: 1px solid rgba(var(--v-border-color), 0.14);
 }
 
@@ -1212,6 +1286,11 @@ watch(
   transition: all 0.16s ease;
 }
 
+.packet-mode-btn.is-compact {
+  padding: 4px 10px;
+  font-size: 0.74rem;
+}
+
 .packet-mode-btn.is-active {
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-primary));
@@ -1219,9 +1298,13 @@ watch(
 }
 
 .packet-sheets-scroller {
-  max-height: calc(92vh - 250px);
+  max-height: calc(92vh - 245px);
   overflow-y: auto;
-  padding: 6px 4px;
+  overflow-x: auto;
+  padding: 20px 24px;
+  background: #e9eef5;
+  border: 1px solid #d5dde7;
+  border-radius: 16px;
 }
 
 .packet-print-inner {
@@ -1229,20 +1312,26 @@ watch(
 }
 
 .packet-sheet-page {
-  margin-bottom: 20px;
+  margin-bottom: 24px;
+}
+
+.packet-sheet-page:last-child {
+  margin-bottom: 0;
 }
 
 .student-preview-strip {
-  background: #f1f5f9;
+  background: #ffffff;
   border: 1px solid #cbd5e1;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
 }
 
 .omr-sheet-frame {
   max-width: 900px;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
-  padding: 8px;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  padding: 12px;
+  background: #ffffff;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.11);
   overflow-x: auto;
 }
 
@@ -1253,8 +1342,9 @@ watch(
 .question-paper-frame {
   border: 1px solid #cbd5e1;
   border-radius: 10px;
-  padding: 8px;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  padding: 14px;
+  background: #ffffff;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.11);
   overflow-x: auto;
 }
 

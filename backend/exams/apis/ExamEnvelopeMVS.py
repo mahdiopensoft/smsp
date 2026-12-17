@@ -1,3 +1,4 @@
+from collections import OrderedDict
 import math
 from django.db import transaction
 from django.db.models import Count, Q, Sum
@@ -31,6 +32,57 @@ class ExamEnvelopeMVS(viewsets.ViewSet):
             return Exam.objects.get(pk=exam_id, is_deleted=False)
         except Exam.DoesNotExist:
             return None
+
+    def _paginate_queryset(
+        self,
+        queryset,
+        request,
+        default_page_size=15,
+        max_page_size=200,
+        unpaginated_limit=None,
+    ):
+        """
+        Shared server-side pagination helper across envelope endpoints.
+        Only slices as paginated when `hasPagination`, `page`, `page_size`, or `perPage` is passed,
+        preserving unpaginated callers (e.g., full-envelope packet print dialogs).
+        """
+        is_sequence = isinstance(queryset, (list, tuple))
+        filtered_count = len(queryset) if is_sequence else queryset.count()
+        qp = request.query_params
+        has_pagination = str(qp.get('hasPagination', '')).lower() in ('true', '1', 'yes') or bool(
+            qp.get('page') or qp.get('page_size') or qp.get('perPage')
+        )
+
+        if has_pagination:
+            try:
+                page = max(1, int(qp.get('page') or 1))
+            except (TypeError, ValueError):
+                page = 1
+            try:
+                raw_size = qp.get('page_size') or qp.get('perPage') or default_page_size
+                page_size = min(max_page_size, max(1, int(raw_size)))
+            except (TypeError, ValueError):
+                page_size = default_page_size
+            num_pages = max(1, math.ceil(filtered_count / page_size))
+            page = min(page, num_pages)
+            start = (page - 1) * page_size
+            page_qs = list(queryset[start:start + page_size])
+            pagination = {
+                'count': filtered_count,
+                'num_pages': num_pages,
+                'current_page': page,
+                'page_size': page_size,
+            }
+            return page_qs, pagination, True
+
+        rows = list(queryset[:unpaginated_limit] if unpaginated_limit is not None else queryset)
+        pagination = {
+            'count': filtered_count,
+            'num_pages': 1,
+            'current_page': 1,
+            'page_size': max(10, len(rows)),
+        }
+        return rows, pagination, False
 
     def _build_geo_facets(self, base_qs):
         """Returns distinct governorates, directorates, and centers present in this exam's envelopes."""
@@ -77,11 +129,205 @@ class ExamEnvelopeMVS(viewsets.ViewSet):
             for r in center_rows
         ]
 
+        org_rows = (
+            base_qs.filter(exam_center_id__isnull=True, organization_id__isnull=False)
+            .values('organization_id', 'organization__name_ar', 'governorate_id', 'directorate_id')
+            .distinct()
+            .order_by('organization__name_ar')
+        )
+        for r in org_rows:
+            centers.append({
+                'id': f"org:{r['organization_id']}",
+                'name': r['organization__name_ar'] or f"جهة #{r['organization_id']}",
+                'code': f"SCH{r['organization_id']}",
+                'governorate_id': r['governorate_id'],
+                'directorate_id': r['directorate_id'],
+            })
+
         return {
             'governorates': governorates,
             'directorates': directorates,
             'centers': centers,
         }
+
+    def _build_center_rows(self, queryset):
+        """
+        Aggregates envelopes by exam site (ExamCenter or Organization fallback)
+        preserving natural print sequence order (`global_sequence`, `envelope_number`).
+        """
+        rows = queryset.values(
+            'id',
+            'exam_id',
+            'exam_center_id',
+            'exam_center__name_ar',
+            'exam_center__code',
+            'organization_id',
+            'organization__name_ar',
+            'governorate_id',
+            'governorate__name_ar',
+            'directorate_id',
+            'directorate__name_ar',
+            'envelope_number',
+            'global_sequence',
+            'envelope_code',
+            'seat_from',
+            'seat_to',
+            'serial_from',
+            'serial_to',
+            'students_count',
+            'reserve_count',
+            'total_sheets',
+            'committees_summary',
+            'schools_summary',
+            'pause_after_print',
+            'status',
+            'questions_printed',
+            'omr_printed',
+            'label_printed',
+        )
+        centers_map = OrderedDict()
+        seen_env_ids = set()
+
+        for r in rows:
+            env_id = r['id']
+            if env_id in seen_env_ids:
+                continue
+            seen_env_ids.add(env_id)
+
+            if r['exam_center_id']:
+                site_id = f"center:{r['exam_center_id']}"
+                site_key = r['exam_center_id']
+                site_name = r['exam_center__name_ar'] or f"مركز #{r['exam_center_id']}"
+                site_code = r['exam_center__code'] or ''
+            elif r['organization_id']:
+                site_id = f"org:{r['organization_id']}"
+                site_key = site_id
+                site_name = r['organization__name_ar'] or f"جهة #{r['organization_id']}"
+                site_code = f"SCH{r['organization_id']}"
+            else:
+                site_id = f"unassigned:{r['governorate_id'] or 0}:{r['directorate_id'] or 0}"
+                site_key = None
+                site_name = 'غير محدد'
+                site_code = ''
+
+            entry = centers_map.get(site_id)
+            if entry is None:
+                entry = {
+                    'id': site_id,
+                    'site_key': site_key,
+                    'is_center_row': True,
+                    'exam_id': r['exam_id'],
+                    'exam_center_id': r['exam_center_id'],
+                    'organization_id': r['organization_id'],
+                    'examCenterCode': site_code,
+                    'examCenterName': site_name,
+                    'governorate_id': r['governorate_id'],
+                    'governorateName': r['governorate__name_ar'] or 'غير محدد',
+                    'directorate_id': r['directorate_id'],
+                    'directorateName': r['directorate__name_ar'] or 'غير محدد',
+                    'envelopes_count': 0,
+                    'students_count': 0,
+                    'reserve_count': 0,
+                    'total_sheets': 0,
+                    'seat_from': r['seat_from'] or '',
+                    'seat_to': r['seat_to'] or '',
+                    'serial_from': r['serial_from'],
+                    'serial_to': r['serial_to'],
+                    'pause_count': 0,
+                    'pause_after_print': False,
+                    'questions_printed_count': 0,
+                    'omr_printed_count': 0,
+                    'label_printed_count': 0,
+                    'printed_envelopes_count': 0,
+                    'sealed_envelopes_count': 0,
+                    'dispatched_envelopes_count': 0,
+                    'printing_envelopes_count': 0,
+                    'committees_summary': [],
+                    'schools_summary': [],
+                    '_committees_set': set(),
+                    '_schools_set': set(),
+                    'first_envelope_id': env_id,
+                    'first_envelope_code': r['envelope_code'],
+                }
+                centers_map[site_id] = entry
+
+            entry['envelopes_count'] += 1
+            entry['students_count'] += int(r['students_count'] or 0)
+            entry['reserve_count'] += int(r['reserve_count'] or 0)
+            entry['total_sheets'] += int(r['total_sheets'] or 0)
+            if not entry['seat_from'] and r['seat_from']:
+                entry['seat_from'] = r['seat_from']
+            if r['seat_to']:
+                entry['seat_to'] = r['seat_to']
+            if r['serial_to'] is not None:
+                entry['serial_to'] = r['serial_to']
+            if r['pause_after_print']:
+                entry['pause_count'] += 1
+                entry['pause_after_print'] = True
+            if r['questions_printed']:
+                entry['questions_printed_count'] += 1
+            if r['omr_printed']:
+                entry['omr_printed_count'] += 1
+            if r['label_printed']:
+                entry['label_printed_count'] += 1
+
+            st = r['status']
+            if st == ExamPrintEnvelope.Status.DISPATCHED:
+                entry['dispatched_envelopes_count'] += 1
+                entry['sealed_envelopes_count'] += 1
+                entry['printed_envelopes_count'] += 1
+            elif st == ExamPrintEnvelope.Status.VERIFIED_SEALED:
+                entry['sealed_envelopes_count'] += 1
+                entry['printed_envelopes_count'] += 1
+            elif st == ExamPrintEnvelope.Status.PRINTED or (
+                r['questions_printed'] and r['omr_printed'] and r['label_printed']
+            ):
+                entry['printed_envelopes_count'] += 1
+            elif st == ExamPrintEnvelope.Status.PRINTING or (
+                r['questions_printed'] or r['omr_printed'] or r['label_printed']
+            ):
+                entry['printing_envelopes_count'] += 1
+
+            for c_name in (r['committees_summary'] or []):
+                if c_name and c_name not in entry['_committees_set']:
+                    entry['_committees_set'].add(c_name)
+                    entry['committees_summary'].append(c_name)
+            for s_name in (r['schools_summary'] or []):
+                if s_name and s_name not in entry['_schools_set']:
+                    entry['_schools_set'].add(s_name)
+                    entry['schools_summary'].append(s_name)
+
+        status_labels = dict(ExamPrintEnvelope.Status.choices)
+        result = []
+        for entry in centers_map.values():
+            entry.pop('_committees_set', None)
+            entry.pop('_schools_set', None)
+            n = max(1, entry['envelopes_count'])
+            entry['questions_printed'] = entry['questions_printed_count'] >= n
+            entry['omr_printed'] = entry['omr_printed_count'] >= n
+            entry['label_printed'] = entry['label_printed_count'] >= n
+
+            if entry['dispatched_envelopes_count'] >= n:
+                agg_status = ExamPrintEnvelope.Status.DISPATCHED
+            elif entry['sealed_envelopes_count'] >= n:
+                agg_status = ExamPrintEnvelope.Status.VERIFIED_SEALED
+            elif entry['printed_envelopes_count'] >= n:
+                agg_status = ExamPrintEnvelope.Status.PRINTED
+            elif (
+                entry['printing_envelopes_count'] > 0
+                or entry['printed_envelopes_count'] > 0
+                or entry['questions_printed_count'] > 0
+                or entry['omr_printed_count'] > 0
+                or entry['label_printed_count'] > 0
+            ):
+                agg_status = ExamPrintEnvelope.Status.PRINTING
+            else:
+                agg_status = ExamPrintEnvelope.Status.PLANNED
+
+            entry['status'] = agg_status
+            entry['status_display'] = status_labels.get(agg_status, agg_status)
+            result.append(entry)
+        return result
 
     @action(detail=False, methods=['get'], url_path=r'by-exam/(?P<exam_id>\d+)')
     def by_exam(self, request, exam_id=None):
@@ -112,6 +358,7 @@ class ExamEnvelopeMVS(viewsets.ViewSet):
             questions_printed_count=Count('id', filter=Q(questions_printed=True)),
             omr_printed_count=Count('id', filter=Q(omr_printed=True)),
             label_printed_count=Count('id', filter=Q(label_printed=True)),
+            pause_checkpoints_count=Count('id', filter=Q(pause_after_print=True)),
             distinct_centers=Count('exam_center_id', distinct=True),
             distinct_orgs=Count('organization_id', filter=Q(exam_center_id__isnull=True), distinct=True),
         )
@@ -130,11 +377,15 @@ class ExamEnvelopeMVS(viewsets.ViewSet):
             filtered_qs = filtered_qs.filter(directorate_id=int(dir_filter))
 
         center_filter = request.query_params.get('exam_center_id')
-        if center_filter and str(center_filter).isdigit():
-            filtered_qs = filtered_qs.filter(exam_center_id=int(center_filter))
+        if center_filter:
+            c_str = str(center_filter).strip()
+            if c_str.isdigit():
+                filtered_qs = filtered_qs.filter(exam_center_id=int(c_str))
+            elif c_str.startswith('org:') and c_str[4:].isdigit():
+                filtered_qs = filtered_qs.filter(exam_center_id__isnull=True, organization_id=int(c_str[4:]))
 
         status_filter = request.query_params.get('status')
-        if status_filter and status_filter != 'all':
+        if status_filter and status_filter not in ('all', 'all_envelopes'):
             if status_filter == 'incomplete':
                 filtered_qs = filtered_qs.filter(
                     Q(questions_printed=False) | Q(omr_printed=False) | Q(label_printed=False)
@@ -156,41 +407,31 @@ class ExamEnvelopeMVS(viewsets.ViewSet):
                 | Q(student_registrations__seatNumber__icontains=search_q)
             ).distinct()
 
-        # Server-side Pagination (scales seamlessly to 10,000+ envelopes)
-        filtered_count = filtered_qs.count()
-        has_pagination = str(request.query_params.get('hasPagination', '')).lower() in ('true', '1', 'yes') or bool(
-            request.query_params.get('page') or request.query_params.get('page_size') or request.query_params.get('perPage')
-        )
-
-        if has_pagination:
-            try:
-                page = max(1, int(request.query_params.get('page') or 1))
-            except (TypeError, ValueError):
-                page = 1
-            try:
-                page_size = min(200, max(1, int(request.query_params.get('page_size') or request.query_params.get('perPage') or 15)))
-            except (TypeError, ValueError):
-                page_size = 15
-            num_pages = max(1, math.ceil(filtered_count / page_size))
-            page = min(page, num_pages)
-            start = (page - 1) * page_size
-            page_qs = filtered_qs[start:start + page_size]
-            envelopes = [serialize_envelope(e) for e in page_qs]
-            pagination = {
-                'count': filtered_count,
-                'num_pages': num_pages,
-                'current_page': page,
-                'page_size': page_size,
-            }
+        view_mode = (request.query_params.get('view_mode') or 'envelopes').strip().lower()
+        if view_mode == 'centers':
+            center_rows = self._build_center_rows(filtered_qs)
+            page_rows, pagination, _ = self._paginate_queryset(
+                center_rows,
+                request,
+                default_page_size=15,
+                max_page_size=200,
+                unpaginated_limit=500,
+            )
+            results_payload = page_rows
+            centers_payload = page_rows
+            envelopes_payload = []
         else:
-            # Cap safety for unpaginated summary calls (e.g., first 500)
-            envelopes = [serialize_envelope(e) for e in filtered_qs[:500]]
-            pagination = {
-                'count': filtered_count,
-                'num_pages': 1,
-                'current_page': 1,
-                'page_size': max(10, len(envelopes)),
-            }
+            page_rows, pagination, _ = self._paginate_queryset(
+                filtered_qs,
+                request,
+                default_page_size=15,
+                max_page_size=200,
+                unpaginated_limit=500,
+            )
+            envelopes = [serialize_envelope(e) for e in page_rows]
+            results_payload = envelopes
+            envelopes_payload = envelopes
+            centers_payload = []
 
         effective_profile = resolve_effective_print_profile(exam)
 
@@ -260,12 +501,15 @@ class ExamEnvelopeMVS(viewsets.ViewSet):
                 'questionsPrintedEnvelopes': agg['questions_printed_count'] or 0,
                 'omrPrintedEnvelopes': agg['omr_printed_count'] or 0,
                 'labelPrintedEnvelopes': agg['label_printed_count'] or 0,
+                'pauseCheckpointsCount': agg['pause_checkpoints_count'] or 0,
                 'reprintsCount': reprints_total,
             },
+            'viewMode': view_mode,
             'filters': geo_facets,
             'pagination': pagination,
-            'results': envelopes,
-            'envelopes': envelopes,
+            'results': results_payload,
+            'envelopes': envelopes_payload,
+            'centers': centers_payload,
             'reprintLogs': reprints,
         })
 
@@ -304,7 +548,8 @@ class ExamEnvelopeMVS(viewsets.ViewSet):
     def envelope_students(self, request, pk=None):
         """
         Returns ordered students inside a single envelope (respecting ascending/descending print order)
-        with complete metadata for per-student OMR & Question Paper packet printing.
+        with complete metadata for inspection or per-student OMR & Question Paper packet printing.
+        Supports server-side search & pagination when pagination query params are provided.
         """
         try:
             env = ExamPrintEnvelope.objects.select_related(
@@ -329,6 +574,31 @@ class ExamEnvelopeMVS(viewsets.ViewSet):
             'exam_center',
         ).order_by(order_field, 'id')
 
+        search_q = (request.query_params.get('search') or '').strip()
+        if search_q:
+            q_filter = (
+                Q(seatNumber__icontains=search_q)
+                | Q(secretNumber__icontains=search_q)
+                | Q(student_profile__name_ar__icontains=search_q)
+                | Q(student_profile__academic_number__icontains=search_q)
+                | Q(examVersion__versionCode__icontains=search_q)
+                | Q(committee__name__icontains=search_q)
+                | Q(student_profile__organization__name_ar__icontains=search_q)
+            )
+            if search_q.isdigit() and len(search_q) <= 9:
+                num_val = int(search_q)
+                if 0 <= num_val <= 2_147_483_647:
+                    q_filter |= Q(envelope_serial=num_val) | Q(global_serial=num_val)
+            regs = regs.filter(q_filter)
+
+        page_regs, pagination, _ = self._paginate_queryset(
+            regs,
+            request,
+            default_page_size=10,
+            max_page_size=200,
+            unpaginated_limit=None,
+        )
+
         exam = env.exam
         env_center_name = (
             env.exam_center.name_ar if env.exam_center
@@ -343,7 +613,7 @@ class ExamEnvelopeMVS(viewsets.ViewSet):
         exam_code_base = exam.uniqueCode or str(exam.id)
 
         students = []
-        for r in regs:
+        for r in page_regs:
             p = r.student_profile
             v_code = r.examVersion.versionCode if r.examVersion else 'A'
             seat = str(r.seatNumber or '').strip()
@@ -380,7 +650,9 @@ class ExamEnvelopeMVS(viewsets.ViewSet):
             'success': True,
             'envelope': serialize_envelope(env),
             'sheetOrder': sheet_order,
+            'results': students,
             'students': students,
+            'pagination': pagination,
         })
 
     @action(detail=True, methods=['post'], url_path='mark-printed')

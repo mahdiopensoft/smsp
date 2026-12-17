@@ -115,10 +115,13 @@ class PrintSettingsProfileMVS(viewsets.ModelViewSet):
         except Exam.DoesNotExist:
             return Response({'success': False, 'message': 'الاختبار غير موجود'}, status=status.HTTP_404_NOT_FOUND)
 
+        exam_scope = getattr(exam, 'creation_mode', 'bank_generated') or 'bank_generated'
         effective = resolve_effective_print_profile(exam, user=request.user if request.user.is_authenticated else None)
         has_override = effective.exam_id == exam.id
         global_profiles = PrintSettingsProfile.objects.filter(
-            exam__isnull=True, is_deleted=False
+            exam__isnull=True,
+            is_deleted=False,
+            scope_mode__in=[PrintSettingsProfile.ScopeMode.ALL, exam_scope],
         ).order_by('-is_default', '-id')
         return Response({
             'success': True,

@@ -185,15 +185,9 @@
                 { title_ar: 'تعديل الاختبار ومسودته', title_en: 'Edit Exam', click: () => editExam(item) },
               ]
             ) : [
-              ...(item.creation_mode === 'imported_models' ? [
-                { title_ar: 'الانتقال لمركز الطباعة والمظاريف', title_en: 'Open Print Center', click: () => $router.push({ path: '/omr-print-registry', query: { examId: item.id } }) },
-                { title_ar: 'المظاريف والطباعة (داخل الأرشيف)', title_en: 'Envelopes & Printing', click: () => openDashboard(item, 3) },
-              ] : [
+              ...(item.creation_mode !== 'imported_models' ? [
                 { title_ar: 'توزيع وتصدير الاختبار', title_en: 'Dispatch Exam', click: () => $router.push({ path: '/exam-dispatch', query: { examId: item.id } }) },
-                ...(item.active_distribution ? [
-                  { title_ar: 'الانتقال لمركز الطباعة', title_en: 'Open Print Center', click: () => $router.push({ path: '/omr-print-registry', query: { examId: item.id } }) },
-                ] : []),
-              ]),
+              ] : []),
               { title_ar: 'إلغاء الاعتماد (إعادة لمسودة)', title_en: 'Unapprove Exam', click: () => confirmUnapproveExam(item) },
             ]),
             { title_ar: 'تفاصيل الاختبار والمناطق', title_en: 'Exam Details', click: () => openExamDetailsModal(item) },
@@ -391,13 +385,6 @@
             >
               {{ totalStudentsCount || studentsTableItems.pagination?.count || 0 }}
             </span>
-          </v-tab>
-          <v-tab
-            v-if="isReadyModelsArchive || selectedExam?.creation_mode === 'imported_models'"
-            :value="3"
-            class="dash-tab-item"
-          >
-            المظاريف والطباعة
           </v-tab>
         </v-tabs>
 
@@ -639,8 +626,8 @@
                   />
                   <custom-btn
                     type="show"
-                    label="معاينة وطباعة"
-                    icon="mdi-printer-outline"
+                    label="معاينة كاملة"
+                    icon="mdi-eye-outline"
                     color="primary"
                     variant="outlined"
                     class="font-weight-bold"
@@ -999,125 +986,20 @@
             </div>
           </v-window-item>
 
-          <!-- TAB 4: ENVELOPES, DYNAMIC PRINT SETTINGS, LABELS & REPRINTS (READY MODELS) -->
-          <v-window-item :value="3" v-if="isReadyModelsArchive || selectedExam?.creation_mode === 'imported_models'">
-            <div class="pa-5">
-              <ExamPrintEnvelopesWorkspace
-                v-if="selectedExam"
-                :exam="selectedExam"
-                @open-questions-print="openPrintDialog('questions')"
-                @open-omr-print="openPrintDialog('sheets')"
-              />
-            </div>
-          </v-window-item>
-
         </v-window>
       </div>
     </div>
 
-    <!-- WIDE OFFICIAL PRINT & PREVIEW DIALOG (100% Real Official Yemeni Ministry Templates) -->
-    <CustomDialog
+    <!-- PREVIEW-ONLY ADMINISTRATIVE REVIEW DIALOG (Printing lives exclusively in /omr-print-registry) -->
+    <ExamOfficialPrintDialog
       v-model="printPreviewDialog"
-      width="95vw"
-      height="92vh"
-      :title="printModalType === 'questions' ? 'معاينة وطباعة ورقة الأسئلة الرسمية' : printModalType === 'key' ? 'معاينة وطباعة مفتاح الإجابة الرسمي' : 'معاينة وطباعة ورقة التظليل (OMR)'"
-      :subTitle="selectedExam ? `${selectedExam.title}${selectedExam.uniqueCode ? ' • ' + selectedExam.uniqueCode : ''}` : ''"
-      :showClose="true"
-    >
-      <div v-if="selectedExam" class="d-flex flex-column">
-        <!-- Unified Top Switcher Bar (Questions / Answer Key / OMR Sheet + Model Selector) -->
-        <div class="d-print-none d-flex align-center justify-space-between flex-wrap gap-3 pa-3 px-4 mb-3 rounded-xl border bg-white">
-          <div class="d-flex align-center gap-1 pa-1 rounded-xl border bg-slate-50">
-            <custom-btn
-              type="show"
-              label="ورقة الأسئلة الرسمية"
-              icon="mdi-file-document-outline"
-              :color="printModalType === 'questions' ? 'primary' : undefined"
-              :variant="printModalType === 'questions' ? 'flat' : 'text'"
-              class="font-weight-bold"
-              :click="() => { printModalType = 'questions' }"
-            />
-            <custom-btn
-              type="show"
-              label="مفتاح الإجابة الرسمي"
-              icon="mdi-key-variant"
-              :color="printModalType === 'key' ? 'primary' : undefined"
-              :variant="printModalType === 'key' ? 'flat' : 'text'"
-              class="font-weight-bold"
-              :click="() => { printModalType = 'key' }"
-            />
-            <custom-btn
-              type="show"
-              label="ورقة التظليل (OMR)"
-              icon="mdi-checkbox-marked-circle-outline"
-              :color="printModalType === 'sheets' ? 'primary' : undefined"
-              :variant="printModalType === 'sheets' ? 'flat' : 'text'"
-              class="font-weight-bold"
-              :click="() => { printModalType = 'sheets' }"
-            />
-          </div>
-
-          <!-- Model Selector (Unified auto-list) -->
-          <div v-if="examDetails?.versions?.length > 1" style="min-width: 190px; max-width: 240px;">
-            <auto-list
-              v-model="printVersionIndex"
-              name="LocalTextOption"
-              :objects="examDetails.versions.map((v, i) => ({ text: v.display_label || `نموذج ${v.versionCode}`, value: i }))"
-              cols="12"
-              class="pa-0"
-              label="النموذج"
-              icon="format-list-bulleted-type"
-              :add="false"
-              :clearable="false"
-            />
-          </div>
-        </div>
-
-        <!-- REAL Official Yemeni Ministry Question Paper -->
-        <ExamPrintQuestionsView
-          v-if="printModalType === 'questions'"
-          :key="`arch-q-${selectedExam.id}-${printVersion?.id || printVersionIndex}`"
-          :dialog-mode="true"
-          :exam-id="selectedExam.id"
-          :version-id="printVersion?.id"
-          :exam-data="examDetails || selectedExam"
-          :version-data="printVersion"
-        />
-
-        <!-- REAL Official 1-Page Ministerial Answer Key -->
-        <ExamPrintKeyView
-          v-else-if="printModalType === 'key'"
-          :key="`arch-key-${selectedExam.id}-${printVersion?.id || printVersionIndex}`"
-          :dialog-mode="true"
-          :exam-id="selectedExam.id"
-          :version-id="printVersion?.id"
-          :exam-data="examDetails || selectedExam"
-          :version-data="printVersion"
-        />
-
-        <!-- REAL Official Yemeni Ministry A5 OMR Sheet -->
-        <ExamPrintSheetsView
-          v-else-if="printModalType === 'sheets'"
-          :key="`arch-omr-${selectedExam.id}-${printVersion?.id || printVersionIndex}`"
-          :dialog-mode="true"
-          :exam-id="selectedExam.id"
-          :version-id="printVersion?.id"
-          :exam-data="examDetails || selectedExam"
-          :version-data="printVersion"
-          :initial-sheet-mode="printSheetMode"
-        />
-      </div>
-
-      <template #actions>
-        <custom-btn
-          label="إغلاق"
-          variant="outlined"
-          color="secondary"
-          class="font-weight-bold px-5"
-          :click="() => printPreviewDialog = false"
-        />
-      </template>
-    </CustomDialog>
+      :exam="selectedExam"
+      :exam-details="examDetails"
+      :initial-type="printModalType"
+      :initial-version-index="printVersionIndex"
+      :initial-sheet-mode="printSheetMode"
+      :preview-only="true"
+    />
 
     <!-- DIALOG: CONFIRM APPROVAL MODAL (Formal Institutional Document Style) -->
     <CustomDialog
@@ -1555,19 +1437,13 @@
 import { examsService } from '@/services/examsService'
 import { academicService } from '@/services/academicService'
 import { bankService } from '@/services/bankService'
-import ExamPrintEnvelopesWorkspace from './components/ExamPrintEnvelopesWorkspace.vue'
-import ExamPrintQuestionsView from './ExamPrintQuestionsView.vue'
-import ExamPrintSheetsView from './ExamPrintSheetsView.vue'
-import ExamPrintKeyView from './ExamPrintKeyView.vue'
+import ExamOfficialPrintDialog from './components/ExamOfficialPrintDialog.vue'
 
 export default {
   name: 'ExamArchiveView',
 
   components: {
-    ExamPrintEnvelopesWorkspace,
-    ExamPrintQuestionsView,
-    ExamPrintSheetsView,
-    ExamPrintKeyView,
+    ExamOfficialPrintDialog,
   },
 
   props: {
@@ -1670,47 +1546,6 @@ export default {
           page_size: Math.max(10, list.length),
         },
       }
-    },
-
-    printVersion() {
-      if (!this.examDetails || !this.examDetails.versions || !this.examDetails.versions.length) return null
-      return this.examDetails.versions[this.printVersionIndex] || this.examDetails.versions[0]
-    },
-
-    printQuestions() {
-      if (!this.printVersion) return []
-      return this.printVersion.questions || []
-    },
-
-    printTotalScore() {
-      return this.printQuestions.reduce((sum, q) => sum + (Number(q.assignedMark) || 0), 0)
-    },
-
-    printBubbleColumns() {
-      const qs = this.printQuestions || []
-      if (qs.length === 0) return []
-
-      const items = qs.map((q, idx) => {
-        let correctIndex = -1
-        if (q.options && q.options.length) {
-          correctIndex = q.options.findIndex(o => o.isTrue)
-        } else if (q.questionType === 'صح وخطأ') {
-          correctIndex = q.isTrue ? 0 : 1
-        }
-        return {
-          num: idx + 1,
-          correctIndex,
-          assignedMark: q.assignedMark || 1,
-          questionType: q.questionType
-        }
-      })
-
-      const perCol = 20
-      const cols = []
-      for (let i = 0; i < items.length; i += perCol) {
-        cols.push(items.slice(i, i + perCol))
-      }
-      return cols
     },
 
     ministryHeading() {
@@ -2052,20 +1887,21 @@ export default {
           if (this.$alert) {
             this.$alert("successData", {
               title: "تم اعتماد الاختبار بنجاح",
-              message: res.message || `تم اعتماد الاختبار وتسكين ${res.studentsCount || 0} طالب وتجميد المفاتيح — جارٍ فتح شاشة المظاريف والطباعة.`
+              message: res.message || (
+                (exam.creation_mode === 'imported_models' || this.isReadyModelsArchive)
+                  ? `تم اعتماد الاختبار وتسكين ${res.studentsCount || 0} طالب وتجميد المفاتيح بنجاح — أصبح متاحاً الآن في شاشة طباعة أوراق الاختبار والإجابة.`
+                  : `تم اعتماد الاختبار وتسكين ${res.studentsCount || 0} طالب وتجميد المفاتيح بنجاح.`
+              )
             })
           }
           this.approvalConfirmDialog = false
           this.examToApprove = null
 
-          // Refresh archive list/stats and route directly to the next stage:
-          // - imported_models -> straight to /omr-print-registry (Print & Envelopes)
-          // - bank_generated -> straight to /exam-dispatch (Dispatch first, then Print)
+          // Refresh archive list/stats; bank_generated routes to /exam-dispatch,
+          // while imported_models remains in administrative archive (print center handles printing).
           this.getData()
           this.fetchStats()
-          if (exam.creation_mode === 'imported_models' || this.isReadyModelsArchive) {
-            this.$router.push({ path: '/omr-print-registry', query: { examId: exam.id } })
-          } else {
+          if (!(exam.creation_mode === 'imported_models' || this.isReadyModelsArchive)) {
             this.$router.push({ path: '/exam-dispatch', query: { examId: exam.id } })
           }
         } else {
@@ -2403,27 +2239,11 @@ export default {
       this.printPreviewDialog = false
     },
 
-    async openPrintDialog(type = 'questions') {
+    openPrintDialog(type = 'questions') {
       this.printModalType = type
       this.printVersionIndex = this.activeVersionIndex || 0
       this.printSheetMode = type === 'key' ? 'key' : 'blank'
       this.printPreviewDialog = true
-      if (!this.examDetails && this.selectedExam?.id) {
-        try {
-          this.examDetails = await examsService.getExamModelsDetails(this.selectedExam.id, { include_questions: false })
-        } catch (err) {
-          console.error("Error loading exam details:", err)
-        }
-      }
-      await this.ensureDashboardVersionQuestions(this.printVersionIndex)
-    },
-
-    triggerPrint() {
-      window.print()
-    },
-
-    goToExamPrint(exam, type) {
-      this.openPrintDialog(type)
     },
 
     getCorrectOptionLabel(question) {

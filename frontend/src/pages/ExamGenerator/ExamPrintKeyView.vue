@@ -34,6 +34,7 @@
           />
         </div>
         <custom-btn
+          v-if="!previewOnly"
           type="add"
           label="طباعة مفتاح الإجابة"
           icon="mdi-printer"
@@ -85,7 +86,7 @@
       </div>
 
       <custom-btn
-        v-if="dialogMode"
+        v-if="dialogMode && !previewOnly"
         type="add"
         label="طباعة مفتاح الإجابة"
         icon="mdi-printer"
@@ -304,6 +305,7 @@ import { printElementInIframe } from './utils/dialogPrintHelper'
 
 const props = defineProps({
   dialogMode: { type: Boolean, default: false },
+  previewOnly: { type: Boolean, default: false },
   examId: { type: [Number, String], default: null },
   versionId: { type: [Number, String], default: null },
   examData: { type: Object, default: null },

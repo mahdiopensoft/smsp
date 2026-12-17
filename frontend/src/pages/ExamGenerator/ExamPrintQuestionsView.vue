@@ -179,7 +179,7 @@
 
           <!-- Group 3: Unified Export & Download Menu (PDF + High-Res PNG + Multi-Sheet PDF Pack) -->
           <v-menu
-            v-if="exam"
+            v-if="exam && !previewOnly"
             v-model="exportMenuOpen"
             :close-on-content-click="false"
             location="bottom end"
@@ -279,6 +279,7 @@
 
           <!-- Group 4: Primary Print Action -->
           <v-btn
+            v-if="!previewOnly"
             size="small"
             color="primary"
             variant="flat"
@@ -353,6 +354,7 @@ import { captureOfficialQuestionPaperCanvases, downloadCanvasesAsPdf } from '@/c
 
 const props = defineProps({
   dialogMode: { type: Boolean, default: false },
+  previewOnly: { type: Boolean, default: false },
   examId: { type: [Number, String], default: null },
   versionId: { type: [Number, String], default: null },
   examData: { type: Object, default: null },
