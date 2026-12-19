@@ -598,160 +598,175 @@ def _process_and_grade_image_file(
         ) from img_read_err
 
     # P0-1 + P0-2 + P0-3 + P0-4 + P1-8: Unified atomic transaction with DB-level row locking
-    from django.db import transaction
+    from django.db import IntegrityError, transaction
 
     t_db_start = time.time()
-    with transaction.atomic():
-        locked_existing_sub = None
-        if matched_reg:
-            # Lock the registration row first to serialize concurrent scans of the same student
-            StudentExamRegistration.objects.select_for_update().filter(id=matched_reg.id).first()
-            locked_existing_sub = Submission.objects.select_for_update().filter(
-                exam=exam_obj, registration=matched_reg, is_deleted=False
-            ).first()
-        elif seat_num and exam_obj:
-            locked_existing_sub = Submission.objects.select_for_update().filter(
-                exam=exam_obj, layout_result__seat_number=str(seat_num), is_deleted=False
-            ).first()
-
-        # Re-verify Control Lock AND Intra-Batch Duplicate Seat Protection ATOMICALLY under row lock
-        if locked_existing_sub:
-            lr_locked = locked_existing_sub.layout_result or {}
-            if lr_locked.get("dispatched_to_control"):
-                receipt = lr_locked.get("control_receipt_code", "CTL-CONFIRMED")
-                disp_date = lr_locked.get("dispatched_at", "")
-                raise PermissionError(
-                    f"درجات الطالب '{s_name}' (رقم الجلوس: {seat_num}) معتمدة ومقفلة رسمياً بنظام الكنترول المركزي (إيصال: {receipt} بتاريخ: {disp_date}). يمنع منعاً باتاً إعادة تصحيح أو تعديل الورقة."
-                )
-
-            # Prevent silent overwrite when TWO sheets for the same student appear inside the SAME batch!
-            if batch_obj is not None and locked_existing_sub.batch_id == batch_obj.id:
-                raise RuntimeError(
-                    f"DUPLICATE_SEAT_IN_BATCH: تعارض ورقة مكررة — تم مسح ورقة أخرى للطالب '{s_name}' "
-                    f"(رقم الجلوس: {seat_num}) داخل نفس الدفعة مسبقاً (درجة الورقة الأولى: {locked_existing_sub.total_score}). "
-                    f"تم رفض الاستبدال الصامت لحماية الورقة الأولى؛ يرجى فحص الأوراق المادية."
-                )
-
-            sub_record = locked_existing_sub
-            for k, v in sub_kwargs.items():
-                setattr(sub_record, k, v)
+    try:
+        with transaction.atomic():
+            locked_existing_sub = None
             if matched_reg:
-                sub_record.registration = matched_reg
-            OMRSheetResult.objects.filter(submission=sub_record).delete()
-        else:
-            if matched_reg:
-                sub_kwargs["registration"] = matched_reg
-            sub_record = Submission(**sub_kwargs)
+                # Lock the registration row first to serialize concurrent scans of the same student
+                StudentExamRegistration.objects.select_for_update().filter(id=matched_reg.id).first()
+                # Use _base_manager so soft-deleted rows (hidden by default manager) never trigger
+                # a raw IntegrityError against PostgreSQL's UNIQUE(registration_id) constraint.
+                locked_existing_sub = Submission._base_manager.select_for_update().filter(
+                    registration=matched_reg
+                ).first()
+            elif seat_num and exam_obj:
+                locked_existing_sub = Submission.objects.select_for_update().filter(
+                    exam=exam_obj, layout_result__seat_number=str(seat_num), is_deleted=False
+                ).first()
 
-        if isinstance(sub_record.layout_result, dict):
-            sub_record.layout_result["original_image_sha256"] = raw_sha256
-            sub_record.layout_result["template_id"] = result.get("template_id")
-            sub_record.layout_result["detected_dpi"] = result.get("detected_dpi", dpi)
+            # Re-verify Control Lock AND Intra-Batch Duplicate Seat Protection ATOMICALLY under row lock
+            if locked_existing_sub:
+                lr_locked = locked_existing_sub.layout_result or {}
+                if lr_locked.get("dispatched_to_control"):
+                    receipt = lr_locked.get("control_receipt_code", "CTL-CONFIRMED")
+                    disp_date = lr_locked.get("dispatched_at", "")
+                    raise PermissionError(
+                        f"درجات الطالب '{s_name}' (رقم الجلوس: {seat_num}) معتمدة ومقفلة رسمياً بنظام الكنترول المركزي (إيصال: {receipt} بتاريخ: {disp_date}). يمنع منعاً باتاً إعادة تصحيح أو تعديل الورقة."
+                    )
 
-        # P0-4: Raw scan storage MUST succeed; failure triggers atomic rollback + STORAGE_FAILED
-        try:
-            sub_record.original_image.save(
-                os.path.basename(original_filename or image_path),
-                ContentFile(raw_scan_bytes),
-                save=False,
-            )
-            if not sub_record.original_image or not sub_record.original_image.name:
-                raise OSError("لم يتم توليد مسار حفظ صالح للصورة الأصلية.")
-        except Exception as img_save_err:
-            raise RuntimeError(
-                f"STORAGE_FAILED: تعذر أرشفة النسخة الأصلية لورقة الإجابة — تم التراجع عن حفظ النتيجة لضمان سلامة الأرشيف: {img_save_err}"
-            ) from img_save_err
+                # Prevent silent overwrite when TWO sheets for the same student appear inside the SAME batch!
+                if (
+                    not locked_existing_sub.is_deleted
+                    and batch_obj is not None
+                    and locked_existing_sub.batch_id == batch_obj.id
+                ):
+                    raise RuntimeError(
+                        f"DUPLICATE_SEAT_IN_BATCH: تعارض ورقة مكررة — تم مسح ورقة أخرى للطالب '{s_name}' "
+                        f"(رقم الجلوس: {seat_num}) داخل نفس الدفعة مسبقاً (درجة الورقة الأولى: {locked_existing_sub.total_score}). "
+                        f"تم رفض الاستبدال الصامت لحماية الورقة الأولى؛ يرجى فحص الأوراق المادية."
+                    )
 
-        # In high-volume Ministry mode, keep only the immutable raw scan on disk;
-        # annotated grievance (تظلم) overlays are rendered on-demand in ~25ms.
-        if annotated_raw and store_annotated_on_disk:
+                sub_record = locked_existing_sub
+                sub_record.is_deleted = False
+                if hasattr(sub_record, "deleted_at"):
+                    sub_record.deleted_at = None
+                for k, v in sub_kwargs.items():
+                    setattr(sub_record, k, v)
+                if matched_reg:
+                    sub_record.registration = matched_reg
+                OMRSheetResult.objects.filter(submission=sub_record).delete()
+            else:
+                if matched_reg:
+                    sub_kwargs["registration"] = matched_reg
+                sub_record = Submission(**sub_kwargs)
+
+            if isinstance(sub_record.layout_result, dict):
+                sub_record.layout_result["original_image_sha256"] = raw_sha256
+                sub_record.layout_result["template_id"] = result.get("template_id")
+                sub_record.layout_result["detected_dpi"] = result.get("detected_dpi", dpi)
+
+            # P0-4: Raw scan storage MUST succeed; failure triggers atomic rollback + STORAGE_FAILED
             try:
-                sub_record.aligned_image.save(f"annotated_sub_{sub_record.id or 'scan'}.jpg", ContentFile(annotated_raw), save=False)
+                sub_record.original_image.save(
+                    os.path.basename(original_filename or image_path),
+                    ContentFile(raw_scan_bytes),
+                    save=False,
+                )
+                if not sub_record.original_image or not sub_record.original_image.name:
+                    raise OSError("لم يتم توليد مسار حفظ صالح للصورة الأصلية.")
             except Exception as img_save_err:
-                logger.warning(f"Could not save aligned image to submission: {img_save_err}")
-        else:
-            sub_record.aligned_image = None
+                raise RuntimeError(
+                    f"STORAGE_FAILED: تعذر أرشفة النسخة الأصلية لورقة الإجابة — تم التراجع عن حفظ النتيجة لضمان سلامة الأرشيف: {img_save_err}"
+                ) from img_save_err
 
-        sub_record.save()
+            # In high-volume Ministry mode, keep only the immutable raw scan on disk;
+            # annotated grievance (تظلم) overlays are rendered on-demand in ~25ms.
+            if annotated_raw and store_annotated_on_disk:
+                try:
+                    sub_record.aligned_image.save(f"annotated_sub_{sub_record.id or 'scan'}.jpg", ContentFile(annotated_raw), save=False)
+                except Exception as img_save_err:
+                    logger.warning(f"Could not save aligned image to submission: {img_save_err}")
+            else:
+                sub_record.aligned_image = None
 
-        sheet_obj = OMRSheetResult.objects.create(
-            submission=sub_record,
-            status=initial_sheet_status,
-            confidence=confidence,
-            total_questions=total_q,
-            answered_questions=result.get("total_answered", 0),
-            correct_answers=total_c,
-            wrong_answers=result.get("total_wrong", 0),
-            unanswered=result.get("total_empty", 0),
-            ambiguous_count=ambiguous_cnt,
-            mcq_score=result.get("score", 0),
-            mcq_max_score=result.get("max_score", total_q),
-            provider_used=result.get("engine_used", "opencv_omr"),
-            processing_time_ms=result.get("processing_ms", 0.0),
-        )
+            sub_record.save()
 
-        q_objects = []
-        for q_item in result.get("questions", []):
-            q_num = int(q_item.get("question_id") or q_item.get("q") or 1)
-            c_choice = q_item.get("candidate_choice") or q_item.get("marked_choice")
-            f_choice = q_item.get("final_marked_choice") or q_item.get("marked_choice")
-            b_state = q_item.get("bubble_state") or ("filled" if f_choice else "empty")
-            q_weight = float(q_item.get("max_mark", 1.0))
-            q_objects.append(OMRQuestionResult(
-                sheet_result=sheet_obj,
-                question_number=q_num,
-                marked_choice=f_choice,
-                candidate_choice=c_choice,
-                final_marked_choice=f_choice,
-                original_marked_choice=c_choice,
-                original_bubble_state=b_state,
-                correct_choice=q_item.get("correct_choice") or q_item.get("correct"),
-                is_correct=q_item.get("is_correct"),
-                bubble_state=b_state,
-                choice_confidences=q_item.get("choice_confidences") or {},
-                final_confidence=float(q_item.get("final_confidence") or q_item.get("confidence") or 0.95),
-                decision_confidence=float(q_item.get("decision_confidence", 1.0)),
-                needs_review=bool(q_item.get("needs_review", False)),
-                review_priority=q_item.get("review_priority", "NONE"),
-                assigned_weight=q_weight,
-                marks_awarded=float(q_item.get("marks_awarded", q_item.get("score_awarded", q_weight if q_item.get("is_correct") else 0.0))),
-            ))
-
-        if q_objects:
-            OMRQuestionResult.objects.bulk_create(q_objects)
-
-        # Gate 5 + P1-8: تسجيل صفحة التسليم وتجميع النتائج متعددة الصفحات داخل نفس الـ Transaction
-        try:
-            from submissions.services.aggregation import SubmissionAggregationService
-            detected_page = page_number or 1
-            for code_src in (qr_val, barcode_val):
-                if code_src:
-                    m_page = re.search(r'(?:page|p)[_:\-]?([0-9]+)', code_src, re.IGNORECASE)
-                    if m_page:
-                        detected_page = int(m_page.group(1))
-                        break
-            SubmissionAggregationService.register_page(
+            sheet_obj = OMRSheetResult.objects.create(
                 submission=sub_record,
-                page_number=detected_page,
-                sheet_result=sheet_obj,
-                source_file_hash=(sub_record.layout_result or {}).get("original_image_sha256", ""),
-                image=sub_record.original_image,
-                aligned_image=sub_record.aligned_image,
-                layout_result=sub_record.layout_result or {},
-                omr_result=result.get("questions", []),
+                status=initial_sheet_status,
+                confidence=confidence,
+                total_questions=total_q,
+                answered_questions=result.get("total_answered", 0),
+                correct_answers=total_c,
+                wrong_answers=result.get("total_wrong", 0),
+                unanswered=result.get("total_empty", 0),
+                ambiguous_count=ambiguous_cnt,
+                mcq_score=result.get("score", 0),
+                mcq_max_score=result.get("max_score", total_q),
+                provider_used=result.get("engine_used", "opencv_omr"),
+                processing_time_ms=result.get("processing_ms", 0.0),
             )
-            if isinstance(sub_record.layout_result, dict):
-                sub_record.layout_result["aggregation_status"] = "AGGREGATION_COMPLETED"
-                sub_record.save(update_fields=["layout_result"])
-        except Exception as agg_err:
-            if getattr(sub_record, "expected_pages", 1) > 1:
-                logger.error("Multi-page SubmissionAggregationService failed for sub #%s: %s", sub_record.id, agg_err)
-                raise RuntimeError(f"AGGREGATION_FAILED: فشل تجميع صفحات الورقة متعددة الصفحات: {agg_err}") from agg_err
-            logger.error("SubmissionAggregationService failed for single-page sub #%s: %s", sub_record.id, agg_err)
-            if isinstance(sub_record.layout_result, dict):
-                sub_record.layout_result["aggregation_status"] = "AGGREGATION_FAILED"
-                sub_record.layout_result["aggregation_error"] = str(agg_err)
-                sub_record.save(update_fields=["layout_result"])
+
+            q_objects = []
+            for q_item in result.get("questions", []):
+                q_num = int(q_item.get("question_id") or q_item.get("q") or 1)
+                c_choice = q_item.get("candidate_choice") or q_item.get("marked_choice")
+                f_choice = q_item.get("final_marked_choice") or q_item.get("marked_choice")
+                b_state = q_item.get("bubble_state") or ("filled" if f_choice else "empty")
+                q_weight = float(q_item.get("max_mark", 1.0))
+                q_objects.append(OMRQuestionResult(
+                    sheet_result=sheet_obj,
+                    question_number=q_num,
+                    marked_choice=f_choice,
+                    candidate_choice=c_choice,
+                    final_marked_choice=f_choice,
+                    original_marked_choice=c_choice,
+                    original_bubble_state=b_state,
+                    correct_choice=q_item.get("correct_choice") or q_item.get("correct"),
+                    is_correct=q_item.get("is_correct"),
+                    bubble_state=b_state,
+                    choice_confidences=q_item.get("choice_confidences") or {},
+                    final_confidence=float(q_item.get("final_confidence") or q_item.get("confidence") or 0.95),
+                    decision_confidence=float(q_item.get("decision_confidence", 1.0)),
+                    needs_review=bool(q_item.get("needs_review", False)),
+                    review_priority=q_item.get("review_priority", "NONE"),
+                    assigned_weight=q_weight,
+                    marks_awarded=float(q_item.get("marks_awarded", q_item.get("score_awarded", q_weight if q_item.get("is_correct") else 0.0))),
+                ))
+
+            if q_objects:
+                OMRQuestionResult.objects.bulk_create(q_objects)
+
+            # Gate 5 + P1-8: تسجيل صفحة التسليم وتجميع النتائج متعددة الصفحات داخل نفس الـ Transaction
+            try:
+                from submissions.services.aggregation import SubmissionAggregationService
+                detected_page = page_number or 1
+                for code_src in (qr_val, barcode_val):
+                    if code_src:
+                        m_page = re.search(r'(?:page|p)[_:\-]?([0-9]+)', code_src, re.IGNORECASE)
+                        if m_page:
+                            detected_page = int(m_page.group(1))
+                            break
+                SubmissionAggregationService.register_page(
+                    submission=sub_record,
+                    page_number=detected_page,
+                    sheet_result=sheet_obj,
+                    source_file_hash=(sub_record.layout_result or {}).get("original_image_sha256", ""),
+                    image=sub_record.original_image,
+                    aligned_image=sub_record.aligned_image,
+                    layout_result=sub_record.layout_result or {},
+                    omr_result=result.get("questions", []),
+                )
+                if isinstance(sub_record.layout_result, dict):
+                    sub_record.layout_result["aggregation_status"] = "AGGREGATION_COMPLETED"
+                    sub_record.save(update_fields=["layout_result"])
+            except Exception as agg_err:
+                if getattr(sub_record, "expected_pages", 1) > 1:
+                    logger.error("Multi-page SubmissionAggregationService failed for sub #%s: %s", sub_record.id, agg_err)
+                    raise RuntimeError(f"AGGREGATION_FAILED: فشل تجميع صفحات الورقة متعددة الصفحات: {agg_err}") from agg_err
+                logger.error("SubmissionAggregationService failed for single-page sub #%s: %s", sub_record.id, agg_err)
+                if isinstance(sub_record.layout_result, dict):
+                    sub_record.layout_result["aggregation_status"] = "AGGREGATION_FAILED"
+                    sub_record.layout_result["aggregation_error"] = str(agg_err)
+                    sub_record.save(update_fields=["layout_result"])
+    except IntegrityError as int_err:
+        raise RuntimeError(
+            f"DUPLICATE_SEAT_IN_BATCH: تعارض تزامن في قاعدة البيانات — تم حفظ ورقة أخرى لنفس الطالب "
+            f"'{s_name}' (رقم الجلوس: {seat_num}) في نفس اللحظة. تم التراجع عن الحفظ المكرر بأمان."
+        ) from int_err
 
     t_db_end = time.time()
     t_db_ms = round((t_db_end - t_db_start) * 1000, 1)
@@ -837,6 +852,8 @@ def _process_and_grade_image_file(
         "qr":               qr_val,
         "student_info":     result.get("student_info", {}),
         "switched_notice":  result.get("switched_notice", ""),
+        "aggregation_status": (sub_record.layout_result or {}).get("aggregation_status", ""),
+        "aggregation_error": (sub_record.layout_result or {}).get("aggregation_error", ""),
         "timings":          timings,
     }
 

@@ -74,6 +74,8 @@ export const submissionsAPI = {
     ...config,
   }),
   getBatchProgress: (token) => api.get(`/api/omr/batch-progress/${encodeURIComponent(token)}/`),
+  listDiscrepancyReports: (params) => api.get('/api/omr/envelope-discrepancy/', { params }),
+  createDiscrepancyReport: (data) => api.post('/api/omr/envelope-discrepancy/', data),
 }
 
 export const batchesAPI = {
