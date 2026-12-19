@@ -1,607 +1,938 @@
 <template>
-  <div class="dashboard-wrapper">
-    <v-progress-linear v-if="loading" indeterminate color="indigo" height="4" class="mb-4 rounded-pill" />
+  <div class="dashboard-wrapper" :class="isDark ? 'is-dark-mode' : 'is-light-mode'">
+    <v-progress-linear v-if="loading" indeterminate color="primary" height="4" class="mb-4 rounded-pill" />
 
-    <!-- Stats Cards Row (Theme Compatible) -->
-    <v-row class="mb-8">
-      <v-col cols="12" sm="6" lg="3">
-        <div class="stat-glass-card pa-5 rounded-xl">
-          <div class="d-flex align-center justify-space-between mb-4">
-            <div class="stat-icon-wrapper bg-indigo-light">
-              <v-icon size="26" color="#4f46e5">mdi-file-document-multiple-outline</v-icon>
-            </div>
-            <v-chip size="small" color="indigo" variant="tonal" class="font-weight-bold px-3">
-              <v-icon size="14" start>mdi-trending-up</v-icon>
-              +12%
-            </v-chip>
-          </div>
-          <div class="stat-value text-h3 font-weight-black text-indigo mb-1">
-            {{ stats.totalQuestions }}
-          </div>
-          <div class="stat-label text-subtitle-2 font-weight-medium text-medium-emphasis">إجمالي الأسئلة في البنك</div>
-          <div class="stat-footer mt-3 pt-3 border-t border-slate-100 d-flex align-center justify-space-between text-caption text-medium-emphasis">
-            <span>تاريخ التحديث: اليوم</span>
-            <v-icon size="14">mdi-arrow-left</v-icon>
-          </div>
-        </div>
-      </v-col>
-
-      <v-col cols="12" sm="6" lg="3">
-        <div class="stat-glass-card pa-5 rounded-xl">
-          <div class="d-flex align-center justify-space-between mb-4">
-            <div class="stat-icon-wrapper bg-emerald-light">
-              <v-icon size="26" color="#059669">mdi-check-decagram</v-icon>
-            </div>
-            <v-chip size="small" color="emerald" variant="tonal" class="font-weight-bold px-3">
-              <v-icon size="14" start>mdi-trending-up</v-icon>
-              +8%
-            </v-chip>
-          </div>
-          <div class="stat-value text-h3 font-weight-black text-emerald mb-1">
-            {{ stats.approvedQuestions }}
-          </div>
-          <div class="stat-label text-subtitle-2 font-weight-medium text-medium-emphasis">أسئلة معتمدة وجاهزة</div>
-          <div class="stat-footer mt-3 pt-3 border-t border-slate-100 d-flex align-center justify-space-between text-caption text-medium-emphasis">
-            <span>نسبة الاعتماد: {{ Math.round((stats.approvedQuestions / (stats.totalQuestions || 1)) * 100) }}%</span>
-            <v-icon size="14">mdi-arrow-left</v-icon>
-          </div>
-        </div>
-      </v-col>
-
-      <v-col cols="12" sm="6" lg="3">
-        <div class="stat-glass-card pa-5 rounded-xl">
-          <div class="d-flex align-center justify-space-between mb-4">
-            <div class="stat-icon-wrapper bg-amber-light">
-              <v-icon size="26" color="#d97706">mdi-clock-fast</v-icon>
-            </div>
-            <v-chip size="small" color="amber" variant="tonal" class="font-weight-bold px-3">
-              <v-icon size="14" start>mdi-clock-outline</v-icon>
-              مطلوبة
-            </v-chip>
-          </div>
-          <div class="stat-value text-h3 font-weight-black text-amber mb-1">
-            {{ stats.pendingReview }}
-          </div>
-          <div class="stat-label text-subtitle-2 font-weight-medium text-medium-emphasis">أسئلة بانتظار المراجعة</div>
-          <div class="stat-footer mt-3 pt-3 border-t border-slate-100 d-flex align-center justify-space-between text-caption text-medium-emphasis">
-            <span>تحتاج قرار المراجعين</span>
-            <v-icon size="14">mdi-arrow-left</v-icon>
-          </div>
-        </div>
-      </v-col>
-
-      <v-col cols="12" sm="6" lg="3">
-        <div class="stat-glass-card pa-5 rounded-xl">
-          <div class="d-flex align-center justify-space-between mb-4">
-            <div class="stat-icon-wrapper bg-sky-light">
-              <v-icon size="26" color="#0284c7">mdi-file-percent</v-icon>
-            </div>
-            <v-chip size="small" color="sky" variant="tonal" class="font-weight-bold px-3">
-              <v-icon size="14" start>mdi-trending-up</v-icon>
-              +15%
-            </v-chip>
-          </div>
-          <div class="stat-value text-h3 font-weight-black text-sky mb-1">
-            {{ stats.generatedExams }}
-          </div>
-          <div class="stat-label text-subtitle-2 font-weight-medium text-medium-emphasis">نماذج اختبارات مولدة</div>
-          <div class="stat-footer mt-3 pt-3 border-t border-slate-100 d-flex align-center justify-space-between text-caption text-medium-emphasis">
-            <span>جاهزة للطباعة والتصدير</span>
-            <v-icon size="14">mdi-arrow-left</v-icon>
-          </div>
-        </div>
-      </v-col>
-    </v-row>
-
-    <!-- Charts & Analytics Row (Theme Compatible) -->
-    <v-row class="mb-8">
-      <!-- Main Bar Chart: Questions by Subject -->
-      <v-col cols="12" lg="8">
-        <div class="main-card pa-6 rounded-2xl h-100 d-flex flex-column">
-          <div class="d-flex align-center justify-space-between mb-6">
-            <div>
-              <div class="d-flex align-center gap-2 mb-1">
-                <v-icon color="indigo">mdi-chart-bar-stacked</v-icon>
-                <h3 class="text-h6 font-weight-bold">توزيع الأسئلة حسب المادة</h3>
-              </div>
-              <p class="text-caption text-medium-emphasis mb-0">نظرة عامة على حجم المحتوى لكل مادة دراسية</p>
-            </div>
-            <div class="segmented-control">
-              <button :class="{ active: chartPeriod === 'week' }" @click="chartPeriod = 'week'">أسبوع</button>
-              <button :class="{ active: chartPeriod === 'month' }" @click="chartPeriod = 'month'">شهر</button>
-              <button :class="{ active: chartPeriod === 'year' }" @click="chartPeriod = 'year'">سنة</button>
-            </div>
-          </div>
-
-          <!-- Bar Chart Area -->
-          <div class="flex-grow-1 d-flex align-end justify-center pt-8 pb-2 px-2">
-            <div class="modern-bar-chart">
-              <div
-                v-for="(item, index) in questionsBySubject"
-                :key="item.name"
-                class="modern-bar-group"
-              >
-                <div class="bar-badge font-weight-bold">{{ item.count }}</div>
-                <div class="bar-track">
-                  <div
-                    class="bar-fill"
-                    :style="{
-                      height: getBarHeight(item.count) + '%',
-                      background: item.gradient,
-                      animationDelay: (index * 0.08) + 's'
-                    }"
-                  >
-                    <div class="bar-glow"></div>
-                  </div>
-                </div>
-                <div class="bar-title text-caption font-weight-medium text-medium-emphasis" :title="item.name">
-                  {{ item.name }}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </v-col>
-
-      <!-- Question Types Donut Chart -->
-      <v-col cols="12" lg="4">
-        <div class="main-card pa-6 rounded-2xl h-100 d-flex flex-column justify-space-between">
-          <div>
-            <div class="d-flex align-center gap-2 mb-1">
-              <v-icon color="emerald">mdi-chart-donut</v-icon>
-              <h3 class="text-h6 font-weight-bold">توزيع أنواع الأسئلة</h3>
-            </div>
-            <p class="text-caption text-medium-emphasis mb-6">النسبة المئوية حسب نمط السؤال</p>
-
-            <!-- Donut SVG Area -->
-            <div class="d-flex justify-center my-4">
-              <div class="donut-chart-box">
-                <svg viewBox="0 0 140 140" class="donut-svg">
-                  <circle
-                    v-for="(seg, i) in donutSegments"
-                    :key="i"
-                    cx="70" cy="70" r="50"
-                    fill="none"
-                    :stroke="seg.color"
-                    stroke-width="16"
-                    :stroke-dasharray="seg.dashArray"
-                    :stroke-dashoffset="seg.dashOffset"
-                    class="donut-ring-segment"
-                    :style="{ animationDelay: (i * 0.15) + 's' }"
-                  />
-                </svg>
-                <div class="donut-center-content">
-                  <div class="donut-number text-h4 font-weight-black">{{ stats.totalQuestions }}</div>
-                  <div class="donut-subtitle text-caption text-medium-emphasis font-weight-medium">إجمالي الأسئلة</div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Legend List -->
-            <div class="legend-list mt-6 d-flex flex-column gap-3">
-              <div
-                v-for="type in questionTypes"
-                :key="type.name"
-                class="legend-item pa-2 rounded-lg d-flex align-center justify-space-between"
-              >
-                <div class="d-flex align-center gap-2">
-                  <span class="legend-dot" :style="{ background: type.color }"></span>
-                  <span class="text-body-2 font-weight-medium">{{ type.name }}</span>
-                </div>
-                <div class="d-flex align-center gap-2">
-                  <span class="text-body-2 font-weight-black">{{ type.count }}</span>
-                  <v-chip size="x-small" variant="tonal" class="font-weight-bold" :color="type.chipColor">
-                    {{ type.percentage }}%
-                  </v-chip>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </v-col>
-    </v-row>
-
-    <!-- Difficulty & Bloom Level Row -->
-    <v-row class="mb-8">
-      <!-- Difficulty Distribution Card -->
-      <v-col cols="12" md="6">
-        <div class="main-card pa-6 rounded-2xl h-100">
-          <div class="d-flex align-center justify-space-between mb-6">
-            <div class="d-flex align-center gap-2">
-              <v-icon color="amber-darken-2">mdi-gauge</v-icon>
-              <h3 class="text-h6 font-weight-bold">توزيع مستوى الصعوبة</h3>
-            </div>
-            <v-chip size="small" variant="tonal" color="secondary" class="font-weight-medium">3 مستويات</v-chip>
-          </div>
-
-          <div class="d-flex flex-column gap-5">
-            <div v-for="diff in difficultyDistribution" :key="diff.name" class="gauge-row">
-              <div class="d-flex align-center justify-space-between mb-2">
-                <div class="d-flex align-center gap-2">
-                  <v-icon size="18" :color="diff.color">
-                    {{ diff.key === 1 ? 'mdi-emoticon-happy-outline' : diff.key === 2 ? 'mdi-emoticon-neutral-outline' : 'mdi-emoticon-sad-outline' }}
-                  </v-icon>
-                  <span class="text-body-2 font-weight-bold">{{ diff.name }}</span>
-                </div>
-                <span class="text-caption font-weight-black">{{ diff.count }} سؤال ({{ diff.percentage }}%)</span>
-              </div>
-              <v-progress-linear
-                :model-value="diff.percentage"
-                :color="diff.color"
-                height="12"
-                rounded="pill"
-                class="modern-progress"
-              />
-            </div>
-          </div>
-        </div>
-      </v-col>
-
-      <!-- Bloom Taxonomy Distribution Card -->
-      <v-col cols="12" md="6">
-        <div class="main-card pa-6 rounded-2xl h-100">
-          <div class="d-flex align-center justify-space-between mb-6">
-            <div class="d-flex align-center gap-2">
-              <v-icon color="purple">mdi-brain</v-icon>
-              <h3 class="text-h6 font-weight-bold">توزيع مستويات بلوم المعرفية</h3>
-            </div>
-            <v-chip size="small" color="purple" variant="tonal" class="font-weight-medium">هرم بلوم</v-chip>
-          </div>
-
-          <div class="bloom-grid">
-            <div
-              v-for="bloom in bloomDistribution"
-              :key="bloom.name"
-              class="bloom-card pa-3 rounded-xl d-flex align-center justify-space-between"
+    <!-- Unified Top Command Bar: 2 Logical Dashboard Tabs + Sector Filter -->
+    <div class="main-card pa-4 rounded-2xl mb-5">
+      <div class="d-flex align-center justify-space-between flex-wrap gap-3">
+        <!-- Logical 2-Tab Switcher -->
+        <div class="d-flex align-center gap-3 flex-wrap">
+          <div class="segmented-control dashboard-main-tabs" role="tablist" aria-label="أقسام لوحة القيادة">
+            <button
+              type="button"
+              class="d-inline-flex align-center gap-2"
+              :class="{ active: activeTab === 'operations' }"
+              @click="activeTab = 'operations'"
             >
-              <div class="d-flex align-center gap-3">
-                <div class="bloom-icon-box" :style="{ background: bloom.color + '20', color: bloom.color }">
-                  <v-icon size="18">{{ getBloomIcon(bloom.name) }}</v-icon>
-                </div>
-                <div>
-                  <div class="text-body-2 font-weight-bold">{{ bloom.name }}</div>
-                  <div class="text-caption text-medium-emphasis">{{ bloom.percentage }}% من الإجمالي</div>
-                </div>
-              </div>
-              <div class="text-h6 font-weight-black" :style="{ color: bloom.color }">
-                {{ bloom.count }}
-              </div>
-            </div>
-          </div>
-        </div>
-      </v-col>
-    </v-row>
-
-
-
-    <!-- Recent Activity & Latest Content -->
-    <v-row class="mb-8">
-      <!-- Recent Questions List -->
-      <v-col cols="12" lg="6">
-        <div class="main-card rounded-2xl overflow-hidden h-100 d-flex flex-column">
-          <div class="pa-5 border-b border-slate-100 d-flex align-center justify-space-between">
-            <div class="d-flex align-center gap-2">
-              <v-icon color="primary">mdi-history</v-icon>
-              <h3 class="text-h6 font-weight-bold">آخر الأسئلة المضافة</h3>
-            </div>
-            <custom-btn
-              type="show"
-              label="عرض الكل"
-              icon="mdi-arrow-left"
-              color="primary"
-              variant="text"
-              class="font-weight-bold"
-              :click="() => $router.push('/author/questions')"
-            />
-          </div>
-
-          <div class="flex-grow-1 pa-3">
-            <div v-if="recentQuestions.length === 0" class="text-center py-8 text-medium-emphasis">
-              <v-icon size="40" class="mb-2">mdi-file-hidden</v-icon>
-              <div>لا توجد أسئلة مضافة مؤخراً</div>
-            </div>
-
-            <div
-              v-for="question in recentQuestions"
-              :key="question.id"
-              class="question-item-row pa-3 rounded-xl mb-2 d-flex align-center justify-space-between gap-3"
+              <v-icon size="17">mdi-printer-pos-check-outline</v-icon>
+              <span>الاختبارات والمطبعة والتصحيح</span>
+            </button>
+            <button
+              type="button"
+              class="d-inline-flex align-center gap-2"
+              :class="{ active: activeTab === 'bank' }"
+              @click="activeTab = 'bank'"
             >
-              <div class="d-flex align-center gap-3 overflow-hidden">
-                <v-avatar :color="getStatusColor(question.status)" variant="tonal" size="42" rounded="lg">
-                  <v-icon size="20" :color="getStatusColor(question.status)">{{ getStatusIcon(question.status) }}</v-icon>
-                </v-avatar>
-                <div class="overflow-hidden">
-                  <div class="text-body-2 font-weight-bold text-truncate" :title="question.title">
-                    {{ question.title }}
-                  </div>
-                  <div class="text-caption text-medium-emphasis text-truncate">
-                    {{ question.subject }} • {{ question.lesson }}
-                  </div>
-                </div>
-              </div>
-              <v-chip size="small" :color="getStatusColor(question.status)" variant="tonal" class="font-weight-bold px-3">
-                {{ getStatusText(question.status) }}
-              </v-chip>
-            </div>
+              <v-icon size="17">mdi-book-education-outline</v-icon>
+              <span>بنك الأسئلة والمناهج والتحكيم</span>
+              <span v-if="stats.pendingReview > 0" class="tab-alert-pill">
+                {{ formatNum(stats.pendingReview) }}
+              </span>
+            </button>
           </div>
+
+          <span v-if="academicYearLabel" class="text-caption text-medium-emphasis d-none d-xl-inline-flex align-center gap-1">
+            <v-icon size="14" color="primary">mdi-calendar-check-outline</v-icon>
+            العام الدراسي: <strong>{{ academicYearLabel }}</strong>
+          </span>
         </div>
-      </v-col>
 
-      <!-- Audit Activity Log -->
-      <v-col cols="12" lg="6">
-        <div class="main-card rounded-2xl overflow-hidden h-100 d-flex flex-column">
-          <div class="pa-5 border-b border-slate-100 d-flex align-center justify-space-between">
-            <div class="d-flex align-center gap-2">
-              <v-icon color="indigo">mdi-format-list-bulleted-type</v-icon>
-              <h3 class="text-h6 font-weight-bold">آخر النشاطات في النظام</h3>
-            </div>
-            <custom-btn
-              type="show"
-              label="عرض سجل الأنشطة"
-              icon="mdi-arrow-left"
-              color="indigo"
-              variant="text"
-              class="font-weight-bold"
-              :click="() => $router.push('/admin/audit-logs')"
-            />
-          </div>
-
-          <div class="flex-grow-1 pa-4">
-            <div v-if="recentActivities.length === 0" class="text-center py-8 text-medium-emphasis">
-              <v-icon size="40" class="mb-2">mdi-clipboard-text-off-outline</v-icon>
-              <div>لا يوجد سجل نشاطات حالي</div>
-            </div>
-
-            <div class="activity-timeline">
-              <div
-                v-for="activity in recentActivities"
-                :key="activity.id"
-                class="activity-item d-flex gap-3 mb-4"
-              >
-                <div class="activity-dot-wrapper">
-                  <span class="activity-dot" :class="'bg-' + activity.color"></span>
-                </div>
-                <div class="flex-grow-1 pb-3 border-b border-slate-100">
-                  <div class="d-flex align-center justify-space-between mb-1">
-                    <span class="text-body-2 font-weight-bold">{{ activity.action }}</span>
-                    <span class="text-caption text-medium-emphasis font-weight-medium">{{ activity.time }}</span>
-                  </div>
-                  <div class="text-caption text-medium-emphasis d-flex align-center gap-1">
-                    <v-icon size="12">mdi-account-outline</v-icon>
-                    {{ activity.user }}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </v-col>
-    </v-row>
-
-    <!-- Top Contributors Leaderboard -->
-    <div class="main-card pa-6 rounded-2xl">
-      <div class="d-flex align-center justify-space-between mb-6">
-        <div>
-          <div class="d-flex align-center gap-2 mb-1">
-            <v-icon color="amber-darken-2">mdi-trophy-variant</v-icon>
-            <h3 class="text-h6 font-weight-bold">أكثر المساهمين إنجازاً</h3>
-          </div>
-          <p class="text-caption text-medium-emphasis mb-0">لوحة الشرف لأعضاء الفريق الأكثر إضافة للأسئلة</p>
+        <!-- Sector Filter (Schools / Universities / Institutes) -->
+        <div class="segmented-control sector-segmented" role="tablist" aria-label="تصفية حسب القطاع التعليمي">
+          <button
+            v-for="sector in sectorOptions"
+            :key="sector.value"
+            type="button"
+            class="d-inline-flex align-center gap-1"
+            :class="{ active: selectedInstitution === sector.value }"
+            @click="selectedInstitution = sector.value"
+          >
+            <v-icon size="15">{{ sector.icon }}</v-icon>
+            <span>{{ sector.label }}</span>
+            <span v-if="sector.count !== null" class="sector-pill-count">
+              {{ formatNum(sector.count) }}
+            </span>
+          </button>
         </div>
       </div>
+    </div>
 
-      <v-row>
-        <v-col
-          v-for="(contributor, idx) in topContributors"
-          :key="contributor.id"
-          cols="12" sm="6" md="3"
-        >
-          <div class="contributor-rank-card pa-4 rounded-xl d-flex align-center gap-3">
-            <div class="rank-badge font-weight-black">
-              {{ idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '#' + (idx + 1) }}
+    <!-- ===================================================================== -->
+    <!-- TAB 1: EXAM OPERATIONS, GEOGRAPHY, SECRET PRINTING PRESS & OMR/AI     -->
+    <!-- ===================================================================== -->
+    <div v-if="activeTab === 'operations'" key="tab-operations">
+      <!-- 4 Compact Operational KPI Cards -->
+      <v-row dense class="mb-5">
+        <v-col cols="12" sm="6" lg="3">
+          <div class="stat-glass-card stat-compact pa-3 rounded-xl cursor-pointer" @click="navigateTo('ready-exams-archive')">
+            <div class="d-flex align-center justify-space-between gap-2">
+              <div class="d-flex align-center gap-3 overflow-hidden">
+                <div class="stat-icon-wrapper bg-brand-soft flex-shrink-0">
+                  <v-icon size="20" color="#064f86">mdi-shield-key-outline</v-icon>
+                </div>
+                <div class="overflow-hidden">
+                  <div class="stat-value font-weight-black text-brand-primary">
+                    {{ formatNum(stats.totalVersions) }}
+                  </div>
+                  <div class="stat-label text-medium-emphasis text-truncate">نماذج اختبارات مشفرة (SHA-256)</div>
+                </div>
+              </div>
+              <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold px-2 flex-shrink-0">
+                {{ stats.frozenRate }}% مجمد
+              </v-chip>
             </div>
-            <v-avatar :color="contributor.avatarColor" size="46" class="elevation-2">
-              <span class="text-subtitle-1 font-weight-black text-white">{{ contributor.initials }}</span>
-            </v-avatar>
-            <div class="flex-grow-1 overflow-hidden">
-              <div class="text-body-2 font-weight-bold text-truncate">{{ contributor.name }}</div>
-              <div class="text-caption text-medium-emphasis text-truncate">{{ contributor.role }}</div>
-              <div class="d-flex align-center gap-1 mt-1">
-                <v-icon size="13" color="amber-darken-2">mdi-star</v-icon>
-                <span class="text-caption font-weight-black">{{ contributor.questionsCount }} سؤال</span>
+            <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
+              <span class="text-truncate">عبر {{ formatNum(stats.generatedExams) }} اختبارات معتمدة</span>
+              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
+            </div>
+          </div>
+        </v-col>
+
+        <v-col cols="12" sm="6" lg="3">
+          <div class="stat-glass-card stat-compact pa-3 rounded-xl cursor-pointer" @click="navigateTo('exam-centers')">
+            <div class="d-flex align-center justify-space-between gap-2">
+              <div class="d-flex align-center gap-3 overflow-hidden">
+                <div class="stat-icon-wrapper bg-slate-soft flex-shrink-0">
+                  <v-icon size="20" color="#0174c8">mdi-map-marker-radius-outline</v-icon>
+                </div>
+                <div class="overflow-hidden">
+                  <div class="stat-value font-weight-black text-brand-deep">
+                    {{ formatNum(stats.totalCenters) }}
+                  </div>
+                  <div class="stat-label text-medium-emphasis text-truncate">المراكز الامتحانية المعتمدة</div>
+                </div>
+              </div>
+              <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold px-2 flex-shrink-0">
+                {{ stats.governoratesCount }} محافظة
+              </v-chip>
+            </div>
+            <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
+              <span class="text-truncate">موزعة على المحافظات</span>
+              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
+            </div>
+          </div>
+        </v-col>
+
+        <v-col cols="12" sm="6" lg="3">
+          <div class="stat-glass-card stat-compact pa-3 rounded-xl cursor-pointer" @click="navigateTo('omr-print-registry')">
+            <div class="d-flex align-center justify-space-between gap-2">
+              <div class="d-flex align-center gap-3 overflow-hidden">
+                <div class="stat-icon-wrapper bg-teal-soft flex-shrink-0">
+                  <v-icon size="20" color="#0d9488">mdi-printer-pos-check-outline</v-icon>
+                </div>
+                <div class="overflow-hidden">
+                  <div class="stat-value font-weight-black text-brand-teal">
+                    {{ formatNum(stats.totalSheets) }}
+                  </div>
+                  <div class="stat-label text-medium-emphasis text-truncate">إجمالي أوراق المطبعة السرية</div>
+                </div>
+              </div>
+              <v-chip size="x-small" color="#0d9488" variant="tonal" class="font-weight-bold px-2 flex-shrink-0">
+                {{ formatNum(stats.totalEnvelopes) }} مظروف
+              </v-chip>
+            </div>
+            <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
+              <span class="text-truncate">مختوم: {{ formatNum(stats.sealedEnvelopes) }} / {{ formatNum(stats.totalEnvelopes) }} مظروف</span>
+              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
+            </div>
+          </div>
+        </v-col>
+
+        <v-col cols="12" sm="6" lg="3">
+          <div class="stat-glass-card stat-compact pa-3 rounded-xl cursor-pointer" @click="navigateTo(stats.omrNeedsReview > 0 ? 'omr-human-review' : 'omr-scanner')">
+            <div class="d-flex align-center justify-space-between gap-2">
+              <div class="d-flex align-center gap-3 overflow-hidden">
+                <div class="stat-icon-wrapper bg-amber-soft flex-shrink-0">
+                  <v-icon size="20" color="#d97706">mdi-qrcode-scan</v-icon>
+                </div>
+                <div class="overflow-hidden">
+                  <div class="stat-value font-weight-black text-brand-amber">
+                    {{ formatNum(stats.totalRegistrations) }}
+                  </div>
+                  <div class="stat-label text-medium-emphasis text-truncate">الطلاب المسكّنون والتصحيح OMR</div>
+                </div>
+              </div>
+              <v-chip size="x-small" :color="stats.omrNeedsReview > 0 ? '#d97706' : '#0d9488'" variant="tonal" class="font-weight-bold px-2 flex-shrink-0">
+                {{ formatNum(stats.omrBatchesCount) }} دفعة • {{ stats.omrAvgConfidence }}%
+              </v-chip>
+            </div>
+            <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
+              <span class="text-truncate">تسكين {{ stats.seatingCoverageRate }}% • مراجعة OMR: {{ formatNum(stats.omrNeedsReview) }}</span>
+              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
+            </div>
+          </div>
+        </v-col>
+      </v-row>
+
+      <!-- Row A (8 + 4): Geographic Centers + Sovereign Readiness Radial -->
+      <DashboardNewChartsSection
+        view="geo-readiness"
+        :geographic-centers="dashboardData?.geographic_centers"
+        :readiness-radial="dashboardData?.readiness_radial"
+        :is-dark="isDark"
+      />
+
+      <!-- Row B (7 + 5): Secret Print Load by Center + OMR & Student Tracks -->
+      <v-row class="mb-6">
+        <v-col cols="12" lg="7">
+          <DashboardNewChartsSection
+            view="print-load"
+            :print-load-by-governorate="dashboardData?.print_load_by_governorate || []"
+            :print-load-by-center="dashboardData?.print_load_by_center || []"
+            :total-sheets="stats.totalSheets"
+            :is-dark="isDark"
+          />
+        </v-col>
+        <v-col cols="12" lg="5">
+          <DashboardOperationsSection
+            view="omr"
+            :omr-batches-breakdown="dashboardData?.omr_batches_breakdown || []"
+            :omr-stats="{
+              avgConfidence: stats.omrAvgConfidence,
+              batchesCount: stats.omrBatchesCount,
+              needsReview: stats.omrNeedsReview,
+            }"
+            :student-tracks="dashboardData?.student_tracks || []"
+            :is-dark="isDark"
+            @navigate="navigateTo"
+          />
+        </v-col>
+      </v-row>
+
+      <!-- Row C (7 + 5): Active Exams & Envelopes + Real Audit Activity Log -->
+      <v-row class="mb-4">
+        <v-col cols="12" lg="7">
+          <DashboardOperationsSection
+            view="exams"
+            :exams-overview="dashboardData?.exams_overview || []"
+            :print-envelopes="dashboardData?.print_envelopes"
+            :is-dark="isDark"
+            @navigate="navigateTo"
+          />
+        </v-col>
+
+        <v-col cols="12" lg="5">
+          <div class="main-card rounded-2xl overflow-hidden h-100 d-flex flex-column">
+            <div class="pa-5 pb-3 d-flex align-center justify-space-between">
+              <div>
+                <div class="d-flex align-center gap-2 mb-1">
+                  <v-icon color="primary">mdi-shield-check-outline</v-icon>
+                  <h3 class="text-h6 font-weight-bold">آخر النشاطات في النظام</h3>
+                </div>
+                <p class="text-caption text-medium-emphasis mb-0">سجل التدقيق والعمليات التشغيلية الحديثة</p>
+              </div>
+              <v-chip v-if="recentActivities.length" size="small" color="primary" variant="tonal" class="font-weight-bold">
+                {{ recentActivities.length }} عمليات
+              </v-chip>
+            </div>
+
+            <div class="flex-grow-1 px-5 pb-4">
+              <div v-if="recentActivities.length === 0" class="text-center py-8 text-medium-emphasis">
+                <v-icon size="40" class="mb-2">mdi-clipboard-text-off-outline</v-icon>
+                <div>لا يوجد سجل نشاطات حالي</div>
+              </div>
+
+              <div class="rq-timeline">
+                <div
+                  v-for="activity in recentActivities"
+                  :key="activity.id"
+                  class="rq-item"
+                >
+                  <span class="rq-node" :style="{ background: activityHex(activity.color) }">
+                    <v-icon size="13" color="white">{{ activityIcon(activity.action_badge) }}</v-icon>
+                  </span>
+                  <div class="rq-body">
+                    <div class="d-flex align-start justify-space-between gap-2">
+                      <div class="text-body-2 font-weight-bold rq-title" :title="activity.action">
+                        {{ activity.action }}
+                      </div>
+                      <span
+                        v-if="activity.action_badge"
+                        class="rq-status"
+                        :style="{
+                          color: activityHex(activity.color),
+                          background: activityHex(activity.color) + '1a'
+                        }"
+                      >
+                        {{ activity.action_badge }}
+                      </span>
+                    </div>
+                    <div class="d-flex align-center flex-wrap gap-2 mt-2">
+                      <span class="rq-tag d-inline-flex align-center gap-1">
+                        <v-icon size="12">mdi-account-outline</v-icon>
+                        {{ activity.user }}
+                      </span>
+                      <span class="rq-time">
+                        <v-icon size="12">mdi-clock-outline</v-icon>
+                        {{ activity.time }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </v-col>
       </v-row>
     </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: QUESTION BANK, CURRICULUM, PSYCHOMETRICS & ARBITRATION         -->
+    <!-- ===================================================================== -->
+    <div v-else key="tab-bank">
+      <!-- 4 Compact Academic & Bank KPI Cards -->
+      <v-row dense class="mb-5">
+        <v-col cols="12" sm="6" lg="3">
+          <div class="stat-glass-card stat-compact pa-3 rounded-xl cursor-pointer" @click="navigateTo('question-bank')">
+            <div class="d-flex align-center justify-space-between gap-2">
+              <div class="d-flex align-center gap-3 overflow-hidden">
+                <div class="stat-icon-wrapper bg-brand-soft flex-shrink-0">
+                  <v-icon size="20" color="#0174c8">mdi-file-document-multiple-outline</v-icon>
+                </div>
+                <div class="overflow-hidden">
+                  <div class="stat-value font-weight-black text-brand-primary">
+                    {{ formatNum(stats.totalQuestions) }}
+                  </div>
+                  <div class="stat-label text-medium-emphasis text-truncate">إجمالي منظومة الأسئلة</div>
+                </div>
+              </div>
+              <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold px-2 flex-shrink-0">
+                {{ stats.ecosystemReadyRate }}% جاهز
+              </v-chip>
+            </div>
+            <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
+              <span class="text-truncate">بنك: {{ formatNum(stats.bankQuestions) }} • نماذج جاهزة: {{ formatNum(stats.readyModelQuestions) }}</span>
+              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
+            </div>
+          </div>
+        </v-col>
+
+        <v-col cols="12" sm="6" lg="3">
+          <div class="stat-glass-card stat-compact pa-3 rounded-xl cursor-pointer" @click="navigateTo('question-bank')">
+            <div class="d-flex align-center justify-space-between gap-2">
+              <div class="d-flex align-center gap-3 overflow-hidden">
+                <div class="stat-icon-wrapper bg-teal-soft flex-shrink-0">
+                  <v-icon size="20" color="#0d9488">mdi-check-decagram</v-icon>
+                </div>
+                <div class="overflow-hidden">
+                  <div class="stat-value font-weight-black text-brand-teal">
+                    {{ formatNum(stats.approvedQuestions) }}
+                  </div>
+                  <div class="stat-label text-medium-emphasis text-truncate">أسئلة معتمدة وجاهزة</div>
+                </div>
+              </div>
+              <v-chip size="x-small" color="#0d9488" variant="tonal" class="font-weight-bold px-2 flex-shrink-0">
+                {{ stats.ecosystemReadyRate }}%
+              </v-chip>
+            </div>
+            <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
+              <span class="text-truncate">معتمد في البنك: {{ formatNum(stats.bankApproved) }} سؤال</span>
+              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
+            </div>
+          </div>
+        </v-col>
+
+        <v-col cols="12" sm="6" lg="3">
+          <div class="stat-glass-card stat-compact pa-3 rounded-xl cursor-pointer" @click="navigateTo('review-queue')">
+            <div class="d-flex align-center justify-space-between gap-2">
+              <div class="d-flex align-center gap-3 overflow-hidden">
+                <div class="stat-icon-wrapper bg-amber-soft flex-shrink-0">
+                  <v-icon size="20" color="#d97706">mdi-clock-fast</v-icon>
+                </div>
+                <div class="overflow-hidden">
+                  <div class="stat-value font-weight-black text-brand-amber">
+                    {{ formatNum(stats.pendingReview) }}
+                  </div>
+                  <div class="stat-label text-medium-emphasis text-truncate">أسئلة بانتظار التحكيم</div>
+                </div>
+              </div>
+              <v-chip size="x-small" :color="stats.pendingReview > 0 ? '#d97706' : '#0d9488'" variant="tonal" class="font-weight-bold px-2 flex-shrink-0">
+                {{ stats.pendingReview > 0 ? 'مطلوبة' : 'مستقر' }}
+              </v-chip>
+            </div>
+            <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
+              <span class="text-truncate">تحتاج قرار لجان المراجعة</span>
+              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
+            </div>
+          </div>
+        </v-col>
+
+        <v-col cols="12" sm="6" lg="3">
+          <div class="stat-glass-card stat-compact pa-3 rounded-xl cursor-pointer" @click="navigateTo('lessons')">
+            <div class="d-flex align-center justify-space-between gap-2">
+              <div class="d-flex align-center gap-3 overflow-hidden">
+                <div class="stat-icon-wrapper bg-teal-soft flex-shrink-0">
+                  <v-icon size="20" color="#0d9488">mdi-notebook-multiple</v-icon>
+                </div>
+                <div class="overflow-hidden">
+                  <div class="stat-value font-weight-black text-brand-teal">
+                    {{ formatNum(curriculumTotals.lessons) }}
+                  </div>
+                  <div class="stat-label text-medium-emphasis text-truncate">الدروس المغطاة بالمنهج</div>
+                </div>
+              </div>
+              <v-chip size="x-small" color="#0d9488" variant="tonal" class="font-weight-bold px-2 flex-shrink-0">
+                {{ formatNum(curriculumTotals.units) }} وحدة
+              </v-chip>
+            </div>
+            <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
+              <span class="text-truncate">عبر {{ formatNum(curriculumTotals.subjects) }} مواد دراسية</span>
+              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
+            </div>
+          </div>
+        </v-col>
+      </v-row>
+
+      <!-- Row A (8 + 4): Questions by Subject + Question Types Donut -->
+      <v-row class="mb-6">
+        <v-col cols="12" lg="8">
+          <div class="main-card pa-6 rounded-2xl h-100 d-flex flex-column">
+            <div class="d-flex align-center justify-space-between mb-6">
+              <div>
+                <div class="d-flex align-center gap-2 mb-1">
+                  <v-icon color="primary">mdi-chart-bar-stacked</v-icon>
+                  <h3 class="text-h6 font-weight-bold">توزيع الأسئلة حسب المادة</h3>
+                </div>
+                <p class="text-caption text-medium-emphasis mb-0">نظرة عامة على حجم المحتوى لكل مادة دراسية</p>
+              </div>
+              <div class="segmented-control">
+                <button :class="{ active: chartPeriod === 'week' }" @click="chartPeriod = 'week'">أسبوع</button>
+                <button :class="{ active: chartPeriod === 'month' }" @click="chartPeriod = 'month'">شهر</button>
+                <button :class="{ active: chartPeriod === 'year' }" @click="chartPeriod = 'year'">سنة</button>
+              </div>
+            </div>
+
+            <div class="flex-grow-1">
+              <VueApexCharts
+                v-if="questionsBySubject.length > 0"
+                type="bar"
+                height="310"
+                :options="subjectComboOptions"
+                :series="subjectComboSeries"
+              />
+              <div v-else class="text-center py-12 text-medium-emphasis">
+                لا توجد أسئلة مسجلة ضمن هذا القطاع بعد
+              </div>
+            </div>
+          </div>
+        </v-col>
+
+        <v-col cols="12" lg="4">
+          <div class="main-card pa-6 rounded-2xl h-100 d-flex flex-column justify-space-between">
+            <div>
+              <div class="d-flex align-center gap-2 mb-1">
+                <v-icon color="#0d9488">mdi-chart-donut</v-icon>
+                <h3 class="text-h6 font-weight-bold">توزيع أنواع الأسئلة</h3>
+              </div>
+              <p class="text-caption text-medium-emphasis mb-6">النسبة المئوية حسب نمط السؤال</p>
+
+              <div class="d-flex justify-center my-2">
+                <VueApexCharts
+                  v-if="questionTypesSeries.length > 0"
+                  type="donut"
+                  height="215"
+                  :options="questionTypesOptions"
+                  :series="questionTypesSeries"
+                />
+                <div v-else class="text-center py-8 text-medium-emphasis">لا توجد بيانات</div>
+              </div>
+
+              <div class="legend-list mt-4 d-flex flex-column gap-2">
+                <div
+                  v-for="type in questionTypes"
+                  :key="type.name"
+                  class="legend-item pa-2 rounded-lg d-flex align-center justify-space-between"
+                >
+                  <div class="d-flex align-center gap-2">
+                    <span class="legend-dot" :style="{ background: type.color }"></span>
+                    <span class="text-body-2 font-weight-medium">{{ type.name }}</span>
+                  </div>
+                  <div class="d-flex align-center gap-2">
+                    <span class="text-body-2 font-weight-black">{{ formatNum(type.count) }}</span>
+                    <v-chip size="x-small" variant="tonal" class="font-weight-bold" :color="type.chipColor">
+                      {{ type.percentage }}%
+                    </v-chip>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </v-col>
+      </v-row>
+
+      <!-- Row B (7 + 5): Curriculum Coverage Combo Chart + Recent Questions -->
+      <v-row class="mb-6">
+        <v-col cols="12" lg="7">
+          <DashboardNewChartsSection
+            view="curriculum"
+            :curriculum-coverage="dashboardData?.curriculum_coverage"
+            :is-dark="isDark"
+          />
+        </v-col>
+
+        <v-col cols="12" lg="5">
+          <div class="main-card rounded-2xl overflow-hidden h-100 d-flex flex-column">
+            <div class="pa-5 pb-3 d-flex align-center justify-space-between">
+              <div>
+                <div class="d-flex align-center gap-2 mb-1">
+                  <v-icon color="primary">mdi-history</v-icon>
+                  <h3 class="text-h6 font-weight-bold">آخر الأسئلة المضافة</h3>
+                </div>
+                <p class="text-caption text-medium-emphasis mb-0">أحدث الأسئلة التي أُضيفت إلى المنظومة</p>
+              </div>
+              <v-chip v-if="recentQuestions.length" size="small" color="primary" variant="tonal" class="font-weight-bold">
+                {{ recentQuestions.length }} أسئلة
+              </v-chip>
+            </div>
+
+            <div class="flex-grow-1 px-5 pb-4">
+              <div v-if="recentQuestions.length === 0" class="text-center py-8 text-medium-emphasis">
+                <v-icon size="40" class="mb-2">mdi-file-hidden</v-icon>
+                <div>لا توجد أسئلة مضافة مؤخراً</div>
+              </div>
+
+              <div class="rq-timeline">
+                <div
+                  v-for="question in recentQuestions"
+                  :key="question.id"
+                  class="rq-item cursor-pointer"
+                  @click="navigateTo(question.status === 'قيد المراجعة' ? 'review-queue' : 'question-bank')"
+                >
+                  <span class="rq-node" :style="{ background: statusHex(question.status) }">
+                    <v-icon size="13" color="white">{{ getStatusIcon(question.status) }}</v-icon>
+                  </span>
+                  <div class="rq-body">
+                    <div class="d-flex align-start justify-space-between gap-2">
+                      <div class="text-body-2 font-weight-bold rq-title" :title="question.title">
+                        {{ question.title }}
+                      </div>
+                      <span class="rq-status" :style="{ color: statusHex(question.status), background: statusHex(question.status) + '1a' }">
+                        {{ getStatusText(question.status) }}
+                      </span>
+                    </div>
+                    <div class="text-caption text-medium-emphasis rq-sub">
+                      {{ question.subject }} • {{ question.lesson }}
+                    </div>
+                    <div class="d-flex align-center flex-wrap gap-2 mt-2">
+                      <span class="rq-tag">#{{ question.id }}</span>
+                      <span v-if="question.type" class="rq-tag">{{ question.type }}</span>
+                      <span v-if="question.difficulty" class="rq-tag">{{ question.difficulty }}</span>
+                      <span v-if="question.created_at" class="rq-time">
+                        <v-icon size="12">mdi-clock-outline</v-icon>
+                        {{ getRelativeTime(question.created_at) }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </v-col>
+      </v-row>
+
+      <!-- Row C (6 + 6): Difficulty Gauge + Bloom Radar -->
+      <v-row class="mb-6">
+        <v-col cols="12" md="6">
+          <DashboardCognitiveCharts view="difficulty" :difficulty="difficultyDistribution" :is-dark="isDark" />
+        </v-col>
+        <v-col cols="12" md="6">
+          <DashboardCognitiveCharts view="bloom" :bloom="bloomDistribution" :is-dark="isDark" />
+        </v-col>
+      </v-row>
+
+      <!-- Row D (12): Top Contributors Leaderboard -->
+      <div class="main-card pa-6 rounded-2xl">
+        <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-5">
+          <div>
+            <div class="d-flex align-center gap-2 mb-1">
+              <v-icon color="#d97706">mdi-trophy-variant</v-icon>
+              <h3 class="text-h6 font-weight-bold">أكثر المساهمين إنجازاً</h3>
+            </div>
+            <p class="text-caption text-medium-emphasis mb-0">ترتيب أعضاء الفريق حسب عدد الأسئلة التي أضافوها</p>
+          </div>
+          <v-chip v-if="topContributors.length" size="small" color="primary" variant="tonal" class="font-weight-bold">
+            {{ formatNum(contributorsTotal) }} سؤال من {{ topContributors.length }} مساهمين
+          </v-chip>
+        </div>
+
+        <div v-if="topContributors.length === 0" class="text-center py-6 text-medium-emphasis">
+          <v-icon size="36" class="mb-2">mdi-account-group-outline</v-icon>
+          <div>لا يوجد مساهمون بعد</div>
+        </div>
+
+        <div class="contributors-grid">
+          <div
+            v-for="(contributor, idx) in topContributors"
+            :key="contributor.id"
+            class="contrib-card pa-4 rounded-xl"
+            :class="{ 'is-first': idx === 0 }"
+          >
+            <div class="d-flex align-center gap-3">
+              <div class="contrib-avatar-wrap">
+                <v-avatar :color="contributor.avatarColor" size="48">
+                  <span class="text-subtitle-1 font-weight-black text-white">{{ contributor.initials }}</span>
+                </v-avatar>
+                <span class="contrib-rank" :class="'rank-' + (idx + 1)">{{ idx + 1 }}</span>
+              </div>
+              <div class="flex-grow-1 overflow-hidden">
+                <div class="text-body-2 font-weight-bold text-truncate">{{ contributor.name }}</div>
+                <div class="text-caption text-medium-emphasis text-truncate">{{ contributor.role }}</div>
+              </div>
+            </div>
+
+            <div class="d-flex align-baseline justify-space-between mt-4 mb-2">
+              <div>
+                <span class="contrib-count">{{ formatNum(contributor.questionsCount) }}</span>
+                <span class="text-caption text-medium-emphasis"> سؤال</span>
+              </div>
+              <span class="text-caption font-weight-bold" :style="{ color: contributor.avatarColor }">
+                {{ contributorShare(contributor) }}% من الإجمالي
+              </span>
+            </div>
+
+            <div class="contrib-track">
+              <div
+                class="contrib-fill"
+                :style="{ width: contributorBar(contributor) + '%', background: contributor.avatarColor }"
+              ></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, onMounted, watch } from 'vue'
+import { computed, getCurrentInstance, ref, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { useTheme } from 'vuetify'
+import VueApexCharts from 'vue3-apexcharts'
 import { bankService } from '@/services/bankService'
-import { useDataStore } from '@/stores/dataStore'
 
-const dataStore = useDataStore()
+import DashboardNewChartsSection from '@/components/dashboard/DashboardNewChartsSection.vue'
+import DashboardOperationsSection from '@/components/dashboard/DashboardOperationsSection.vue'
+import DashboardCognitiveCharts from '@/components/dashboard/DashboardCognitiveCharts.vue'
+
+const router = useRouter()
+const theme = useTheme()
+const instance = getCurrentInstance()
+
+const isDark = computed(() => Boolean(theme.global.current.value?.dark))
 const loading = ref(false)
 const dashboardData = ref(null)
+const activeTab = ref('operations')
+const chartPeriod = ref('month')
+const selectedInstitution = ref('all')
 
-// Dynamic Greeting based on time of day
-const greetingText = computed(() => {
-  const hour = new Date().getHours()
-  if (hour < 12) return 'صباح الخير والبركة'
-  if (hour < 18) return 'مساء الخير والنشاط'
-  return 'مساء الخير والهدوء'
+const academicYearLabel = computed(() => dashboardData.value?.context?.academic_year || '')
+
+const sectorOptions = computed(() => {
+  const counts = dashboardData.value?.context?.sector_counts || null
+  return [
+    { value: 'all', label: 'الكل', icon: 'mdi-view-grid-outline', count: counts ? counts.all : null },
+    { value: 'school', label: 'المدارس', icon: 'mdi-school-outline', count: counts ? counts.school : null },
+    { value: 'university', label: 'الجامعات', icon: 'mdi-town-hall', count: counts ? counts.university : null },
+    { value: 'institute', label: 'المعاهد', icon: 'mdi-certificate-outline', count: counts ? counts.institute : null },
+  ]
 })
 
-// Status check helpers
-const isApproved = (status) => {
-  if (!status) return false
-  const s = String(status).toLowerCase()
-  return s === 'معتمد' || s === 'approved' || s === 'active'
+function formatNum(val) {
+  const n = Number(val ?? 0)
+  return Number.isFinite(n) ? n.toLocaleString('en-US') : '0'
 }
 
-const isPending = (status) => {
-  if (!status) return false
-  const s = String(status).toLowerCase()
-  return s === 'قيد المراجعة' || s === 'pending' || s === 'under_review'
+function navigateTo(routeName) {
+  if (!routeName) return
+  const clean = String(routeName).replace(/^\/+/, '')
+  const navFn = instance?.proxy?.$navigateTo
+  if (typeof navFn === 'function') {
+    try {
+      navFn({ name: clean, blank: false })
+      return
+    } catch (_) {
+      // fallback to router
+    }
+  }
+  router.push(`/${clean}`).catch(() => {})
 }
 
-// ==================== Chart Period ====================
-const chartPeriod = ref('month')
-
-// Fetch data from dedicated Backend Dashboard API with fallback
-const loadDashboardData = async (period = 'month') => {
+const loadDashboardData = async () => {
   loading.value = true
   try {
-    const data = await bankService.getDashboardSummary({ period })
+    const data = await bankService.getDashboardSummary({
+      period: chartPeriod.value,
+      institution_type: selectedInstitution.value,
+    })
     dashboardData.value = data
   } catch (err) {
-    console.error('Failed to load dashboard summary from backend API, using local store fallback:', err)
-    await dataStore.loadAcademicData()
-    await dataStore.fetchQuestions()
-    await dataStore.fetchExams()
+    console.error('Failed to load dashboard summary from backend API:', err)
   } finally {
     loading.value = false
   }
 }
 
-watch(chartPeriod, (newPeriod) => {
-  loadDashboardData(newPeriod)
+watch([chartPeriod, selectedInstitution], () => {
+  loadDashboardData()
 })
 
 onMounted(() => {
-  loadDashboardData(chartPeriod.value)
+  loadDashboardData()
 })
 
 // ==================== Computed Stats ====================
 const stats = computed(() => {
-  if (dashboardData.value?.stats) {
-    const s = dashboardData.value.stats
-    return {
-      totalQuestions: s.total_questions ?? 0,
-      approvedQuestions: s.approved_questions ?? 0,
-      pendingReview: s.pending_questions ?? 0,
-      generatedExams: s.generated_exams ?? 0,
-    }
-  }
-  const questions = dataStore.getAll('questions')
-  const total = questions.length
-  const approved = questions.filter(q => isApproved(q.status || q.review_status)).length
-  const pending = questions.filter(q => isPending(q.status || q.review_status)).length
-  const exams = dataStore.getAll('exams').length
+  const s = dashboardData.value?.stats || {}
   return {
-    totalQuestions: total,
-    approvedQuestions: approved,
-    pendingReview: pending,
-    generatedExams: exams,
+    totalQuestions: s.total_questions ?? 0,
+    bankQuestions: s.bank_questions ?? 0,
+    readyModelQuestions: s.ready_model_questions ?? 0,
+    approvedQuestions: s.approved_questions ?? 0,
+    bankApproved: s.bank_approved ?? 0,
+    pendingReview: s.pending_questions ?? 0,
+    generatedExams: s.generated_exams ?? 0,
+    totalVersions: s.total_versions ?? 0,
+    frozenRate: s.frozen_rate ?? 0,
+    ecosystemReadyRate: s.ecosystem_ready_rate ?? 0,
+    totalCenters: s.total_centers ?? 0,
+    governoratesCount: s.governorates_count ?? 0,
+    totalEnvelopes: s.total_envelopes ?? 0,
+    sealedEnvelopes: s.sealed_envelopes ?? 0,
+    totalSheets: s.total_sheets ?? 0,
+    totalRegistrations: s.total_registrations ?? 0,
+    totalStudents: s.total_students ?? 0,
+    seatingCoverageRate: s.seating_coverage_rate ?? 0,
+    omrBatchesCount: s.omr_batches_count ?? 0,
+    omrNeedsReview: s.omr_needs_review ?? 0,
+    omrAvgConfidence: s.omr_avg_confidence ?? 0,
   }
 })
 
-// ==================== Questions by Subject (Bar Chart) ====================
-const barColors = [
-  'linear-gradient(180deg, #6366f1, #4f46e5)',
-  'linear-gradient(180deg, #10b981, #059669)',
-  'linear-gradient(180deg, #f59e0b, #d97706)',
-  'linear-gradient(180deg, #ef4444, #dc2626)',
-  'linear-gradient(180deg, #3b82f6, #2563eb)',
-  'linear-gradient(180deg, #8b5cf6, #7c3aed)',
-  'linear-gradient(180deg, #ec4899, #db2777)',
-  'linear-gradient(180deg, #14b8a6, #0d9488)',
-]
-
-const questionsBySubject = computed(() => {
-  if (dashboardData.value?.questions_by_subject?.length > 0) {
-    return dashboardData.value.questions_by_subject.map((s, i) => ({
-      name: s.name,
-      count: s.count,
-      gradient: barColors[i % barColors.length],
-    }))
+const curriculumTotals = computed(() => {
+  const c = dashboardData.value?.curriculum_coverage || {}
+  return {
+    units: c.total_units ?? 0,
+    lessons: c.total_lessons ?? 0,
+    subjects: c.subjects_covered ?? 0,
   }
+})
 
-  const subjects = dataStore.getAll('subjects')
-  return subjects.map((s, i) => ({
+// ==================== Questions by Subject (Interactive ApexCharts Combo) ====================
+const questionsBySubject = computed(() => {
+  const list = dashboardData.value?.questions_by_subject || []
+  return list.map((s) => ({
     name: s.name,
-    count: 0,
-    gradient: barColors[i % barColors.length],
+    count: Number(s.count || 0),
+    readyModels: Number(s.ready_models_count || 0),
+    bankApproved: Number(s.bank_approved || 0),
+    bankPending: Number(s.bank_pending || 0),
+    bankTotal: Number(s.bank_approved || 0) + Number(s.bank_pending || 0),
   }))
 })
 
-const maxQuestionCount = computed(() => {
-  return Math.max(...questionsBySubject.value.map(s => s.count), 1)
-})
+const subjectComboSeries = computed(() => [
+  {
+    name: 'إجمالي الأسئلة',
+    data: questionsBySubject.value.map((s) => s.count),
+  },
+])
 
-const getBarHeight = (count) => {
-  return Math.max((count / maxQuestionCount.value) * 88, 6)
-}
+const subjectComboOptions = computed(() => ({
+  chart: {
+    type: 'bar',
+    background: 'transparent',
+    fontFamily: 'Tajawal, IBM Plex Sans Arabic, sans-serif',
+    toolbar: { show: false },
+  },
+  theme: { mode: isDark.value ? 'dark' : 'light' },
+  colors: ['#0174c8'],
+  plotOptions: {
+    bar: {
+      columnWidth: '42%',
+      borderRadius: 9,
+      borderRadiusApplication: 'end',
+      colors: {
+        backgroundBarColors: [isDark.value ? 'rgba(255,255,255,0.05)' : '#f1f5f9'],
+        backgroundBarRadius: 9,
+      },
+      dataLabels: { position: 'top' },
+    },
+  },
+  fill: {
+    type: 'gradient',
+    gradient: {
+      shade: 'light',
+      type: 'vertical',
+      shadeIntensity: 0.12,
+      gradientToColors: ['#38bdf8'],
+      opacityFrom: 0.96,
+      opacityTo: 0.88,
+      stops: [0, 100],
+    },
+  },
+  dataLabels: {
+    enabled: true,
+    offsetY: -20,
+    formatter: (val) => (val > 0 ? formatNum(val) : '0'),
+    style: {
+      fontSize: '11px',
+      fontWeight: 700,
+      colors: [isDark.value ? '#e2e8f0' : '#334155'],
+    },
+  },
+  grid: {
+    borderColor: isDark.value ? 'rgba(255,255,255,0.07)' : 'rgba(148,163,184,0.18)',
+    strokeDashArray: 4,
+    padding: { top: 12 },
+  },
+  xaxis: {
+    categories: questionsBySubject.value.map((s) => s.name),
+    axisBorder: { show: false },
+    axisTicks: { show: false },
+    labels: {
+      style: {
+        colors: isDark.value ? '#cbd5e1' : '#475569',
+        fontSize: '11px',
+        fontWeight: 600,
+        fontFamily: 'Tajawal, sans-serif',
+      },
+    },
+  },
+  yaxis: {
+    title: { text: 'إجمالي الأسئلة', style: { color: '#0174c8', fontSize: '11px', fontWeight: 700 } },
+    labels: {
+      style: { colors: '#64748b', fontSize: '11px' },
+      formatter: (val) => formatNum(Math.round(val)),
+    },
+  },
+  tooltip: {
+    theme: isDark.value ? 'dark' : 'light',
+    y: {
+      formatter: (val, opts) => {
+        const s = questionsBySubject.value[opts?.dataPointIndex]
+        if (!s) return `${formatNum(val)} سؤال`
+        return `${formatNum(s.count)} سؤال (نماذج جاهزة: ${formatNum(s.readyModels)} • بنك: ${formatNum(s.bankTotal)})`
+      },
+    },
+  },
+}))
 
-// ==================== Question Types (Donut Chart) ====================
-const donutColors = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6']
+// ==================== Question Types (Silky Gradient ApexCharts Donut) ====================
+const donutColors = ['#0174c8', '#0d9488', '#f59e0b', '#38bdf8', '#94a3b8']
+const donutGradients = ['#38bdf8', '#2dd4bf', '#fcd34d', '#7dd3fc', '#cbd5e1']
+
 const questionTypes = computed(() => {
   if (dashboardData.value?.question_types?.length > 0) {
     return dashboardData.value.question_types.map((t, i) => ({
       name: t.name,
-      count: t.count,
+      count: Number(t.count || 0),
       percentage: t.percentage,
       color: donutColors[i % donutColors.length],
-      chipColor: ['indigo', 'emerald', 'amber', 'rose', 'purple'][i % 5],
+      gradientTo: donutGradients[i % donutGradients.length],
+      chipColor: ['primary', '#0d9488', '#d97706', 'secondary'][i % 4],
     }))
   }
-
   return [
-    { name: 'اختيار من متعدد', count: 0, percentage: 0, color: donutColors[0], chipColor: 'indigo' },
-    { name: 'صح وخطأ', count: 0, percentage: 0, color: donutColors[1], chipColor: 'emerald' },
+    { name: 'اختيار واحد', count: 0, percentage: 0, color: donutColors[0], gradientTo: donutGradients[0], chipColor: 'primary' },
+    { name: 'صح وخطأ', count: 0, percentage: 0, color: donutColors[1], gradientTo: donutGradients[1], chipColor: '#0d9488' },
   ]
 })
 
-const donutSegments = computed(() => {
-  const circumference = 2 * Math.PI * 50
-  const total = stats.value.totalQuestions || 1
-  let offset = 0
-  return questionTypes.value.map(type => {
-    const fraction = type.count / total
-    const dashLen = fraction * circumference
-    const gap = circumference - dashLen
-    const segment = {
-      color: type.color,
-      dashArray: `${dashLen} ${gap}`,
-      dashOffset: -offset,
-    }
-    offset += dashLen
-    return segment
-  })
-})
+const questionTypesSeries = computed(() =>
+  questionTypes.value.map((t) => Number(t.count || 0))
+)
 
-// ==================== Difficulty Distribution ====================
+const questionTypesOptions = computed(() => ({
+  chart: {
+    type: 'donut',
+    background: 'transparent',
+    fontFamily: 'Tajawal, IBM Plex Sans Arabic, sans-serif',
+  },
+  theme: { mode: isDark.value ? 'dark' : 'light' },
+  labels: questionTypes.value.map((t) => t.name),
+  colors: questionTypes.value.map((t) => t.color),
+  fill: {
+    type: 'gradient',
+    gradient: {
+      shade: 'light',
+      type: 'diagonal1',
+      shadeIntensity: 0.16,
+      gradientToColors: questionTypes.value.map((t) => t.gradientTo),
+      opacityFrom: 0.96,
+      opacityTo: 0.9,
+    },
+  },
+  stroke: { show: true, width: 3, colors: [isDark.value ? '#1e293b' : '#ffffff'] },
+  dataLabels: { enabled: false },
+  legend: { show: false },
+  plotOptions: {
+    pie: {
+      donut: {
+        size: '73%',
+        labels: {
+          show: true,
+          name: {
+            show: true,
+            fontSize: '11px',
+            color: isDark.value ? '#94a3b8' : '#64748b',
+            offsetY: 16,
+          },
+          value: {
+            show: true,
+            fontSize: '21px',
+            fontWeight: 800,
+            color: isDark.value ? '#f8fafc' : '#0f172a',
+            offsetY: -12,
+            formatter: (v) => formatNum(v),
+          },
+          total: {
+            show: true,
+            label: 'إجمالي الأسئلة',
+            fontSize: '11px',
+            fontWeight: 700,
+            color: isDark.value ? '#94a3b8' : '#64748b',
+            formatter: () => formatNum(stats.value.totalQuestions),
+          },
+        },
+      },
+    },
+  },
+  tooltip: {
+    theme: isDark.value ? 'dark' : 'light',
+    y: {
+      formatter: (val, opts) => {
+        const item = questionTypes.value[opts?.seriesIndex]
+        return item ? `${formatNum(val)} سؤال (${item.percentage}%)` : `${formatNum(val)} سؤال`
+      },
+    },
+  },
+}))
+
+// ==================== Difficulty & Bloom ====================
 const difficultyDistribution = computed(() => {
   if (dashboardData.value?.difficulty_distribution?.length > 0) {
     return dashboardData.value.difficulty_distribution
   }
-
   return [
-    { key: 1, name: 'سهل', color: 'success', count: 0, percentage: 0 },
-    { key: 2, name: 'متوسط', color: 'warning', count: 0, percentage: 0 },
-    { key: 3, name: 'صعب', color: 'error', count: 0, percentage: 0 },
+    { key: 1, name: 'سهل', color: '#0d9488', count: 0, percentage: 0 },
+    { key: 2, name: 'متوسط', color: '#0174c8', count: 0, percentage: 0 },
+    { key: 3, name: 'صعب', color: '#d97706', count: 0, percentage: 0 },
   ]
 })
 
-// ==================== Bloom Level Distribution ====================
 const bloomDistribution = computed(() => {
   if (dashboardData.value?.bloom_distribution?.length > 0) {
     return dashboardData.value.bloom_distribution
   }
-
   const bloomColors = {
-    'تذكر': '#6366f1',
-    'فهم': '#3b82f6',
-    'تطبيق': '#10b981',
-    'تحليل': '#f59e0b',
-    'تقييم': '#8b5cf6',
-    'ابتكار': '#ec4899',
+    'تذكر': '#37adf9',
+    'فهم': '#0174c8',
+    'تطبيق': '#0d9488',
+    'تحليل': '#14b8a6',
+    'تقييم': '#d97706',
+    'ابتكار': '#064f86',
   }
-
-  return ['تذكر', 'فهم', 'تطبيق', 'تحليل', 'تقييم', 'ابتكار'].map(name => ({
+  return ['تذكر', 'فهم', 'تطبيق', 'تحليل', 'تقييم', 'ابتكار'].map((name) => ({
     name,
     count: 0,
     color: bloomColors[name] || '#64748b',
@@ -621,68 +952,38 @@ const getBloomIcon = (name) => {
   return icons[name] || 'mdi-brain'
 }
 
-// ==================== Recent Questions ====================
-const recentQuestions = computed(() => {
-  if (dashboardData.value?.recent_questions?.length > 0) {
-    return dashboardData.value.recent_questions
+// ==================== Recent Questions & Real Audit Activities ====================
+const recentQuestions = computed(() => dashboardData.value?.recent_questions || [])
+
+const recentActivities = computed(() => {
+  const backendLogs = dashboardData.value?.recent_activities || []
+  if (backendLogs.length > 0) {
+    return backendLogs.map((log) => ({
+      id: log.id,
+      action: log.action,
+      action_badge: log.action_badge,
+      user: log.user,
+      time: log.timestamp ? getRelativeTime(log.timestamp) : log.time,
+      color: log.color || 'primary',
+    }))
   }
   return []
 })
 
-// ==================== Recent Activities ====================
-const recentActivities = computed(() => {
-  const logs = dataStore.getAll('auditLogs') || []
-  if (logs.length > 0) {
-    const users = dataStore.getAll('users')
-    const userMap = {}
-    users.forEach(u => { userMap[u.id] = u.name || u.full_name || u.username })
-
-    const actionColors = {
-      login: 'indigo',
-      create: 'emerald',
-      update: 'sky',
-      delete: 'rose',
-      approve: 'emerald',
-      reject: 'rose',
-    }
-
-    const sorted = [...logs]
-      .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0))
-      .slice(0, 5)
-
-    return sorted.map(log => ({
-      id: log.id,
-      action: log.details || log.action || 'إجراء في النظام',
-      user: userMap[log.userId] || 'مستخدم النظام',
-      time: getRelativeTime(log.timestamp),
-      color: actionColors[log.action] || 'slate',
-    }))
-  }
-
-  // Fallback to recent questions as activities
-  const rq = recentQuestions.value
-  return rq.slice(0, 4).map(q => ({
-    id: q.id,
-    action: `إضافة سؤال جديد في ${q.subject}`,
-    user: 'معلم مادة',
-    time: getRelativeTime(q.created_at),
-    color: 'emerald',
+const topContributors = computed(() => {
+  const list = dashboardData.value?.top_contributors || []
+  return list.map((c) => ({
+    ...c,
+    questionsCount: c.questions_count ?? c.questionsCount,
+    avatarColor: c.avatar_color ?? c.avatarColor ?? '#0174c8',
   }))
 })
 
-// ==================== Top Contributors ====================
-const topContributors = computed(() => {
-  if (dashboardData.value?.top_contributors?.length > 0) {
-    return dashboardData.value.top_contributors.map(c => ({
-      ...c,
-      questionsCount: c.questions_count ?? c.questionsCount,
-      avatarColor: c.avatar_color ?? c.avatarColor ?? 'indigo-darken-1',
-    }))
-  }
-  return []
-})
+const contributorsTotal = computed(() => topContributors.value.reduce((a, c) => a + Number(c.questionsCount || 0), 0))
+const contributorMax = computed(() => Math.max(...topContributors.value.map((c) => Number(c.questionsCount || 0)), 1))
+const contributorShare = (c) => (contributorsTotal.value ? Math.round((Number(c.questionsCount || 0) / contributorsTotal.value) * 1000) / 10 : 0)
+const contributorBar = (c) => Math.max((Number(c.questionsCount || 0) / contributorMax.value) * 100, 4)
 
-// ==================== Helper Functions ====================
 const getRelativeTime = (timestamp) => {
   if (!timestamp) return 'منذ قليل'
   const date = new Date(timestamp)
@@ -701,12 +1002,12 @@ const getRelativeTime = (timestamp) => {
 
 const getStatusColor = (status) => {
   const colors = {
-    'معتمد': 'emerald',
-    'قيد المراجعة': 'amber',
-    'مرفوض': 'rose',
-    'مسودة': 'slate',
+    'معتمد': '#0d9488',
+    'قيد المراجعة': '#d97706',
+    'مرفوض': 'secondary',
+    'مسودة': 'secondary',
   }
-  return colors[status] || 'slate'
+  return colors[status] || 'secondary'
 }
 
 const getStatusIcon = (status) => {
@@ -719,9 +1020,33 @@ const getStatusIcon = (status) => {
   return icons[status] || 'mdi-file-outline'
 }
 
-const getStatusText = (status) => {
-  return status || 'مسودة'
-}
+const getStatusText = (status) => status || 'مسودة'
+
+const statusHex = (status) => ({ 'معتمد': '#0d9488', 'قيد المراجعة': '#d97706', 'مرفوض': '#64748b', 'مسودة': '#64748b' }[status] || '#64748b')
+
+const activityHex = (color) => ({
+  teal: '#0d9488',
+  amber: '#d97706',
+  primary: '#0174c8',
+  'brand-deep': '#064f86',
+  'brand-mid': '#1b9ef3',
+  slate: '#64748b',
+}[color] || '#0174c8')
+
+const activityIcon = (badge) => ({
+  'اعتماد': 'mdi-check-decagram-outline',
+  'إنشاء': 'mdi-plus-circle-outline',
+  'استيراد جماعي': 'mdi-database-import-outline',
+  'تقديم للمراجعة': 'mdi-send-check-outline',
+  'استنساخ': 'mdi-content-copy',
+  'تعديل': 'mdi-pencil-outline',
+  'طباعة': 'mdi-printer-check',
+  'مزامنة': 'mdi-sync',
+  'إرجاع للمرحلة السابقة': 'mdi-undo-variant',
+  'إلغاء اعتماد': 'mdi-shield-refresh-outline',
+  'رفض': 'mdi-close-circle-outline',
+  'حذف': 'mdi-trash-can-outline',
+}[badge] || 'mdi-shield-check-outline')
 </script>
 
 <style scoped>
@@ -730,84 +1055,80 @@ const getStatusText = (status) => {
   color: rgb(var(--v-theme-on-surface));
 }
 
-/* ===== Hero Header ===== */
-.hero-header {
-  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%);
-  box-shadow: 0 20px 25px -5px rgba(49, 46, 129, 0.25);
-  position: relative;
-  overflow: hidden;
+.cursor-pointer {
+  cursor: pointer;
 }
 
-.hero-header::before {
-  content: '';
-  position: absolute;
-  top: -50%;
-  right: -20%;
-  width: 300px;
-  height: 300px;
-  background: radial-gradient(circle, rgba(129, 140, 248, 0.3) 0%, transparent 70%);
-  pointer-events: none;
-}
-
-.greeting-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #f8fafc;
-  font-size: 0.85rem;
-  padding: 4px 12px;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-}
-
-.btn-glow-primary {
-  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%) !important;
-  box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.5) !important;
-  transition: all 0.3s ease !important;
-}
-
-.btn-glow-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 15px 25px -5px rgba(99, 102, 241, 0.7) !important;
-}
-
-/* ===== Stat Glass Cards ===== */
+/* ===== Stat Glass Cards (Compact) ===== */
 .stat-glass-card {
   background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.04);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 16px !important;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 8px 24px -6px rgba(15, 23, 42, 0.09),
+    0 2px 8px -2px rgba(15, 23, 42, 0.05) !important;
+  transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .stat-glass-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 16px 35px rgba(0, 0, 0, 0.08), 0 4px 12px rgba(0, 0, 0, 0.05);
-  border-color: rgba(var(--v-border-color), 0.25);
+  transform: translateY(-3px);
+  box-shadow:
+    0 16px 32px -8px rgba(1, 116, 200, 0.14),
+    0 6px 14px -4px rgba(15, 23, 42, 0.08) !important;
+  border-color: rgba(1, 116, 200, 0.24);
 }
 
 .stat-icon-wrapper {
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.bg-indigo-gradient { background: rgba(99, 102, 241, 0.12) !important; }
-.bg-emerald-gradient { background: rgba(16, 185, 129, 0.12) !important; }
-.bg-amber-gradient   { background: rgba(245, 158, 11, 0.12) !important; }
-.bg-sky-gradient     { background: rgba(14, 165, 233, 0.12) !important; }
+.stat-glass-card.stat-compact {
+  padding: 18px 20px !important;
+}
+
+.stat-compact .stat-value {
+  font-size: 1.65rem !important;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-compact .stat-label {
+  font-size: 0.84rem !important;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.stat-compact .stat-footer {
+  font-size: 0.76rem !important;
+  gap: 6px;
+  margin-top: 12px !important;
+  padding-top: 12px !important;
+}
 
 /* ===== Main Cards ===== */
 .main-card {
   background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.04);
+  border-radius: 18px !important;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 12px 30px -8px rgba(15, 23, 42, 0.10),
+    0 4px 12px -3px rgba(15, 23, 42, 0.06) !important;
+  transition: box-shadow 0.28s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.28s ease;
 }
 
-/* ===== Segmented Control Switcher ===== */
+.main-card:hover {
+  box-shadow:
+    0 18px 38px -10px rgba(15, 23, 42, 0.14),
+    0 6px 16px -4px rgba(1, 116, 200, 0.08) !important;
+  border-color: rgba(1, 116, 200, 0.18);
+}
+
+/* ===== Segmented Control Switcher & Main Tabs ===== */
 .segmented-control {
   display: flex;
   background: rgb(var(--v-theme-background));
@@ -832,6 +1153,41 @@ const getStatusText = (status) => {
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-primary));
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.dashboard-main-tabs button {
+  padding: 8px 16px;
+  font-weight: 700;
+}
+
+.tab-alert-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(217, 119, 6, 0.14);
+  color: #d97706;
+  font-size: 0.7rem !important;
+  font-weight: 800;
+}
+
+.sector-segmented {
+  flex-wrap: wrap;
+}
+
+.sector-pill-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(var(--v-theme-primary), 0.1);
+  color: rgb(var(--v-theme-primary));
 }
 
 /* ===== Bar Chart ===== */
@@ -892,7 +1248,7 @@ const getStatusText = (status) => {
 .bar-title {
   margin-top: 8px;
   text-align: center;
-  max-width: 68px;
+  max-width: 78px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -973,39 +1329,14 @@ const getStatusText = (status) => {
   justify-content: center;
 }
 
-/* ===== Quick Action Cards ===== */
-.action-card-link {
-  text-decoration: none;
-  color: inherit;
-}
-
-.action-card {
-  background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.04);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.action-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 16px 35px rgba(0, 0, 0, 0.08), 0 4px 12px rgba(0, 0, 0, 0.05);
-  border-color: rgba(var(--v-border-color), 0.25);
-}
-
-.action-icon-circle {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.bg-indigo-light  { background: rgba(99, 102, 241, 0.12) !important; }
-.bg-emerald-light { background: rgba(16, 185, 129, 0.12) !important; }
-.bg-amber-light   { background: rgba(245, 158, 11, 0.12) !important; }
-.bg-sky-light     { background: rgba(14, 165, 233, 0.12) !important; }
-.bg-purple-light  { background: rgba(168, 85, 247, 0.12) !important; }
+.bg-brand-soft { background: rgba(1, 116, 200, 0.10) !important; }
+.bg-teal-soft  { background: rgba(13, 148, 136, 0.11) !important; }
+.bg-amber-soft { background: rgba(217, 119, 6, 0.11) !important; }
+.bg-slate-soft { background: rgba(100, 116, 139, 0.10) !important; }
+.text-brand-primary { color: #0174c8 !important; }
+.text-brand-teal    { color: #0d9488 !important; }
+.text-brand-amber   { color: #d97706 !important; }
+.text-brand-deep    { color: rgb(var(--v-theme-on-surface)) !important; }
 
 /* ===== Question Row ===== */
 .question-item-row {
@@ -1040,11 +1371,13 @@ const getStatusText = (status) => {
   border-radius: 50%;
 }
 
-.bg-indigo  { background-color: #6366f1; }
-.bg-emerald { background-color: #10b981; }
-.bg-sky     { background-color: #0ea5e9; }
-.bg-rose    { background-color: #f43f5e; }
-.bg-slate   { background-color: #94a3b8; }
+.bg-primary     { background-color: #0174c8; }
+.bg-teal        { background-color: #0d9488; }
+.bg-amber       { background-color: #d97706; }
+.bg-brand-deep  { background-color: #064f86; }
+.bg-brand-mid   { background-color: #1b9ef3; }
+.bg-brand-light { background-color: #7cc9fd; }
+.bg-slate       { background-color: #94a3b8; }
 
 /* ===== Leaderboard ===== */
 .contributor-rank-card {
@@ -1063,5 +1396,223 @@ const getStatusText = (status) => {
 
 .rank-badge {
   font-size: 1.2rem;
+}
+/* ===== Recent Questions Timeline ===== */
+.rq-timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-inline-start: 6px;
+}
+
+.rq-timeline::before {
+  content: '';
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 17px;
+  width: 2px;
+  background: rgba(var(--v-border-color), 0.14);
+}
+
+.rq-item {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.rq-item:hover {
+  background: rgb(var(--v-theme-background));
+  border-color: rgba(var(--v-border-color), 0.14);
+}
+
+.rq-node {
+  position: relative;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 4px rgb(var(--v-theme-surface));
+}
+
+.rq-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.rq-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.5;
+}
+
+.rq-sub {
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rq-status {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem !important;
+  font-weight: 700;
+}
+
+.rq-tag {
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 0.7rem !important;
+  font-weight: 600;
+  background: rgba(var(--v-theme-on-surface), 0.06);
+  color: rgba(var(--v-theme-on-surface), 0.72);
+}
+
+.rq-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: auto;
+  font-size: 0.7rem !important;
+  color: rgba(var(--v-theme-on-surface), 0.55);
+}
+/* ===== Contributors ===== */
+.contributors-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+}
+
+.contrib-card {
+  background: rgb(var(--v-theme-background));
+  border: 1px solid rgba(var(--v-border-color), 0.12);
+  transition: all 0.25s ease;
+}
+
+.contrib-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
+  background: rgb(var(--v-theme-surface));
+}
+
+.contrib-card.is-first {
+  border-color: rgba(217, 119, 6, 0.4);
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.07), transparent 60%), rgb(var(--v-theme-background));
+}
+
+.contrib-avatar-wrap {
+  position: relative;
+}
+
+.contrib-rank {
+  position: absolute;
+  bottom: -4px;
+  inset-inline-end: -4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem !important;
+  font-weight: 800;
+  color: #fff;
+  box-shadow: 0 0 0 2px rgb(var(--v-theme-surface));
+  background: #94a3b8;
+}
+
+.contrib-rank.rank-1 { background: #d97706; }
+.contrib-rank.rank-2 { background: #64748b; }
+.contrib-rank.rank-3 { background: #0174c8; }
+
+.contrib-count {
+  font-size: 1.5rem !important;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.contrib-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(var(--v-theme-on-surface), 0.08);
+  overflow: hidden;
+}
+
+.contrib-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+</style>
+
+<style>
+/* Soft off-white pearl canvas in Light Mode so every card & chart stands out clearly */
+.app-body-container:has(.dashboard-wrapper.is-light-mode) {
+  background-color: #eef2f8 !important;
+}
+
+.dashboard-wrapper.is-light-mode {
+  margin: -16px;
+  padding: 16px;
+  min-height: calc(100% + 32px);
+  background: linear-gradient(180deg, #eef2f8 0%, #f4f7fc 100%);
+}
+
+@media (min-width: 960px) {
+  .dashboard-wrapper.is-light-mode {
+    margin: -24px;
+    padding: 24px;
+    min-height: calc(100% + 48px);
+  }
+}
+
+.dashboard-wrapper.is-light-mode .main-card,
+.dashboard-wrapper.is-light-mode .stat-glass-card {
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%) !important;
+  border: 1px solid #dce4f0 !important;
+  box-shadow:
+    0 10px 26px -8px rgba(15, 23, 42, 0.11),
+    0 3px 10px -2px rgba(15, 23, 42, 0.06) !important;
+}
+
+.dashboard-wrapper.is-light-mode .main-card:hover,
+.dashboard-wrapper.is-light-mode .stat-glass-card:hover {
+  border-color: #bfd3ec !important;
+  box-shadow:
+    0 16px 34px -10px rgba(1, 116, 200, 0.14),
+    0 5px 14px -3px rgba(15, 23, 42, 0.08) !important;
+}
+
+.dashboard-wrapper.is-light-mode .segmented-control,
+.dashboard-wrapper.is-light-mode .legend-item,
+.dashboard-wrapper.is-light-mode .legend-row,
+.dashboard-wrapper.is-light-mode .bloom-chip,
+.dashboard-wrapper.is-light-mode .env-step-card:not(.is-active),
+.dashboard-wrapper.is-light-mode .exam-row-card,
+.dashboard-wrapper.is-light-mode .contrib-card:not(.is-first),
+.dashboard-wrapper.is-light-mode .rq-item:hover {
+  background-color: #f3f6fb !important;
+  border-color: #e2e8f2 !important;
+}
+
+.dashboard-wrapper.is-dark-mode .main-card,
+.dashboard-wrapper.is-dark-mode .stat-glass-card {
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  box-shadow:
+    0 12px 28px -8px rgba(0, 0, 0, 0.45),
+    0 4px 10px -2px rgba(0, 0, 0, 0.30) !important;
 }
 </style>
