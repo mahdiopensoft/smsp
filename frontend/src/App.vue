@@ -26,9 +26,9 @@
             <tbody>
               <tr>
                 <td>
-                  <main class="main-report">
+                  <div class="main-report">
                     <div id="printView"></div>
-                  </main>
+                  </div>
                 </td>
               </tr>
             </tbody>

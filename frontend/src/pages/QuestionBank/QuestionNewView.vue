@@ -718,17 +718,17 @@
                   class="w-100 d-flex"
                   @update:model-value="onInstitutionTypeToggle"
                 >
-                  <v-btn value="school" class="flex-grow-1 font-weight-bold">
-                    <v-icon start size="16">mdi-school</v-icon>
+                  <v-btn value="school" size="small" class="flex-grow-1 font-weight-bold px-2" style="min-width: 0;">
+                    <v-icon start size="15">mdi-school</v-icon>
                     مدرسي
                   </v-btn>
-                  <v-btn value="university" class="flex-grow-1 font-weight-bold">
-                    <v-icon start size="16">mdi-domain</v-icon>
+                  <v-btn value="university" size="small" class="flex-grow-1 font-weight-bold px-2" style="min-width: 0;">
+                    <v-icon start size="15">mdi-domain</v-icon>
                     جامعي
                   </v-btn>
-                  <v-btn value="institute" class="flex-grow-1 font-weight-bold">
-                    <v-icon start size="16">mdi-tools</v-icon>
-                    مهني / معاهد
+                  <v-btn value="institute" size="small" class="flex-grow-1 font-weight-bold px-2" style="min-width: 0;">
+                    <v-icon start size="15">mdi-tools</v-icon>
+                    معاهد
                   </v-btn>
                 </v-btn-toggle>
               </div>

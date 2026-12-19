@@ -734,9 +734,9 @@ const confirmInsert = () => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 74px;
-  min-height: 54px;
-  padding: 6px 10px;
+  min-width: 78px;
+  min-height: 64px;
+  padding: 8px 11px;
   background: rgb(var(--v-theme-surface));
   border: 1px solid rgba(var(--v-border-color), 0.22);
   color: rgb(var(--v-theme-on-surface));
@@ -754,7 +754,8 @@ const confirmInsert = () => {
   direction: ltr !important;
   unicode-bidi: isolate;
   font-size: 1rem;
-  line-height: 1.25;
+  line-height: 1.55;
+  padding: 2px 0;
 }
 
 .tpl-caption {

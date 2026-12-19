@@ -12,9 +12,9 @@
                 </button>
               </div>
 
-              <v-window :model-value="activeTab" @update:model-value="$emit('update:activeTab', $event)" class="pa-6 bg-transparent">
+              <div class="pa-6 bg-transparent" style="overflow: hidden;">
                 <!-- Units Distribution -->
-                <v-window-item :value="0">
+                <div v-show="activeTab === 0">
                   <!-- Units Header & Actions -->
                   <div class="units-tab-header d-flex justify-space-between align-center mb-5 flex-wrap gap-3">
                     <div class="d-flex align-center gap-3">
@@ -235,8 +235,13 @@
                                       <v-icon start size="12">mdi-book-open-page-variant</v-icon>
                                       {{ unit.lessonsCount ?? getUnitLessonsCount(unit.id) }} {{ exam.institution_type === 'university' ? 'محاضرة' : 'درس' }}
                                     </v-chip>
-                                    <v-chip size="x-small" variant="tonal" color="success" class="font-weight-bold">
-                                      <v-icon start size="12">mdi-check-circle-outline</v-icon>
+                                    <v-chip
+                                      size="x-small"
+                                      variant="tonal"
+                                      :color="(unit.approvedQuestionsCount ?? getUnitApprovedQuestionsCount(unit.id)) > 0 ? 'success' : 'warning'"
+                                      class="font-weight-bold"
+                                    >
+                                      <v-icon start size="12">{{ (unit.approvedQuestionsCount ?? getUnitApprovedQuestionsCount(unit.id)) > 0 ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' }}</v-icon>
                                       {{ unit.approvedQuestionsCount ?? getUnitApprovedQuestionsCount(unit.id) }} سؤال معتمد
                                     </v-chip>
                                     <custom-btn
@@ -260,28 +265,30 @@
 
                                 <!-- Stepper & Direct Percentage Display -->
                                 <div class="d-flex align-center gap-1 unit-stepper-box">
-                                  <custom-btn
-                                    type="show"
-                                    :isIcon="true"
+                                  <v-btn
                                     icon="mdi-minus"
+                                    size="x-small"
                                     color="primary"
                                     variant="tonal"
                                     class="rounded-lg"
+                                    title="إنقاص 5%"
+                                    aria-label="إنقاص 5%"
                                     :disabled="unit.isExcluded || (unit.percentage || 0) <= 0"
-                                    :click="() => { adjustUnitPercentage(unit.id, -5) }"
+                                    @click="adjustUnitPercentage(unit.id, -5)"
                                   />
                                   <div class="unit-percentage-display font-mono" :class="{ 'is-zero': !unit.percentage, 'is-excluded': unit.isExcluded }">
                                     {{ unit.percentage || 0 }}%
                                   </div>
-                                  <custom-btn
-                                    type="show"
-                                    :isIcon="true"
+                                  <v-btn
                                     icon="mdi-plus"
+                                    size="x-small"
                                     color="primary"
                                     variant="tonal"
                                     class="rounded-lg"
+                                    title="زيادة 5%"
+                                    aria-label="زيادة 5%"
                                     :disabled="unit.isExcluded || currentGroupUnitsTotal >= 100"
-                                    :click="() => { adjustUnitPercentage(unit.id, 5) }"
+                                    @click="adjustUnitPercentage(unit.id, 5)"
                                   />
                                 </div>
                               </div>
@@ -331,8 +338,13 @@
                                   <v-icon start size="12">mdi-book-open-page-variant</v-icon>
                                   {{ unit.lessonsCount ?? getUnitLessonsCount(unit.id) }} {{ exam.institution_type === 'university' ? 'محاضرة' : 'درس' }}
                                 </v-chip>
-                                <v-chip size="x-small" variant="tonal" color="success" class="font-weight-bold">
-                                  <v-icon start size="12">mdi-check-circle-outline</v-icon>
+                                <v-chip
+                                  size="x-small"
+                                  variant="tonal"
+                                  :color="(unit.approvedQuestionsCount ?? getUnitApprovedQuestionsCount(unit.id)) > 0 ? 'success' : 'warning'"
+                                  class="font-weight-bold"
+                                >
+                                  <v-icon start size="12">{{ (unit.approvedQuestionsCount ?? getUnitApprovedQuestionsCount(unit.id)) > 0 ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' }}</v-icon>
                                   {{ unit.approvedQuestionsCount ?? getUnitApprovedQuestionsCount(unit.id) }} سؤال معتمد
                                 </v-chip>
                                 <custom-btn
@@ -356,28 +368,30 @@
 
                             <!-- Stepper & Direct Percentage Display -->
                             <div class="d-flex align-center gap-1 unit-stepper-box">
-                              <custom-btn
-                                type="show"
-                                :isIcon="true"
+                              <v-btn
                                 icon="mdi-minus"
+                                size="x-small"
                                 color="primary"
                                 variant="tonal"
                                 class="rounded-lg"
+                                title="إنقاص 5%"
+                                aria-label="إنقاص 5%"
                                 :disabled="unit.isExcluded || (unit.percentage || 0) <= 0"
-                                :click="() => { adjustUnitPercentage(unit.id, -5) }"
+                                @click="adjustUnitPercentage(unit.id, -5)"
                               />
                               <div class="unit-percentage-display font-mono" :class="{ 'is-zero': !unit.percentage, 'is-excluded': unit.isExcluded }">
                                 {{ unit.percentage || 0 }}%
                               </div>
-                              <custom-btn
-                                type="show"
-                                :isIcon="true"
+                              <v-btn
                                 icon="mdi-plus"
+                                size="x-small"
                                 color="primary"
                                 variant="tonal"
                                 class="rounded-lg"
+                                title="زيادة 5%"
+                                aria-label="زيادة 5%"
                                 :disabled="unit.isExcluded || currentGroupUnitsTotal >= 100"
-                                :click="() => { adjustUnitPercentage(unit.id, 5) }"
+                                @click="adjustUnitPercentage(unit.id, 5)"
                               />
                             </div>
                           </div>
@@ -460,10 +474,10 @@
                       </div>
                     </div>
                   </div>
-                </v-window-item>
+                </div>
 
                 <!-- Difficulty Distribution -->
-                <v-window-item :value="1">
+                <div v-show="activeTab === 1">
                   <!-- ═══ ADVANCED MODE: Managed per group in Step 1 ═══ -->
                   <template v-if="modelsMode === 'advanced'">
                     <v-alert type="info" variant="tonal" density="comfortable" class="rounded-2xl mb-5">
@@ -579,10 +593,10 @@
                       إجمالي النسبة الحالية: {{ totalDifficultyPercentage }}% (يجب أن يعادل 100% تماماً)
                     </v-alert>
                   </template>
-                </v-window-item>
+                </div>
 
                 <!-- Bloom Levels (Optional) -->
-                <v-window-item :value="2">
+                <div v-show="activeTab === 2">
                   <div class="d-flex justify-space-between align-center mb-4 flex-wrap gap-2">
                     <div class="d-flex align-center gap-3">
                       <h4 class="text-subtitle-1 font-weight-black mb-0">مستويات بلوم المعرفية</h4>
@@ -625,10 +639,10 @@
                     class="mt-4 rounded-xl">
                     إجمالي النسبة: {{ totalBloomPercentage }}% (يجب أن يعادل 100%)
                   </v-alert>
-                </v-window-item>
+                </div>
 
                 <!-- Question Types -->
-                <v-window-item :value="3">
+                <div v-show="activeTab === 3">
                   <!-- Types Tab Header & Actions -->
                   <div class="units-tab-header d-flex justify-space-between align-center mb-5 flex-wrap gap-3">
                     <div class="d-flex align-center gap-3">
@@ -892,28 +906,30 @@
 
                           <!-- Question Count % Stepper -->
                           <div class="d-flex align-center gap-1 unit-stepper-box flex-shrink-0">
-                            <custom-btn
-                              type="show"
-                              :isIcon="true"
+                            <v-btn
                               icon="mdi-minus"
+                              size="x-small"
                               :color="qType.color || 'primary'"
                               variant="tonal"
                               class="rounded-lg"
+                              title="إنقاص نسبة النوع 5%"
+                              aria-label="إنقاص نسبة النوع 5%"
                               :disabled="(qType.percentage || 0) <= 0"
-                              :click="() => { adjustTypePercentage(qType.id || qType.value, -5) }"
+                              @click="adjustTypePercentage(qType.id || qType.value, -5)"
                             />
                             <div class="unit-percentage-display font-mono" :class="{ 'is-zero': !qType.percentage }">
                               {{ qType.percentage || 0 }}%
                             </div>
-                            <custom-btn
-                              type="show"
-                              :isIcon="true"
+                            <v-btn
                               icon="mdi-plus"
+                              size="x-small"
                               :color="qType.color || 'primary'"
                               variant="tonal"
                               class="rounded-lg"
+                              title="زيادة نسبة النوع 5%"
+                              aria-label="زيادة نسبة النوع 5%"
                               :disabled="currentGroupTypesTotal >= 100"
-                              :click="() => { adjustTypePercentage(qType.id || qType.value, 5) }"
+                              @click="adjustTypePercentage(qType.id || qType.value, 5)"
                             />
                           </div>
                         </div>
@@ -934,25 +950,27 @@
                           <div class="type-metric-item text-center flex-1">
                             <div class="text-caption text-medium-emphasis mb-0.5">درجة السؤال</div>
                             <div class="d-flex align-center justify-center gap-1">
-                              <custom-btn
-                                type="show"
-                                :isIcon="true"
+                              <v-btn
                                 icon="mdi-minus"
+                                size="x-small"
                                 color="medium-emphasis"
                                 variant="text"
+                                title="إنقاص درجة السؤال"
+                                aria-label="إنقاص درجة السؤال"
                                 :disabled="(qType.mark || 1) <= 0.25"
-                                :click="() => { adjustTypeMark(qType.id || qType.value, -0.5) }"
+                                @click="adjustTypeMark(qType.id || qType.value, -0.5)"
                               />
                               <span class="font-weight-black text-subtitle-2 font-mono text-primary px-1">
                                 {{ qType.mark !== undefined ? qType.mark : 1 }} د
                               </span>
-                              <custom-btn
-                                type="show"
-                                :isIcon="true"
+                              <v-btn
                                 icon="mdi-plus"
+                                size="x-small"
                                 color="medium-emphasis"
                                 variant="text"
-                                :click="() => { adjustTypeMark(qType.id || qType.value, 0.5) }"
+                                title="زيادة درجة السؤال"
+                                aria-label="زيادة درجة السؤال"
+                                @click="adjustTypeMark(qType.id || qType.value, 0.5)"
                               />
                             </div>
                           </div>
@@ -1044,9 +1062,9 @@
                       </div>
                     </div>
                   </div>
-                </v-window-item>
+                </div>
 
-              </v-window>
+              </div>
             </div>
 
   </div>

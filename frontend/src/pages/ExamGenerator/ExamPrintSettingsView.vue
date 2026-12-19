@@ -49,7 +49,7 @@
     <!-- ═══════════════════════════════════════════════════════ -->
     <!-- UNIFIED CUSTOM DATA TABLE (Standard System Component)   -->
     <!-- ═══════════════════════════════════════════════════════ -->
-    <div class="main-card rounded-2xl overflow-hidden mb-8">
+    <div class="main-card rounded-2xl mb-8" style="overflow-x: auto;">
       <custom-data-table
         :headers="headers"
         :items="tableItems"

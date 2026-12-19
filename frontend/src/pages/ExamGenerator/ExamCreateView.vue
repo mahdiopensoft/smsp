@@ -198,6 +198,7 @@
               :get-group-target-names="getGroupTargetNames"
               :get-group-units-total="getGroupUnitsTotal"
               @next-step="nextStep"
+              @check-shortage="checkShortageOnly"
             />
           </v-window-item>
 
@@ -415,9 +416,10 @@ function getStepStatus(sValue) {
 
   // ── Step 2: مصفوفة المعايير ──
   if (sValue === 2) {
+    const isMarksBalanced = Number(currentGroupDistributedMarks.value) === Number(exam.value.totalMarks)
     const isStep2Valid = modelsMode.value === 'advanced'
-      ? (Array.isArray(modelGroups.value) && modelGroups.value.length > 0 && modelGroups.value.every(g => getGroupUnitsTotal(g) === 100 && getGroupTypesTotal(g) === 100))
-      : (totalUnitsPercentage.value === 100 && totalTypesPercentage.value === 100)
+      ? (Array.isArray(modelGroups.value) && modelGroups.value.length > 0 && modelGroups.value.every(g => getGroupUnitsTotal(g) === 100 && getGroupTypesTotal(g) === 100) && isMarksBalanced)
+      : (totalUnitsPercentage.value === 100 && totalTypesPercentage.value === 100 && isMarksBalanced)
 
     if (step.value === 2) {
       if (validatedStep2Once.value && !isStep2Valid) {
@@ -3156,6 +3158,39 @@ const commitFinalExam = async () => {
   }
 }
 
+const checkShortageOnly = async () => {
+  try {
+    const effectiveSubjectId = exam.value.subjectId || exam.value.semesterSubjectId || exam.value.instituteSubjectId || null
+    const payload = {
+      subjectId: effectiveSubjectId,
+      semesterSubjectId: exam.value.semesterSubjectId || null,
+      instituteSubjectId: exam.value.instituteSubjectId || null,
+      institution_type: exam.value.institution_type || 'school',
+      stageId: exam.value.stageId || null,
+      classTrackId: exam.value.classTrackId || null,
+      questionsCount: exam.value.questionsCount,
+      blueprint: blueprint.value,
+      models_mode: modelsMode.value,
+      model_groups: modelsMode.value === 'advanced' ? modelGroups.value : [],
+      bloom_enabled: bloomEnabled.value,
+      exclude_previously_used: exam.value.exclude_previously_used,
+    }
+    const res = await examsService.checkShortage(payload)
+    if (res && res.report) {
+      shortageReport.value = res.report
+      shortageDialog.value = true
+      if (!res.hasShortage && proxy && proxy.$alert) {
+        proxy.$alert("success", {
+          message: "رصيد بنك الأسئلة كافٍ ومطابق للمواصفات ولا يوجد أي نقص.",
+          title: "فحص الرصيد"
+        })
+      }
+    }
+  } catch (e) {
+    console.error("Shortage check error:", e)
+  }
+}
+
 const nextStep = async () => {
   if (step.value === 1) {
     validatedOnce.value = true
@@ -3223,6 +3258,16 @@ const nextStep = async () => {
         }
         return
       }
+    }
+    if (Number(currentGroupDistributedMarks.value) !== Number(exam.value.totalMarks)) {
+      if (proxy && proxy.$alert) {
+        proxy.$alert("errorData", {
+          message: `مجموع الدرجات الموزعة الحالي (${currentGroupDistributedMarks.value}) لا يطابق الدرجة النهائية للاختبار (${exam.value.totalMarks}). اضغط «موازنة الدرجات تلقائياً» في تبويب أنواع الأسئلة أولاً.`,
+          title: "تنبيه موازنة الدرجات"
+        })
+      }
+      activeTab.value = 3
+      return
     }
     step.value = 3
     return

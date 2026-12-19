@@ -915,7 +915,9 @@ defineExpose({
 :deep(.math-formula-rendered) {
   cursor: pointer;
   border-radius: 5px;
-  padding: 1px 3px;
+  padding: 1px 4px;
+  margin: 0 5px;
+  display: inline-block;
   transition: background-color 0.15s ease, outline 0.15s ease;
 }
 

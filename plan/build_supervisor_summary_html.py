@@ -173,6 +173,27 @@ def stage_class(stage_text: str) -> str:
 def build() -> None:
     raw_md = MD_PATH.read_text(encoding="utf-8")
     rows = parse_master_table_rows(raw_md)
+
+    # Extra completed requirements specifically appended to the Executive Supervisor Summary
+    extra_summary_rows = [
+        {
+            "code": "REQ-22",
+            "priority_raw": "P1 — مهم جداً",
+            "stage_raw": "المرحلة 4",
+            "title_raw": "سير عمل اعتماد الأسئلة متعدد المراحل والمحكّمين الديناميكي (Dynamic Multi-Stage Question Approval)",
+            "request_raw": "سير عمل اعتماد الأسئلة متعدد المراحل والمحكّمين الديناميكي",
+            "status": "done",
+        },
+        {
+            "code": "REQ-23",
+            "priority_raw": "P0 — حرج (لتنسيق الاختبارات)",
+            "stage_raw": "المرحلة 4",
+            "title_raw": "إدارة فقرات ورقة الاختبار والنصوص التوجيهية (Exam Paper Sections & Instruction Headers)",
+            "request_raw": "إدارة فقرات ورقة الاختبار والنصوص التوجيهية",
+            "status": "done",
+        },
+    ]
+    rows.extend(extra_summary_rows)
     batch_status = extract_batch_status(raw_md)
 
     total = len(rows)
@@ -198,6 +219,10 @@ def build() -> None:
         stage_html = html.escape(r["stage_raw"])
         title_html = md_inline_to_html(r["title_raw"])
         req_html = md_inline_to_html(r["request_raw"])
+        if r.get("status") == "done":
+            status_cell_html = '<span class="status-done">✓ تم الإنجاز</span>'
+        else:
+            status_cell_html = ""
 
         table_rows_html.append(
             f"""        <tr>
@@ -206,6 +231,7 @@ def build() -> None:
           <td class="col-stage"><span class="stage-txt {s_cls}">{stage_html}</span></td>
           <td class="col-title">{title_html}</td>
           <td class="col-req">{req_html}</td>
+          <td class="col-status" contenteditable="true" spellcheck="false">{status_cell_html}</td>
           <td class="col-notes" contenteditable="true" spellcheck="false"></td>
         </tr>"""
         )
@@ -461,12 +487,18 @@ def build() -> None:
     }}
 
     /* Column Widths */
-    col.w-num   {{ width: 4.5%; }}
-    col.w-prio  {{ width: 11.5%; }}
-    col.w-stage {{ width: 8.5%; }}
-    col.w-title {{ width: 21.5%; }}
-    col.w-req   {{ width: 35%; }}
-    col.w-notes {{ width: 19%; }}
+    col.w-num    {{ width: 4%; }}
+    col.w-prio   {{ width: 10.5%; }}
+    col.w-stage  {{ width: 8%; }}
+    col.w-title  {{ width: 20%; }}
+    col.w-req    {{ width: 31.5%; }}
+    col.w-status {{ width: 10.5%; }}
+    col.w-notes  {{ width: 15.5%; }}
+
+    .col-status {{
+      text-align: center;
+      vertical-align: middle !important;
+    }}
 
     .col-num {{
       text-align: center;
@@ -520,6 +552,78 @@ def build() -> None:
     .stage-2 {{ color: #0f766e; }}
     .stage-3 {{ color: #6d28d9; }}
     .stage-4 {{ color: #475569; }}
+    .status-done {{
+      color: #15803d;
+      font-weight: 800;
+      white-space: nowrap;
+    }}
+    .status-wip {{
+      color: #b45309;
+      font-weight: 700;
+      white-space: nowrap;
+    }}
+
+    /* ── Extra Follow-up Section Tables ── */
+    .extra-section {{
+      margin-top: 16px;
+      page-break-inside: auto;
+    }}
+    .section-heading {{
+      margin: 0 0 7px 0;
+      padding: 5px 10px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--primary);
+      background: var(--primary-tint);
+      border-right: 3.5px solid var(--primary);
+      border-radius: 3px;
+      page-break-after: avoid;
+      break-after: avoid;
+    }}
+    .extra-table {{
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 11px;
+      line-height: 1.5;
+    }}
+    .extra-table thead {{
+      display: table-header-group;
+    }}
+    .extra-table th {{
+      background: var(--header-bg);
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 11px;
+      text-align: right;
+      padding: 6px 6px;
+      border: 1px solid var(--border-strong);
+      vertical-align: middle;
+    }}
+    .extra-table th.th-center {{
+      text-align: center;
+    }}
+    .extra-table td {{
+      padding: 6px 6px;
+      border: 1px solid var(--border);
+      vertical-align: middle;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }}
+    .extra-table tbody tr:nth-child(even) td {{
+      background: #f8fafc;
+    }}
+    .extra-table tbody tr {{
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }}
+    .col-center {{
+      text-align: center;
+    }}
+    .col-dir {{
+      font-weight: 700;
+      color: var(--muted);
+    }}
 
     code {{
       font-family: 'Courier New', monospace;
@@ -576,6 +680,11 @@ def build() -> None:
       .prio-txt, .stage-txt {{ font-size: 9.3px; }}
       .prio-sub {{ font-size: 8.3px; }}
       .col-notes {{ outline: none !important; }}
+      .extra-section {{ margin-top: 11px; }}
+      .section-heading {{ font-size: 11px; padding: 4px 8px; margin-bottom: 5px; }}
+      .extra-table {{ font-size: 9.6px; line-height: 1.44; }}
+      .extra-table th {{ font-size: 9.8px; padding: 4.5px 5px; }}
+      .extra-table td {{ padding: 4.5px 5px; }}
     }}
   </style>
 </head>
@@ -629,6 +738,7 @@ def build() -> None:
         <col class="w-stage" />
         <col class="w-title" />
         <col class="w-req" />
+        <col class="w-status" />
         <col class="w-notes" />
       </colgroup>
       <thead>
@@ -638,6 +748,7 @@ def build() -> None:
           <th class="th-center">المرحلة</th>
           <th>عنوان المتطلب</th>
           <th>المطلوب (طلب اللجنة)</th>
+          <th class="th-center">حالة التنفيذ</th>
           <th class="th-center">ملاحظات المشرف</th>
         </tr>
       </thead>
@@ -645,6 +756,135 @@ def build() -> None:
 {rows_joined}
       </tbody>
     </table>
+
+    <section class="extra-section">
+      <h2 class="section-heading">خطة اختبار ما تم إنجازه وإصلاح المشاكل</h2>
+      <table class="extra-table">
+        <colgroup>
+          <col style="width: 24%;" />
+          <col style="width: 60%;" />
+          <col style="width: 16%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>اليوم</th>
+            <th>نطاق الاختبار</th>
+            <th class="th-center">حالة التنفيذ</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>اليوم 1 (اليوم 19 بالخطة)</strong></td>
+            <td>اختبار متطلبات المرحلة 1 (1–7) + إصلاح المشاكل</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+          <tr>
+            <td><strong>اليوم 2 (اليوم 20 بالخطة)</strong></td>
+            <td>اختبار متطلبات المرحلة 2 و 3 (8–20) + إصلاح المشاكل</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+          <tr>
+            <td><strong>اليوم 3 (اليوم 21 بالخطة)</strong></td>
+            <td>اختبار المرحلة 4 + الاختبار الشامل النهائي (21–23 + E2E)</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="extra-section">
+      <h2 class="section-heading">مهام الربط والتكامل مع نظام الكنترول</h2>
+      <table class="extra-table">
+        <colgroup>
+          <col style="width: 5%;" />
+          <col style="width: 25%;" />
+          <col style="width: 54%;" />
+          <col style="width: 16%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="th-center">م</th>
+            <th>الاتجاه / المرحلة</th>
+            <th>عنوان المهمة</th>
+            <th class="th-center">حالة التنفيذ</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="col-num">1</td>
+            <td class="col-dir">تهيئة البنية المشتركة</td>
+            <td>اعتماد Direct REST API وإصلاح أعطال المزامنة وتوحيد مفاتيح الربط</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">2</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة الهيكل الإداري والأعوام والمراحل والصفوف والمسارات والمواد وخطط الدرجات</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">3</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>معالجة فجوات الشُعب والفصول والفترات الامتحانية المدرسية (المزامنة الجزئية)</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">4</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>سحب جداول الامتحانات والفترات الوزارية</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">5</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>سحب المراكز الامتحانية واللجان وتوزيع المدارس ودعمها في الطباعة</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">6</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>سحب ومواءمة الطلاب (<code>Student + StudentClass</code>) وأرقام الجلوس والسرية والمواد والصور</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">7</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>سحب حالات الحرمان والاستبعاد والحالات الخاصة وأقفال الاعتماد</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">8</td>
+            <td class="col-dir">ما بعد الـ 30 يوماً ← الكنترول (انتقالي)</td>
+            <td>تطوير تصدير <code>.xlsx</code> المتوافق فوراً مع <code>ImportExcelGradesMVS</code></td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">9</td>
+            <td class="col-dir">ما بعد الـ 30 يوماً ← الكنترول</td>
+            <td>بناء API ترحيل واستقبال درجات OMR الآلي وتفصيل البنود (<code>POST /control/omr-grades/receive/</code>)</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">10</td>
+            <td class="col-dir">ما بعد الـ 30 يوماً ← الكنترول</td>
+            <td>مزامنة الحضور والغياب آلياً عبر الكود العشري <code>0.1</code></td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">11</td>
+            <td class="col-dir">ما بعد الـ 30 يوماً (ثنائي الاتجاه)</td>
+            <td>ربط إثباتات التصحيح والتظلمات والتحليل السيكومتري</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">12</td>
+            <td class="col-dir">ما بعد الـ 30 يوماً (اختبار وتكامل)</td>
+            <td>اختبار التكامل الشامل بين النظامين (End-to-End) وإصلاح الأعطال</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
   </main>
 
   <script>
