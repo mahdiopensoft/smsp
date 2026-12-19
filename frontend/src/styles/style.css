@@ -553,3 +553,15 @@ div:has(> .v-col.export) {
      .aeu-scope .d-none { display: none !important; }
    }
     */
+
+/* Prevent fixed top app-bar (56px) from occluding scrolled headings/tabs/focus targets */
+html {
+    scroll-padding-top: 72px;
+}
+
+/* Guarantee wide tables scroll cleanly inside their containers on 1280px laptops without clipping cards */
+.main-card .v-table__wrapper,
+.sneat-content-card-pro .v-table__wrapper {
+    overflow-x: auto !important;
+    max-width: 100%;
+}

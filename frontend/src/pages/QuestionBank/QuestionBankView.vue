@@ -13,7 +13,7 @@
           name="LocalTextOption"
           :objects="institutionTypeOptions"
           cols="3"
-          label="نوع المؤسسة التعليمية"
+          label="نوع المؤسسة"
           icon="domain"
           :add="false"
           @update:model-value="onInstitutionTypeChange"
@@ -159,9 +159,11 @@
         <template v-slot:item-slot="{ item, key }">
           <!-- Content Snippet -->
           <template v-if="key === 'content'">
-            <span class="text-truncate font-weight-medium d-inline-block" style="max-width: 360px">
-              {{ stripHtml(item.content) }}
-            </span>
+            <div
+              class="question-snippet-cell font-weight-medium"
+              style="max-width: 360px; max-height: 2.9em; overflow: hidden; line-height: 1.55;"
+              v-html="parseScientificMarkup(stripHtml(item.content))"
+            />
           </template>
 
           <template v-else-if="key === 'subject'">
@@ -423,7 +425,7 @@
 
               <!-- Question Text -->
               <div class="question-body-rendered text-body-1 font-weight-bold" style="line-height: 2.1; font-size: 1.15rem !important;"
-                v-html="$sanitizeHtml(selectedQuestion.content)" />
+                v-html="parseScientificMarkup(selectedQuestion.content)" />
             </div>
           </div>
 
@@ -461,7 +463,7 @@
                   </v-avatar>
 
                   <div class="d-flex flex-column flex-grow-1 overflow-hidden">
-                    <div class="text-body-1 font-weight-medium" v-html="$sanitizeHtml(answer.text)" />
+                    <div class="text-body-1 font-weight-medium" v-html="parseScientificMarkup(answer.text)" />
                     <v-img v-if="answer.image" :src="answer.image" max-height="120" contain class="mt-2 rounded-lg border" />
                     <div v-if="answer.latex" class="text-caption font-weight-medium mt-1 dir-ltr text-left">
                       <code>{{ answer.latex }}</code>
@@ -661,6 +663,7 @@ import { bankService } from "@/services/bankService";
 import { academicService } from "@/services/academicService";
 import ApprovalTrackStepper from "@/pages/QuestionReview/components/ApprovalTrackStepper.vue";
 import QuestionAuditDialog from "@/pages/QuestionReview/components/QuestionAuditDialog.vue";
+import { parseScientificMarkup } from "@/utils/scientificRenderer";
 import shared from "external-components";
 
 export default {
@@ -1177,6 +1180,9 @@ export default {
 
 
     // === HELPERS ===
+    parseScientificMarkup(raw) {
+      return parseScientificMarkup(raw);
+    },
     stripHtml(html) {
       if (!html) return "";
       const tmp = document.createElement("div");

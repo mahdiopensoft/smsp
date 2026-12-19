@@ -5,7 +5,7 @@
                 <!-- ════════════════════════════════════════════════════════════ -->
                 <!-- RIGHT COLUMN: SECTIONS SIDEBAR MENU (قائمة اليمين)            -->
                 <!-- ════════════════════════════════════════════════════════════ -->
-                <v-col cols="12" md="4" lg="3.5">
+                <v-col cols="12" md="4" lg="4">
                   <div class="step1-sidebar-card pa-4 rounded-2xl border-subtle">
                     <div class="sidebar-header mb-3 pb-3 border-b-subtle d-flex align-center justify-space-between">
                       <h4 class="text-subtitle-1 font-weight-black mb-0 d-flex align-center gap-2">
@@ -90,7 +90,7 @@
                 <!-- ════════════════════════════════════════════════════════════ -->
                 <!-- LEFT COLUMN: ACTIVE SECTION CONTENT (المحتوى يظهر في القائمة اليسرى)-->
                 <!-- ════════════════════════════════════════════════════════════ -->
-                <v-col cols="12" md="8" lg="8.5">
+                <v-col cols="12" md="8" lg="8" style="min-width: 0;">
                   <!-- Section Validation Alert Banner -->
                   <v-alert
                     v-if="validatedOnce && invalidSectionsCount > 0"
@@ -141,18 +141,18 @@
                     </div>
 
                     <v-row dense>
-                      <auto-list v-model="exam.yearId" name="AcademicYear" label="السنة الدراسية" placeholder="اختر السنة الدراسية" cols="3" :add="false"
+                      <auto-list v-model="exam.yearId" name="AcademicYear" label="السنة الدراسية" placeholder="اختر السنة الدراسية" cols="4" :add="false"
                         :rules="requiredRule" />
-                      <auto-list v-model="exam.examPeriodId" name="Period" :param="exam.institution_type" label="الفترة الامتحانية" placeholder="اختر الفترة الامتحانية" cols="3" :add="false"
+                      <auto-list v-model="exam.examPeriodId" name="Period" :param="exam.institution_type" label="الفترة الامتحانية" placeholder="اختر الفترة الامتحانية" cols="4" :add="false"
                         :rules="requiredRule" />
 
                       <!-- 🏫 School Classification Fields -->
                       <template v-if="exam.institution_type === 'school'">
-                        <auto-list v-model="exam.stageId" name="Stage" placeholder="اختر المرحلة الدراسية" cols="3" :add="false"
+                        <auto-list v-model="exam.stageId" name="Stage" placeholder="اختر المرحلة الدراسية" cols="4" :add="false"
                           :rules="requiredRule" @update:model-value="() => { if (!isLoadingForEdit) { exam.classTrackId = null; exam.subjectId = null; } }" />
                         <auto-list v-model="exam.classTrackId" name="ClassTrackByStage" :param="exam.stageId" placeholder="اختر الصف والمسار"
-                          cols="3" :add="false" :rules="requiredRule" :disabled="!exam.stageId" @update:model-value="() => { if (!isLoadingForEdit) { exam.subjectId = null; } }" />
-                        <auto-list v-model="exam.subjectId" name="Subject" :param="exam.classTrackId || exam.stageId" placeholder="اختر المادة الدراسية" cols="3" :add="false"
+                          cols="4" :add="false" :rules="requiredRule" :disabled="!exam.stageId" @update:model-value="() => { if (!isLoadingForEdit) { exam.subjectId = null; } }" />
+                        <auto-list v-model="exam.subjectId" name="Subject" :param="exam.classTrackId || exam.stageId" placeholder="اختر المادة الدراسية" cols="4" :add="false"
                           :rules="requiredRule" :disabled="!exam.classTrackId && !exam.stageId" />
                       </template>
 
@@ -265,7 +265,7 @@
                   </div>
 
                   <!-- Section 3: Advanced Models Configuration -->
-                  <div v-show="activeStep1Section === 3" class="section-group-card pa-6 rounded-2xl mb-6">
+                  <div v-show="activeStep1Section === 3" class="section-group-card pa-6 rounded-2xl mb-6" style="overflow-x: hidden; min-width: 0;">
                     <div class="d-flex align-center gap-3 mb-5">
                       <v-avatar size="40" color="warning" variant="tonal" class="rounded-xl">
                         <v-icon size="22">mdi-file-multiple-outline</v-icon>
@@ -584,14 +584,15 @@
                                   </div>
 
                                   <div class="d-flex align-center gap-2">
-                                    <custom-btn
-                                      type="show"
-                                      :isIcon="true"
+                                    <v-btn
                                       icon="mdi-minus"
+                                      size="x-small"
                                       :color="diff.color"
                                       variant="tonal"
+                                      title="إنقاص نسبة الصعوبة 5%"
+                                      aria-label="إنقاص نسبة الصعوبة 5%"
                                       :disabled="(group.difficulty_distribution[diff.key] || 0) <= 0"
-                                      :click="() => { stepGroupDiff(group, diff.key, -5) }"
+                                      @click="stepGroupDiff(group, diff.key, -5)"
                                     />
 
                                     <v-slider
@@ -607,14 +608,15 @@
                                       @update:model-value="(val) => updateGroupDiff(group, diff.key, val)"
                                     />
 
-                                    <custom-btn
-                                      type="show"
-                                      :isIcon="true"
+                                    <v-btn
                                       icon="mdi-plus"
+                                      size="x-small"
                                       :color="diff.color"
                                       variant="tonal"
+                                      title="زيادة نسبة الصعوبة 5%"
+                                      aria-label="زيادة نسبة الصعوبة 5%"
                                       :disabled="groupDiffTotal(group) >= 100"
-                                      :click="() => { stepGroupDiff(group, diff.key, 5) }"
+                                      @click="stepGroupDiff(group, diff.key, 5)"
                                     />
                                   </div>
                                 </div>

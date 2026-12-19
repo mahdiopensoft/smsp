@@ -10,13 +10,13 @@
       <!-- Top Bar: Title + Preset Molecules + Undo/Clear -->
       <v-row dense class="align-center mb-2">
         <v-col cols="12" sm="4">
-          <custom-text-field v-model="moleculeTitle" label="اسم المركب أو التفاعل الكيميائي *" />
+          <custom-text-field v-model="moleculeTitle" label="اسم المركب / التفاعل *" />
         </v-col>
         <auto-list
           v-model="selectedPreset"
           name="LocalTextOption"
           :objects="presetMolecules"
-          label="مركبات وصيغ بنائية جاهزة (منهج الثانوي)"
+          label="مركبات وصيغ جاهزة"
           cols="5"
           :add="false"
           @update:model-value="applyMoleculePreset"
@@ -33,31 +33,35 @@
 
       <!-- Tools Strip Row 1: Bond Order + Rings + Reaction Symbols -->
       <div class="d-flex flex-wrap align-center gap-2 mb-2 pa-2 rounded-xl border bg-surface-soft">
-        <v-btn-toggle v-model="bondOrder" mandatory density="compact" color="primary" variant="outlined" rounded="lg" @update:model-value="toolMode = 'draw'">
-          <v-btn :value="1" size="x-small" class="font-weight-bold">أحادية —</v-btn>
-          <v-btn :value="2" size="x-small" class="font-weight-bold">ثنائية =</v-btn>
-          <v-btn :value="3" size="x-small" class="font-weight-bold">ثلاثية ≡</v-btn>
-          <v-btn :value="4" size="x-small" class="font-weight-bold">منقطة ┄</v-btn>
+        <v-btn-toggle v-model="bondOrder" mandatory density="compact" color="primary" variant="outlined" rounded="lg" class="flex-shrink-0" @update:model-value="toolMode = 'draw'">
+          <v-btn :value="1" size="x-small" class="font-weight-bold px-2">أحادية —</v-btn>
+          <v-btn :value="2" size="x-small" class="font-weight-bold px-2">ثنائية =</v-btn>
+          <v-btn :value="3" size="x-small" class="font-weight-bold px-2">ثلاثية ≡</v-btn>
+          <v-btn :value="4" size="x-small" class="font-weight-bold px-2">منقطة ┄</v-btn>
         </v-btn-toggle>
 
         <v-divider vertical class="mx-1" />
 
-        <v-btn size="x-small" color="indigo" variant="tonal" class="font-weight-bold" @click="stampRing(6, true)">
-          + بنزين
-        </v-btn>
-        <v-btn size="x-small" color="indigo" variant="tonal" class="font-weight-bold" @click="stampRing(6, false)">
-          + هكسان حلقي
-        </v-btn>
-        <v-btn size="x-small" color="indigo" variant="tonal" class="font-weight-bold" @click="stampRing(5, false)">
-          + بنتان حلقي
-        </v-btn>
+        <div class="d-flex align-center flex-wrap gap-1">
+          <v-btn size="x-small" color="indigo" variant="tonal" class="font-weight-bold" @click="stampRing(6, true)">
+            + بنزين
+          </v-btn>
+          <v-btn size="x-small" color="indigo" variant="tonal" class="font-weight-bold" @click="stampRing(6, false)">
+            + هكسان حلقي
+          </v-btn>
+          <v-btn size="x-small" color="indigo" variant="tonal" class="font-weight-bold" @click="stampRing(5, false)">
+            + بنتان حلقي
+          </v-btn>
+        </div>
 
         <v-divider vertical class="mx-1" />
 
-        <span class="text-caption font-weight-bold text-medium-emphasis">سهم تفاعل:</span>
-        <v-btn size="x-small" color="deep-purple" variant="tonal" class="font-weight-bold" @click="addReactionSymbol('→', 'Δ / عامل حفاز')">→</v-btn>
-        <v-btn size="x-small" color="deep-purple" variant="tonal" class="font-weight-bold" @click="addReactionSymbol('⇌', '')">⇌</v-btn>
-        <v-btn size="x-small" color="deep-purple" variant="tonal" class="font-weight-bold" @click="addReactionSymbol('+', '')">+</v-btn>
+        <div class="d-flex align-center gap-1 flex-shrink-0">
+          <span class="text-caption font-weight-bold text-medium-emphasis">سهم تفاعل:</span>
+          <v-btn size="x-small" color="deep-purple" variant="tonal" class="font-weight-bold" @click="addReactionSymbol('→', 'Δ / عامل حفاز')">→</v-btn>
+          <v-btn size="x-small" color="deep-purple" variant="tonal" class="font-weight-bold" @click="addReactionSymbol('⇌', '')">⇌</v-btn>
+          <v-btn size="x-small" color="deep-purple" variant="tonal" class="font-weight-bold" @click="addReactionSymbol('+', '')">+</v-btn>
+        </div>
 
         <v-spacer />
 
@@ -104,13 +108,6 @@
           @pointermove="onPointerMove"
           @pointerup="onPointerUp"
         >
-          <defs>
-            <pattern id="chemGrid" width="24" height="24" patternUnits="userSpaceOnUse">
-              <circle cx="12" cy="12" r="0.8" fill="#cbd5e1" />
-            </pattern>
-          </defs>
-          <rect width="700" height="400" fill="url(#chemGrid)" data-editor-only="true" />
-
           <!-- Bonds -->
           <g v-for="b in bonds" :key="b.id" class="bond-group" @click.stop="onBondClick(b)">
             <template v-for="(seg, idx) in getBondLines(b)" :key="idx">
@@ -658,7 +655,9 @@ const closeDialog = () => emit('update:modelValue', false)
   background: rgba(var(--v-theme-on-surface), 0.025);
 }
 .canvas-shell {
-  background: #ffffff;
+  background-color: #ffffff;
+  background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 .chem-svg-canvas {
   width: 100%;

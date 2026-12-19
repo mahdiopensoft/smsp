@@ -2477,7 +2477,10 @@ export default {
         console.error('Dispatch API call failed:', err)
         isCommitted.value = false
         const msg = err.response?.data?.message || err.message || 'حدث خطأ أثناء ترحيل المظروف لنظام الكنترول'
-        alert(`فشل اعتماد المظروف وترحيله للكنترول:\n${msg}`)
+        coreAlert('errorData', {
+          title: 'فشل اعتماد المظروف وترحيله للكنترول',
+          message: msg,
+        })
       }
     }
 
@@ -2497,8 +2500,40 @@ export default {
       clearFiles()
     }
 
-    const openDiscrepancyReport = () => {
-      alert(`محضر عجز/فائض المظروف:\nرقم المظروف: ${currentEnvelope.envelopeCode}\nالمركز: ${currentEnvelope.examCenter} (${currentEnvelope.hallNumber})\nالمقيدون: ${currentEnvelope.expectedCount}\nالممسوح: ${actualScannedCount.value}\nالغياب: ${currentEnvelope.absentCount}\nالفارق: ${discrepancyAmount.value} ورقة.\nتم توثيق المحضر برقم مرجعي: DIS-${Date.now().toString().slice(-6)}`)
+    const openDiscrepancyReport = async () => {
+      if (!selectedExamId.value) {
+        coreAlert('errorData', {
+          title: 'تعذر تحرير المحضر',
+          message: 'يرجى تحديد الاختبار أولاً قبل توثيق محضر العجز/الفائض.',
+        })
+        return
+      }
+      try {
+        const { data } = await submissionsAPI.createDiscrepancyReport({
+          exam_id: selectedExamId.value,
+          envelope_id: selectedRealEnvelopeId.value || null,
+          envelope_code: currentEnvelope.envelopeCode || '',
+          exam_center: currentEnvelope.examCenter || '',
+          hall_number: currentEnvelope.hallNumber || '',
+          governorate: currentEnvelope.governorate || '',
+          expected_count: Number(currentEnvelope.expectedCount) || 0,
+          scanned_count: Number(actualScannedCount.value) || 0,
+          absent_count: Number(currentEnvelope.absentCount) || 0,
+          notes: `رُصد فارق (${discrepancyAmount.value} ورقة) أثناء مطابقة المظروف في شاشة المسح الضوئي.`,
+        })
+        const refCode = data?.report?.reference_code || ''
+        coreAlert('success', {
+          title: 'تم توثيق محضر عجز/فائض المظروف رسمياً',
+          message: `الرقم المرجعي: ${refCode} | المقيدون: ${currentEnvelope.expectedCount} | الممسوح: ${actualScannedCount.value} | الغياب: ${currentEnvelope.absentCount} | الفارق: ${discrepancyAmount.value}`,
+          sub_message: `${currentEnvelope.envelopeCode} — ${currentEnvelope.examCenter}`,
+        })
+      } catch (err) {
+        const msg = err.response?.data?.message || err.message || 'تعذر حفظ محضر العجز/الفائض في قاعدة البيانات.'
+        coreAlert('errorData', {
+          title: 'فشل توثيق محضر العجز/الفائض',
+          message: msg,
+        })
+      }
     }
 
     // Hot-Folder Directory Watcher
@@ -2510,7 +2545,10 @@ export default {
       }
 
       if (!window.showDirectoryPicker) {
-        alert('ميزة المراقبة التلقائية للمجلد تتطلب متصفحاً حديثاً يدعم File System Access API (مثل Google Chrome أو Edge). يمكنك سحب ملفات المجلد مباشرة إلى الصندوق.')
+        coreAlert('info', {
+          title: 'المراقبة التلقائية للمجلد غير مدعومة في هذا المتصفح',
+          message: 'تتطلب ميزة Hot-Folder متصفحاً حديثاً يدعم File System Access API (مثل Chrome أو Edge). يمكنك سحب الملفات مباشرة إلى الصندوق.',
+        })
         return
       }
 

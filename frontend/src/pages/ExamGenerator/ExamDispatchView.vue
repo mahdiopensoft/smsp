@@ -21,7 +21,7 @@
             name="LocalLabelOption"
             :objects="targetLevelFilterOptions"
             cols="3"
-            label="مستوى الاستهداف الهرمي"
+            label="مستوى الاستهداف"
             icon="sitemap"
             :add="false"
           />

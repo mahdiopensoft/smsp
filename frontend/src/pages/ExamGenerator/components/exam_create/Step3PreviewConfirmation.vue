@@ -43,7 +43,7 @@
             </v-avatar>
           </div>
           <div class="kpi-metric font-weight-black text-info mb-1">
-            {{ exam.questionsCount }} <span class="text-caption font-weight-bold text-medium-emphasis">سؤال معتمد</span>
+            {{ exam.questionsCount }} <span class="text-caption font-weight-bold text-medium-emphasis">سؤال مطلوب</span>
           </div>
           <div class="d-flex align-center gap-1 mb-2">
             <v-chip size="x-small" :color="exam.exclude_previously_used ? 'warning' : 'primary'" variant="tonal" class="font-weight-bold">
@@ -302,16 +302,16 @@
           </p>
         </div>
       </div>
-      <custom-btn
-        type="show"
-        label="الانتقال لمسودة واستعراض النماذج"
-        icon="mdi-arrow-left"
-        color="primary"
-        variant="flat"
-        class="font-weight-black rounded-xl px-6 elevation-2"
+      <v-btn
+        color="warning"
+        variant="tonal"
+        prepend-icon="mdi-database-search-outline"
+        class="font-weight-bold rounded-xl px-5"
         :loading="stagingLoading"
-        :click="() => { $emit('nextStep') }"
-      />
+        @click="$emit('checkShortage')"
+      >
+        فحص نقص البنك الآن
+      </v-btn>
     </div>
   </div>
 </template>
@@ -370,5 +370,5 @@ defineProps({
   }
 })
 
-defineEmits(['nextStep'])
+defineEmits(['nextStep', 'checkShortage'])
 </script>

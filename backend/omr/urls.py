@@ -15,6 +15,7 @@ from omr.apis.ExamGradebookMVS import ExamGradebookMVS
 from omr.apis.OMRPrintRegistryMVS import OMRPrintRegistryMVS
 from omr.apis.OMRPrintOrderMVS import OMRPrintOrderMVS
 from omr.apis.OMRVerificationMVS import OMRVerificationMVS
+from omr.apis.OMREnvelopeDiscrepancyAPI import envelope_discrepancy_api
 
 from omr.api import (
     grade_sheet, get_result, get_annotated_image, detect_template_api,
@@ -77,6 +78,7 @@ urlpatterns = [
     path('scoring-policy/', scoring_policy_api, name='omr-scoring-policy'),
     path('ai-device/', ai_device_api, name='omr-ai-device'),
     path('batch-progress/<str:token>/', batch_progress_api, name='omr-batch-progress'),
+    path('envelope-discrepancy/', envelope_discrepancy_api, name='omr-envelope-discrepancy'),
     path('grade/', grade_sheet, name='omr-grade'),
     path('batch-scan/', batch_scan_api, name='omr-batch-scan'),
     path('results/<str:result_id>/', get_result, name='omr-result'),

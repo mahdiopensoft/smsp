@@ -10,13 +10,17 @@
       <!-- Top Row: Title + Quick Presets + Tools -->
       <v-row dense class="align-center mb-2">
         <v-col cols="12" sm="4">
-          <custom-text-field v-model="diagramTitle" label="عنوان المخطط الفيزيائي *" />
+          <custom-text-field
+            v-model="diagramTitle"
+            label="عنوان المخطط *"
+            @update:model-value="userEditedTitle = true"
+          />
         </v-col>
         <auto-list
           v-model="selectedPreset"
           name="LocalTextOption"
           :objects="presetOptions"
-          label="قوالب فيزيائية جاهزة (منهج الثانوي)"
+          label="قوالب فيزيائية جاهزة"
           cols="5"
           :add="false"
           @update:model-value="applyPreset"
@@ -79,16 +83,10 @@
           @pointerdown.self="selectedId = null"
         >
           <defs>
-            <pattern id="physGrid" width="20" height="20" patternUnits="userSpaceOnUse">
-              <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e2e8f0" stroke-width="0.7" />
-            </pattern>
             <marker id="physArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
               <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a" />
             </marker>
           </defs>
-
-          <!-- Editor-only snap grid (removed on PNG export for pure white exam print) -->
-          <rect width="700" height="420" fill="url(#physGrid)" data-editor-only="true" />
 
           <!-- Draggable Physics Elements -->
           <g
@@ -361,6 +359,7 @@ const emit = defineEmits(['update:modelValue', 'saved'])
 
 const svgCanvasRef = ref(null)
 const diagramTitle = ref('مخطط فيزيائي')
+const userEditedTitle = ref(false)
 const selectedPreset = ref(null)
 const paletteTab = ref('electric')
 const elements = ref([])
@@ -386,7 +385,7 @@ const toolsByTab = {
     { type: 'ac_source', label: 'مصدر متردد ~', icon: 'mdi-sine-wave', defaultLabel: 'V(t)' },
     { type: 'resistor', label: 'مقاومة R', icon: 'mdi-resistor', defaultLabel: 'R = 4 Ω' },
     { type: 'inductor', label: 'ملف حث L', icon: 'mdi-current-ac', defaultLabel: 'L' },
-    { type: 'capacitor', label: 'مكثف C', icon: 'mdi-capacitor', defaultLabel: 'C' },
+    { type: 'capacitor', label: 'مكثف C', icon: 'mdi-pause', defaultLabel: 'C' },
     { type: 'diode', label: 'وصلة ثنائية (دايود)', icon: 'mdi-play-outline', defaultLabel: 'D' },
     { type: 'switch', label: 'مفتاح S', icon: 'mdi-electric-switch', defaultLabel: 'S' },
     { type: 'lamp', label: 'مصباح', icon: 'mdi-lightbulb-outline', defaultLabel: '' },
@@ -442,12 +441,18 @@ function addElement(tool) {
   selectedId.value = id
 }
 
+function setPresetTitle(presetTitle) {
+  if (!userEditedTitle.value || !diagramTitle.value.trim() || diagramTitle.value.trim() === 'مخطط فيزيائي') {
+    diagramTitle.value = presetTitle
+  }
+}
+
 function applyPreset(key) {
   if (!key) return
   elements.value = []
   nextId = 1
   if (key === 'series_circuit') {
-    diagramTitle.value = 'دائرة كهربائية موصلة على التوالي'
+    setPresetTitle('دائرة كهربائية موصلة على التوالي')
     elements.value = [
       { id: nextId++, type: 'battery', label: '12 V', x: 350, y: 310, rotation: 0, scale: 1 },
       { id: nextId++, type: 'resistor', label: 'R₁ = 4 Ω', x: 250, y: 120, rotation: 0, scale: 1 },
@@ -459,7 +464,7 @@ function applyPreset(key) {
       { id: nextId++, type: 'wire', label: '', x: 470, y: 310, rotation: 0, scale: 1.5 },
     ]
   } else if (key === 'rlc_circuit') {
-    diagramTitle.value = 'دائرة تيار متردد RLC على التوالي'
+    setPresetTitle('دائرة تيار متردد RLC على التوالي')
     elements.value = [
       { id: nextId++, type: 'ac_source', label: 'V = V₀ sin(ωt)', x: 350, y: 315, rotation: 0, scale: 1.1 },
       { id: nextId++, type: 'resistor', label: 'R', x: 220, y: 120, rotation: 0, scale: 1 },
@@ -471,7 +476,7 @@ function applyPreset(key) {
       { id: nextId++, type: 'wire', label: '', x: 470, y: 315, rotation: 0, scale: 1.55 },
     ]
   } else if (key === 'inclined_forces') {
-    diagramTitle.value = 'تحليل القوى المؤثرة على جسم فوق سطح مائل'
+    setPresetTitle('تحليل القوى المؤثرة على جسم فوق سطح مائل')
     elements.value = [
       { id: nextId++, type: 'incline', label: '', x: 350, y: 280, rotation: 0, scale: 1.8 },
       { id: nextId++, type: 'mass', label: 'm', x: 350, y: 225, rotation: -25, scale: 1.0 },
@@ -480,7 +485,7 @@ function applyPreset(key) {
       { id: nextId++, type: 'vector', label: 'N', x: 325, y: 170, rotation: -115, scale: 0.95 },
     ]
   } else if (key === 'pulley_masses') {
-    diagramTitle.value = 'نظام بكرة ثابتة وكتلتين معلقتين'
+    setPresetTitle('نظام بكرة ثابتة وكتلتين معلقتين')
     elements.value = [
       { id: nextId++, type: 'pulley', label: '', x: 350, y: 110, rotation: 0, scale: 1.5 },
       { id: nextId++, type: 'mass', label: 'm₁ = 3 kg', x: 323, y: 230, rotation: 0, scale: 1.0 },
@@ -489,7 +494,7 @@ function applyPreset(key) {
       { id: nextId++, type: 'vector', label: 'm₂g', x: 377, y: 335, rotation: 90, scale: 0.85 },
     ]
   } else if (key === 'charged_particle_b') {
-    diagramTitle.value = 'حركة جسيم مشحون داخل مجال مغناطيسي منتظم'
+    setPresetTitle('حركة جسيم مشحون داخل مجال مغناطيسي منتظم')
     elements.value = [
       { id: nextId++, type: 'bfield_in', label: '', x: 200, y: 120, rotation: 0, scale: 0.95 },
       { id: nextId++, type: 'bfield_in', label: '', x: 310, y: 120, rotation: 0, scale: 0.95 },
@@ -505,14 +510,14 @@ function applyPreset(key) {
       { id: nextId++, type: 'text', label: 'مجال مغناطيسي منتظم B (للداخل ⊗)', x: 365, y: 60, rotation: 0, scale: 1 },
     ]
   } else if (key === 'bohr_atom') {
-    diagramTitle.value = 'انتقال الإلكترون بين مستويات الطاقة في ذرة بور'
+    setPresetTitle('انتقال الإلكترون بين مستويات الطاقة في ذرة بور')
     elements.value = [
       { id: nextId++, type: 'bohr_atom', label: 'ذرة الهيدروجين (نموذج بور)', x: 310, y: 210, rotation: 0, scale: 1.65 },
       { id: nextId++, type: 'wave', label: 'فوتون E = hν', x: 525, y: 155, rotation: -15, scale: 1.05 },
       { id: nextId++, type: 'vector', label: 'ΔE = E₃ - E₁', x: 455, y: 245, rotation: 0, scale: 0.95 },
     ]
   } else if (key === 'optics_lens') {
-    diagramTitle.value = 'انكسار الأشعة في عدسة محدبة'
+    setPresetTitle('انكسار الأشعة في عدسة محدبة')
     elements.value = [
       { id: nextId++, type: 'convex_lens', label: 'عدسة محدبة', x: 350, y: 210, rotation: 0, scale: 1.6 },
       { id: nextId++, type: 'vector', label: 'شعاع ساقط', x: 210, y: 170, rotation: 0, scale: 1.6 },
@@ -609,7 +614,11 @@ const closeDialog = () => emit('update:modelValue', false)
   background: rgba(var(--v-theme-primary), 0.05);
 }
 .canvas-shell {
-  background: #ffffff;
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(to right, #e2e8f0 1px, transparent 1px),
+    linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 .physics-svg-canvas {
   width: 100%;

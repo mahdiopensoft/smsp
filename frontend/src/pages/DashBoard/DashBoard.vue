@@ -140,16 +140,16 @@
 
         <v-col cols="12" sm="6" lg="3">
           <div class="stat-glass-card stat-compact pa-3 rounded-xl cursor-pointer" @click="navigateTo(stats.omrNeedsReview > 0 ? 'omr-human-review' : 'omr-scanner')">
-            <div class="d-flex align-center justify-space-between gap-2">
-              <div class="d-flex align-center gap-3 overflow-hidden">
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+              <div class="d-flex align-center gap-3 min-w-0">
                 <div class="stat-icon-wrapper bg-amber-soft flex-shrink-0">
                   <v-icon size="20" color="#d97706">mdi-qrcode-scan</v-icon>
                 </div>
-                <div class="overflow-hidden">
+                <div class="min-w-0">
                   <div class="stat-value font-weight-black text-brand-amber">
                     {{ formatNum(stats.totalRegistrations) }}
                   </div>
-                  <div class="stat-label text-medium-emphasis text-truncate">الطلاب المسكّنون والتصحيح OMR</div>
+                  <div class="stat-label text-medium-emphasis text-truncate">الطلاب المسكّنون و OMR</div>
                 </div>
               </div>
               <v-chip size="x-small" :color="stats.omrNeedsReview > 0 ? '#d97706' : '#0d9488'" variant="tonal" class="font-weight-bold px-2 flex-shrink-0">
@@ -1092,8 +1092,9 @@ const activityIcon = (badge) => ({
 }
 
 .stat-compact .stat-value {
-  font-size: 1.65rem !important;
-  line-height: 1.2;
+  font-size: 1.55rem !important;
+  line-height: 1.25;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 

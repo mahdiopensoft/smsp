@@ -16,18 +16,18 @@
       <div v-if="activeTab === 'annotator'">
         <v-row dense class="align-center mb-2">
           <v-col cols="12" sm="4">
-            <custom-text-field v-model="diagramTitle" label="عنوان الرسم التشريحي المؤشّر *" />
+            <custom-text-field v-model="diagramTitle" label="عنوان الرسم *" />
           </v-col>
           <auto-list
             v-model="selectedBioTemplate"
             name="LocalTextOption"
             :objects="bioTemplateOptions"
-            label="قوالب تشريحية جاهزة (100% Offline)"
-            cols="4"
+            label="قوالب تشريحية جاهزة"
+            cols="5"
             :add="false"
             @update:model-value="applyBioTemplate"
           />
-          <v-col cols="12" sm="4" class="d-flex align-center flex-wrap gap-1 justify-end">
+          <v-col cols="12" sm="3" class="d-flex align-center flex-wrap gap-1 justify-end">
             <input ref="fileInputRef" type="file" accept="image/*" class="d-none" @change="onLocalImagePick" />
             <v-btn size="small" color="primary" variant="tonal" prepend-icon="mdi-upload" @click="$refs.fileInputRef.click()">
               رفع صورة

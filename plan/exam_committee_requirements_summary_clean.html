@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>خطة نظام بنك الأسئلة والتصحيح الآلي والربط مع الكنترول</title>
+  <style>
+    
+
+    :root {
+      --font-main: 'Almarai', 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
+      --primary: #1e3a8a;
+      --primary-tint: #eff6ff;
+      --header-bg: #dbeafe;
+      --ink: #0f172a;
+      --text: #1e293b;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --border-strong: #94a3b8;
+      --surface: #f8fafc;
+    }
+
+    body.font-cairo {
+      --font-main: 'Cairo', 'Almarai', 'Segoe UI', Tahoma, Arial, sans-serif;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 8mm 7mm 10mm 7mm;
+      @top-left { content: ""; }
+      @top-center { content: ""; }
+      @top-right { content: ""; }
+      @bottom-left {
+        content: "صفحة " counter(page) " من " counter(pages);
+        font-family: 'Almarai', 'Cairo', Arial, sans-serif;
+        font-size: 8.5px;
+        color: #475569;
+      }
+      @bottom-center { content: ""; }
+      @bottom-right {
+        content: "خطة نظام بنك الأسئلة والتصحيح الآلي والربط مع الكنترول";
+        font-family: 'Almarai', 'Cairo', Arial, sans-serif;
+        font-size: 8.5px;
+        color: #475569;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      direction: rtl;
+      font-family: var(--font-main);
+      color: var(--text);
+      background: #e2e8f0;
+      font-size: 12.5px;
+      line-height: 1.65;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    /* ── Floating Action Toolbar (hidden on print) ── */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #ffffff;
+      border-bottom: 1.5px solid var(--border);
+      padding: 9px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+    .toolbar-title {
+      font-weight: 800;
+      font-size: 13.5px;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toolbar-note {
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--muted);
+    }
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      font-family: var(--font-main);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 13px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .btn:hover { background: var(--primary-tint); border-color: var(--primary); }
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+
+    /* ── Page Container ── */
+    .sheet {
+      max-width: 210mm;
+      margin: 16px auto 28px auto;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12mm 10mm 12mm 10mm;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
+    }
+
+    /* ── Official Ministry Header ── */
+    .doc-header {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 2px solid var(--primary);
+    }
+    .header-right {
+      text-align: right;
+      font-size: 11px;
+      line-height: 1.65;
+      color: var(--ink);
+    }
+    .header-right .ministry {
+      font-weight: 800;
+      font-size: 12px;
+      color: var(--primary);
+    }
+    .header-center {
+      text-align: center;
+    }
+    .official-emblem {
+      height: 54px;
+      width: auto;
+      display: block;
+      margin: 0 auto 4px auto;
+    }
+    .doc-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--primary);
+      line-height: 1.35;
+    }
+    .doc-subtitle {
+      margin: 2px 0 0 0;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .header-left {
+      text-align: left;
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.7;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 9px;
+      justify-self: end;
+    }
+    .header-left strong { color: var(--ink); }
+
+    /* ── Compact Neutral Summary Strip ── */
+    .stats-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0 0 11px 0;
+      table-layout: fixed;
+    }
+    .stats-table td {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      padding: 5px 8px;
+      text-align: center;
+    }
+    .stat-num {
+      display: inline-block;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--primary);
+      margin-left: 5px;
+    }
+    .stat-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    /* ── Summary Table ── */
+    .summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 11.2px;
+      line-height: 1.55;
+    }
+    .summary-table thead {
+      display: table-header-group;
+    }
+    .summary-table th {
+      background: var(--header-bg);
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 11.2px;
+      text-align: right;
+      padding: 7px 6px;
+      border: 1px solid var(--border-strong);
+      vertical-align: middle;
+    }
+    .summary-table th.th-center {
+      text-align: center;
+    }
+    .summary-table td {
+      padding: 7px 6px;
+      border: 1px solid var(--border);
+      vertical-align: top;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+    .summary-table tbody tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+    .summary-table tbody tr {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    /* Column Widths */
+    col.w-num    { width: 4%; }
+    col.w-prio   { width: 10.5%; }
+    col.w-stage  { width: 8%; }
+    col.w-title  { width: 20%; }
+    col.w-req    { width: 31.5%; }
+    col.w-status { width: 10.5%; }
+    col.w-notes  { width: 15.5%; }
+
+    .col-status {
+      text-align: center;
+      vertical-align: middle !important;
+    }
+
+    .col-num {
+      text-align: center;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .col-prio, .col-stage {
+      text-align: center;
+    }
+    .col-title {
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .col-req {
+      color: var(--text);
+    }
+    .col-req strong {
+      color: var(--ink);
+    }
+    .col-notes {
+      background: #ffffff !important;
+      min-height: 32px;
+    }
+    .col-notes:focus {
+      outline: 1.5px dashed var(--primary);
+      background: #eff6ff !important;
+    }
+
+    /* Plain colored bold text (NO boxes/pills) */
+    .prio-txt {
+      font-weight: 800;
+      font-size: 10.6px;
+      line-height: 1.35;
+      display: inline-block;
+    }
+    .prio-sub {
+      font-weight: 700;
+      font-size: 9.4px;
+      opacity: 0.92;
+    }
+    .prio-p0 { color: #b91c1c; }
+    .prio-p1 { color: #b45309; }
+    .prio-p2 { color: #0369a1; }
+
+    .stage-txt {
+      font-weight: 800;
+      font-size: 10.6px;
+      white-space: nowrap;
+    }
+    .stage-1 { color: #1e3a8a; }
+    .stage-2 { color: #0f766e; }
+    .stage-3 { color: #6d28d9; }
+    .stage-4 { color: #475569; }
+    .status-done {
+      color: #15803d;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .status-wip {
+      color: #b45309;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* ── Extra Follow-up Section Tables ── */
+    .extra-section {
+      margin-top: 16px;
+      page-break-inside: auto;
+    }
+    .section-heading {
+      margin: 0 0 7px 0;
+      padding: 5px 10px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--primary);
+      background: var(--primary-tint);
+      border-right: 3.5px solid var(--primary);
+      border-radius: 3px;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+    .extra-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .extra-table thead {
+      display: table-header-group;
+    }
+    .extra-table th {
+      background: var(--header-bg);
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 11px;
+      text-align: right;
+      padding: 6px 6px;
+      border: 1px solid var(--border-strong);
+      vertical-align: middle;
+    }
+    .extra-table th.th-center {
+      text-align: center;
+    }
+    .extra-table td {
+      padding: 6px 6px;
+      border: 1px solid var(--border);
+      vertical-align: middle;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+    .extra-table tbody tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+    .extra-table tbody tr {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .col-center {
+      text-align: center;
+    }
+    .col-dir {
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    code {
+      font-family: 'Courier New', monospace;
+      font-size: 10px;
+      background: #f1f5f9;
+      padding: 0 3px;
+      border-radius: 3px;
+      direction: ltr;
+      unicode-bidi: embed;
+    }
+    .math-inline {
+      font-family: 'Times New Roman', serif;
+      font-weight: 700;
+      padding: 0 2px;
+    }
+
+    /* ── Print Styles ── */
+    @media print {
+      html, body {
+        background: #ffffff !important;
+        font-size: 10.5px;
+      }
+      .toolbar { display: none !important; }
+      .sheet {
+        max-width: none !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+      }
+      .doc-header {
+        padding-bottom: 6px;
+        margin-bottom: 7px;
+      }
+      .official-emblem { height: 42px; }
+      .doc-title { font-size: 14px; }
+      .stats-table { margin-bottom: 7px; }
+      .stats-table td { padding: 3px 6px; }
+      .stat-num { font-size: 12px; }
+      .stat-lbl { font-size: 9.8px; }
+      .summary-table {
+        font-size: 9.8px;
+        line-height: 1.48;
+      }
+      .summary-table th {
+        font-size: 10px;
+        padding: 5px 5px;
+      }
+      .summary-table td {
+        padding: 5px 5px;
+      }
+      .prio-txt, .stage-txt { font-size: 9.3px; }
+      .prio-sub { font-size: 8.3px; }
+      .col-notes { outline: none !important; }
+      .extra-section { margin-top: 11px; }
+      .section-heading { font-size: 11px; padding: 4px 8px; margin-bottom: 5px; }
+      .extra-table { font-size: 9.6px; line-height: 1.44; }
+      .extra-table th { font-size: 9.8px; padding: 4.5px 5px; }
+      .extra-table td { padding: 4.5px 5px; }
+    }
+
+    /* ── Strict Black & White Monochrome Formal Override ── */
+    :root {
+      --primary: #000000 !important;
+      --primary-tint: #f3f4f6 !important;
+      --header-bg: #e5e7eb !important;
+      --ink: #000000 !important;
+      --text: #000000 !important;
+      --muted: #000000 !important;
+      --border: #9ca3af !important;
+      --border-strong: #000000 !important;
+      --surface: #f9fafb !important;
+    }
+    html, body, h1, h2, th, td, span, strong, code,
+    .col-num, .col-title, .col-req, .col-dir, .col-status,
+    .prio-txt, .prio-sub, .prio-p0, .prio-p1, .prio-p2,
+    .stage-txt, .stage-1, .stage-2, .stage-3, .stage-4,
+    .status-wip, .section-heading {
+      color: #000000 !important;
+    }
+    .section-heading {
+      background: #f3f4f6 !important;
+      border-right: 3.5px solid #000000 !important;
+    }
+    .summary-table th, .extra-table th {
+      background: #e5e7eb !important;
+      color: #000000 !important;
+      border-color: #000000 !important;
+    }
+    .summary-table td, .extra-table td {
+      border-color: #6b7280 !important;
+    }
+    .summary-table tbody tr:nth-child(even) td,
+    .extra-table tbody tr:nth-child(even) td {
+      background: #f9fafb !important;
+    }
+    .status-done { color: #15803d !important; font-weight: 800; }
+    .clean-doc-title {
+      margin: 0 0 12px 0;
+      padding-bottom: 8px;
+      text-align: center;
+      font-size: 16px;
+      font-weight: 800;
+      color: #000000 !important;
+      border-bottom: 2px solid #000000;
+    }
+    @media print {
+      .status-done { color: #15803d !important; font-weight: 800; }
+    .clean-doc-title {
+        font-size: 14.5px;
+        margin-bottom: 9px;
+        padding-bottom: 6px;
+      }
+      @page {
+        @bottom-left { color: #000000 !important; }
+        @bottom-right { color: #000000 !important; }
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span>ملخص متطلبات لجنة الاختبارات — نسخة المشرف</span>
+      <span class="toolbar-note">(نسخة مختصرة للطباعة)</span>
+    </div>
+    <div class="toolbar-actions">
+      <button class="btn" id="fontToggleBtn" type="button" onclick="toggleFont()">الخط: المراعي (التبديل لكايرو)</button>
+      <button class="btn btn-primary" type="button" onclick="window.print()">طباعة / حفظ PDF للمشرف</button>
+    </div>
+  </div>
+
+  <main class="sheet">
+    <h1 class="clean-doc-title">خطة نظام بنك الأسئلة والتصحيح الآلي والربط مع الكنترول</h1>
+    <h2 class="section-heading" style="margin-top:0;">قائمة المتطلبات</h2>
+    <table class="summary-table">
+      <colgroup>
+        <col style="width: 6%;" />
+        <col style="width: 16%;" />
+        <col style="width: 11%;" />
+        <col style="width: 51%;" />
+        <col style="width: 16%;" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th class="th-center">م</th>
+          <th class="th-center">الأولوية</th>
+          <th class="th-center">المرحلة</th>
+          <th>عنوان المتطلب</th>
+          <th class="th-center">حالة التنفيذ</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="col-num">1</td>
+          <td class="col-prio"><span class="prio-txt prio-p0">حرج وعاجل (P0)<br><span class="prio-sub">للتشغيل هذا العام</span></span></td>
+          <td class="col-stage"><span class="stage-txt stage-1">المرحلة 1</span></td>
+          <td class="col-title">المعمارية الهجينة لاستيراد النماذج الامتحانية الجاهزة من Excel (الجزء الأول — Zero-Mix Ready Models)</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">2</td>
+          <td class="col-prio"><span class="prio-txt prio-p0">حرج وعاجل (P0)<br><span class="prio-sub">للتشغيل هذا العام</span></span></td>
+          <td class="col-stage"><span class="stage-txt stage-1">المرحلة 1</span></td>
+          <td class="col-title">نظام المظاريف الامتحانية والتقسيم الآلي للطباعة بحد أقصى 110 ورقة للمظروف</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">3</td>
+          <td class="col-prio"><span class="prio-txt prio-p0">حرج وعاجل (P0)<br><span class="prio-sub">للتشغيل هذا العام</span></span></td>
+          <td class="col-stage"><span class="stage-txt stage-1">المرحلة 1</span></td>
+          <td class="col-title">الورقة الفاصلة وتقرير وليبل إغلاق كل مظروف عند الطباعة حسب المراكز (منع تداخل المظاريف واللجان)</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">4</td>
+          <td class="col-prio"><span class="prio-txt prio-p0">حرج وعاجل (P0)<br><span class="prio-sub">للتشغيل هذا العام</span></span></td>
+          <td class="col-stage"><span class="stage-txt stage-1">المرحلة 1</span></td>
+          <td class="col-title">لوحة إعدادات ونطاقات الطباعة المتقدمة والمرنة (حسب الطالب / رقم الجلوس / المركز / المظروف / الاستئناف)</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">5</td>
+          <td class="col-prio"><span class="prio-txt prio-p0">حرج (P0)</span></td>
+          <td class="col-stage"><span class="stage-txt stage-1">المرحلة 1</span></td>
+          <td class="col-title">توحيد مسميات مستويات بلوم عبر كامل النظام (Single Source of Truth)</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">6</td>
+          <td class="col-prio"><span class="prio-txt prio-p0">حرج (P0)<br><span class="prio-sub">(الصم والبكم)</span></span></td>
+          <td class="col-stage"><span class="stage-txt stage-2">المرحلة 2</span></td>
+          <td class="col-title">تفعيل إدارة أهداف الوحدات والدروس في التهيئات وربط الأسئلة بها (مع دعم فئة الصم والبكم)</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">7</td>
+          <td class="col-prio"><span class="prio-txt prio-p0">حرج (P0)</span></td>
+          <td class="col-stage"><span class="stage-txt stage-2">المرحلة 2</span></td>
+          <td class="col-title">التوزيع المتوازن متعدد الأبعاد لمستويات بلوم عبر الدروس والوحدات</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">8</td>
+          <td class="col-prio"><span class="prio-txt prio-p0">حرج (P0)</span></td>
+          <td class="col-stage"><span class="stage-txt stage-2">المرحلة 2</span></td>
+          <td class="col-title">محرك الفحص الرياضي الصارم لعجز البنك ومنع التضليل (Zero-Silent-Fallback)</td>
+          <td class="col-status"><span class="status-wip">قيد العمل</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">9</td>
+          <td class="col-prio"><span class="prio-txt prio-p0">حرج (P0)</span></td>
+          <td class="col-stage"><span class="stage-txt stage-2">المرحلة 2</span></td>
+          <td class="col-title">التحكم في استبعاد أسئلة السنوات والاختبارات السابقة</td>
+          <td class="col-status"><span class="status-wip">قيد العمل</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">10</td>
+          <td class="col-prio"><span class="prio-txt prio-p0">حرج (P0)</span></td>
+          <td class="col-stage"><span class="stage-txt stage-2">المرحلة 2</span></td>
+          <td class="col-title">تحديد مستويات بلوم بعدد الأسئلة المباشر (يبدأ من 0 أو 1 بخطوة 1) مع حساب النسبة تلقائياً</td>
+          <td class="col-status"><span class="status-wip">قيد العمل</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">11</td>
+          <td class="col-prio"><span class="prio-txt prio-p0">حرج (P0)<br><span class="prio-sub">(القرآن الكريم)</span></span></td>
+          <td class="col-stage"><span class="stage-txt stage-2">المرحلة 2</span></td>
+          <td class="col-title">محرر ومُدرِج الآيات القرآنية بالرسم العثماني الرسمي (Offline Uthmani Quran Picker &amp; Renderer)</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">12</td>
+          <td class="col-prio"><span class="prio-txt prio-p0">حرج (P0)<br><span class="prio-sub">(الرياضيات)</span></span></td>
+          <td class="col-stage"><span class="stage-txt stage-2">المرحلة 2</span></td>
+          <td class="col-title">محرر الرياضيات البصري التفاعلي (WYSIWYG Visual Math Editor — عربي ولاتيني)</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">13</td>
+          <td class="col-prio"><span class="prio-txt prio-p1">مهم جداً (P1)</span></td>
+          <td class="col-stage"><span class="stage-txt stage-2">المرحلة 2</span></td>
+          <td class="col-title">أرشيف ومكتبة الصور الأكاديمية المرتبطة بالتصنيف (المادة / الوحدة / الدرس)</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">14</td>
+          <td class="col-prio"><span class="prio-txt prio-p0">حرج (P0)</span></td>
+          <td class="col-stage"><span class="stage-txt stage-3">المرحلة 3</span></td>
+          <td class="col-title">محرك عدم التكرار بفاصل عددي بين الطلاب (<span class="math-inline" dir="ltr">K</span>) وعزل مراكز الاختبار</td>
+          <td class="col-status"><span class="status-wip">قيد العمل</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">15</td>
+          <td class="col-prio"><span class="prio-txt prio-p1">مهم جداً (P1)</span></td>
+          <td class="col-stage"><span class="stage-txt stage-3">المرحلة 3</span></td>
+          <td class="col-title">سجل التتبع التفصيلي الزمني والمكاني لاستخدام السؤال (Question Usage Ledger)</td>
+          <td class="col-status"><span class="status-wip">قيد العمل</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">16</td>
+          <td class="col-prio"><span class="prio-txt prio-p1">مهم (P1)</span></td>
+          <td class="col-stage"><span class="stage-txt stage-3">المرحلة 3</span></td>
+          <td class="col-title">دعم تصنيف وتحديد أسئلة "مستوى الذكاء / القدرات العليا" في إنشاء السؤال وتوليد الاختبار</td>
+          <td class="col-status"><span class="status-wip">قيد العمل</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">17</td>
+          <td class="col-prio"><span class="prio-txt prio-p1">مهم (P1)<br><span class="prio-sub">(الفيزياء)</span></span></td>
+          <td class="col-stage"><span class="stage-txt stage-3">المرحلة 3</span></td>
+          <td class="col-title">محرر وأدوات مادة الفيزياء (معادلات، متجهات، وحدات SI، ورسوم الدوائر والميكانيكا)</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">18</td>
+          <td class="col-prio"><span class="prio-txt prio-p1">مهم (P1)<br><span class="prio-sub">(الكيمياء)</span></span></td>
+          <td class="col-stage"><span class="stage-txt stage-3">المرحلة 3</span></td>
+          <td class="col-title">محرر وأدوات مادة الكيمياء (المعادلات الكيميائية البصرية + رسم الصيغ البنائية 2D)</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">19</td>
+          <td class="col-prio"><span class="prio-txt prio-p1">مهم (P1)<br><span class="prio-sub">(الأحياء)</span></span></td>
+          <td class="col-stage"><span class="stage-txt stage-3">المرحلة 3</span></td>
+          <td class="col-title">محرر وأدوات مادة الأحياء (رموز الوراثة، مربع بانيت، المعادلات الحيوية، وتأشير الرسوم التشريحية)</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">20</td>
+          <td class="col-prio"><span class="prio-txt prio-p2">متقدم / تحسيني (P2)</span></td>
+          <td class="col-stage"><span class="stage-txt stage-4">المرحلة 4</span></td>
+          <td class="col-title">استوديو النماذج ثلاثية الأبعاد وتوليد لقطات طباعة عالية الدقة (Offline 3D Studio &amp; 300-DPI Print Snapshots)</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">21</td>
+          <td class="col-prio"><span class="prio-txt prio-p1">مهم جداً (P1)</span></td>
+          <td class="col-stage"><span class="stage-txt stage-4">المرحلة 4</span></td>
+          <td class="col-title">سير عمل اعتماد الأسئلة متعدد المراحل والمحكّمين الديناميكي (Dynamic Multi-Stage Question Approval)</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+        <tr>
+          <td class="col-num">22</td>
+          <td class="col-prio"><span class="prio-txt prio-p0">حرج (P0)<br><span class="prio-sub">(لتنسيق الاختبارات)</span></span></td>
+          <td class="col-stage"><span class="stage-txt stage-4">المرحلة 4</span></td>
+          <td class="col-title">إدارة فقرات ورقة الاختبار والنصوص التوجيهية (Exam Paper Sections &amp; Instruction Headers)</td>
+          <td class="col-status"><span class="status-done">✓ تم الإنجاز</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <section class="extra-section">
+      <h2 class="section-heading">خطة اختبار ما تم إنجازه وإصلاح المشاكل</h2>
+      <table class="extra-table">
+        <colgroup>
+          <col style="width: 24%;" />
+          <col style="width: 60%;" />
+          <col style="width: 16%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>اليوم</th>
+            <th>نطاق الاختبار</th>
+            <th class="th-center">حالة التنفيذ</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>اليوم 1 (اليوم 19 بالخطة)</strong></td>
+            <td>اختبار متطلبات المرحلة 1 (1–7) + إصلاح المشاكل</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+          <tr>
+            <td><strong>اليوم 2 (اليوم 20 بالخطة)</strong></td>
+            <td>اختبار متطلبات المرحلة 2 و 3 (8–20) + إصلاح المشاكل</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+          <tr>
+            <td><strong>اليوم 3 (اليوم 21 بالخطة)</strong></td>
+            <td>اختبار المرحلة 4 + الاختبار الشامل النهائي (21–23 + E2E)</td>
+            <td class="col-center"><span class="status-wip">قيد العمل</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="extra-section">
+      <h2 class="section-heading">مهام الربط والتكامل مع نظام الكنترول</h2>
+      <table class="extra-table">
+        <colgroup>
+          <col style="width: 5%;" />
+          <col style="width: 25%;" />
+          <col style="width: 54%;" />
+          <col style="width: 16%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="th-center">م</th>
+            <th>الاتجاه / المرحلة</th>
+            <th>عنوان المهمة</th>
+            <th class="th-center">حالة التنفيذ</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="col-num">1</td>
+            <td class="col-dir">تهيئة البنية المشتركة</td>
+            <td>اعتماد Direct REST API وإصلاح أعطال المزامنة وتوحيد مفاتيح الربط</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">2</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: الصفوف الدراسية</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">3</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: الأعوام الدراسية</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">4</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: المدارس والمنظمات</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">5</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: المسارات التعليمية</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">6</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: مسارات الصفوف</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">7</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: المواد الدراسية</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">8</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: مواد مسارات الصفوف</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">9</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: الفترات الامتحانية</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">10</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: المراكز الامتحانية</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">11</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: اللجان الامتحانية</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">12</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: مواد الطلاب الامتحانية</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">13</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: الطلاب</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">14</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: قيود الطلاب السنوية</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">15</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: أرقام الجلوس</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+          <tr>
+            <td class="col-num">16</td>
+            <td class="col-dir">من الكنترول ← نظامنا</td>
+            <td>مزامنة شاشة: جدول الامتحانات</td>
+            <td class="col-center"><span class="status-done">✓ تم الإنجاز</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    function toggleFont() {
+      const isCairo = document.body.classList.toggle('font-cairo');
+      const btn = document.getElementById('fontToggleBtn');
+      if (btn) {
+        btn.textContent = isCairo ? 'الخط: كايرو (التبديل للمراعي)' : 'الخط: المراعي (التبديل لكايرو)';
+      }
+    }
+  </script>
+</body>
+</html>

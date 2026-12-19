@@ -8,30 +8,30 @@
   >
     <div>
       <!-- Category Tabs -->
-      <v-tabs v-model="categoryTab" color="indigo-darken-1" density="compact" class="mb-2 border-b" @update:model-value="onCategoryChanged">
+      <v-tabs v-model="categoryTab" color="indigo-darken-1" density="compact" show-arrows class="mb-2 border-b" @update:model-value="onCategoryChanged">
         <v-tab value="all" prepend-icon="mdi-cube-scan">الكل ({{ allModels.length }})</v-tab>
-        <v-tab value="particles" prepend-icon="mdi-atom">الذرات والجسيمات والمجالات 3D</v-tab>
-        <v-tab value="molecules" prepend-icon="mdi-molecule">الجزيئات والبلورات الكيميائية 3D</v-tab>
-        <v-tab value="geometry" prepend-icon="mdi-shape-plus">المجسمات الهندسية الفراغية 3D</v-tab>
+        <v-tab value="particles" prepend-icon="mdi-atom">الذرات والجسيمات 3D</v-tab>
+        <v-tab value="molecules" prepend-icon="mdi-molecule">الجزيئات والبلورات 3D</v-tab>
+        <v-tab value="geometry" prepend-icon="mdi-shape-plus">المجسمات الهندسية 3D</v-tab>
       </v-tabs>
 
       <v-row dense class="align-center mb-2">
         <v-col cols="12" sm="4">
-          <custom-text-field v-model="snapshotTitle" label="عنوان اللقطة ثلاثية الأبعاد *" />
+          <custom-text-field v-model="snapshotTitle" label="عنوان اللقطة 3D *" />
         </v-col>
         <auto-list
           v-model="selectedModelKey"
           name="LocalTextOption"
           :objects="filteredModelOptions"
-          label="اختر مجسماً أو ذرة أو جزيئاً 3D"
+          label="اختر النموذج 3D"
           cols="5"
           :add="false"
           @update:model-value="rebuildScene"
         />
         <v-col cols="12" sm="3" class="d-flex align-center justify-end gap-2">
           <v-btn-toggle v-model="renderStyle" mandatory density="compact" color="primary" variant="outlined" rounded="lg" @update:model-value="rebuildScene">
-            <v-btn value="color" size="small" class="font-weight-bold">ملوّن 3D</v-btn>
-            <v-btn value="print_bw" size="small" class="font-weight-bold">طباعة أبيض/أسود</v-btn>
+            <v-btn value="color" size="small" class="font-weight-bold px-2">ملوّن</v-btn>
+            <v-btn value="print_bw" size="small" class="font-weight-bold px-2">أبيض / أسود</v-btn>
           </v-btn-toggle>
         </v-col>
       </v-row>
