@@ -103,11 +103,13 @@ LOGGING = {
         },
         'security_file': {
             'level': 'WARNING',
-            'class': 'logging.handlers.RotatingFileHandler',
+            'class': 'config.settings.logging_config.SafeRotatingFileHandler',
             'filename': _SECURITY_LOG_FILE,
             'maxBytes': 10 * 1024 * 1024,  # 10 MB
             'backupCount': 5,
             'formatter': 'production',
+            'encoding': 'utf-8',
+            'delay': True,
         },
     },
     'root': {
