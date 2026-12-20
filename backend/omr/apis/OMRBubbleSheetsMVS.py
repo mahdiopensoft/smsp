@@ -1,7 +1,6 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework import status
 from django.db.models import Q
 
 from templates_engine.models.ExamTemplate import ExamTemplate
@@ -15,6 +14,7 @@ class OMRBubbleSheetsMVS(AllMVS):
     """
     queryset = ExamTemplate.objects.filter(is_deleted=False).order_by('-created_at')
     serializer_class = ExamTemplateSerializer
+    enable_actions = ['list', 'retrieve', 'select', 'filter', 'filter_paginate']
 
     def get_queryset(self):
         qs = super().get_queryset()

@@ -1,74 +1,66 @@
+from OpenSoftCoreV41.utils.helpers.exceptions import (
+    ResourceNotFoundException,
+    ValidationException,
+)
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework import status
-import time
 
+from exams.models.Exam import Exam
 from omr.models.OMRSheetResult import OMRSheetResult
 from omr.serializers.OMRSheetResult import OMRSheetResultSerializer
-from exams.models.Exam import Exam
-from submissions.models.Submission import Submission
+from omr.services import batch_service
+
 
 class OMRFullExtractionMVS(AllMVS):
     """
     Dedicated ModelViewSet for OMR Full Live Pipeline Extraction.
     Endpoint: /api/omr/omr-extraction/
-    Used by: OMRFullExtractionView.vue
+    Delegates uploaded documents to the real atomic OMR batch pipeline.
     """
+
     queryset = OMRSheetResult.objects.filter(is_deleted=False).prefetch_related('questions')
     serializer_class = OMRSheetResultSerializer
+    enable_actions = ['list', 'retrieve']
 
     @action(detail=False, methods=['post'], url_path='upload-and-extract')
     def upload_and_extract(self, request):
         """
-        Processes document upload through the live OMR Pipeline.
+        Processes document upload through the real atomic OMR pipeline.
+        Rejects missing files/exams explicitly — never returns simulated results.
         """
-        file = request.FILES.get('file')
+        uploaded_file = request.FILES.get('file')
+        if not uploaded_file:
+            raise ValidationException(message="يجب رفع ملف الصورة أو الوثيقة (file).")
+
         exam_id = request.data.get('exam_id') or request.data.get('exam')
+        if exam_id is None or not str(exam_id).strip().isdigit():
+            raise ValidationException(message="معرّف الاختبار (exam_id) مطلوب ويجب أن يكون رقماً صحيحاً.")
 
-        if not file:
-            return Response({"success": False, "message": "يجب رفع ملف الصورة أو الوثيقة"}, status=status.HTTP_400_BAD_REQUEST)
+        exam_obj = Exam.objects.filter(id=int(exam_id), is_deleted=False).first()
+        if not exam_obj:
+            raise ResourceNotFoundException(resource_name="الاختبار", identifier=int(exam_id))
 
-        start_time = time.time()
-        
-        # Check or fallback exam
-        exam = None
-        if exam_id:
-            exam = Exam.objects.filter(id=exam_id, is_deleted=False).first()
-        if not exam:
-            exam = Exam.objects.filter(is_deleted=False).first()
+        dpi_raw = request.data.get('dpi', 300)
+        try:
+            dpi = int(dpi_raw)
+            if dpi < 72 or dpi > 1200:
+                raise ValueError("dpi out of range")
+        except (ValueError, TypeError):
+            raise ValidationException(message="قيمة الدقة (dpi) غير صالحة (المسموح بين 72 و 1200).")
 
-        # Pipeline Simulation / Real Processing Output
-        processing_ms = round((time.time() - start_time) * 1000 + 420, 2)
-        
-        stages = [
-            {"name": "alignment", "label": "محاذاة العلامات الهندسية (Fiducials)", "status": "completed", "duration_ms": 120},
-            {"name": "barcode", "label": "قراءة الباركود وتحديد كود النموذج", "status": "completed", "detected_code": "EXAM-A", "duration_ms": 45},
-            {"name": "grid_scan", "label": "مسح شبكة الدوائر وقياس الكثافة الضوئية", "status": "completed", "duration_ms": 180},
-            {"name": "scoring", "label": "مطابقة مفتاح الإجابة وحساب الدرجات", "status": "completed", "duration_ms": 75},
-        ]
-
-        extracted_data = {
-            "id": f"OMR-EXT-{int(time.time())}",
-            "status": "completed",
-            "exam_name": exam.title if exam else "اختبار تجريبي",
-            "current_stage_label": "اكتملت المعالجة بنجاح",
-            "confidence": 0.96,
-            "processing_time_ms": processing_ms,
-            "total_questions": 40,
-            "answered_questions": 38,
-            "correct_answers": 34,
-            "wrong_answers": 4,
-            "unanswered": 2,
-            "ambiguous_count": 0,
-            "score": 34.0,
-            "max_score": 40.0,
-            "percentage": 85.0,
-            "stages": stages,
-        }
-
-        return Response({
-            "success": True,
-            "message": "تم استخراج ومعالجة بيانات OMR بنجاح",
-            "data": extracted_data
-        }, status=status.HTTP_200_OK)
+        want_annotated = str(request.data.get('render_annotated', 'false')).strip().lower() in ('true', '1', 'yes')
+        payload = batch_service.process_batch_uploads(
+            uploaded_files=[uploaded_file],
+            exam_obj=exam_obj,
+            template_id=request.data.get('template_id', 'AUTO'),
+            dpi=dpi,
+            batch_title=request.data.get('title') or uploaded_file.name,
+            request_user=request.user,
+            request=request,
+            render_annotated=want_annotated,
+            progress_token=request.data.get('progress_token'),
+        )
+        http_code = payload.pop('http_status', status.HTTP_200_OK)
+        return Response(payload, status=http_code)

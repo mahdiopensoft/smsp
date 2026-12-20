@@ -1,3 +1,4 @@
+from OpenSoftCoreV41.utils.helpers.exceptions import ValidationException
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from django.db.models import Q
 from omr.models.OMRSheetResult import OMRSheetResult
@@ -20,6 +21,7 @@ class OMRResultsReportMVS(AllMVS):
         'submission__registration__student',
     ).order_by('-created_at')
     serializer_class = OMRSheetResultSerializer
+    enable_actions = ['list', 'retrieve', 'filter', 'filter_paginate']
 
     def list(self, request, *args, **kwargs):
         qs = self.get_queryset()
@@ -40,7 +42,7 @@ class OMRResultsReportMVS(AllMVS):
             try:
                 qs = qs.filter(confidence__gte=float(confidence_min))
             except (ValueError, TypeError):
-                pass
+                raise ValidationException(message="قيمة الحد الأدنى للثقة (confidence_min) يجب أن تكون رقماً.")
         if search:
             qs = qs.filter(
                 Q(submission__registration__student_profile__name_ar__icontains=search) |
