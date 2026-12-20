@@ -4,7 +4,7 @@ model_arena.py — Raw Side-by-Side AI Model Comparison Lab (Developer Diagnosti
 Pure read-only evaluation workbench that runs:
   1. Classical OpenCV Physics (raw darkness % & Otsu label)
   2. Master Unified YOLOv8 RAW (master_omr_yolo.pt — zero safeguards, zero CNN fallback)
-  3. Certified ResNet CNN v4 RAW (omr_bubble_cnn_v2.pt — raw 5-class softmax + Grad-CAM)
+  3. Certified ResNet CNN v5.1b RAW (omr_bubble_cnn_v2.pt — raw 5-class softmax + Grad-CAM)
 on the EXACT SAME bubble crops and returns the exact visual inputs each model saw.
 
 Strictly isolated from production grading logic and telemetry counters.
@@ -119,7 +119,7 @@ def run_raw_model_comparison(
     include_gradcam: str = "disagreements",
 ) -> Dict[str, Any]:
     """
-    Execute pure raw A/B comparison of YOLOv8 vs ResNet CNN v4 vs Classical OpenCV.
+    Execute pure raw A/B comparison of YOLOv8 vs ResNet CNN v5.1b vs Classical OpenCV.
 
     Parameters
     ----------
