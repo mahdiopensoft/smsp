@@ -731,6 +731,17 @@ export default function DataAutoListAcademic(param) {
       value: "id",
     },
 
+    UniversitySubject: {
+      label: "المقرر الجامعي",
+      icon: "book-education",
+      method: () =>
+        shared.getData({
+          path: "api/academic/university-subjects/all/",
+        }),
+      title: "name_ar",
+      value: "id",
+    },
+
     UniversityCourse: {
       label: "المقرر الجامعي",
       icon: "book-education",

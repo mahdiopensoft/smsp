@@ -1,8 +1,8 @@
 <template>
   <div class="qb-review-page-v4">
-    <!-- Official Queue Navigation & Reviewer Role Strip -->
+    <!-- Official Queue Navigation Tabs -->
     <div class="main-card rounded-2xl mb-5 overflow-hidden">
-      <div class="d-flex align-center justify-space-between flex-wrap gap-2 px-4 pt-2 border-b">
+      <div class="d-flex align-center px-4 pt-1">
         <v-tabs v-model="queueMode" color="primary" align-tabs="start" density="comfortable" @update:model-value="onQueueModeChanged">
           <v-tab value="my_pending" class="font-weight-bold">
             بانتظار مراجعتي
@@ -20,26 +20,6 @@
             <span class="rq-count-pill ms-2">{{ reviewStats.all_pending_count || 0 }}</span>
           </v-tab>
         </v-tabs>
-
-        <div v-if="reviewStats.is_admin" class="py-1">
-          <custom-btn
-            type="show"
-            label="إعدادات المسارات والمحكّمين"
-            icon="mdi-sitemap-outline"
-            color="primary"
-            variant="outlined"
-            class="font-weight-bold"
-            :click="goToWorkflowSettings"
-          />
-        </div>
-      </div>
-
-      <div v-if="reviewStats.my_stages && reviewStats.my_stages.length" class="px-4 py-2 d-flex align-center flex-wrap gap-2 text-caption rq-stages-strip">
-        <v-icon size="15" color="primary">mdi-badge-account-horizontal-outline</v-icon>
-        <span class="font-weight-bold text-medium-emphasis">مراحل التحكيم المُسندة لحسابك:</span>
-        <span v-for="st in reviewStats.my_stages" :key="st.id" class="rq-assigned-tag">
-          {{ st.name }} — <span class="text-medium-emphasis">{{ st.workflow_name }}</span>
-        </span>
       </div>
     </div>
 
@@ -80,9 +60,10 @@
               label="المرحلة الدراسية"
               cols="3"
               :add="false"
-              @update:model-value="() => { filterClassTrack = null; filterSubject = null; }"
+              @update:model-value="() => { filterClassTrack = null; filterSubject = null; filterUnit = null; }"
             />
             <auto-list
+              :key="`rq-ct-${filterStage || 'none'}`"
               v-model="filterClassTrack"
               name="ClassTrackByStage"
               :param="filterStage"
@@ -90,9 +71,10 @@
               cols="3"
               :add="false"
               :disabled="!filterStage"
-              @update:model-value="filterSubject = null"
+              @update:model-value="() => { filterSubject = null; filterUnit = null; }"
             />
             <auto-list
+              :key="`rq-subj-${filterClassTrack || 'none'}`"
               v-model="filterSubject"
               name="SubjectByClassTrack"
               :param="filterClassTrack"
@@ -115,6 +97,7 @@
               @update:model-value="onCollegeChange"
             />
             <auto-list
+              :key="`rq-dept-${filterCollege || 'none'}`"
               v-model="filterDepartment"
               name="DepartmentByCollege"
               :param="filterCollege"
@@ -122,9 +105,10 @@
               cols="3"
               :add="false"
               :disabled="!filterCollege"
-              @update:model-value="filterSpecialization = null"
+              @update:model-value="() => { filterSpecialization = null; filterSemesterSubject = null; filterUnit = null; }"
             />
             <auto-list
+              :key="`rq-spec-${filterDepartment || 'none'}`"
               v-model="filterSpecialization"
               name="Specialization"
               :param="filterDepartment"
@@ -132,8 +116,10 @@
               cols="3"
               :add="false"
               :disabled="!filterDepartment"
+              @update:model-value="() => { filterSemesterSubject = null; filterUnit = null; }"
             />
             <auto-list
+              :key="`rq-ss-${filterSpecialization || 'none'}`"
               v-model="filterSemesterSubject"
               name="SemesterSubject"
               :param="filterSpecialization"
@@ -152,7 +138,7 @@
               label="المجال المهني"
               cols="3"
               :add="false"
-              @update:model-value="filterInstituteSpecialization = null"
+              @update:model-value="() => { filterInstituteSpecialization = null; filterInstituteCurriculum = null; filterInstituteSubject = null; filterUnit = null; }"
             />
             <auto-list
               v-model="filterInstituteEducationSystem"
@@ -160,9 +146,10 @@
               label="نظام التعليم"
               cols="3"
               :add="false"
-              @update:model-value="filterInstituteSpecialization = null"
+              @update:model-value="() => { filterInstituteSpecialization = null; filterInstituteCurriculum = null; filterInstituteSubject = null; filterUnit = null; }"
             />
             <auto-list
+              :key="`rq-ispec-${filterInstituteField || 'none'}-${filterInstituteEducationSystem || 'none'}`"
               v-model="filterInstituteSpecialization"
               name="InstituteSpecialization"
               :param="filterInstituteSpecParam"
@@ -170,9 +157,10 @@
               cols="3"
               :add="false"
               :disabled="!filterInstituteField && !filterInstituteEducationSystem"
-              @update:model-value="filterInstituteCurriculum = null"
+              @update:model-value="() => { filterInstituteCurriculum = null; filterInstituteSubject = null; filterUnit = null; }"
             />
             <auto-list
+              :key="`rq-icur-${filterInstituteSpecialization || 'none'}`"
               v-model="filterInstituteCurriculum"
               name="InstituteCurriculum"
               :param="filterInstituteSpecialization"
@@ -180,9 +168,10 @@
               cols="3"
               :add="false"
               :disabled="!filterInstituteSpecialization"
-              @update:model-value="filterInstituteSubject = null"
+              @update:model-value="() => { filterInstituteSubject = null; filterUnit = null; }"
             />
             <auto-list
+              :key="`rq-isubj-${filterInstituteCurriculum || 'none'}`"
               v-model="filterInstituteSubject"
               name="InstituteSubject"
               :param="filterInstituteCurriculum"
@@ -196,6 +185,7 @@
 
           <!-- Unit / Topic Filter (الوحدة للمدارس ومفردة المقرر للجامعات والوحدة التدريبية للمعاهد) -->
           <auto-list
+            :key="`rq-unit-${filterInstitutionType}-${filterSubject || filterSemesterSubject || filterInstituteSubject || 'none'}`"
             v-model="filterUnit"
             name="UnitBySubject"
             :param="filterUnitParam"
@@ -209,7 +199,7 @@
         <!-- Filter Actions -->
         <v-col cols="auto" class="d-flex align-center gap-2">
           <custom-btn type="show" label="عرض" color="primary" class="font-weight-bold px-6 mb-6"
-            :click="getData" />
+            :click="applyFilters" />
           <custom-btn type="cancel_filter" :click="resetFilters" variant="tonal" color="error" label="إلغاء الفلترة"
             class="font-weight-bold mb-6" />
         </v-col>
@@ -219,7 +209,7 @@
     <!-- Questions Data Table -->
     <div class="main-card rounded-2xl overflow-hidden mb-8">
       <custom-data-table :items="tableItems" :getData="getData" :headers="headers" :customLoading="loading"
-        :hasFilter="false" :log="false" :restore="false"
+        class="bg-transparent qb-review-table" :hasFilter="false" :log="false" :restore="false" :showSelect="false"
         :actionList="getRowActionList">
         <template v-slot:item-slot="{ item, key }">
 
@@ -257,14 +247,14 @@
           <!-- Subject -->
           <div v-else-if="key === 'subject'" class="d-flex flex-column align-start">
             <span>{{ getSubjectName(item) }}</span>
-            <span v-if="filterInstitutionType === 'all' && item.institution_type" class="text-caption text-medium-emphasis">
-              {{ item.institution_type === 'university' ? 'جامعي' : 'مدرسي' }}
+            <span v-if="item.lesson_name" class="text-caption text-medium-emphasis text-truncate" style="max-width: 170px;">
+              {{ item.lesson_name }}
             </span>
           </div>
 
           <!-- Question Type -->
           <div v-else-if="key === 'questionType'">
-            <span>{{ item.questionType === 'True/False' ? 'صح وخطأ' : item.questionType }}</span>
+            <span>{{ getTypeText(item.questionType) }}</span>
           </div>
 
           <!-- Difficulty -->
@@ -681,17 +671,15 @@
       :v1-id="diffV1Id"
       :v2-id="diffV2Id"
     />
-
-    <!-- Success Snackbar -->
-    <CustomSnackBar v-model="snackbar" :color="snackbarColor" :text="snackbarText" />
   </div>
 </template>
 
 <script setup>
-import { ref, computed, nextTick, watch, onMounted, getCurrentInstance } from 'vue'
+import { ref, computed, onMounted, getCurrentInstance } from 'vue'
 import { bankService } from '@/services/bankService'
 import { academicService } from '@/services/academicService'
-import { usersService } from '@/services/usersService'
+import { getBloomLabel, getBloomHexColor } from '@/utils/bloomConstants'
+import { ensureKaTeXLoaded } from '@/utils/scientificRenderer'
 import QuestionDiffDialog from './QuestionDiffDialog.vue'
 import QuestionAuditDialog from './components/QuestionAuditDialog.vue'
 import QuestionApproveDialog from './components/QuestionApproveDialog.vue'
@@ -776,7 +764,6 @@ const onInstitutionTypeChange = () => {
   filterInstituteSubject.value = null
   filterSubject.value = null
   filterUnit.value = null
-  getData()
 }
 
 const onCollegeChange = () => {
@@ -826,27 +813,30 @@ const diffV2Id = ref(null)
 const selectedQuestion = ref(null)
 const questionToReject = ref(null)
 
-// Local Data
+// Local Data & Pagination State
 const subjects = ref([])
-const users = ref([])
 const tableItems = ref({ results: [], pagination: {}, count: 0 })
+const currentPage = ref(1)
+const itemsPerPage = ref(10)
+const lastTableSearch = ref('')
+const lastSortBy = ref('')
+let requestSeq = 0
 
 const statusOptions = [
   { text: 'الكل', value: null },
-  { text: 'بانتظار المراجعة', value: 'قيد المراجعة' },
+  { text: 'قيد المراجعة', value: 'قيد المراجعة' },
   { text: 'معتمد', value: 'معتمد' },
-  { text: 'مرفوض', value: 'مرفوض' },
-  { text: 'مسودة', value: 'مسودة' },
+  { text: 'مُعاد للتعديل', value: 'مرفوض' },
 ]
 
 const headers = computed(() => [
-  { title: 'السؤال', key: 'content', sortable: false },
-  { title: 'المادة / المقرر', key: 'subject', sortable: false },
-  { title: 'نوع السؤال', key: 'questionType', sortable: false },
-  { title: 'الصعوبة', key: 'difficulty', sortable: false },
-  { title: 'مرحلة التحكيم', key: 'approval_stage', sortable: false },
-  { title: 'الحالة', key: 'status', sortable: true },
-  { title: 'المؤلف وآخر إجراء', key: 'audit', sortable: false },
+  { title: 'السؤال', key: 'content', sortable: false, minWidth: '210px' },
+  { title: 'المادة / المقرر', key: 'subject', sortable: false, minWidth: '140px' },
+  { title: 'نوع السؤال', key: 'questionType', sortable: false, width: '105px' },
+  { title: 'الصعوبة', key: 'difficulty', sortable: false, width: '82px', align: 'center' },
+  { title: 'مرحلة التحكيم', key: 'approval_stage', sortable: false, minWidth: '155px' },
+  { title: 'الحالة', key: 'status', sortable: true, width: '118px', align: 'center' },
+  { title: 'المؤلف وآخر إجراء', key: 'audit', sortable: false, width: '155px' },
 ])
 
 const loadReviewStats = async () => {
@@ -862,43 +852,54 @@ const loadReviewStats = async () => {
 
 const onQueueModeChanged = () => {
   filterStatus.value = null
+  currentPage.value = 1
   getData()
 }
 
-const goToWorkflowSettings = () => {
-  try {
-    proxy.$navigateTo({ name: 'approval-workflow-settings', blank: false })
-  } catch {
-    proxy.$router?.push('/approval-workflow-settings')
-  }
-}
-
 onMounted(async () => {
+  ensureKaTeXLoaded()
   loadReviewStats()
   try {
-    const [subjectsRes, usersRes] = await Promise.all([
-      academicService.getSubjects(),
-      usersService.getAll()
-    ])
+    const subjectsRes = await academicService.getSubjects()
     subjects.value = (Array.isArray(subjectsRes) ? subjectsRes : subjectsRes?.data) || []
-    users.value = (Array.isArray(usersRes) ? usersRes : usersRes?.data) || []
   } catch (error) {
-    console.error("Failed to load base data", error)
+    console.warn('Could not load subjects fallback list:', error)
   }
 })
 
 const extractVal = (v) => (v && typeof v === 'object' ? (v.id ?? v.value ?? null) : v)
 
 const getData = async (params = null) => {
+  const reqId = ++requestSeq
   loading.value = true
   try {
     let queryParams = {}
     if (params && params.params) {
       queryParams = { ...params.params, hasPagination: true }
+      if (queryParams.page_size) {
+        itemsPerPage.value = Number(queryParams.page_size) || 10
+      }
+      if (Object.prototype.hasOwnProperty.call(params.params, 'search')) {
+        lastTableSearch.value = String(params.params.search || '').trim()
+      }
+      if (Object.prototype.hasOwnProperty.call(params.params, 'sort_by')) {
+        lastSortBy.value = params.params.sort_by || ''
+      }
     } else {
-      queryParams = { page: 1, perPage: 10, hasPagination: true }
+      queryParams = {
+        page: currentPage.value,
+        page_size: itemsPerPage.value,
+        hasPagination: true,
+      }
+      if (lastTableSearch.value) queryParams.search = lastTableSearch.value
+      if (lastSortBy.value) queryParams.sort_by = lastSortBy.value
     }
 
+    const effectiveSearch = String(queryParams.search ?? '').trim()
+    if (effectiveSearch) queryParams.search = effectiveSearch
+    else delete queryParams.search
+
+    if (queryParams.page) currentPage.value = Number(queryParams.page) || 1
     queryParams.queue_mode = queueMode.value || 'my_pending'
 
     if (filterInstitutionType.value && filterInstitutionType.value !== 'all') {
@@ -940,13 +941,22 @@ const getData = async (params = null) => {
     const unitId = extractVal(filterUnit.value)
     if (unitId) queryParams.unit = unitId
 
-    const response = await proxy.$axios.get("api/bank/question-review/", { params: queryParams })
+    const response = await proxy.$axios.get('api/bank/question-review/', { params: queryParams })
+    if (reqId !== requestSeq) return
     tableItems.value = response?.data || response?.data?.data || { results: [], pagination: {} }
   } catch (err) {
-    console.error("Failed to fetch review questions:", err)
+    if (reqId !== requestSeq) return
+    console.error('Failed to fetch review questions:', err)
   } finally {
-    loading.value = false
+    if (reqId === requestSeq) {
+      loading.value = false
+    }
   }
+}
+
+const applyFilters = () => {
+  currentPage.value = 1
+  getData()
 }
 
 // Methods
@@ -966,6 +976,7 @@ const resetFilters = () => {
   filterSubject.value = null
   filterUnit.value = null
   filterStatus.value = null
+  currentPage.value = 1
   getData()
 }
 
@@ -985,13 +996,9 @@ const getAuthorName = (question) => {
   if (typeof question === 'object') {
     if (question.author_name) return question.author_name
     if (question.created_by_username) return question.created_by_username
-    const userId = question.createdBy
-    if (!userId) return 'مؤلف غير معروف'
-    const user = users.value.find(u => u.id === userId)
-    return user ? (user.name || user.username || 'مؤلف غير معروف') : 'مؤلف غير معروف'
+    return question.createdBy ? `مستخدم #${question.createdBy}` : 'مؤلف غير معروف'
   }
-  const user = users.value.find(u => u.id === question)
-  return user ? (user.name || user.username || `مستخدم #${question}`) : `مستخدم #${question}`
+  return `مستخدم #${question}`
 }
 
 const getSubjectName = (question) => {
@@ -1329,6 +1336,11 @@ const formatAuditDate = (dateStr) => {
   color: rgb(var(--v-theme-on-surface));
 }
 
+.qb-review-table :deep(th),
+.qb-review-table :deep(td) {
+  padding-inline: 10px !important;
+}
+
 .main-card {
   background: rgb(var(--v-theme-surface)) !important;
   border: 1px solid rgba(var(--v-border-color), 0.12);
@@ -1352,21 +1364,6 @@ const formatAuditDate = (dateStr) => {
 .rq-count-pill.is-warn {
   background: rgba(217, 119, 6, 0.15);
   color: #b45309;
-}
-
-.rq-stages-strip {
-  background: rgba(148, 163, 184, 0.05);
-}
-
-.rq-assigned-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 9px;
-  border-radius: 6px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgb(var(--v-theme-surface));
-  font-weight: 700;
 }
 
 .rq-returned-tag {

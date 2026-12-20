@@ -5,7 +5,10 @@ from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from OpenSoftCoreV41.utils.helpers.exceptions import ValidationException
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from OpenSoftCoreV41.utils.model_view_set.query_set import QuerySetForOrderingAndSearchMVS
+from OpenSoftCoreV41.utils.services.ordering import ModelQuerySetForOrderingAndSearchMVS
 from bank.apis.mixins import QuestionAuditTrailMixin, RequestContextSerializerMixin
 from bank.models.ApprovalWorkflow import QuestionApprovalAction, QuestionApprovalStage
 from bank.models.Question import Question
@@ -264,14 +267,39 @@ class QuestionReviewMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, 
 
         search = (params.get('search') or '').strip()
         if search:
-            qs = qs.filter(Q(content__icontains=search) | Q(description__icontains=search))
+            search_q = (
+                Q(content__icontains=search)
+                | Q(description__icontains=search)
+                | Q(school_lesson__name_ar__icontains=search)
+                | Q(school_lesson__school_subject__name_ar__icontains=search)
+                | Q(lesson__name_ar__icontains=search)
+                | Q(institute_lesson__name_ar__icontains=search)
+            )
+            clean_id = search.lstrip('#')
+            if clean_id.isdigit():
+                search_q |= Q(id=int(clean_id))
+            qs = qs.filter(search_q)
 
         return qs
 
     def get_queryset(self):
-        qs = super().get_queryset()
-        user = getattr(self.request, 'user', None)
         params = self.request.query_params
+        search_query = (params.get('search') or '').strip()
+        if search_query:
+            # Bypass AllMVS SearchUtils CharField-only limitation so Question.content (TextField) is searched cleanly.
+            qs = super(QuerySetForOrderingAndSearchMVS, self).get_queryset()
+            order_by = params.get('sort_by')
+            if order_by:
+                try:
+                    qs = ModelQuerySetForOrderingAndSearchMVS.apply_ordering_multifields(qs, order_by)
+                except ValidationException:
+                    raise
+                except Exception:
+                    raise ValidationException(message='معامل الترتيب غير صالح.')
+        else:
+            qs = super().get_queryset()
+
+        user = getattr(self.request, 'user', None)
         action_name = getattr(self, 'action', None)
 
         if not user or not user.is_authenticated:
@@ -333,8 +361,14 @@ class QuestionReviewMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, 
             if status_val not in (None, ''):
                 qs = qs.filter(status=status_val)
             else:
-                # Default monitoring view focuses on active review & final/returned questions (excluding private drafts)
-                qs = qs.exclude(status=Question.StatusChoices.DRAFT)
+                # Default monitoring view focuses on active review & final/returned questions
+                # (excluding private drafts and incomplete bulk-imported questions)
+                qs = qs.exclude(
+                    status__in=[
+                        Question.StatusChoices.DRAFT,
+                        Question.StatusChoices.IMPORTED,
+                    ]
+                )
 
             reviewer_filter = params.get('current_reviewer') or params.get('reviewer_id')
             if reviewer_filter and str(reviewer_filter).isdigit():

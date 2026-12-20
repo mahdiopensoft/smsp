@@ -128,9 +128,9 @@
               <!-- Optional Subject Binding when a specific sector is chosen -->
               <v-col v-if="form.institution_type === 'school'" cols="12" md="6">
                 <auto-list
+                  :key="`wf-school-subj-${editingId || 'new'}`"
                   v-model="form.school_subject"
-                  name="Subject"
-                  :param="{ institution_type: 'school' }"
+                  name="SchoolSubject"
                   label="تخصيص لمادة مدرسية محددة (اختياري)"
                   cols="12"
                   class="pa-0 mb-1"
@@ -139,9 +139,9 @@
               </v-col>
               <v-col v-else-if="form.institution_type === 'university'" cols="12" md="6">
                 <auto-list
+                  :key="`wf-univ-subj-${editingId || 'new'}`"
                   v-model="form.university_subject"
-                  name="Subject"
-                  :param="{ institution_type: 'university' }"
+                  name="UniversitySubject"
                   label="تخصيص لمقرر جامعي محدد (اختياري)"
                   cols="12"
                   class="pa-0 mb-1"
@@ -150,6 +150,7 @@
               </v-col>
               <v-col v-else-if="form.institution_type === 'institute'" cols="12" md="6">
                 <auto-list
+                  :key="`wf-inst-subj-${editingId || 'new'}`"
                   v-model="form.institute_subject"
                   name="InstituteSubject"
                   label="تخصيص لمادة تدريبية محددة (اختياري)"
@@ -390,16 +391,24 @@
       </template>
     </CustomDialog>
 
-    <!-- Quick Create Reviewer / Author User Account Dialog -->
-    <CustomDialog
-      v-model="createUserDialog"
-      width="520"
-      height="auto"
-      title="إنشاء حساب محكّم / مُعدّ جديد"
-      subTitle="يتم إنشاء المستخدم ومنحه صلاحيات الشاشات المناسبة تلقائياً"
-      :showClose="true"
-    >
-      <div class="pa-2">
+    <!-- Compact Quick Create Reviewer / Author User Account Dialog -->
+    <v-dialog v-model="createUserDialog" max-width="540">
+      <v-card rounded="xl" class="pa-5">
+        <div class="d-flex align-center justify-space-between pb-3 mb-4 border-b">
+          <div class="d-flex align-center gap-3">
+            <v-avatar size="40" color="primary" variant="tonal" rounded="lg">
+              <v-icon size="22" color="primary">mdi-account-plus-outline</v-icon>
+            </v-avatar>
+            <div>
+              <div class="text-subtitle-1 font-weight-bold">إنشاء حساب محكّم / مُعدّ جديد</div>
+              <div class="text-caption text-medium-emphasis">
+                يتم إنشاء المستخدم ومنحه صلاحيات الشاشات المناسبة تلقائياً
+              </div>
+            </div>
+          </div>
+          <v-btn icon="mdi-close" variant="text" size="small" @click="createUserDialog = false" />
+        </div>
+
         <v-row dense>
           <v-col cols="12" sm="6">
             <v-text-field
@@ -435,7 +444,7 @@
           <v-col cols="12" sm="6">
             <v-text-field
               v-model="newUserForm.password"
-              label="كلمة المرور *"
+              label="كلمة المرور * (4 أحرف على الأقل)"
               type="password"
               variant="outlined"
               density="compact"
@@ -456,48 +465,55 @@
             />
           </v-col>
         </v-row>
-      </div>
-      <template #actions>
-        <custom-btn
-          label="إلغاء"
-          variant="text"
-          :click="() => createUserDialog = false"
-        />
-        <custom-btn
-          type="add"
-          label="إنشاء الحساب وإسناده"
-          icon="mdi-account-check-outline"
-          color="primary"
-          class="font-weight-bold px-5"
-          :loading="creatingUser"
-          :click="submitCreateUser"
-        />
-      </template>
-    </CustomDialog>
 
-    <!-- Delete Confirmation Dialog -->
-    <CustomDialog
-      v-model="deleteDialog"
-      width="460"
-      height="auto"
-      title="تأكيد حذف مسار الاعتماد"
-      :showClose="true"
-    >
-      <div class="pa-2 text-body-2">
-        هل أنت متأكد من حذف مسار الاعتماد <strong>«{{ deletingItem?.name }}»</strong>؟
-      </div>
-      <template #actions>
-        <custom-btn label="إلغاء" variant="text" :click="() => deleteDialog = false" />
-        <custom-btn
-          type="del"
-          label="تأكيد الحذف"
-          color="error"
-          class="font-weight-bold px-5"
-          :loading="deleting"
-          :click="executeDelete"
-        />
-      </template>
-    </CustomDialog>
+        <div class="d-flex align-center justify-end gap-2 mt-5 pt-3 border-t">
+          <custom-btn
+            type="cancel"
+            label="إلغاء"
+            variant="text"
+            :click="() => createUserDialog = false"
+          />
+          <custom-btn
+            type="add"
+            label="إنشاء الحساب وإسناده"
+            icon="mdi-account-check-outline"
+            color="primary"
+            class="font-weight-bold px-5"
+            :loading="creatingUser"
+            :click="submitCreateUser"
+          />
+        </div>
+      </v-card>
+    </v-dialog>
+
+    <!-- Compact Delete Confirmation Dialog -->
+    <v-dialog v-model="deleteDialog" max-width="460">
+      <v-card rounded="xl" class="pa-5">
+        <div class="d-flex align-center gap-3 mb-3">
+          <v-avatar size="40" color="error" variant="tonal" rounded="lg">
+            <v-icon size="22" color="error">mdi-delete-alert-outline</v-icon>
+          </v-avatar>
+          <div>
+            <div class="text-subtitle-1 font-weight-bold">تأكيد حذف مسار الاعتماد</div>
+            <div class="text-caption text-medium-emphasis">لن يُسمح بالحذف إذا كانت هناك أسئلة قيد المراجعة على المسار</div>
+          </div>
+        </div>
+        <p class="text-body-2 text-medium-emphasis mb-4">
+          هل أنت متأكد من حذف مسار الاعتماد <strong>«{{ deletingItem?.name }}»</strong>؟
+        </p>
+        <div class="d-flex align-center justify-end gap-2 pt-3 border-t">
+          <custom-btn type="cancel" label="إلغاء" variant="text" :click="() => deleteDialog = false" />
+          <custom-btn
+            type="del"
+            label="تأكيد الحذف"
+            color="error"
+            class="font-weight-bold px-5"
+            :loading="deleting"
+            :click="executeDelete"
+          />
+        </div>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
@@ -581,7 +597,8 @@ export default {
     },
   },
   async mounted() {
-    await Promise.all([this.loadWorkflows(), this.fetchEligibleReviewers()])
+    // custom-data-table automatically triggers initial loadWorkflows() on mount
+    await this.fetchEligibleReviewers()
   },
   methods: {
     getScopeLabel(val) {
@@ -796,11 +813,13 @@ export default {
       } catch (err) {
         const data = err?.response?.data
         const msg =
+          data?.details?.stages ||
+          data?.details?.detail ||
           data?.stages ||
           data?.detail ||
           data?.message ||
           (typeof data === 'string' ? data : 'تعذّر حفظ مسار الاعتماد. تحقق من البيانات المدخلة.')
-        this.$alert?.('error', { message: Array.isArray(msg) ? msg.join(' ') : String(msg) })
+        this.$alert?.('errorData', { message: Array.isArray(msg) ? msg.join(' ') : String(msg) })
       } finally {
         this.saving = false
       }
@@ -821,6 +840,10 @@ export default {
     async submitCreateUser() {
       if (!this.newUserForm.first_name.trim() || !this.newUserForm.username.trim() || !this.newUserForm.password.trim()) {
         this.$alert?.('warning', { message: 'يرجى تعبئة الاسم واسم المستخدم وكلمة المرور.' })
+        return
+      }
+      if (this.newUserForm.password.trim().length < 4) {
+        this.$alert?.('warning', { message: 'كلمة المرور يجب أن تتكون من 4 أحرف على الأقل.' })
         return
       }
       this.creatingUser = true
@@ -845,7 +868,7 @@ export default {
         this.$alert?.('success', { message: res?.message || 'تم إنشاء حساب المستخدم بنجاح.' })
       } catch (err) {
         const msg = err?.response?.data?.message || err?.response?.data?.detail || 'فشل إنشاء حساب المستخدم.'
-        this.$alert?.('error', { message: msg })
+        this.$alert?.('errorData', { message: msg })
       } finally {
         this.creatingUser = false
       }
@@ -866,8 +889,15 @@ export default {
         this.$alert?.('success', { message: 'تم حذف مسار الاعتماد بنجاح.' })
         await this.loadWorkflows()
       } catch (err) {
-        const msg = err?.response?.data?.detail || err?.response?.data?.message || 'لا يمكن حذف المسار.'
-        this.$alert?.('error', { message: msg })
+        const data = err?.response?.data
+        const rawMsg =
+          data?.details?.detail ||
+          data?.details?.message ||
+          data?.detail ||
+          data?.message ||
+          'لا يمكن حذف المسار.'
+        const msg = Array.isArray(rawMsg) ? rawMsg.join(' ') : String(rawMsg)
+        this.$alert?.('errorData', { message: msg })
       } finally {
         this.deleting = false
       }
