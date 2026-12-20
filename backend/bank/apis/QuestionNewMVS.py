@@ -38,10 +38,14 @@ class QuestionNewMVS(RequestContextSerializerMixin, AllMVS):
         'lesson__unit__semester_subject__fk_specialization__fk_section',
         'lesson__unit__semester_subject__semester',
         'school_lesson',
+        'school_lesson__school_subject',
         'school_lesson__unit',
+        'school_lesson__unit__school_subject',
+        'school_lesson__unit__class_subject__school_subject',
         'school_lesson__unit__class_subject__subject',
         'school_lesson__unit__class_subject__class_track__level',
         'institute_lesson',
+        'institute_lesson__subject',
         'institute_lesson__unit',
         'institute_lesson__unit__subject__field',
         'createdBy',
@@ -111,16 +115,14 @@ class QuestionNewMVS(RequestContextSerializerMixin, AllMVS):
             raise PermissionDenied("لا تملك صلاحية تعديل هذا السؤال.")
 
         requested_status = serializer.validated_data.get('status') or self.request.data.get('status')
-        should_submit = (
+        is_submittable_status = instance.status in (
+            Question.StatusChoices.DRAFT,
+            Question.StatusChoices.REJECTED,
+            Question.StatusChoices.IMPORTED,
+        )
+        should_submit = is_submittable_status and (
             bool(self.request.data.get('submit_for_review'))
-            or (
-                requested_status == Question.StatusChoices.PENDING
-                and instance.status in (
-                    Question.StatusChoices.DRAFT,
-                    Question.StatusChoices.REJECTED,
-                    Question.StatusChoices.IMPORTED,
-                )
-            )
+            or requested_status == Question.StatusChoices.PENDING
         )
 
         # Prevent raw status tampering to APPROVED or unauthorized status jumps
@@ -271,8 +273,14 @@ class QuestionNewMVS(RequestContextSerializerMixin, AllMVS):
                     class_sub = getattr(unit, 'class_subject', None)
                     school_sub = getattr(unit, 'school_subject', None)
                     if class_sub:
-                        data['fk_subject'] = class_sub.subject_id
-                        data['subject_id'] = class_sub.subject_id
+                        resolved_sub_id = (
+                            getattr(class_sub, 'school_subject_id', None)
+                            or getattr(class_sub, 'subject_id', None)
+                            or getattr(school_sub, 'id', None)
+                            or data.get('subject_id')
+                        )
+                        data['fk_subject'] = resolved_sub_id
+                        data['subject_id'] = resolved_sub_id
                         if getattr(class_sub, 'semester_id', None):
                             data['semester_id'] = class_sub.semester_id
                         if getattr(class_sub, 'class_track', None):
@@ -329,15 +337,23 @@ class QuestionNewMVS(RequestContextSerializerMixin, AllMVS):
 
         # Fallback 2: If school fields are missing, try resolving from subject ONLY for school questions
         if target_inst == 'school' and not data.get('class_track_id'):
-            sub_id = data.get('subject_id') or getattr(lesson, 'subject_id', None)
+            sub_id = (
+                data.get('subject_id')
+                or getattr(lesson, 'school_subject_id', None)
+                or getattr(lesson, 'subject_id', None)
+            )
             if sub_id:
+                from django.db.models import Q
                 from academic.models.schools.SchoolClassSubject import SchoolClassSubject
-                cs = SchoolClassSubject.objects.filter(subject_id=sub_id).select_related(
+                cs = SchoolClassSubject.objects.filter(
+                    Q(school_subject_id=sub_id) | Q(subject_id=sub_id)
+                ).select_related(
                     'class_track__level'
                 ).first()
                 if cs:
-                    data['subject_id'] = cs.subject_id
-                    data['fk_subject'] = cs.subject_id
+                    resolved_sub_id = cs.school_subject_id or cs.subject_id or sub_id
+                    data['subject_id'] = resolved_sub_id
+                    data['fk_subject'] = resolved_sub_id
                     if getattr(cs, 'semester_id', None) and not data.get('semester_id'):
                         data['semester_id'] = cs.semester_id
                     if cs.class_track:

@@ -67,7 +67,10 @@ def _determine_question_type(raw_type, raw_correct, options):
 
     # Auto-detection heuristics:
     ans_clean = _clean_str(raw_correct).lower()
-    if ans_clean in ['صح', 'صواب', 'نعم', 'true', 'خطأ', 'خطا', 'لا', 'false']:
+    if ans_clean in ['صح', 'صواب', 'نعم', 'true', 'خطأ', 'خطا', 'لا', 'false', 'ص', 'خ']:
+        return Question.TypeChoices.TRUE_FALSE
+
+    if not options and ans_clean in ['1', '2', '0', 't', 'f']:
         return Question.TypeChoices.TRUE_FALSE
 
     if any(sep in ans_clean for sep in [',', ';', '،', ' و ']):
@@ -164,7 +167,43 @@ class QuestionImportMVS(AllMVS):
         if created_by:
             user_display_name = f"{created_by.first_name or ''} {created_by.last_name or ''}".strip() or created_by.username
         file_name = getattr(file, 'name', 'قائمة أسئلة جاهزة')
-        institution_type = req_data.get('institution_type', 'school')
+        institution_type = (req_data.get('institution_type') or 'school').strip().lower()
+
+        # Resolve the lesson FK strictly according to the selected institution sector
+        # (prevents FK violations when a SchoolLesson / InstituteLesson ID is sent).
+        try:
+            lesson_pk = int(lesson_id)
+        except (ValueError, TypeError):
+            return Response(
+                {"success": False, "message": "معرّف الدرس المحدد غير صالح."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        lesson_fk_kwargs = {'lesson_id': None, 'school_lesson_id': None, 'institute_lesson_id': None}
+        if institution_type == 'school':
+            from academic.models.schools.SchoolLesson import SchoolLesson
+            if not SchoolLesson.objects.filter(id=lesson_pk, is_deleted=False).exists():
+                return Response(
+                    {"success": False, "message": "الدرس المدرسي المحدد غير موجود."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            lesson_fk_kwargs['school_lesson_id'] = lesson_pk
+        elif institution_type == 'institute':
+            from academic.models.institutes.InstituteLesson import InstituteLesson
+            if not InstituteLesson.objects.filter(id=lesson_pk, is_deleted=False).exists():
+                return Response(
+                    {"success": False, "message": "درس المعهد المحدد غير موجود."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            lesson_fk_kwargs['institute_lesson_id'] = lesson_pk
+        else:
+            from academic.models.universities.UniversityLesson import UniversityLesson
+            if not UniversityLesson.objects.filter(id=lesson_pk, is_deleted=False).exists():
+                return Response(
+                    {"success": False, "message": "الدرس الجامعي المحدد غير موجود."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            lesson_fk_kwargs['lesson_id'] = lesson_pk
 
         # Standardized questions rows list: each dict has text, options, raw_correct, raw_type, mark, difficulty, bloom, time
         standardized_rows = []
@@ -353,7 +392,7 @@ class QuestionImportMVS(AllMVS):
                         expected_time_minutes=q_time,
                         status=Question.StatusChoices.PENDING,
                         institution_type=institution_type,
-                        lesson_id=lesson_id,
+                        **lesson_fk_kwargs,
                         createdBy=created_by,
                         import_session=import_session,
                         isTrue=is_true_field,

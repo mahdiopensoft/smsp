@@ -198,12 +198,21 @@ const vuetify = createVuetify({
       },
     },
     VSelect: {
+      noDataText: 'لا توجد بيانات متاحة',
       clearIconProps: {
         'aria-label': 'مسح الاختيار',
         role: 'button',
       },
     },
     VAutocomplete: {
+      noDataText: 'لا توجد بيانات متاحة',
+      clearIconProps: {
+        'aria-label': 'مسح الاختيار',
+        role: 'button',
+      },
+    },
+    VCombobox: {
+      noDataText: 'لا توجد بيانات متاحة',
       clearIconProps: {
         'aria-label': 'مسح الاختيار',
         role: 'button',

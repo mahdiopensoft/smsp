@@ -68,7 +68,7 @@
           <div class="qa-custody-card">
             <div class="qa-custody-top">
               <div class="qa-custody-icon" :class="question.last_modified_by ? 'is-warning' : 'is-neutral'">
-                <v-icon size="20">mdi-pencil-clock-outline</v-icon>
+                <v-icon size="20">mdi-pencil-outline</v-icon>
               </div>
               <div class="qa-custody-meta">
                 <div class="qa-custody-label">آخر تعديل</div>
@@ -244,10 +244,10 @@
     <template #actions>
       <div class="d-flex align-center justify-end w-100 gap-2 pa-1">
         <custom-btn
+          type="cancel"
           label="إغلاق"
-          color="secondary"
           variant="text"
-          class="font-weight-bold px-5"
+          class="font-weight-bold"
           :click="() => $emit('update:modelValue', false)"
         />
       </div>

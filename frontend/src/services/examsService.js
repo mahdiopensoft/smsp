@@ -1,6 +1,7 @@
 import api from './api'
 
 const BASE = 'api/exams/'
+const _inflightExamDetails = new Map()
 
 export const examsService = {
     // ========================================================
@@ -42,8 +43,18 @@ export const examsService = {
     // Endpoint: api/exams/exam-models/
     // ========================================================
     async getExamModelsDetails(examId, params = {}) {
-        const { data } = await api.get(`${BASE}exam-models/${examId}/details/`, { params })
-        return data
+        const key = `${examId}:${JSON.stringify(params || {})}`
+        if (_inflightExamDetails.has(key)) {
+            return _inflightExamDetails.get(key)
+        }
+        const promise = api
+            .get(`${BASE}exam-models/${examId}/details/`, { params })
+            .then(({ data }) => data)
+            .finally(() => {
+                _inflightExamDetails.delete(key)
+            })
+        _inflightExamDetails.set(key, promise)
+        return promise
     },
 
     async getExamVersionQuestions(examId, versionId) {

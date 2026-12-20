@@ -866,6 +866,7 @@
 
               <!-- Common: Unit, Lesson -->
               <auto-list
+                :key="`unit-${academicContext.institution_type}-${sectorSwitchKey}`"
                 v-model="academicContext.unitId"
                 name="UnitBySubject"
                 :param="formUnitParam"
@@ -876,6 +877,7 @@
                 @update:model-value="onUnitChange"
               />
               <auto-list
+                :key="`lesson-${academicContext.institution_type}-${sectorSwitchKey}`"
                 v-model="academicContext.lessonId"
                 name="LessonByUnit"
                 :param="formLessonParam"
@@ -909,6 +911,7 @@
                   name="LocalTextOption"
                   :objects="objectiveAutoListItems"
                   label="اختر هدف الوحدة أو الدرس المرتبط بالسؤال"
+                  no-data-text="لا توجد أهداف مسجلة لهذه الوحدة/الدرس"
                   cols="12"
                   :add="false"
                   :multiple="true"
@@ -1060,6 +1063,9 @@
                   </template>
                 </div>
               </div>
+              <div v-else-if="workflowLoading || isLoadingQuestion" class="text-caption text-medium-emphasis">
+                جاري التحقق من مسار الاعتماد...
+              </div>
               <div v-else class="text-caption text-warning">
                 لم يتم ضبط مسار اعتماد نشط بعد؛ يمكنك الحفظ كمسودة لحين تهيئة المسار.
               </div>
@@ -1068,9 +1074,11 @@
             <custom-btn
               type="add"
               :label="isEditMode
-                ? (editingQuestionStatus === 'مرفوض' ? 'حفظ التعديلات وإعادة الإرسال للمراجعة' : 'حفظ وإرسال للمراجعة')
+                ? (editingQuestionStatus === 'قيد المراجعة'
+                  ? 'حفظ التعديلات'
+                  : (editingQuestionStatus === 'مرفوض' ? 'حفظ التعديلات وإعادة الإرسال للمراجعة' : 'حفظ وإرسال للمراجعة'))
                 : (questions.length > 1 ? `حفظ وإرسال جميع الأسئلة (${questions.length})` : 'حفظ وإرسال للمراجعة')"
-              :icon="isEditMode ? 'mdi-send-check' : 'mdi-send'"
+              :icon="isEditMode ? (editingQuestionStatus === 'قيد المراجعة' ? 'mdi-content-save-check-outline' : 'mdi-send-check') : 'mdi-send'"
               color="primary"
               class="font-weight-bold mb-3 w-100"
               :disabled="saving || (isEditMode && !editingCanEdit)"
@@ -1079,6 +1087,7 @@
             />
 
             <custom-btn
+              v-if="!(isEditMode && editingQuestionStatus === 'قيد المراجعة')"
               type="save"
               :label="isEditMode ? 'حفظ التعديلات كمسودة' : 'حفظ كمسودة'"
               icon="mdi-content-save-outline"
@@ -1245,6 +1254,11 @@ export default {
       editingCanEdit: true,
       resolvedWorkflow: null,
       resolvedStages: [],
+      workflowLoading: false,
+      sectorSwitchKey: 0,
+      _workflowTimer: null,
+      _lastWorkflowKey: null,
+      _workflowResolvedOnce: false,
 
       activeQuestionIndex: 0,
       activeImageQuestionIndex: null,
@@ -1510,12 +1524,19 @@ export default {
       await this.loadQuestionForEdit(this.editId);
     } else {
       this.restorePersistedAcademicAndSpecs();
-      this.refreshResolvedWorkflow();
+      this.refreshResolvedWorkflow(true);
     }
   },
 
   mounted() {
     ensureKaTeXLoaded();
+  },
+
+  beforeUnmount() {
+    if (this._workflowTimer) {
+      clearTimeout(this._workflowTimer);
+      this._workflowTimer = null;
+    }
   },
 
   methods: {
@@ -1945,84 +1966,60 @@ export default {
     onInstitutionTypeToggle(newType) {
       if (this.isLoadingQuestion) return;
       const targetType = newType || this.academicContext.institution_type;
+      if (targetType === this._currentActiveType) return;
 
-      const currentType = this._currentActiveType || "school";
-      if (currentType === "university") {
-        this.universityState = {
-          collegeId: this.academicContext.collegeId,
-          departmentId: this.academicContext.departmentId,
-          specializationId: this.academicContext.specializationId,
-          semesterSubjectId: this.academicContext.semesterSubjectId,
-          unitId: this.academicContext.unitId,
-          lessonId: this.academicContext.lessonId,
-          learningOutcomeId: this.academicContext.learningOutcomeId,
-        };
-      } else if (currentType === "institute") {
-        this.instituteState = {
-          instituteFieldId: this.academicContext.instituteFieldId,
-          instituteEducationSystemId: this.academicContext.instituteEducationSystemId,
-          instituteSpecializationId: this.academicContext.instituteSpecializationId,
-          instituteCurriculumId: this.academicContext.instituteCurriculumId,
-          instituteSubjectId: this.academicContext.instituteSubjectId,
-          unitId: this.academicContext.unitId,
-          lessonId: this.academicContext.lessonId,
-          learningOutcomeId: this.academicContext.learningOutcomeId,
-        };
-      } else {
-        this.schoolState = {
-          stageId: this.academicContext.stageId,
-          classTrackId: this.academicContext.classTrackId,
-          subjectId: this.academicContext.subjectId,
-          semesterId: this.academicContext.semesterId,
-          unitId: this.academicContext.unitId,
-          lessonId: this.academicContext.lessonId,
-          learningOutcomeId: this.academicContext.learningOutcomeId,
-        };
-      }
-
+      this.isPreservingState = true;
       this._currentActiveType = targetType;
 
-      if (targetType === "university") {
-        this.academicContext.collegeId = this.universityState.collegeId;
-        this.academicContext.departmentId = this.universityState.departmentId;
-        this.academicContext.specializationId = this.universityState.specializationId;
-        this.academicContext.semesterSubjectId = this.universityState.semesterSubjectId;
-        this.academicContext.subjectId = this.universityState.semesterSubjectId;
-        this.academicContext.unitId = this.universityState.unitId;
-        this.academicContext.lessonId = this.universityState.lessonId;
-        this.academicContext.learningOutcomeId = this.universityState.learningOutcomeId;
-      } else if (targetType === "institute") {
-        this.academicContext.instituteFieldId = this.instituteState.instituteFieldId;
-        this.academicContext.instituteEducationSystemId = this.instituteState.instituteEducationSystemId;
-        this.academicContext.instituteSpecializationId = this.instituteState.instituteSpecializationId;
-        this.academicContext.instituteCurriculumId = this.instituteState.instituteCurriculumId;
-        this.academicContext.instituteSubjectId = this.instituteState.instituteSubjectId;
-        this.academicContext.subjectId = this.instituteState.instituteSubjectId;
-        this.academicContext.unitId = this.instituteState.unitId;
-        this.academicContext.lessonId = this.instituteState.lessonId;
-        this.academicContext.learningOutcomeId = this.instituteState.learningOutcomeId;
-      } else {
-        this.academicContext.stageId = this.schoolState.stageId;
-        this.academicContext.classTrackId = this.schoolState.classTrackId;
-        this.academicContext.subjectId = this.schoolState.subjectId;
-        this.academicContext.semesterId = this.schoolState.semesterId;
-        this.academicContext.unitId = this.schoolState.unitId;
-        this.academicContext.lessonId = this.schoolState.lessonId;
-        this.academicContext.learningOutcomeId = this.schoolState.learningOutcomeId;
+      // Clear all cross-sector academic selections so switching sectors never leaves
+      // stale numeric IDs in freshly mounted dropdowns.
+      this.academicContext.stageId = null;
+      this.academicContext.classTrackId = null;
+      this.academicContext.subjectId = null;
+      this.academicContext.semesterId = null;
+      this.academicContext.collegeId = null;
+      this.academicContext.departmentId = null;
+      this.academicContext.specializationId = null;
+      this.academicContext.semesterSubjectId = null;
+      this.academicContext.instituteFieldId = null;
+      this.academicContext.instituteEducationSystemId = null;
+      this.academicContext.instituteSpecializationId = null;
+      this.academicContext.instituteCurriculumId = null;
+      this.academicContext.instituteSubjectId = null;
+      this.academicContext.unitId = null;
+      this.academicContext.lessonId = null;
+      this.academicContext.learningOutcomeId = null;
+
+      this._lastCollegeId = null;
+      this._lastDepartmentId = null;
+      this._lastSpecializationId = null;
+      this._lastSemesterSubjectId = null;
+      this._lastStageId = null;
+      this._lastClassTrackId = null;
+      this._lastSubjectId = null;
+      this._lastSemesterId = null;
+      this._lastUnitId = null;
+      this._lastUnitParamKey = null;
+      this._stableUnitParam = null;
+      this._lastLessonParamKey = null;
+      this._stableLessonParam = null;
+      this._lastInstituteSpecKey = null;
+      this._stableInstituteSpecParam = null;
+      this._lastInstituteSubjectKey = null;
+      this._stableInstituteSubjectParam = null;
+
+      this.availableObjectives = [];
+      if (targetType !== "school" && this.currentActiveQuestion) {
+        this.currentActiveQuestion.schoolObjectives = [];
       }
 
-      this._lastCollegeId = this.academicContext.collegeId;
-      this._lastDepartmentId = this.academicContext.departmentId;
-      this._lastSpecializationId = this.academicContext.specializationId;
-      this._lastSemesterSubjectId = this.academicContext.semesterSubjectId;
-      this._lastStageId = this.academicContext.stageId;
-      this._lastClassTrackId = this.academicContext.classTrackId;
-      this._lastSubjectId = this.academicContext.subjectId;
-      this._lastSemesterId = this.academicContext.semesterId;
-      this._lastUnitId = this.academicContext.unitId;
+      this.sectorSwitchKey += 1;
 
-      this.persistAcademicAndSpecs();
-      this.refreshResolvedWorkflow();
+      this.$nextTick(() => {
+        this.isPreservingState = false;
+        this.persistAcademicAndSpecs();
+        this.refreshResolvedWorkflow();
+      });
     },
 
     onStageChange() {
@@ -2265,8 +2262,13 @@ export default {
     },
 
     // === PERSISTENCE & WORKFLOW RESOLUTION HELPERS ===
-    async refreshResolvedWorkflow() {
-      try {
+    refreshResolvedWorkflow(immediate = false) {
+      if (this._workflowTimer) {
+        clearTimeout(this._workflowTimer);
+        this._workflowTimer = null;
+      }
+
+      const execute = async () => {
         const inst = this.academicContext.institution_type || "school";
         const subj =
           inst === "university"
@@ -2274,16 +2276,43 @@ export default {
             : inst === "institute"
               ? (this.academicContext.instituteSubjectId || this.academicContext.subjectId)
               : this.academicContext.subjectId;
-        const res = await bankService.resolveApprovalWorkflow({
-          institution_type: inst,
-          ...(subj ? { subject: subj } : {}),
-        });
-        this.resolvedWorkflow = res?.has_workflow ? res.workflow : null;
-        this.resolvedStages = res?.stages || [];
-      } catch (e) {
-        this.resolvedWorkflow = null;
-        this.resolvedStages = [];
+        const key = `${inst}:${subj || ""}`;
+
+        if (!immediate && this._workflowResolvedOnce && key === this._lastWorkflowKey) {
+          return;
+        }
+        this._lastWorkflowKey = key;
+        this.workflowLoading = true;
+
+        try {
+          const res = await bankService.resolveApprovalWorkflow({
+            institution_type: inst,
+            ...(subj ? { subject: subj } : {}),
+          });
+          // Ignore stale response if context changed mid-flight
+          if (this._lastWorkflowKey !== key) return;
+          this.resolvedWorkflow = res?.has_workflow ? res.workflow : null;
+          this.resolvedStages = res?.stages || [];
+          this._workflowResolvedOnce = true;
+        } catch (e) {
+          if (this._lastWorkflowKey !== key) return;
+          this.resolvedWorkflow = null;
+          this.resolvedStages = [];
+          this._workflowResolvedOnce = true;
+        } finally {
+          if (this._lastWorkflowKey === key) {
+            this.workflowLoading = false;
+          }
+        }
+      };
+
+      if (immediate) {
+        return execute();
       }
+      this._workflowTimer = setTimeout(() => {
+        this._workflowTimer = null;
+        execute();
+      }, 150);
     },
 
     persistAcademicAndSpecs() {
@@ -2540,7 +2569,7 @@ export default {
           institution_type: this.academicContext.institution_type,
         } : null;
 
-        this.refreshResolvedWorkflow();
+        this.refreshResolvedWorkflow(true);
 
         const answers = q.answers || q.options || [];
         if (answers.length > 0) {
@@ -2578,7 +2607,7 @@ export default {
 
       if (!this.isContextComplete) {
         this.$alert("errorData", {
-          message: "يرجى إكمال تحديد المادة والوحدة والدرس في العمود الجانبي لحفظ الأسئلة",
+          message: "يرجى إكمال تحديد التصنيف الأكاديمي (المادة والوحدة والدرس) قبل حفظ السؤال",
         });
         return;
       }
@@ -2631,11 +2660,12 @@ export default {
             });
           }
 
+          const isAlreadyPending = this.editingQuestionStatus === "قيد المراجعة";
           const payload = {
             content: q.text,
             questionType: this.mapQuestionType(q.type),
-            status: status,
-            submit_for_review: status === "قيد المراجعة",
+            status: isAlreadyPending ? "قيد المراجعة" : status,
+            submit_for_review: status === "قيد المراجعة" && !isAlreadyPending,
             institution_type: this.academicContext.institution_type || "school",
             lesson: this.academicContext.lessonId,
             difficulty: q.difficulty,
@@ -2652,9 +2682,9 @@ export default {
           const updated = await bankService.updateQuestion(this.editId, payload);
           const stageInfo = updated?.approval_summary;
           const editMsg =
-            status === "قيد المراجعة" && stageInfo?.current_stage_name
+            status === "قيد المراجعة" && !isAlreadyPending && stageInfo?.current_stage_name
               ? `تم حفظ التعديلات وإرسال السؤال إلى: ${stageInfo.current_stage_name}${stageInfo.current_reviewer_name ? ` (${stageInfo.current_reviewer_name})` : ""}`
-              : "تم تحديث السؤال بنجاح";
+              : "تم حفظ التعديلات بنجاح";
           this.$alert("success", { message: editMsg });
           this.$navigateTo({ name: "question-bank", blank: false });
           return;
@@ -2726,9 +2756,12 @@ export default {
         this.$alert("success", { message: successMsg });
         this.$navigateTo({ name: "question-bank", blank: false });
       } catch (err) {
+        const resData = err?.response?.data;
         const backendMsg =
-          err?.response?.data?.message ||
-          err?.response?.data?.detail ||
+          resData?.details?.message ||
+          resData?.details?.detail ||
+          resData?.message ||
+          resData?.detail ||
           "حدث خطأ أثناء حفظ السؤال";
         this.$alert("errorData", { message: backendMsg });
         console.error(err);

@@ -1,4 +1,9 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from OpenSoftCoreV41.utils.model_view_set.query_set import QuerySetForOrderingAndSearchMVS
+from OpenSoftCoreV41.utils.services.ordering import ModelQuerySetForOrderingAndSearchMVS
+from OpenSoftCoreV41.utils.services.deletion_service_for_api import DeletionService
+from OpenSoftCoreV41.utils.helpers.exceptions import ValidationException
+from OpenSoftCoreV41.utils.helpers.exceptions.response_handler import ResponseHandler
 from bank.apis.mixins import QuestionAuditTrailMixin, RequestContextSerializerMixin
 from bank.models.Question import Question
 from bank.models.QuestionMetrics import QuestionMetrics
@@ -33,6 +38,16 @@ class QuestionMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, AllMVS
         'list', 'filter_paginate', 'filter_by_field_paginate',
         'filter', 'filter_by_fields', 'second_list', 'all', 'select',
     )
+    QUESTION_TYPE_ALIASES = {
+        'single_choice': Question.TypeChoices.SINGLE_CHOICE,
+        'multiple_choice': Question.TypeChoices.MULTIPLE_CHOICE,
+        'true_false': Question.TypeChoices.TRUE_FALSE,
+        'essay': Question.TypeChoices.ESSAY,
+        'fill_blanks': Question.TypeChoices.FILL_BLANK,
+        'matching': Question.TypeChoices.MATCHING,
+        'ordering': Question.TypeChoices.ORDERING,
+        'case_study': Question.TypeChoices.CASE_STUDY,
+    }
 
     queryset = Question.objects.filter(source_origin=Question.SourceOriginChoices.BANK)
     serializer_class = QuestionSerializer
@@ -169,7 +184,42 @@ class QuestionMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, AllMVS
         instance = self.get_object()
         if instance.status in (Question.StatusChoices.PENDING, Question.StatusChoices.APPROVED) and not is_workflow_admin(request.user):
             raise PermissionDenied("لا يمكن حذف سؤال قيد المراجعة أو معتمد نهائياً.")
-        return super().destroy(request, *args, **kwargs)
+
+        # Preserve 409 Conflict protection when the question is actively referenced
+        # in generated exams or has active derived versions.
+        has_external_blockers = (
+            instance.exam_appearances.filter(is_deleted=False).exists()
+            or instance.versions.filter(is_deleted=False).exists()
+            or instance.version_records.filter(is_deleted=False).exists()
+            or instance.forked_from_versions.filter(is_deleted=False).exists()
+        )
+        if has_external_blockers:
+            return super().destroy(request, *args, **kwargs)
+
+        user = request.user if (request and request.user and request.user.is_authenticated) else None
+        with transaction.atomic():
+            # QuestionMetrics is a OneToOneField skipped by SoftDeleteModel's reverse manager scan
+            QuestionMetrics.objects.filter(question=instance, is_deleted=False).update(is_deleted=True)
+            # Cascade soft-delete cleanly to owned composition children (Answer, MatchingPair, etc.)
+            # while recording parent_log so OpenSoftCoreV41 restoration stays intact.
+            result = DeletionService.delete_single_object(
+                queryset=Question.objects.all_objects(),
+                obj_id=instance.pk,
+                force_delete=True,
+            )
+            if result["status"] in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT):
+                AuditLog.objects.create(
+                    user=user,
+                    action=AuditLog.ActionChoices.DELETE,
+                    resource_type='Question',
+                    resource_id=str(instance.id),
+                    description=f"نقل السؤال #{instance.id} إلى سلة المحذوفات",
+                )
+        return ResponseHandler._create_response(
+            data=result["data"],
+            status_code=result["status"],
+            success=result["status"] == status.HTTP_200_OK,
+        )
     filterset_fields = {
         'status': ['exact', 'in'],
         'difficulty': ['exact', 'in'],
@@ -284,8 +334,40 @@ class QuestionMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, AllMVS
         return qs.filter(institute_lesson_id__in=il_ids) if il_ids else qs.none()
 
     def get_queryset(self):
-        qs = self._with_optimized_relations(super().get_queryset())
         params = self.request.query_params
+        search_query = (params.get('search') or '').strip()
+
+        if search_query:
+            # AllMVS SearchUtils only matches CharField and skips TextField (Question.content).
+            # Bypass only QuerySetForOrderingAndSearchMVS for search requests while preserving
+            # standard ordering and applying forward-FK-only search across Question.content.
+            qs = super(QuerySetForOrderingAndSearchMVS, self).get_queryset()
+            order_by = params.get('sort_by')
+            if order_by:
+                try:
+                    qs = ModelQuerySetForOrderingAndSearchMVS.apply_ordering_multifields(qs, order_by)
+                except ValidationException:
+                    raise
+                except Exception:
+                    raise ValidationException(message='معامل الترتيب غير صالح.')
+
+            search_q = (
+                Q(content__icontains=search_query)
+                | Q(description__icontains=search_query)
+                | Q(school_lesson__name_ar__icontains=search_query)
+                | Q(school_lesson__school_subject__name_ar__icontains=search_query)
+                | Q(school_lesson__unit__class_subject__school_subject__name_ar__icontains=search_query)
+                | Q(lesson__name_ar__icontains=search_query)
+                | Q(institute_lesson__name_ar__icontains=search_query)
+            )
+            clean_id = search_query.lstrip('#')
+            if clean_id.isdigit():
+                search_q |= Q(id=int(clean_id))
+            qs = qs.filter(search_q)
+        else:
+            qs = super().get_queryset()
+
+        qs = self._with_optimized_relations(qs)
         user = getattr(self.request, 'user', None)
 
         # 0. Strict Author Ownership Scoping:
@@ -315,6 +397,8 @@ class QuestionMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, AllMVS
         for param_key in ('status', 'difficulty', 'questionType', 'bloomLevel'):
             val = params.get(param_key)
             if val not in (None, ''):
+                if param_key == 'questionType':
+                    val = self.QUESTION_TYPE_ALIASES.get(str(val).strip(), val)
                 qs = qs.filter(**{param_key: val})
 
         # 2. University Filters

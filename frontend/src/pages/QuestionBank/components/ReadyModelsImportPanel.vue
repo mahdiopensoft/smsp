@@ -2,8 +2,8 @@
   <div class="ready-models-import-panel">
     <v-row class="align-stretch">
       <!-- Right Sidebar: Exam Metadata & Upload Mode -->
-      <v-col cols="12" md="4" lg="3">
-        <v-card rounded="xl" variant="outlined" class="pa-5 h-100 bg-surface border">
+      <v-col cols="12" md="4" lg="4">
+        <v-card rounded="xl" variant="outlined" class="pa-4 pa-md-5 h-100 bg-surface border">
           <div class="d-flex align-center gap-2 mb-4 pb-3 border-b">
             <v-icon color="primary" size="20">mdi-file-cog-outline</v-icon>
             <h4 class="text-subtitle-2 font-weight-black mb-0">
@@ -75,9 +75,9 @@
                 class="w-100 d-flex"
                 @update:model-value="onInstitutionChange"
               >
-                <v-btn value="school" class="flex-grow-1 font-weight-bold text-caption">مدرسي</v-btn>
-                <v-btn value="university" class="flex-grow-1 font-weight-bold text-caption">جامعي</v-btn>
-                <v-btn value="institute" class="flex-grow-1 font-weight-bold text-caption">معاهد</v-btn>
+                <v-btn value="school" class="flex-grow-1 font-weight-bold text-caption px-2" style="min-width: 0;">مدرسي</v-btn>
+                <v-btn value="university" class="flex-grow-1 font-weight-bold text-caption px-2" style="min-width: 0;">جامعي</v-btn>
+                <v-btn value="institute" class="flex-grow-1 font-weight-bold text-caption px-2" style="min-width: 0;">معاهد</v-btn>
               </v-btn-toggle>
             </div>
 
@@ -101,6 +101,7 @@
                   @update:model-value="onStageChange"
                 />
                 <auto-list
+                  :key="`rm-ct-${meta.stage || 'none'}`"
                   v-model="meta.class_track"
                   name="ClassTrackByStage"
                   :param="meta.stage"
@@ -111,6 +112,7 @@
                   @update:model-value="meta.subject = null"
                 />
                 <auto-list
+                  :key="`rm-subj-${meta.stage || 'none'}-${meta.class_track || 'none'}`"
                   v-model="meta.subject"
                   name="SchoolSubject"
                   :param="schoolSubjectParam"
@@ -211,13 +213,14 @@
               <v-col cols="12" class="pt-2">
                 <v-text-field
                   v-model="meta.title"
-                  label="عنوان الاختبار للنماذج (اختياري — يُولَّد تلقائياً)"
-                  placeholder="مثال: اختبار القرآن الكريم - الشهادة الأساسية 1446"
+                  label="عنوان الاختبار (اختياري)"
+                  placeholder="يُولَّد تلقائياً عند تركه فارغاً"
                   variant="outlined"
                   density="compact"
                   rounded="lg"
                   hide-details="auto"
-                  prepend-inner-icon="mdi-format-title"
+                  class="rm-clean-field"
+                  @update:model-value="autoFilledTitle = false"
                 />
               </v-col>
 
@@ -225,19 +228,37 @@
                 <v-text-field
                   v-model.number="meta.total_marks"
                   type="number"
-                  label="الدرجة الكلية (تُحسب تلقائياً من الملفات)"
-                  placeholder="تُحسب تلقائياً..."
+                  label="الدرجة الكلية (تُحسب تلقائياً)"
+                  placeholder="تُحسب من الملفات..."
                   variant="outlined"
                   density="compact"
                   rounded="lg"
                   hide-details="auto"
                   clearable
-                  prepend-inner-icon="mdi-star-circle-outline"
-                  @update:model-value="recomputeLocalAudit"
+                  class="rm-clean-field"
+                  @update:model-value="() => { autoFilledTotalMarks = false; recomputeLocalAudit() }"
                 />
-                <div v-if="computedMarksFromFiles" class="text-caption text-medium-emphasis mt-1">
-                  المحسوب تلقائياً من النماذج: <strong>{{ computedMarksFromFiles }}</strong> درجة
+                <div v-if="computedMarksSummaryText" class="text-caption text-medium-emphasis mt-1">
+                  المحسوب تلقائياً من النماذج: <strong>{{ computedMarksSummaryText }}</strong>
                 </div>
+              </v-col>
+
+              <!-- Notice when an Approved Ready-Made Exam already exists for same Year + Subject -->
+              <v-col v-if="existingApprovedMatches.length > 0 && existingDraftMatches.length === 0" cols="12" class="pt-3">
+                <v-alert
+                  type="info"
+                  variant="tonal"
+                  density="compact"
+                  rounded="xl"
+                  class="text-caption"
+                >
+                  <div class="font-weight-black mb-1">
+                    تنبيه: يوجد اختبار معتمد مسبقاً لهذه المادة ({{ existingApprovedMatches[0].models_count }} نموذج)
+                  </div>
+                  <div class="text-medium-emphasis">
+                    {{ existingApprovedMatches[0].title }} — الدرجة: {{ existingApprovedMatches[0].total_marks }} (معتمد ومجمّد)
+                  </div>
+                </v-alert>
               </v-col>
 
               <!-- Smart Duplicate-Exam Guard: detects existing draft Ready-Made exams for same Year + Subject -->
@@ -292,11 +313,11 @@
               class="w-100 d-flex"
               @update:model-value="applyCodePrefixToAllStaged"
             >
-              <v-btn value="M" class="flex-grow-1 font-weight-bold font-mono text-caption">
-                M01, M02...
+              <v-btn value="M" class="flex-grow-1 font-weight-bold font-mono text-caption px-2" style="min-width: 0;">
+                M01, M02
               </v-btn>
-              <v-btn value="PAT" class="flex-grow-1 font-weight-bold font-mono text-caption">
-                PAT01, PAT02...
+              <v-btn value="PAT" class="flex-grow-1 font-weight-bold font-mono text-caption px-2" style="min-width: 0;">
+                PAT01, PAT02
               </v-btn>
             </v-btn-toggle>
           </div>
@@ -304,7 +325,7 @@
       </v-col>
 
       <!-- Main Workspace: Upload Mode + Dropzone + Staging Queue + Validation Report -->
-      <v-col cols="12" md="8" lg="9">
+      <v-col cols="12" md="8" lg="8">
         <v-card rounded="xl" variant="outlined" class="pa-5 bg-surface border h-100 d-flex flex-column justify-space-between">
           <div>
             <!-- Guide & Official Excel Templates Strip above Delivery Method -->
@@ -365,7 +386,7 @@
                 variant="outlined"
                 density="compact"
                 rounded="lg"
-                class="w-100 d-flex flex-wrap"
+                class="w-100 delivery-mode-toggle"
               >
                 <v-btn value="ministry_package" class="flex-grow-1 font-weight-bold text-caption" prepend-icon="mdi-folder-zip-outline">
                   حزمة الوزارة (مجلد PATs أو ZIP)
@@ -439,7 +460,7 @@
                   color="primary"
                   :variant="importMode === 'ministry_package' ? 'flat' : 'outlined'"
                   class="font-weight-bold"
-                  :click="() => { $refs.folderInput.click() }"
+                  :click="triggerFolderPicker"
                 />
                 <custom-btn
                   type="show"
@@ -448,7 +469,7 @@
                   color="primary"
                   :variant="importMode === 'ministry_package' ? 'outlined' : 'flat'"
                   class="font-weight-bold"
-                  :click="() => { $refs.excelInput.click() }"
+                  :click="triggerExcelPicker"
                 />
               </div>
             </div>
@@ -534,10 +555,12 @@
                       </v-avatar>
                     </div>
                     <div
-                      class="text-h5 font-weight-black"
+                      class="text-subtitle-1 font-weight-black d-flex align-center gap-2 flex-wrap mt-1"
                       :class="auditSummary.total_errors > 0 ? 'text-error' : (auditSummary.total_warnings > 0 ? 'text-warning' : 'text-success')"
                     >
-                      {{ auditSummary.total_errors }} / {{ auditSummary.total_warnings }}
+                      <span>{{ auditSummary.total_errors }} خطأ</span>
+                      <span class="text-medium-emphasis">•</span>
+                      <span>{{ auditSummary.total_warnings }} تنبيه</span>
                     </div>
                   </div>
                 </v-col>
@@ -629,7 +652,7 @@
               </v-alert>
 
               <!-- Unified Staging Queue Data Table (custom-data-table) -->
-              <div class="rounded-2xl border-subtle overflow-hidden mb-4">
+              <div class="rounded-2xl border-subtle overflow-x-auto mb-4 rm-staged-table">
                 <custom-data-table
                   :headers="stagedTableHeaders"
                   :items="stagedTableItems"
@@ -737,7 +760,10 @@
               بانتظار رفع ملف أو أكثر من نماذج الإكسل...
             </div>
 
-            <div class="d-flex align-center gap-2 ms-auto">
+            <div class="d-flex align-center gap-3 ms-auto flex-wrap">
+              <span v-if="commitDisabledHint" class="text-caption text-warning-darken-2 font-weight-medium">
+                {{ commitDisabledHint }}
+              </span>
               <custom-btn
                 type="add"
                 :label="activeAppendExamId ? `إضافة (${stagedModels.length}) نماذج للاختبار` : `حفظ (${stagedModels.length}) نماذج جاهزة`"
@@ -928,8 +954,9 @@
                   </div>
 
                   <div class="q-meta-box q-meta-mark">
-                    <span class="font-mono font-weight-black">{{ q.mark }}</span>
-                    <span>{{ Number(q.mark) === 1 ? 'درجة' : (Number(q.mark) === 2 ? 'درجتان' : 'درجات') }}</span>
+                    <span v-if="Number(q.mark) === 1" class="font-weight-black">1 درجة</span>
+                    <span v-else-if="Number(q.mark) === 2" class="font-weight-black">درجتان</span>
+                    <span v-else class="font-weight-black">{{ q.mark }} درجات</span>
                   </div>
                 </div>
               </div>
@@ -1085,6 +1112,7 @@
     <CustomDialog
       v-model="editModelDialog"
       width="460"
+      height="auto"
       title="تعديل بيانات النموذج في السلة"
       subTitle="تحديث رمز النموذج أو اسمه المعروض قبل الحفظ النهائي"
     >
@@ -1119,6 +1147,7 @@
       v-model="duplicateConfirmDialog"
       title="تأكيد قبل إنشاء اختبار مكرر لنفس المادة"
       width="560"
+      height="auto"
     >
       <v-alert type="warning" variant="tonal" density="comfortable" class="mb-3 rounded-xl text-body-2">
         يوجد مسبقاً <strong>({{ existingDraftMatches.length }})</strong> اختبار نماذج جاهزة مسوّدة لنفس المادة
@@ -1145,7 +1174,7 @@
           color="primary"
           variant="flat"
           class="font-weight-bold"
-          :click="() => { () => { duplicateConfirmDialog = false; switchToAppendExam(ex) } }"
+          :click="() => { duplicateConfirmDialog = false; switchToAppendExam(ex) }"
         />
       </div>
       <template #actions>
@@ -1219,7 +1248,10 @@ export default {
       localAppendExamId: null,
       appendExamDetails: null,
       existingDraftMatches: [],
+      existingApprovedMatches: [],
       selectedSubjectName: '',
+      autoFilledTitle: false,
+      autoFilledTotalMarks: false,
       duplicateConfirmDialog: false,
       availableSheets: [],
       sheetsSelectionDirty: false,
@@ -1307,6 +1339,31 @@ export default {
         }
       }
       return bestMark
+    },
+
+    computedMarksSummaryText() {
+      const validMarks = this.stagedModels
+        .filter(m => m.questions_count > 0)
+        .map(m => Number(m.total_marks) || 0)
+      if (!validMarks.length) return ''
+      const min = Math.min(...validMarks)
+      const max = Math.max(...validMarks)
+      if (min === max) return `${min} درجة`
+      return `${min} – ${max} درجة (الأكثر تكراراً: ${this.computedMarksFromFiles})`
+    },
+
+    commitDisabledHint() {
+      if (this.parsing || this.committing || this.stagedModels.length === 0) return ''
+      if (this.activeAppendExamId) {
+        if (this.appendExamDetails?.is_approved) return 'الاختبار معتمد ومجمّد حالياً ولا يقبل إلحاق نماذج.'
+        if (this.auditSummary.total_errors > 0) return 'يرجى معالجة الأخطاء الظاهرة في الجدول أولاً.'
+        return ''
+      }
+      if (!this.meta.year && !this.hasRequiredSubject) return 'يرجى تحديد العام الدراسي والمادة الدراسية للحفظ.'
+      if (!this.meta.year) return 'يرجى تحديد العام الدراسي للحفظ.'
+      if (!this.hasRequiredSubject) return 'يرجى تحديد المادة الدراسية للحفظ.'
+      if (this.auditSummary.total_errors > 0) return 'يرجى معالجة الأخطاء الظاهرة في الجدول أولاً.'
+      return ''
     },
 
     auditSummary() {
@@ -1410,7 +1467,7 @@ export default {
       if (!this.stagedModels.length) return null
       const targetSubj = String(
         this.activeAppendExamId
-          ? (this.appendExamDetails?.subject_name || this.appendExamDetails?.title || '')
+          ? (this.appendExamDetails?.subjectName || this.appendExamDetails?.subject_name || this.appendExamDetails?.title || '')
           : (this.selectedSubjectName || this.meta.title || '')
       ).trim()
       if (!targetSubj) return null
@@ -1459,6 +1516,7 @@ export default {
         !this.committing &&
         this.stagedModels.length > 0 &&
         this.auditSummary.total_errors === 0 &&
+        (this.activeAppendExamId ? true : Boolean(this.meta.year)) &&
         this.hasRequiredSubject
       )
     },
@@ -1525,10 +1583,17 @@ export default {
     },
   },
 
+  activated() {
+    if (this.activeAppendExamId) {
+      this.loadAppendExamDetails(this.activeAppendExamId)
+    }
+  },
+
   methods: {
     async loadAppendExamDetails(examId) {
+      if (!examId) return
       try {
-        const details = await examsService.getExamModelsDetails(examId)
+        const details = await examsService.getExamModelsDetails(examId, { include_questions: false })
         if (details && details.id) {
           this.appendExamDetails = details
           if (details.total_marks) {
@@ -1552,6 +1617,7 @@ export default {
     async checkDuplicateDraftExams() {
       if (this.activeAppendExamId) {
         this.existingDraftMatches = []
+        this.existingApprovedMatches = []
         return
       }
       const subjectId =
@@ -1560,6 +1626,7 @@ export default {
           : (this.meta.institution_type === 'institute' ? this.meta.institute_subject : this.meta.subject)
       if (!this.meta.year || !subjectId) {
         this.existingDraftMatches = []
+        this.existingApprovedMatches = []
         return
       }
       try {
@@ -1571,10 +1638,13 @@ export default {
           semester_subject: this.meta.institution_type === 'university' ? this.meta.semester_subject : undefined,
           institute_subject: this.meta.institution_type === 'institute' ? this.meta.institute_subject : undefined,
         })
-        this.existingDraftMatches = (res?.matches || []).filter(m => !m.is_approved)
+        const matches = res?.matches || []
+        this.existingDraftMatches = matches.filter(m => !m.is_approved)
+        this.existingApprovedMatches = matches.filter(m => m.is_approved)
         this.selectedSubjectName = res?.selected_subject_name || ''
       } catch {
         this.existingDraftMatches = []
+        this.existingApprovedMatches = []
         this.selectedSubjectName = ''
       }
     },
@@ -1721,8 +1791,24 @@ export default {
     onDropzoneClick() {
       if (this.parsing) return
       if (this.importMode === 'ministry_package') {
-        this.$refs.folderInput.click()
+        this.triggerFolderPicker()
       } else {
+        this.triggerExcelPicker()
+      }
+    },
+
+    triggerFolderPicker() {
+      if (this.parsing) return
+      if (this.$refs.folderInput) {
+        this.$refs.folderInput.value = ''
+        this.$refs.folderInput.click()
+      }
+    },
+
+    triggerExcelPicker() {
+      if (this.parsing) return
+      if (this.$refs.excelInput) {
+        this.$refs.excelInput.value = ''
         this.$refs.excelInput.click()
       }
     },
@@ -1831,11 +1917,13 @@ export default {
         if (Array.isArray(res.shared_auxiliary_assets) && res.shared_auxiliary_assets.length) {
           this.stagedAuxiliaryAssets = res.shared_auxiliary_assets
         }
-        if (!this.meta.title && res.detected_title) {
+        if ((!this.meta.title || this.autoFilledTitle) && res.detected_title) {
           this.meta.title = res.detected_title
+          this.autoFilledTitle = true
         }
-        if (!this.meta.total_marks && res.validation_report?.computed_total_marks) {
+        if ((!this.meta.total_marks || this.autoFilledTotalMarks) && res.validation_report?.computed_total_marks) {
           this.meta.total_marks = res.validation_report.computed_total_marks
+          this.autoFilledTotalMarks = true
         }
 
         if (incoming.length === 0 && this.rejectedFiles.length > 0) {
@@ -2065,6 +2153,16 @@ export default {
       this.lastMultiSheetFile = null
       this.stagedSearch = ''
       this.stagedPage = 1
+      if (!this.activeAppendExamId) {
+        if (this.autoFilledTitle) {
+          this.meta.title = ''
+          this.autoFilledTitle = false
+        }
+        if (this.autoFilledTotalMarks) {
+          this.meta.total_marks = null
+          this.autoFilledTotalMarks = false
+        }
+      }
     },
 
     async commitModels(skipDuplicateCheck = false) {
@@ -2153,6 +2251,25 @@ export default {
 .ready-dropzone.is-dragover {
   border-color: rgb(var(--v-theme-primary));
   background: rgba(var(--v-theme-primary), 0.08);
+}
+
+.delivery-mode-toggle {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  height: auto !important;
+  min-height: 38px;
+}
+.delivery-mode-toggle :deep(.v-btn) {
+  flex: 1 1 170px;
+  min-height: 36px;
+  height: auto !important;
+  padding-block: 6px !important;
+  white-space: normal;
+}
+
+.rm-staged-table :deep(th),
+.rm-staged-table :deep(td) {
+  padding-inline: 10px !important;
 }
 
 /* ─── تنسيق مربعات رقم السؤال والنوع والدرجة والخيارات في معاينة النموذج ─── */

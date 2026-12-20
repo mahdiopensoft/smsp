@@ -94,7 +94,7 @@ class ExamModelsMVS(AllMVS):
         (uses DB-level Count/Sum aggregation instead of serializing thousands of questions).
         """
         try:
-            exam = Exam.objects.select_related('subject', 'year', 'class_track').get(pk=pk, is_deleted=False)
+            exam = Exam.objects.select_related('subject', 'school_subject', 'year', 'class_track').get(pk=pk, is_deleted=False)
         except Exam.DoesNotExist:
             return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
 
@@ -181,8 +181,13 @@ class ExamModelsMVS(AllMVS):
             exam=exam,
             is_deleted=False
         ).select_related('uploaded_by').order_by('-created_at'))
-        import_batches = [
-            {
+        import_batches = []
+        for b in batches_qs:
+            uploader_name = (
+                f"{getattr(b.uploaded_by, 'first_name', '') or ''} {getattr(b.uploaded_by, 'last_name', '') or ''}".strip()
+                or getattr(b.uploaded_by, 'username', '')
+            ) if b.uploaded_by else ''
+            import_batches.append({
                 "id": b.id,
                 "import_mode": b.import_mode,
                 "import_mode_display": b.get_import_mode_display(),
@@ -192,14 +197,10 @@ class ExamModelsMVS(AllMVS):
                 "status_display": b.get_status_display(),
                 "files_summary": b.files_summary or [],
                 "validation_report": b.validation_report or {},
-                "uploaded_by": (
-                    f"{getattr(b.uploaded_by, 'first_name', '') or ''} {getattr(b.uploaded_by, 'last_name', '') or ''}".strip()
-                    or getattr(b.uploaded_by, 'username', '')
-                ) if b.uploaded_by else '',
+                "uploaded_by": uploader_name,
+                "uploaded_by_name": uploader_name,
                 "created_at": b.created_at.isoformat() if b.created_at else None,
-            }
-            for b in batches_qs
-        ]
+            })
 
         auxiliary_assets = []
         for b in batches_qs:
@@ -207,6 +208,12 @@ class ExamModelsMVS(AllMVS):
             for a in (rep.get("shared_auxiliary_assets") or []):
                 if isinstance(a, dict) and a.get("image"):
                     auxiliary_assets.append(a)
+
+        resolved_subject_name = (
+            exam.school_subject.name_ar
+            if exam.school_subject
+            else (exam.subject.name_ar if exam.subject else 'عام')
+        )
 
         return Response({
             "id": exam.id,
@@ -217,7 +224,8 @@ class ExamModelsMVS(AllMVS):
             "is_approved": bool(exam.is_approved),
             "total_marks": exam.total_marks,
             "uniqueCode": exam.uniqueCode,
-            "subjectName": exam.subject.name_ar if exam.subject else 'عام',
+            "subjectName": resolved_subject_name,
+            "subject_name": resolved_subject_name,
             "yearName": str(exam.year) if exam.year else '-',
             "classTrackName": str(exam.class_track) if exam.class_track else '',
             "auxiliary_assets": auxiliary_assets,

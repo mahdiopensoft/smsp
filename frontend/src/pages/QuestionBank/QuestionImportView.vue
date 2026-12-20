@@ -43,8 +43,8 @@
         <!-- MODE 1: Existing Bank Questions Importer -->
         <v-row v-else class="align-stretch">
       <!-- Academic Classification Sidebar -->
-      <v-col cols="12" md="4" lg="3">
-        <v-card rounded="xl" variant="outlined" class="pa-5 h-100 d-flex flex-column justify-space-between bg-surface border">
+      <v-col cols="12" md="4" lg="4">
+        <v-card rounded="xl" variant="outlined" class="pa-4 pa-md-5 h-100 d-flex flex-column justify-space-between bg-surface border">
           <div>
             <div class="d-flex align-center gap-2 mb-4 pb-3 border-b">
               <v-icon color="primary" size="22">mdi-sitemap</v-icon>
@@ -68,9 +68,9 @@
                   class="w-100 d-flex"
                   @update:model-value="onInstitutionTypeToggle"
                 >
-                  <v-btn value="school" class="flex-grow-1 font-weight-bold text-caption">مدرسي</v-btn>
-                  <v-btn value="university" class="flex-grow-1 font-weight-bold text-caption">جامعي</v-btn>
-                  <v-btn value="institute" class="flex-grow-1 font-weight-bold text-caption">معاهد</v-btn>
+                  <v-btn value="school" class="flex-grow-1 font-weight-bold text-caption px-2" style="min-width: 0;">مدرسي</v-btn>
+                  <v-btn value="university" class="flex-grow-1 font-weight-bold text-caption px-2" style="min-width: 0;">جامعي</v-btn>
+                  <v-btn value="institute" class="flex-grow-1 font-weight-bold text-caption px-2" style="min-width: 0;">معاهد</v-btn>
                 </v-btn-toggle>
               </div>
 
@@ -86,6 +86,7 @@
                 />
 
                 <auto-list
+                  :key="`ct-${form.stageId || 'none'}-${sectorSwitchKey}`"
                   v-model="form.classTrackId"
                   name="ClassTrackByStage"
                   :param="form.stageId"
@@ -97,6 +98,7 @@
                 />
 
                 <auto-list
+                  :key="`subj-${form.stageId || 'none'}-${form.classTrackId || 'none'}-${sectorSwitchKey}`"
                   v-model="form.subjectId"
                   name="Subject"
                   :param="schoolSubjectParam"
@@ -216,6 +218,7 @@
 
               <!-- Common Unit and Lesson -->
               <auto-list
+                :key="`unit-${form.institution_type}-${sectorSwitchKey}`"
                 v-model="form.unitId"
                 name="UnitBySubject"
                 :param="formUnitParam"
@@ -227,6 +230,7 @@
               />
 
               <auto-list
+                :key="`lesson-${form.institution_type}-${sectorSwitchKey}`"
                 v-model="form.lessonId"
                 name="LessonByUnit"
                 :param="formLessonParam"
@@ -247,7 +251,7 @@
       </v-col>
 
       <!-- Main Area: File Dropzone & Table Preview -->
-      <v-col cols="12" md="8" lg="9">
+      <v-col cols="12" md="8" lg="8">
         <v-card rounded="xl" variant="outlined" class="pa-5 h-100 d-flex flex-column justify-space-between bg-surface border">
           <div>
             <!-- Compact Top Action Bar: Download Excel Template directly above Dropzone -->
@@ -267,6 +271,27 @@
               />
             </div>
 
+            <!-- Persistent File Input & Local File Error Alert -->
+            <input
+              type="file"
+              ref="fileInput"
+              accept=".xlsx,.xls,.csv"
+              class="d-none"
+              @change="onFileChange"
+            />
+            <v-alert
+              v-if="localFileError"
+              type="error"
+              variant="tonal"
+              density="compact"
+              closable
+              rounded="xl"
+              class="mb-4 text-caption font-weight-bold"
+              @click:close="localFileError = ''"
+            >
+              {{ localFileError }}
+            </v-alert>
+
             <!-- Dropzone (if no file loaded) -->
             <div
               v-if="!parsedPreview || parsedPreview.total === 0"
@@ -277,20 +302,13 @@
               @drop.prevent="onDrop"
               @click="triggerFileInput"
             >
-              <input
-                type="file"
-                ref="fileInput"
-                accept=".xlsx, .xls, .csv"
-                class="d-none"
-                @change="onFileChange"
-              />
               <v-icon size="48" color="primary" class="mb-3">mdi-file-excel-outline</v-icon>
               <h4 class="text-subtitle-1 font-weight-bold mb-1">انقر لاختيار ملف الإكسل أو اسحبه هنا</h4>
               <p class="text-caption text-medium-emphasis mb-3">الملفات المدعومة: XLSX, XLS, CSV</p>
               <custom-btn
                 type="show"
                 label="تصفح الملفات"
-                icon=""
+                icon="mdi-upload"
                 color="primary"
                 variant="outlined"
                 class="font-weight-bold"
@@ -780,6 +798,7 @@ export default {
       appendExamId: this.$route?.query?.examId || null,
       appendExamTitle: this.$route?.query?.examTitle || "",
       isSubmitting: false,
+      sectorSwitchKey: 0,
 
       // Context Form
       form: {
@@ -804,6 +823,7 @@ export default {
       // File & Preview
       isDragover: false,
       selectedFile: null,
+      localFileError: "",
       parsedPreview: null,
       previewFilter: "all", // 'all' | 'valid' | 'error'
 
@@ -919,6 +939,7 @@ export default {
       this.form.instituteSubjectId = null;
       this.form.unitId = null;
       this.form.lessonId = null;
+      this.sectorSwitchKey += 1;
     },
 
     onStageChange() {
@@ -998,30 +1019,40 @@ export default {
     },
 
     onFileChange(event) {
+      this.localFileError = "";
       const files = event.target.files;
       if (files && files.length > 0) {
-        this.selectedFile = files[0];
+        const file = files[0];
+        const ext = (file.name || "").split(".").pop().toLowerCase();
+        if (!["xlsx", "xls", "csv"].includes(ext)) {
+          if (this.$refs.fileInput) this.$refs.fileInput.value = "";
+          this.localFileError = "نوع الملف غير مدعوم في استيراد بنك الأسئلة. يرجى اختيار ملف إكسل (.xlsx / .xls) أو CSV.";
+          return;
+        }
+        this.selectedFile = file;
         this.parsePreviewFile(this.selectedFile);
       }
     },
 
     onDrop(event) {
       this.isDragover = false;
+      this.localFileError = "";
       const files = event.dataTransfer.files;
       if (files && files.length > 0) {
         const file = files[0];
-        const ext = file.name.split(".").pop().toLowerCase();
+        const ext = (file.name || "").split(".").pop().toLowerCase();
         if (["xlsx", "xls", "csv"].includes(ext)) {
           this.selectedFile = file;
           this.parsePreviewFile(this.selectedFile);
         } else {
-          this.$alert("errorData", { message: "نوع الملف غير مدعوم. يرجى اختيار ملف إكسل أو CSV." });
+          this.localFileError = "نوع الملف غير مدعوم في استيراد بنك الأسئلة. يرجى اختيار ملف إكسل (.xlsx / .xls) أو CSV.";
         }
       }
     },
 
     removeFile() {
       this.selectedFile = null;
+      this.localFileError = "";
       this.parsedPreview = null;
       this.editingUid = null;
       if (this.$refs.fileInput) this.$refs.fileInput.value = "";
@@ -1149,6 +1180,7 @@ export default {
         const headers = (rawJson[0] || []).map((h) => String(h || "").trim().toLowerCase());
         let typeIdx = -1;
         let qIdx = -1;
+        let sectionIdx = -1;
         let opt1Idx = -1;
         let opt2Idx = -1;
         let opt3Idx = -1;
@@ -1158,16 +1190,18 @@ export default {
 
         const optIndices = [];
         headers.forEach((h, idx) => {
-          if (h.includes("نوع") || h.includes("type")) typeIdx = idx;
+          if (h.includes("فقرة") || h.includes("section")) sectionIdx = idx;
+          else if (h.includes("نوع") || h.includes("type")) typeIdx = idx;
           else if (h.includes("نص") || h.includes("سؤال") || h.includes("content") || h.includes("question")) qIdx = idx;
 
-          const isOpt = h.includes("خيار") || h.includes("بديل") || h.includes("option") || h.includes("opt");
+          const isBareOpt = ["1", "2", "3", "4", "أ", "ب", "ج", "د", "a", "b", "c", "d"].includes(h);
+          const isOpt = isBareOpt || h.includes("خيار") || h.includes("بديل") || h.includes("option") || h.includes("opt");
           if (isOpt) {
             optIndices.push(idx);
-            if (h.includes("1") || h.includes("اول") || h.includes("أول") || h.includes("first") || h.includes("a")) opt1Idx = idx;
-            else if (h.includes("2") || h.includes("ثاني") || h.includes("ثان") || h.includes("second") || h.includes("b")) opt2Idx = idx;
-            else if (h.includes("3") || h.includes("ثالث") || h.includes("third") || h.includes("c")) opt3Idx = idx;
-            else if (h.includes("4") || h.includes("رابع") || h.includes("fourth") || h.includes("d")) opt4Idx = idx;
+            if (h === "1" || h === "أ" || h === "a" || h.includes("1") || h.includes("اول") || h.includes("أول") || h.includes("first")) opt1Idx = idx;
+            else if (h === "2" || h === "ب" || h === "b" || h.includes("2") || h.includes("ثاني") || h.includes("ثان") || h.includes("second")) opt2Idx = idx;
+            else if (h === "3" || h === "ج" || h === "c" || h.includes("3") || h.includes("ثالث") || h.includes("third")) opt3Idx = idx;
+            else if (h === "4" || h === "د" || h === "d" || h.includes("4") || h.includes("رابع") || h.includes("fourth")) opt4Idx = idx;
           }
 
           if (h.includes("صحيحة") || h.includes("إجابة") || h.includes("مرجعية") || h.includes("answer") || h.includes("correct")) ansIdx = idx;
@@ -1212,6 +1246,7 @@ export default {
           if (rawText.startsWith("نص السؤال") || rawText.startsWith("نوع السؤال")) continue;
 
           const rawType = typeIdx >= 0 && typeIdx < row.length ? String(row[typeIdx] || "").trim().toLowerCase() : "";
+          const rawSection = sectionIdx >= 0 && sectionIdx < row.length ? String(row[sectionIdx] || "").trim().toLowerCase() : "";
           const opt1 = opt1Idx >= 0 && opt1Idx < row.length ? String(row[opt1Idx] || "").trim() : "";
           const opt2 = opt2Idx >= 0 && opt2Idx < row.length ? String(row[opt2Idx] || "").trim() : "";
           const opt3 = opt3Idx >= 0 && opt3Idx < row.length ? String(row[opt3Idx] || "").trim() : "";
@@ -1219,8 +1254,13 @@ export default {
           const rawAns = ansIdx >= 0 && ansIdx < row.length ? String(row[ansIdx] || "").trim() : "";
           const rawMark = markIdx >= 0 && markIdx < row.length ? parseFloat(row[markIdx]) || 1 : 1;
 
+          const hasAnyOptions = Boolean(opt1 || opt2 || opt3 || opt4);
+          const ansLower = rawAns.toLowerCase();
+          const sectionIndicatesTF = rawSection.includes("(ص)") || rawSection.includes("صح") || rawSection.includes("الخطأ") || rawSection.includes("صواب");
+
           let determinedType = "Single Choice";
-          if (rawType.includes("صح") || rawType.includes("true") || rawType.includes("صواب")) {
+          let normalizedAns = rawAns;
+          if (rawType.includes("صح") || rawType.includes("true") || rawType.includes("صواب") || rawType === "tf" || rawType === "t/f") {
             determinedType = "True/False";
           } else if (rawType.includes("متعدد") || rawType.includes("multiple")) {
             determinedType = "Multiple Choice";
@@ -1229,8 +1269,9 @@ export default {
           } else if (rawType.includes("واحد") || rawType.includes("single")) {
             determinedType = "Single Choice";
           } else {
-            const ansLower = rawAns.toLowerCase();
-            if (["صح", "صواب", "نعم", "true", "خطأ", "خطا", "لا", "false"].includes(ansLower)) {
+            if (["صح", "صواب", "نعم", "true", "خطأ", "خطا", "لا", "false", "ص", "خ"].includes(ansLower)) {
+              determinedType = "True/False";
+            } else if (!hasAnyOptions && (sectionIndicatesTF || ["1", "2", "0", "t", "f"].includes(ansLower))) {
               determinedType = "True/False";
             } else if (ansLower.includes(",") || ansLower.includes("،") || ansLower.includes(";")) {
               determinedType = "Multiple Choice";
@@ -1238,6 +1279,14 @@ export default {
               determinedType = "Essay";
             } else {
               determinedType = "Single Choice";
+            }
+          }
+
+          if (determinedType === "True/False") {
+            if (["1", "صح", "صواب", "نعم", "true", "ص", "t"].includes(ansLower)) {
+              normalizedAns = "صح";
+            } else if (["2", "0", "خطأ", "خطا", "لا", "false", "خ", "f"].includes(ansLower)) {
+              normalizedAns = "خطأ";
             }
           }
 
@@ -1256,7 +1305,7 @@ export default {
             opt2: finalOpt2,
             opt3: finalOpt3,
             opt4: finalOpt4,
-            answer: rawAns,
+            answer: normalizedAns,
             mark: rawMark,
             errors: [],
           };
@@ -1481,8 +1530,14 @@ export default {
         this.$alert("success", { message: `تم استيراد ${count} سؤالاً بنجاح إلى بنك الأسئلة!` });
         this.$navigateTo({ name: "question-bank", blank: false });
       } catch (err) {
-        console.error("Import error", err);
-        const errMessage = err.response?.data?.message || err.response?.data?.error || "حدث خطأ أثناء الاستيراد";
+        const resData = err?.response?.data;
+        console.error("Import error:", resData || err?.message || err);
+        const errMessage =
+          resData?.details?.message ||
+          resData?.details?.detail ||
+          resData?.message ||
+          resData?.error ||
+          "حدث خطأ أثناء الاستيراد";
         this.$alert("errorData", { message: errMessage });
       } finally {
         this.isSubmitting = false;
@@ -1551,7 +1606,7 @@ export default {
 .table-wrapper {
   background: rgb(var(--v-theme-surface));
   max-height: 480px;
-  overflow-y: auto;
+  overflow: auto;
 }
 
 .preview-data-table {

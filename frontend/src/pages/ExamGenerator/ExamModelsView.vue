@@ -264,6 +264,52 @@
 
       <!-- State 3: Active Exam Models Workspace -->
       <div v-else>
+        <!-- Compact Active Exam Context Strip -->
+        <div class="main-card pa-4 px-5 rounded-2xl mb-5 d-flex align-center justify-space-between flex-wrap gap-3">
+          <div class="d-flex align-center gap-3 flex-wrap">
+            <v-avatar size="40" color="primary" variant="tonal" rounded="lg">
+              <v-icon size="22" color="primary">mdi-file-document-multiple-outline</v-icon>
+            </v-avatar>
+            <div>
+              <div class="d-flex align-center gap-2 flex-wrap">
+                <span class="text-subtitle-1 font-weight-black">{{ exam.title }}</span>
+                <v-chip size="x-small" :color="exam.is_approved ? 'success' : 'warning'" variant="tonal" class="font-weight-bold">
+                  {{ exam.is_approved ? 'معتمد ومجمّد' : 'مسودة' }}
+                </v-chip>
+                <v-chip v-if="exam.uniqueCode" size="x-small" color="secondary" variant="tonal" class="font-mono font-weight-bold">
+                  {{ exam.uniqueCode }}
+                </v-chip>
+              </div>
+              <div class="d-flex align-center gap-3 flex-wrap text-caption text-medium-emphasis mt-1">
+                <span v-if="exam.subjectName">
+                  <v-icon size="13" class="me-1">mdi-book-open-variant</v-icon>
+                  المادة: <strong class="text-high-emphasis">{{ exam.subjectName }}</strong>
+                </span>
+                <span v-if="exam.classTrackName">
+                  <v-icon size="13" class="me-1">mdi-school-outline</v-icon>
+                  {{ exam.classTrackName }}
+                </span>
+                <span v-if="exam.yearName && exam.yearName !== '-'">
+                  <v-icon size="13" class="me-1">mdi-calendar-range</v-icon>
+                  {{ exam.yearName }}
+                </span>
+                <span>
+                  <v-icon size="13" class="me-1">mdi-star-circle-outline</v-icon>
+                  الدرجة الكلية: <strong class="text-high-emphasis">{{ examTotalMarksDisplay }}</strong>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="d-flex align-center gap-2">
+            <v-chip size="small" color="primary" variant="tonal" class="font-weight-bold">
+              {{ exam.versions?.length || 0 }} نموذج
+            </v-chip>
+            <v-chip size="small" color="info" variant="tonal" class="font-weight-bold">
+              {{ questionsCountRangeText }} سؤال
+            </v-chip>
+          </div>
+        </div>
+
         <!-- Hidden Replace Excel / ZIP Input -->
         <input
           ref="replaceFileInput"
@@ -391,7 +437,7 @@
             :items="importBatchesTableItems"
             :getData="getImportBatchesTableData"
             :customLoading="loading || rollbackLoading"
-            class="bg-transparent"
+            class="bg-transparent em-batches-table"
             :hasFilter="false"
             :log="false"
             :restore="false"
@@ -414,7 +460,7 @@
                 <span class="text-caption">{{ formatDateTime(item.created_at) }}</span>
               </template>
               <template v-else-if="key === 'uploaded_by_name'">
-                <span class="text-body-2">{{ item.uploaded_by_name || '—' }}</span>
+                <span class="text-body-2">{{ item.uploaded_by_name || item.uploaded_by || '—' }}</span>
               </template>
               <template v-else-if="key === 'import_mode'">
                 <span class="text-caption">{{ item.import_mode_display || item.import_mode }}</span>
@@ -925,77 +971,101 @@
     </CustomDialog>
 
     <!-- Approve, Seat & Freeze Confirmation Dialog -->
-    <CustomDialog
-      v-model="approveConfirmDialog"
-      width="540"
-      title="اعتماد الاختبار وتسكين الطلاب"
-      subTitle="تسكين الطلاب على النماذج وتجميد مفاتيح الإجابة (SHA-256)"
-    >
-      <p class="text-body-2 mb-3">
-        هل أنت متأكد من اعتماد اختبار <strong>{{ exam?.title }}</strong> وتسكين الطلاب بالتناوب على جميع نماذجه ({{ exam?.versions?.length || 0 }} نموذجاً)؟
-      </p>
-      <v-alert type="info" variant="tonal" density="compact" class="rounded-xl text-caption mb-2">
-        <ul class="ps-4 mb-0">
-          <li>حصر وتسكين الطلاب النشطين وفق الصف/المسار والنطاق الجغرافي (لا يتم الاعتماد دون وجود طلاب للتسكين).</li>
-          <li>توزيع النماذج دورياً بالتسلسل وتوليد أرقام الجلوس والأرقام السرية.</li>
-          <li>تجميد مفاتيح الإجابة ببصمة SHA-256 وقفل النماذج والأسئلة ضد أي تعديل أو حذف إلا بعد إلغاء الاعتماد.</li>
-        </ul>
-      </v-alert>
-      <template #actions>
-        <custom-btn label="إلغاء" variant="text" class="font-weight-bold" :click="() => approveConfirmDialog = false" />
-        <custom-btn type="add" label="تأكيد الاعتماد وتسكين الطلاب" color="success" :loading="approvingExam" class="font-weight-bold" :click="performApproveExam" />
-      </template>
-    </CustomDialog>
+    <v-dialog v-model="approveConfirmDialog" max-width="540">
+      <v-card rounded="xl" class="pa-5">
+        <div class="d-flex align-center gap-3 mb-3">
+          <v-avatar size="40" color="success" variant="tonal" rounded="lg">
+            <v-icon size="22" color="success">mdi-check-decagram</v-icon>
+          </v-avatar>
+          <div>
+            <div class="text-subtitle-1 font-weight-black">اعتماد الاختبار وتسكين الطلاب</div>
+            <div class="text-caption text-medium-emphasis">تسكين الطلاب على النماذج وتجميد مفاتيح الإجابة (SHA-256)</div>
+          </div>
+        </div>
+        <p class="text-body-2 mb-3">
+          هل أنت متأكد من اعتماد اختبار <strong>{{ exam?.title }}</strong> وتسكين الطلاب بالتناوب على جميع نماذجه ({{ exam?.versions?.length || 0 }} نموذجاً)؟
+        </p>
+        <v-alert type="info" variant="tonal" density="compact" class="rounded-xl text-caption mb-4">
+          <ul class="ps-4 mb-0">
+            <li>حصر وتسكين الطلاب النشطين وفق الصف/المسار والنطاق الجغرافي (لا يتم الاعتماد دون وجود طلاب للتسكين).</li>
+            <li>توزيع النماذج دورياً بالتسلسل وتوليد أرقام الجلوس والأرقام السرية.</li>
+            <li>تجميد مفاتيح الإجابة ببصمة SHA-256 وقفل النماذج والأسئلة ضد أي تعديل أو حذف إلا بعد إلغاء الاعتماد.</li>
+          </ul>
+        </v-alert>
+        <div class="d-flex align-center justify-end gap-2 pt-2 border-t">
+          <custom-btn type="cancel" label="إلغاء" variant="text" class="font-weight-bold" :click="() => approveConfirmDialog = false" />
+          <custom-btn type="add" label="تأكيد الاعتماد وتسكين الطلاب" color="success" :loading="approvingExam" class="font-weight-bold" :click="performApproveExam" />
+        </div>
+      </v-card>
+    </v-dialog>
 
     <!-- Rollback Batch Confirmation Dialog -->
-    <CustomDialog
-      v-model="rollbackBatchDialog"
-      width="480"
-      title="التراجع عن دفعة الاستيراد"
-      subTitle="حذف جميع النماذج المرفوعة في هذه الدفعة فقط"
-    >
-      <p class="text-body-2 text-medium-emphasis mb-3" v-if="targetBatch">
-        سيتم حذف جميع النماذج ({{ targetBatch.models_count }} نموذجاً) المرتبطة بـ<strong>الدفعة {{ targetBatch.batch_seq || 1 }}</strong>
-        <span class="font-mono text-caption">(#{{ targetBatch.id }})</span>
-        وأسئلتها المعزولة، مع الإبقاء على بقية النماذج سليمة تماماً.
-      </p>
-      <template #actions>
-        <custom-btn label="إلغاء" variant="text" class="font-weight-bold" :click="() => rollbackBatchDialog = false" />
-        <custom-btn type="del" label="تأكيد التراجع" color="error" :loading="rollbackLoading" class="font-weight-bold" :click="performRollbackBatch" />
-      </template>
-    </CustomDialog>
+    <v-dialog v-model="rollbackBatchDialog" max-width="480">
+      <v-card rounded="xl" class="pa-5">
+        <div class="d-flex align-center gap-3 mb-3">
+          <v-avatar size="40" color="error" variant="tonal" rounded="lg">
+            <v-icon size="22" color="error">mdi-undo-variant</v-icon>
+          </v-avatar>
+          <div>
+            <div class="text-subtitle-1 font-weight-black">التراجع عن دفعة الاستيراد</div>
+            <div class="text-caption text-medium-emphasis">حذف جميع النماذج المرفوعة في هذه الدفعة فقط</div>
+          </div>
+        </div>
+        <p class="text-body-2 text-medium-emphasis mb-4" v-if="targetBatch">
+          سيتم حذف جميع النماذج ({{ targetBatch.models_count }} نموذجاً) المرتبطة بـ<strong>الدفعة {{ targetBatch.batch_seq || 1 }}</strong>
+          <span class="font-mono text-caption">(#{{ targetBatch.id }})</span>
+          وأسئلتها المعزولة، مع الإبقاء على بقية النماذج سليمة تماماً.
+        </p>
+        <div class="d-flex align-center justify-end gap-2 pt-2 border-t">
+          <custom-btn type="cancel" label="إلغاء" variant="text" class="font-weight-bold" :click="() => rollbackBatchDialog = false" />
+          <custom-btn type="del" label="تأكيد التراجع" color="error" :loading="rollbackLoading" class="font-weight-bold" :click="performRollbackBatch" />
+        </div>
+      </v-card>
+    </v-dialog>
 
     <!-- Delete Version Dialog -->
-    <CustomDialog
-      v-model="deleteVersionDialog"
-      width="450"
-      title="تأكيد حذف النموذج"
-      subTitle="هل أنت متأكد من حذف هذا النموذج نهائياً؟"
-    >
-      <p class="text-body-2 text-medium-emphasis mb-4">
-        سيتم حذف النموذج وجميع ترتيبات أسئلته من قاعدة البيانات. لا يمكن التراجع عن هذا الإجراء.
-      </p>
-      <template #actions>
-        <custom-btn label="إلغاء" variant="text" class="font-weight-bold" :click="() => deleteVersionDialog = false" />
-        <custom-btn type="del" label="تأكيد الحذف" color="error" :loading="deleteLoading" class="font-weight-bold" :click="performDeleteVersion" />
-      </template>
-    </CustomDialog>
+    <v-dialog v-model="deleteVersionDialog" max-width="450">
+      <v-card rounded="xl" class="pa-5">
+        <div class="d-flex align-center gap-3 mb-3">
+          <v-avatar size="40" color="error" variant="tonal" rounded="lg">
+            <v-icon size="22" color="error">mdi-delete-outline</v-icon>
+          </v-avatar>
+          <div>
+            <div class="text-subtitle-1 font-weight-black">تأكيد حذف النموذج</div>
+            <div class="text-caption text-medium-emphasis">هل أنت متأكد من حذف هذا النموذج نهائياً؟</div>
+          </div>
+        </div>
+        <p class="text-body-2 text-medium-emphasis mb-4">
+          سيتم حذف النموذج وجميع ترتيبات أسئلته من قاعدة البيانات. لا يمكن التراجع عن هذا الإجراء.
+        </p>
+        <div class="d-flex align-center justify-end gap-2 pt-2 border-t">
+          <custom-btn type="cancel" label="إلغاء" variant="text" class="font-weight-bold" :click="() => deleteVersionDialog = false" />
+          <custom-btn type="del" label="تأكيد الحذف" color="error" :loading="deleteLoading" class="font-weight-bold" :click="performDeleteVersion" />
+        </div>
+      </v-card>
+    </v-dialog>
 
     <!-- Delete Question Dialog -->
-    <CustomDialog
-      v-model="deleteQuestionDialog"
-      width="450"
-      title="تأكيد حذف السؤال"
-      subTitle="هل تريد إزالة هذا السؤال من النموذج؟"
-    >
-      <p class="text-body-2 text-medium-emphasis mb-4">
-        سيتم إزالة هذا السؤال من ترتيب النموذج في قاعدة البيانات دون حذفه من بنك الأسئلة الرئيسي.
-      </p>
-      <template #actions>
-        <custom-btn label="إلغاء" variant="text" class="font-weight-bold" :click="() => deleteQuestionDialog = false" />
-        <custom-btn type="del" label="تأكيد الحذف" color="error" :loading="deleteLoading" class="font-weight-bold" :click="performDeleteQuestion" />
-      </template>
-    </CustomDialog>
+    <v-dialog v-model="deleteQuestionDialog" max-width="450">
+      <v-card rounded="xl" class="pa-5">
+        <div class="d-flex align-center gap-3 mb-3">
+          <v-avatar size="40" color="error" variant="tonal" rounded="lg">
+            <v-icon size="22" color="error">mdi-delete-outline</v-icon>
+          </v-avatar>
+          <div>
+            <div class="text-subtitle-1 font-weight-black">تأكيد حذف السؤال</div>
+            <div class="text-caption text-medium-emphasis">هل تريد إزالة هذا السؤال من النموذج؟</div>
+          </div>
+        </div>
+        <p class="text-body-2 text-medium-emphasis mb-4">
+          سيتم إزالة هذا السؤال من ترتيب النموذج في قاعدة البيانات دون حذفه من بنك الأسئلة الرئيسي.
+        </p>
+        <div class="d-flex align-center justify-end gap-2 pt-2 border-t">
+          <custom-btn type="cancel" label="إلغاء" variant="text" class="font-weight-bold" :click="() => deleteQuestionDialog = false" />
+          <custom-btn type="del" label="تأكيد الحذف" color="error" :loading="deleteLoading" class="font-weight-bold" :click="performDeleteQuestion" />
+        </div>
+      </v-card>
+    </v-dialog>
 
   </div>
 </template>
@@ -1728,11 +1798,15 @@ export default {
         return
       }
 
-      // If already loaded and matching, skip duplicate fetch
-      if (this.exam && this.exam.id === examId && !this.loading) {
+      // If already loaded or currently loading the same exam, skip duplicate fetch
+      if (
+        (this.exam && Number(this.exam.id) === Number(examId) && !this.loading)
+        || Number(this._loadingExamId) === Number(examId)
+      ) {
         return
       }
 
+      this._loadingExamId = examId
       this.loading = true
       this.error = null
       this.selectedExamId = examId
@@ -1752,6 +1826,7 @@ export default {
         console.error('فشل تحميل بيانات النماذج:', err)
         this.error = 'فشل تحميل بيانات الاختبار. تأكد من صحة الرابط وأن الاختبار موجود.'
       } finally {
+        this._loadingExamId = null
         this.loading = false
       }
     },
@@ -2316,6 +2391,12 @@ export default {
   max-height: 110px;
   object-fit: contain;
   display: block;
+}
+
+.em-batches-table :deep(tbody tr td) {
+  padding-block: 8px !important;
+  height: auto !important;
+  vertical-align: middle;
 }
 
 .gap-2 { gap: 8px; }

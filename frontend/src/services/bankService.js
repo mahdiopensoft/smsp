@@ -138,6 +138,16 @@ export const bankService = {
         return data
     },
 
+    async bulkDeleteImported(payload) {
+        const { data } = await api.post(`${BASE}bulk-complete/bulk_delete/`, payload)
+        return data
+    },
+
+    async deleteImportedQuestion(id) {
+        const { data } = await api.delete(`${BASE}bulk-complete/${id}/`)
+        return data
+    },
+
     // ===================================================
     // 4.2 مقارنة النسخ (Question Diff View)
     // Endpoint: api/bank/question-diff/

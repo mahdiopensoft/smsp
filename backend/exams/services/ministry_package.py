@@ -277,8 +277,10 @@ def _classify_external_image(rel_path: str, fname: str, raw_bytes: bytes):
 
 def _derive_model_root_for_image_dir(dir_part: str) -> Optional[str]:
     """
-    Given a directory containing images (e.g. `قولبة تفاضل/21/MCQ` or `PAT 6/الصور/TFQ`),
-    strips known image container suffixes (`MCQ`, `T AND F`, `T&F`, `TFQ`, `الصور`) to find the owning model folder.
+    Given a directory containing images (e.g. `قولبة تفاضل/21/MCQ`, `PAT 6/الصور/TFQ`,
+    or root-level `MCQ` / `T&F` inside a single-model ZIP), strips known image container
+    suffixes (`MCQ`, `T AND F`, `T&F`, `TFQ`, `الصور`) to find the owning model folder.
+    Returns `""` when the owning model lives at the package root.
     """
     if not dir_part:
         return None
@@ -286,7 +288,7 @@ def _derive_model_root_for_image_dir(dir_part: str) -> Optional[str]:
     stripped = list(parts)
     while stripped and _is_asset_sub_dir(stripped[-1]):
         stripped.pop()
-    if len(stripped) < len(parts) and stripped:
+    if len(stripped) < len(parts):
         return "/".join(stripped)
     return None
 
@@ -326,7 +328,7 @@ def group_entries_into_pat_bundles(
             model_root = _derive_model_root_for_image_dir(dir_part)
             if model_root is not None:
                 image_only_anchors.add(model_root)
-            elif dir_part:
+            elif dir_part and not _is_asset_sub_dir(os.path.basename(dir_part)):
                 # Also detect a numbered model folder containing Q#-#-# images directly
                 if MINISTRY_IMG_QUESTION_RE.match(clean_path_segment(fname).translate(ARABIC_DIGITS_TRANS)):
                     image_only_anchors.add(dir_part)

@@ -117,7 +117,7 @@
     <!-- Table View -->
     <div class="main-card rounded-2xl overflow-hidden mb-8">
       <custom-data-table :headers="headers" :items="items" :getData="getData" :customLoading="loading"
-        class="bg-transparent" :hasFilter="false" :log="false" :restore="false"
+        class="bg-transparent qb-bank-table" :hasFilter="false" :log="false" :restore="false" :showSelect="false"
         :actionList="(item) => [
           { title_ar: 'معاينة التفاصيل ومسار الاعتماد', title_en: 'Preview', click: () => viewQuestion(item) },
           { title_ar: 'سجل الاعتماد والتدقيق', title_en: 'Audit Log', click: () => openAuditDialog(item) },
@@ -161,7 +161,7 @@
           <template v-if="key === 'content'">
             <div
               class="question-snippet-cell font-weight-medium"
-              style="max-width: 360px; max-height: 2.9em; overflow: hidden; line-height: 1.55;"
+              style="max-width: 260px; max-height: 2.9em; overflow: hidden; line-height: 1.55;"
               v-html="parseScientificMarkup(stripHtml(item.content))"
             />
           </template>
@@ -624,8 +624,8 @@
             v-if="selectedQuestion && canEditItem(selectedQuestion)"
             type="update"
             :click="() => { editQuestion(selectedQuestion); viewDialog = false; }"
-            variant="tonal"
-            color="warning"
+            variant="outlined"
+            color="primary"
             label="تعديل السؤال"
             class="font-weight-bold"
           />
@@ -727,9 +727,11 @@ export default {
         { title: "ابتكار", value: "ابتكار" },
       ],
 
-      // Pagination
+      // Pagination & Request tracking
       currentPage: 1,
-      itemsPerPage: 12,
+      itemsPerPage: 10,
+      lastTableSearch: "",
+      requestSeq: 0,
 
       // Dialogs
       viewDialog: false,
@@ -748,9 +750,11 @@ export default {
         { name: "صعب", id: 3 },
       ],
       questionTypes: [
-        { name: "اختيار واحد", id: "single_choice" },
-        { name: "اختيارات متعددة", id: "multiple_choice" },
-        { name: "صواب/خطأ", id: "true_false" },
+        { name: "اختيار مفرد", id: "Single Choice" },
+        { name: "اختيار متعدد", id: "Multiple Choice" },
+        { name: "صواب / خطأ", id: "True/False" },
+        { name: "مقالي", id: "Essay" },
+        { name: "فراغات", id: "Fill in the Blanks" },
       ],
 
       // Table Headers
@@ -842,36 +846,55 @@ export default {
       if (q.subject) this.filterSubject = Number(q.subject) || q.subject;
       if (q.unit) this.filterUnit = Number(q.unit) || q.unit;
     }
-    await this.fetchData();
+    // Load reference subjects only; custom-data-table triggers initial getData() on mount.
+    this.loadSubjects();
   },
 
   methods: {
     // === DATA FETCHING ===
-    async fetchData() {
-      this.loading = true;
+    async loadSubjects() {
       try {
         const subjectsRes = await academicService.getSubjects();
         this.subjects = (Array.isArray(subjectsRes) ? subjectsRes : subjectsRes?.data) || [];
-
-        await this.getData();
       } catch (err) {
-        console.error("فشل في تحميل البيانات:", err);
-      } finally {
-        this.loading = false;
+        console.error("فشل في تحميل قائمة المواد:", err);
       }
     },
 
+    async fetchData() {
+      await this.getData();
+    },
+
     async getData(tableParams = null) {
+      const reqId = ++this.requestSeq;
       this.loading = true;
       try {
         let queryParams = {};
         if (tableParams && tableParams.params) {
           queryParams = { ...tableParams.params, hasPagination: true };
+          if (queryParams.page_size) {
+            this.itemsPerPage = Number(queryParams.page_size) || 10;
+          }
+          if (Object.prototype.hasOwnProperty.call(tableParams.params, "search")) {
+            this.lastTableSearch = (tableParams.params.search || "").trim();
+          }
         } else {
-          queryParams = { page: this.currentPage, perPage: this.itemsPerPage, hasPagination: true };
+          queryParams = {
+            page: this.currentPage,
+            page_size: this.itemsPerPage,
+            hasPagination: true,
+          };
+          if (this.lastTableSearch) {
+            queryParams.search = this.lastTableSearch;
+          }
         }
 
-        if (this.search) queryParams.search = this.search;
+        const effectiveSearch = (queryParams.search ?? this.search ?? "").toString().trim();
+        if (effectiveSearch) {
+          queryParams.search = effectiveSearch;
+        } else {
+          delete queryParams.search;
+        }
         if (queryParams.page) this.currentPage = queryParams.page;
         if (this.isAdminUser && this.bankScope) queryParams.scope = this.bankScope;
 
@@ -900,11 +923,16 @@ export default {
         if (this.filterInstituteSubject) queryParams.institute_subject = this.filterInstituteSubject;
 
         const response = await this.$axios.get("api/bank/questions/", { params: queryParams });
+        if (reqId !== this.requestSeq) return;
         this.items = response.data || response?.data?.data || { results: [], pagination: {} };
       } catch (err) {
-        console.error("فشل في تحميل بيانات الأسئلة:", err);
+        if (err?.code === "ERR_CANCELED" || err?.name === "CanceledError") return;
+        if (reqId !== this.requestSeq) return;
+        console.error("فشل في تحميل بيانات الأسئلة:", err?.message || err);
       } finally {
-        this.loading = false;
+        if (reqId === this.requestSeq) {
+          this.loading = false;
+        }
       }
     },
 
@@ -995,6 +1023,7 @@ export default {
 
     resetFilters() {
       this.search = "";
+      this.lastTableSearch = "";
       this.filterInstitutionType = null;
       this.filterSubject = null;
       this.filterUnit = null;
@@ -1071,10 +1100,18 @@ export default {
       try {
         await bankService.deleteQuestion(this.questionToDelete.id);
         this.$alert("success", { message: "تم نقل السؤال إلى المهملات بنجاح" });
-        await this.fetchData();
+        await this.getData();
       } catch (err) {
-        this.$alert("errorData", { message: "حدث خطأ أثناء محاولة حذف السؤال" });
-        console.error(err);
+        const resData = err?.response?.data;
+        const msg =
+          resData?.message ||
+          resData?.detail ||
+          (err?.response?.status === 409
+            ? "لا يمكن حذف السؤال لارتباطه باختبارات أو إصدارات نشطة"
+            : resData?.error) ||
+          "حدث خطأ أثناء محاولة حذف السؤال";
+        this.$alert("errorData", { message: msg });
+        console.error("Delete question error:", resData || err?.message || err);
       } finally {
         this.deleteDialog = false;
         this.questionToDelete = null;
@@ -1246,8 +1283,8 @@ export default {
 
     getTypeText(type) {
       const types = {
-        'Single Choice': "اختيار واحد",
-        'Multiple Choice': "عدة إجابات",
+        'Single Choice': "اختيار مفرد",
+        'Multiple Choice': "اختيار متعدد",
         'True/False': "صواب / خطأ",
         'Essay': "مقالي",
         'Fill in the Blanks': "فراغات",
@@ -1372,6 +1409,19 @@ export default {
 <style scoped>
 .qb-page-v4 {
   color: rgb(var(--v-theme-on-surface));
+}
+
+.qb-bank-table :deep(.v-table__wrapper) {
+  overflow-x: auto;
+}
+
+.qb-bank-table :deep(table) {
+  width: 100%;
+}
+
+.qb-bank-table :deep(th),
+.qb-bank-table :deep(td) {
+  padding-inline: 10px !important;
 }
 
 /* ===== Primary Action Button ===== */
