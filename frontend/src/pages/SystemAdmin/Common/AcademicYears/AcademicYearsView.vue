@@ -2,6 +2,7 @@
   <div class="academic-years-page">
     <add-academic-years v-model="drawer" :data="data" :getData="handleDrawerSave" :items="items" />
     <custom-data-table
+      ref="table"
       actionList
       v-bind="{
         items,

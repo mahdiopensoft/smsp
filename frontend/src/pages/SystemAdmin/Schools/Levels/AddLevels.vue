@@ -9,11 +9,19 @@
             stage: {
               name_list: 'ClassPhase',
               add: false,
+              null: false,
+            },
+            name_ar: {
+              null: false,
             },
             level_type: {
               name_list: 'ClassType',
               add: false,
               default: 1,
+              null: false,
+            },
+            order: {
+              null: false,
             },
           }"
         />

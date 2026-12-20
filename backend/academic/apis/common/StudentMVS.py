@@ -31,6 +31,11 @@ class StudentMVS(AllMVS):
         ),
     ).all()
     serializer_class = StudentSerializer
+    fields_4_search = [
+        'name_ar', 'name_en', 'academic_number', 'student_id',
+        'parent_name', 'phone_number', 'organization__name_ar',
+        'university_specialization__name_ar', 'institute_specialization__name_ar',
+    ]
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
         'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull',

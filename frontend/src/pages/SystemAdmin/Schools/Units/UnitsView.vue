@@ -90,7 +90,7 @@
         headers,
         delItem: url,
         editItem,
-        create: () => (drawer = true),
+        create: createItem,
       }"
       :hasFilter="false"
       :log="false"
@@ -192,7 +192,12 @@ export default {
     },
 
     applyFilters() {
-      this.getData();
+      if (this.$refs.table) {
+        this.$refs.table.params.page = 1;
+        this.$refs.table.fetchData();
+      } else {
+        this.getData();
+      }
     },
 
     resetFilters() {
@@ -201,7 +206,18 @@ export default {
       this.filterSubject = null;
       this.filterSemester = null;
       this.filterActive = null;
-      this.getData();
+      if (this.$refs.table) {
+        this.$refs.table.params.search = "";
+        this.$refs.table.params.page = 1;
+        this.$refs.table.fetchData();
+      } else {
+        this.getData();
+      }
+    },
+
+    createItem() {
+      this.data = { order: 1, is_active: true };
+      this.drawer = true;
     },
 
     editItem(data) {

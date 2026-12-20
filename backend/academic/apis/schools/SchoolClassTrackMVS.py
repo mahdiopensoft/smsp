@@ -17,6 +17,7 @@ class SchoolClassTrackMVS(AllMVS):
     queryset = SchoolClassTrack.objects.select_related('level', 'track').all()
     serializer_class = SchoolClassTrackSerializer
     select_serializer_fields = ['id', 'full_name', 'name_ar']
+    fields_4_search = ['level__name_ar', 'level__code', 'track__name_ar', 'track__code', 'level__stage']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
         'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull',

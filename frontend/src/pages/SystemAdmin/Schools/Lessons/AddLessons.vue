@@ -23,10 +23,11 @@
               <auto-list
                 v-model="data.stage"
                 name="Stage"
-                placeholder="اختر المرحلة الدراسية *"
-                label="المرحلة الدراسية *"
+                placeholder="اختر المرحلة الدراسية"
+                label="المرحلة الدراسية"
                 cols="12"
                 :add="false"
+                :rules="[$required]"
                 @update:model-value="onStageChange"
               />
             </v-col>
@@ -37,11 +38,12 @@
                 v-model="data.class_track"
                 name="ClassTrackByStage"
                 :param="data.stage"
-                :placeholder="data.stage ? 'اختر الصف والمسار *' : 'اختر المرحلة أولاً'"
-                label="الصف والمسار *"
+                :placeholder="data.stage ? 'اختر الصف والمسار' : 'اختر المرحلة أولاً'"
+                label="الصف والمسار"
                 cols="12"
                 :add="false"
                 :disabled="!data.stage"
+                :rules="[$required]"
                 @update:model-value="onClassTrackChange"
               />
             </v-col>
@@ -52,11 +54,12 @@
                 v-model="data.subject"
                 name="SubjectByClassTrack"
                 :param="data.class_track"
-                :placeholder="data.class_track ? 'اختر المادة الدراسية *' : 'اختر الصف والمسار أولاً'"
-                label="المادة الدراسية *"
+                :placeholder="data.class_track ? 'اختر المادة الدراسية' : 'اختر الصف والمسار أولاً'"
+                label="المادة الدراسية"
                 cols="12"
                 :add="false"
                 :disabled="!data.class_track"
+                :rules="[$required]"
                 @update:model-value="onSubjectChange"
               />
             </v-col>
@@ -80,11 +83,12 @@
                 v-model="data.unit"
                 name="SchoolUnit"
                 :param="unitParam"
-                :placeholder="data.subject ? 'اختر الوحدة الدراسية *' : 'اختر المادة الدراسية أولاً'"
-                label="الوحدة الدراسية *"
+                :placeholder="data.subject ? 'اختر الوحدة الدراسية' : 'اختر المادة الدراسية أولاً'"
+                label="الوحدة الدراسية"
                 cols="12"
                 :add="false"
                 :disabled="!data.subject"
+                :rules="[$required]"
               />
             </v-col>
           </v-row>
@@ -154,10 +158,10 @@ export default {
       immediate: true,
       handler(val) {
         if (!val) return;
-        if (val.is_active === undefined) {
+        if (val.is_active === undefined || val.is_active === null) {
           val.is_active = true;
         }
-        if (val.order === undefined) {
+        if (val.order === undefined || val.order === null) {
           val.order = 1;
         }
         if (val.subject && !val.school_subject) {

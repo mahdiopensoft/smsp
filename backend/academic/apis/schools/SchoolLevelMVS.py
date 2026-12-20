@@ -22,6 +22,7 @@ class SchoolLevelMVS(AllMVS):
     queryset = SchoolLevel.objects.all().distinct()
     serializer_class = SchoolLevelSerializer
     select_serializer_fields = ['id', 'name_ar', 'code']
+    fields_4_search = ['name_ar', 'name_en', 'code', 'stage', 'level_type']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
         'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull',

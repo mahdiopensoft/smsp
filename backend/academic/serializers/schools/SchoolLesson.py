@@ -1,3 +1,4 @@
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from academic.models.schools.SchoolLesson import SchoolLesson
 from config.imports.viewmodel_core import DynamicFieldsModelSerializer
@@ -20,6 +21,38 @@ class SchoolLessonSerializer(DynamicFieldsModelSerializer):
         if 'subject' in data and not data.get('school_subject'):
             data['school_subject'] = data.get('subject')
         return super().to_internal_value(data)
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        instance_id = self.instance.id if self.instance else None
+
+        unit = attrs.get('unit') if 'unit' in attrs else getattr(self.instance, 'unit', None)
+        unit_id = unit.id if hasattr(unit, 'id') else unit
+        if not unit_id:
+            raise serializers.ValidationError({'unit': _("الوحدة الدراسية مطلوبة.")})
+
+        name_ar = attrs.get('name_ar') if 'name_ar' in attrs else getattr(self.instance, 'name_ar', None)
+        if not name_ar or not str(name_ar).strip():
+            raise serializers.ValidationError({'name_ar': _("اسم الدرس (عربي) مطلوب.")})
+        clean_name = str(name_ar).strip()
+        if 'name_ar' in attrs:
+            attrs['name_ar'] = clean_name
+
+        qs_name = SchoolLesson.objects.filter(unit_id=unit_id, name_ar__iexact=clean_name, is_deleted=False)
+        if instance_id:
+            qs_name = qs_name.exclude(id=instance_id)
+        if qs_name.exists():
+            raise serializers.ValidationError({'name_ar': _("هذا الدرس مسجل مسبقاً في نفس الوحدة الدراسية.")})
+
+        order = attrs.get('order') if 'order' in attrs else getattr(self.instance, 'order', None)
+        if order is not None:
+            qs_order = SchoolLesson.objects.filter(unit_id=unit_id, order=order, is_deleted=False)
+            if instance_id:
+                qs_order = qs_order.exclude(id=instance_id)
+            if qs_order.exists():
+                raise serializers.ValidationError({'order': _(f"ترتيب الدرس ({order}) مستخدم مسبقاً في نفس الوحدة الدراسية.")})
+
+        return attrs
 
     def get_subject_name(self, obj):
         if obj.school_subject:

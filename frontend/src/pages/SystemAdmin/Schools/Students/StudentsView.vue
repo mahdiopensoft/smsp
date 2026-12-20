@@ -285,6 +285,7 @@
 
     <!-- ── Data Table (الجدول الرئيسي - الحقول الأساسية والمهمة) ── -->
     <custom-data-table
+      ref="table"
       v-bind="{
         items,
         getData,
@@ -296,8 +297,8 @@
       :hasFilter="false"
       :log="false"
       :restore="false"
-    
-        :actionList="(item) => ([ { label: 'عرض الملف الشامل والتفاصيل المخفية', icon: 'eye-outline', color: 'info', onClick: () => openStudentDetailsModal(item) }, { label: 'تعديل بيانات الطالب', icon: 'pencil-outline', color: 'primary', onClick: () => editItem(item) }, { label: 'حذف سجل الطالب', icon: 'delete-outline', color: 'error', divider: true, onClick: () => confirmDeleteStudent(item) }, ]).filter((a) => a && a.show !== false).map((a) => ({ title_ar: a.label, title_en: a.label, click: a.onClick }))">
+      :actionList="(item) => ([ { label: 'عرض الملف الشامل والتفاصيل المخفية', icon: 'eye-outline', color: 'info', onClick: () => openStudentDetailsModal(item) } ]).map((a) => ({ title_ar: a.label, title_en: a.label, click: a.onClick }))"
+    >
       <template v-slot:item-slot="{ item, key }">
         <!-- 1. معرف الطالب / الرقم الوطني -->
         <template v-if="key === 'student_id'">
@@ -1149,7 +1150,7 @@ export default {
     calculatedAge() {
       if (!this.selectedStudent?.birthdate) return null;
       try {
-        const birth = new Date(this.selectedStudent.birthdate);في
+        const birth = new Date(this.selectedStudent.birthdate);
         const now = new Date();
         let years = now.getFullYear() - birth.getFullYear();
         const m = now.getMonth() - birth.getMonth();
@@ -1161,10 +1162,6 @@ export default {
         return null;
       }
     },
-  },
-  created() {
-    this.getData();
-    this.fetchSummaryStats();
   },
   methods: {
     async fetchSummaryStats() {
@@ -1281,7 +1278,12 @@ export default {
     },
 
     applyFilters() {
-      this.getData();
+      if (this.$refs.table) {
+        this.$refs.table.params.page = 1;
+        this.$refs.table.fetchData();
+      } else {
+        this.getData();
+      }
     },
 
     resetFilters() {
@@ -1306,11 +1308,17 @@ export default {
       this.filterInstituteSpecialization = null;
       this.filterInstituteLevel = null;
 
-      this.getData();
+      if (this.$refs.table) {
+        this.$refs.table.params.search = "";
+        this.$refs.table.params.page = 1;
+        this.$refs.table.fetchData();
+      } else {
+        this.getData();
+      }
     },
 
     createStudent() {
-      this.data = {};
+      this.data = { is_active: true, gender: 1 };
       this.drawer = true;
     },
 

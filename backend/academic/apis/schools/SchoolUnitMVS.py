@@ -7,6 +7,7 @@ from django.db.models import Q
 class SchoolUnitMVS(AllMVS):
     queryset = SchoolUnit.objects.select_related('school_subject', 'class_subject', 'semester').all()
     serializer_class = SchoolUnitSerializer
+    fields_4_search = ['name_ar', 'name_en', 'school_subject__name_ar']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
         'create', 'update', 'destroy', 'retrieve', 'partial_update'

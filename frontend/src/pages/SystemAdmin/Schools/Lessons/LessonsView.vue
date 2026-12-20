@@ -234,7 +234,12 @@ export default {
     },
 
     applyFilters() {
-      this.getData();
+      if (this.$refs.table) {
+        this.$refs.table.params.page = 1;
+        this.$refs.table.fetchData();
+      } else {
+        this.getData();
+      }
     },
 
     resetFilters() {
@@ -244,7 +249,13 @@ export default {
       this.filterSemester = null;
       this.filterUnit = null;
       this.filterActive = null;
-      this.getData();
+      if (this.$refs.table) {
+        this.$refs.table.params.search = "";
+        this.$refs.table.params.page = 1;
+        this.$refs.table.fetchData();
+      } else {
+        this.getData();
+      }
     },
 
     onCreate() {

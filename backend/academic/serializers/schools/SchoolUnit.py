@@ -4,7 +4,7 @@ from config.imports.viewmodel_core import DynamicFieldsModelSerializer
 
 class SchoolUnitSerializer(DynamicFieldsModelSerializer):
     semester_name = serializers.CharField(source='semester.name_ar', read_only=True)
-    class_subject_name = serializers.CharField(source='class_subject.__str__', read_only=True)
+    class_subject_name = serializers.SerializerMethodField(read_only=True)
     subject_name = serializers.SerializerMethodField(read_only=True)
     class_track = serializers.IntegerField(required=False, allow_null=True)
 
@@ -12,6 +12,11 @@ class SchoolUnitSerializer(DynamicFieldsModelSerializer):
         model = SchoolUnit
         fields = '__all__'
         read_only_fields = ['id', 'created_at', 'updated_at', 'deleted_at', 'is_deleted']
+
+    def get_class_subject_name(self, obj):
+        if obj.class_subject_id and obj.class_subject:
+            return str(obj.class_subject)
+        return None
 
     def get_subject_name(self, obj):
         if obj.school_subject:

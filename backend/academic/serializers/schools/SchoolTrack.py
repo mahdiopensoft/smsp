@@ -10,6 +10,13 @@ class SchoolTrackSerializer(DynamicFieldsModelSerializer):
         fields = '__all__'
         read_only_fields = ['id', 'created_at', 'updated_at', 'deleted_at', 'is_deleted']
 
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        name_en = (ret.get('name_en') or '').strip()
+        if name_en.lower() == 'nan' or name_en.lower().startswith('nan ('):
+            ret['name_en'] = None
+        return ret
+
     def get_validators(self):
         return strip_sync_unique_validators(super().get_validators(), ('control_id',))
 

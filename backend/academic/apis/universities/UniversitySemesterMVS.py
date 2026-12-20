@@ -7,6 +7,7 @@ class UniversitySemesterMVS(AllMVS):
     queryset = UniversitySemester.objects.all()
     serializer_class = UniversitySemesterSerializer
     select_serializer_fields = ['id', 'name_ar']
+    fields_4_search = ['name_ar', 'name_en']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
         'create', 'update', 'destroy', 'retrieve', 'partial_update'

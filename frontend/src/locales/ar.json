@@ -99,5 +99,12 @@
   "uploadAll": "إرسال الكل",
   "uploadAllConfirmMsg": "سيتم إرسال بيانات {count} شاشة بالتتابع، هل تريد المتابعة؟",
   "uploadAllConfirmTitle": "تأكيد إرسال جميع الشاشات",
-  "uploadAllSeq": "إرسال الكل بالتتابع"
+  "uploadAllSeq": "إرسال الكل بالتتابع",
+  "warning": "تأكيد الحذف",
+  "search-here": "ابحث...",
+  "clear_filters": "إلغاء الفلترة",
+  "message": "الرسالة",
+  "hint": "ملاحظة",
+  "detail": "التفاصيل",
+  "errors": "الأخطاء"
 }

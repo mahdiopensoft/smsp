@@ -10,6 +10,7 @@ class AcademicYearMVS(AllMVS):
     queryset = AcademicYear.objects.filter(is_deleted=False).order_by('-id')
     serializer_class = AcademicYearSerializer
     select_serializer_fields = ['id', 'name', 'name_ar']
+    fields_4_search = ['hijri_year', 'gregorian_year']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
         'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull',

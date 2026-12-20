@@ -7,6 +7,7 @@ class SchoolExamPeriodMVS(AllMVS):
     queryset = SchoolExamPeriod.objects.select_related('academic_year').all()
     serializer_class = SchoolExamPeriodSerializer
     select_serializer_fields = ['id', 'name_ar', 'code']
+    fields_4_search = ['name_ar', 'name_en', 'code']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
         'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull',

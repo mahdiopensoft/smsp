@@ -17,6 +17,7 @@ class SchoolSubjectMVS(AllMVS):
     queryset = SchoolSubject.objects.all()
     serializer_class = SchoolSubjectSerializer
     select_serializer_fields = ['id', 'name_ar', 'name_en', 'subject_code', 'is_detailed', 'is_ministerial']
+    fields_4_search = ['name_ar', 'name_en', 'subject_code']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
         'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull',

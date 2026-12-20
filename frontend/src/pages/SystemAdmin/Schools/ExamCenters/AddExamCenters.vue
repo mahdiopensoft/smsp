@@ -18,7 +18,7 @@
               density="compact"
               variant="outlined"
               hide-details="auto"
-              :rules="[v => !!v || 'رمز المركز مطلوب']"
+              :rules="[$required]"
             />
           </v-col>
 
@@ -39,9 +39,10 @@
               v-model="data.academic_year"
               name="AcademicYear"
               placeholder="اختر العام الدراسي *"
-              label="العام الدراسي *"
+              label="العام الدراسي"
               cols="12"
               :add="false"
+              :rules="[$required]"
             />
           </v-col>
 
@@ -59,6 +60,7 @@
 
           <v-col cols="12" sm="6" md="4">
             <auto-list
+              :key="`dir-${data?.id || 'new'}`"
               v-model="data.directorate"
               name="Directorate"
               :param="data.governorate"
@@ -73,14 +75,16 @@
 
           <v-col cols="12" sm="6" md="4">
             <auto-list
+              :key="`org-${data?.id || 'new'}`"
               v-model="data.organization"
               name="Organization"
               :param="organizationParam"
-              :placeholder="!data.governorate ? 'اختر المحافظة أولاً' : 'اختر المدرسة المستضيفة *'"
-              label="المدرسة المستضيفة / مقر المركز *"
+              :placeholder="!data.governorate ? 'اختر المحافظة أولاً' : 'اختر المدرسة المستضيفة'"
+              label="المدرسة المستضيفة / مقر المركز"
               cols="12"
               :add="false"
               :disabled="!data.governorate"
+              :rules="[$required]"
             />
           </v-col>
 
@@ -165,6 +169,13 @@ export default {
     items: [Array, Object],
     getData: Function,
   },
+  data() {
+    return {
+      isInitializing: false,
+      _prevGovernorate: undefined,
+      _prevDirectorate: undefined,
+    };
+  },
   computed: {
     organizationParam() {
       return {
@@ -179,20 +190,30 @@ export default {
       immediate: true,
       handler(val) {
         if (!val) return;
-        if (val.is_active === undefined) val.is_active = true;
-        if (val.is_backup === undefined) val.is_backup = false;
-        if (val.use_reserve_capacity === undefined) val.use_reserve_capacity = false;
+        this.isInitializing = true;
+        if (val.is_active === undefined || val.is_active === null) val.is_active = true;
+        if (val.is_backup === undefined || val.is_backup === null) val.is_backup = false;
+        if (val.use_reserve_capacity === undefined || val.use_reserve_capacity === null) val.use_reserve_capacity = false;
+        this._prevGovernorate = val.governorate ?? null;
+        this._prevDirectorate = val.directorate ?? null;
+        this.$nextTick(() => {
+          this.isInitializing = false;
+        });
       },
     },
   },
   methods: {
-    onGovernorateChange() {
-      if (!this.data) return;
+    onGovernorateChange(val) {
+      if (!this.data || this.isInitializing) return;
+      if (this._prevGovernorate !== undefined && this._prevGovernorate === val) return;
+      this._prevGovernorate = val;
       this.data.directorate = null;
       this.data.organization = null;
     },
-    onDirectorateChange() {
-      if (!this.data) return;
+    onDirectorateChange(val) {
+      if (!this.data || this.isInitializing) return;
+      if (this._prevDirectorate !== undefined && this._prevDirectorate === val) return;
+      this._prevDirectorate = val;
       this.data.organization = null;
     },
   },

@@ -8,6 +8,7 @@ class SchoolTrackMVS(AllMVS):
     queryset = SchoolTrack.objects.all().distinct()
     serializer_class = SchoolTrackSerializer
     select_serializer_fields = ['id', 'name_ar']
+    fields_4_search = ['name_ar', 'name_en', 'code']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
         'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull',

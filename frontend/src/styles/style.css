@@ -561,7 +561,27 @@ html {
 
 /* Guarantee wide tables scroll cleanly inside their containers on 1280px laptops without clipping cards */
 .main-card .v-table__wrapper,
-.sneat-content-card-pro .v-table__wrapper {
+.sneat-content-card-pro .v-table__wrapper,
+.custom-data-table .v-table__wrapper {
     overflow-x: auto !important;
     max-width: 100%;
+}
+
+/* Keep the trailing Actions column visible on wide custom-data-table views */
+.custom-data-table table thead th:last-child,
+.custom-data-table table tbody td:last-child {
+    position: sticky;
+    inset-inline-end: 0;
+    background: rgb(var(--v-theme-surface));
+    z-index: 2;
+    box-shadow: 4px 0 8px -4px rgba(0, 0, 0, 0.08);
+}
+
+.custom-data-table table thead th:last-child {
+    z-index: 3;
+}
+
+/* Prevent bottom fields in drawers from clipping behind sticky footers */
+.drawer-content-wrapper {
+    padding-bottom: 32px !important;
 }

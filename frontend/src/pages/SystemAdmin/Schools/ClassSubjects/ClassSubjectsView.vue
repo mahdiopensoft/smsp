@@ -172,7 +172,14 @@
               min="0"
               density="compact"
               variant="outlined"
-              hide-details
+              hide-details="auto"
+              :rules="
+                key === 'min_score' && item.is_assigned
+                  ? [$min_value(0), $max_value(item.max_score)]
+                  : key === 'max_score' && item.is_assigned
+                  ? [$min_value(1)]
+                  : [$min_value(0)]
+              "
               class="matrix-num-input my-1"
             />
             <span v-else class="text-body-2">
@@ -270,11 +277,11 @@ export default {
       gradingSystems: [],
       url: "api/academic/class-subjects/",
       headers: [
-        { title: "اسناد", key: "is_assigned", width: "75", align: "center" },
+        { title: "إسناد", key: "is_assigned", width: "75", align: "center" },
         { title: "المادة", key: "subject_name", width: "170" },
-        { title: "الانظمة", key: "grading_system_id", width: "220" },
+        { title: "الأنظمة", key: "grading_system_id", width: "220" },
         { title: "درجة الرسوب", key: "min_score", width: "110", align: "center" },
-        { title: "اعلى درجة", key: "max_score", width: "110", align: "center" },
+        { title: "أعلى درجة", key: "max_score", width: "110", align: "center" },
         { title: "تضاف للمجموع؟", key: "added_to_total", width: "115", align: "center" },
         { title: "اختياري", key: "optional", width: "85", align: "center" },
         { title: "رسوب كلي", key: "is_core_subject", width: "90", align: "center" },

@@ -4,6 +4,7 @@
 
     <!-- Data Table -->
     <custom-data-table
+      ref="table"
       actionList
       v-bind="{
         items,
@@ -11,7 +12,7 @@
         headers,
         delItem: url,
         editItem,
-        create: () => (drawer = true),
+        create: createItem,
       }"
       :hasFilter="false"
       :log="false"
@@ -65,6 +66,11 @@ export default {
       return await this.$axios
         .get(this.url, { params: params?.params || params })
         .then((response) => (this.items = response.data));
+    },
+
+    createItem() {
+      this.data = { is_active: true };
+      this.drawer = true;
     },
 
     editItem(data) {

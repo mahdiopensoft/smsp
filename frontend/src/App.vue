@@ -49,7 +49,7 @@
     </v-locale-provider>
   </v-app>
   <alert
-    v-if="state.alert"
+    v-if="state.alert && !$route?.matched?.some((r) => r.name === 'home')"
     v-model="state.alert"
     :details="state.alert_details"
     class="text-white"

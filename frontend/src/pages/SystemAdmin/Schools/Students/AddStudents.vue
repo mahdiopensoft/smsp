@@ -111,7 +111,8 @@
               prepend-inner-icon="mdi-gender-male-female"
               density="compact"
               variant="outlined"
-              hide-details
+              hide-details="auto"
+              :rules="[$required]"
             />
           </v-col>
 
@@ -362,10 +363,11 @@
                 name="ClassTrackByStage"
                 :param="selectedStage"
                 :placeholder="selectedStage ? 'اختر الصف والمسار' : 'اختر المرحلة أولاً'"
-                label="الصف والمسار الدراسي *"
+                label="الصف والمسار الدراسي"
                 cols="12"
                 :add="false"
                 :disabled="!selectedStage"
+                :rules="[$required]"
               />
             </v-col>
 
@@ -397,9 +399,10 @@
                 v-model="data.university_college"
                 name="College"
                 placeholder="اختر الكلية الجامعية"
-                label="الكلية الجامعية *"
+                label="الكلية الجامعية"
                 cols="12"
                 :add="false"
+                :rules="[$required]"
                 @update:model-value="onCollegeChange"
               />
             </v-col>
@@ -426,10 +429,11 @@
                 name="Specialization"
                 :param="data.university_department || data.university_college"
                 :placeholder="data.university_department ? 'اختر التخصص والبرنامج' : 'اختر القسم أو الكلية أولاً'"
-                label="التخصص والبرنامج الجامعي *"
+                label="التخصص والبرنامج الجامعي"
                 cols="12"
                 :add="false"
                 :disabled="!data.university_department && !data.university_college"
+                :rules="[$required]"
               />
             </v-col>
 
@@ -461,9 +465,10 @@
                 v-model="data.institute_field"
                 name="InstituteField"
                 placeholder="اختر المجال المهني / التقني"
-                label="المجال المهني / التقني *"
+                label="المجال المهني / التقني"
                 cols="12"
                 :add="false"
+                :rules="[$required]"
                 @update:model-value="onInstituteFieldChange"
               />
             </v-col>
@@ -637,10 +642,10 @@ export default {
         this.isInitializing = true;
 
         // تعيين الحالة الافتراضية للنشاط إذا كانت غير محددة
-        if (val.is_active === undefined) {
+        if (val.is_active === undefined || val.is_active === null) {
           val.is_active = true;
         }
-        if (val.gender === undefined) {
+        if (val.gender === undefined || val.gender === null) {
           val.gender = 1;
         }
 

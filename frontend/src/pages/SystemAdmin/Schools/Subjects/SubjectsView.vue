@@ -61,6 +61,7 @@
 
     <!-- Data Table -->
     <custom-data-table
+      ref="table"
       actionList
       v-bind="{
         items,
@@ -68,7 +69,7 @@
         headers,
         delItem: url,
         editItem,
-        create: () => (drawer = true),
+        create: createItem,
       }"
       :hasFilter="false"
       :log="false"
@@ -167,14 +168,30 @@ export default {
     },
 
     applyFilters() {
-      this.getData();
+      if (this.$refs.table) {
+        this.$refs.table.params.page = 1;
+        this.$refs.table.fetchData();
+      } else {
+        this.getData();
+      }
     },
 
     resetFilters() {
       this.filterMinisterial = null;
       this.filterDetailed = null;
       this.filterActive = null;
-      this.getData();
+      if (this.$refs.table) {
+        this.$refs.table.params.search = "";
+        this.$refs.table.params.page = 1;
+        this.$refs.table.fetchData();
+      } else {
+        this.getData();
+      }
+    },
+
+    createItem() {
+      this.data = { subject_order: 1, is_active: true, is_ministerial: true, is_detailed: true };
+      this.drawer = true;
     },
 
     editItem(data) {

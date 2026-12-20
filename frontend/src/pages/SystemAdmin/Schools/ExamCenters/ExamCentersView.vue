@@ -71,6 +71,7 @@
     </filter-fields>
 
     <custom-data-table
+      ref="table"
       v-bind="{
         headers,
         items,
@@ -84,7 +85,6 @@
       :restore="false"
       :actionList="(item) => ([
         { label: 'اللجان الامتحانية', icon: 'account-group-outline', color: 'teal', onClick: () => openDetailsDialog(item) },
-        { label: 'تعديل المركز', icon: 'pencil-outline', color: 'primary', onClick: () => editItem(item) },
       ]).map((a) => ({ title_ar: a.label, title_en: a.label, click: a.onClick }))"
     >
       <template v-slot:item-slot="{ item, key }">
@@ -225,8 +225,8 @@ export default {
       filterActive: null,
       activeOptions: [
         { text: "الكل", value: null },
-        { text: "مفعل فقط", value: true },
-        { text: "معطل فقط", value: false },
+        { text: "مفعل", value: true },
+        { text: "غير مفعل", value: false },
       ],
       detailsDialog: false,
       selectedCenter: null,
@@ -257,9 +257,6 @@ export default {
       ];
     },
   },
-  created() {
-    this.getData();
-  },
   methods: {
     async getData(params = this.$params) {
       this.loading = true;
@@ -281,17 +278,28 @@ export default {
       this.filterDirectorate = null;
     },
     applyFilters() {
-      this.getData();
+      if (this.$refs.table) {
+        this.$refs.table.params.page = 1;
+        this.$refs.table.fetchData();
+      } else {
+        this.getData();
+      }
     },
     resetFilters() {
       this.filterGovernorate = null;
       this.filterDirectorate = null;
       this.filterAcademicYear = null;
       this.filterActive = null;
-      this.getData();
+      if (this.$refs.table) {
+        this.$refs.table.params.search = "";
+        this.$refs.table.params.page = 1;
+        this.$refs.table.fetchData();
+      } else {
+        this.getData();
+      }
     },
     createCenter() {
-      this.data = {};
+      this.data = { is_active: true, is_backup: false, use_reserve_capacity: false };
       this.drawer = true;
     },
     editItem(item) {
