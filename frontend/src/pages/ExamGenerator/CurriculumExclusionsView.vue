@@ -6,30 +6,15 @@
     <filter-fields label="خيارات التصفية والبحث في سجل المحذوفات" class="main-card border-0 pa-5 rounded-2xl mb-6 elevation-1">
       <v-row dense class="align-center">
         <!-- 1. نوع المؤسسة التعليمية -->
-        <v-col cols="12" md="12" class="mb-3">
-          <v-btn-toggle
-            v-model="filterListInstType"
-            mandatory
-            color="primary"
-            variant="outlined"
-            density="compact"
-            rounded="lg"
-            class="w-100 d-flex flex-wrap"
-          >
-            <v-btn value="school" class="flex-grow-1 font-weight-bold">
-              <v-icon start size="16" color="teal">mdi-school</v-icon>
-              مدارس التعليم العام
-            </v-btn>
-            <v-btn value="university" class="flex-grow-1 font-weight-bold">
-              <v-icon start size="16" color="indigo">mdi-domain</v-icon>
-              الجامعات والكليات
-            </v-btn>
-            <v-btn value="institute" class="flex-grow-1 font-weight-bold">
-              <v-icon start size="16" color="amber-darken-3">mdi-tools</v-icon>
-              المعاهد ومراكز التدريب
-            </v-btn>
-          </v-btn-toggle>
-        </v-col>
+        <auto-list
+          v-model="filterListInstType"
+          name="LocalTextOption"
+          :objects="institutionTypeOptions"
+          cols="3"
+          label="نوع المؤسسة التعليمية"
+          icon="domain"
+          :add="false"
+        />
 
         <!-- 2. العام الدراسي -->
         <auto-list
@@ -175,45 +160,28 @@
         <!-- ── Section 1: Hierarchy Context Selection Bar ── -->
         <v-card class="main-card pa-4 rounded-xl border-subtle mb-4" elevation="0">
           <!-- Institution Type & Academic Year Row -->
-          <div class="d-flex align-center justify-space-between flex-wrap gap-3 pb-3 mb-3 border-b-subtle">
-            <div class="d-flex align-center gap-2 flex-wrap">
-              <v-btn-toggle
-                v-model="institutionType"
-                mandatory
-                density="compact"
-                color="primary"
-                rounded="lg"
-                variant="outlined"
-                divided
-                @update:model-value="onInstitutionTypeChange"
-              >
-                <v-btn value="school" class="px-4">
-                  <v-icon start size="18" color="primary">mdi-school-outline</v-icon>
-                  <span class="font-weight-medium">مدارس التعليم العام</span>
-                </v-btn>
-                <v-btn value="university" class="px-4">
-                  <v-icon start size="18" color="indigo">mdi-domain</v-icon>
-                  <span class="font-weight-medium">الجامعات والكليات</span>
-                </v-btn>
-                <v-btn value="institute" class="px-4">
-                  <v-icon start size="18" color="amber-darken-3">mdi-tools</v-icon>
-                  <span class="font-weight-medium">المعاهد ومراكز التدريب</span>
-                </v-btn>
-              </v-btn-toggle>
-            </div>
+          <v-row dense class="align-center pb-2 mb-3 border-b-subtle">
+            <auto-list
+              v-model="institutionType"
+              name="LocalTextOption"
+              :objects="institutionTypeOptions"
+              cols="6"
+              label="نوع المؤسسة التعليمية *"
+              icon="domain"
+              :add="false"
+              @update:model-value="onInstitutionTypeChange"
+            />
 
-            <div style="min-width: 250px; max-width: 320px;">
-              <auto-list
-                v-model="selectedYearId"
-                name="AcademicYear"
-                placeholder="العام الدراسي المستهدف *"
-                label="العام الدراسي"
-                cols="12"
-                :add="false"
-                @update:model-value="onYearOrSubjectChange"
-              />
-            </div>
-          </div>
+            <auto-list
+              v-model="selectedYearId"
+              name="AcademicYear"
+              placeholder="العام الدراسي المستهدف *"
+              label="العام الدراسي"
+              cols="6"
+              :add="false"
+              @update:model-value="onYearOrSubjectChange"
+            />
+          </v-row>
 
           <!-- Cascading Filters for Chosen Institution -->
           <v-row dense class="align-center">
@@ -662,7 +630,12 @@ const items = ref({ count: 0, results: [] })
 const loadingList = ref(false)
 
 // Table Filter State
-const filterListInstType = ref('school')
+const institutionTypeOptions = [
+  { text: 'مدارس التعليم العام', value: 'school', icon: 'mdi-school' },
+  { text: 'الجامعات والكليات', value: 'university', icon: 'mdi-domain' },
+  { text: 'المعاهد ومراكز التدريب', value: 'institute', icon: 'mdi-tools' },
+]
+const filterListInstType = ref(null)
 const filterListYear = ref(null)
 const filterExclusionType = ref(null)
 const searchExclusionsQuery = ref('')
@@ -796,7 +769,7 @@ function applyFilters() {
 }
 
 function resetFilters() {
-  filterListInstType.value = 'school'
+  filterListInstType.value = null
   filterListYear.value = null
   filterExclusionType.value = null
   searchExclusionsQuery.value = ''
