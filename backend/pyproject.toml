@@ -1,0 +1,30 @@
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+exclude = [
+    ".git",
+    "__pycache__",
+    "migrations",
+    "staticfiles",
+    "config/static",
+    "omr/debug_tracer",
+    "omr/benchmarks",
+]
+
+[tool.ruff.lint]
+# High-signal correctness & anti-silent-failure rules (low style noise)
+select = [
+    "E722",   # bare except
+    "F401",   # unused import
+    "F811",   # redefined while unused
+    "F821",   # undefined name
+    "F841",   # unused local variable
+    "S110",   # try-except-pass
+    "S112",   # try-except-continue
+    "B006",   # mutable default argument
+    "B012",   # return/break/continue inside finally
+]
+
+[tool.ruff.lint.per-file-ignores]
+"*/__init__.py" = ["F401"]
+"*/tests/*" = ["F401", "F841"]

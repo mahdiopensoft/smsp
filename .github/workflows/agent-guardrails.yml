@@ -1,0 +1,55 @@
+name: Agent & Code Guardrails
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Run agent guardrails on diff
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          else
+            BASE_SHA="${{ github.event.before }}"
+          fi
+          if [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            FILES=$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" HEAD -- '*.py' '*.vue' '*.js' '*.ts' '*.mjs' '*.cjs')
+            if [ -n "$FILES" ]; then
+              python3 -c '
+          import subprocess, sys
+          files = sys.argv[1:]
+          # Run file-size ratchet & full checks via agent_guardrails.py
+          rc = subprocess.call(["python3", "scripts/agent_guardrails.py", "--check-files"] + files)
+          sys.exit(rc)
+          ' $FILES
+            fi
+          fi
+        continue-on-error: false
+
+      - name: Run Ruff on changed Python files
+        run: |
+          pip install --quiet ruff
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          else
+            BASE_SHA="${{ github.event.before }}"
+          fi
+          if [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            PY_FILES=$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" HEAD -- 'backend/*.py' 'backend/**/*.py')
+            if [ -n "$PY_FILES" ]; then
+              ruff check --config backend/pyproject.toml $PY_FILES
+            fi
+          fi

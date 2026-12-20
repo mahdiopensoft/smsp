@@ -24,6 +24,7 @@ class OMRReviewQuestionsReportMVS(AllMVS):
         'sheet_result__submission__registration__student_profile',
     ).order_by('-review_priority')
     serializer_class = OMRQuestionResultSerializer
+    enable_actions = ['list', 'retrieve', 'filter', 'filter_paginate']
 
     def list(self, request, *args, **kwargs):
         qs = self.get_queryset()

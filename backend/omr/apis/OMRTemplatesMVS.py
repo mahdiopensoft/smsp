@@ -1,7 +1,7 @@
+from OpenSoftCoreV41.utils.helpers.exceptions import ValidationException
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework import status
 from django.db.models import Q
 
 from templates_engine.models.ExamTemplate import ExamTemplate
@@ -15,6 +15,10 @@ class OMRTemplatesMVS(AllMVS):
     """
     queryset = ExamTemplate.objects.filter(is_deleted=False).order_by('-created_at')
     serializer_class = ExamTemplateSerializer
+    enable_actions = [
+        'all', 'select', 'list', 'retrieve', 'filter', 'filter_paginate',
+        'create', 'update', 'partial_update', 'destroy',
+    ]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -64,6 +68,8 @@ class OMRTemplatesMVS(AllMVS):
         Validates CAD layout parameters, margins, columns, and bubble spacing.
         """
         layout = request.data.get('layout', {})
+        if layout is not None and not isinstance(layout, dict):
+            raise ValidationException(message="بيانات التصميم (layout) يجب أن تكون كائناً (JSON object).")
         total_questions = request.data.get('totalQuestions', 40)
         
         # Geometry validation

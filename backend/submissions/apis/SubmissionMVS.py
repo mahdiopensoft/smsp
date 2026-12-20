@@ -1,3 +1,4 @@
+import logging
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from academic.choices.school_choices import normalize_stage_value
 from submissions.models.Submission import Submission
@@ -10,6 +11,7 @@ from rest_framework.parsers import MultiPartParser, FormParser
 from django.db import transaction
 from django.db.models import Q, Count, Avg
 from omr.services import batch_service as _batch_service
+logger = logging.getLogger(__name__)
 
 class SubmissionMVS(AllMVS):
     """
@@ -25,10 +27,8 @@ class SubmissionMVS(AllMVS):
         'registration__student_profile'
     ).all().distinct()
     serializer_class = SubmissionSerializer
-    filterset_fields = {
-        'status': ['exact'],
-        'batch': ['exact'],
-    }
+    enable_actions = ['list', 'retrieve', 'filter', 'filter_paginate', 'destroy']
+    filterset_fields = {'status': ['exact'], 'batch': ['exact']}
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -436,7 +436,7 @@ class SubmissionMVS(AllMVS):
                         save=False,
                     )
                 except Exception:
-                    pass
+                    logger.warning("Failed to save reprocessed annotated image for submission %s", submission.id, exc_info=True)
 
             submission.save()
 

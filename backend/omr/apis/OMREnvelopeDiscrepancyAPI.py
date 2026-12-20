@@ -6,13 +6,41 @@ from __future__ import annotations
 
 from django.db import transaction
 from django.utils import timezone
-from rest_framework import permissions, status
+from OpenSoftCoreV41.utils.classes.pagination import CustomPageNumberPagination
+from OpenSoftCoreV41.utils.helpers.exceptions import (
+    ResourceNotFoundException,
+    ValidationException,
+)
+from OpenSoftCoreV41.utils.helpers.exceptions.response_handler import ResponseHandler
+from rest_framework import permissions, serializers
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.response import Response
 
 from exams.models.Exam import Exam
 from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
 from omr.models.OMREnvelopeDiscrepancyReport import OMREnvelopeDiscrepancyReport
+
+
+class DiscrepancyReportCreateSerializer(serializers.Serializer):
+    exam_id = serializers.IntegerField(min_value=1, required=False)
+    exam = serializers.IntegerField(min_value=1, required=False)
+    envelope_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    envelope_code = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    exam_center = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    hall_number = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
+    governorate = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    expected_count = serializers.IntegerField(min_value=0, required=False, default=0)
+    scanned_count = serializers.IntegerField(min_value=0, required=False, default=0)
+    absent_count = serializers.IntegerField(min_value=0, required=False, default=0)
+    notes = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        resolved_exam_id = attrs.get("exam_id") or attrs.get("exam")
+        if not resolved_exam_id:
+            raise serializers.ValidationError(
+                {"exam_id": "معرّف الاختبار (exam_id) مطلوب لتوثيق محضر العجز/الفائض."}
+            )
+        attrs["resolved_exam_id"] = resolved_exam_id
+        return attrs
 
 
 def _serialize_report(rep: OMREnvelopeDiscrepancyReport) -> dict:
@@ -70,47 +98,43 @@ def envelope_discrepancy_api(request):
     POST /api/omr/envelope-discrepancy/  -> Create & persist an official discrepancy report.
     """
     if request.method == "GET":
-        qs = OMREnvelopeDiscrepancyReport.objects.select_related("reported_by").all()
+        qs = (
+            OMREnvelopeDiscrepancyReport.objects
+            .select_related("reported_by")
+            .order_by("-created_at", "-id")
+        )
         exam_id = request.query_params.get("exam_id") or request.query_params.get("exam")
-        if exam_id and str(exam_id).isdigit():
+        if exam_id is not None and str(exam_id).strip() != "":
+            if not str(exam_id).isdigit():
+                raise ValidationException(message="معرّف الاختبار (exam_id) يجب أن يكون رقماً صحيحاً.")
             qs = qs.filter(exam_id=int(exam_id))
         env_code = (request.query_params.get("envelope_code") or "").strip()
         if env_code:
             qs = qs.filter(envelope_code=env_code)
-        return Response({"results": [_serialize_report(r) for r in qs[:100]]})
+        paginator = CustomPageNumberPagination()
+        page = paginator.paginate_queryset(qs, request)
+        return paginator.get_paginated_response([_serialize_report(r) for r in page])
 
-    data = request.data or {}
-    exam_id = data.get("exam_id") or data.get("exam")
-    if not exam_id or not str(exam_id).isdigit():
-        return Response(
-            {"success": False, "message": "معرّف الاختبار (exam_id) مطلوب لتوثيق محضر العجز/الفائض."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+    serializer = DiscrepancyReportCreateSerializer(data=request.data or {})
+    serializer.is_valid(raise_exception=True)
+    validated = serializer.validated_data
 
-    exam_obj = Exam.objects.filter(id=int(exam_id), is_deleted=False).first()
+    exam_id = validated["resolved_exam_id"]
+    exam_obj = Exam.objects.filter(id=exam_id, is_deleted=False).first()
     if not exam_obj:
-        return Response(
-            {"success": False, "message": "الاختبار المحدد غير موجود في قاعدة البيانات."},
-            status=status.HTTP_404_NOT_FOUND,
-        )
+        raise ResourceNotFoundException(resource_name="الاختبار", identifier=exam_id)
 
     envelope_obj = None
-    env_id = data.get("envelope_id")
-    env_code = str(data.get("envelope_code") or "").strip()
-    if env_id and str(env_id).isdigit():
-        envelope_obj = ExamPrintEnvelope.objects.filter(id=int(env_id), exam=exam_obj).first()
+    env_id = validated.get("envelope_id")
+    env_code = validated["envelope_code"].strip()
+    if env_id:
+        envelope_obj = ExamPrintEnvelope.objects.filter(id=env_id, exam=exam_obj).first()
     elif env_code:
         envelope_obj = ExamPrintEnvelope.objects.filter(envelope_code=env_code, exam=exam_obj).first()
 
-    try:
-        expected_count = max(0, int(data.get("expected_count") or 0))
-        scanned_count = max(0, int(data.get("scanned_count") or 0))
-        absent_count = max(0, int(data.get("absent_count") or 0))
-    except (ValueError, TypeError):
-        return Response(
-            {"success": False, "message": "قيم الأعداد (المقيدون/الممسوح/الغياب) غير صالحة."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+    expected_count = validated["expected_count"]
+    scanned_count = validated["scanned_count"]
+    absent_count = validated["absent_count"]
 
     diff = expected_count - (scanned_count + absent_count)
     if diff > 0:
@@ -127,23 +151,21 @@ def envelope_discrepancy_api(request):
             exam=exam_obj,
             envelope=envelope_obj,
             envelope_code=env_code or (envelope_obj.envelope_code if envelope_obj else ""),
-            exam_center=str(data.get("exam_center") or "").strip(),
-            hall_number=str(data.get("hall_number") or "").strip(),
-            governorate=str(data.get("governorate") or "").strip(),
+            exam_center=validated["exam_center"].strip(),
+            hall_number=validated["hall_number"].strip(),
+            governorate=validated["governorate"].strip(),
             expected_count=expected_count,
             scanned_count=scanned_count,
             absent_count=absent_count,
             discrepancy_amount=diff,
             discrepancy_type=disc_type,
-            notes=str(data.get("notes") or "").strip(),
+            notes=validated["notes"].strip(),
             reported_by=request.user if request.user.is_authenticated else None,
         )
 
-    return Response(
-        {
-            "success": True,
-            "message": f"تم توثيق وحفظ محضر العجز/الفائض رسمياً برقم مرجعي: {report.reference_code}",
-            "report": _serialize_report(report),
-        },
-        status=status.HTTP_201_CREATED,
+    serialized = _serialize_report(report)
+    return ResponseHandler.created(
+        data=serialized,
+        message=f"تم توثيق وحفظ محضر العجز/الفائض رسمياً برقم مرجعي: {report.reference_code}",
+        report=serialized,
     )
