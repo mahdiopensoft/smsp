@@ -83,13 +83,23 @@ def filter_students_by_institution_type(qs, inst_type, student_prefix='', org_pr
                 'access-login-role-university-management-system',
                 'access-login-role-institute',
             ]}
+        ).exclude(
+            Q(**{f'{student_prefix}university_college__isnull': False}) |
+            Q(**{f'{student_prefix}university_specialization__isnull': False}) |
+            Q(**{f'{student_prefix}university_department__isnull': False}) |
+            Q(**{f'{student_prefix}university_level__isnull': False}) |
+            Q(**{f'{student_prefix}institute_field__isnull': False}) |
+            Q(**{f'{student_prefix}institute_specialization__isnull': False}) |
+            Q(**{f'{student_prefix}institute_education_system__isnull': False}) |
+            Q(**{f'{student_prefix}institute_level__isnull': False})
         ).filter(
             Q(**{f'{student_prefix}class_track__isnull': False}) |
             Q(**{f'{org_prefix}company_level': 50}) |
             Q(**{f'{org_prefix}type_of_main_system__in': [
                 'access-login-role-school',
                 'access-login-role-unified-educational-platform',
-            ]})
+            ]}) |
+            Q(**{f'{student_prefix}organization__isnull': True})
         )
     return qs
 

@@ -586,6 +586,13 @@ html {
     padding-bottom: 32px !important;
 }
 
+/* Keep Core <drawer type="dialog"> modals comfortably inside viewport with sticky header/footer */
+.dialog-card .dialog-body {
+    max-height: calc(100vh - 190px) !important;
+    overflow-y: auto !important;
+    padding-bottom: 20px !important;
+}
+
 /* Guarantee teleported menus and action cards stay opaque in dark & light themes */
 .v-menu > .v-overlay__content > .v-list,
 .v-menu > .v-overlay__content > .v-card,

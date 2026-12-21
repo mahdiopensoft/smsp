@@ -5,7 +5,7 @@
 
     <!-- ── Comprehensive Filters Bar ── -->
     <filter-fields label="خيارات التصفية الأكاديمية والهرمية لسجلات الطلاب" class="main-card border-0 pa-5 rounded-2xl mb-6 elevation-1">
-      <v-row dense class="align-center">
+      <v-row dense class="align-start">
         <!-- 1. نوع المؤسسة التعليمية (مدارس / جامعات / معاهد) -->
         <v-col cols="12" md="12" class="mb-3">
           <v-btn-toggle
@@ -258,13 +258,14 @@
         />
 
         <!-- أزرار الإجراءات -->
-        <v-col cols="auto" class="d-flex align-center gap-2">
+        <v-col cols="auto" class="d-flex align-start align-self-start gap-2 py-2">
           <custom-btn
             type="show"
             label="تصفية النتائج"
             color="primary"
             icon="mdi-filter"
-            class="font-weight-bold px-5"
+            class="px-5"
+            style="height: 40px;"
             :click="applyFilters"
           />
           <custom-btn
@@ -274,7 +275,7 @@
             color="error"
             label="تفريغ الفلاتر"
             icon="mdi-filter-off"
-            class="font-weight-bold"
+            style="height: 40px;"
           />
         </v-col>
       </v-row>
@@ -1493,7 +1494,7 @@ export default {
     },
 
     createStudent() {
-      this.data = { is_active: true, gender: 1 };
+      this.data = { is_active: true, gender: 1, classifications: [] };
       this.drawer = true;
     },
 

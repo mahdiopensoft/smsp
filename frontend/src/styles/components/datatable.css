@@ -133,6 +133,20 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* Row Actions column (الاجراءات) — keep compact & centered across all CustomDataTable screens */
+.custom-data-table .v-table__wrapper table:has(tbody td:last-child .mdi-dots-vertical) thead th:last-child,
+.custom-data-table .v-table__wrapper table:has(tbody td:last-child .mdi-dots-vertical) tbody td:last-child {
+  width: 84px !important;
+  min-width: 84px !important;
+  max-width: 84px !important;
+  text-align: center !important;
+  padding-inline: 8px !important;
+}
+
+.custom-data-table .v-table__wrapper table:has(tbody td:last-child .mdi-dots-vertical) thead th:last-child .v-data-table-header__content {
+  justify-content: center !important;
+}
+
 /* Chips inside cells */
 .custom-data-table .v-chip,
 .custom-data-table .v-data-table__td .v-chip,

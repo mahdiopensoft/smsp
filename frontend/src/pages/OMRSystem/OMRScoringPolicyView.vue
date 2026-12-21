@@ -25,21 +25,22 @@
         <div class="d-flex flex-wrap align-center" style="gap: 8px;">
           <v-chip
             :color="aiHardware.is_gpu ? 'success' : 'info'"
-            variant="flat"
+            variant="tonal"
             size="small"
-            class="font-weight-bold"
+            label
+            class="font-weight-regular"
           >
             <v-icon start size="16">{{ aiHardware.is_gpu ? 'mdi-expansion-card' : 'mdi-cpu-64-bit' }}</v-icon>
             {{ aiHardware.is_gpu ? `يعمل على كرت الشاشة (${aiHardware.gpu_name || 'CUDA GPU'})` : `يعمل على المعالج المركزي (CPU — ${aiHardware.cpu_threads} خيوط)` }}
           </v-chip>
 
-          <v-chip variant="tonal" size="small" color="primary">
+          <v-chip variant="tonal" size="small" label color="secondary" class="font-weight-regular font-mono">
             YOLO: {{ aiHardware.yolo_device }}
           </v-chip>
-          <v-chip variant="tonal" size="small" color="secondary">
+          <v-chip variant="tonal" size="small" label color="secondary" class="font-weight-regular font-mono">
             CNN: {{ aiHardware.cnn_device }}
           </v-chip>
-          <v-chip v-if="aiHardware.cuda_available" variant="outlined" size="small" color="grey-darken-2">
+          <v-chip v-if="aiHardware.cuda_available" variant="tonal" size="small" label color="secondary" class="font-weight-regular font-mono">
             VRAM: {{ aiHardware.gpu_vram_used_mb }} / {{ aiHardware.gpu_vram_total_mb }} MB
           </v-chip>
         </div>
@@ -162,7 +163,7 @@
     >
       <v-row dense>
         <!-- مزدوج: صح + خطأ -->
-        <v-col cols="12" md="6">
+        <v-col cols="12" md="4">
           <auto-list
             v-model="policy.multi_one_correct_policy"
             name="LocalTextOption"
@@ -176,7 +177,7 @@
         </v-col>
 
         <!-- مزدوج: خطأ + خطأ -->
-        <v-col cols="12" md="6">
+        <v-col cols="12" md="4">
           <auto-list
             v-model="policy.multi_both_wrong_policy"
             name="LocalTextOption"
@@ -190,7 +191,7 @@
         </v-col>
 
         <!-- الشطب بالقلم -->
-        <v-col cols="12" md="6">
+        <v-col cols="12" md="4">
           <auto-list
             v-model="policy.crossed_choice_policy"
             name="LocalTextOption"
@@ -204,7 +205,7 @@
         </v-col>
 
         <!-- المسح بالممحاة -->
-        <v-col cols="12" md="6">
+        <v-col cols="12" md="4">
           <auto-list
             v-model="policy.erased_choice_policy"
             name="LocalTextOption"
@@ -218,7 +219,7 @@
         </v-col>
 
         <!-- التظليل الباهت المنفرد -->
-        <v-col cols="12" md="6">
+        <v-col cols="12" md="4">
           <auto-list
             v-model="policy.half_filled_policy"
             name="LocalTextOption"
@@ -232,7 +233,7 @@
         </v-col>
 
         <!-- الدرجات السالبة -->
-        <v-col cols="12" md="6">
+        <v-col cols="12" md="4">
           <auto-list
             v-model="policy.wrong_answer_penalty"
             name="LocalTextOption"
@@ -246,7 +247,7 @@
         </v-col>
 
         <!-- سقف الخصم السالب -->
-        <v-col v-if="Number(policy.wrong_answer_penalty) > 0" cols="12" md="6">
+        <v-col v-if="Number(policy.wrong_answer_penalty) > 0" cols="12" md="4">
           <auto-list
             v-model="policy.score_floor_mode"
             name="LocalTextOption"
@@ -265,21 +266,15 @@
       <!-- خيارات التظليل النصفي + الكامل والمراجعة الذكية -->
       <v-row dense class="align-center">
         <v-col cols="12" md="6">
-          <div class="d-flex align-center justify-space-between pa-3 rounded-xl border">
-            <div class="pe-3">
-              <div class="text-body-2 font-weight-bold">
-                اعتماد الدائرة الأغمق تلقائياً عند التظليل النصفي + الكامل (مثل س30)
-              </div>
-              <div class="text-caption text-medium-emphasis mt-1">
-                عند التفعيل: تُعتمد الدائرة الكاملة تلقائياً إذا زاد امتلاؤها عن النصفية بالفارق المحدد؛ وإلا يُحال السؤال للتدقيق.
-              </div>
-            </div>
-            <v-switch
+          <v-row dense>
+            <custom-check-box
               v-model="policy.dominant_fill_enabled"
-              color="primary"
-              hide-details
-              density="compact"
+              label="اعتماد الدائرة الأغمق تلقائياً عند التظليل النصفي + الكامل (مثل س30)"
+              cols="12"
             />
+          </v-row>
+          <div class="text-caption text-medium-emphasis px-1">
+            عند التفعيل: تُعتمد الدائرة الكاملة تلقائياً إذا زاد امتلاؤها عن النصفية بالفارق المحدد؛ وإلا يُحال السؤال للتدقيق.
           </div>
         </v-col>
 
@@ -297,21 +292,15 @@
         </v-col>
 
         <v-col cols="12" md="6">
-          <div class="d-flex align-center justify-space-between pa-3 rounded-xl border">
-            <div class="pe-3">
-              <div class="text-body-2 font-weight-bold">
-                المراجعة الذكية (توفير وقت لجان الكنترول)
-              </div>
-              <div class="text-caption text-medium-emphasis mt-1">
-                تخطي المراجعة البشرية تلقائياً للأسئلة المزدوجة التي كلا خياريها خاطئان لأن درجتها صفر حتماً.
-              </div>
-            </div>
-            <v-switch
+          <v-row dense>
+            <custom-check-box
               v-model="policy.smart_review_skip_both_wrong"
-              color="primary"
-              hide-details
-              density="compact"
+              label="المراجعة الذكية (توفير وقت لجان الكنترول)"
+              cols="12"
             />
+          </v-row>
+          <div class="text-caption text-medium-emphasis px-1">
+            تخطي المراجعة البشرية تلقائياً للأسئلة المزدوجة التي كلا خياريها خاطئان لأن درجتها صفر حتماً.
           </div>
         </v-col>
       </v-row>
@@ -339,7 +328,7 @@
               <div class="text-caption text-medium-emphasis">{{ sim.desc }}</div>
             </td>
             <td class="text-center">
-              <v-chip :color="sim.color" size="small" variant="tonal" class="font-weight-bold">
+              <v-chip :color="sim.color" size="small" variant="tonal" label class="font-weight-regular">
                 {{ sim.result }}
               </v-chip>
             </td>
@@ -348,7 +337,8 @@
                 :color="sim.review ? 'warning' : 'secondary'"
                 size="small"
                 variant="tonal"
-                class="font-weight-bold"
+                label
+                class="font-weight-regular"
               >
                 {{ sim.review ? 'يُرفع للمراجعة البشرية' : 'حسم تلقائي مباشر' }}
               </v-chip>
