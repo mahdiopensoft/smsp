@@ -4,105 +4,74 @@
     :getData="getData"
     click="api/academic/school-lessons/"
     :items="items"
-    width="850"
   >
     <template v-slot>
-      <div class="pa-2">
-        <!-- ── فلاتر التبعية الأكاديمية المتسلسلة (مرحلة -> صف ومسار -> مادة -> فصل -> وحدة) ── -->
-        <v-card variant="tonal" color="primary" class="pa-4 mb-4 rounded-xl border">
-          <div class="d-flex align-center mb-3">
-            <v-icon color="primary" class="me-2" size="20">mdi-filter-variant</v-icon>
-            <span class="text-subtitle-2 font-weight-bold text-primary">
-              تحديد المسار والوحدة الدراسية للدرس
-            </span>
-          </div>
+      <v-row>
+        <auto-list
+          v-model="data.stage"
+          name="Stage"
+          placeholder="اختر المرحلة الدراسية"
+          label="المرحلة الدراسية"
+          cols="12"
+          :add="false"
+          :rules="[$required]"
+          @update:model-value="onStageChange"
+        />
 
-          <v-row dense>
-            <!-- 1. المرحلة الدراسية -->
-            <v-col cols="12" sm="6" md="4">
-              <auto-list
-                v-model="data.stage"
-                name="Stage"
-                placeholder="اختر المرحلة الدراسية"
-                label="المرحلة الدراسية"
-                cols="12"
-                :add="false"
-                :rules="[$required]"
-                @update:model-value="onStageChange"
-              />
-            </v-col>
+        <auto-list
+          v-model="data.class_track"
+          name="ClassTrackByStage"
+          :param="data.stage"
+          :placeholder="data.stage ? 'اختر الصف والمسار' : 'اختر المرحلة أولاً'"
+          label="الصف والمسار"
+          cols="12"
+          :add="false"
+          :disabled="!data.stage"
+          :rules="[$required]"
+          @update:model-value="onClassTrackChange"
+        />
 
-            <!-- 2. الصف والمسار -->
-            <v-col cols="12" sm="6" md="4">
-              <auto-list
-                v-model="data.class_track"
-                name="ClassTrackByStage"
-                :param="data.stage"
-                :placeholder="data.stage ? 'اختر الصف والمسار' : 'اختر المرحلة أولاً'"
-                label="الصف والمسار"
-                cols="12"
-                :add="false"
-                :disabled="!data.stage"
-                :rules="[$required]"
-                @update:model-value="onClassTrackChange"
-              />
-            </v-col>
+        <auto-list
+          v-model="data.subject"
+          name="SubjectByClassTrack"
+          :param="data.class_track"
+          :placeholder="data.class_track ? 'اختر المادة الدراسية' : 'اختر الصف والمسار أولاً'"
+          label="المادة الدراسية"
+          cols="12"
+          :add="false"
+          :disabled="!data.class_track"
+          :rules="[$required]"
+          @update:model-value="onSubjectChange"
+        />
 
-            <!-- 3. المادة الدراسية -->
-            <v-col cols="12" sm="6" md="4">
-              <auto-list
-                v-model="data.subject"
-                name="SubjectByClassTrack"
-                :param="data.class_track"
-                :placeholder="data.class_track ? 'اختر المادة الدراسية' : 'اختر الصف والمسار أولاً'"
-                label="المادة الدراسية"
-                cols="12"
-                :add="false"
-                :disabled="!data.class_track"
-                :rules="[$required]"
-                @update:model-value="onSubjectChange"
-              />
-            </v-col>
+        <auto-list
+          v-model="data.semester"
+          name="Semester"
+          placeholder="اختر الفصل الدراسي (اختياري)"
+          label="الفصل الدراسي"
+          cols="12"
+          :add="false"
+          @update:model-value="onSemesterChange"
+        />
 
-            <!-- 4. الفصل الدراسي -->
-            <v-col cols="12" sm="6" md="6">
-              <auto-list
-                v-model="data.semester"
-                name="Semester"
-                placeholder="اختر الفصل الدراسي (اختياري لتصفية الوحدات)"
-                label="الفصل الدراسي"
-                cols="12"
-                :add="false"
-                @update:model-value="onSemesterChange"
-              />
-            </v-col>
+        <auto-list
+          v-model="data.unit"
+          name="SchoolUnit"
+          :param="unitParam"
+          :placeholder="data.subject ? 'اختر الوحدة الدراسية' : 'اختر المادة الدراسية أولاً'"
+          label="الوحدة الدراسية"
+          cols="12"
+          :add="false"
+          :disabled="!data.subject"
+          :rules="[$required]"
+        />
 
-            <!-- 5. الوحدة الدراسية -->
-            <v-col cols="12" sm="6" md="6">
-              <auto-list
-                v-model="data.unit"
-                name="SchoolUnit"
-                :param="unitParam"
-                :placeholder="data.subject ? 'اختر الوحدة الدراسية' : 'اختر المادة الدراسية أولاً'"
-                label="الوحدة الدراسية"
-                cols="12"
-                :add="false"
-                :disabled="!data.subject"
-                :rules="[$required]"
-              />
-            </v-col>
-          </v-row>
-        </v-card>
-
-        <!-- ── الحقول الرسمية من السكرين (اسم الدرس، الترتيب، الحالة) ── -->
-        <v-row dense>
-          <fields
-            :data="data"
-            url="lessons"
-            :attr="fieldsAttr"
-          />
-        </v-row>
-      </div>
+        <fields
+          :data="data"
+          url="lessons"
+          :attr="fieldsAttr"
+        />
+      </v-row>
     </template>
   </drawer>
 </template>
@@ -127,29 +96,10 @@ export default {
     },
     fieldsAttr() {
       return {
-        // إخفاء حقلي المادة والوحدة من fields لأنهما معروضان أعلاه ضمن الفلاتر المتسلسلة
-        subject: {
-          depend: false,
-        },
-        unit: {
-          depend: false,
-        },
-        name_ar: {
-          cols: 12,
-          md: 6,
-        },
-        name_en: {
-          cols: 12,
-          md: 6,
-        },
-        order: {
-          cols: 12,
-          md: 6,
-        },
-        is_active: {
-          cols: 12,
-          md: 6,
-        },
+        subject: { depend: false },
+        unit: { depend: false },
+        order: { default: 1 },
+        is_active: { default: true },
       };
     },
   },

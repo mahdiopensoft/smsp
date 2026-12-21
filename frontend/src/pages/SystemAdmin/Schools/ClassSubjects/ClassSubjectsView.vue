@@ -96,15 +96,6 @@
             >
               المسندة: {{ assignedCount }}
             </v-chip>
-            <custom-btn
-              icon="account-multiple-check-outline"
-              color="primary"
-              variant="tonal"
-              label="تحديد الكل"
-              class="font-weight-bold"
-              :disabled="!isTableEditing || loading || saving"
-              @click="toggleSelectAllAssigned"
-            />
           </div>
         </template>
 
@@ -276,8 +267,14 @@ export default {
       items: [],
       gradingSystems: [],
       url: "api/academic/class-subjects/",
-      headers: [
-        { title: "إسناد", key: "is_assigned", width: "75", align: "center" },
+    };
+  },
+  computed: {
+    headers() {
+      return [
+        this.isTableEditing
+          ? { title: "إسناد", key: "is_assigned", width: "56", align: "center", type: { name: "check" }, check: false }
+          : { title: "إسناد", key: "is_assigned", width: "75", align: "center" },
         { title: "المادة", key: "subject_name", width: "170" },
         { title: "الأنظمة", key: "grading_system_id", width: "220" },
         { title: "درجة الرسوب", key: "min_score", width: "110", align: "center" },
@@ -289,10 +286,8 @@ export default {
         { title: "إدخال مزدوج", key: "requires_double_entry", width: "105", align: "center" },
         { title: "مفعل", key: "is_active", width: "85", align: "center" },
         { title: "ملاحظة", key: "note", width: "180" },
-      ],
-    };
-  },
-  computed: {
+      ];
+    },
     isTableEditing() {
       return Boolean(this.tableMounted && this.$refs.tableWithSave?.isEditing);
     },
@@ -314,6 +309,15 @@ export default {
       if (val !== oldVal) {
         this.appliedClassTrack = null;
         this.items = [];
+      }
+    },
+    assignedCount(newVal, oldVal) {
+      if (this.isTableEditing && newVal > oldVal) {
+        this.items.forEach((item) => {
+          if (item.is_assigned) {
+            this.onAssignedChange(item);
+          }
+        });
       }
     },
   },
@@ -491,17 +495,6 @@ export default {
       }
     },
 
-    toggleSelectAllAssigned() {
-      const anyUnassigned = this.items.some((i) => !i.is_assigned);
-      const target = anyUnassigned;
-      this.items.forEach((item) => {
-        item.is_assigned = target;
-        if (target) {
-          this.onAssignedChange(item);
-        }
-      });
-    },
-
     async saveData() {
       if (!this.appliedClassTrack) return;
       this.saving = true;
@@ -553,6 +546,17 @@ export default {
 }
 .table-container {
   width: 100%;
+}
+.table-container :deep(thead th),
+.table-container :deep(thead th span) {
+  font-weight: 400 !important;
+}
+.table-container :deep(thead th .v-checkbox .v-label) {
+  display: none !important;
+}
+.table-container :deep(thead th .v-checkbox .v-selection-control) {
+  justify-content: center;
+  min-height: auto;
 }
 .matrix-select {
   min-width: 190px;
