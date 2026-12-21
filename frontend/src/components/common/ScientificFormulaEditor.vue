@@ -9,10 +9,9 @@
         <!-- 1. WYSIWYG Visual Math Editor Button (REQ-13) -->
         <v-btn
           size="small"
-          color="indigo-darken-1"
+          color="primary"
           variant="flat"
           rounded="lg"
-          class="font-weight-bold"
           prepend-icon="mdi-math-integral-box"
           @click="openVisualMathEditor()"
         >
@@ -22,10 +21,9 @@
         <!-- 2. Offline Uthmani Quran Verse Picker Button (REQ-12) -->
         <v-btn
           size="small"
-          color="teal-darken-1"
+          color="secondary"
           variant="tonal"
           rounded="lg"
-          class="font-weight-bold"
           prepend-icon="mdi-book-open-page-variant"
           @click="quranDialog = true"
         >
@@ -45,9 +43,9 @@
         variant="outlined"
         rounded="lg"
       >
-        <v-btn value="edit" size="small" class="font-weight-bold" prepend-icon="mdi-pencil-outline">تحرير</v-btn>
-        <v-btn value="split" size="small" class="font-weight-bold" prepend-icon="mdi-view-split-vertical">منقسم</v-btn>
-        <v-btn value="preview" size="small" class="font-weight-bold" prepend-icon="mdi-eye-outline">معاينة</v-btn>
+        <v-btn value="edit" size="small" prepend-icon="mdi-pencil-outline">تحرير</v-btn>
+        <v-btn value="split" size="small" prepend-icon="mdi-view-split-vertical">منقسم</v-btn>
+        <v-btn value="preview" size="small" prepend-icon="mdi-eye-outline">معاينة</v-btn>
       </v-btn-toggle>
     </div>
 
@@ -175,7 +173,7 @@
               <v-icon size="14" color="success">mdi-check-decagram</v-icon>
               المعاينة الحية لورقة الاختبار (كما تظهر للطالب)
             </span>
-            <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">
+            <v-chip size="x-small" color="info" variant="tonal" label class="font-weight-regular">
               معاينة تلقائية فورية
             </v-chip>
           </div>

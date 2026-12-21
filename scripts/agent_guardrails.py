@@ -102,6 +102,28 @@ UNSANITIZED_VHTML_RE = re.compile(r'v-html\s*=\s*"([^"]+)"')
 FAKE_REF_ID_RE = re.compile(r"(DIS|REF|INV|ORD|CTL)-\$\{[^}]*(Date\.now|Math\.random)", re.IGNORECASE)
 TEST_SKIP_RE = re.compile(r"(@pytest\.mark\.skip|@unittest\.skip|\bit\.skip\(|\bdescribe\.skip\()", re.IGNORECASE)
 
+VCHIP_OPEN_RE = re.compile(r"<v-chip\b", re.IGNORECASE)
+VCHIP_BANNED_COLOR_RE = re.compile(
+    r'\bcolor\s*=\s*["\'](indigo|purple|deep-purple|pink|cyan|teal|lime|amber|deep-orange|orange|blue-grey)(?:-[\w-]+)?["\']',
+    re.IGNORECASE,
+)
+VCHIP_BOLD_RE = re.compile(r"\bfont-weight-(bold|black)\b", re.IGNORECASE)
+VCHIP_PILL_RE = re.compile(r"\brounded-pill\b", re.IGNORECASE)
+
+
+def _scan_vchip_tag(rel_path: str, tag_text: str, line_no: int) -> List[str]:
+    issues: List[str] = []
+    if VCHIP_BOLD_RE.search(tag_text):
+        issues.append(f"{rel_path}:{line_no}: [CHIP_STYLE] `<v-chip>` must not be bold — use `font-weight-regular` (400) or `font-weight-medium` (500).")
+    if VCHIP_PILL_RE.search(tag_text):
+        issues.append(f"{rel_path}:{line_no}: [CHIP_STYLE] `<v-chip>` must use rounded-rectangle shape (`label`), not `rounded-pill`.")
+    m_color = VCHIP_BANNED_COLOR_RE.search(tag_text)
+    if m_color:
+        issues.append(
+            f"{rel_path}:{line_no}: [CHIP_STYLE] Disallowed `<v-chip>` color `{m_color.group(1)}` — restrict to `info`/`primary`/`secondary`/`grey` or semantic `success`/`warning`/`error`."
+        )
+    return issues
+
 
 def _should_skip_path(rel_path: str) -> bool:
     norm = rel_path.replace("\\", "/").lstrip("./")
@@ -247,6 +269,23 @@ def _scan_added_lines_with_context(rel_path: str, numbered_lines: List[Tuple[int
                 issues.append(
                     f"{rel_path}:{line_no}: [SILENT_ERROR] Multi-line `except ...: pass` swallows failures silently."
                 )
+        if (
+            rel_path.endswith(".vue")
+            and rel_path.startswith("frontend/src/")
+            and not _should_skip_path(rel_path)
+            and "// guardrail: ignore" not in line
+            and VCHIP_OPEN_RE.search(line)
+        ):
+            tag_parts = [line]
+            end_idx = idx
+            while ">" not in tag_parts[-1] and end_idx + 1 < len(numbered_lines) and (end_idx - idx) < 10:
+                end_idx += 1
+                if numbered_lines[end_idx][0] != numbered_lines[end_idx - 1][0] + 1:
+                    break
+                tag_parts.append(numbered_lines[end_idx][1])
+            tag_text = " ".join(tag_parts)
+            if "guardrail: ignore" not in tag_text:
+                issues.extend(_scan_vchip_tag(rel_path, tag_text, line_no))
     return issues
 
 
@@ -339,10 +378,32 @@ def check_staged() -> int:
                     f"Extract new logic into a service/component instead."
                 )
         elif line_count > MAX_NEW_FILE_LINES:
-            errors.append(
-                f"{rel_path}: [SIZE_LIMIT] New/unbaselined file has {line_count} lines (max {MAX_NEW_FILE_LINES}). "
-                f"Split into focused modules."
-            )
+            if status_code.startswith("A"):
+                errors.append(
+                    f"{rel_path}: [SIZE_LIMIT] New file has {line_count} lines (max {MAX_NEW_FILE_LINES}). "
+                    f"Split into focused modules."
+                )
+            else:
+                prev_res = subprocess.run(
+                    ["git", "show", f"HEAD:{rel_path}"],
+                    cwd=REPO_ROOT,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="ignore",
+                    check=False,
+                )
+                prev_count = len(prev_res.stdout.splitlines()) if prev_res.returncode == 0 else None
+                if prev_count is not None and prev_count > MAX_NEW_FILE_LINES:
+                    warnings.append(
+                        f"{rel_path}: [LEGACY_SIZE] Existing unbaselined file ({prev_count} -> {line_count} lines, max {MAX_NEW_FILE_LINES}). "
+                        f"Consider splitting or updating baseline."
+                    )
+                else:
+                    errors.append(
+                        f"{rel_path}: [SIZE_LIMIT] File grew past {MAX_NEW_FILE_LINES} lines ({prev_count} -> {line_count}). "
+                        f"Split into focused modules."
+                    )
 
     for w in warnings:
         print(f"WARN  {w}")

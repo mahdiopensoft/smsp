@@ -44,7 +44,7 @@ class SubmissionAggregationService:
                 "source_file_hash": source_file_hash,
                 "processing_fingerprint": processing_fingerprint,
                 "page_score": sheet_result.mcq_score if sheet_result else Decimal("0.0"),
-                "status": "completed" if (sheet_result and sheet_result.status == "verified") else "needs_review",
+                "status": "completed" if (sheet_result and sheet_result.status in ("success", "verified")) else "needs_review",
                 "layout_result": layout_result or {},
                 "omr_result": omr_result or [],
             }
@@ -90,7 +90,7 @@ class SubmissionAggregationService:
                 sr = page.sheet_result
                 if sr.confidence is not None:
                     confidences.append(float(sr.confidence))
-                if sr.status != "verified":
+                if sr.status not in ("success", "verified"):
                     has_page_review = True
 
                 page_raw_map = {}
@@ -174,9 +174,11 @@ class SubmissionAggregationService:
         submission.overall_confidence = avg_confidence
         submission.omr_result = all_question_data
         submission.error_message = " | ".join(error_messages) if error_messages else ""
+        if isinstance(submission.layout_result, dict):
+            submission.layout_result["max_score"] = float(max_possible_score)
 
         submission.save(update_fields=[
             'status', 'mcq_score', 'total_score', 'overall_confidence',
-            'omr_result', 'error_message'
+            'omr_result', 'error_message', 'layout_result'
         ])
         return submission
