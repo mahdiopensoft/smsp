@@ -1,8 +1,24 @@
 from rest_framework import serializers
+from django.db.models import Max
 from django.utils.translation import gettext_lazy as _
 from academic.models.schools.SchoolSubject import SchoolSubject
 from academic.utils.sync_validators import strip_sync_unique_validators, validate_drf_unique_sync_field
 from config.imports.viewmodel_core import DynamicFieldsModelSerializer
+
+
+def get_next_subject_order():
+    """Return the next free subject_order (1..1000) among active (non-deleted) school subjects."""
+    qs = SchoolSubject._base_manager.filter(is_deleted=False)
+    max_order = qs.aggregate(m=Max('subject_order'))['m'] or 0
+    if max_order < 1000:
+        return max_order + 1
+    used = set(qs.values_list('subject_order', flat=True))
+    for candidate in range(1, 1001):
+        if candidate not in used:
+            return candidate
+    raise serializers.ValidationError({
+        "subject_order": _("تم الوصول إلى الحد الأقصى لترتيب المواد (1000).")
+    })
 
 
 class SchoolSubjectSerializer(DynamicFieldsModelSerializer):
@@ -19,6 +35,8 @@ class SchoolSubjectSerializer(DynamicFieldsModelSerializer):
                 data['subject_code'] = data['code']
             if 'active' in data and 'is_active' not in data:
                 data['is_active'] = data['active']
+            if 'subject_order' in data and data.get('subject_order') in ('', None):
+                data['subject_order'] = None
             for opt_field in ('subject_code', 'name_en', 'note'):
                 if opt_field in data and isinstance(data[opt_field], str):
                     cleaned = data[opt_field].strip()
@@ -29,6 +47,9 @@ class SchoolSubjectSerializer(DynamicFieldsModelSerializer):
         model = SchoolSubject
         fields = '__all__'
         read_only_fields = ['id', 'created_at', 'updated_at', 'deleted_at', 'is_deleted']
+        extra_kwargs = {
+            'subject_order': {'required': False, 'allow_null': True},
+        }
 
     def get_validators(self):
         return strip_sync_unique_validators(
@@ -97,9 +118,22 @@ class SchoolSubjectSerializer(DynamicFieldsModelSerializer):
                     "subject_code": _("كود المادة مسجل مسبقاً، يرجى اختيار كود فريد.")
                 })
 
-        # 4. التحقق من حدود وتفرد ترتيب المادة (subject_order)
-        subject_order = attrs.get('subject_order') if 'subject_order' in attrs else (self.instance.subject_order if self.instance else None)
-        if subject_order is not None:
+        # 4. التوليد التلقائي والتحقق من حدود وتفرد ترتيب المادة (subject_order)
+        if 'subject_order' in attrs:
+            subject_order = attrs.get('subject_order')
+        elif self.instance:
+            subject_order = self.instance.subject_order
+        else:
+            subject_order = None
+
+        if subject_order is None:
+            if not self.instance:
+                attrs['subject_order'] = get_next_subject_order()
+            else:
+                raise serializers.ValidationError({
+                    "subject_order": _("ترتيب المادة مطلوب عند التعديل.")
+                })
+        else:
             if subject_order < 1 or subject_order > 1000:
                 raise serializers.ValidationError({
                     "subject_order": _("ترتيب المادة يجب أن يكون بين 1 و 1000.")

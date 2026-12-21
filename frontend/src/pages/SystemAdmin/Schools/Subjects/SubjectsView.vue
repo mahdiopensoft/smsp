@@ -4,7 +4,7 @@
 
     <!-- Filters Bar -->
     <filter-fields label="خيارات التصفية والبحث" class="main-card border-0 pa-5 rounded-2xl mb-6">
-      <v-row dense class="align-center">
+      <v-row dense class="align-start">
         <!-- Ministerial Status Filter -->
         <auto-list
           v-model="filterMinisterial"
@@ -39,12 +39,12 @@
         />
 
         <!-- Filter Actions -->
-        <v-col cols="auto" class="d-flex align-center gap-2">
+        <v-col cols="auto" class="d-flex align-start align-self-start gap-2 py-2">
           <custom-btn
             type="show"
             label="تصفية"
             color="primary"
-            class="font-weight-bold mb-6"
+            style="height: 40px;"
             :click="applyFilters"
           />
           <custom-btn
@@ -53,7 +53,7 @@
             variant="tonal"
             color="error"
             label="تفريغ"
-            class="font-weight-bold mb-6"
+            style="height: 40px;"
           />
         </v-col>
       </v-row>
@@ -88,8 +88,8 @@
           <v-chip
             size="small"
             :color="item.is_detailed !== false ? 'info' : 'grey'"
-            variant="tonal"
-            class="font-weight-bold"
+            variant="tonal" label
+            class="font-weight-regular"
           >
             {{ item.is_detailed !== false ? 'تفصيلي' : 'إجمالي' }}
           </v-chip>
@@ -100,8 +100,8 @@
           <v-chip
             size="small"
             :color="item.is_active ? 'success' : 'error'"
-            variant="tonal"
-            class="font-weight-bold"
+            variant="tonal" label
+            class="font-weight-regular"
           >
             {{ item.is_active ? 'مفعل' : 'معطل' }}
           </v-chip>
@@ -190,7 +190,7 @@ export default {
     },
 
     createItem() {
-      this.data = { subject_order: 1, is_active: true, is_ministerial: true, is_detailed: true };
+      this.data = { subject_order: null, is_active: true, is_ministerial: true, is_detailed: true };
       this.drawer = true;
     },
 
