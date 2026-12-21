@@ -606,19 +606,6 @@
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/services/omr/client.js'
-import FilterFields from '@/components/FilterFields.vue'
-import PrintOrderManifestDialog from './PrintOrderManifestDialog.vue'
-
-// ── استيراد مكونات الإدخال الرسمية والموحدة من مكتبة FormInput المعتمدة ──
-import CustomDate from '@/components/FormInput/CustomDate.vue'
-import AutoList from '@/components/FormInput/AutoList.vue'
-import CustomTextField from '@/components/FormInput/CustomTextField.vue'
-import CustomCheckBox from '@/components/FormInput/CustomCheckBox.vue'
-import CustomFile from '@/components/FormInput/CustomFile.vue'
-import CustomTextNote from '@/components/FormInput/CustomTextNote.vue'
-
-// ── استيراد جدول البيانات المعتمد ──
-import CustomDataTable from '@/components/Display/DataTable/CustomDataTable/CustomDataTable.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
