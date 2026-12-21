@@ -48,12 +48,19 @@ export function useTemplateLibrary(props: { templates: any[] }) {
   ])
 
   function getQuestionsCount(item: any) {
-    return (
-      item?.total_mcq ??
-      item?.template_data?.questions?.metadata?.num_questions ??
-      item?.template_data?.metadata?.num_questions ??
-      0
-    )
+    const td = item?.template_data || {}
+    const direct =
+      td.total_questions ??
+      td.total_mcq ??
+      td.questions?.metadata?.num_questions ??
+      td.metadata?.num_questions
+    if (direct != null && Number(direct) > 0) return Number(direct)
+    if (item?.total_mcq != null && Number(item.total_mcq) > 0) return Number(item.total_mcq)
+    if (Array.isArray(td.mcq_questions) && td.mcq_questions.length > 0) return td.mcq_questions.length
+    if (td.mcq_questions && typeof td.mcq_questions === 'object' && Object.keys(td.mcq_questions).length > 0) {
+      return Object.keys(td.mcq_questions).length
+    }
+    return 0
   }
 
   function getColumnsCount(item: any) {
@@ -75,8 +82,18 @@ export function useTemplateLibrary(props: { templates: any[] }) {
   }
 
   function getPaperSize(item: any) {
+    const w = Number(item?.paper_width_mm || item?.template_data?.paper_width_mm || 0)
+    const h = Number(item?.paper_height_mm || item?.template_data?.paper_height_mm || 0)
+    if (w > 0 && h > 0) {
+      const shortSide = Math.min(w, h)
+      const longSide = Math.max(w, h)
+      if (longSide >= 390 || shortSide >= 280) return 'A3'
+      if (longSide >= 270 || shortSide >= 200) return 'A4'
+      return 'A5'
+    }
     return (
       item?.template_data?.paper?.size ||
+      item?.template_data?.paper_size ||
       item?.template_data?.metadata?.paper_size ||
       (getQuestionsCount(item) > 100 ? 'A3' : (getQuestionsCount(item) <= 40 ? 'A5' : 'A4'))
     )
@@ -107,10 +124,10 @@ export function useTemplateLibrary(props: { templates: any[] }) {
     const q = getQuestionsCount(item)
 
     if (inst === 'institute' || name.includes('المعاهد') || name.includes('معهد') || name.includes('التعليم الفني') || name.includes('التدريب') || tId.includes('INSTITUTE')) {
-      return 'teal'
+      return 'secondary'
     }
     if (inst === 'university' || q === 180 || name.includes('الجامعات') || name.includes('التعليم العالي')) {
-      return 'indigo'
+      return 'info'
     }
     if (name.includes('وزارة التربية') || name.includes('الثانوية العامة') || tId === 'YEMEN_MINISTRY_50' || q === 50) {
       return 'primary'

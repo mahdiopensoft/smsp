@@ -111,8 +111,14 @@ class StudentSerializer(serializers.ModelSerializer):
         return ret
 
     def to_internal_value(self, data):
-        self._raw_sync_payload = data.copy() if hasattr(data, 'copy') else dict(data)
-        return super().to_internal_value(data)
+        payload = data.copy() if hasattr(data, 'copy') else dict(data)
+        self._raw_sync_payload = payload.copy() if hasattr(payload, 'copy') else dict(payload)
+        for nullable_key in ('academic_number', 'birthdate'):
+            if nullable_key in payload and payload.get(nullable_key) == '':
+                payload[nullable_key] = None
+        if 'classifications' in payload and payload.get('classifications') is None:
+            payload['classifications'] = []
+        return super().to_internal_value(payload)
 
     @staticmethod
     def _sync_flat_compatibility_fields(instance):

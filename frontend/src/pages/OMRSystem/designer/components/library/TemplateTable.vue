@@ -80,7 +80,8 @@
             size="small"
             :color="item.is_active !== false ? 'success' : 'error'"
             variant="tonal"
-            class="font-weight-bold"
+            label
+            class="font-weight-regular"
           >
             {{ item.is_active !== false ? 'مفعل' : 'معطل' }}
           </v-chip>

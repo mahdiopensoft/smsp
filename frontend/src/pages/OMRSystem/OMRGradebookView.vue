@@ -778,14 +778,7 @@
 
           <!-- Student Name -->
           <template v-else-if="key === 'student_name'">
-            <div class="py-1">
-              <div class="font-weight-bold text-on-surface">{{ item.student_name }}</div>
-              <div v-if="item.center_name" class="text-caption text-primary">
-                {{ item.center_name }}
-                <span v-if="item.committee_name" class="text-medium-emphasis">({{ item.committee_name }})</span>
-              </div>
-              <div class="text-caption text-medium-emphasis">{{ item.school_name }}</div>
-            </div>
+            <div class="font-weight-bold text-on-surface">{{ item.student_name }}</div>
           </template>
 
           <!-- School / Organization -->

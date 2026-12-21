@@ -11,7 +11,7 @@ description: "Vue 3/Vuetify core component reuse, XSS safety, and notification r
    - Buttons/cards/tabs: `<custom-btn>`, `<custom-card>`, `<custom-tab>`.
    - Tables: `<custom-data-table>`, `<log-table>`, `<restore-table>`, `<table-header>`.
    - Dialogs: `<custom-dialog>`, `<confirm-dialog>`, `<delete-dialog>`, `<alert-protected-records>`.
-   - Forms: `<custom-text-field>`, `<custom-text-note>`, `<custom-check-box>`, `<custom-date>`, `<date-picker>`, `<custom-file>`, `<auto-list>`, `<field>`, `<fields>`.
+   - Forms: `<custom-text-field>`, `<custom-text-note>`, **`<custom-check-box>`** *(mandatory over ad-hoc `<v-switch>`/`<v-checkbox>` cards for boolean toggles/settings)*, **`<custom-date>`** *(mandatory over native `type="date"`)*, `<date-picker>`, `<custom-file>`, `<auto-list>`, `<field>`, `<fields>`.
    - Notifications: Use Core **`$alert(type, { title, message, sub_message })`** (or `showAlert` / `showSnackBar` from `shared.Globals`).
 2. **Forbidden patterns in new/modified code:**
    - No native browser `alert()`, `confirm()`, or `prompt()`.

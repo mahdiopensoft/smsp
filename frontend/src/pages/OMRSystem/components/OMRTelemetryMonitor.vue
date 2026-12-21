@@ -1,18 +1,18 @@
 <template>
-  <div class="omr-telemetry-monitor pa-4 pa-md-6" dir="rtl">
-    <!-- ── Top Header Bar ───────────────────────────────────────────── -->
-    <v-card class="rounded-2xl border elevation-0 pa-4 mb-5">
+  <div class="omr-telemetry-monitor pa-4 pa-md-5" dir="rtl">
+    <!-- ── Header Toolbar ───────────────────────────────────────────── -->
+    <v-card class="rounded-xl border elevation-0 pa-4 mb-4">
       <div class="d-flex align-center justify-space-between flex-wrap ga-3">
         <div class="d-flex align-center ga-3">
-          <v-avatar color="primary" variant="tonal" size="46" rounded="xl">
-            <v-icon size="26" color="primary">mdi-speedometer</v-icon>
+          <v-avatar color="secondary" variant="tonal" size="40" rounded="lg">
+            <v-icon size="22">mdi-speedometer</v-icon>
           </v-avatar>
           <div>
-            <h2 class="text-h6 font-weight-black mb-0">
-              لوحة المراقبة الزمنية والعتاد والذكاء الاصطناعي الحية
+            <h2 class="text-subtitle-1 font-weight-bold text-high-emphasis mb-0">
+              لوحة المراقبة الحية للأداء والعتاد
             </h2>
             <p class="text-caption text-medium-emphasis mb-0">
-              تتبع لحظي بالمللي ثانية لكل مرحلة تصحيح، حالة كرت الشاشة/المعالج، والقدرة الإنتاجية (دقيقة / ساعة / 500 ألف طالب)
+              قياسات فعلية بالمللي ثانية لمراحل التصحيح، حالة GPU/CPU، والطاقة الإنتاجية الحقيقية
             </p>
           </div>
         </div>
@@ -20,147 +20,144 @@
         <div class="d-flex align-center ga-2 flex-wrap">
           <v-switch
             v-model="autoRefresh"
-            color="success"
+            color="primary"
             density="compact"
             hide-details
-            label="تحديث تلقائي (3 ثوانٍ)"
+            label="تحديث تلقائي (3 ث)"
             class="me-2"
           />
           <custom-btn
             type="show"
-            label="مختبر مقارنة النموذجين الخام"
+            label="مقارنة النموذجين"
             icon="mdi-flask-outline"
-            color="deep-orange"
+            color="secondary"
             variant="tonal"
             :click="() => $router.push('/omr-model-arena')"
+          />
+          <custom-btn
+            type="show"
+            label="تصفير العدادات"
+            icon="mdi-restart"
+            color="secondary"
+            variant="tonal"
+            :loading="isResetting"
+            :click="handleReset"
           />
           <custom-btn
             type="show"
             label="تحديث الآن"
             icon="mdi-refresh"
             color="primary"
-            variant="tonal"
+            variant="flat"
             :loading="isLoading"
             :click="fetchAll"
-          />
-          <custom-btn
-            type="show"
-            label="تصفير العدادات"
-            icon="mdi-restart"
-            color="warning"
-            variant="tonal"
-            :loading="isResetting"
-            :click="handleReset"
           />
         </div>
       </div>
     </v-card>
 
-    <v-alert v-if="errorMsg" type="error" variant="tonal" rounded="xl" class="mb-4" closable>
+    <v-alert v-if="errorMsg" type="error" variant="tonal" rounded="lg" density="compact" class="mb-4" closable>
       {{ errorMsg }}
     </v-alert>
 
-    <!-- ── Row 1: Live Hardware & Throughput KPI Cards ──────────────── -->
-    <v-row dense class="mb-5">
-      <!-- Hardware Card -->
+    <!-- ── Row 1: Unified Clean KPI Cards ───────────────────────────── -->
+    <v-row dense class="mb-4">
       <v-col cols="12" sm="6" md="3">
-        <v-card class="rounded-xl border elevation-0 pa-4 h-100">
+        <v-card class="kpi-card rounded-xl border elevation-0 pa-4 h-100 d-flex flex-column justify-space-between">
           <div class="d-flex align-center justify-space-between mb-2">
-            <span class="text-caption font-weight-bold text-medium-emphasis">العتاد المكتشف تلقائياً</span>
+            <span class="text-caption text-medium-emphasis">العتاد النشط</span>
             <v-chip
               size="x-small"
-              :color="hardware.cuda_available ? 'success' : 'info'"
-              variant="flat"
-              class="font-weight-bold"
+              :color="hardware.cuda_available ? 'success' : 'secondary'"
+              variant="tonal"
+              label
+              class="font-weight-regular"
             >
-              {{ hardware.cuda_available ? 'GPU CUDA نشط' : 'CPU معالج مركزي' }}
+              {{ hardware.cuda_available ? 'GPU CUDA' : 'CPU' }}
             </v-chip>
           </div>
-          <div class="text-subtitle-1 font-weight-black text-truncate" :title="hardware.device_name">
+          <div class="text-body-1 font-weight-bold text-high-emphasis text-truncate" :title="hardware.device_name">
             {{ hardware.device_name || 'CPU' }}
           </div>
-          <div class="text-caption text-medium-emphasis mt-1">
-            المنفذ الفعلي: <bdi class="font-weight-bold text-primary">{{ hardware.active_device || 'cpu' }}</bdi>
-            <span v-if="hardware.cuda_available">
-              • VRAM: {{ hardware.allocated_vram_mb }} / {{ hardware.total_vram_mb }} MB
-            </span>
+          <div class="text-caption text-medium-emphasis mt-2 font-mono">
+            {{ hardware.active_device || 'cpu' }}
+            <span v-if="hardware.cuda_available"> • {{ hardware.allocated_vram_mb }} / {{ hardware.total_vram_mb }} MB</span>
           </div>
         </v-card>
       </v-col>
 
-      <!-- Sheets / Minute -->
       <v-col cols="12" sm="6" md="3">
-        <v-card class="rounded-xl border elevation-0 pa-4 h-100">
+        <v-card class="kpi-card rounded-xl border elevation-0 pa-4 h-100 d-flex flex-column justify-space-between">
           <div class="d-flex align-center justify-space-between mb-2">
-            <span class="text-caption font-weight-bold text-medium-emphasis">السرعة (ورقة / دقيقة)</span>
-            <v-icon size="18" color="success">mdi-flash-outline</v-icon>
+            <span class="text-caption text-medium-emphasis">السرعة الفعلية</span>
+            <v-icon size="16" color="secondary">mdi-flash-outline</v-icon>
           </div>
-          <div class="text-h5 font-weight-black text-success">
-            {{ formatNum(effectivePerMinute) }} <span class="text-caption font-weight-bold">ورقة/دقيقة</span>
+          <div class="text-h6 font-weight-bold text-high-emphasis font-mono">
+            <template v-if="hasLiveThroughput">
+              {{ formatNum(effectivePerMinute) }} <span class="text-caption font-weight-regular text-medium-emphasis">ورقة/د</span>
+            </template>
+            <template v-else>—</template>
           </div>
-          <div class="text-caption text-medium-emphasis mt-1">
-            {{ effectiveSps.toFixed(2) }} ورقة/ثانية
-            <span v-if="!hasLiveSamples" class="text-warning">(مرجعي قبل المسح)</span>
-            <span v-else class="text-success">(قياس حيّ فعلي)</span>
+          <div class="text-caption text-medium-emphasis mt-2">
+            {{ hasLiveThroughput ? `${effectiveSps.toFixed(2)} ورقة/ثانية (قياس حي)` : 'بانتظار مسح أول ورقة' }}
           </div>
         </v-card>
       </v-col>
 
-      <!-- Sheets / Hour -->
       <v-col cols="12" sm="6" md="3">
-        <v-card class="rounded-xl border elevation-0 pa-4 h-100">
+        <v-card class="kpi-card rounded-xl border elevation-0 pa-4 h-100 d-flex flex-column justify-space-between">
           <div class="d-flex align-center justify-space-between mb-2">
-            <span class="text-caption font-weight-bold text-medium-emphasis">الطاقة الإنتاجية (ورقة / ساعة)</span>
-            <v-icon size="18" color="primary">mdi-clock-fast</v-icon>
+            <span class="text-caption text-medium-emphasis">الإنتاجية / ساعة</span>
+            <v-icon size="16" color="secondary">mdi-clock-outline</v-icon>
           </div>
-          <div class="text-h5 font-weight-black text-primary">
-            {{ formatNum(effectivePerHour) }} <span class="text-caption font-weight-bold">ورقة/ساعة</span>
+          <div class="text-h6 font-weight-bold text-high-emphasis font-mono">
+            <template v-if="hasLiveThroughput">
+              {{ formatNum(effectivePerHour) }} <span class="text-caption font-weight-regular text-medium-emphasis">ورقة/س</span>
+            </template>
+            <template v-else>—</template>
           </div>
-          <div class="text-caption text-medium-emphasis mt-1">
-            تم قياس {{ formatNum(telemetry.total_sheets || 0) }} ورقة • مراجعة: {{ telemetry.review_rate_pct || 0 }}%
+          <div class="text-caption text-medium-emphasis mt-2">
+            مقاس: {{ formatNum(telemetry.total_sheets || 0) }} ورقة • مراجعة: {{ telemetry.review_rate_pct || 0 }}%
           </div>
         </v-card>
       </v-col>
 
-      <!-- Bottleneck Stage -->
       <v-col cols="12" sm="6" md="3">
-        <v-card class="rounded-xl border elevation-0 pa-4 h-100">
+        <v-card class="kpi-card rounded-xl border elevation-0 pa-4 h-100 d-flex flex-column justify-space-between">
           <div class="d-flex align-center justify-space-between mb-2">
-            <span class="text-caption font-weight-bold text-medium-emphasis">المرحلة الأبطأ (Bottleneck)</span>
-            <v-icon size="18" color="warning">mdi-alert-decagram-outline</v-icon>
+            <span class="text-caption text-medium-emphasis">المرحلة الأبطأ</span>
+            <v-icon size="16" color="secondary">mdi-timer-sand</v-icon>
           </div>
-          <div class="text-subtitle-1 font-weight-black text-warning">
+          <div class="text-body-2 font-weight-bold text-high-emphasis">
             {{ stageLabel(telemetry.bottleneck_stage) }}
           </div>
-          <div class="text-caption text-medium-emphasis mt-1">
-            متوسط الورقة:
-            <bdi class="font-weight-bold">
-              {{ telemetry.total_ms?.avg_ms ? `${telemetry.total_ms.avg_ms} ms` : 'بانتظار أول ورقة' }}
-            </bdi>
+          <div class="text-caption text-medium-emphasis mt-2">
+            {{ telemetry.total_ms?.avg_ms ? `المتوسط: ${telemetry.total_ms.avg_ms} ms` : 'لم تُسجّل قراءات بعد' }}
             <span v-if="telemetry.total_ms?.p95_ms"> • P95: {{ telemetry.total_ms.p95_ms }} ms</span>
           </div>
         </v-card>
       </v-col>
     </v-row>
 
-    <!-- ── Row 2: National Ministry Scale Capacity Planner ──────────── -->
-    <v-card class="rounded-2xl border elevation-0 pa-4 mb-5">
-      <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-3">
+    <!-- ── Row 2: Ministry Scale Capacity Planner ───────────────────── -->
+    <v-card class="rounded-xl border elevation-0 pa-4 mb-4">
+      <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-3">
         <div class="d-flex align-center ga-2">
-          <v-icon color="indigo" size="22">mdi-calculator-variant-outline</v-icon>
-          <h3 class="text-subtitle-1 font-weight-black mb-0">
+          <v-icon color="secondary" size="18">mdi-calculator-variant-outline</v-icon>
+          <h3 class="text-body-2 font-weight-bold text-high-emphasis mb-0">
             حاسبة الطاقة الاستيعابية للوزارة (500,000 طالب)
           </h3>
         </div>
-        <v-chip size="small" color="indigo" variant="tonal" class="font-weight-bold">
-          {{ hasLiveSamples ? 'مبنية على السرعة الحية المقاسة الآن' : 'مبنية على القياس المرجعي الفعلي لـ CPU/GPU' }}
+        <v-chip size="x-small" color="secondary" variant="tonal" label class="font-weight-regular">
+          {{ hasLiveThroughput ? 'مبنية على القياس الحي الفعلي' : 'امسح ورقة لتفعيل التقدير الفعلي' }}
         </v-chip>
       </div>
 
       <v-row dense class="align-center">
         <v-col cols="12" md="4">
-          <div class="text-caption font-weight-bold mb-1">
-            عدد الأجهزة / العمال المتوازيين (Workers): <strong class="text-primary">{{ workerCount }}</strong>
+          <div class="d-flex align-center justify-space-between text-caption text-medium-emphasis mb-1">
+            <span>عدد العمال المتوازيين (Workers)</span>
+            <span class="font-mono font-weight-bold text-high-emphasis">{{ workerCount }}</span>
           </div>
           <v-slider
             v-model="workerCount"
@@ -174,95 +171,100 @@
         </v-col>
 
         <v-col cols="6" md="2">
-          <div class="pa-3 rounded-xl bg-surface-variant/30 border text-center">
-            <div class="text-caption text-medium-emphasis">ورقة / دقيقة (الإجمالي)</div>
-            <div class="text-subtitle-1 font-weight-black text-success">{{ formatNum(effectivePerMinute * workerCount) }}</div>
+          <div class="metric-tile pa-3 rounded-lg border text-center">
+            <div class="text-caption text-medium-emphasis mb-1">ورقة / دقيقة</div>
+            <div class="text-subtitle-2 font-weight-bold text-high-emphasis font-mono">
+              {{ hasLiveThroughput ? formatNum(effectivePerMinute * workerCount) : '—' }}
+            </div>
           </div>
         </v-col>
 
         <v-col cols="6" md="2">
-          <div class="pa-3 rounded-xl bg-surface-variant/30 border text-center">
-            <div class="text-caption text-medium-emphasis">ورقة / ساعة (الإجمالي)</div>
-            <div class="text-subtitle-1 font-weight-black text-primary">{{ formatNum(effectivePerHour * workerCount) }}</div>
+          <div class="metric-tile pa-3 rounded-lg border text-center">
+            <div class="text-caption text-medium-emphasis mb-1">ورقة / ساعة</div>
+            <div class="text-subtitle-2 font-weight-bold text-high-emphasis font-mono">
+              {{ hasLiveThroughput ? formatNum(effectivePerHour * workerCount) : '—' }}
+            </div>
           </div>
         </v-col>
 
         <v-col cols="6" md="2">
-          <div class="pa-3 rounded-xl bg-surface-variant/30 border text-center">
-            <div class="text-caption text-medium-emphasis">مادة واحدة (500 ألف ورقة)</div>
-            <div class="text-subtitle-1 font-weight-black">{{ hoursFor(500000) }}</div>
+          <div class="metric-tile pa-3 rounded-lg border text-center">
+            <div class="text-caption text-medium-emphasis mb-1">مادة (500 ألف)</div>
+            <div class="text-subtitle-2 font-weight-bold text-high-emphasis font-mono">
+              {{ hasLiveThroughput ? hoursFor(500000) : '—' }}
+            </div>
           </div>
         </v-col>
 
         <v-col cols="6" md="2">
-          <div class="pa-3 rounded-xl bg-surface-variant/30 border text-center">
-            <div class="text-caption text-medium-emphasis">7 مواد (3.5 مليون ورقة)</div>
-            <div class="text-subtitle-1 font-weight-black text-indigo">{{ hoursFor(3500000) }}</div>
+          <div class="metric-tile pa-3 rounded-lg border text-center">
+            <div class="text-caption text-medium-emphasis mb-1">7 مواد (3.5 مليون)</div>
+            <div class="text-subtitle-2 font-weight-bold text-high-emphasis font-mono">
+              {{ hasLiveThroughput ? hoursFor(3500000) : '—' }}
+            </div>
           </div>
         </v-col>
       </v-row>
     </v-card>
 
-    <!-- ── Row 3: Stage-by-Stage Real Timing Table ──────────────────── -->
-    <v-card class="rounded-2xl border elevation-0 pa-4 mb-5">
-      <div class="d-flex align-center justify-space-between mb-3">
+    <!-- ── Row 3: Stage-Level Timing ────────────────────────────────── -->
+    <v-card class="rounded-xl border elevation-0 pa-4 mb-4">
+      <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-3">
         <div class="d-flex align-center ga-2">
-          <v-icon color="primary" size="22">mdi-timeline-clock-outline</v-icon>
-          <h3 class="text-subtitle-1 font-weight-black mb-0">
-            تفصيل زمن كل مرحلة بالمللي ثانية (Stage-Level Telemetry)
+          <v-icon color="secondary" size="18">mdi-timeline-clock-outline</v-icon>
+          <h3 class="text-body-2 font-weight-bold text-high-emphasis mb-0">
+            تفصيل زمن كل مرحلة (مللي ثانية)
           </h3>
         </div>
         <span class="text-caption text-medium-emphasis">
-          متوسط القصاصات للذكاء/ورقة: <strong>{{ telemetry.avg_crops_per_sheet || 0 }}</strong>
+          متوسط القصاصات/ورقة: <span class="font-mono text-high-emphasis">{{ telemetry.avg_crops_per_sheet || 0 }}</span>
         </span>
       </div>
 
-      <v-alert v-if="!hasLiveSamples" type="info" variant="tonal" rounded="xl" density="compact">
-        لم تُصحَّح أي أوراق منذ تشغيل الخادم الحالي. قم بمسح أي ورقة في شاشة <strong>/omr-scanner</strong> وستظهر هنا أرقام كل مرحلة (`Avg / P50 / P95 / Max`) تلقائياً بالمللي ثانية.
+      <v-alert v-if="!hasLiveSamples" type="info" variant="tonal" rounded="lg" density="compact">
+        لم تُصحَّح أوراق منذ تشغيل الخادم الحالي. عند المسح من <strong>/omr-scanner</strong> تظهر أرقام المراحل الفعلية تلقائياً.
       </v-alert>
 
-      <v-table v-else density="comfortable" class="rounded-xl border">
+      <v-table v-else density="compact" class="rounded-lg border">
         <thead>
           <tr>
-            <th class="text-right font-weight-black">المرحلة</th>
-            <th class="text-center font-weight-black">المتوسط (Avg)</th>
-            <th class="text-center font-weight-black">الوسيط (P50)</th>
-            <th class="text-center font-weight-black">أبطأ 5% (P95)</th>
-            <th class="text-center font-weight-black">الأقصى (Max)</th>
-            <th class="text-center font-weight-black">النسبة من الزمن الكلي</th>
+            <th class="text-right text-caption font-weight-bold">المرحلة</th>
+            <th class="text-center text-caption font-weight-bold">Avg</th>
+            <th class="text-center text-caption font-weight-bold">P50</th>
+            <th class="text-center text-caption font-weight-bold">P95</th>
+            <th class="text-center text-caption font-weight-bold">Max</th>
+            <th class="text-center text-caption font-weight-bold" style="min-width: 150px;">النسبة</th>
           </tr>
         </thead>
         <tbody>
-          <tr
-            v-for="(st, key) in telemetry.stages"
-            :key="key"
-            :class="{ 'bg-warning-lighten-5': key === telemetry.bottleneck_stage }"
-          >
-            <td class="font-weight-bold">
-              {{ stageLabel(key) }}
+          <tr v-for="(st, key) in telemetry.stages" :key="key">
+            <td class="text-body-2">
+              {{ stageLabel(String(key)) }}
               <v-chip
                 v-if="key === telemetry.bottleneck_stage"
                 size="x-small"
                 color="warning"
-                variant="flat"
-                class="ms-2"
+                variant="tonal"
+                label
+                class="ms-2 font-weight-regular"
               >
                 الأبطأ
               </v-chip>
             </td>
-            <td class="text-center font-mono font-weight-bold">{{ st.avg_ms }} ms</td>
-            <td class="text-center font-mono">{{ st.p50_ms }} ms</td>
-            <td class="text-center font-mono">{{ st.p95_ms }} ms</td>
-            <td class="text-center font-mono">{{ st.max_ms }} ms</td>
-            <td class="text-center" style="min-width: 150px;">
+            <td class="text-center font-mono text-body-2">{{ st.avg_ms }} ms</td>
+            <td class="text-center font-mono text-body-2">{{ st.p50_ms }} ms</td>
+            <td class="text-center font-mono text-body-2">{{ st.p95_ms }} ms</td>
+            <td class="text-center font-mono text-body-2">{{ st.max_ms }} ms</td>
+            <td class="text-center">
               <div class="d-flex align-center ga-2">
                 <v-progress-linear
                   :model-value="st.share_pct"
                   :color="key === telemetry.bottleneck_stage ? 'warning' : 'primary'"
-                  height="8"
+                  height="6"
                   rounded
                 />
-                <span class="text-caption font-mono font-weight-bold">{{ st.share_pct }}%</span>
+                <span class="text-caption font-mono">{{ st.share_pct }}%</span>
               </div>
             </td>
           </tr>
@@ -270,60 +272,43 @@
       </v-table>
     </v-card>
 
-    <!-- ── Row 4: Active AI Models & How the Pipeline Works ─────────── -->
+    <!-- ── Row 4: Active AI Models (Readable Full-Text Rows) ────────── -->
     <v-row dense>
       <v-col cols="12" md="6">
-        <v-card class="rounded-2xl border elevation-0 pa-4 h-100">
+        <v-card class="rounded-xl border elevation-0 pa-4 h-100">
           <div class="d-flex align-center justify-space-between mb-3">
-            <div class="d-flex align-center ga-2">
-              <v-icon color="success" size="22">mdi-target</v-icon>
-              <h3 class="text-subtitle-1 font-weight-black mb-0">
-                1. النموذج الأساسي: Master Unified YOLOv8
-              </h3>
-            </div>
-            <v-chip size="x-small" color="success" variant="flat" class="font-weight-bold">الأساسي (Primary)</v-chip>
+            <h3 class="text-body-2 font-weight-bold text-high-emphasis mb-0">
+              1. Master Unified YOLOv8
+            </h3>
+            <v-chip size="x-small" color="success" variant="tonal" label class="font-weight-regular">
+              الأساسي
+            </v-chip>
           </div>
-          <v-list density="compact" class="bg-transparent pa-0">
-            <v-list-item title="الدور والمبدأ" subtitle="التحقق الدفعي (استدعاء واحد للورقة) من كل قصاصة دائرة بها حبر للتمييز بين filled / empty / crossed" />
-            <v-list-item
-              title="إعدادات التشغيل الحية"
-              :subtitle="`المقياس imgsz=${yoloRuntime.imgsz || 224} • إطار أبيض pad=${yoloRuntime.pad_ratio || 0.8} • العتاد: ${yoloRuntime.device || hardware.active_device || 'cpu'}`"
-            />
-            <v-list-item
-              title="ملف الأوزان والبصمة (SHA-256)"
-              :subtitle="`${primaryYoloCard.export_file || 'master_omr_yolo.pt'} • ${(primaryYoloCard.sha256 || '').slice(0, 20)}...`"
-            />
-            <v-list-item
-              title="دقة الاختبار الموثقة"
-              subtitle="Precision 99.3% • mAP@50 99.1% • 100% على المظلل والمشطوب عند imgsz=224"
-            />
-          </v-list>
+          <div class="spec-list text-caption">
+            <div class="spec-row"><span class="text-medium-emphasis">الدور</span><span>التحقق الدفعي للتمييز بين filled / empty / crossed</span></div>
+            <div class="spec-row"><span class="text-medium-emphasis">التشغيل الحي</span><span class="font-mono">imgsz={{ yoloRuntime.imgsz || 224 }} • pad={{ yoloRuntime.pad_ratio || 0.8 }} • {{ yoloRuntime.device || hardware.active_device || 'cpu' }}</span></div>
+            <div class="spec-row"><span class="text-medium-emphasis">الأوزان</span><span class="font-mono">{{ primaryYoloCard.export_file || 'master_omr_yolo.pt' }}</span></div>
+            <div v-if="primaryYoloCard.sha256" class="spec-row"><span class="text-medium-emphasis">SHA-256</span><span class="font-mono text-truncate">{{ primaryYoloCard.sha256 }}</span></div>
+          </div>
         </v-card>
       </v-col>
 
       <v-col cols="12" md="6">
-        <v-card class="rounded-2xl border elevation-0 pa-4 h-100">
+        <v-card class="rounded-xl border elevation-0 pa-4 h-100">
           <div class="d-flex align-center justify-space-between mb-3">
-            <div class="d-flex align-center ga-2">
-              <v-icon color="indigo" size="22">mdi-shield-check-outline</v-icon>
-              <h3 class="text-subtitle-1 font-weight-black mb-0">
-                2. النموذج الاحتياطي: Certified ResNet CNN v4
-              </h3>
-            </div>
-            <v-chip size="x-small" color="indigo" variant="flat" class="font-weight-bold">الاحتياطي (Fallback)</v-chip>
+            <h3 class="text-body-2 font-weight-bold text-high-emphasis mb-0">
+              2. Certified ResNet CNN v5.1b
+            </h3>
+            <v-chip size="x-small" color="secondary" variant="tonal" label class="font-weight-regular">
+              المساند
+            </v-chip>
           </div>
-          <v-list density="compact" class="bg-transparent pa-0">
-            <v-list-item title="الدور والمبدأ" subtitle="يتدخل تلقائياً عند أي إخفاق أو ثقة منخفضة، يصنّف 5 حالات (فارغ / مظلل / نصف مظلل / ممسوح / مشطوب) مع Grad-CAM" />
-            <v-list-item title="بوابة الشذوذ وحماية الطالب" subtitle="يقيس الإنتروبيا + صمامات الكثافة الفيزيائية + مصفوفة القرار لتحويل أي شك للمراجعة البشرية (صفر تخمين أعمى)" />
-            <v-list-item
-              title="ملف الأوزان"
-              :subtitle="auxCnnCard.export_file || 'omr_bubble_cnn_v2.pt'"
-            />
-            <v-list-item
-              title="الشهادة المعتمدة"
-              subtitle="دقة 99.73% على 1,500 عينة مستقلة • استرجاع الفارغ والمظلل 100% • Cohen's Kappa 0.9967"
-            />
-          </v-list>
+          <div class="spec-list text-caption">
+            <div class="spec-row"><span class="text-medium-emphasis">الدور</span><span>تحكيم 5 حالات (فارغ / مظلل / نصف مظلل / ممسوح / مشطوب) مع Grad-CAM</span></div>
+            <div class="spec-row"><span class="text-medium-emphasis">بوابة الأمان</span><span>إنتروبيا + كثافة فيزيائية + تحويل أي شك للمراجعة البشرية</span></div>
+            <div class="spec-row"><span class="text-medium-emphasis">الأوزان</span><span class="font-mono">{{ auxCnnCard.export_file || 'omr_bubble_cnn_v2.pt' }}</span></div>
+            <div v-if="auxCnnCard.sha256" class="spec-row"><span class="text-medium-emphasis">SHA-256</span><span class="font-mono text-truncate">{{ auxCnnCard.sha256 }}</span></div>
+          </div>
         </v-card>
       </v-col>
     </v-row>
@@ -351,15 +336,12 @@ const primaryYoloCard = computed(() => metricsData.value.models?.primary_yolo ||
 const auxCnnCard = computed(() => metricsData.value.models?.auxiliary_cnn || {})
 
 const hasLiveSamples = computed(() => Number(telemetry.value.total_sheets || 0) > 0)
-
-// Use live measured throughput when sheets have been graded; otherwise show real benchmarked baseline for active hardware
-const effectiveSps = computed(() => {
-  if (hasLiveSamples.value && Number(telemetry.value.throughput_sheets_per_sec) > 0) {
-    return Number(telemetry.value.throughput_sheets_per_sec)
-  }
-  return hardware.value.cuda_available ? 35.0 : 2.5
-})
-
+const effectiveSps = computed(() => (
+  hasLiveSamples.value && Number(telemetry.value.throughput_sheets_per_sec) > 0
+    ? Number(telemetry.value.throughput_sheets_per_sec)
+    : 0
+))
+const hasLiveThroughput = computed(() => effectiveSps.value > 0)
 const effectivePerMinute = computed(() => Math.round(effectiveSps.value * 60))
 const effectivePerHour = computed(() => Math.round(effectiveSps.value * 3600))
 
@@ -375,8 +357,7 @@ const STAGE_LABELS: Record<string, string> = {
 }
 
 function stageLabel(key: string | null | undefined): string {
-  if (!key) return 'بانتظار البيانات'
-  return STAGE_LABELS[key] || key
+  return key ? (STAGE_LABELS[key] || key) : 'بانتظار البيانات'
 }
 
 function formatNum(n: number): string {
@@ -396,10 +377,7 @@ async function fetchAll() {
   isLoading.value = true
   errorMsg.value = ''
   try {
-    const [mRes, tRes] = await Promise.all([
-      omrTelemetryAPI.getAiMetrics(),
-      omrTelemetryAPI.getTelemetry(),
-    ])
+    const [mRes, tRes] = await Promise.all([omrTelemetryAPI.getAiMetrics(), omrTelemetryAPI.getTelemetry()])
     metricsData.value = mRes.data || {}
     telemetryData.value = tRes.data || {}
   } catch (err: any) {
@@ -422,20 +400,17 @@ async function handleReset() {
 }
 
 watch(autoRefresh, (val) => {
-  if (pollTimer) {
-    clearInterval(pollTimer)
-    pollTimer = null
-  }
-  if (val) {
-    pollTimer = setInterval(fetchAll, 3000)
-  }
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+  if (val) pollTimer = setInterval(fetchAll, 3000)
 })
 
-onMounted(() => {
-  fetchAll()
-})
-
-onUnmounted(() => {
-  if (pollTimer) clearInterval(pollTimer)
-})
+onMounted(fetchAll)
+onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
 </script>
+
+<style scoped>
+.kpi-card { background: rgb(var(--v-theme-surface)); }
+.metric-tile { background: rgb(var(--v-theme-background)); }
+.spec-list { display: flex; flex-direction: column; gap: 8px; }
+.spec-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: start; }
+</style>
