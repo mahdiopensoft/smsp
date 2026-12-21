@@ -602,133 +602,56 @@
       </v-card>
     </v-dialog>
 
-    <!-- Compact Official Question Preview Dialog -->
-    <v-dialog v-model="previewDialog" max-width="760">
-      <v-card v-if="previewQuestion" rounded="xl" class="pa-5">
-        <div class="d-flex align-center justify-space-between mb-4 pb-3 border-b">
-          <div class="d-flex align-center gap-3">
-            <v-avatar size="40" color="primary" variant="tonal" rounded="lg">
-              <v-icon size="22" color="primary">mdi-file-document-outline</v-icon>
-            </v-avatar>
-            <div>
-              <div class="d-flex align-center gap-2">
-                <span class="text-subtitle-1 font-weight-black">معاينة السؤال المستورد</span>
-                <v-chip size="x-small" color="primary" variant="tonal" class="font-mono font-weight-black">
-                  #{{ previewQuestion.id }}
-                </v-chip>
-              </div>
-              <div class="text-caption text-medium-emphasis">
-                {{ getTypeText(previewQuestion.questionType) }}
-                <span v-if="previewQuestion.subject_name"> • {{ previewQuestion.subject_name }}</span>
-                <span v-if="hasLesson(previewQuestion)"> • {{ getLessonDisplay(previewQuestion) }}</span>
-              </div>
-            </div>
-          </div>
-          <v-btn icon="mdi-close" variant="text" size="small" @click="previewDialog = false" />
-        </div>
-
-        <!-- High-Contrast Specifications Ribbon -->
-        <div class="d-flex flex-wrap gap-2 mb-4">
-          <v-chip :color="hasLesson(previewQuestion) ? 'success' : 'warning'" variant="tonal" size="small" class="font-weight-bold">
-            <v-icon start size="14">{{ hasLesson(previewQuestion) ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' }}</v-icon>
-            {{ hasLesson(previewQuestion) ? 'جاهز للترحيل' : 'ناقص الدرس' }}
-          </v-chip>
-          <v-chip :color="getDifficultyColor(previewQuestion.difficulty)" variant="tonal" size="small" class="font-weight-bold">
-            الصعوبة: {{ getDifficultyText(previewQuestion.difficulty) }}
-          </v-chip>
-          <v-chip color="primary" variant="tonal" size="small" class="font-weight-bold">
-            <v-icon start size="14">mdi-brain</v-icon>
-            {{ previewQuestion.bloomLevel || 'تذكر' }}
-          </v-chip>
-          <v-chip v-if="previewQuestion.defaultMark" color="secondary" variant="tonal" size="small" class="font-weight-bold">
-            {{ formatMark(previewQuestion.defaultMark) }}
-          </v-chip>
-        </div>
-
-        <!-- Question Body -->
-        <div class="bc-preview-body pa-4 rounded-xl mb-4 border">
-          <div
-            class="text-body-1 font-weight-bold"
-            style="line-height: 1.9;"
-            v-html="parseScientificMarkup(previewQuestion.content)"
-          />
-        </div>
-
-        <!-- Answers / Options (2-column grid for Choice, Cards for T/F, Model Answer for Essay) -->
-        <div v-if="previewQuestion.options && previewQuestion.options.length" class="mb-4">
-          <v-row dense>
-            <v-col v-for="(ans, idx) in previewQuestion.options" :key="ans.id || idx" cols="12" sm="6">
-              <div
-                class="bc-option-card pa-3 rounded-xl d-flex align-center justify-space-between gap-2 border"
-                :class="ans.isTrue ? 'is-correct' : ''"
-              >
-                <div class="d-flex align-center gap-2 overflow-hidden">
-                  <v-avatar size="26" :color="ans.isTrue ? 'success' : 'primary'" :variant="ans.isTrue ? 'flat' : 'tonal'" class="text-caption font-weight-bold flex-shrink-0">
-                    {{ getOptionLetter(idx) }}
-                  </v-avatar>
-                  <span class="text-body-2" :class="{ 'font-weight-bold text-success': ans.isTrue }" v-html="parseScientificMarkup(ans.text)" />
-                </div>
-                <v-icon v-if="ans.isTrue" size="18" color="success">mdi-check-circle</v-icon>
-              </div>
-            </v-col>
-          </v-row>
-        </div>
-
-        <div v-else-if="previewQuestion.isTrue !== null && previewQuestion.isTrue !== undefined" class="d-flex gap-3 mb-4">
-          <div class="bc-option-card pa-3 rounded-xl flex-grow-1 border d-flex align-center justify-space-between" :class="{ 'is-correct': previewQuestion.isTrue }">
-            <span class="font-weight-bold text-body-2">صواب (True)</span>
-            <v-icon v-if="previewQuestion.isTrue" size="18" color="success">mdi-check-circle</v-icon>
-          </div>
-          <div class="bc-option-card pa-3 rounded-xl flex-grow-1 border d-flex align-center justify-space-between" :class="{ 'is-correct': !previewQuestion.isTrue }">
-            <span class="font-weight-bold text-body-2">خطأ (False)</span>
-            <v-icon v-if="!previewQuestion.isTrue" size="18" color="success">mdi-check-circle</v-icon>
-          </div>
-        </div>
-
-        <div v-else-if="previewQuestion.answerText" class="bc-option-card is-correct pa-4 rounded-xl border mb-4">
-          <div class="text-caption font-weight-bold text-success mb-1">الإجابة النموذجية المرجعية:</div>
-          <div class="text-body-2" style="line-height: 1.8;" v-html="parseScientificMarkup(previewQuestion.answerText)" />
-        </div>
-
-        <div class="d-flex align-center justify-space-between flex-wrap gap-2 pt-3 border-t">
+    <!-- Official Question Preview Dialog (Matching Question Bank Design) -->
+    <QuestionPreviewDialog
+      v-model="previewDialog"
+      :question="previewQuestion"
+      title="معاينة السؤال المستورد"
+    >
+      <template #actions>
+        <custom-btn
+          type="cancel"
+          :click="() => previewDialog = false"
+          variant="text"
+          label="إغلاق"
+          class="font-weight-bold"
+        />
+        <div class="d-flex align-center gap-2 ms-auto">
           <custom-btn
-            type="cancel"
-            :click="() => previewDialog = false"
-            variant="text"
-            label="إغلاق"
+            v-if="previewQuestion"
+            type="update"
+            label="تعديل في المحرر"
+            variant="outlined"
+            color="primary"
             class="font-weight-bold"
+            :click="() => { const q = previewQuestion; previewDialog = false; editInBuilder(q); }"
           />
-          <div class="d-flex align-center gap-2">
-            <custom-btn
-              type="update"
-              label="تعديل في المحرر"
-              variant="outlined"
-              color="primary"
-              class="font-weight-bold"
-              :click="() => { const q = previewQuestion; previewDialog = false; editInBuilder(q); }"
-            />
-            <custom-btn
-              type="show"
-              label="تعيين المنهج والدرس"
-              icon="mdi-book-arrow-right-outline"
-              color="primary"
-              variant="flat"
-              class="font-weight-bold"
-              :click="() => { const q = previewQuestion; previewDialog = false; openSingleAssign(q); }"
-            />
-          </div>
+          <custom-btn
+            v-if="previewQuestion"
+            type="show"
+            label="تعيين المنهج والدرس"
+            icon="mdi-book-arrow-right-outline"
+            color="primary"
+            variant="flat"
+            class="font-weight-bold"
+            :click="() => { const q = previewQuestion; previewDialog = false; openSingleAssign(q); }"
+          />
         </div>
-      </v-card>
-    </v-dialog>
+      </template>
+    </QuestionPreviewDialog>
   </div>
 </template>
 
 <script>
 import { bankService } from '@/services/bankService'
 import { parseScientificMarkup, ensureKaTeXLoaded } from '@/utils/scientificRenderer'
+import QuestionPreviewDialog from './components/QuestionPreviewDialog.vue'
 
 export default {
   name: 'QuestionBulkCompleteView',
+  components: {
+    QuestionPreviewDialog,
+  },
 
   data() {
     return {
@@ -1245,9 +1168,21 @@ export default {
       this.assignDialog = true
     },
 
-    openPreviewDialog(item) {
-      this.previewQuestion = item
+    async openPreviewDialog(item) {
+      this.previewQuestion = { ...item, _loading: true }
       this.previewDialog = true
+      try {
+        const res = await this.$axios.get(`api/bank/questions/${item.id}/`)
+        const details = res?.data?.data || res?.data || res
+        if (this.previewQuestion && this.previewQuestion.id === item.id) {
+          this.previewQuestion = { ...this.previewQuestion, ...details, _loading: false }
+        }
+      } catch (err) {
+        console.error('فشل في جلب تفاصيل السؤال المستورد:', err)
+        if (this.previewQuestion && this.previewQuestion.id === item.id) {
+          this.previewQuestion._loading = false
+        }
+      }
     },
 
     // === MUTATIONS ===
@@ -1417,19 +1352,5 @@ export default {
 .bc-data-table :deep(th),
 .bc-data-table :deep(td) {
   padding-inline: 10px !important;
-}
-
-.bc-preview-body {
-  background: rgba(var(--v-theme-on-surface), 0.025);
-  border-color: rgba(var(--v-border-color), 0.14) !important;
-}
-
-.bc-option-card {
-  background: rgb(var(--v-theme-surface));
-  border-color: rgba(var(--v-border-color), 0.14) !important;
-}
-.bc-option-card.is-correct {
-  background: rgba(22, 163, 74, 0.07);
-  border-color: rgba(22, 163, 74, 0.45) !important;
 }
 </style>

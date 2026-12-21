@@ -212,33 +212,8 @@
         class="bg-transparent qb-review-table" :hasFilter="false" :log="false" :restore="false" :showSelect="false"
         :actionList="getRowActionList">
         <template v-slot:item-slot="{ item, key }">
-
-          <!-- Author, Modifier & Excel Import (Same as Question Bank) -->
-          <template v-if="key === 'audit' || key === 'author'">
-            <div
-              class="audit-table-cell py-1 px-2 rounded-lg cursor-pointer"
-              @click="openAuditDialog(item)"
-              title="انقر لعرض تفاصيل المنشئ وسجل التعديلات"
-            >
-              <div class="font-weight-bold text-caption text-truncate" style="max-width: 175px;">
-                {{ item.author_name || item.created_by_username || getAuthorName(item) }}
-                <span v-if="item.edit_count > 0" class="text-warning-darken-1 ms-1">({{ item.edit_count }} تعديل)</span>
-              </div>
-              <div class="text-caption text-disabled" style="font-size: 0.72rem !important;">
-                {{ formatAuditDate(item.last_modified_at || item.created_at) }}
-                <span
-                  v-if="item.last_modified_by && item.last_modified_by !== (item.author_name || item.created_by_username)"
-                  class="text-warning-darken-1"
-                  :title="'آخر من عدّل: ' + item.last_modified_by"
-                >
-                  • {{ item.last_modified_by }}
-                </span>
-              </div>
-            </div>
-          </template>
-
           <!-- Content Snippet -->
-          <div v-else-if="key === 'content'" class="text-body-2 text-truncate"
+          <div v-if="key === 'content'" class="text-body-2 text-truncate"
             style="max-width: 300px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">
             <span
               v-html="$sanitizeHtml((item.questionType === 'صح وخطأ' || item.questionType === 'True/False') && !item.content ? '[صواب/خطأ بدون نص]' : item.content)"></span>
@@ -836,7 +811,6 @@ const headers = computed(() => [
   { title: 'الصعوبة', key: 'difficulty', sortable: false, width: '82px', align: 'center' },
   { title: 'مرحلة التحكيم', key: 'approval_stage', sortable: false, minWidth: '155px' },
   { title: 'الحالة', key: 'status', sortable: true, width: '118px', align: 'center' },
-  { title: 'المؤلف وآخر إجراء', key: 'audit', sortable: false, width: '155px' },
 ])
 
 const loadReviewStats = async () => {

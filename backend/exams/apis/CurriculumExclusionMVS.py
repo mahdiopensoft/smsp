@@ -404,15 +404,22 @@ class CurriculumExclusionMVS(AllMVS):
         try:
             with transaction.atomic():
                 # 1. Clean up existing exclusions within this scope, sector & year
+                cleared_count = 0
                 if scope_unit_ids:
                     scope_lessons = list(LessonModel.objects.filter(unit_id__in=scope_unit_ids).values_list('id', flat=True))
-                    CurriculumExclusion.objects.filter(
+                    cleared_count = CurriculumExclusion.objects.filter(
                         academic_year_id=year_id,
                         institution_type=inst_type,
                         is_deleted=False,
                     ).filter(
                         Q(**{f'{unit_fk_field}__in': scope_unit_ids}) | Q(**{f'{lesson_fk_field}__in': scope_lessons})
                     ).update(is_deleted=True, is_active=False)
+
+                if not excluded_unit_ids and not excluded_lesson_ids and cleared_count == 0:
+                    return Response(
+                        {"success": False, "message": "يرجى تحديد وحدة واحدة أو درس واحد على الأقل للاستبعاد قبل الحفظ."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
 
                 created_records = []
                 base_kwargs = {
@@ -459,11 +466,17 @@ class CurriculumExclusionMVS(AllMVS):
                 if created_records:
                     CurriculumExclusion.objects.bulk_create(created_records)
 
+                success_msg = (
+                    "تم إلغاء جميع المحذوفات السابقة وتضمين كافة وحدات ودروس المادة بنجاح."
+                    if not created_records and cleared_count > 0
+                    else "تم حفظ واعتماد المحذوفات لهذا العام الدراسي بنجاح"
+                )
                 return Response({
                     "success": True,
-                    "message": "تم حفظ واعتماد المحذوفات لهذا العام الدراسي بنجاح",
+                    "message": success_msg,
                     "excluded_units_count": len(excluded_unit_ids),
                     "excluded_lessons_count": len(excluded_lesson_ids),
+                    "cleared_count": cleared_count,
                     "total_saved": len(created_records)
                 })
 

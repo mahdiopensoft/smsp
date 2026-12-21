@@ -133,9 +133,10 @@
                   صورة مرفقة
                 </v-chip>
 
-                <!-- Score & Difficulty Chip -->
+                <!-- Score Chip -->
                 <v-chip size="x-small" color="info" variant="tonal" label class="font-weight-regular flex-shrink-0">
-                  ⭐ {{ q.defaultScore }} د
+                  <v-icon start size="12">mdi-medal-outline</v-icon>
+                  {{ q.defaultScore }} د
                 </v-chip>
               </div>
 
@@ -950,33 +951,30 @@
               />
             </div>
 
-            <!-- Default Score -->
-            <div class="mb-4">
-              <label class="text-caption font-weight-bold text-medium-emphasis mb-1 d-block">درجة السؤال المستحقة</label>
+            <!-- Default Score & Expected Time -->
+            <v-row dense class="mb-3">
               <custom-text-field
                 v-model.number="currentActiveQuestion.defaultScore"
+                label="درجة السؤال المستحقة"
                 type="number"
                 min="1"
-                icon="star-circle-outline"
-                variant="outlined"
-                density="compact"
+                cols="12"
+                icon="medal-outline"
+                :clearable="false"
                 :rules="[rules.required, rules.positive]"
               />
-            </div>
 
-            <!-- Expected Time -->
-            <div class="mb-5">
-              <label class="text-caption font-weight-bold text-medium-emphasis mb-1 d-block">الزمن المتوقع للحل (بالدقائق)</label>
               <custom-text-field
                 v-model.number="currentActiveQuestion.expectedTimeMinutes"
+                label="الزمن المتوقع للحل (بالدقائق)"
                 type="number"
                 min="1"
+                cols="12"
                 icon="clock-outline"
-                variant="outlined"
-                density="compact"
+                :clearable="false"
                 :rules="[rules.required, rules.positive]"
               />
-            </div>
+            </v-row>
 
             <!-- Difficulty Toggle -->
             <div class="mb-5">
@@ -1031,40 +1029,8 @@
             </div>
           </div>
 
-          <!-- 3. Actions Card (الإجراءات ومسار الاعتماد) -->
+          <!-- 3. Actions Card (الإجراءات) -->
           <div class="main-card pa-5 rounded-2xl sticky-action-card">
-            <!-- Resolved Workflow Preview Strip -->
-            <div class="wf-preview-strip pa-3 rounded-xl mb-4">
-              <div class="d-flex align-center justify-space-between mb-1">
-                <span class="text-caption font-weight-bold d-flex align-center gap-1">
-                  <v-icon size="15" color="primary">mdi-sitemap-outline</v-icon>
-                  مسار التحكيم المطبّق
-                </span>
-                <span v-if="resolvedWorkflow" class="text-caption font-weight-bold text-primary">
-                  {{ resolvedStages.length }} مراحل
-                </span>
-              </div>
-              <div v-if="resolvedWorkflow && resolvedStages.length" class="text-caption text-medium-emphasis">
-                <div class="font-weight-bold text-high-emphasis mb-1">{{ resolvedWorkflow.name }}</div>
-                <div class="d-flex align-center flex-wrap gap-1">
-                  <span class="wf-mini-step">المُعدّ</span>
-                  <template v-for="(st, sIdx) in resolvedStages" :key="st.id || sIdx">
-                    <v-icon size="12">mdi-arrow-left</v-icon>
-                    <span class="wf-mini-step">
-                      {{ st.name }}
-                      <template v-if="st.assigned_user_name">({{ st.assigned_user_name }})</template>
-                    </span>
-                  </template>
-                </div>
-              </div>
-              <div v-else-if="workflowLoading || isLoadingQuestion" class="text-caption text-medium-emphasis">
-                جاري التحقق من مسار الاعتماد...
-              </div>
-              <div v-else class="text-caption text-warning">
-                لم يتم ضبط مسار اعتماد نشط بعد؛ يمكنك الحفظ كمسودة لحين تهيئة المسار.
-              </div>
-            </div>
-
             <custom-btn
               type="add"
               :label="isEditMode
@@ -2772,40 +2738,33 @@ export default {
   color: rgb(var(--v-theme-on-surface));
 }
 
-.wf-preview-strip {
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgba(148, 163, 184, 0.05);
-}
-
-.wf-mini-step {
-  display: inline-block;
-  padding: 1px 7px;
-  border-radius: 5px;
-  background: rgba(var(--v-theme-primary), 0.09);
-  color: rgb(var(--v-theme-on-surface));
-  font-weight: 700;
-}
-
 /* ===== Main Cards ===== */
 .main-card {
   background: rgb(var(--v-theme-surface)) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.08);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.02);
-  transition: all 0.25s ease;
+  border-radius: 16px !important;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.09) !important;
+  box-shadow:
+    0 6px 20px -4px rgba(15, 23, 42, 0.08),
+    0 2px 6px -1px rgba(15, 23, 42, 0.04) !important;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
 }
 
 .main-card:hover {
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.03);
+  box-shadow:
+    0 10px 26px -5px rgba(15, 23, 42, 0.11),
+    0 4px 10px -2px rgba(15, 23, 42, 0.05) !important;
 }
 
 .question-block-item {
-  border: 1.5px solid rgba(var(--v-border-color), 0.1);
-  transition: all 0.25s ease;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.09) !important;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
 }
 
 .question-block--active {
-  border-color: rgba(var(--v-theme-primary), 0.35) !important;
-  box-shadow: 0 4px 20px rgba(var(--v-theme-primary), 0.07) !important;
+  border-color: rgba(var(--v-theme-on-surface), 0.12) !important;
+  box-shadow:
+    0 8px 24px -4px rgba(15, 23, 42, 0.09),
+    0 2px 6px -1px rgba(15, 23, 42, 0.04) !important;
 }
 
 /* ===== Type Selector Grid (The 5 Large Color Cards from Screenshot) ===== */
