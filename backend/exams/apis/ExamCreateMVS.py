@@ -163,14 +163,32 @@ class ExamCreateMVS(AllMVS):
             if inst_type and inst_type != 'all':
                 excl_qs = excl_qs.filter(institution_type=inst_type)
             
-            ex_unit_ids = list(excl_qs.filter(exclusion_type='unit', unit__isnull=False).values_list('unit_id', flat=True))
-            ex_lesson_ids = list(excl_qs.filter(exclusion_type='lesson', lesson__isnull=False).values_list('lesson_id', flat=True))
-            if ex_unit_ids:
-                unit_lesson_ids = list(Lesson.objects.filter(unit_id__in=ex_unit_ids).values_list('id', flat=True))
-                ex_lesson_ids.extend(unit_lesson_ids)
-                candidate_qs = candidate_qs.exclude(lesson__unit_id__in=ex_unit_ids)
-            if ex_lesson_ids:
-                candidate_qs = candidate_qs.exclude(lesson_id__in=ex_lesson_ids)
+            # Exclude university, school, and institute omitted units/lessons
+            ex_univ_units = list(excl_qs.filter(exclusion_type='unit', unit__isnull=False).values_list('unit_id', flat=True))
+            ex_univ_lessons = list(excl_qs.filter(exclusion_type='lesson', lesson__isnull=False).values_list('lesson_id', flat=True))
+            if ex_univ_units:
+                ex_univ_lessons.extend(list(Lesson.objects.filter(unit_id__in=ex_univ_units).values_list('id', flat=True)))
+                candidate_qs = candidate_qs.exclude(lesson__unit_id__in=ex_univ_units)
+            if ex_univ_lessons:
+                candidate_qs = candidate_qs.exclude(lesson_id__in=ex_univ_lessons)
+
+            ex_school_units = list(excl_qs.filter(exclusion_type='unit', school_unit__isnull=False).values_list('school_unit_id', flat=True))
+            ex_school_lessons = list(excl_qs.filter(exclusion_type='lesson', school_lesson__isnull=False).values_list('school_lesson_id', flat=True))
+            if ex_school_units:
+                from academic.models.schools.SchoolLesson import SchoolLesson
+                ex_school_lessons.extend(list(SchoolLesson.objects.filter(unit_id__in=ex_school_units).values_list('id', flat=True)))
+                candidate_qs = candidate_qs.exclude(school_lesson__unit_id__in=ex_school_units)
+            if ex_school_lessons:
+                candidate_qs = candidate_qs.exclude(school_lesson_id__in=ex_school_lessons)
+
+            ex_inst_units = list(excl_qs.filter(exclusion_type='unit', institute_unit__isnull=False).values_list('institute_unit_id', flat=True))
+            ex_inst_lessons = list(excl_qs.filter(exclusion_type='lesson', institute_lesson__isnull=False).values_list('institute_lesson_id', flat=True))
+            if ex_inst_units:
+                from academic.models.institutes.InstituteLesson import InstituteLesson
+                ex_inst_lessons.extend(list(InstituteLesson.objects.filter(unit_id__in=ex_inst_units).values_list('id', flat=True)))
+                candidate_qs = candidate_qs.exclude(institute_lesson__unit_id__in=ex_inst_units)
+            if ex_inst_lessons:
+                candidate_qs = candidate_qs.exclude(institute_lesson_id__in=ex_inst_lessons)
 
         # REQ-11: Filter for Deaf & Mute student group or specific Unit/Lesson objectives
         target_student_group = (data.get('target_student_group') or '').strip().lower()

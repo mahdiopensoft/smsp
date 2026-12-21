@@ -81,18 +81,24 @@ class CurriculumExclusionSerializer(serializers.ModelSerializer):
         return ""
 
     def get_unit_name(self, obj):
+        for rel in (obj.school_unit, obj.institute_unit, obj.unit):
+            if rel:
+                return getattr(rel, 'name_ar', '') or getattr(rel, 'name_en', '') or f"الوحدة #{rel.id}"
+        for rel_lesson in (obj.school_lesson, obj.institute_lesson, obj.lesson):
+            if rel_lesson and getattr(rel_lesson, 'unit', None):
+                u = rel_lesson.unit
+                return getattr(u, 'name_ar', '') or getattr(u, 'name_en', '') or f"الوحدة #{u.id}"
         if obj.unit_id:
-            if obj.unit:
-                return getattr(obj.unit, 'name_ar', '') or getattr(obj.unit, 'name_en', '') or f"الوحدة #{obj.unit_id}"
             su = SchoolUnit.objects.filter(id=obj.unit_id).first()
             if su:
                 return su.name_ar or su.name_en or f"الوحدة #{obj.unit_id}"
         return ""
 
     def get_lesson_name(self, obj):
+        for rel in (obj.school_lesson, obj.institute_lesson, obj.lesson):
+            if rel:
+                return getattr(rel, 'name_ar', '') or getattr(rel, 'name_en', '') or f"الدرس #{rel.id}"
         if obj.lesson_id:
-            if obj.lesson:
-                return getattr(obj.lesson, 'name_ar', '') or getattr(obj.lesson, 'name_en', '') or f"الدرس #{obj.lesson_id}"
             sl = SchoolLesson.objects.filter(id=obj.lesson_id).first()
             if sl:
                 return sl.name_ar or sl.name_en or f"الدرس #{obj.lesson_id}"

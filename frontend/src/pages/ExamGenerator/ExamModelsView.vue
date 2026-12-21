@@ -322,6 +322,8 @@
         <!-- Unified Models Table (Scales cleanly from 2 to 100+ models) -->
         <div class="main-card rounded-2xl overflow-hidden mb-6">
           <custom-data-table
+            ref="modelsTableRef"
+            :key="`models-tbl-${exam?.id || 'none'}`"
             :headers="modelsTableHeaders"
             :items="versionsTableItems"
             :getData="getVersionsTableData"
@@ -1822,6 +1824,9 @@ export default {
         this.versionSearch = ''
         this.versionsPage = 1
         this.previewVersionIdx = 0
+        if (this.$refs.modelsTableRef?.resetPagination) {
+          this.$refs.modelsTableRef.resetPagination()
+        }
       } catch (err) {
         console.error('فشل تحميل بيانات النماذج:', err)
         this.error = 'فشل تحميل بيانات الاختبار. تأكد من صحة الرابط وأن الاختبار موجود.'

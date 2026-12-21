@@ -6,10 +6,11 @@
     <!-- ── Comprehensive Filters Bar ── -->
     <filter-fields label="خيارات التصفية الأكاديمية والهرمية لسجلات الطلاب" class="main-card border-0 pa-5 rounded-2xl mb-6 elevation-1">
       <v-row dense class="align-center">
-        <!-- 1. نوع المؤسسة التعليمية (مدارس / جامعات / معاهد / الكل) -->
+        <!-- 1. نوع المؤسسة التعليمية (مدارس / جامعات / معاهد) -->
         <v-col cols="12" md="12" class="mb-3">
           <v-btn-toggle
             v-model="filterInstitutionType"
+            mandatory
             color="primary"
             variant="outlined"
             density="compact"
@@ -17,17 +18,13 @@
             class="w-100 d-flex flex-wrap institutional-toggle"
             @update:model-value="onInstitutionTypeChange"
           >
-            <v-btn value="all" class="flex-grow-1 font-weight-bold">
-              <v-icon start size="16" color="primary">mdi-asterisk</v-icon>
-              كافة المؤسسات (الكل)
+            <v-btn value="school" class="flex-grow-1 font-weight-bold">
+              <v-icon start size="16" color="teal">mdi-school</v-icon>
+              مدارس التعليم العام
             </v-btn>
             <v-btn value="university" class="flex-grow-1 font-weight-bold">
               <v-icon start size="16" color="indigo">mdi-domain</v-icon>
               الجامعات والكليات
-            </v-btn>
-            <v-btn value="school" class="flex-grow-1 font-weight-bold">
-              <v-icon start size="16" color="teal">mdi-school</v-icon>
-              مدارس التعليم العام
             </v-btn>
             <v-btn value="institute" class="flex-grow-1 font-weight-bold">
               <v-icon start size="16" color="amber-darken-3">mdi-tools</v-icon>
@@ -300,120 +297,219 @@
       :actionList="(item) => ([ { label: 'عرض الملف الشامل والتفاصيل المخفية', icon: 'eye-outline', color: 'info', onClick: () => openStudentDetailsModal(item) } ]).map((a) => ({ title_ar: a.label, title_en: a.label, click: a.onClick }))"
     >
       <template v-slot:item-slot="{ item, key }">
+        <!-- 0. صورة الطالب -->
+        <template v-if="key === 'student_image'">
+          <div class="d-flex justify-center py-1">
+            <v-avatar
+              size="38"
+              class="cursor-pointer border"
+              :color="item.student_image ? undefined : (item.gender === 2 ? 'pink-lighten-5' : 'grey-lighten-3')"
+              title="انقر لعرض الملف الشامل للطالب"
+              @click="openStudentDetailsModal(item)"
+            >
+              <v-img
+                v-if="item.student_image"
+                :src="getImageUrl(item.student_image)"
+                cover
+                :alt="item.name_ar || 'صورة الطالب'"
+              />
+              <v-icon v-else size="20" :color="item.gender === 2 ? 'pink' : 'grey-darken-1'">
+                mdi-account-outline
+              </v-icon>
+            </v-avatar>
+          </div>
+        </template>
+
         <!-- 1. معرف الطالب / الرقم الوطني -->
-        <template v-if="key === 'student_id'">
-          <span class="font-mono text-body-2" v-if="item.student_id">
-            {{ item.student_id }}
-          </span>
+        <template v-else-if="key === 'student_id'">
+          <span class="font-mono text-body-2" v-if="item.student_id">{{ item.student_id }}</span>
           <span v-else class="text-medium-emphasis">-</span>
         </template>
 
         <!-- 2. الرقم الأكاديمي -->
         <template v-else-if="key === 'academic_number'">
-          <span class="font-mono text-body-2" v-if="item.academic_number">
-            {{ item.academic_number }}
-          </span>
+          <span class="font-mono text-body-2" v-if="item.academic_number">{{ item.academic_number }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <!-- 2.1 معرف الكنترول -->
+        <template v-else-if="key === 'control_id'">
+          <span class="font-mono text-body-2" v-if="item.control_id">{{ item.control_id }}</span>
           <span v-else class="text-medium-emphasis">-</span>
         </template>
 
         <!-- 3. اسم الطالب مع إمكانية النقر للعرض -->
         <template v-else-if="key === 'name_ar'">
           <div class="py-1 cursor-pointer text-truncate" style="max-width: 220px;" @click="openStudentDetailsModal(item)" title="انقر لعرض الملف الشامل للطالب">
-            <div class="font-weight-bold text-body-2 text-primary text-truncate">
+            <div class="text-body-2 text-high-emphasis text-truncate">
               {{ item.name_ar }}
             </div>
-            <div class="text-caption text-medium-emphasis font-mono text-truncate" v-if="item.name_en">{{ item.name_en }}</div>
-            <div class="d-flex flex-wrap gap-1 mt-1" v-if="item.classification_details && item.classification_details.length">
-              <v-chip
-                v-for="cls in item.classification_details"
-                :key="cls.id"
-                size="x-small"
-                :color="cls.color || 'primary'"
-                variant="tonal"
-                class="font-weight-bold"
-              >
-                {{ cls.name }}
-              </v-chip>
-            </div>
           </div>
+        </template>
+
+        <!-- 3.1 الاسم بالإنجليزية -->
+        <template v-else-if="key === 'name_en'">
+          <span class="text-body-2 font-mono" v-if="item.name_en">{{ item.name_en }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <!-- 3.2 تصنيفات الطالب -->
+        <template v-else-if="key === 'classification_details'">
+          <div class="d-flex flex-wrap gap-1" v-if="item.classification_details && item.classification_details.length">
+            <v-chip
+              v-for="cls in item.classification_details"
+              :key="cls.id"
+              size="x-small"
+              :color="cls.color || 'secondary'"
+              variant="tonal"
+            >
+              {{ cls.name }}
+            </v-chip>
+          </div>
+          <span v-else class="text-medium-emphasis">-</span>
         </template>
 
         <!-- 4. الجنس -->
         <template v-else-if="key === 'gender_display'">
-          <span class="text-body-2 font-weight-medium">
+          <span class="text-body-2">
             {{ item.gender_display || (item.gender === 1 ? 'ذكر' : 'أنثى') }}
           </span>
         </template>
 
-        <!-- 5. الجنسية -->
+        <!-- 5. الجنسية / الدولة / الديانة / مكان الميلاد / العنوان -->
         <template v-else-if="key === 'nationality_name'">
-          <span class="text-body-2 font-weight-medium" v-if="item.nationality_name">
-            {{ item.nationality_name }}
-          </span>
+          <span class="text-body-2" v-if="item.nationality_name">{{ item.nationality_name }}</span>
           <span v-else class="text-medium-emphasis">-</span>
         </template>
 
-        <!-- 6. تاريخ الميلاد -->
+        <template v-else-if="key === 'country_name'">
+          <span class="text-body-2" v-if="item.country_name">{{ item.country_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'religion_name'">
+          <span class="text-body-2" v-if="item.religion_name">{{ item.religion_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <!-- 6. تاريخ ومكان الميلاد -->
         <template v-else-if="key === 'birthdate'">
-          <span class="text-body-2 font-mono font-weight-medium" v-if="item.birthdate">
-            {{ item.birthdate }}
+          <span class="text-body-2 font-mono" v-if="item.birthdate">{{ item.birthdate }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'birth_place'">
+          <span class="text-body-2" v-if="item.birth_place">{{ item.birth_place }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'address'">
+          <span class="text-body-2 text-truncate d-inline-block" style="max-width: 200px;" v-if="item.address">{{ item.address }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <!-- 7. ولي الأمر وصلة القرابة وهاتف ولي الأمر -->
+        <template v-else-if="key === 'parent_name'">
+          <span class="text-body-2 text-truncate d-inline-block" style="max-width: 190px;" v-if="item.parent_name || item.guardian_details?.name">
+            {{ item.parent_name || item.guardian_details?.name }}
           </span>
           <span v-else class="text-medium-emphasis">-</span>
         </template>
 
-        <!-- 7. ولي الأمر -->
-        <template v-else-if="key === 'parent_name'">
-          <div v-if="item.parent_name" class="text-truncate" style="max-width: 190px;">
-            <div class="text-body-2 text-truncate">
-              {{ item.parent_name }}
-            </div>
-            <div class="text-caption text-medium-emphasis" v-if="item.parent_relation">
-              ({{ item.parent_relation }})
-            </div>
+        <template v-else-if="key === 'parent_relation'">
+          <span class="text-body-2" v-if="item.parent_relation">{{ item.parent_relation }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'guardian_phone'">
+          <span class="text-body-2 font-mono" dir="ltr" v-if="item.guardian_details?.phone_number">
+            {{ item.guardian_details.phone_number }}
+          </span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <!-- 8. حقول الانتساب الأكاديمي (مدارس / جامعات / معاهد) -->
+        <template v-else-if="key === 'class_track_name'">
+          <div v-if="item.class_track_name || item.stage_name">
+            <div class="text-body-2">{{ item.class_track_name || '-' }}</div>
+            <div class="text-caption text-medium-emphasis" v-if="item.stage_name">{{ item.stage_name }}</div>
           </div>
           <span v-else class="text-medium-emphasis">-</span>
         </template>
 
-        <!-- 8. نوع المؤسسة -->
-        <template v-else-if="key === 'institution_type'">
-          <span class="text-body-2" v-if="item.institution_type === 'university'">
-            جامعي
+        <template v-else-if="key === 'stage_name'">
+          <span class="text-body-2" v-if="item.stage_name">{{ item.stage_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'organization_name'">
+          <span class="text-body-2 text-truncate d-inline-block" style="max-width: 210px;" v-if="item.organization_name">
+            {{ item.organization_name }}
           </span>
-          <span class="text-body-2" v-else-if="item.institution_type === 'institute'">
-            معهد مهني
-          </span>
-          <span class="text-body-2" v-else>
-            مدرسي
-          </span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'university_college_name'">
+          <span class="text-body-2" v-if="item.university_college_name">{{ item.university_college_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'university_department_name'">
+          <span class="text-body-2" v-if="item.university_department_name">{{ item.university_department_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'university_specialization_name'">
+          <span class="text-body-2" v-if="item.university_specialization_name">{{ item.university_specialization_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'university_level_name'">
+          <span class="text-body-2" v-if="item.university_level_name">{{ item.university_level_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'institute_field_name'">
+          <span class="text-body-2" v-if="item.institute_field_name">{{ item.institute_field_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'institute_education_system_name'">
+          <span class="text-body-2" v-if="item.institute_education_system_name">{{ item.institute_education_system_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'institute_specialization_name'">
+          <span class="text-body-2" v-if="item.institute_specialization_name">{{ item.institute_specialization_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'institute_level_name'">
+          <span class="text-body-2" v-if="item.institute_level_name">{{ item.institute_level_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
         </template>
 
         <!-- 11. سنة التسجيل -->
         <template v-else-if="key === 'registration_year_name'">
-          <span class="font-mono text-body-2" v-if="item.registration_year_name">
-            {{ item.registration_year_name }}
-          </span>
+          <span class="font-mono text-body-2" v-if="item.registration_year_name">{{ item.registration_year_name }}</span>
           <span v-else class="text-medium-emphasis">-</span>
         </template>
 
-        <!-- 12. المديرية والمحافظة -->
+        <!-- 12. المحافظة والمديرية -->
+        <template v-else-if="key === 'governorate_name'">
+          <span class="text-body-2" v-if="item.governorate_name">{{ item.governorate_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
         <template v-else-if="key === 'directorate_name'">
-          <div v-if="item.directorate_name || item.governorate_name">
-            <div class="text-body-2 font-weight-medium">
-              {{ item.directorate_name || item.governorate_name }}
-            </div>
-            <div class="text-caption text-medium-emphasis" v-if="item.directorate_name && item.governorate_name">
-              {{ item.governorate_name }}
-            </div>
-          </div>
+          <span class="text-body-2" v-if="item.directorate_name">{{ item.directorate_name }}</span>
           <span v-else class="text-medium-emphasis">-</span>
         </template>
 
         <!-- 12.1 المركز الامتحاني -->
         <template v-else-if="key === 'exam_center_name'">
           <div v-if="item.exam_center_name">
-            <div class="text-body-2 font-weight-bold text-primary">
-              {{ item.exam_center_name }}
-            </div>
+            <div class="text-body-2 text-high-emphasis">{{ item.exam_center_name }}</div>
             <div class="text-caption text-medium-emphasis font-mono" v-if="item.exam_center_code">
               رمز: {{ item.exam_center_code }}
             </div>
@@ -423,20 +519,39 @@
 
         <!-- 12.2 رقم الجلوس واللجنة -->
         <template v-else-if="key === 'current_seat_number'">
-          <div v-if="item.current_seat_number">
-            <span class="font-mono font-weight-bold text-body-2">{{ item.current_seat_number }}</span>
-            <div class="text-caption text-medium-emphasis" v-if="item.current_committee_name">
-              {{ item.current_committee_name }}
-            </div>
-          </div>
+          <span class="font-mono text-body-2" v-if="item.current_seat_number">{{ item.current_seat_number }}</span>
           <span v-else class="text-medium-emphasis">-</span>
         </template>
 
-        <!-- 13. الهاتف -->
+        <template v-else-if="key === 'current_committee_name'">
+          <span class="text-body-2" v-if="item.current_committee_name">{{ item.current_committee_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <!-- 13. الهاتف وهاتف المنزل -->
         <template v-else-if="key === 'phone_number'">
-          <span class="text-body-2 font-weight-medium font-mono" dir="ltr" v-if="item.phone_number">
-            {{ item.phone_number }}
-          </span>
+          <span class="text-body-2 font-mono" dir="ltr" v-if="item.phone_number">{{ item.phone_number }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'home_number'">
+          <span class="text-body-2 font-mono" dir="ltr" v-if="item.home_number">{{ item.home_number }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <!-- 13.1 حقول المزامنة والنظام -->
+        <template v-else-if="key === 'source_system'">
+          <span class="text-body-2" v-if="item.source_system">{{ item.source_system }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'portal_id'">
+          <span class="text-body-2 font-mono" v-if="item.portal_id">{{ item.portal_id }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
+        <template v-else-if="key === 'created_at'">
+          <span class="text-body-2 font-mono" v-if="item.created_at">{{ formatDate(item.created_at) }}</span>
           <span v-else class="text-medium-emphasis">-</span>
         </template>
 
@@ -446,7 +561,6 @@
             size="small"
             :color="item.is_active ? 'success' : 'error'"
             variant="tonal"
-            class="font-weight-bold"
           >
             {{ item.is_active ? 'مفعل' : 'معطل' }}
           </v-chip>
@@ -1058,7 +1172,7 @@ export default {
       },
 
       // ── فلاتر الهيكلية والمؤسسة ──
-      filterInstitutionType: 'all',
+      filterInstitutionType: 'school',
       filterGovernorate: null,
       filterDirectorate: null,
       filterOrganization: null,
@@ -1098,7 +1212,7 @@ export default {
   },
   computed: {
     isSchoolFilter() {
-      return !this.filterInstitutionType || this.filterInstitutionType === 'all' || this.filterInstitutionType === 'school';
+      return this.filterInstitutionType === 'school';
     },
     isOrgDisabled() {
       if (this.isSchoolFilter) {
@@ -1124,27 +1238,84 @@ export default {
     },
     orgParam() {
       return {
-        institution_type: (this.filterInstitutionType && this.filterInstitutionType !== 'all') ? this.filterInstitutionType : 'school',
+        institution_type: this.filterInstitutionType || 'school',
         governorate: this.filterGovernorate || undefined,
         directorate: this.filterDirectorate || undefined,
       };
     },
     headers() {
+      const inst = this.filterInstitutionType || 'school';
+
+      // ── 1. الأعمدة الأساسية الظاهرة افتراضياً حسب القطاع ──
+      const baseVisible = [
+        { title: "صورة الطالب", key: "student_image", align: "center", width: "80px", sortable: false, show: true },
+        { title: "الرقم الأكاديمي", key: "academic_number", sortable: true, show: true },
+        { title: "اسم الطالب", key: "name_ar", sortable: true, show: true },
+        { title: "الجنس", key: "gender_display", align: "center", show: true },
+      ];
+
+      let sectorCols = [];
+      if (inst === 'university') {
+        sectorCols = [
+          { title: "الجامعة", key: "organization_name", show: true },
+          { title: "الكلية", key: "university_college_name", show: true },
+          { title: "التخصص الجامعي", key: "university_specialization_name", show: true },
+          { title: "المستوى الجامعي", key: "university_level_name", align: "center", show: true },
+          { title: "القسم الأكاديمي", key: "university_department_name", show: false },
+          { title: "المركز الامتحاني", key: "exam_center_name", show: false },
+          { title: "رقم الجلوس", key: "current_seat_number", align: "center", show: false },
+        ];
+      } else if (inst === 'institute') {
+        sectorCols = [
+          { title: "المعهد", key: "organization_name", show: true },
+          { title: "المجال المهني", key: "institute_field_name", show: true },
+          { title: "التخصص المهني", key: "institute_specialization_name", show: true },
+          { title: "المستوى التدريبي", key: "institute_level_name", align: "center", show: true },
+          { title: "النظام التعليمي", key: "institute_education_system_name", show: false },
+          { title: "المركز الامتحاني", key: "exam_center_name", show: false },
+          { title: "رقم الجلوس", key: "current_seat_number", align: "center", show: false },
+        ];
+      } else {
+        sectorCols = [
+          { title: "الصف والمسار", key: "class_track_name", show: true },
+          { title: "المدرسة", key: "organization_name", show: true },
+          { title: "المركز الامتحاني", key: "exam_center_name", show: true },
+          { title: "رقم الجلوس", key: "current_seat_number", align: "center", show: true },
+          { title: "المرحلة الدراسية", key: "stage_name", align: "center", show: false },
+        ];
+      }
+
+      // ── 2. الحقول الإضافية (مخفية افتراضياً وتظهر من زر العين) ──
+      const extraHidden = [
+        { title: "معرف الطالب / الرقم الوطني", key: "student_id", sortable: true, show: false },
+        { title: "معرف الكنترول", key: "control_id", sortable: true, show: false },
+        { title: "الاسم بالإنجليزية", key: "name_en", show: false },
+        { title: "تصنيفات الطالب", key: "classification_details", show: false },
+        { title: "تاريخ الميلاد", key: "birthdate", align: "center", show: false },
+        { title: "مكان الميلاد", key: "birth_place", show: false },
+        { title: "الجنسية", key: "nationality_name", show: false },
+        { title: "الدولة", key: "country_name", show: false },
+        { title: "الديانة", key: "religion_name", align: "center", show: false },
+        { title: "رقم الهاتف", key: "phone_number", align: "center", show: false },
+        { title: "هاتف المنزل", key: "home_number", align: "center", show: false },
+        { title: "العنوان", key: "address", show: false },
+        { title: "ولي الأمر", key: "parent_name", show: false },
+        { title: "صلة القرابة", key: "parent_relation", align: "center", show: false },
+        { title: "هاتف ولي الأمر", key: "guardian_phone", align: "center", show: false },
+        { title: "المحافظة", key: "governorate_name", show: false },
+        { title: "المديرية", key: "directorate_name", show: false },
+        { title: "اللجنة الامتحانية", key: "current_committee_name", show: false },
+        { title: "سنة التسجيل", key: "registration_year_name", align: "center", show: false },
+        { title: "مصدر البيانات", key: "source_system", show: false },
+        { title: "معرف المصدر (Portal ID)", key: "portal_id", align: "center", show: false },
+        { title: "تاريخ الإنشاء", key: "created_at", align: "center", show: false },
+      ];
+
       return [
-        { title: "معرف الطالب / الرقم الوطني", key: "student_id", sortable: true },
-        { title: "الرقم الأكاديمي", key: "academic_number", sortable: true },
-        { title: "اسم الطالب", key: "name_ar", sortable: true },
-        { title: "نوع المؤسسة", key: "institution_type", align: "center" },
-        { title: "الجنس", key: "gender_display", align: "center" },
-        { title: "الجنسية", key: "nationality_name" },
-        { title: "تاريخ الميلاد", key: "birthdate", align: "center" },
-        { title: "ولي الأمر", key: "parent_name" },
-        { title: "سنة التسجيل", key: "registration_year_name", align: "center" },
-        { title: "المديرية والمحافظة", key: "directorate_name" },
-        { title: "المركز الامتحاني", key: "exam_center_name" },
-        { title: "رقم الجلوس", key: "current_seat_number", align: "center" },
-        { title: "الهاتف", key: "phone_number", align: "center" },
-        { title: "الحالة", key: "is_active", align: "center" },
+        ...baseVisible,
+        ...sectorCols,
+        { title: "الحالة", key: "is_active", align: "center", show: true },
+        ...extraHidden,
       ];
     },
     calculatedAge() {
@@ -1184,9 +1355,7 @@ export default {
         ...(params?.params || params || {}),
       };
 
-      if (this.filterInstitutionType && this.filterInstitutionType !== 'all') {
-        queryParams.institution_type = this.filterInstitutionType;
-      }
+      queryParams.institution_type = this.filterInstitutionType || 'school';
       if (this.filterGovernorate) queryParams.governorate = this.filterGovernorate;
       if (this.filterDirectorate) queryParams.directorate = this.filterDirectorate;
       if (this.filterOrganization) queryParams.organization = this.filterOrganization;
@@ -1228,7 +1397,10 @@ export default {
       }
     },
 
-    onInstitutionTypeChange() {
+    onInstitutionTypeChange(val) {
+      if (!val) {
+        this.filterInstitutionType = 'school';
+      }
       this.filterOrganization = null;
       this.filterDirectorate = null;
       this.filterStage = null;
@@ -1242,6 +1414,7 @@ export default {
       this.filterInstituteEducationSystem = null;
       this.filterInstituteSpecialization = null;
       this.filterInstituteLevel = null;
+      this.applyFilters();
     },
 
     onGovernorateChange(val) {
@@ -1287,7 +1460,9 @@ export default {
     },
 
     resetFilters() {
-      this.filterInstitutionType = 'all';
+      if (!this.filterInstitutionType) {
+        this.filterInstitutionType = 'school';
+      }
       this.filterGovernorate = null;
       this.filterDirectorate = null;
       this.filterOrganization = null;
@@ -1367,8 +1542,9 @@ export default {
     // ── Helpers ──
     getImageUrl(path) {
       if (!path) return '';
+      if (this.$fix_image_url) return this.$fix_image_url(path);
       if (path.startsWith('http://') || path.startsWith('https://')) return path;
-      const base = (this.$settings?.url || this.$base_url || 'http://localhost:8000').replace(/\/+$/, '');
+      const base = (this.setting?.url || this.$settings?.url || this.$base_url || 'http://localhost:5001').replace(/\/+$/, '');
       return `${base}/${path.replace(/^\/+/, '')}`;
     },
 

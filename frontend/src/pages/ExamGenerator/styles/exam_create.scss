@@ -743,18 +743,18 @@
 
 .modern-unit-card {
   background: rgb(var(--v-theme-surface)) !important;
-  border: 1.5px solid rgba(var(--v-theme-primary), 0.14) !important;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.09) !important;
   border-radius: 16px !important;
   padding: 16px 20px !important;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02) !important;
+  box-shadow: 0 6px 20px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04) !important;
 }
 
 .modern-unit-card:hover {
-  border-color: rgba(var(--v-theme-primary), 0.35) !important;
-  box-shadow: 0 8px 24px rgba(var(--v-theme-primary), 0.08) !important;
+  border-color: rgba(var(--v-theme-primary), 0.3) !important;
+  box-shadow: 0 12px 28px -6px rgba(var(--v-theme-primary), 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06) !important;
   transform: translateY(-2px);
 }
 
@@ -858,19 +858,44 @@
 
 .modern-type-card {
   background: rgb(var(--v-theme-surface)) !important;
-  border: 1.5px solid rgba(var(--v-theme-primary), 0.14) !important;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.09) !important;
   border-radius: 16px !important;
   padding: 16px 20px !important;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02) !important;
+  box-shadow: 0 6px 20px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04) !important;
 }
 
 .modern-type-card:hover {
-  border-color: rgba(var(--v-theme-primary), 0.35) !important;
-  box-shadow: 0 8px 24px rgba(var(--v-theme-primary), 0.08) !important;
+  border-color: rgba(var(--v-theme-primary), 0.3) !important;
+  box-shadow: 0 12px 28px -6px rgba(var(--v-theme-primary), 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06) !important;
   transform: translateY(-2px);
+}
+
+.matrix-level-card {
+  background: rgb(var(--v-theme-surface)) !important;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.09) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 6px 20px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04) !important;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.matrix-level-card:hover {
+  border-color: rgba(var(--v-theme-primary), 0.28) !important;
+  box-shadow: 0 10px 26px -5px rgba(var(--v-theme-primary), 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.06) !important;
+  transform: translateY(-2px);
+}
+
+.matrix-subtab-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 
 .modern-type-card::before {
@@ -898,16 +923,27 @@
    ========================================================================== */
 .kpi-cert-card {
   background: rgb(var(--v-theme-surface)) !important;
-  border: 1.5px solid rgba(var(--v-theme-primary), 0.14) !important;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08) !important;
   border-radius: 18px !important;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02) !important;
+  box-shadow: 0 6px 20px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04) !important;
 }
 
 .kpi-cert-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(var(--v-theme-primary), 0.35) !important;
-  box-shadow: 0 8px 24px rgba(var(--v-theme-primary), 0.08) !important;
+  transform: translateY(-2px);
+  border-color: rgba(var(--v-theme-primary), 0.28) !important;
+  box-shadow: 0 12px 28px -6px rgba(var(--v-theme-primary), 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06) !important;
+}
+
+.step3-preview-card {
+  border-radius: 18px !important;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08) !important;
+  box-shadow: 0 6px 20px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04) !important;
+}
+
+.step3-preview-card:hover {
+  border-color: rgba(var(--v-theme-primary), 0.26) !important;
+  box-shadow: 0 10px 26px -5px rgba(var(--v-theme-primary), 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.05) !important;
 }
 
 .kpi-title {

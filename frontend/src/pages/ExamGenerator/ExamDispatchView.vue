@@ -1794,7 +1794,8 @@ const totalTargetedSchoolsCount = computed(() => {
 
 onMounted(async () => {
   initDefaultTimings()
-  await Promise.all([getData(), loadAuxiliaryData(), loadEducationalHierarchy()])
+  // Note: custom-data-table automatically triggers initial getData() on mount
+  await Promise.all([loadAuxiliaryData(), loadEducationalHierarchy()])
   const preselectId = route.query?.examId ? Number(route.query.examId) : null
   if (preselectId) {
     const matched = availableExams.value.find(e => Number(e.id) === preselectId)

@@ -162,7 +162,7 @@ class CurriculumExclusion(SoftDeleteModel):
         null=True,
         blank=True,
         related_name='curriculum_exclusions',
-        verbose_name=_("الوحدة المستبعدة")
+        verbose_name=_("الوحدة الجامعية المستبعدة")
     )
     lesson = models.ForeignKey(
         'academic.UniversityLesson',
@@ -170,7 +170,39 @@ class CurriculumExclusion(SoftDeleteModel):
         null=True,
         blank=True,
         related_name='curriculum_exclusions',
-        verbose_name=_("الدرس المستبعد")
+        verbose_name=_("الدرس الجامعي المستبعد")
+    )
+    school_unit = models.ForeignKey(
+        'academic.SchoolUnit',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='curriculum_exclusions',
+        verbose_name=_("الوحدة المدرسية المستبعدة")
+    )
+    school_lesson = models.ForeignKey(
+        'academic.SchoolLesson',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='curriculum_exclusions',
+        verbose_name=_("الدرس المدرسي المستبعد")
+    )
+    institute_unit = models.ForeignKey(
+        'academic.InstituteUnit',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='curriculum_exclusions',
+        verbose_name=_("الوحدة التدريبية المستبعدة")
+    )
+    institute_lesson = models.ForeignKey(
+        'academic.InstituteLesson',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='curriculum_exclusions',
+        verbose_name=_("الدرس التدريبي المستبعد")
     )
 
     # Reason & Decrees (قرار الحذف)
@@ -202,10 +234,12 @@ class CurriculumExclusion(SoftDeleteModel):
     def __str__(self):
         try:
             target = "غير محدد"
-            if self.exclusion_type == 'unit' and self.unit:
-                target = getattr(self.unit, 'name_ar', str(self.unit))
-            elif self.lesson:
-                target = getattr(self.lesson, 'name_ar', str(self.lesson))
+            resolved_unit = self.school_unit or self.institute_unit or self.unit
+            resolved_lesson = self.school_lesson or self.institute_lesson or self.lesson
+            if self.exclusion_type == 'unit' and resolved_unit:
+                target = getattr(resolved_unit, 'name_ar', str(resolved_unit))
+            elif resolved_lesson:
+                target = getattr(resolved_lesson, 'name_ar', str(resolved_lesson))
             year_str = str(self.academic_year) if self.academic_year_id else ''
             disp = self.get_exclusion_type_display() if hasattr(self, 'get_exclusion_type_display') else (self.exclusion_type or '')
             return f"{disp}: {target} ({year_str})"

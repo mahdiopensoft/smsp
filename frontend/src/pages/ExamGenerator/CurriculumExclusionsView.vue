@@ -673,14 +673,14 @@ const treeData = ref([])
 
 // Table Headers Definition
 const exclusionsTableHeaders = [
-  { title: 'العام الدراسي', key: 'academic_year_name', sortable: true },
-  { title: 'نوع المؤسسة', key: 'institution_type', sortable: true },
-  { title: 'المادة / المقرر', key: 'subject_display', sortable: true },
-  { title: 'المرحلة / الصف / التخصص', key: 'hierarchy_display', sortable: false },
-  { title: 'نطاق الحذف', key: 'exclusion_type', sortable: true },
-  { title: 'المحتوى المستبعد', key: 'target_name', sortable: true },
-  { title: 'قرار / مبرر الحذف', key: 'reason', sortable: false },
-  { title: 'الحالة', key: 'is_active', align: 'center', sortable: true },
+  { title: 'العام الدراسي', key: 'academic_year_name', sortable: true, width: '130px' },
+  { title: 'المؤسسة', key: 'institution_type', sortable: true, width: '85px' },
+  { title: 'المادة / المقرر', key: 'subject_display', sortable: true, minWidth: '130px' },
+  { title: 'المرحلة / الصف', key: 'hierarchy_display', sortable: false, minWidth: '140px' },
+  { title: 'النطاق', key: 'exclusion_type', sortable: true, width: '90px' },
+  { title: 'المحتوى المستبعد', key: 'target_name', sortable: true, minWidth: '180px' },
+  { title: 'مبرر الحذف', key: 'reason', sortable: false, minWidth: '140px' },
+  { title: 'الحالة', key: 'is_active', align: 'center', sortable: true, width: '80px' },
 ]
 
 
@@ -723,9 +723,7 @@ const excludedLessonsCount = computed(() => {
 // ══════════════════════════════════════════════════════════════════════════════
 // Lifecycle & Table Methods
 // ══════════════════════════════════════════════════════════════════════════════
-onMounted(async () => {
-  await getData()
-})
+// Note: custom-data-table automatically triggers initial getData() on mount.
 
 async function getData(params = {}) {
   loadingList.value = true

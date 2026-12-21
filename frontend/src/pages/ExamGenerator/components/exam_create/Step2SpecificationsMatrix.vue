@@ -15,58 +15,52 @@
               <div class="pa-6 bg-transparent" style="overflow: hidden;">
                 <!-- Units Distribution -->
                 <div v-show="activeTab === 0">
-                  <!-- Units Header & Actions -->
-                  <div class="units-tab-header d-flex justify-space-between align-center mb-5 flex-wrap gap-3">
-                    <div class="d-flex align-center gap-3">
-                      <div class="units-header-icon-box">
-                        <v-icon size="26" color="primary">mdi-layers-triple</v-icon>
+                  <!-- Unified Flat Official Header (No Card) -->
+                  <div class="matrix-subtab-header">
+                    <div>
+                      <div class="d-flex align-center gap-2 flex-wrap">
+                        <h4 class="text-subtitle-1 font-weight-black mb-0 text-high-emphasis">
+                          {{ exam.institution_type === 'university' ? 'توزيع الأسئلة على المفردات والموضوعات' : 'توزيع الأسئلة على الوحدات الدراسية' }}
+                        </h4>
+                        <v-chip v-if="modelsMode === 'advanced'" size="x-small" color="primary" variant="tonal" class="font-weight-bold">
+                          تخصيص حسب المجموعات
+                        </v-chip>
                       </div>
-                      <div>
-                        <div class="d-flex align-center gap-2 flex-wrap">
-                          <h3 class="text-subtitle-1 font-weight-black mb-0 text-high-emphasis">
-                            {{ exam.institution_type === 'university' ? 'توزيع الأسئلة على المفردات والموضوعات' : 'توزيع الأسئلة على الوحدات الدراسية' }}
-                          </h3>
-                          <v-chip v-if="modelsMode === 'advanced'" size="x-small" color="primary" variant="tonal" class="font-weight-bold">
-                            تخصيص حسب المجموعات
-                          </v-chip>
-                        </div>
-                        <p class="text-caption text-medium-emphasis mb-0 mt-0.5">
-                          {{ modelsMode === 'advanced' ? 'تحديد وتخصيص الأوزان النسبية للوحدات لكل مجموعة نماذج بشكل مستقل لضمان تنوع المحتوى، بحيث يعادل مجموع كل مجموعة 100%' : 'تحديد الأوزان النسبية للوحدات بحيث يكون مجموع نسب الأسئلة 100% تماماً' }}
-                        </p>
-                      </div>
+                      <span class="text-caption text-medium-emphasis d-block mt-0.5">
+                        {{ modelsMode === 'advanced' ? 'تحديد وتخصيص الأوزان النسبية للوحدات لكل مجموعة نماذج بشكل مستقل بحيث يعادل مجموع كل مجموعة 100%' : 'تحديد الأوزان النسبية للوحدات بحيث يكون مجموع نسب الأسئلة 100% تماماً' }}
+                      </span>
                     </div>
 
-                    <!-- Global Action buttons -->
                     <div v-if="modelsMode === 'advanced'" class="d-flex align-center gap-2 flex-wrap">
                       <custom-btn
                         type="show"
                         label="توزيع متساوٍ للكل"
                         icon="mdi-equal-box"
-                        color="secondary"
+                        color="primary"
                         variant="tonal"
                         class="font-weight-bold rounded-xl text-none px-4"
                         :click="autoDistributeAllGroupsUnits"
                       />
                       <custom-btn
+                        v-if="modelGroups.length > 1"
                         type="show"
                         label="نسخ هذا التوزيع للباقي"
                         icon="mdi-content-copy"
-                        color="info"
-                        variant="outlined"
-                        v-if="modelGroups.length > 1"
+                        color="primary"
+                        variant="tonal"
                         class="font-weight-bold rounded-xl text-none px-4"
                         :click="copyCurrentGroupUnitsToAll"
                       />
                     </div>
                     <custom-btn
+                      v-else
                       type="show"
                       label="توزيع متساوٍ"
                       icon="mdi-scale-balance"
                       color="primary"
                       variant="tonal"
-                      v-else
                       class="font-weight-bold rounded-xl text-none px-4"
-                      :click="() => { () => autoDistribute('units') }"
+                      :click="() => autoDistribute('units')"
                     />
                   </div>
 
@@ -505,7 +499,7 @@
                       </div>
                     </v-alert>
 
-                    <div class="pa-5 rounded-2xl border-subtle mb-4">
+                    <div class="matrix-level-card pa-5 rounded-xl border-subtle mb-4">
                       <h5 class="text-subtitle-2 font-weight-black mb-3 d-flex align-center gap-2">
                         <v-icon size="20" color="primary">mdi-format-list-checks</v-icon>
                         جدول توزيع الصعوبة المعتمد لمجموعات النماذج:
@@ -561,18 +555,25 @@
 
                   <!-- ═══ UNIFORM MODE: Editable Sliders ═══ -->
                   <template v-else>
-                    <div class="d-flex justify-space-between align-center mb-4 flex-wrap gap-2">
+                    <div class="matrix-subtab-header">
                       <div>
-                        <h4 class="text-subtitle-1 font-weight-black mb-0">توزيع مستويات الصعوبة (الوضع الموحد)</h4>
-                        <span class="text-caption text-medium-emphasis">تسري هذه النسب على جميع النماذج المنتجة بالتساوي</span>
+                        <h4 class="text-subtitle-1 font-weight-black mb-0 text-high-emphasis">توزيع مستويات الصعوبة (الوضع الموحد)</h4>
+                        <span class="text-caption text-medium-emphasis d-block mt-0.5">تسري هذه النسب على جميع النماذج المنتجة بالتساوي</span>
                       </div>
-                      <custom-btn label="توزيع متساوٍ" icon="mdi-scale-balance" variant="tonal" color="primary" class="font-weight-bold"
-                        :click="() => autoDistribute('difficulty')" />
+                      <custom-btn
+                        type="show"
+                        label="توزيع متساوٍ"
+                        icon="mdi-scale-balance"
+                        color="primary"
+                        variant="tonal"
+                        class="font-weight-bold rounded-xl text-none px-4"
+                        :click="() => autoDistribute('difficulty')"
+                      />
                     </div>
 
                     <v-row dense>
                       <v-col v-for="(level, index) in blueprint.difficulty" :key="index" cols="12" md="4">
-                        <div class="pa-4 rounded-xl border-subtle mb-2">
+                        <div class="matrix-level-card pa-4 rounded-xl border-subtle mb-2">
                           <div class="d-flex justify-space-between align-center mb-1">
                             <span class="font-weight-bold">{{ level.name }}</span>
                             <v-chip size="small" :color="level.color" variant="tonal"
@@ -597,20 +598,33 @@
 
                 <!-- Bloom Levels (Optional) -->
                 <div v-show="activeTab === 2">
-                  <div class="d-flex justify-space-between align-center mb-4 flex-wrap gap-2">
-                    <div class="d-flex align-center gap-3">
-                      <h4 class="text-subtitle-1 font-weight-black mb-0">مستويات بلوم المعرفية</h4>
-                      <v-switch
-                        :model-value="bloomEnabled" @update:model-value="$emit('update:bloomEnabled', $event)"
-                        color="primary"
-                        hide-details
-                        density="compact"
-                        class="ma-0 pa-0"
-                        :label="bloomEnabled ? 'مفعّل' : 'معطّل (تلقائي)'"
-                      />
+                  <div class="matrix-subtab-header">
+                    <div>
+                      <div class="d-flex align-center gap-3 flex-wrap">
+                        <h4 class="text-subtitle-1 font-weight-black mb-0 text-high-emphasis">مستويات بلوم المعرفية</h4>
+                        <v-switch
+                          :model-value="bloomEnabled" @update:model-value="$emit('update:bloomEnabled', $event)"
+                          color="primary"
+                          hide-details
+                          density="compact"
+                          class="ma-0 pa-0"
+                          :label="bloomEnabled ? 'مفعّل' : 'معطّل (تلقائي)'"
+                        />
+                      </div>
+                      <span class="text-caption text-medium-emphasis d-block mt-0.5">
+                        توزيع نسب الأسئلة حسب المستويات المعرفية لهرم بلوم عند التفعيل
+                      </span>
                     </div>
-                    <custom-btn v-if="bloomEnabled" label="توزيع متساوٍ" icon="mdi-scale-balance" variant="tonal" color="primary" class="font-weight-bold"
-                      :click="() => autoDistribute('bloom')" />
+                    <custom-btn
+                      v-if="bloomEnabled"
+                      type="show"
+                      label="توزيع متساوٍ"
+                      icon="mdi-scale-balance"
+                      color="primary"
+                      variant="tonal"
+                      class="font-weight-bold rounded-xl text-none px-4"
+                      :click="() => autoDistribute('bloom')"
+                    />
                   </div>
 
                   <v-alert v-if="!bloomEnabled" type="info" variant="tonal" density="compact" class="rounded-xl mb-4">
@@ -620,7 +634,7 @@
 
                   <v-row v-if="bloomEnabled" dense>
                     <v-col v-for="(level, index) in blueprint.bloom" :key="index" cols="12" sm="6" md="4">
-                      <div class="pa-4 rounded-xl border-subtle mb-2">
+                      <div class="matrix-level-card pa-4 rounded-xl border-subtle mb-2">
                         <div class="d-flex justify-space-between align-center mb-1">
                           <span class="font-weight-bold">{{ level.name }}</span>
                           <v-chip size="small" :color="level.color" variant="tonal"
@@ -643,130 +657,94 @@
 
                 <!-- Question Types -->
                 <div v-show="activeTab === 3">
-                  <!-- Types Tab Header & Actions -->
-                  <div class="units-tab-header d-flex justify-space-between align-center mb-5 flex-wrap gap-3">
-                    <div class="d-flex align-center gap-3">
-                      <div class="units-header-icon-box">
-                        <v-icon size="26" color="primary">mdi-shape</v-icon>
-                      </div>
+                  <!-- Unified Flat Official Header (No Card) -->
+                  <div class="matrix-subtab-header">
+                    <div class="d-flex align-center gap-4 flex-wrap">
                       <div>
                         <div class="d-flex align-center gap-2 flex-wrap">
-                          <h3 class="text-subtitle-1 font-weight-black mb-0 text-high-emphasis">
-                            توزيع أنواع الأسئلة ودرجات الاختبار
-                          </h3>
+                          <h4 class="text-subtitle-1 font-weight-black mb-0 text-high-emphasis">الدرجة النهائية وتوزيع أنواع الأسئلة</h4>
                           <v-chip v-if="modelsMode === 'advanced'" size="x-small" color="primary" variant="tonal" class="font-weight-bold">
                             تخصيص حسب المجموعات
                           </v-chip>
                         </div>
-                        <p class="text-caption text-medium-emphasis mb-0 mt-0.5">
-                          تحديد الدرجة النهائية للاختبار وتوزيع أوزان أنواع الأسئلة ودرجة كل سؤال
-                        </p>
-                      </div>
-                    </div>
-
-                    <!-- Global Action buttons -->
-                    <div v-if="modelsMode === 'advanced'" class="d-flex align-center gap-2 flex-wrap">
-                      <custom-btn
-                        type="show"
-                        label="توزيع متساوٍ للكل"
-                        icon="mdi-equal-box"
-                        color="secondary"
-                        variant="tonal"
-                        class="font-weight-bold rounded-xl text-none px-4"
-                        :click="autoDistributeAllGroupsTypes"
-                      />
-                      <custom-btn
-                        type="show"
-                        label="نسخ هذا التوزيع للباقي"
-                        icon="mdi-content-copy"
-                        color="info"
-                        variant="outlined"
-                        v-if="modelGroups.length > 1"
-                        class="font-weight-bold rounded-xl text-none px-4"
-                        :click="copyCurrentGroupTypesToAll"
-                      />
-                    </div>
-                    <custom-btn
-                      type="show"
-                      label="توزيع متساوٍ"
-                      icon="mdi-scale-balance"
-                      color="primary"
-                      variant="tonal"
-                      v-else
-                      class="font-weight-bold rounded-xl text-none px-4"
-                      :click="() => { () => autoDistributeCurrentGroupTypes() }"
-                    />
-                  </div>
-
-                  <!-- 🌟 Final Exam Total Score Command Card (Zero Gray) -->
-                  <div class="exam-total-marks-card mb-5">
-                    <div class="d-flex align-center justify-space-between flex-wrap gap-4">
-                      <div class="d-flex align-center gap-3">
-                        <div class="total-marks-icon-box">
-                          <v-icon size="28" color="amber-darken-2">mdi-star-circle</v-icon>
-                        </div>
-                        <div>
-                          <div class="d-flex align-center gap-2 flex-wrap mb-1">
-                            <span class="font-weight-black text-subtitle-1 text-high-emphasis">الدرجة النهائية للاختبار:</span>
-                            <div class="d-flex align-center gap-1.5 ms-1">
-                              <custom-btn
-                                type="show"
-                                :label="scorePreset"
-                                icon=""
-                                :color="exam.totalMarks === scorePreset ? 'primary' : undefined"
-                                :variant="exam.totalMarks === scorePreset ? 'flat' : 'outlined'"
-                                v-for="scorePreset in [100, 60, 50, 40, 30]"
-                                :key="scorePreset"
-                                class="font-weight-black px-2.5 rounded-lg font-mono text-none"
-                                :click="() => { setTotalMarks(scorePreset) }"
-                              />
-                            </div>
-                          </div>
-                          <span class="text-caption text-medium-emphasis d-block">
-                            إجمالي درجات الامتحان التي يتم احتساب درجات الطلاب بناءً عليها (مثلاً 100 أو 60 درجة)
-                          </span>
-                        </div>
+                        <span class="text-caption text-medium-emphasis d-block mt-0.5">
+                          إجمالي درجات الامتحان التي يتم احتساب درجات الطلاب بناءً عليها
+                        </span>
                       </div>
 
-                      <!-- Score Input & Quick Auto-Balance -->
-                      <div class="d-flex align-center gap-3 flex-wrap">
-                        <div class="score-input-wrapper d-flex align-center px-3 py-1.5 rounded-xl border-subtle">
-                          <span class="text-caption text-medium-emphasis font-weight-bold me-2">الدرجة:</span>
-                          <input
-                            type="number"
-                            v-model.number="exam.totalMarks"
-                            min="1"
-                            max="1000"
-                            class="score-number-input font-weight-black font-mono"
-                            @change="autoBalanceMarks"
-                          />
-                          <span class="text-caption text-medium-emphasis ms-1.5">درجة</span>
-                        </div>
-
-                        <!-- Distributed Marks Indicator -->
-                        <div
-                          class="hero-total-badge d-flex align-center gap-2 px-3 py-2 rounded-xl"
-                          :class="currentGroupDistributedMarks === exam.totalMarks ? 'badge-success' : 'badge-warning'"
-                        >
-                          <div>
-                            <div class="text-caption font-weight-bold opacity-80">الدرجات الموزعة</div>
-                            <div class="font-weight-black text-h6 font-mono leading-none">
-                              {{ currentGroupDistributedMarks }} / {{ exam.totalMarks }}
-                            </div>
-                          </div>
-                          <v-icon size="22">{{ currentGroupDistributedMarks === exam.totalMarks ? 'mdi-check-decagram' : 'mdi-alert-circle-outline' }}</v-icon>
-                        </div>
-
-                        <custom-btn
-                          type="show"
-                          label="موازنة الدرجات تلقائياً"
-                          icon="mdi-calculator-variant"
-                          color="primary"
-                          variant="tonal"
-                          class="font-weight-bold rounded-xl px-4"
-                          :click="autoBalanceMarks"
+                      <div style="width: 170px;">
+                        <custom-text-field
+                          :model-value="exam.totalMarks"
+                          type="number"
+                          cols="12"
+                          class="pa-0"
+                          label="الدرجة النهائية"
+                          icon="star-outline"
+                          suffix="درجة"
+                          :hideDetails="true"
+                          min="1"
+                          max="1000"
+                          @update:model-value="(val) => { exam.totalMarks = Number(val) || 0 }"
+                          @change="autoBalanceMarks"
                         />
                       </div>
+                    </div>
+
+                    <div class="d-flex align-center gap-2 flex-wrap">
+                      <div
+                        class="hero-total-badge d-flex align-center gap-2 px-3 py-1.5 rounded-xl"
+                        :class="currentGroupDistributedMarks === exam.totalMarks ? 'badge-success' : 'badge-warning'"
+                      >
+                        <div>
+                          <div class="text-caption font-weight-bold opacity-80">الدرجات الموزعة</div>
+                          <div class="font-weight-black text-subtitle-1 font-mono leading-none">
+                            {{ currentGroupDistributedMarks }} / {{ exam.totalMarks }}
+                          </div>
+                        </div>
+                        <v-icon size="20">{{ currentGroupDistributedMarks === exam.totalMarks ? 'mdi-check-decagram' : 'mdi-alert-circle-outline' }}</v-icon>
+                      </div>
+
+                      <custom-btn
+                        type="show"
+                        label="موازنة الدرجات تلقائياً"
+                        icon="mdi-calculator-variant"
+                        color="primary"
+                        variant="tonal"
+                        class="font-weight-bold rounded-xl text-none px-4"
+                        :click="autoBalanceMarks"
+                      />
+
+                      <template v-if="modelsMode === 'advanced'">
+                        <custom-btn
+                          type="show"
+                          label="توزيع متساوٍ للكل"
+                          icon="mdi-equal-box"
+                          color="primary"
+                          variant="tonal"
+                          class="font-weight-bold rounded-xl text-none px-4"
+                          :click="autoDistributeAllGroupsTypes"
+                        />
+                        <custom-btn
+                          v-if="modelGroups.length > 1"
+                          type="show"
+                          label="نسخ هذا التوزيع للباقي"
+                          icon="mdi-content-copy"
+                          color="primary"
+                          variant="tonal"
+                          class="font-weight-bold rounded-xl text-none px-4"
+                          :click="copyCurrentGroupTypesToAll"
+                        />
+                      </template>
+                      <custom-btn
+                        v-else
+                        type="show"
+                        label="توزيع النسب بالتساوي"
+                        icon="mdi-scale-balance"
+                        color="primary"
+                        variant="tonal"
+                        class="font-weight-bold rounded-xl text-none px-4"
+                        :click="() => autoDistributeCurrentGroupTypes()"
+                      />
                     </div>
                   </div>
 

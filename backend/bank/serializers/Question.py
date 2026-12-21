@@ -24,6 +24,7 @@ class QuestionListSerializer(serializers.ModelSerializer):
     """
     subject_name = serializers.SerializerMethodField(read_only=True)
     unit_name = serializers.SerializerMethodField(read_only=True)
+    unit_id = serializers.SerializerMethodField(read_only=True)
     lesson_name = serializers.SerializerMethodField(read_only=True)
     author_name = serializers.SerializerMethodField(read_only=True)
     created_by_username = serializers.SerializerMethodField(read_only=True)
@@ -52,8 +53,12 @@ class QuestionListSerializer(serializers.ModelSerializer):
             'import_session',
             'is_imported',
             'import_source',
+            'lesson',
+            'school_lesson',
+            'institute_lesson',
             'subject_name',
             'unit_name',
+            'unit_id',
             'lesson_name',
             'author_name',
             'created_by_username',
@@ -181,6 +186,10 @@ class QuestionListSerializer(serializers.ModelSerializer):
             return active_lesson.unit.name_ar if (active_lesson and getattr(active_lesson, 'unit', None)) else None
         except Exception:
             return None
+
+    def get_unit_id(self, obj):
+        active_lesson = getattr(obj, 'school_lesson', None) or getattr(obj, 'institute_lesson', None) or getattr(obj, 'lesson', None)
+        return getattr(active_lesson, 'unit_id', None) if active_lesson else None
 
     def get_lesson_name(self, obj):
         try:

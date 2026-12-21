@@ -1,15 +1,5 @@
 <template>
-  <div>
-    <div class="d-flex align-center justify-space-between mb-6 flex-wrap gap-2">
-      <div>
-        <h3 class="text-h5 font-weight-black mb-1 d-flex align-center gap-2">
-          <v-icon color="success">mdi-clipboard-check-outline</v-icon>
-          المعاينة والتأكيد
-        </h3>
-        <span class="text-body-2 text-medium-emphasis">مراجعة تفاصيل ورقة الاختبار ومطابقة المواصفات قبل بدء التوليد</span>
-      </div>
-    </div>
-
+  <div class="step3-preview-root">
     <!-- 4 Executive KPI Certification Cards -->
     <v-row dense class="mb-5">
       <!-- KPI Card 1: Academic Scope -->
@@ -102,7 +92,7 @@
     </v-row>
 
     <!-- Model Groups Summary (Advanced Mode) -->
-    <div v-if="modelsMode === 'advanced'" class="section-group-card pa-5 rounded-2xl mb-5">
+    <div v-if="modelsMode === 'advanced'" class="section-group-card step3-preview-card pa-5 rounded-xl mb-5">
       <h4 class="text-subtitle-1 font-weight-black mb-3 d-flex align-center gap-2">
         <v-icon size="20" color="warning">mdi-file-multiple-outline</v-icon>
         شهادة اعتماد مجموعات النماذج والتوزيع المناطقي:
@@ -166,7 +156,7 @@
     <!-- Distribution Summary Mini-Widgets -->
     <v-row dense>
       <v-col cols="12" md="4">
-        <div class="section-group-card pa-4 rounded-2xl h-100">
+        <div class="section-group-card step3-preview-card pa-4 rounded-xl h-100">
           <div class="d-flex align-center justify-space-between mb-3">
             <h4 class="text-subtitle-2 font-weight-bold mb-0 d-flex align-center gap-2">
               <v-icon size="18" color="primary">mdi-book-open-page-variant</v-icon>
@@ -209,7 +199,7 @@
       </v-col>
 
       <v-col cols="12" md="4">
-        <div class="section-group-card pa-4 rounded-2xl h-100">
+        <div class="section-group-card step3-preview-card pa-4 rounded-xl h-100">
           <div class="d-flex align-center justify-space-between mb-3">
             <h4 class="text-subtitle-2 font-weight-bold mb-0 d-flex align-center gap-2">
               <v-icon size="18" color="warning">mdi-speedometer</v-icon>
@@ -248,7 +238,7 @@
       </v-col>
 
       <v-col cols="12" md="4">
-        <div class="section-group-card pa-4 rounded-2xl h-100">
+        <div class="section-group-card step3-preview-card pa-4 rounded-xl h-100">
           <h4 class="text-subtitle-2 font-weight-bold mb-3 d-flex align-center gap-2">
             <v-icon size="18" color="info">mdi-shape</v-icon>
             توزيع أنواع الأسئلة
@@ -283,36 +273,6 @@
         </div>
       </v-col>
     </v-row>
-
-    <!-- Call to Action Banner to Step 4 -->
-    <div
-      class="mt-6 pa-5 rounded-2xl border-subtle d-flex align-center justify-space-between flex-wrap gap-4"
-      style="background: linear-gradient(135deg, rgba(var(--v-theme-primary), 0.08) 0%, rgba(var(--v-theme-surface), 0.98) 100%); border: 1.5px solid rgba(var(--v-theme-primary), 0.2);"
-    >
-      <div class="d-flex align-center gap-3">
-        <v-avatar size="48" color="primary" variant="tonal" class="rounded-xl">
-          <v-icon size="26" color="primary">mdi-file-document-edit-outline</v-icon>
-        </v-avatar>
-        <div>
-          <h4 class="text-subtitle-1 font-weight-black mb-0 text-high-emphasis">
-            المرحلة الرابعة: مسودة استعراض وضبط نماذج الاختبار
-          </h4>
-          <p class="text-caption text-medium-emphasis mb-0 mt-0.5">
-            سيتم سحب الأسئلة من البنك وعرض كافة النماذج في بيئة تفاعلية تتيح لك مراجعة الأسئلة واستبدالها أو إنشاء أسئلة جديدة قبل الاعتماد النهائي.
-          </p>
-        </div>
-      </div>
-      <v-btn
-        color="warning"
-        variant="tonal"
-        prepend-icon="mdi-database-search-outline"
-        class="font-weight-bold rounded-xl px-5"
-        :loading="stagingLoading"
-        @click="$emit('checkShortage')"
-      >
-        فحص نقص البنك الآن
-      </v-btn>
-    </div>
   </div>
 </template>
 

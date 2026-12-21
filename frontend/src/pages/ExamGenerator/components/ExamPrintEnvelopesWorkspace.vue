@@ -902,7 +902,7 @@
             icon="mdi-check-decagram-outline"
             :color="currentGuidedEnvelope.status === 'verified_sealed' ? 'success' : 'primary'"
             :variant="currentGuidedEnvelope.status === 'verified_sealed' ? 'tonal' : 'flat'"
-            :disabled="currentGuidedEnvelope.status === 'verified_sealed'"
+            :disabled="currentGuidedEnvelope.status === 'verified_sealed' || !(currentGuidedEnvelope.questions_printed && currentGuidedEnvelope.omr_printed && currentGuidedEnvelope.label_printed)"
             :click="() => confirmSealed(currentGuidedEnvelope)"
           />
         </div>

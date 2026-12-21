@@ -13,7 +13,9 @@ class CurriculumExclusionsReportMVS(AllMVS):
     Used by: CurriculumExclusionsReportView.vue
     """
     queryset = CurriculumExclusion.objects.filter(is_deleted=False).select_related(
-        'class_track', 'subject', 'school_subject', 'class_subject__school_subject', 'unit', 'lesson', 'academic_year',
+        'class_track', 'subject', 'school_subject', 'class_subject__school_subject',
+        'unit', 'lesson', 'school_unit', 'school_lesson', 'institute_unit', 'institute_lesson',
+        'academic_year',
     ).order_by('-created_at')
     serializer_class = CurriculumExclusionSerializer
 
@@ -53,7 +55,11 @@ class CurriculumExclusionsReportMVS(AllMVS):
                 Q(class_subject__school_subject__name_ar__icontains=search) |
                 Q(subject__name_ar__icontains=search) |
                 Q(unit__name_ar__icontains=search) |
-                Q(lesson__name_ar__icontains=search)
+                Q(lesson__name_ar__icontains=search) |
+                Q(school_unit__name_ar__icontains=search) |
+                Q(school_lesson__name_ar__icontains=search) |
+                Q(institute_unit__name_ar__icontains=search) |
+                Q(institute_lesson__name_ar__icontains=search)
             )
 
         paginated_qs, pagination_meta = paginate_records(qs, request, default_size=20)
@@ -73,8 +79,10 @@ class CurriculumExclusionsReportMVS(AllMVS):
                 subject_name = ex.subject.name_ar or ex.subject.name_en or ''
             else:
                 subject_name = ''
-            unit_name = (ex.unit.name_ar or ex.unit.name_en) if ex.unit else ''
-            lesson_name = (ex.lesson.name_ar or ex.lesson.name_en) if ex.lesson else ''
+            resolved_u = ex.school_unit or ex.institute_unit or ex.unit
+            resolved_l = ex.school_lesson or ex.institute_lesson or ex.lesson
+            unit_name = (resolved_u.name_ar or resolved_u.name_en) if resolved_u else ''
+            lesson_name = (resolved_l.name_ar or resolved_l.name_en) if resolved_l else ''
 
             results.append({
                 'id': ex.id,
