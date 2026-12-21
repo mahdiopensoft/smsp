@@ -370,6 +370,13 @@
                     </v-menu>
                   </template>
                 </scientific-formula-editor>
+                <div
+                  v-if="submitAttempted && (!q.text || !q.text.trim())"
+                  class="text-error text-caption d-flex align-center gap-1 mt-1 px-1"
+                >
+                  <v-icon size="14" color="error">mdi-alert-circle-outline</v-icon>
+                  نص السؤال مطلوب قبل الحفظ.
+                </div>
               </div>
 
               <v-divider class="my-6 opacity-20" />
@@ -736,6 +743,7 @@
                   label="المرحلة الدراسية"
                   cols="12"
                   :add="false"
+                  :rules="[rules.required]"
                   @update:model-value="onStageChange"
                 />
                 <auto-list
@@ -746,6 +754,7 @@
                   cols="12"
                   :add="false"
                   :disabled="!academicContext.stageId"
+                  :rules="[rules.required]"
                   @update:model-value="onClassTrackChange"
                 />
                 <auto-list
@@ -756,6 +765,7 @@
                   cols="12"
                   :add="false"
                   :disabled="!academicContext.classTrackId && !academicContext.stageId"
+                  :rules="[rules.required]"
                   @update:model-value="onSubjectChange"
                 />
                 <auto-list
@@ -805,6 +815,7 @@
                   label="مقرر الفصل الجامعي"
                   cols="12"
                   :add="false"
+                  :rules="[rules.required]"
                   @update:model-value="onSemesterSubjectChange"
                 />
               </template>
@@ -855,6 +866,7 @@
                   label="المادة الدراسية للمعهد"
                   cols="12"
                   :add="false"
+                  :rules="[rules.required]"
                   @update:model-value="onInstituteSubjectChange"
                 />
               </template>
@@ -869,6 +881,7 @@
                 cols="12"
                 :add="false"
                 :disabled="academicContext.institution_type === 'university' ? !(academicContext.semesterSubjectId || (isEditMode && academicContext.subjectId)) : (academicContext.institution_type === 'institute' ? !academicContext.instituteSubjectId : !academicContext.subjectId)"
+                :rules="[rules.required]"
                 @update:model-value="onUnitChange"
               />
               <auto-list
@@ -880,6 +893,7 @@
                 cols="12"
                 :add="false"
                 :disabled="!academicContext.unitId"
+                :rules="[rules.required]"
                 @update:model-value="onLessonChange"
               />
 
@@ -1354,6 +1368,7 @@ export default {
         { text: "صعب", value: 3 },
       ],
       bloomLevels: [...BLOOM_SELECT_OPTIONS],
+      submitAttempted: false,
       rules: {
         required: (v) => !!v || v === 0 || "هذا الحقل مطلوب",
         positive: (v) => (v && v > 0) || "يجب أن تكون القيمة أكبر من صفر",
@@ -2564,19 +2579,23 @@ export default {
     // === SUBMIT ALL QUESTIONS (SINGLE OR BULK ATOMIC REQUEST) ===
     async submitAllQuestions(status = "قيد المراجعة") {
       if (this.questions.length === 0) return;
+      this.submitAttempted = true;
+      await this.$refs.formRef?.validate?.();
 
       if (!this.isContextComplete) {
-        this.$alert("errorData", {
-          message: "يرجى إكمال تحديد التصنيف الأكاديمي (المادة والوحدة والدرس) قبل حفظ السؤال",
-        });
+        const missing = [];
+        if (this.academicContext.institution_type === "university" && !this.academicContext.semesterSubjectId) missing.push("مقرر الفصل الجامعي");
+        else if (this.academicContext.institution_type === "institute" && !this.academicContext.instituteSubjectId) missing.push("المادة الدراسية للمعهد");
+        else if (this.academicContext.institution_type === "school" && !this.academicContext.subjectId) missing.push("المادة الدراسية");
+        if (!this.academicContext.unitId) missing.push("الوحدة الدراسية");
+        if (!this.academicContext.lessonId) missing.push("الدرس");
+        this.$alert("errorData", { message: `يرجى إكمال الحقول المطلوبة في التصنيف الأكاديمي: ${missing.join("، ")}` });
         return;
       }
 
       const emptyIdx = this.questions.findIndex((q) => !q.text || !q.text.trim());
       if (emptyIdx !== -1) {
-        this.$alert("errorData", {
-          message: `يرجى كتابة نص السؤال في السؤال رقم (${emptyIdx + 1}) قبل الحفظ`,
-        });
+        this.$alert("errorData", { message: `يرجى كتابة نص السؤال في السؤال رقم (${emptyIdx + 1}) قبل الحفظ` });
         this.questions[emptyIdx].isCollapsed = false;
         this.activeQuestionIndex = emptyIdx;
         return;
@@ -2585,9 +2604,14 @@ export default {
       for (let i = 0; i < this.questions.length; i++) {
         const q = this.questions[i];
         if (!this.isQuestionValid(q)) {
-          this.$alert("errorData", {
-            message: `يرجى إكمال بيانات وخيارات السؤال رقم (${i + 1})`,
-          });
+          const reason = (q.type === "single_choice" || q.type === "multiple_choice") && q.options.some((o) => !o || !o.trim())
+            ? "يوجد خيار إجابة فارغ"
+            : (q.type === "multiple_choice" && (!q.correctAnswerIndices || q.correctAnswerIndices.length === 0))
+              ? "يرجى تحديد إجابة صحيحة واحدة على الأقل"
+              : (q.type === "essay" && (!q.options?.[0] || !q.options[0].trim()))
+                ? "يرجى كتابة الإجابة النموذجية"
+                : "يرجى إكمال بيانات وخيارات السؤال";
+          this.$alert("errorData", { message: `السؤال رقم (${i + 1}): ${reason}` });
           q.isCollapsed = false;
           this.activeQuestionIndex = i;
           return;
@@ -2736,6 +2760,14 @@ export default {
 <style scoped>
 .qb-new-page-v4 {
   color: rgb(var(--v-theme-on-surface));
+}
+.qb-new-page-v4 :deep(.v-input--error .v-field--disabled),
+.qb-new-page-v4 :deep(.v-input--disabled.v-input--error .v-field__outline),
+.qb-new-page-v4 :deep(.v-input--disabled.v-input--error .v-label),
+.qb-new-page-v4 :deep(.v-input--disabled.v-input--error .v-messages__message),
+.qb-new-page-v4 :deep(.v-input--disabled.v-input--error .v-input__details) {
+  color: rgb(var(--v-theme-error)) !important;
+  opacity: 1 !important;
 }
 
 /* ===== Main Cards ===== */

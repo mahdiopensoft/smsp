@@ -123,13 +123,20 @@
           <span v-else class="text-medium-emphasis">-</span>
         </template>
 
+        <!-- Class Track Name -->
+        <template v-else-if="key === 'class_track_name'">
+          <span v-if="item.class_track_name">{{ item.class_track_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
         <!-- Is Active Status -->
         <template v-else-if="key === 'is_active'">
           <v-chip
             size="small"
             :color="item.is_active ? 'success' : 'error'"
             variant="tonal"
-            class="font-weight-bold"
+            label
+            class="font-weight-regular"
           >
             {{ item.is_active ? 'مفعل' : 'معطل' }}
           </v-chip>
@@ -182,6 +189,7 @@ export default {
       return [
         { title: "الاسم (عربي)", key: "name_ar" },
         { title: "الاسم (إنجليزي)", key: "name_en" },
+        { title: "الصف والمسار", key: "class_track_name" },
         { title: "المادة الدراسية", key: "subject_name" },
         { title: "الوحدة الدراسية", key: "unit_name" },
         { title: "الترتيب", key: "order" },
@@ -258,10 +266,17 @@ export default {
       }
     },
 
-    onCreate() {
+    async onCreate() {
+      let nextOrder = null;
+      try {
+        const resp = await this.$axios.get(`${this.url}next-order/`);
+        nextOrder = resp?.data?.data?.next_order ?? resp?.data?.next_order ?? null;
+      } catch (err) {
+        console.error("Error fetching next lesson order:", err);
+      }
       this.data = {
         is_active: true,
-        order: 1,
+        order: nextOrder,
         stage: this.filterStage || null,
         class_track: this.filterClassTrack || null,
         subject: this.filterSubject || null,

@@ -2,8 +2,10 @@
   <drawer
     :data="data"
     :getData="getData"
-    click="api/academic/school-lessons/"
+    :click="saveLesson"
     :items="items"
+    title="درس"
+    :re_open="false"
   >
     <template v-slot>
       <v-row>
@@ -70,8 +72,30 @@
           :data="data"
           url="lessons"
           :attr="fieldsAttr"
-        />
+        >
+          <template #default="{ field }">
+            <custom-text-field
+              v-if="field.name === 'order'"
+              v-model="data.order"
+              label="الترتيب"
+              type="number"
+              icon="sort-numeric-ascending"
+              cols="12"
+              placeholder="تلقائي (آخر رقم متاح)"
+              :rules="orderRules"
+            />
+            <field
+              v-else
+              v-model="data[field.name]"
+              :field="field"
+              :attr="fieldsAttr[field.name] || {}"
+            />
+          </template>
+        </fields>
       </v-row>
+      <div class="text-caption text-medium-emphasis px-3 pt-1">
+        يُملأ ترتيب الدرس تلقائياً بآخر رقم متاح، ويمكنك تغييره لأي رقم (مثل 1 أو 3) ليُزاح الدرس السابق وما بعده تلقائياً مع إظهار تنبيه باسمه.
+      </div>
     </template>
   </drawer>
 </template>
@@ -98,9 +122,19 @@ export default {
       return {
         subject: { depend: false },
         unit: { depend: false },
-        order: { default: 1 },
+        order: { depend: false },
         is_active: { default: true },
       };
+    },
+    orderRules() {
+      return [
+        (v) =>
+          v === null ||
+          v === undefined ||
+          v === '' ||
+          (Number(v) >= 1 && Number(v) <= 1000) ||
+          'ترتيب الدرس يجب أن يكون بين 1 و 1000.',
+      ];
     },
   },
   watch: {
@@ -110,9 +144,6 @@ export default {
         if (!val) return;
         if (val.is_active === undefined || val.is_active === null) {
           val.is_active = true;
-        }
-        if (val.order === undefined || val.order === null) {
-          val.order = 1;
         }
         if (val.subject && !val.school_subject) {
           val.school_subject = val.subject;
@@ -151,6 +182,48 @@ export default {
     onSemesterChange() {
       if (this.data) {
         this.data.unit = null;
+      }
+    },
+    async saveLesson() {
+      const url = 'api/academic/school-lessons/';
+      const payload = { ...this.data };
+      const isEdit = Boolean(payload.id);
+      if (!isEdit && (payload.order === '' || payload.order === undefined)) {
+        payload.order = null;
+      }
+      try {
+        const resp = isEdit
+          ? await this.$axios.put(`${url}${payload.id}/`, payload)
+          : await this.$axios.post(url, payload);
+        if (resp?.data?.success === false) {
+          this.$alert?.('error', {
+            title: 'تعذر حفظ الدرس',
+            message: resp.data.message || 'فشلت عملية الحفظ في الخادم.',
+          });
+          throw new Error(resp.data.message || 'Save failed');
+        }
+        const shiftNotice = resp?.data?.data?.order_shift_notice || resp?.data?.order_shift_notice;
+        if (shiftNotice) {
+          this.$alert?.('info', {
+            title: 'تم تعديل الترتيب وإزاحة السابق تلقائياً',
+            message: shiftNotice,
+          });
+        }
+        return resp;
+      } catch (err) {
+        const errData = err?.response?.data;
+        if (errData) {
+          const details = errData.details || errData;
+          const detailText =
+            typeof details === 'object'
+              ? Object.values(details).flat().filter(Boolean).join(' | ')
+              : '';
+          this.$alert?.('error', {
+            title: errData.message || 'تعذر حفظ الدرس',
+            message: detailText || errData.detail || err.message || 'يرجى التحقق من البيانات المدخلة.',
+          });
+        }
+        throw err;
       }
     },
     async resolveUnitHierarchy(unitId) {

@@ -111,13 +111,19 @@
         </template>
 
 
+        <template v-else-if="key === 'class_track_name'">
+          <span v-if="item.class_track_name">{{ item.class_track_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
         <!-- Is Active Status -->
         <template v-else-if="key === 'is_active'">
           <v-chip
             size="small"
             :color="item.is_active ? 'success' : 'error'"
             variant="tonal"
-            class="font-weight-bold"
+            label
+            class="font-weight-regular"
           >
             {{ item.is_active ? 'مفعل' : 'معطل' }}
           </v-chip>
@@ -215,8 +221,20 @@ export default {
       }
     },
 
-    createItem() {
-      this.data = { order: 1, is_active: true };
+    async createItem() {
+      let nextOrder = null;
+      try {
+        const resp = await this.$axios.get(`${this.url}next-order/`);
+        nextOrder = resp?.data?.data?.next_order ?? resp?.data?.next_order ?? null;
+      } catch (err) {
+        console.error("Error fetching next unit order:", err);
+      }
+      this.data = {
+        order: nextOrder,
+        is_active: true,
+        school_subject: this.filterSubject || null,
+        semester: this.filterSemester || null,
+      };
       this.drawer = true;
     },
 
@@ -230,6 +248,7 @@ export default {
       return [
         { title: "الاسم (عربي)", key: "name_ar" },
         { title: "الاسم (إنجليزي)", key: "name_en" },
+        { title: "الصف والمسار", key: "class_track_name" },
         { title: "المادة الدراسية", key: "subject_name" },
         { title: "الفصل الدراسي", key: "semester_name" },
         { title: "الترتيب", key: "order" },

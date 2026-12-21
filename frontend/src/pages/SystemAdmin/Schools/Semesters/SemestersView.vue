@@ -4,7 +4,7 @@
 
     <!-- Filters Bar -->
     <filter-fields label="خيارات التصفية والبحث" class="main-card border-0 pa-5 rounded-2xl mb-6">
-      <v-row dense class="align-center">
+      <v-row dense class="align-start">
         <!-- Current Semester Filter -->
         <auto-list
           v-model="filterCurrent"
@@ -28,12 +28,12 @@
         />
 
         <!-- Filter Actions -->
-        <v-col cols="auto" class="d-flex align-center gap-2">
+        <v-col cols="auto" class="d-flex align-start align-self-start gap-2 py-2">
           <custom-btn
             type="show"
             label="تصفية"
             color="primary"
-            class="font-weight-bold flex-grow-1 mb-6"
+            style="height: 40px;"
             :click="applyFilters"
           />
           <custom-btn
@@ -42,7 +42,7 @@
             variant="tonal"
             color="error"
             label="تفريغ"
-            class="font-weight-bold mb-6"
+            style="height: 40px;"
           />
         </v-col>
       </v-row>
@@ -71,7 +71,8 @@
             size="small"
             :color="item.is_current ? 'primary' : 'grey'"
             variant="tonal"
-            class="font-weight-bold"
+            label
+            class="font-weight-regular"
           >
             {{ item.is_current ? 'الفصل الحالي' : 'غير محدد' }}
           </v-chip>
@@ -83,7 +84,8 @@
             size="small"
             :color="item.is_active ? 'success' : 'error'"
             variant="tonal"
-            class="font-weight-bold"
+            label
+            class="font-weight-regular"
           >
             {{ item.is_active ? 'مفعل' : 'معطل' }}
           </v-chip>
@@ -132,7 +134,12 @@ export default {
 
       return await this.$axios
         .get(this.url, { params: queryParams })
-        .then((response) => (this.items = response.data));
+        .then((response) => (this.items = response.data))
+        .catch((error) => {
+          console.error("Error fetching semesters:", error);
+          this.items = { results: [] };
+          return this.items;
+        });
     },
 
     applyFilters() {
@@ -156,8 +163,15 @@ export default {
       }
     },
 
-    createItem() {
-      this.data = { order: 1, is_active: true, is_current: false };
+    async createItem() {
+      let nextOrder = null;
+      try {
+        const resp = await this.$axios.get(`${this.url}next-order/`);
+        nextOrder = resp?.data?.data?.next_order ?? resp?.data?.next_order ?? null;
+      } catch (err) {
+        console.error("Error fetching next semester order:", err);
+      }
+      this.data = { order: nextOrder, is_active: true, is_current: false };
       this.drawer = true;
     },
 

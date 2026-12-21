@@ -189,8 +189,15 @@ export default {
       }
     },
 
-    createItem() {
-      this.data = { subject_order: null, is_active: true, is_ministerial: true, is_detailed: true };
+    async createItem() {
+      let nextOrder = null;
+      try {
+        const resp = await this.$axios.get(`${this.url}next-order/`);
+        nextOrder = resp?.data?.data?.next_order ?? resp?.data?.next_order ?? null;
+      } catch (err) {
+        console.error("Error fetching next subject order:", err);
+      }
+      this.data = { subject_order: nextOrder, is_active: true, is_ministerial: true, is_detailed: true };
       this.drawer = true;
     },
 

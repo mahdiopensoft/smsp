@@ -24,6 +24,19 @@ class ExamCenterSerializer(DynamicFieldsModelSerializer):
 
     def to_internal_value(self, data):
         mutable = data.copy() if hasattr(data, 'copy') else dict(data)
+        for empty_key in (
+            'academic_year', 'governorate', 'directorate', 'organization',
+            'manager_user', 'control_id', 'students_capacity', 'reserve_capacity',
+            'committees_num', 'teacher_committee_capacity',
+        ):
+            if empty_key in mutable and mutable.get(empty_key) == '':
+                mutable[empty_key] = None
+        for num_key in ('students_capacity', 'reserve_capacity', 'committees_num', 'teacher_committee_capacity'):
+            if mutable.get(num_key) is None and self.instance is None:
+                mutable[num_key] = 0
+        for txt_key in ('name_ar', 'code', 'manager_name'):
+            if txt_key in mutable and isinstance(mutable.get(txt_key), str):
+                mutable[txt_key] = mutable[txt_key].strip()
         if mutable.get('is_active') is None:
             mutable['is_active'] = getattr(self.instance, 'is_active', True) if self.instance else True
         if mutable.get('is_backup') is None:
@@ -39,12 +52,33 @@ class ExamCenterSerializer(DynamicFieldsModelSerializer):
         attrs = super().validate(attrs)
         validate_drf_unique_sync_field(ExamCenter, self.instance, attrs, 'control_id', _("معرف الكنترول مسجل مسبقاً لمركز امتحاني آخر."))
         code = attrs.get('code') if 'code' in attrs else getattr(self.instance, 'code', None)
+        if not code or not str(code).strip():
+            raise serializers.ValidationError({'code': _("رمز المركز الامتحاني مطلوب.")})
+        clean_code = str(code).strip()
+        if 'code' in attrs:
+            attrs['code'] = clean_code
+
         year = attrs.get('academic_year') if 'academic_year' in attrs else getattr(self.instance, 'academic_year', None)
         year_id = year.id if hasattr(year, 'id') else year
-        if code:
-            qs = ExamCenter.objects.filter(code=str(code).strip(), academic_year_id=year_id, is_deleted=False)
-            if self.instance and self.instance.pk:
-                qs = qs.exclude(pk=self.instance.pk)
-            if qs.exists():
-                raise serializers.ValidationError({'code': _("رمز المركز الامتحاني مسجل مسبقاً في نفس السنة الدراسية.")})
+
+        name_ar = attrs.get('name_ar') if 'name_ar' in attrs else getattr(self.instance, 'name_ar', None)
+        clean_name = str(name_ar).strip() if name_ar and str(name_ar).strip() else ''
+        org = attrs.get('organization') if 'organization' in attrs else getattr(self.instance, 'organization', None)
+        effective_name = clean_name
+        if not effective_name and org and getattr(org, 'name_ar', None):
+            effective_name = f"مركز {org.name_ar}"
+        if 'name_ar' in attrs:
+            attrs['name_ar'] = clean_name
+
+        base_qs = ExamCenter.objects.filter(academic_year_id=year_id, is_deleted=False)
+        if self.instance and self.instance.pk:
+            base_qs = base_qs.exclude(pk=self.instance.pk)
+
+        errors = {}
+        if base_qs.filter(code__iexact=clean_code).exists():
+            errors['code'] = _("رمز المركز الامتحاني مسجل مسبقاً في نفس السنة الدراسية.")
+        if effective_name and base_qs.filter(name_ar__iexact=effective_name).exists():
+            errors['name_ar'] = _("اسم المركز الامتحاني مسجل مسبقاً في نفس السنة الدراسية.")
+        if errors:
+            raise serializers.ValidationError(errors)
         return attrs

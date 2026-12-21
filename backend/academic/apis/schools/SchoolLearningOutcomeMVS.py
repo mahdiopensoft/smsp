@@ -1,7 +1,10 @@
+from OpenSoftCoreV41.utils.helpers.exceptions import ValidationException
+from OpenSoftCoreV41.utils.helpers.exceptions.response_handler import ResponseHandler
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from academic.models.schools.SchoolLearningOutcome import SchoolLearningOutcome
-from academic.serializers.schools.SchoolLearningOutcome import SchoolLearningOutcomeSerializer
+from academic.serializers.schools.SchoolLearningOutcome import SchoolLearningOutcomeSerializer, get_next_outcome_order
 from django.db.models import Q
+from rest_framework.decorators import action
 
 class SchoolLearningOutcomeMVS(AllMVS):
     queryset = SchoolLearningOutcome.objects.select_related(
@@ -76,4 +79,16 @@ class SchoolLearningOutcomeMVS(AllMVS):
                 Q(description__icontains=search)
             )
 
-        return qs.order_by('scope_type', 'order', 'id').distinct()
+        return qs.order_by('unit_id', 'lesson_id', 'scope_type', 'order', 'id').distinct()
+
+    @action(detail=False, methods=['get'], url_path='next-order')
+    def next_order(self, request):
+        """Return the next available learning outcome order within (unit, lesson)."""
+        raw_unit = request.query_params.get('unit') or request.query_params.get('unit_id')
+        if not raw_unit or not str(raw_unit).strip().isdigit():
+            raise ValidationException(message="يرجى تحديد الوحدة الدراسية (unit) لحساب الترتيب التالي.")
+        raw_lesson = request.query_params.get('lesson') or request.query_params.get('lesson_id')
+        lesson_id = int(str(raw_lesson).strip()) if raw_lesson and str(raw_lesson).strip().isdigit() else None
+        return ResponseHandler.success(
+            data={"next_order": get_next_outcome_order(int(str(raw_unit).strip()), lesson_id)}
+        )

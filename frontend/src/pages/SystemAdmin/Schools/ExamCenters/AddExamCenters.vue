@@ -2,8 +2,10 @@
   <drawer
     :data="data"
     :getData="getData"
-    click="api/academic/exam-centers/"
+    :click="saveCenter"
     :items="items"
+    title="مركز امتحاني"
+    :re_open="false"
   >
     <template v-slot>
       <v-row>
@@ -37,10 +39,11 @@
         <auto-list
           v-model="data.governorate"
           name="Governorate"
-          placeholder="اختر المحافظة"
+          placeholder="اختر المحافظة لتحديد المدرسة"
           label="المحافظة"
           cols="12"
           :add="false"
+          :rules="[$required]"
           @update:model-value="onGovernorateChange"
         />
 
@@ -114,13 +117,9 @@
           @update:model-value="(v) => { data.teacher_committee_capacity = v === '' || v == null ? null : Number(v) }"
         />
 
-        <v-col cols="12" class="py-1">
-          <div class="d-flex flex-wrap align-center gap-4">
-            <v-switch v-model="data.is_active" label="مفعل" color="success" density="compact" hide-details />
-            <v-switch v-model="data.is_backup" label="احتياطي" color="warning" density="compact" hide-details />
-            <v-switch v-model="data.use_reserve_capacity" label="استخدام الاحتياط" color="primary" density="compact" hide-details />
-          </div>
-        </v-col>
+        <custom-check-box v-model="data.is_active" label="مفعل" cols="12" />
+        <custom-check-box v-model="data.is_backup" label="احتياطي" cols="12" />
+        <custom-check-box v-model="data.use_reserve_capacity" label="استخدام الاحتياط" cols="12" />
       </v-row>
     </template>
   </drawer>
@@ -180,6 +179,41 @@ export default {
       if (this._prevDirectorate !== undefined && this._prevDirectorate === val) return;
       this._prevDirectorate = val;
       this.data.organization = null;
+    },
+    async saveCenter() {
+      const url = "api/academic/exam-centers/";
+      const payload = { ...this.data };
+      const isEdit = Boolean(payload.id);
+      for (const k of ["students_capacity", "reserve_capacity", "committees_num", "teacher_committee_capacity"]) {
+        if (payload[k] === "" || payload[k] === undefined) payload[k] = null;
+      }
+      try {
+        const resp = isEdit
+          ? await this.$axios.put(`${url}${payload.id}/`, payload)
+          : await this.$axios.post(url, payload);
+        if (resp?.data?.success === false) {
+          this.$alert?.("error", {
+            title: "تعذر حفظ المركز الامتحاني",
+            message: resp.data.message || "فشلت عملية الحفظ في الخادم.",
+          });
+          throw new Error(resp.data.message || "Save failed");
+        }
+        return resp;
+      } catch (err) {
+        const errData = err?.response?.data;
+        if (errData) {
+          const details = errData.details || errData;
+          const detailText =
+            typeof details === "object"
+              ? Object.values(details).flat().filter(Boolean).join(" | ")
+              : "";
+          this.$alert?.("error", {
+            title: errData.message || "تعذر حفظ المركز الامتحاني",
+            message: detailText || errData.detail || err.message || "يرجى التحقق من البيانات المدخلة.",
+          });
+        }
+        throw err;
+      }
     },
   },
 };

@@ -12,16 +12,30 @@
         <fields
           :data="data"
           url="subjects"
-          :attr="{
-            is_ministerial: { default: true },
-            is_detailed: { default: true },
-            is_active: { default: true },
-            subject_order: { required: false },
-          }"
-        />
+          :attr="fieldsAttr"
+        >
+          <template #default="{ field }">
+            <custom-text-field
+              v-if="field.name === 'subject_order'"
+              v-model="data.subject_order"
+              label="ترتيب المادة"
+              type="number"
+              icon="sort-numeric-ascending"
+              cols="12"
+              placeholder="تلقائي (آخر رقم متاح)"
+              :rules="orderRules"
+            />
+            <field
+              v-else
+              v-model="data[field.name]"
+              :field="field"
+              :attr="fieldsAttr[field.name] || {}"
+            />
+          </template>
+        </fields>
       </v-row>
-      <div v-if="!data?.id" class="text-caption text-medium-emphasis px-3 pt-1">
-        ملاحظة: إذا تُرك ترتيب المادة فارغاً، يُحدَّد الترتيب التالي الفريد تلقائياً من الخادم.
+      <div class="text-caption text-medium-emphasis px-3 pt-1">
+        يُملأ ترتيب المادة تلقائياً بآخر رقم متاح، ويمكنك تغييره لأي رقم (مثل 1 أو 2) ليُزاح السابق تلقائياً بدون تعارض.
       </div>
     </template>
   </drawer>
@@ -36,7 +50,22 @@ export default {
     getData: Function,
   },
   data() {
-    return {};
+    return {
+      fieldsAttr: {
+        is_ministerial: { default: true },
+        is_detailed: { default: true },
+        is_active: { default: true },
+        subject_order: { depend: false },
+      },
+      orderRules: [
+        (v) =>
+          v === null ||
+          v === undefined ||
+          v === '' ||
+          (Number(v) >= 1 && Number(v) <= 1000) ||
+          'ترتيب المادة يجب أن يكون بين 1 و 1000.',
+      ],
+    };
   },
   methods: {
     async saveSubject() {

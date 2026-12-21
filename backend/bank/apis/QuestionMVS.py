@@ -182,8 +182,10 @@ class QuestionMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, AllMVS
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        if instance.status in (Question.StatusChoices.PENDING, Question.StatusChoices.APPROVED) and not is_workflow_admin(request.user):
-            raise PermissionDenied("لا يمكن حذف سؤال قيد المراجعة أو معتمد نهائياً.")
+        if instance.status == Question.StatusChoices.APPROVED:
+            raise PermissionDenied("لا يمكن حذف سؤال معتمد نهائياً؛ يرجى نقله إلى الأرشيف.")
+        if instance.status == Question.StatusChoices.PENDING and not is_workflow_admin(request.user):
+            raise PermissionDenied("لا يمكن حذف سؤال قيد المراجعة.")
 
         # Preserve 409 Conflict protection when the question is actively referenced
         # in generated exams or has active derived versions.
