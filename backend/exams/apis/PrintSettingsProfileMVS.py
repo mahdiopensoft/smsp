@@ -21,6 +21,12 @@ class PrintSettingsProfileSerializer(serializers.ModelSerializer):
     question_paper_layout_display = serializers.CharField(source='get_question_paper_layout_display', read_only=True)
     document_bundling_mode_display = serializers.CharField(source='get_document_bundling_mode_display', read_only=True)
 
+    def validate_name(self, value):
+        cleaned = str(value or '').strip()
+        if not cleaned:
+            raise serializers.ValidationError('يرجى إدخال اسم ملف الإعدادات.')
+        return cleaned
+
     class Meta:
         model = PrintSettingsProfile
         exclude = ['is_deleted']
@@ -43,6 +49,15 @@ class PrintSettingsProfileMVS(viewsets.ModelViewSet):
         scope_mode = self.request.query_params.get('scope_mode')
         if scope_mode and scope_mode != 'all':
             qs = qs.filter(scope_mode__in=['all', scope_mode])
+        search = (self.request.query_params.get('search') or '').strip()
+        if search:
+            from django.db.models import Q
+            qs = qs.filter(
+                Q(name__icontains=search)
+                | Q(description__icontains=search)
+                | Q(header_title_line1__icontains=search)
+                | Q(header_title_line2__icontains=search)
+            )
         return qs.order_by('-is_default', '-id')
 
     def list(self, request, *args, **kwargs):

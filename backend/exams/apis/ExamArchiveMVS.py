@@ -1,4 +1,7 @@
+from OpenSoftCoreV41.utils.helpers.exceptions import ValidationException
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from OpenSoftCoreV41.utils.model_view_set.query_set import QuerySetForOrderingAndSearchMVS
+from OpenSoftCoreV41.utils.services.ordering import ModelQuerySetForOrderingAndSearchMVS
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import status
@@ -52,9 +55,23 @@ class ExamArchiveMVS(AllMVS):
     }
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        params = self.request.query_params
+        search = (params.get('search') or '').strip()
+        if search:
+            # Bypass AllMVS automatic SearchUtils (which triggers SQL errors on annotated/distinct Exam querysets)
+            qs = super(QuerySetForOrderingAndSearchMVS, self).get_queryset()
+            order_by = params.get('sort_by')
+            if order_by:
+                try:
+                    qs = ModelQuerySetForOrderingAndSearchMVS.apply_ordering_multifields(qs, order_by)
+                except ValidationException:
+                    raise
+                except Exception:
+                    raise ValidationException(message='معامل الترتيب غير صالح.')
+        else:
+            qs = super().get_queryset()
 
-        inst_type = self.request.query_params.get('institution_type')
+        inst_type = params.get('institution_type')
         if inst_type and inst_type != 'all':
             qs = qs.filter(institution_type=inst_type)
 
@@ -166,15 +183,22 @@ class ExamArchiveMVS(AllMVS):
         if year_id:
             qs = qs.filter(year_id=year_id)
 
-        search = self.request.query_params.get('search')
         if search:
-            qs = qs.filter(
+            search_q = (
                 Q(title__icontains=search) |
                 Q(uniqueCode__icontains=search) |
-                Q(subject__name_ar__icontains=search)
+                Q(subject__name_ar__icontains=search) |
+                Q(school_subject__name_ar__icontains=search) |
+                Q(class_subject__school_subject__name_ar__icontains=search)
             )
+            clean_id = search.lstrip('#')
+            if clean_id.isdigit():
+                search_q |= Q(id=int(clean_id))
+            qs = qs.filter(search_q)
 
-        return qs.order_by('-created_at').distinct()
+        if not params.get('sort_by'):
+            qs = qs.order_by('-created_at')
+        return qs.distinct()
 
     @action(detail=False, methods=['get'])
     def stats(self, request):

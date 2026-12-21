@@ -532,6 +532,7 @@
             icon="mdi-content-save-check-outline"
             color="success"
             :loading="saving"
+            :disabled="!form?.name || !String(form.name).trim()"
             :click="() => $emit('save')"
           />
         </div>

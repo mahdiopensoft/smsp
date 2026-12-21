@@ -7,7 +7,7 @@ class ExamSerializer(serializers.ModelSerializer):
     subject_name = serializers.SerializerMethodField(read_only=True)
     school_subject_name = serializers.CharField(source='school_subject.name_ar', read_only=True, default=None)
     school_subject_code = serializers.CharField(source='school_subject.subject_code', read_only=True, default=None)
-    year_name = serializers.CharField(source='year.name_ar', read_only=True, default='-')
+    year_name = serializers.SerializerMethodField(read_only=True)
     governorate_name = serializers.SerializerMethodField(read_only=True)
     directorate_name = serializers.SerializerMethodField(read_only=True)
     region_name = serializers.CharField(source='region.name_ar', read_only=True, default=None)
@@ -47,6 +47,11 @@ class ExamSerializer(serializers.ModelSerializer):
         if hasattr(obj, 'model_region_assignments'):
             return ExamModelRegionAssignmentSerializer(obj.model_region_assignments.filter(is_deleted=False), many=True).data
         return []
+
+    def get_year_name(self, obj):
+        if not obj.year:
+            return '-'
+        return str(obj.year)
 
     def get_subject_name(self, obj):
         return obj.resolved_subject_name or 'عام'

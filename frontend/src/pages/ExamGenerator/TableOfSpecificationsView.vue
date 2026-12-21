@@ -5,6 +5,7 @@
       <v-row dense class="align-center">
         <!-- Institution Type Selector (مدارس / جامعات / معاهد) -->
         <auto-list
+          :key="`tos-inst-${filterResetKey}`"
           v-model="filterInstitutionType"
           name="LocalTextOption"
           :objects="institutionTypeOptions"
@@ -186,14 +187,13 @@
           create: openNewTOSDialog,
         }"
         :customLoading="loading"
-        class="bg-transparent"
+        class="bg-transparent tos-data-table"
         :hasFilter="false"
         :log="false"
         :restore="false"
         :actionList="(item) => [
           { title_ar: 'استعراض المخطط', title_en: 'Preview Blueprint', click: () => viewBlueprint(item) },
           { title_ar: 'تعديل جدول المواصفات', title_en: 'Edit', click: () => editTOS(item) },
-          { title_ar: 'حذف', title_en: 'Delete', click: () => confirmDeleteTOS(item) },
         ]"
       >
         <template v-slot:item-slot="{ item, key }">
@@ -608,17 +608,18 @@ export default {
       items: { results: [], pagination: {} },
       subjects: [],
       headers: [
-        { title: 'عنوان جدول المواصفات', key: 'name', sortable: true },
-        { title: 'نوع المؤسسة', key: 'institution_type', sortable: true },
-        { title: 'المادة / المقرر', key: 'subject_name', sortable: false },
-        { title: 'الصف / المستوى', key: 'level_name', sortable: false },
-        { title: 'عدد الأسئلة', key: 'total_questions_count', sortable: true, align: 'center' },
-        { title: 'الدرجة الكلية', key: 'total_marks', sortable: true, align: 'center' },
-        { title: 'الوحدات', key: 'units_count', sortable: false, align: 'center' },
-        { title: 'الحالة', key: 'is_active', sortable: true, align: 'center' },
+        { title: 'عنوان جدول المواصفات', key: 'name', sortable: true, minWidth: '180px' },
+        { title: 'المؤسسة', key: 'institution_type', sortable: true, width: '95px' },
+        { title: 'المادة / المقرر', key: 'subject_name', sortable: false, minWidth: '130px' },
+        { title: 'الصف / المستوى', key: 'level_name', sortable: false, minWidth: '130px' },
+        { title: 'الأسئلة', key: 'total_questions_count', sortable: true, align: 'center', width: '95px' },
+        { title: 'الدرجة', key: 'total_marks', sortable: true, align: 'center', width: '90px' },
+        { title: 'الوحدات', key: 'units_count', sortable: false, align: 'center', width: '85px' },
+        { title: 'الحالة', key: 'is_active', sortable: true, align: 'center', width: '80px' },
       ],
 
       // Filters
+      filterResetKey: 0,
       filterInstitutionType: null,
       institutionTypeOptions: [
         { text: "تعليم مدرسي", value: "school", icon: "mdi-school" },
@@ -903,7 +904,8 @@ export default {
       this.filterClassTrack = null
       this.filterSubject = null
       this.searchQuery = ''
-      this.reloadTable(true)
+      this.filterResetKey += 1
+      this.$nextTick(() => this.reloadTable(true))
     },
 
     async loadSubjects() {
@@ -1135,7 +1137,7 @@ export default {
   },
 
   mounted() {
-    this.getData()
+    // custom-data-table automatically triggers initial getData() on mount
     this.loadSubjects()
   },
 }
@@ -1143,7 +1145,12 @@ export default {
 
 <style scoped>
 .main-card {
-  background: white;
-  border-color: rgba(0, 0, 0, 0.08) !important;
+  background: rgb(var(--v-theme-surface)) !important;
+  border-color: rgba(var(--v-border-color), 0.12) !important;
+}
+
+.tos-data-table :deep(th),
+.tos-data-table :deep(td) {
+  padding-inline: 10px !important;
 }
 </style>

@@ -423,10 +423,16 @@ function getStepStatus(sValue) {
 
     if (step.value === 2) {
       if (validatedStep2Once.value && !isStep2Valid) {
+        let errorText = `فشل: أوزان الوحدات ${totalUnitsPercentage.value}% (المطلوب 100%)`
+        if (totalUnitsPercentage.value === 100 && totalTypesPercentage.value !== 100) {
+          errorText = `فشل: أوزان أنواع الأسئلة ${totalTypesPercentage.value}% (المطلوب 100%)`
+        } else if (totalUnitsPercentage.value === 100 && totalTypesPercentage.value === 100 && !isMarksBalanced) {
+          errorText = `فشل: توزيع الدرجات ${currentGroupDistributedMarks.value} من ${exam.value.totalMarks}`
+        }
         return {
           type: 'error',
           badge: 'غير متطابق',
-          text: `فشل: الأوزان ${totalUnitsPercentage.value}% (المطلوب 100%)`,
+          text: errorText,
           statusIcon: 'mdi-alert-circle',
         }
       }
@@ -1167,56 +1173,74 @@ const updateDistribution = (list, index, newVal) => {
 const activeStep1Section = ref(1)
 const validatedOnce = ref(false)
 
-const isSectionValid = (sectionId) => {
+const getSectionMissingFields = (sectionId) => {
+  const missing = []
   if (sectionId === 1) {
-    const hasBase = !!exam.value.yearId && !!exam.value.examPeriodId
-    if (!hasBase) return false
+    if (!exam.value.yearId) missing.push('السنة الدراسية')
+    if (!exam.value.examPeriodId) missing.push('الفترة الامتحانية')
 
     if (exam.value.institution_type === 'school') {
-      return !!exam.value.stageId && !!exam.value.classTrackId && !!exam.value.subjectId
+      if (!exam.value.stageId) missing.push('المرحلة الدراسية')
+      if (!exam.value.classTrackId) missing.push('الصف والمسار')
+      if (!exam.value.subjectId) missing.push('المادة الدراسية')
+    } else if (exam.value.institution_type === 'university') {
+      if (!exam.value.collegeId) missing.push('الكلية')
+      if (!exam.value.departmentId) missing.push('القسم الأكاديمي')
+      if (!exam.value.specializationId) missing.push('التخصص الدراسي')
+      if (!exam.value.semesterSubjectId) missing.push('المقرر الدراسي')
+    } else if (exam.value.institution_type === 'institute') {
+      if (!exam.value.instituteFieldId) missing.push('المجال المهني')
+      if (!exam.value.instituteEducationSystemId) missing.push('النظام التعليمي')
+      if (!exam.value.instituteSpecializationId) missing.push('التخصص المهني')
+      if (!exam.value.instituteCurriculumId) missing.push('الخطة الدراسية / المنهج')
+      if (!exam.value.instituteSubjectId) missing.push('المادة التدريبية')
     }
-    if (exam.value.institution_type === 'university') {
-      return (
-        !!exam.value.collegeId &&
-        !!exam.value.departmentId &&
-        !!exam.value.specializationId &&
-        !!exam.value.semesterSubjectId
-      )
-    }
-    if (exam.value.institution_type === 'institute') {
-      return (
-        !!exam.value.instituteFieldId &&
-        !!exam.value.instituteEducationSystemId &&
-        !!exam.value.instituteSpecializationId &&
-        !!exam.value.instituteCurriculumId &&
-        !!exam.value.instituteSubjectId
-      )
-    }
-    return false
+    return missing
   }
 
   if (sectionId === 2) {
-    const hasTitle = !!exam.value.title && String(exam.value.title).trim().length > 0
+    if (!exam.value.title || !String(exam.value.title).trim()) {
+      missing.push('عنوان الاختبار الرسمي')
+    }
     const qCount = Number(exam.value.questionsCount)
-    return hasTitle && !isNaN(qCount) && qCount >= 5 && qCount <= 100
+    if (isNaN(qCount) || qCount < 5 || qCount > 100) {
+      missing.push('عدد الأسئلة المطلوبة (5 - 100)')
+    }
+    return missing
   }
 
   if (sectionId === 3) {
     if (modelsMode.value === 'uniform') {
       const mCount = Number(exam.value.modelsCount)
-      return !isNaN(mCount) && mCount >= 1 && mCount <= 10
+      if (isNaN(mCount) || mCount < 1 || mCount > 10) {
+        missing.push('عدد النماذج (1 - 10)')
+      }
+      return missing
     }
-    if (!modelGroups.value || modelGroups.value.length === 0) return false
-    return modelGroups.value.every(g => {
+    if (!modelGroups.value || modelGroups.value.length === 0) {
+      missing.push('مجموعة نماذج واحدة على الأقل')
+      return missing
+    }
+    modelGroups.value.forEach((g, idx) => {
+      const label = g.name || `المجموعة ${idx + 1}`
       const cnt = Number(g.count)
-      const diffValid = !isNaN(cnt) && cnt >= 1 && cnt <= 10 && groupDiffTotal(g) === 100
-      const geoValid = (g.scope_level || 'all') === 'all' || (Array.isArray(g.target_ids) && g.target_ids.length > 0)
-      return diffValid && geoValid
+      if (isNaN(cnt) || cnt < 1 || cnt > 10) {
+        missing.push(`عدد النماذج (${label})`)
+      }
+      if (groupDiffTotal(g) !== 100) {
+        missing.push(`نسب الصعوبة 100% (${label})`)
+      }
+      if ((g.scope_level || 'all') !== 'all' && (!Array.isArray(g.target_ids) || g.target_ids.length === 0)) {
+        missing.push(`المناطق المستهدفة (${label})`)
+      }
     })
+    return missing
   }
 
-  return true
+  return missing
 }
+
+const isSectionValid = (sectionId) => getSectionMissingFields(sectionId).length === 0
 
 const invalidSections = computed(() => {
   const list = []
@@ -1238,6 +1262,7 @@ const step1NavItems = computed(() => {
       desc: exam.value.institution_type === 'school' ? 'تعليم عام ومدرسي' : exam.value.institution_type === 'university' ? 'تعليم جامعي' : 'تعليم مهني',
       icon: 'mdi-school-outline',
       color: 'primary',
+      missingFields: getSectionMissingFields(1),
     },
     {
       id: 2,
@@ -1245,6 +1270,7 @@ const step1NavItems = computed(() => {
       desc: `${exam.value.questionsCount} سؤال`,
       icon: 'mdi-card-account-details-outline',
       color: 'info',
+      missingFields: getSectionMissingFields(2),
     },
     {
       id: 3,
@@ -1252,6 +1278,7 @@ const step1NavItems = computed(() => {
       desc: modelsMode.value === 'uniform' ? `${exam.value.modelsCount} نماذج موحدة` : `${totalModelsCount.value} نماذج (${modelGroups.value.length} مجموعات)`,
       icon: 'mdi-file-multiple-outline',
       color: 'warning',
+      missingFields: getSectionMissingFields(3),
     }
   ]
 })
@@ -1666,15 +1693,21 @@ const getUnitLessonsCount = (unitId) => {
   return store.getAll('lessons').filter(l => (l.unitId || l.unit) === unitId || (l.unit && l.unit.id === unitId)).length
 }
 
+const resolveQuestionLessonId = (q) => {
+  if (!q) return null
+  const raw = q.school_lesson ?? q.institute_lesson ?? q.lessonId ?? q.lesson
+  return (raw && typeof raw === 'object') ? (raw.id ?? null) : (raw ?? null)
+}
+
 const getUnitApprovedQuestionsCount = (unitId) => {
   const bpUnit = blueprint.value.units?.find(u => u.id === unitId)
   if (bpUnit && typeof bpUnit.approvedQuestionsCount === 'number') {
     return bpUnit.approvedQuestionsCount
   }
   const unitLessons = store.getAll('lessons').filter(l => (l.unitId || l.unit) === unitId || (l.unit && l.unit.id === unitId))
-  const unitLessonIds = unitLessons.map(l => l.id)
+  const unitLessonIds = unitLessons.map(l => Number(l.id))
   return store.getAll('questions').filter(q => {
-    const qLessonId = q.lessonId || (typeof q.lesson === 'object' ? q.lesson?.id : q.lesson)
+    const qLessonId = Number(resolveQuestionLessonId(q))
     const isApproved = q.status === 'معتمد' || q.status === 'approved'
     return unitLessonIds.includes(qLessonId) && isApproved
   }).length
@@ -1682,13 +1715,32 @@ const getUnitApprovedQuestionsCount = (unitId) => {
 
 const getUnitRequiredQuestions = (unit) => {
   if (!unit || unit.isExcluded) return 0
-  const totalExamQuestions = Number(exam.value?.questionsCount) || 0
-  const pct = Number(unit.percentage) || 0
-  if (exam.value?.use_question_groups && currentUnitGroup?.value) {
-    const grpQ = Number(currentUnitGroup.value.questions_count) || 0
-    return Math.round(grpQ * (pct / 100))
+  const totalExamQuestions = (exam.value?.use_question_groups && currentUnitGroup?.value)
+    ? (Number(currentUnitGroup.value.questions_count) || 0)
+    : (Number(exam.value?.questionsCount) || 0)
+  if (totalExamQuestions <= 0) return 0
+
+  const unitsList = (modelsMode.value === 'advanced' && currentUnitGroup?.value?.units?.length)
+    ? currentUnitGroup.value.units
+    : (blueprint.value.units || [])
+  const activeUnits = unitsList.filter(u => u && !u.isExcluded && (Number(u.percentage) || 0) > 0)
+  if (!activeUnits.length) return 0
+
+  // Largest Remainder Method (Hamilton) so rounded per-unit counts always sum to exact totalExamQuestions
+  const totalPct = activeUnits.reduce((acc, u) => acc + (Number(u.percentage) || 0), 0)
+  if (totalPct <= 0) return 0
+  const quotas = activeUnits.map((u, idx) => {
+    const exact = totalExamQuestions * ((Number(u.percentage) || 0) / totalPct)
+    const floorVal = Math.floor(exact)
+    return { id: u.id, idx, floorVal, rem: exact - floorVal }
+  })
+  let remainder = totalExamQuestions - quotas.reduce((s, q) => s + q.floorVal, 0)
+  const ranked = [...quotas].sort((a, b) => (b.rem - a.rem) || (a.idx - b.idx))
+  for (let i = 0; i < remainder && i < ranked.length; i++) {
+    ranked[i].floorVal += 1
   }
-  return Math.round(totalExamQuestions * (pct / 100))
+  const hit = quotas.find(q => String(q.id) === String(unit.id))
+  return hit ? hit.floorVal : 0
 }
 
 const getUnitRemainingQuestions = (unit) => {
@@ -2002,9 +2054,9 @@ const loadBlueprintUnits = async () => {
             percentage = activeIndex === activeUnits.length - 1 ? 100 - (perUnit * (activeUnits.length - 1)) : perUnit
           }
           const uLessons = allLessons.filter(l => (l.unitId || l.unit) === u.id || (l.unit && l.unit.id === u.id))
-          const uLessonIds = uLessons.map(l => l.id)
+          const uLessonIds = uLessons.map(l => Number(l.id))
           const approvedCount = allQuestions.filter(q => {
-            const qLessonId = q.lessonId || (typeof q.lesson === 'object' ? q.lesson?.id : q.lesson)
+            const qLessonId = Number(resolveQuestionLessonId(q))
             const isApproved = q.status === 'معتمد' || q.status === 'approved'
             return uLessonIds.includes(qLessonId) && isApproved
           }).length
@@ -3196,9 +3248,16 @@ const nextStep = async () => {
     validatedOnce.value = true
 
     let formValid = true
-    if (step1Form.value) {
-      const result = step1ComponentRef.value ? await step1ComponentRef.value.validate() : await step1Form.value.validate()
-      formValid = result.valid
+    if (step1ComponentRef.value?.validate) {
+      const result = await step1ComponentRef.value.validate()
+      if (result && typeof result.valid === 'boolean') {
+        formValid = result.valid
+      }
+    } else if (step1Form.value?.validate) {
+      const result = await step1Form.value.validate()
+      if (result && typeof result.valid === 'boolean') {
+        formValid = result.valid
+      }
     }
 
     if (!formValid || invalidSections.value.length > 0) {

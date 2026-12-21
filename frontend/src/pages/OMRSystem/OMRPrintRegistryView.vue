@@ -160,7 +160,6 @@ export default {
   },
 
   async created() {
-    await this.getData()
     const qExamId = this.$route?.query?.examId || this.$route?.query?.exam_id
     if (qExamId) {
       let match = (this.tableItems.results || []).find(e => String(e.id) === String(qExamId))

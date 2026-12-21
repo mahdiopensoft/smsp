@@ -1,4 +1,7 @@
+from OpenSoftCoreV41.utils.helpers.exceptions import ValidationException
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from OpenSoftCoreV41.utils.model_view_set.query_set import QuerySetForOrderingAndSearchMVS
+from OpenSoftCoreV41.utils.services.ordering import ModelQuerySetForOrderingAndSearchMVS
 from exams.models.CurriculumExclusion import CurriculumExclusion
 from exams.serializers.CurriculumExclusion import CurriculumExclusionSerializer
 from academic.choices.school_choices import normalize_stage_value
@@ -7,6 +10,8 @@ from academic.models.universities.UniversityUnit import UniversityUnit
 from academic.models.universities.UniversityLesson import UniversityLesson
 from academic.models.schools.SchoolUnit import SchoolUnit
 from academic.models.schools.SchoolLesson import SchoolLesson
+from academic.models.institutes.InstituteUnit import InstituteUnit
+from academic.models.institutes.InstituteLesson import InstituteLesson
 from bank.models.AuditLog import AuditLog
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -38,6 +43,12 @@ class CurriculumExclusionMVS(AllMVS):
         'institute_subject',
         'unit',
         'lesson',
+        'school_unit',
+        'school_lesson',
+        'school_lesson__unit',
+        'institute_unit',
+        'institute_lesson',
+        'institute_lesson__unit',
         'createdBy'
     ).filter(is_deleted=False).order_by('-created_at')
 
@@ -71,20 +82,34 @@ class CurriculumExclusionMVS(AllMVS):
     }
 
     def get_queryset(self):
-        qs = super().get_queryset()
-        academic_year_id = self.request.query_params.get('academic_year') or self.request.query_params.get('academic_year_id')
+        params = self.request.query_params
+        search = (params.get('search') or '').strip()
+        if search:
+            qs = super(QuerySetForOrderingAndSearchMVS, self).get_queryset()
+            order_by = params.get('sort_by')
+            if order_by:
+                try:
+                    qs = ModelQuerySetForOrderingAndSearchMVS.apply_ordering_multifields(qs, order_by)
+                except ValidationException:
+                    raise
+                except Exception:
+                    raise ValidationException(message='معامل الترتيب غير صالح.')
+        else:
+            qs = super().get_queryset()
+
+        academic_year_id = params.get('academic_year') or params.get('academic_year_id')
         if academic_year_id:
             qs = qs.filter(academic_year_id=academic_year_id)
 
-        inst_type = self.request.query_params.get('institution_type')
+        inst_type = params.get('institution_type')
         if inst_type and inst_type != 'all':
             qs = qs.filter(institution_type=inst_type)
 
-        exclusion_type = self.request.query_params.get('exclusion_type')
+        exclusion_type = params.get('exclusion_type')
         if exclusion_type and exclusion_type != 'all':
             qs = qs.filter(exclusion_type=exclusion_type)
 
-        subject_id = self.request.query_params.get('subject_id') or self.request.query_params.get('subject')
+        subject_id = params.get('subject_id') or params.get('subject')
         if subject_id:
             qs = qs.filter(
                 Q(school_subject_id=subject_id) |
@@ -94,38 +119,42 @@ class CurriculumExclusionMVS(AllMVS):
                 Q(institute_subject_id=subject_id)
             )
 
-        stage_val = normalize_stage_value(self.request.query_params.get('stage_id') or self.request.query_params.get('stage'))
+        stage_val = normalize_stage_value(params.get('stage_id') or params.get('stage'))
         if stage_val is not None:
             qs = qs.filter(stage=stage_val)
 
-        class_track_id = self.request.query_params.get('class_track_id') or self.request.query_params.get('class_track')
+        class_track_id = params.get('class_track_id') or params.get('class_track')
         if class_track_id:
             qs = qs.filter(class_track_id=class_track_id)
 
-        college_id = self.request.query_params.get('college_id') or self.request.query_params.get('college')
+        college_id = params.get('college_id') or params.get('college')
         if college_id:
             qs = qs.filter(college_id=college_id)
 
-        department_id = self.request.query_params.get('department_id') or self.request.query_params.get('department')
+        department_id = params.get('department_id') or params.get('department')
         if department_id:
             qs = qs.filter(department_id=department_id)
 
-        specialization_id = self.request.query_params.get('specialization_id') or self.request.query_params.get('specialization')
+        specialization_id = params.get('specialization_id') or params.get('specialization')
         if specialization_id:
             qs = qs.filter(specialization_id=specialization_id)
 
-        semester_subject_id = self.request.query_params.get('semester_subject_id') or self.request.query_params.get('semester_subject')
+        semester_subject_id = params.get('semester_subject_id') or params.get('semester_subject')
         if semester_subject_id:
             qs = qs.filter(semester_subject_id=semester_subject_id)
 
-        search = self.request.query_params.get('search')
         if search:
             qs = qs.filter(
                 Q(reason__icontains=search) |
                 Q(unit__name_ar__icontains=search) |
                 Q(lesson__name_ar__icontains=search) |
+                Q(school_unit__name_ar__icontains=search) |
+                Q(school_lesson__name_ar__icontains=search) |
+                Q(institute_unit__name_ar__icontains=search) |
+                Q(institute_lesson__name_ar__icontains=search) |
                 Q(subject__name_ar__icontains=search) |
                 Q(school_subject__name_ar__icontains=search) |
+                Q(institute_subject__name_ar__icontains=search) |
                 Q(class_subject__school_subject__name_ar__icontains=search)
             )
 
@@ -199,55 +228,53 @@ class CurriculumExclusionMVS(AllMVS):
                     lessons_by_unit.setdefault(les.unit_id, []).append(les)
 
         elif inst_type == 'institute':
-            units_list = []
+            inst_units_qs = InstituteUnit.objects.filter(is_deleted=False)
             if institute_subject_id:
-                from academic.models.institutes.InstituteSubject import InstituteSubject
-                try:
-                    isub = InstituteSubject.objects.get(id=institute_subject_id)
-                    u_qs = UniversityUnit.objects.filter(
-                        semester_subject__name_ar=isub.name_ar, is_deleted=False
-                    )
-                    if u_qs.exists():
-                        units_list = list(u_qs.distinct().order_by('order', 'id'))
-                    else:
-                        s_qs = SchoolUnit.objects.filter(name_ar=isub.name_ar, is_deleted=False)
-                        if s_qs.exists():
-                            units_list = list(s_qs.distinct().order_by('order', 'id'))
-                except Exception:
-                    pass
-
-            units = units_list
+                inst_units_qs = inst_units_qs.filter(subject_id=institute_subject_id)
+            units = list(inst_units_qs.distinct().order_by('order', 'id'))
             unit_ids = [u.id for u in units]
-
             if unit_ids:
-                u_lessons = list(UniversityLesson.objects.filter(unit_id__in=unit_ids, is_deleted=False).order_by('order', 'id'))
-                if not u_lessons:
-                    u_lessons = list(SchoolLesson.objects.filter(unit_id__in=unit_ids, is_deleted=False).order_by('order', 'id'))
-                for les in u_lessons:
+                lessons_qs = InstituteLesson.objects.filter(unit_id__in=unit_ids, is_deleted=False).order_by('order', 'id')
+                for les in lessons_qs:
                     lessons_by_unit.setdefault(les.unit_id, []).append(les)
 
-        # 3. Query Existing Exclusions for this Year
+        # 3. Query Existing Exclusions for this Year & Institution Type
         exclusions_qs = CurriculumExclusion.objects.filter(
             academic_year_id=year_id,
+            institution_type=inst_type,
             is_active=True,
             is_deleted=False
         )
 
         all_lesson_ids = [les.id for u_lessons in lessons_by_unit.values() for les in u_lessons]
-        relevant_exclusions = exclusions_qs.filter(
-            Q(unit_id__in=unit_ids) | Q(lesson_id__in=all_lesson_ids)
-        )
+        if inst_type == 'school':
+            relevant_exclusions = exclusions_qs.filter(
+                Q(school_unit_id__in=unit_ids) | Q(school_lesson_id__in=all_lesson_ids)
+            )
+            unit_fk_attr, lesson_fk_attr = 'school_unit_id', 'school_lesson_id'
+        elif inst_type == 'institute':
+            relevant_exclusions = exclusions_qs.filter(
+                Q(institute_unit_id__in=unit_ids) | Q(institute_lesson_id__in=all_lesson_ids)
+            )
+            unit_fk_attr, lesson_fk_attr = 'institute_unit_id', 'institute_lesson_id'
+        else:
+            relevant_exclusions = exclusions_qs.filter(
+                Q(unit_id__in=unit_ids) | Q(lesson_id__in=all_lesson_ids)
+            )
+            unit_fk_attr, lesson_fk_attr = 'unit_id', 'lesson_id'
 
         excluded_units_map = {}
         excluded_lessons_map = {}
         for ex in relevant_exclusions:
-            if ex.exclusion_type == 'unit' and ex.unit_id:
-                excluded_units_map[ex.unit_id] = {
+            u_fk = getattr(ex, unit_fk_attr, None)
+            l_fk = getattr(ex, lesson_fk_attr, None)
+            if ex.exclusion_type == 'unit' and u_fk:
+                excluded_units_map[u_fk] = {
                     'exclusion_id': ex.id,
                     'reason': ex.reason or '',
                 }
-            elif ex.exclusion_type == 'lesson' and ex.lesson_id:
-                excluded_lessons_map[ex.lesson_id] = {
+            elif ex.exclusion_type == 'lesson' and l_fk:
+                excluded_lessons_map[l_fk] = {
                     'exclusion_id': ex.id,
                     'reason': ex.reason or '',
                 }
@@ -337,10 +364,11 @@ class CurriculumExclusionMVS(AllMVS):
         institute_curriculum_id = data.get('institute_curriculum_id')
         institute_subject_id = data.get('institute_subject_id')
 
-        # Model resolution based on inst_type
+        # Model & FK field resolution based on inst_type
         school_subject_id = None
         if inst_type == 'school':
             LessonModel = SchoolLesson
+            unit_fk_field, lesson_fk_field = 'school_unit_id', 'school_lesson_id'
             if not class_subject_id and class_track_id and subject_id:
                 from academic.models.schools.SchoolClassSubject import SchoolClassSubject
                 cs = SchoolClassSubject.objects.filter(class_track_id=class_track_id, is_deleted=False).filter(
@@ -356,8 +384,12 @@ class CurriculumExclusionMVS(AllMVS):
                 cs_obj = SchoolClassSubject.objects.filter(id=class_subject_id).first()
                 if cs_obj:
                     school_subject_id = cs_obj.school_subject_id
+        elif inst_type == 'institute':
+            LessonModel = InstituteLesson
+            unit_fk_field, lesson_fk_field = 'institute_unit_id', 'institute_lesson_id'
         else:
             LessonModel = UniversityLesson
+            unit_fk_field, lesson_fk_field = 'unit_id', 'lesson_id'
 
         # Scope Unit IDs for targeted cleanup
         scope_unit_ids = data.get('scope_unit_ids', [])
@@ -371,75 +403,58 @@ class CurriculumExclusionMVS(AllMVS):
 
         try:
             with transaction.atomic():
-                # 1. Clean up existing exclusions within this scope & year
+                # 1. Clean up existing exclusions within this scope, sector & year
                 if scope_unit_ids:
-                    scope_lessons = LessonModel.objects.filter(unit_id__in=scope_unit_ids).values_list('id', flat=True)
+                    scope_lessons = list(LessonModel.objects.filter(unit_id__in=scope_unit_ids).values_list('id', flat=True))
                     CurriculumExclusion.objects.filter(
                         academic_year_id=year_id,
-                        is_deleted=False
+                        institution_type=inst_type,
+                        is_deleted=False,
                     ).filter(
-                        Q(unit_id__in=scope_unit_ids) | Q(lesson_id__in=scope_lessons)
-                    ).delete()
+                        Q(**{f'{unit_fk_field}__in': scope_unit_ids}) | Q(**{f'{lesson_fk_field}__in': scope_lessons})
+                    ).update(is_deleted=True, is_active=False)
 
                 created_records = []
+                base_kwargs = {
+                    'academic_year_id': year_id,
+                    'institution_type': inst_type,
+                    'stage': stage_val,
+                    'class_track_id': class_track_id,
+                    'subject_id': None if inst_type in ('school', 'institute') else subject_id,
+                    'school_subject_id': school_subject_id if inst_type == 'school' else None,
+                    'class_subject_id': class_subject_id if inst_type == 'school' else None,
+                    'college_id': college_id if inst_type == 'university' else None,
+                    'department_id': department_id if inst_type == 'university' else None,
+                    'specialization_id': specialization_id if inst_type == 'university' else None,
+                    'semester_subject_id': semester_subject_id if inst_type == 'university' else None,
+                    'institute_field_id': institute_field_id if inst_type == 'institute' else None,
+                    'institute_education_system_id': institute_education_system_id if inst_type == 'institute' else None,
+                    'institute_specialization_id': institute_specialization_id if inst_type == 'institute' else None,
+                    'institute_curriculum_id': institute_curriculum_id if inst_type == 'institute' else None,
+                    'institute_subject_id': institute_subject_id if inst_type == 'institute' else None,
+                    'reason': general_reason,
+                    'is_active': True,
+                    'createdBy': user,
+                }
 
                 # 2. Create Unit Exclusions
                 for uid in excluded_unit_ids:
-                    created_records.append(CurriculumExclusion(
-                        academic_year_id=year_id,
-                        institution_type=inst_type,
-                        stage=stage_val,
-                        class_track_id=class_track_id,
-                        subject_id=None if inst_type == 'school' else subject_id,
-                        school_subject_id=school_subject_id if inst_type == 'school' else None,
-                        class_subject_id=class_subject_id,
-                        college_id=college_id,
-                        department_id=department_id,
-                        specialization_id=specialization_id,
-                        semester_subject_id=semester_subject_id,
-                        institute_field_id=institute_field_id,
-                        institute_education_system_id=institute_education_system_id,
-                        institute_specialization_id=institute_specialization_id,
-                        institute_curriculum_id=institute_curriculum_id,
-                        institute_subject_id=institute_subject_id,
-                        exclusion_type='unit',
-                        unit_id=uid,
-                        reason=general_reason,
-                        is_active=True,
-                        createdBy=user
-                    ))
+                    rec_kwargs = {**base_kwargs, 'exclusion_type': 'unit', unit_fk_field: uid}
+                    created_records.append(CurriculumExclusion(**rec_kwargs))
 
                 # 3. Create Lesson Exclusions (only for lessons whose parent unit isn't already fully excluded)
                 lessons_in_excluded_units = set(LessonModel.objects.filter(unit_id__in=excluded_unit_ids).values_list('id', flat=True)) if excluded_unit_ids else set()
 
                 for lid in excluded_lesson_ids:
                     if lid not in lessons_in_excluded_units:
-                        # Find lesson's unit
                         l_obj = LessonModel.objects.filter(id=lid).first()
-                        created_records.append(CurriculumExclusion(
-                            academic_year_id=year_id,
-                            institution_type=inst_type,
-                            stage=stage_val,
-                            class_track_id=class_track_id,
-                            subject_id=None if inst_type == 'school' else subject_id,
-                            school_subject_id=school_subject_id if inst_type == 'school' else None,
-                            class_subject_id=class_subject_id,
-                            college_id=college_id,
-                            department_id=department_id,
-                            specialization_id=specialization_id,
-                            semester_subject_id=semester_subject_id,
-                            institute_field_id=institute_field_id,
-                            institute_education_system_id=institute_education_system_id,
-                            institute_specialization_id=institute_specialization_id,
-                            institute_curriculum_id=institute_curriculum_id,
-                            institute_subject_id=institute_subject_id,
-                            exclusion_type='lesson',
-                            unit_id=l_obj.unit_id if l_obj else None,
-                            lesson_id=lid,
-                            reason=general_reason,
-                            is_active=True,
-                            createdBy=user
-                        ))
+                        rec_kwargs = {
+                            **base_kwargs,
+                            'exclusion_type': 'lesson',
+                            unit_fk_field: l_obj.unit_id if l_obj else None,
+                            lesson_fk_field: lid,
+                        }
+                        created_records.append(CurriculumExclusion(**rec_kwargs))
 
                 if created_records:
                     CurriculumExclusion.objects.bulk_create(created_records)
@@ -488,16 +503,24 @@ class CurriculumExclusionMVS(AllMVS):
                 Q(institute_subject_id=subject_id)
             )
 
-        excluded_unit_ids = list(qs.filter(exclusion_type='unit', unit__isnull=False).values_list('unit_id', flat=True).distinct())
-        excluded_lesson_ids = list(qs.filter(exclusion_type='lesson', lesson__isnull=False).values_list('lesson_id', flat=True).distinct())
-
-        # Also get all lessons under excluded units
-        if excluded_unit_ids:
-            if inst_type == 'school':
+        if inst_type == 'school':
+            excluded_unit_ids = list(qs.filter(exclusion_type='unit', school_unit__isnull=False).values_list('school_unit_id', flat=True).distinct())
+            excluded_lesson_ids = list(qs.filter(exclusion_type='lesson', school_lesson__isnull=False).values_list('school_lesson_id', flat=True).distinct())
+            if excluded_unit_ids:
                 unit_lesson_ids = list(SchoolLesson.objects.filter(unit_id__in=excluded_unit_ids).values_list('id', flat=True).distinct())
-            else:
+                excluded_lesson_ids = list(set(excluded_lesson_ids + unit_lesson_ids))
+        elif inst_type == 'institute':
+            excluded_unit_ids = list(qs.filter(exclusion_type='unit', institute_unit__isnull=False).values_list('institute_unit_id', flat=True).distinct())
+            excluded_lesson_ids = list(qs.filter(exclusion_type='lesson', institute_lesson__isnull=False).values_list('institute_lesson_id', flat=True).distinct())
+            if excluded_unit_ids:
+                unit_lesson_ids = list(InstituteLesson.objects.filter(unit_id__in=excluded_unit_ids).values_list('id', flat=True).distinct())
+                excluded_lesson_ids = list(set(excluded_lesson_ids + unit_lesson_ids))
+        else:
+            excluded_unit_ids = list(qs.filter(exclusion_type='unit', unit__isnull=False).values_list('unit_id', flat=True).distinct())
+            excluded_lesson_ids = list(qs.filter(exclusion_type='lesson', lesson__isnull=False).values_list('lesson_id', flat=True).distinct())
+            if excluded_unit_ids:
                 unit_lesson_ids = list(UniversityLesson.objects.filter(unit_id__in=excluded_unit_ids).values_list('id', flat=True).distinct())
-            excluded_lesson_ids = list(set(excluded_lesson_ids + unit_lesson_ids))
+                excluded_lesson_ids = list(set(excluded_lesson_ids + unit_lesson_ids))
 
         return Response({
             "success": True,

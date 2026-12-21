@@ -258,6 +258,7 @@ export default {
       loading: false,
       saving: false,
       togglingDefaultId: null,
+      tableSearch: '',
       allProfiles: [],
       filterScope: 'all_filter',
       searchQuery: '',
@@ -365,7 +366,7 @@ export default {
 
   computed: {
     filteredProfiles() {
-      const q = (this.appliedSearch || '').trim().toLowerCase()
+      const q = (this.tableSearch || this.appliedSearch || '').trim().toLowerCase()
       return (this.allProfiles || []).filter((p) => {
         const scopeOk =
           this.appliedScope === 'all_filter' || p.scope_mode === this.appliedScope
@@ -391,9 +392,7 @@ export default {
     },
   },
 
-  async created() {
-    await this.loadProfiles()
-  },
+  // Note: custom-data-table automatically triggers initial loadProfiles() on mount.
 
   methods: {
     scopeLabel(val) {
@@ -467,14 +466,21 @@ export default {
     resetFilters() {
       this.filterScope = 'all_filter'
       this.searchQuery = ''
+      this.tableSearch = ''
       this.appliedScope = 'all_filter'
       this.appliedSearch = ''
     },
 
-    async loadProfiles() {
+    async loadProfiles(tableParams = null) {
       this.loading = true
       try {
-        const res = await examsService.getPrintSettingsProfiles()
+        const rawParams = tableParams?.params || {}
+        if (Object.prototype.hasOwnProperty.call(rawParams, 'search')) {
+          this.tableSearch = String(rawParams.search || '').trim()
+        }
+        const queryParams = {}
+        if (this.tableSearch) queryParams.search = this.tableSearch
+        const res = await examsService.getPrintSettingsProfiles(queryParams)
         this.allProfiles = res?.results || []
       } catch (err) {
         console.error('Failed to load print settings profiles:', err)
@@ -487,7 +493,7 @@ export default {
       this.formReadonly = false
       this.form = {
         ...DEFAULT_FORM(),
-        name: `إعداد طباعة مخصص #${this.allProfiles.length + 1}`,
+        name: '',
         is_default: false,
       }
       this.formDialog = true

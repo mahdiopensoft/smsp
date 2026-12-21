@@ -19,7 +19,7 @@
       <template v-slot:item-slot="{ item, key }">
         <!-- Hijri Year -->
         <template v-if="key === 'hijri_year'">
-          <span class="font-weight-bold text-primary font-mono">{{ item.hijri_year }} هـ</span>
+          <span class="text-high-emphasis font-mono">{{ item.hijri_year }} هـ</span>
         </template>
 
         <!-- Gregorian Year -->

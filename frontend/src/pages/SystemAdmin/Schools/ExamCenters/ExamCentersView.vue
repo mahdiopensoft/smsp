@@ -89,14 +89,14 @@
     >
       <template v-slot:item-slot="{ item, key }">
         <template v-if="key === 'name_ar'">
-          <div class="font-weight-bold text-primary">{{ item.name_ar || '-' }}</div>
+          <div>{{ item.name_ar || '-' }}</div>
           <div class="text-caption text-medium-emphasis" v-if="item.organization_name">
             المقر: {{ item.organization_name }}
           </div>
         </template>
 
         <template v-else-if="key === 'code'">
-          <span class="font-mono font-weight-bold">{{ item.code }}</span>
+          <span class="font-mono">{{ item.code }}</span>
         </template>
 
         <template v-else-if="key === 'directorate_name'">
@@ -121,7 +121,7 @@
       title="اللجان الامتحانية"
       :subTitle="selectedCenter ? `${selectedCenter.name_ar} (${selectedCenter.code})` : ''"
     >
-      <div v-if="selectedCenter" class="pa-4">
+      <div v-if="selectedCenter" class="pa-4 committees-dialog-body">
         <custom-data-table
           ref="committeesTable"
           v-bind="{
@@ -144,10 +144,10 @@
         >
           <template v-slot:item-slot="{ item, key }">
             <template v-if="key === 'name'">
-              <span class="font-weight-bold">{{ item.name || '-' }}</span>
+              <span class="font-weight-regular">{{ item.name || '-' }}</span>
             </template>
             <template v-else-if="key === 'num_students'">
-              <v-chip size="small" color="primary" variant="tonal" class="font-weight-bold">
+              <v-chip size="small" color="primary" variant="tonal">
                 {{ item.num_students ?? 0 }}
               </v-chip>
             </template>
@@ -396,3 +396,9 @@ export default {
   },
 };
 </script>
+<style scoped>
+.committees-dialog-body :deep(.custom-data-table .v-data-table__th),
+.committees-dialog-body :deep(.custom-data-table .v-data-table__th *),
+.committees-dialog-body :deep(.custom-data-table tbody td),
+.committees-dialog-body :deep(.custom-data-table tbody td span) { font-weight: 400 !important; }
+</style>

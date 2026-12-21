@@ -174,8 +174,8 @@ const resolvedEmblemSrc = computed<string>(() => {
 })
 const displayExamYear = computed(() => {
   const y = String(props.examYear || '').trim()
-  if (!y || y === '1' || y === '0' || y.length < 4) {
-    return '1445هـ — 2023-2024م'
+  if (!y || y === '-' || y === '1' || y === '0' || y.length < 4) {
+    return ''
   }
   return y
 })

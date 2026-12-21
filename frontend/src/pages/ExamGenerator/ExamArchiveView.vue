@@ -142,8 +142,10 @@
 
           <!-- Exam Period Filter -->
           <auto-list
+            :key="`ea-period-${filterInstitutionType || 'school'}`"
             v-model="filterPeriod"
             name="Period"
+            :param="{ institution_type: filterInstitutionType || 'school' }"
             placeholder="الفترة الامتحانية"
             cols="3"
             :add="false"
@@ -173,7 +175,7 @@
       <!-- Table -->
       <div class="main-card rounded-2xl overflow-hidden mb-8">
         <custom-data-table :headers="headers" :items="items" :getData="getData" :customLoading="loading"
-          class="bg-transparent" :hasFilter="false" :log="false" :restore="false"
+          class="bg-transparent exam-archive-table" :hasFilter="false" :log="false" :restore="false" :showSelect="false"
           :actionList="(item) => [
             { title_ar: 'استعراض وإدارة النماذج', title_en: 'View Exam Models', click: () => $router.push({ path: '/exams-models', query: { examId: item.id } }) },
             ...(!item.is_approved ? (
@@ -191,7 +193,9 @@
               { title_ar: 'إلغاء الاعتماد (إعادة لمسودة)', title_en: 'Unapprove Exam', click: () => confirmUnapproveExam(item) },
             ]),
             { title_ar: 'تفاصيل الاختبار والمناطق', title_en: 'Exam Details', click: () => openExamDetailsModal(item) },
-            { title_ar: 'حذف الاختبار', title_en: 'Delete Exam', click: () => confirmDeleteExam(item) },
+            ...(!item.is_approved ? [
+              { title_ar: 'حذف الاختبار', title_en: 'Delete Exam', click: () => confirmDeleteExam(item) },
+            ] : []),
           ]">
           <template v-slot:header-actions>
             <custom-btn
@@ -1620,12 +1624,12 @@ export default {
       ],
       searchQuery: '',
       headers: [
-        { title: 'عنوان الاختبار', key: 'title', sortable: true },
-        { title: 'نوع المؤسسة', key: 'institutionType', sortable: false, align: 'center' },
-        { title: 'النماذج', key: 'versionCode', sortable: false },
-        { title: 'عدد الأسئلة', key: 'questionsCount', sortable: false, align: 'center' },
-        { title: 'حالة الاعتماد', key: 'is_approved', sortable: true, align: 'center' },
-        { title: 'الطلاب المسجلون', key: 'studentsCount', sortable: false, align: 'center' },
+        { title: 'عنوان الاختبار', key: 'title', sortable: true, minWidth: '210px' },
+        { title: 'المؤسسة', key: 'institutionType', sortable: false, align: 'center', width: '130px' },
+        { title: 'النماذج', key: 'versionCode', sortable: false, minWidth: '140px' },
+        { title: 'الأسئلة', key: 'questionsCount', sortable: false, align: 'center', width: '90px' },
+        { title: 'الحالة', key: 'is_approved', sortable: true, align: 'center', width: '105px' },
+        { title: 'الطلاب', key: 'studentsCount', sortable: false, align: 'center', width: '95px' },
       ],
       approvalConfirmDialog: false,
       examToApprove: null,
@@ -1683,9 +1687,7 @@ export default {
     }
   },
 
-  async created() {
-    await this.getData()
-  },
+  // Note: custom-data-table automatically triggers initial getData() on mount.
 
   methods: {
 
@@ -1696,7 +1698,7 @@ export default {
         if (tableParams && tableParams.params) {
           queryParams = { ...tableParams.params, hasPagination: true }
         } else {
-          queryParams = { page: 1, perPage: 12, hasPagination: true }
+          queryParams = { page: 1, page_size: 10, hasPagination: true }
         }
 
         if (this.filterInstitutionType && this.filterInstitutionType !== 'all') queryParams.institution_type = this.filterInstitutionType

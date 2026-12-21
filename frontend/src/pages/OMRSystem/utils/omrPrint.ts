@@ -1006,8 +1006,8 @@ export async function buildExamPackageHtml(options: ExamPackageOptions, eagleBas
 
   const formatAcademicYear = (val?: string | number) => {
     const str = String(val || '').trim()
-    if (!str || str === '1' || str === '0' || str.length < 4) {
-      return '1445هـ - 2024-2023م'
+    if (!str || str === '-' || str === '1' || str === '0' || str.length < 4) {
+      return ''
     }
     return str
   }
@@ -1025,12 +1025,14 @@ export async function buildExamPackageHtml(options: ExamPackageOptions, eagleBas
 
   const formatTimeLine2 = () => {
     const t = options.timeAllowed || ''
-    const d = options.examDate || '1445/11/10هـ - 2024/5/18م'
+    const d = options.examDate || ''
     if (t.includes('وحتى')) {
       const afterUntil = t.split('وحتى')[1].trim()
+      if (!d) return afterUntil
       if (d.includes(afterUntil)) return d
       return `${afterUntil} - ${d}`
     }
+    if (!d) return '11:30'
     if (d.includes('11:30')) return d
     return `11:30 - ${d}`
   }
@@ -1039,10 +1041,11 @@ export async function buildExamPackageHtml(options: ExamPackageOptions, eagleBas
     let st = (options.stageName || 'اختبار الشهادة الثانوية العامة (المراكز الفرعية-علمي)').trim()
     st = st.replace(/\s*للعام\s*الدراسي.*$/, '').trim()
     const rawYr = String(options.yearName || '').trim()
-    const yr = (!rawYr || rawYr === '1' || rawYr === '0' || rawYr.length < 4) ? '1445هـ - 2024-2023م' : rawYr
+    const yr = (!rawYr || rawYr === '-' || rawYr === '1' || rawYr === '0' || rawYr.length < 4) ? '' : rawYr
+    if (!yr) return st
 
-    const hijriMatch = yr.match(/(\d{4}\s*هـ?)/)
-    const hijriStr = hijriMatch ? hijriMatch[1].replace('ه', '') + 'هـ' : '1445هـ'
+    const hijriMatch = yr.match(/(\d{4}(?:\s*[-/]\s*\d{4})?)\s*هـ?/)
+    const hijriStr = hijriMatch ? `${hijriMatch[1].replace(/\s+/g, '')}هـ` : yr
     if (isEnglish) {
       return `${st} Academic Year ${hijriStr}`
     }
@@ -1051,7 +1054,8 @@ export async function buildExamPackageHtml(options: ExamPackageOptions, eagleBas
 
   const formatStageLine2 = () => {
     const rawYr = String(options.yearName || '').trim()
-    const yr = (!rawYr || rawYr === '1' || rawYr === '0' || rawYr.length < 4) ? '1445هـ - 2024-2023م' : rawYr
+    const yr = (!rawYr || rawYr === '-' || rawYr === '1' || rawYr === '0' || rawYr.length < 4) ? '' : rawYr
+    if (!yr) return ''
     const gregMatch = yr.match(/(\d{4}\s*[-/]\s*\d{4}\s*م?)/)
     if (gregMatch) {
       let g = gregMatch[1].trim()
@@ -1059,7 +1063,7 @@ export async function buildExamPackageHtml(options: ExamPackageOptions, eagleBas
       if (!g.startsWith('-')) g = '-' + g
       return g
     }
-    return '-2024-2023م'
+    return ''
   }
 
   // Exact Official Header Box (two-table architecture: Rows 1-5 Top Section + Row 6 Bottom Student Bar)

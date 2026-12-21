@@ -56,10 +56,11 @@
                             </v-icon>
                           </v-avatar>
 
-                          <div class="flex-grow-1 min-w-0">
-                            <div class="d-flex align-center justify-space-between gap-1">
+                          <div class="flex-grow-1" style="min-width: 0;">
+                            <div class="d-flex align-center justify-space-between gap-2">
                               <span
                                 class="text-subtitle-2 font-weight-bold text-truncate d-block"
+                                style="min-width: 0;"
                                 :class="{
                                   'text-error': validatedOnce && !isSectionValid(item.id),
                                   'text-primary': activeStep1Section === item.id && (!validatedOnce || isSectionValid(item.id))
@@ -91,22 +92,6 @@
                 <!-- LEFT COLUMN: ACTIVE SECTION CONTENT (المحتوى يظهر في القائمة اليسرى)-->
                 <!-- ════════════════════════════════════════════════════════════ -->
                 <v-col cols="12" md="8" lg="8" style="min-width: 0;">
-                  <!-- Section Validation Alert Banner -->
-                  <v-alert
-                    v-if="validatedOnce && invalidSectionsCount > 0"
-                    type="error"
-                    variant="tonal"
-                    density="comfortable"
-                    class="rounded-xl mb-4"
-                    closable
-                  >
-                    <div class="d-flex align-center gap-2">
-                      <v-icon size="20">mdi-alert-circle-outline</v-icon>
-                      <span class="font-weight-bold text-body-2">
-                        توجد حقول إجبارية غير مكتملة في الأقسام المحددة باللون الأحمر ({{ invalidSectionsCount }} من 3 بحاجة للاستكمال).
-                      </span>
-                    </div>
-                  </v-alert>
                   <!-- Section 1: Academic Classification Scope -->
                   <div v-show="activeStep1Section === 1" class="section-group-card pa-6 rounded-2xl mb-6">
                     <div class="d-flex align-center gap-3 mb-4">
