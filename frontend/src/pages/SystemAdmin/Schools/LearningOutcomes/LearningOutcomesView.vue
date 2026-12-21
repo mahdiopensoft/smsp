@@ -219,9 +219,10 @@
         <template v-if="key === 'scope_type'">
           <v-chip
             size="small"
-            :color="item.scope_type === 'lesson' ? 'success' : 'indigo'"
+            :color="item.scope_type === 'lesson' ? 'success' : 'primary'"
             variant="tonal"
-            class="font-weight-bold"
+            label
+            class="font-weight-regular"
           >
             {{ item.scope_type === 'lesson' ? 'هدف درس' : 'هدف وحدة' }}
           </v-chip>
@@ -230,9 +231,10 @@
         <template v-else-if="key === 'target_group'">
           <v-chip
             size="small"
-            :color="item.is_suitable_for_deaf_mute ? 'teal-darken-1' : 'grey'"
-            :variant="item.is_suitable_for_deaf_mute ? 'flat' : 'tonal'"
-            class="font-weight-bold"
+            :color="item.is_suitable_for_deaf_mute ? 'info' : 'grey'"
+            variant="tonal"
+            label
+            class="font-weight-regular"
           >
             <v-icon start size="14">
               {{ item.is_suitable_for_deaf_mute ? 'mdi-ear-hearing-off' : 'mdi-account-school' }}
@@ -295,19 +297,7 @@ export default {
         { text: 'ذوي الاحتياجات الخاصة', value: 'special_needs' },
       ],
 
-      form: {
-        stage: null,
-        class_track: null,
-        school_subject: null,
-        unit: null,
-        lesson: null,
-        scope_type: 'lesson',
-        target_group: 'both',
-        code: '',
-        order: 1,
-        description: '',
-        is_suitable_for_deaf_mute: true,
-      },
+      form: { stage: null, class_track: null, school_subject: null, unit: null, lesson: null, scope_type: 'lesson', target_group: 'both', code: '', order: null, description: '', is_suitable_for_deaf_mute: true },
 
       headers: [
         { title: 'الرمز', key: 'code', align: 'start' },
@@ -340,6 +330,9 @@ export default {
       if (val === 'deaf_mute' || val === 'both') this.form.is_suitable_for_deaf_mute = true;
       else if (val === 'general') this.form.is_suitable_for_deaf_mute = false;
     },
+    'form.unit'() { if (!this.editingId) this.refreshOutcomeOrder(); },
+    'form.lesson'() { if (!this.editingId) this.refreshOutcomeOrder(); },
+    'form.scope_type'() { if (!this.editingId) this.refreshOutcomeOrder(); },
   },
   methods: {
     async getData(params = {}) {
@@ -408,22 +401,20 @@ export default {
       this.form.lesson = null;
     },
 
+    async refreshOutcomeOrder() {
+      if (this.editingId || !this.form.unit) { if (!this.editingId) this.form.order = null; return; }
+      const params = { unit: this.form.unit };
+      if (this.form.scope_type === 'lesson' && this.form.lesson) params.lesson = this.form.lesson;
+      try {
+        const resp = await api.get('/api/academic/school-learning-outcomes/next-order/', { params });
+        if (!this.editingId) this.form.order = resp?.data?.data?.next_order ?? resp?.data?.next_order ?? null;
+      } catch (err) { console.error('Error fetching next outcome order:', err); }
+    },
     openCreateDialog() {
       this.editingId = null;
-      this.form = {
-        stage: this.filterStage || null,
-        class_track: this.filterClassTrack || null,
-        school_subject: this.filterSubject || null,
-        unit: this.filterUnit || null,
-        lesson: null,
-        scope_type: 'lesson',
-        target_group: 'both',
-        code: '',
-        order: 1,
-        description: '',
-        is_suitable_for_deaf_mute: true,
-      };
+      this.form = { stage: this.filterStage || null, class_track: this.filterClassTrack || null, school_subject: this.filterSubject || null, unit: this.filterUnit || null, lesson: null, scope_type: 'lesson', target_group: 'both', code: '', order: null, description: '', is_suitable_for_deaf_mute: true };
       this.dialogOpen = true;
+      this.refreshOutcomeOrder();
     },
 
     editItem(item) {
@@ -456,7 +447,7 @@ export default {
           target_group: this.form.target_group,
           is_suitable_for_deaf_mute: this.form.is_suitable_for_deaf_mute,
           code: this.form.code || '',
-          order: this.form.order || 1,
+          order: this.form.order || null,
           description: this.form.description.trim(),
         };
         if (this.editingId) {

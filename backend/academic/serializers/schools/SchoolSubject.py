@@ -1,13 +1,29 @@
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from academic.models.schools.SchoolSubject import SchoolSubject
+from academic.utils.ordering import get_next_order, move_to_order, shift_for_insert
 from academic.utils.sync_validators import strip_sync_unique_validators, validate_drf_unique_sync_field
 from config.imports.viewmodel_core import DynamicFieldsModelSerializer
+
+
+def get_next_subject_order():
+    return get_next_order(SchoolSubject, 'subject_order')
 
 
 class SchoolSubjectSerializer(DynamicFieldsModelSerializer):
     code = serializers.CharField(source='subject_code', read_only=True)
     active = serializers.BooleanField(source='is_active', read_only=True)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        order_field = self.fields.get('subject_order')
+        if order_field is not None:
+            order_field.validators = [
+                v for v in order_field.validators
+                if not isinstance(v, UniqueValidator)
+            ]
 
     def to_internal_value(self, data):
         if hasattr(data, 'copy'):
@@ -19,6 +35,8 @@ class SchoolSubjectSerializer(DynamicFieldsModelSerializer):
                 data['subject_code'] = data['code']
             if 'active' in data and 'is_active' not in data:
                 data['is_active'] = data['active']
+            if 'subject_order' in data and data.get('subject_order') in ('', None):
+                data['subject_order'] = None
             for opt_field in ('subject_code', 'name_en', 'note'):
                 if opt_field in data and isinstance(data[opt_field], str):
                     cleaned = data[opt_field].strip()
@@ -29,6 +47,9 @@ class SchoolSubjectSerializer(DynamicFieldsModelSerializer):
         model = SchoolSubject
         fields = '__all__'
         read_only_fields = ['id', 'created_at', 'updated_at', 'deleted_at', 'is_deleted']
+        extra_kwargs = {
+            'subject_order': {'required': False, 'allow_null': True},
+        }
 
     def get_validators(self):
         return strip_sync_unique_validators(
@@ -97,24 +118,43 @@ class SchoolSubjectSerializer(DynamicFieldsModelSerializer):
                     "subject_code": _("كود المادة مسجل مسبقاً، يرجى اختيار كود فريد.")
                 })
 
-        # 4. التحقق من حدود وتفرد ترتيب المادة (subject_order)
-        subject_order = attrs.get('subject_order') if 'subject_order' in attrs else (self.instance.subject_order if self.instance else None)
-        if subject_order is not None:
-            if subject_order < 1 or subject_order > 1000:
+        # 4. التوليد التلقائي والتحقق من حدود ترتيب المادة (الإزاحة الآمنة تتم داخل create/update)
+        if 'subject_order' in attrs:
+            subject_order = attrs.get('subject_order')
+        elif self.instance:
+            subject_order = self.instance.subject_order
+        else:
+            subject_order = None
+
+        if subject_order is None:
+            if not self.instance:
+                attrs['subject_order'] = get_next_subject_order()
+            else:
                 raise serializers.ValidationError({
-                    "subject_order": _("ترتيب المادة يجب أن يكون بين 1 و 1000.")
+                    "subject_order": _("ترتيب المادة مطلوب عند التعديل.")
                 })
-            qs_order = SchoolSubject.objects.filter(
-                subject_order=subject_order,
-                is_deleted=False
-            )
-            if instance_id:
-                qs_order = qs_order.exclude(id=instance_id)
-            if qs_order.exists():
-                raise serializers.ValidationError({
-                    "subject_order": _("ترتيب المادة مسجل مسبقاً، يرجى اختيار ترتيب آخر.")
-                })
+        elif subject_order < 1 or subject_order > 1000:
+            raise serializers.ValidationError({
+                "subject_order": _("ترتيب المادة يجب أن يكون بين 1 و 1000.")
+            })
 
         validate_drf_unique_sync_field(SchoolSubject, self.instance, attrs, 'control_id', _("معرف الكنترول مسجل مسبقاً لمادة أخرى."))
         return attrs
+
+    def create(self, validated_data):
+        with transaction.atomic():
+            target_order = validated_data.get('subject_order')
+            if target_order is None:
+                target_order = get_next_subject_order()
+                validated_data['subject_order'] = target_order
+            else:
+                shift_for_insert(SchoolSubject, 'subject_order', target_order)
+            return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        with transaction.atomic():
+            new_order = validated_data.pop('subject_order', None)
+            if new_order is not None and new_order != instance.subject_order:
+                move_to_order(SchoolSubject, 'subject_order', instance, new_order)
+            return super().update(instance, validated_data)
 

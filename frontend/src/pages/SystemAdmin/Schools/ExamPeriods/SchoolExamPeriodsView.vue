@@ -70,7 +70,8 @@
             size="small"
             :color="item.is_active ? 'success' : 'error'"
             variant="tonal"
-            class="font-weight-bold"
+            label
+            class="font-weight-regular"
           >
             {{ item.is_active ? 'مفعل' : 'معطل' }}
           </v-chip>
@@ -138,8 +139,21 @@ export default {
       }
     },
 
-    createItem() {
-      this.data = { order: 1, is_active: true };
+    async createItem() {
+      let nextOrder = null;
+      try {
+        const params = {};
+        if (this.filterAcademicYear) params.academic_year = this.filterAcademicYear;
+        const resp = await this.$axios.get(`${this.url}next-order/`, { params });
+        nextOrder = resp?.data?.data?.next_order ?? resp?.data?.next_order ?? null;
+      } catch (err) {
+        console.error("Error fetching next exam period order:", err);
+      }
+      this.data = {
+        order: nextOrder,
+        is_active: true,
+        academic_year: this.filterAcademicYear || null,
+      };
       this.drawer = true;
     },
 

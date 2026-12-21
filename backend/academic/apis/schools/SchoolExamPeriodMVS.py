@@ -1,7 +1,9 @@
+from OpenSoftCoreV41.utils.helpers.exceptions.response_handler import ResponseHandler
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from academic.models.schools.SchoolExamPeriod import SchoolExamPeriod
-from academic.serializers.schools.SchoolExamPeriod import SchoolExamPeriodSerializer
+from academic.serializers.schools.SchoolExamPeriod import SchoolExamPeriodSerializer, get_next_exam_period_order
 from django.db.models import Q
+from rest_framework.decorators import action
 
 class SchoolExamPeriodMVS(AllMVS):
     queryset = SchoolExamPeriod.objects.select_related('academic_year').all()
@@ -42,4 +44,11 @@ class SchoolExamPeriodMVS(AllMVS):
                 Q(code__icontains=search)
             )
 
-        return qs.order_by('order', 'id')
+        return qs.order_by('academic_year_id', 'order', 'id')
+
+    @action(detail=False, methods=['get'], url_path='next-order')
+    def next_order(self, request):
+        """Return the next available exam period order within the given academic year (or global)."""
+        raw_year = request.query_params.get('academic_year') or request.query_params.get('fk_year')
+        year_id = int(str(raw_year).strip()) if raw_year and str(raw_year).strip().isdigit() else None
+        return ResponseHandler.success(data={"next_order": get_next_exam_period_order(year_id)})

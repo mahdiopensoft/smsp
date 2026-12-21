@@ -118,18 +118,7 @@
     <div class="main-card rounded-2xl overflow-hidden mb-8">
       <custom-data-table :headers="headers" :items="items" :getData="getData" :customLoading="loading"
         class="bg-transparent qb-bank-table" :hasFilter="false" :log="false" :restore="false" :showSelect="false"
-        :actionList="(item) => [
-          { title_ar: 'معاينة التفاصيل ومسار الاعتماد', title_en: 'Preview', click: () => viewQuestion(item) },
-          { title_ar: 'سجل الاعتماد والتدقيق', title_en: 'Audit Log', click: () => openAuditDialog(item) },
-          ...(canEditItem(item) ? [{ title_ar: 'تعديل السؤال', title_en: 'Edit Question', click: () => editQuestion(item) }] : []),
-          ...(canSubmitItem(item) ? [{ title_ar: item.status === 'مرفوض' ? 'إعادة الإرسال للمراجعة' : 'تقديم للمراجعة', title_en: 'Submit for Review', click: () => submitForReview(item) }] : []),
-          { title_ar: 'استنساخ السؤال', title_en: 'Duplicate', click: () => duplicateQuestion(item) },
-          ...(item.status === 'معتمد' ? [{ title_ar: `إنشاء إصدار جديد (v${(item.version_number || 1) + 1})`, title_en: 'New Version', click: () => createQuestionVersion(item) }] : []),
-          ...(!['قيد المراجعة', 'معتمد'].includes(item.status) ? [
-            ...(item.status !== 'مؤرشف' ? [{ title_ar: 'أرشفة السؤال', title_en: 'Archive', click: () => archiveQuestion(item) }] : [{ title_ar: 'استعادة من الأرشيف', title_en: 'Restore', click: () => restoreQuestion(item) }]),
-            { title_ar: 'نقل للمهملات', title_en: 'Delete', click: () => openDeleteDialog(item) },
-          ] : []),
-        ]">
+        :actionList="true">
         <template v-slot:header-actions>
           <div class="d-flex align-center gap-2 flex-wrap">
             <v-btn-toggle
@@ -189,6 +178,10 @@
 
           <template v-else-if="key === 'defaultMark'">
             <span class="text-body-2">{{ item.defaultMark || 1 }}</span>
+          </template>
+
+          <template v-else-if="key === 'actions'">
+            <row-actions-menu :actions="getRowActions(item)" />
           </template>
         </template>
       </custom-data-table>
@@ -517,6 +510,7 @@
         />
 
         <div class="d-flex align-center gap-2 ms-auto">
+          <custom-btn v-if="selectedQuestion && canDeleteItem(selectedQuestion)" type="del" label="حذف السؤال" variant="tonal" color="error" :click="() => { const q = selectedQuestion; viewDialog = false; openDeleteDialog(q); }" />
           <custom-btn
             v-if="selectedQuestion && canEditItem(selectedQuestion)"
             type="update"
@@ -541,6 +535,10 @@
     <!-- Delete Confirmation Modal -->
     <DeleteDialog v-model="deleteDialog" title="تأكيد الحذف"
       message="هل أنت متأكد من حذف هذا السؤال؟ سيتم نقله إلى سلة المحذوفات." @confirm-delete="executeDelete" />
+    <CustomDialog v-model="versionDialog" title="إنشاء إصدار جديد للسؤال" width="520" height="auto">
+      <custom-text-note v-model="versionReason" label="سبب إنشاء الإصدار الجديد" placeholder="مثال: تصحيح صياغة السؤال أو تحديث الإجابة النموذجية..." :rows="3" />
+      <template #actions><custom-btn type="cancel" variant="text" label="إلغاء" :click="() => versionDialog = false" /><custom-btn type="save" color="primary" label="إنشاء الإصدار" :loading="versionSaving" :click="confirmCreateVersion" /></template>
+    </CustomDialog>
 
     <!-- Dedicated Audit & History Dialog (Shared Clean Component Without Workflow Stepper) -->
     <QuestionAuditDialog
@@ -559,6 +557,7 @@
 import { bankService } from "@/services/bankService";
 import { academicService } from "@/services/academicService";
 import QuestionAuditDialog from "@/pages/QuestionReview/components/QuestionAuditDialog.vue";
+import RowActionsMenu from "@/components/RowActionsMenu.vue";
 import { parseScientificMarkup } from "@/utils/scientificRenderer";
 import shared from "external-components";
 
@@ -566,6 +565,7 @@ export default {
   name: "QuestionBankView",
   components: {
     QuestionAuditDialog,
+    RowActionsMenu,
   },
 
   data() {
@@ -630,7 +630,7 @@ export default {
 
       // Dialogs
       viewDialog: false,
-      deleteDialog: false,
+      deleteDialog: false, versionDialog: false, versionQuestion: null, versionReason: "", versionSaving: false,
       selectedQuestion: null,
       questionToDelete: null,
       deleteLoading: false,
@@ -667,9 +667,10 @@ export default {
   computed: {
     isAdminUser() {
       try {
+        if (this.$state?.is_super_user === true || this.$state?.is_manager === true) return true;
         const authStore = shared?.useAuthStore?.();
         const u = authStore?.user || JSON.parse(localStorage.getItem("user") || "null");
-        return Boolean(u?.is_superuser || u?.is_manager);
+        return Boolean(u?.is_superuser === true || u?.is_manager === true || u?.ib === true || u?.iv === true);
       } catch {
         return false;
       }
@@ -982,6 +983,26 @@ export default {
       }
     },
 
+    getRowActions(item) {
+      const list = [
+        { title: 'معاينة التفاصيل ومسار الاعتماد', icon: 'mdi-eye-outline', color: 'primary', click: () => this.viewQuestion(item) },
+        { title: 'سجل الاعتماد والتدقيق', icon: 'mdi-history', color: 'secondary', click: () => this.openAuditDialog(item) },
+      ];
+      if (this.canEditItem(item)) list.push({ title: 'تعديل السؤال', icon: 'mdi-square-edit-outline', color: 'primary', click: () => this.editQuestion(item) });
+      if (this.canSubmitItem(item)) list.push({ title: item.status === 'مرفوض' ? 'إعادة الإرسال للمراجعة' : 'تقديم للمراجعة', icon: 'mdi-send-outline', color: 'info', click: () => this.submitForReview(item) });
+      list.push({ title: 'استنساخ السؤال', icon: 'mdi-content-copy', color: 'secondary', click: () => this.duplicateQuestion(item) });
+      if (item.status === 'معتمد') list.push({ title: `إنشاء إصدار جديد (v${(item.version_number || 1) + 1})`, icon: 'mdi-source-branch', color: 'primary', click: () => this.createQuestionVersion(item) });
+      if (item.status !== 'قيد المراجعة') {
+        list.push(item.status !== 'مؤرشف' ? { title: 'أرشفة السؤال', icon: 'mdi-archive-outline', color: 'warning', click: () => this.archiveQuestion(item) } : { title: 'استعادة من الأرشيف', icon: 'mdi-archive-arrow-up-outline', color: 'success', click: () => this.restoreQuestion(item) });
+      }
+      if (this.canDeleteItem(item)) list.push({ title: 'حذف (نقل للمهملات)', icon: 'mdi-delete-outline', color: 'error', danger: true, click: () => this.openDeleteDialog(item) });
+      return list;
+    },
+
+    canDeleteItem(question) {
+      return Boolean(question) && question.status !== 'معتمد' && (question.status !== 'قيد المراجعة' || this.isAdminUser);
+    },
+
     openDeleteDialog(question) {
       this.questionToDelete = question;
       this.deleteDialog = true;
@@ -1045,17 +1066,13 @@ export default {
       }
     },
 
-    async createQuestionVersion(question) {
-      const reason = prompt("يرجى كتابة سبب إنشاء إصدار جديد:");
-      if (reason === null) return;
-      try {
-        const res = await bankService.createQuestionVersion(question.id, { reason });
-        this.$alert("success", { message: "تم إنشاء الإصدار الجديد بنجاح" });
-        await this.fetchData();
-      } catch (err) {
-        this.$alert("errorData", { message: "حدث خطأ أثناء إنشاء الإصدار الجديد" });
-        console.error(err);
-      }
+    createQuestionVersion(question) { this.versionQuestion = question; this.versionReason = ""; this.versionDialog = true; },
+    async confirmCreateVersion() {
+      if (!this.versionQuestion) return;
+      this.versionSaving = true;
+      try { await bankService.createQuestionVersion(this.versionQuestion.id, { reason: this.versionReason.trim() }); this.versionDialog = false; this.$alert("success", { message: "تم إنشاء الإصدار الجديد بنجاح" }); await this.fetchData(); }
+      catch (err) { this.$alert("errorData", { message: "حدث خطأ أثناء إنشاء الإصدار الجديد" }); console.error(err); }
+      finally { this.versionSaving = false; }
     },
 
     canEditItem(item) {

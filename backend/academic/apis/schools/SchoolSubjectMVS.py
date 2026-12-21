@@ -1,8 +1,10 @@
+from OpenSoftCoreV41.utils.helpers.exceptions.response_handler import ResponseHandler
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from academic.choices.school_choices import normalize_stage_value
 from academic.models.schools.SchoolSubject import SchoolSubject
-from academic.serializers.schools.SchoolSubject import SchoolSubjectSerializer
+from academic.serializers.schools.SchoolSubject import SchoolSubjectSerializer, get_next_subject_order
 from django.db.models import Q
+from rest_framework.decorators import action
 
 
 def _parse_bool_param(val):
@@ -90,3 +92,8 @@ class SchoolSubjectMVS(AllMVS):
             )
 
         return qs.order_by('subject_order', 'id').distinct()
+
+    @action(detail=False, methods=['get'], url_path='next-order')
+    def next_order(self, request):
+        """Return the next available subject_order among active school subjects."""
+        return ResponseHandler.success(data={"next_order": get_next_subject_order()})

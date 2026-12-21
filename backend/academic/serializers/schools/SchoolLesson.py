@@ -1,25 +1,55 @@
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 from academic.models.schools.SchoolLesson import SchoolLesson
+from academic.utils.ordering import get_next_order, move_to_order, shift_for_insert
 from config.imports.viewmodel_core import DynamicFieldsModelSerializer
+
+
+def get_next_lesson_order(unit_id=None):
+    return get_next_order(SchoolLesson, 'order')
+
 
 class SchoolLessonSerializer(DynamicFieldsModelSerializer):
     unit_name = serializers.CharField(source='unit.name_ar', read_only=True)
+    class_track_name = serializers.SerializerMethodField(read_only=True)
     subject_name = serializers.SerializerMethodField(read_only=True)
     subject = serializers.SerializerMethodField(read_only=True)
     stage = serializers.SerializerMethodField(read_only=True)
     class_track = serializers.SerializerMethodField(read_only=True)
     semester = serializers.SerializerMethodField(read_only=True)
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._order_shift_notice = None
+        order_field = self.fields.get('order')
+        if order_field is not None:
+            order_field.validators = [
+                v for v in order_field.validators
+                if not isinstance(v, UniqueValidator)
+            ]
+
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        if self._order_shift_notice:
+            ret['order_shift_notice'] = self._order_shift_notice
+        return ret
+
     class Meta:
         model = SchoolLesson
         fields = '__all__'
         read_only_fields = ['id', 'created_at', 'updated_at', 'deleted_at', 'is_deleted']
+        extra_kwargs = {
+            'order': {'required': False, 'allow_null': True},
+        }
 
     def to_internal_value(self, data):
         data = data.copy() if hasattr(data, 'copy') else dict(data)
         if 'subject' in data and not data.get('school_subject'):
             data['school_subject'] = data.get('subject')
+        if 'order' in data and data.get('order') in ('', None):
+            data['order'] = None
         return super().to_internal_value(data)
 
     def validate(self, attrs):
@@ -44,15 +74,55 @@ class SchoolLessonSerializer(DynamicFieldsModelSerializer):
         if qs_name.exists():
             raise serializers.ValidationError({'name_ar': _("هذا الدرس مسجل مسبقاً في نفس الوحدة الدراسية.")})
 
-        order = attrs.get('order') if 'order' in attrs else getattr(self.instance, 'order', None)
-        if order is not None:
-            qs_order = SchoolLesson.objects.filter(unit_id=unit_id, order=order, is_deleted=False)
-            if instance_id:
-                qs_order = qs_order.exclude(id=instance_id)
-            if qs_order.exists():
-                raise serializers.ValidationError({'order': _(f"ترتيب الدرس ({order}) مستخدم مسبقاً في نفس الوحدة الدراسية.")})
+        if 'order' in attrs:
+            order = attrs.get('order')
+        elif self.instance:
+            order = self.instance.order
+        else:
+            order = None
+
+        if order is None:
+            if not self.instance:
+                attrs['order'] = get_next_lesson_order()
+            else:
+                raise serializers.ValidationError({'order': _("ترتيب الدرس مطلوب عند التعديل.")})
+        elif order < 1 or order > 1000:
+            raise serializers.ValidationError({'order': _("ترتيب الدرس يجب أن يكون بين 1 و 1000.")})
 
         return attrs
+
+    def create(self, validated_data):
+        with transaction.atomic():
+            target_order = validated_data.get('order')
+            if target_order is None:
+                target_order = get_next_lesson_order()
+                validated_data['order'] = target_order
+                occupant = None
+            else:
+                occupant = shift_for_insert(SchoolLesson, 'order', target_order)
+            if occupant:
+                self._order_shift_notice = (
+                    f"الترتيب ({target_order}) كان مخصصاً للدرس «{occupant.name_ar}»؛ "
+                    f"تم حفظ الدرس في الترتيب ({target_order}) وإزاحة الدروس التالية تلقائياً."
+                )
+            return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        with transaction.atomic():
+            new_order = validated_data.pop('order', None)
+            if new_order is not None and new_order != instance.order:
+                occupant = move_to_order(SchoolLesson, 'order', instance, new_order)
+                if occupant:
+                    self._order_shift_notice = (
+                        f"الترتيب ({new_order}) كان مخصصاً للدرس «{occupant.name_ar}»؛ "
+                        f"تم نقل الدرس إلى الترتيب ({new_order}) وإزاحة الدروس المتأثرة تلقائياً."
+                    )
+            return super().update(instance, validated_data)
+
+    def get_class_track_name(self, obj):
+        if obj.unit and obj.unit.class_subject and getattr(obj.unit.class_subject, 'class_track', None):
+            return str(obj.unit.class_subject.class_track)
+        return None
 
     def get_subject_name(self, obj):
         if obj.school_subject:

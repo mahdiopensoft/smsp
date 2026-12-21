@@ -1,7 +1,9 @@
+from OpenSoftCoreV41.utils.helpers.exceptions.response_handler import ResponseHandler
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from academic.models.universities.UniversitySemester import UniversitySemester
-from academic.serializers.universities.UniversitySemester import UniversitySemesterSerializer
+from academic.serializers.universities.UniversitySemester import UniversitySemesterSerializer, get_next_semester_order
 from django.db.models import Q
+from rest_framework.decorators import action
 
 class UniversitySemesterMVS(AllMVS):
     queryset = UniversitySemester.objects.all()
@@ -43,5 +45,10 @@ class UniversitySemesterMVS(AllMVS):
             )
 
         return qs.order_by('order', 'id')
+
+    @action(detail=False, methods=['get'], url_path='next-order')
+    def next_order(self, request):
+        """Return the next available order among active semesters."""
+        return ResponseHandler.success(data={"next_order": get_next_semester_order()})
 
 SemesterMVS = UniversitySemesterMVS

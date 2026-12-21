@@ -1,11 +1,18 @@
+from OpenSoftCoreV41.utils.helpers.exceptions.response_handler import ResponseHandler
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from academic.choices.school_choices import normalize_stage_value
 from academic.models.schools.SchoolUnit import SchoolUnit
-from academic.serializers.schools.SchoolUnit import SchoolUnitSerializer
+from academic.serializers.schools.SchoolUnit import SchoolUnitSerializer, get_next_unit_order
 from django.db.models import Q
+from rest_framework.decorators import action
 
 class SchoolUnitMVS(AllMVS):
-    queryset = SchoolUnit.objects.select_related('school_subject', 'class_subject', 'semester').all()
+    queryset = SchoolUnit.objects.select_related(
+        'school_subject',
+        'class_subject__class_track__level',
+        'class_subject__class_track__track',
+        'semester',
+    ).all()
     serializer_class = SchoolUnitSerializer
     fields_4_search = ['name_ar', 'name_en', 'school_subject__name_ar']
     enable_actions = [
@@ -55,3 +62,8 @@ class SchoolUnitMVS(AllMVS):
             )
 
         return qs.order_by('order', 'id').distinct()
+
+    @action(detail=False, methods=['get'], url_path='next-order')
+    def next_order(self, request):
+        """Return the next globally unique unit order across active school units."""
+        return ResponseHandler.success(data={"next_order": get_next_unit_order()})
