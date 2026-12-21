@@ -156,6 +156,7 @@
       height="auto"
       persistent
     >
+      <v-form ref="exclusionFormRef" @submit.prevent>
       <div class="pa-4 pa-md-5">
         <!-- ── Section 1: Hierarchy Context Selection Bar ── -->
         <v-card class="main-card pa-4 rounded-xl border-subtle mb-4" elevation="0">
@@ -166,19 +167,21 @@
               name="LocalTextOption"
               :objects="institutionTypeOptions"
               cols="6"
-              label="نوع المؤسسة التعليمية *"
+              label="نوع المؤسسة التعليمية"
               icon="domain"
               :add="false"
+              :rules="[$required]"
               @update:model-value="onInstitutionTypeChange"
             />
 
             <auto-list
               v-model="selectedYearId"
               name="AcademicYear"
-              placeholder="العام الدراسي المستهدف *"
+              placeholder="العام الدراسي المستهدف"
               label="العام الدراسي"
               cols="6"
               :add="false"
+              :rules="[$required]"
               @update:model-value="onYearOrSubjectChange"
             />
           </v-row>
@@ -195,6 +198,7 @@
                   label="المرحلة الدراسية"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                   @update:model-value="onStageChange"
                 />
               </v-col>
@@ -203,10 +207,11 @@
                   v-model="selectedClassTrackId"
                   name="SchoolClassTrack"
                   :param="selectedStageId"
-                  placeholder="الصف والمسار الدراسي *"
+                  placeholder="الصف والمسار الدراسي"
                   label="الصف والمسار"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                   :disabled="!selectedStageId"
                   @update:model-value="onClassTrackChange"
                 />
@@ -216,10 +221,11 @@
                   v-model="selectedSubjectId"
                   name="Subject"
                   :param="selectedClassTrackId"
-                  placeholder="المادة الدراسية *"
+                  placeholder="المادة الدراسية"
                   label="المادة الدراسية"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                   :disabled="!selectedClassTrackId"
                   @update:model-value="onYearOrSubjectChange"
                 />
@@ -236,6 +242,7 @@
                   label="الكلية"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                   @update:model-value="onCollegeChange"
                 />
               </v-col>
@@ -248,6 +255,7 @@
                   label="القسم"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                   :disabled="!selectedCollegeId"
                   @update:model-value="onDepartmentChange"
                 />
@@ -261,6 +269,7 @@
                   label="التخصص"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                   :disabled="!selectedCollegeId && !selectedDepartmentId"
                   @update:model-value="onSpecializationChange"
                 />
@@ -270,10 +279,11 @@
                   v-model="selectedSemesterSubjectId"
                   name="SemesterSubject"
                   :param="selectedSpecializationId"
-                  placeholder="مقرر الفصل الجامعي *"
+                  placeholder="مقرر الفصل الجامعي"
                   label="المقرر الجامعي"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                   :disabled="!selectedSpecializationId"
                   @update:model-value="onYearOrSubjectChange"
                 />
@@ -290,6 +300,7 @@
                   label="المجال"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                   @update:model-value="onInstituteFieldChange"
                 />
               </v-col>
@@ -302,6 +313,7 @@
                   label="نظام التدريب"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                   :disabled="!selectedInstituteFieldId"
                   @update:model-value="onInstituteEduSystemChange"
                 />
@@ -315,6 +327,7 @@
                   label="التخصص"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                   :disabled="!selectedInstituteEducationSystemId"
                   @update:model-value="onInstituteSpecChange"
                 />
@@ -328,6 +341,7 @@
                   label="الخطة"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                   :disabled="!selectedInstituteSpecializationId"
                   @update:model-value="onInstituteCurriculumChange"
                 />
@@ -337,10 +351,11 @@
                   v-model="selectedInstituteSubjectId"
                   name="InstituteSubject"
                   :param="selectedInstituteCurriculumId"
-                  placeholder="المادة التدريبية *"
+                  placeholder="المادة التدريبية"
                   label="المادة التدريبية"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                   :disabled="!selectedInstituteCurriculumId"
                   @update:model-value="onYearOrSubjectChange"
                 />
@@ -349,17 +364,17 @@
           </v-row>
 
           <!-- Decree / Ministerial Reason Field -->
-          <div class="mt-3 pt-3 border-t-subtle">
-            <v-text-field
-              v-model="decreeReason"
-              label="رقم القرار / التعميم أو مبرر الحذف (قرار وزاري / تعميم قطاع التعليم)"
-              variant="outlined"
-              density="compact"
-              color="primary"
-              prepend-inner-icon="mdi-file-document-edit-outline"
-              placeholder="مثال: تعميم وزاري رقم (14) للعام الدراسي 2025/2026 باستبعاد الموضوعات الإثرائية"
-              hide-details
-            />
+          <div class="mt-2 pt-2 border-t-subtle">
+            <v-row dense>
+              <custom-text-field
+                v-model="decreeReason"
+                label="رقم القرار / التعميم أو مبرر الحذف (قرار وزاري / تعميم قطاع التعليم)"
+                icon="file-document-edit-outline"
+                placeholder="مثال: تعميم وزاري رقم (14) للعام الدراسي 2025/2026 باستبعاد الموضوعات الإثرائية"
+                cols="12"
+                :hideDetails="true"
+              />
+            </v-row>
           </div>
         </v-card>
 
@@ -394,98 +409,98 @@
 
         <!-- D. Active Curriculum Tree Panel -->
         <div v-else>
-          <!-- Summary Counts & Bulk Toggle Actions -->
-          <div class="tree-summary-bar d-flex align-center justify-space-between flex-wrap gap-3 mb-4 pa-3 rounded-xl border-subtle">
-            <div class="d-flex align-center gap-2 flex-wrap">
-              <v-chip color="primary" variant="tonal" size="small" class="font-weight-bold px-3">
-                <v-icon start size="15">mdi-book-multiple-outline</v-icon>
-                {{ treeData.length }} وحدات دراسية
-              </v-chip>
-              <v-chip
-                :color="excludedUnitsCount > 0 ? 'error' : 'grey-darken-1'"
-                :variant="excludedUnitsCount > 0 ? 'flat' : 'tonal'"
-                size="small"
-                class="font-weight-bold px-3"
-              >
-                <v-icon start size="15">mdi-folder-remove-outline</v-icon>
-                {{ excludedUnitsCount }} وحدات مستبعدة
-              </v-chip>
-              <v-chip color="indigo" variant="tonal" size="small" class="font-weight-bold px-3">
-                <v-icon start size="15">mdi-format-list-bulleted</v-icon>
-                {{ totalLessonsCount }} دروس وموضوعات
-              </v-chip>
-              <v-chip
-                :color="excludedLessonsCount > 0 ? 'error' : 'grey-darken-1'"
-                :variant="excludedLessonsCount > 0 ? 'flat' : 'tonal'"
-                size="small"
-                class="font-weight-bold px-3"
-              >
-                <v-icon start size="15">mdi-book-cancel-outline</v-icon>
-                {{ excludedLessonsCount }} دروس مستبعدة
-              </v-chip>
+          <!-- Unified Calm Summary Strip & Official Bulk Actions -->
+          <div class="tree-summary-bar d-flex align-center justify-space-between flex-wrap gap-3 mb-4 px-4 py-2 rounded-xl border-subtle">
+            <div class="ce-metrics-strip d-flex align-center flex-wrap">
+              <div class="ce-metric-item">
+                <v-icon size="16" color="primary">mdi-book-multiple-outline</v-icon>
+                <span class="ce-metric-num">{{ treeData.length }}</span>
+                <span class="ce-metric-lbl">وحدات دراسية</span>
+              </div>
+              <div class="ce-metric-item">
+                <v-icon size="16" :color="excludedUnitsCount > 0 ? 'error' : 'medium-emphasis'">mdi-folder-remove-outline</v-icon>
+                <span class="ce-metric-num" :class="{ 'text-error': excludedUnitsCount > 0 }">{{ excludedUnitsCount }}</span>
+                <span class="ce-metric-lbl">وحدات مستبعدة</span>
+              </div>
+              <div class="ce-metric-item">
+                <v-icon size="16" color="primary">mdi-format-list-bulleted</v-icon>
+                <span class="ce-metric-num">{{ totalLessonsCount }}</span>
+                <span class="ce-metric-lbl">دروس وموضوعات</span>
+              </div>
+              <div class="ce-metric-item">
+                <v-icon size="16" :color="excludedLessonsCount > 0 ? 'error' : 'medium-emphasis'">mdi-book-cancel-outline</v-icon>
+                <span class="ce-metric-num" :class="{ 'text-error': excludedLessonsCount > 0 }">{{ excludedLessonsCount }}</span>
+                <span class="ce-metric-lbl">دروس مستبعدة</span>
+              </div>
             </div>
 
             <div class="d-flex align-center gap-2">
               <custom-btn
-                type="show"
-                label="استبعاد كافة الوحدات"
-                icon="mdi-folder-remove-outline"
+                label="استبعاد الكل"
+                icon="folder-remove-outline"
                 color="error"
-                variant="tonal"
-                class="font-weight-bold"
+                variant="outlined"
                 :click="excludeAll"
               />
               <custom-btn
-                type="show"
-                label="تضمين الكل (إلغاء الاستبعاد)"
-                icon="mdi-check-all"
-                color="success"
-                variant="tonal"
-                class="font-weight-bold"
+                label="تضمين الكل"
+                icon="check-all"
+                color="primary"
+                variant="outlined"
                 :click="includeAll"
               />
             </div>
           </div>
 
-          <!-- Units Cards List -->
-          <div class="d-flex flex-column gap-3 max-h-500 overflow-y-auto pe-1">
+          <!-- Units Cards List (Collapsible, collapsed by default, scrollable without clipping) -->
+          <div class="units-scroll-list d-flex flex-column gap-3 pe-1">
             <div
               v-for="unit in treeData"
               :key="unit.id"
               class="unit-card rounded-xl border-subtle transition-all"
               :class="{ 'unit-card--excluded': unit.is_excluded }"
             >
-              <!-- Unit Header -->
+              <!-- Collapsible Unit Header -->
               <div
-                class="unit-card__header pa-3 px-4 d-flex align-center justify-space-between flex-wrap gap-2 border-b-subtle"
-                :class="{ 'bg-red-50': unit.is_excluded, 'bg-slate-50': !unit.is_excluded }"
+                class="unit-card__header pa-3 px-4 d-flex align-center justify-space-between flex-wrap gap-2 cursor-pointer"
+                :class="{ 'border-b-subtle': isUnitExpanded(unit.id) }"
+                @click="toggleUnitExpand(unit.id)"
               >
                 <div class="d-flex align-center gap-3">
+                  <v-icon size="20" color="medium-emphasis" class="unit-chevron" :class="{ 'is-open': isUnitExpanded(unit.id) }">
+                    mdi-chevron-down
+                  </v-icon>
                   <v-avatar
                     size="34"
                     rounded="lg"
                     :color="unit.is_excluded ? 'error' : 'primary'"
-                    :variant="unit.is_excluded ? 'flat' : 'tonal'"
+                    variant="tonal"
                     class="font-weight-bold text-body-2"
                   >
                     {{ unit.order || '#' }}
                   </v-avatar>
                   <div>
-                    <div class="d-flex align-center gap-2">
-                      <h4
-                        class="text-subtitle-2 font-weight-bold mb-0"
-                        :class="{ 'text-error': unit.is_excluded, 'text-slate-900': !unit.is_excluded }"
-                      >
+                    <div class="d-flex align-center gap-2 flex-wrap">
+                      <h4 class="text-subtitle-2 font-weight-bold mb-0 text-high-emphasis">
                         {{ unit.name }}
                       </h4>
                       <v-chip
                         v-if="unit.is_excluded"
                         size="x-small"
                         color="error"
-                        variant="flat"
-                        class="font-weight-bold"
+                        variant="tonal"
+                        class="font-weight-medium"
                       >
                         مستبعدة بالكامل
+                      </v-chip>
+                      <v-chip
+                        v-else-if="getUnitExcludedLessonsCount(unit) > 0"
+                        size="x-small"
+                        color="error"
+                        variant="tonal"
+                        class="font-weight-medium"
+                      >
+                        {{ getUnitExcludedLessonsCount(unit) }} دروس مستبعدة
                       </v-chip>
                     </div>
                     <span class="text-caption text-medium-emphasis">
@@ -495,12 +510,9 @@
                 </div>
 
                 <!-- Unit Exclusion Switch -->
-                <div class="d-flex align-center gap-2">
-                  <span
-                    class="text-caption font-weight-bold"
-                    :class="unit.is_excluded ? 'text-error' : 'text-medium-emphasis'"
-                  >
-                    {{ unit.is_excluded ? 'الوحدة مستبعدة بالكامل من الاختبارات' : 'استبعاد كامل موضوعات الوحدة' }}
+                <div class="d-flex align-center gap-2" @click.stop>
+                  <span class="text-caption font-weight-medium text-medium-emphasis">
+                    {{ unit.is_excluded ? 'الوحدة مستبعدة بالكامل' : 'استبعاد كامل الوحدة' }}
                   </span>
                   <v-switch
                     v-model="unit.is_excluded"
@@ -513,8 +525,9 @@
                 </div>
               </div>
 
-              <!-- Unit Lessons Grid -->
-              <div class="pa-3">
+              <!-- Collapsible Unit Lessons Grid -->
+              <v-expand-transition>
+                <div v-show="isUnitExpanded(unit.id)" class="pa-3">
                 <div
                   v-if="!unit.lessons || unit.lessons.length === 0"
                   class="text-center py-2 text-medium-emphasis text-caption"
@@ -538,17 +551,14 @@
                     >
                       <div class="d-flex align-center gap-2 overflow-hidden">
                         <v-icon
-                          size="18"
-                          :color="lesson.is_excluded || unit.is_excluded ? 'error' : 'slate-500'"
+                          size="17"
+                          :color="lesson.is_excluded || unit.is_excluded ? 'error' : 'medium-emphasis'"
                         >
                           {{ lesson.is_excluded || unit.is_excluded ? 'mdi-close-circle-outline' : 'mdi-book-outline' }}
                         </v-icon>
                         <span
                           class="text-body-2 font-weight-medium text-truncate"
-                          :class="{
-                            'text-error text-decoration-line-through': lesson.is_excluded || unit.is_excluded,
-                            'text-slate-800': !lesson.is_excluded && !unit.is_excluded
-                          }"
+                          :class="lesson.is_excluded || unit.is_excluded ? 'text-medium-emphasis text-decoration-line-through' : 'text-high-emphasis'"
                         >
                           {{ lesson.name }}
                         </span>
@@ -557,9 +567,9 @@
                       <div class="d-flex align-center gap-2 flex-shrink-0" @click.stop>
                         <v-chip
                           size="x-small"
-                          :color="lesson.is_excluded || unit.is_excluded ? 'error' : 'teal'"
-                          :variant="lesson.is_excluded || unit.is_excluded ? 'flat' : 'tonal'"
-                          class="font-weight-bold"
+                          :color="lesson.is_excluded || unit.is_excluded ? 'error' : 'secondary'"
+                          variant="tonal"
+                          class="font-weight-medium"
                         >
                           {{ lesson.is_excluded || unit.is_excluded ? 'مستبعد' : 'مشمول' }}
                         </v-chip>
@@ -575,11 +585,13 @@
                     </div>
                   </v-col>
                 </v-row>
-              </div>
+                </div>
+              </v-expand-transition>
             </div>
           </div>
         </div>
       </div>
+      </v-form>
 
       <!-- Dialog Action Buttons -->
       <template #actions>
@@ -605,7 +617,7 @@
               color="primary"
               class="px-6 font-weight-bold shadow-sm"
               :loading="saving"
-              :disabled="!isSubjectSelected || treeData.length === 0"
+              :disabled="loadingTree || saving"
               :click="saveExclusions"
             />
           </div>
@@ -809,8 +821,10 @@ async function deleteExclusionItem(id) {
 // ══════════════════════════════════════════════════════════════════════════════
 // Dialog Management & Hierarchy Handlers
 // ══════════════════════════════════════════════════════════════════════════
+const exclusionFormRef = ref(null)
 function openExclusionDialog() {
   exclusionDialog.value = true
+  exclusionFormRef.value?.resetValidation?.()
   if (isSubjectSelected.value && treeData.value.length === 0) {
     onYearOrSubjectChange()
   }
@@ -887,7 +901,15 @@ function onInstituteCurriculumChange() {
   treeData.value = []
 }
 
+const expandedUnits = ref({})
+const hadExistingExclusions = ref(false)
+function isUnitExpanded(unitId) { return Boolean(expandedUnits.value[unitId]) }
+function toggleUnitExpand(unitId) { expandedUnits.value = { ...expandedUnits.value, [unitId]: !expandedUnits.value[unitId] } }
+function getUnitExcludedLessonsCount(unit) { return (unit?.lessons || []).filter(l => l.is_excluded).length }
+
 async function onYearOrSubjectChange() {
+  expandedUnits.value = {}
+  hadExistingExclusions.value = false
   if (!isSubjectSelected.value) {
     treeData.value = []
     return
@@ -908,6 +930,7 @@ async function onYearOrSubjectChange() {
     const res = await examsService.getCurriculumTreeForSubject(params)
     if (res && res.success) {
       treeData.value = res.tree || []
+      hadExistingExclusions.value = treeData.value.some(u => u.is_excluded || (u.lessons || []).some(l => l.is_excluded))
       const firstReason = res.tree.find(u => u.reason)?.reason || res.tree.flatMap(u => u.lessons || []).find(l => l.reason)?.reason
       if (firstReason && !decreeReason.value) {
         decreeReason.value = firstReason
@@ -950,29 +973,41 @@ function includeAll() {
 }
 
 async function saveExclusions() {
+  const validation = await exclusionFormRef.value?.validate?.()
+  if (validation && !validation.valid) return
+
   if (!selectedYearId.value) {
     if (proxy?.$alert) proxy.$alert('errorData', { message: 'يرجى تحديد العام الدراسي أولاً' })
+    return
+  }
+  if (!isSubjectSelected.value || treeData.value.length === 0) {
+    if (proxy?.$alert) proxy.$alert('errorData', { message: 'يرجى تحديد المادة أو المقرر الدراسي والتأكد من وجود وحدات ودروس قبل الحفظ.' })
+    return
+  }
+
+  const excluded_unit_ids = []
+  const excluded_lesson_ids = []
+  const scope_unit_ids = treeData.value.map(u => u.id)
+
+  for (const u of treeData.value) {
+    if (u.is_excluded) {
+      excluded_unit_ids.push(u.id)
+    } else if (u.lessons) {
+      for (const l of u.lessons) {
+        if (l.is_excluded) excluded_lesson_ids.push(l.id)
+      }
+    }
+  }
+
+  if (excluded_unit_ids.length === 0 && excluded_lesson_ids.length === 0 && !hadExistingExclusions.value) {
+    if (proxy?.$alert) {
+      proxy.$alert('errorData', { message: 'يرجى تحديد وحدة واحدة أو درس واحد على الأقل للاستبعاد قبل الحفظ.' })
+    }
     return
   }
 
   saving.value = true
   try {
-    const excluded_unit_ids = []
-    const excluded_lesson_ids = []
-    const scope_unit_ids = treeData.value.map(u => u.id)
-
-    for (const u of treeData.value) {
-      if (u.is_excluded) {
-        excluded_unit_ids.push(u.id)
-      } else if (u.lessons) {
-        for (const l of u.lessons) {
-          if (l.is_excluded) {
-            excluded_lesson_ids.push(l.id)
-          }
-        }
-      }
-    }
-
     const payload = {
       academic_year_id: selectedYearId.value,
       institution_type: institutionType.value,
@@ -997,9 +1032,12 @@ async function saveExclusions() {
     const res = await examsService.syncCurriculumExclusions(payload)
     if (res && res.success) {
       if (proxy?.$alert) {
+        const isClearedAll = excluded_unit_ids.length === 0 && excluded_lesson_ids.length === 0
         proxy.$alert('success', {
           title: 'تم الاعتماد بنجاح',
-          message: `تم حفظ المحذوفات بنجاح (${excluded_unit_ids.length} وحدات و ${excluded_lesson_ids.length} دروس). تم استبعادها من الاختبارات لهذا العام.`
+          message: isClearedAll
+            ? (res.message || 'تم إلغاء جميع المحذوفات السابقة وتضمين كافة وحدات ودروس المادة بنجاح.')
+            : `تم حفظ المحذوفات بنجاح (${excluded_unit_ids.length} وحدات و ${excluded_lesson_ids.length} دروس). تم استبعادها من الاختبارات لهذا العام.`
         })
       }
       exclusionDialog.value = false
@@ -1040,65 +1078,50 @@ async function saveExclusions() {
 }
 
 .tree-summary-bar {
-  background: #f8fafc !important;
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-}
-
-.unit-card {
   background: rgb(var(--v-theme-surface)) !important;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.02);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+  box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.06);
+}
+.ce-metrics-strip { gap: 4px 0; }
+.ce-metric-item {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px;
+  border-inline-end: 1px solid rgba(var(--v-theme-on-surface), 0.09);
+  font-size: 0.82rem;
+}
+.ce-metric-item:last-child { border-inline-end: none; }
+.ce-metric-num { font-weight: 700; color: rgb(var(--v-theme-on-surface)); }
+.ce-metric-lbl { font-size: 0.78rem; color: rgba(var(--v-theme-on-surface), 0.65); }
+.units-scroll-list {
+  max-height: 460px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.unit-card {
+  flex-shrink: 0;
+  background: rgb(var(--v-theme-surface)) !important;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.1) !important;
+  box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.06);
   overflow: hidden;
 }
-
+.unit-card__header { background: rgba(var(--v-theme-on-surface), 0.015); transition: background-color 0.2s ease; }
+.unit-card__header:hover { background: rgba(var(--v-theme-primary), 0.03); }
+.unit-chevron { transition: transform 0.22s ease; }
+.unit-chevron.is-open { transform: rotate(180deg); }
 .unit-card--excluded {
-  border-color: rgba(var(--v-theme-error), 0.45) !important;
+  border-color: rgba(var(--v-theme-error), 0.28) !important;
+  border-inline-start: 3px solid rgb(var(--v-theme-error)) !important;
 }
-
-.bg-slate-50 {
-  background: #f8fafc !important;
-}
-
-.bg-red-50 {
-  background: #fef2f2 !important;
-}
-
-.text-slate-800 {
-  color: #1e293b !important;
-}
-
-.text-slate-900 {
-  color: #0f172a !important;
-}
-
-.lesson-item {
-  background: rgb(var(--v-theme-surface));
-  user-select: none;
-}
-
-.lesson-item--included:hover {
-  background: #f1f5f9;
-}
-
+.lesson-item { background: rgb(var(--v-theme-surface)); user-select: none; }
+.lesson-item--included:hover { background: rgba(var(--v-theme-primary), 0.035); }
 .lesson-item--excluded {
-  background: #fef2f2 !important;
-  border-color: rgba(var(--v-theme-error), 0.35) !important;
+  background: rgba(var(--v-theme-error), 0.035) !important;
+  border-color: rgba(var(--v-theme-error), 0.22) !important;
 }
 
-.cursor-pointer {
-  cursor: pointer;
-}
-
-.max-h-500 {
-  max-height: 480px;
-}
-
+.cursor-pointer { cursor: pointer; }
 .gap-1 { gap: 4px; }
 .gap-2 { gap: 8px; }
 .gap-3 { gap: 12px; }
 .gap-4 { gap: 16px; }
-
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 </style>

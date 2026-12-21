@@ -609,7 +609,7 @@ import { useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
 import VueApexCharts from 'vue3-apexcharts'
 import { bankService } from '@/services/bankService'
-
+import { state } from '@/store/state'
 import DashboardNewChartsSection from '@/components/dashboard/DashboardNewChartsSection.vue'
 import DashboardOperationsSection from '@/components/dashboard/DashboardOperationsSection.vue'
 import DashboardCognitiveCharts from '@/components/dashboard/DashboardCognitiveCharts.vue'
@@ -618,7 +618,11 @@ const router = useRouter()
 const theme = useTheme()
 const instance = getCurrentInstance()
 
-const isDark = computed(() => Boolean(theme.global.current.value?.dark))
+const isDark = computed(() => {
+  if (theme.current?.value?.dark) return true
+  const name = String(state?.theme?.name_en || '').toLowerCase()
+  return Boolean(name && name !== 'lighttheme' && name !== 'light')
+})
 const loading = ref(false)
 const dashboardData = ref(null)
 const activeTab = ref('operations')
@@ -1560,43 +1564,26 @@ const activityIcon = (badge) => ({
 </style>
 
 <style>
-/* Soft off-white pearl canvas in Light Mode so every card & chart stands out clearly */
-.app-body-container:has(.dashboard-wrapper.is-light-mode) {
-  background-color: #eef2f8 !important;
+/* Soft off-white pearl canvas in Light Mode & full dark canvas in Dark Mode */
+.dashboard-wrapper {
+  margin: -16px; padding: 16px; min-height: calc(100% + 32px);
 }
-
-.dashboard-wrapper.is-light-mode {
-  margin: -16px;
-  padding: 16px;
-  min-height: calc(100% + 32px);
-  background: linear-gradient(180deg, #eef2f8 0%, #f4f7fc 100%);
-}
-
 @media (min-width: 960px) {
-  .dashboard-wrapper.is-light-mode {
-    margin: -24px;
-    padding: 24px;
-    min-height: calc(100% + 48px);
-  }
+  .dashboard-wrapper { margin: -24px; padding: 24px; min-height: calc(100% + 48px); }
 }
-
+.app-body-container:has(.dashboard-wrapper.is-light-mode) { background-color: #eef2f8 !important; }
+.dashboard-wrapper.is-light-mode { background: linear-gradient(180deg, #eef2f8 0%, #f4f7fc 100%); }
 .dashboard-wrapper.is-light-mode .main-card,
 .dashboard-wrapper.is-light-mode .stat-glass-card {
   background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%) !important;
   border: 1px solid #dce4f0 !important;
-  box-shadow:
-    0 10px 26px -8px rgba(15, 23, 42, 0.11),
-    0 3px 10px -2px rgba(15, 23, 42, 0.06) !important;
+  box-shadow: 0 10px 26px -8px rgba(15, 23, 42, 0.11), 0 3px 10px -2px rgba(15, 23, 42, 0.06) !important;
 }
-
 .dashboard-wrapper.is-light-mode .main-card:hover,
 .dashboard-wrapper.is-light-mode .stat-glass-card:hover {
   border-color: #bfd3ec !important;
-  box-shadow:
-    0 16px 34px -10px rgba(1, 116, 200, 0.14),
-    0 5px 14px -3px rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 16px 34px -10px rgba(1, 116, 200, 0.14), 0 5px 14px -3px rgba(15, 23, 42, 0.08) !important;
 }
-
 .dashboard-wrapper.is-light-mode .segmented-control,
 .dashboard-wrapper.is-light-mode .legend-item,
 .dashboard-wrapper.is-light-mode .legend-row,
@@ -1605,15 +1592,14 @@ const activityIcon = (badge) => ({
 .dashboard-wrapper.is-light-mode .exam-row-card,
 .dashboard-wrapper.is-light-mode .contrib-card:not(.is-first),
 .dashboard-wrapper.is-light-mode .rq-item:hover {
-  background-color: #f3f6fb !important;
-  border-color: #e2e8f2 !important;
+  background-color: #f3f6fb !important; border-color: #e2e8f2 !important;
 }
-
+.app-body-container:has(.dashboard-wrapper.is-dark-mode) { background-color: rgb(var(--v-theme-background)) !important; }
+.dashboard-wrapper.is-dark-mode { background: rgb(var(--v-theme-background)); }
 .dashboard-wrapper.is-dark-mode .main-card,
 .dashboard-wrapper.is-dark-mode .stat-glass-card {
-  border-color: rgba(255, 255, 255, 0.09) !important;
-  box-shadow:
-    0 12px 28px -8px rgba(0, 0, 0, 0.45),
-    0 4px 10px -2px rgba(0, 0, 0, 0.30) !important;
+  background: rgb(var(--v-theme-surface)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.45), 0 4px 10px -2px rgba(0, 0, 0, 0.30) !important;
 }
 </style>

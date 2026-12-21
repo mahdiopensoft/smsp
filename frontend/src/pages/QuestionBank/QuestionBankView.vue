@@ -175,31 +175,8 @@
 
           <template v-else-if="key === 'status'">
             <v-chip :color="getStatusColor(item.status)" variant="tonal" size="small" class="font-weight-bold">
-              {{ item.status === 'مرفوض' ? 'مُعاد للتعديل' : item.status }}
+              <span style="font-weight: 700 !important;">{{ item.status === 'مرفوض' ? 'مُعاد للتعديل' : item.status }}</span>
             </v-chip>
-          </template>
-
-          <template v-else-if="key === 'approval_stage'">
-            <div class="py-1">
-              <div class="text-caption font-weight-bold">
-                {{ item.approval_summary?.stage_badge_text || item.status }}
-              </div>
-              <div
-                v-if="item.status === 'قيد المراجعة' && item.approval_summary?.current_reviewer_name"
-                class="text-caption text-medium-emphasis"
-                style="font-size: 0.72rem !important;"
-              >
-                عند: {{ item.approval_summary.current_reviewer_name }}
-              </div>
-              <div
-                v-else-if="item.status === 'مرفوض' && (item.returned_reason || item.rejectionReason)"
-                class="text-caption text-error text-truncate"
-                style="max-width: 190px; font-size: 0.72rem !important;"
-                :title="item.returned_reason || item.rejectionReason"
-              >
-                {{ item.returned_reason || item.rejectionReason }}
-              </div>
-            </div>
           </template>
 
           <template v-else-if="key === 'difficulty'">
@@ -212,29 +189,6 @@
 
           <template v-else-if="key === 'defaultMark'">
             <span class="text-body-2">{{ item.defaultMark || 1 }}</span>
-          </template>
-
-          <template v-else-if="key === 'audit'">
-            <div
-              class="audit-table-cell py-1 px-2 rounded-lg cursor-pointer"
-              @click="openAuditDialog(item)"
-              title="انقر لعرض تفاصيل المنشئ وسجل التعديلات"
-            >
-              <div class="font-weight-bold text-caption text-truncate" style="max-width: 175px;">
-                {{ item.author_name || item.created_by_username || 'غير محدد' }}
-                <span v-if="item.edit_count > 0" class="text-warning-darken-1 ms-1">({{ item.edit_count }} تعديل)</span>
-              </div>
-              <div class="text-caption text-disabled" style="font-size: 0.72rem !important;">
-                {{ formatAuditDate(item.last_modified_at || item.created_at) }}
-                <span
-                  v-if="item.last_modified_by && item.last_modified_by !== item.author_name"
-                  class="text-warning-darken-1"
-                  :title="'آخر من عدّل: ' + item.last_modified_by"
-                >
-                  • {{ item.last_modified_by }}
-                </span>
-              </div>
-            </div>
           </template>
         </template>
       </custom-data-table>
@@ -706,8 +660,6 @@ export default {
         { title: "الصعوبة", key: "difficulty", sortable: true },
         { title: "الدرجة", key: "defaultMark", sortable: true, align: "center" },
         { title: "الحالة", key: "status", sortable: true },
-        { title: "مرحلة الاعتماد", key: "approval_stage", sortable: false },
-        { title: "المُنشئ وآخر تعديل", key: "audit", sortable: false },
       ],
     };
   },
