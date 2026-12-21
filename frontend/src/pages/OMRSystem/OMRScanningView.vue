@@ -17,13 +17,13 @@
     >
       <v-row dense class="align-center">
         <!-- 1. الاختبار والمادة -->
-        <v-col cols="12" sm="6" md="4">
+        <v-col cols="12" sm="6" lg="4">
           <auto-list
             v-model="selectedExamId"
             name="Exam"
             :param="examFilterParam"
             placeholder="اختر الاختبار والمادة *"
-            label="الاختبار والمادة الدراسية"
+            label="الاختبار والمادة"
             cols="12"
             :add="false"
             @update:model-value="onExamChange"
@@ -31,13 +31,13 @@
         </v-col>
 
         <!-- 2. المظروف الامتحاني الحقيقي للاختبار -->
-        <v-col cols="12" sm="6" md="4">
+        <v-col cols="12" sm="6" lg="4">
           <auto-list
             v-model="selectedRealEnvelopeId"
             name="LocalTextOption"
             :objects="realEnvelopeOptions"
             placeholder="اختر المظروف الامتحاني..."
-            label="المظروف الامتحاني (مظاريف الاختبار)"
+            label="المظروف الامتحاني"
             icon="package-variant-closed"
             cols="12"
             :add="false"
@@ -47,11 +47,11 @@
         </v-col>
 
         <!-- 3. قراءة / بحث سريع بباركود المظروف -->
-        <v-col cols="12" sm="6" md="2">
+        <v-col cols="12" sm="6" lg="2">
           <custom-text-field
             v-model="envelopeBarcodeSearch"
-            label="مسح / بحث باركود المظروف"
-            placeholder="ENV-... أو رقم المركز"
+            label="باركود المظروف"
+            placeholder="ENV-..."
             icon="barcode-scan"
             cols="12"
             :clearable="true"
@@ -61,13 +61,13 @@
         </v-col>
 
         <!-- 4. عدد الغائبين (وفق الحافظة - اختياري) -->
-        <v-col cols="12" sm="6" md="2">
+        <v-col cols="12" sm="6" lg="2">
           <custom-text-field
             v-model.number="currentEnvelope.absentCount"
             type="number"
             min="0"
             :max="currentEnvelope.expectedCount || 1000"
-            label="عدد الغائبين (حافظة)"
+            label="عدد الغائبين"
             icon="account-remove-outline"
             cols="12"
             :clearable="false"
@@ -78,12 +78,17 @@
       <!-- شريط بيانات المظروف الحقيقي المختار + أزرار الرفع والتشغيل -->
       <div class="d-flex align-center justify-space-between flex-wrap ga-3 pa-3 mt-2 rounded-xl border bg-surface" style="gap: 12px;">
         <div class="d-flex align-center flex-wrap ga-2" style="gap: 8px;">
+          <v-chip v-if="examDetails?.exam?.title" size="small" color="secondary" variant="tonal" label class="font-weight-regular">
+            <v-icon start size="15">mdi-file-document-outline</v-icon>
+            {{ examDetails.exam.title }}
+          </v-chip>
           <v-chip
             v-if="selectedRealEnvelope"
             size="small"
-            color="primary"
+            color="info"
             variant="tonal"
-            class="font-weight-bold font-mono"
+            label
+            class="font-weight-regular font-mono"
           >
             <v-icon start size="15">mdi-package-variant-closed</v-icon>
             {{ selectedRealEnvelope.envelope_code }}
@@ -93,7 +98,8 @@
             size="small"
             color="secondary"
             variant="tonal"
-            class="font-weight-bold"
+            label
+            class="font-weight-regular"
           >
             <v-icon start size="15">mdi-qrcode-scan</v-icon>
             مسح حر (تحديد تلقائي من QR الورقة)
@@ -149,23 +155,25 @@
 
           <custom-btn
             type="show"
-            :isIcon="true"
             label="سياسات التصحيح"
             title="سياسات التصحيح واحتساب الدرجات"
             icon="mdi-scale-balance"
             color="secondary"
-            variant="tonal"
+            variant="outlined"
+            density="comfortable"
+            class="font-weight-bold"
             :click="() => $router.push('/omr-scoring-policy')"
           />
 
           <custom-btn
             type="show"
-            :isIcon="true"
-            label="مراقبة الذكاء الاصطناعي"
+            label="مراقبة الأداء"
             title="مراقبة الأداء والذكاء الاصطناعي"
             icon="mdi-speedometer"
-            color="indigo"
-            variant="tonal"
+            color="info"
+            variant="outlined"
+            density="comfortable"
+            class="font-weight-bold"
             :click="() => (showTelemetryDialog = true)"
           />
         </div>
@@ -425,16 +433,16 @@
 
                       <!-- حالة سحب الورقة بالماسح (ديناميكية لحظية) -->
                       <template v-else-if="key === 'scan_status'">
-                        <v-chip v-if="item.scan_status === 'scanned'" size="small" color="success" variant="tonal" class="font-weight-bold">
+                        <v-chip v-if="item.scan_status === 'scanned'" size="small" color="success" variant="tonal" label class="font-weight-regular">
                           تم المسح والتصحيح
                         </v-chip>
-                        <v-chip v-else-if="item.scan_status === 'needs_review'" size="small" color="warning" variant="tonal" class="font-weight-bold">
+                        <v-chip v-else-if="item.scan_status === 'needs_review'" size="small" color="warning" variant="tonal" label class="font-weight-regular">
                           تدقيق بشري
                         </v-chip>
-                        <v-chip v-else-if="item.scan_status === 'missing'" size="small" color="error" variant="tonal" class="font-weight-bold">
+                        <v-chip v-else-if="item.scan_status === 'missing'" size="small" color="error" variant="tonal" label class="font-weight-regular">
                           ورقة مفقودة (عجز)
                         </v-chip>
-                        <v-chip v-else size="small" color="blue-grey" variant="tonal" class="font-weight-bold">
+                        <v-chip v-else size="small" color="secondary" variant="tonal" label class="font-weight-regular">
                           بانتظار السحب
                         </v-chip>
                       </template>
@@ -1228,6 +1236,7 @@ import api from '@/services/omr/client.js'
 import { submissionsAPI, gradebookAPI } from '@/services/omr/endpoints'
 import { examsService } from '@/services/examsService'
 import OMRTelemetryMonitor from './components/OMRTelemetryMonitor.vue'
+import { SCAN_STATUS_LABELS, mapSubmissionToSheet, filterSubmissionsByEnvelope, mergeDisplaySheets, formatFailureLabel } from './utils/omrScanningHydration'
 
 export default {
   name: 'OMRScanningView',
@@ -1266,16 +1275,17 @@ export default {
 
     const realEnvelopeOptions = computed(() => {
       const opts = [
-        { value: '__free__', text: 'مسح حر (تحديد تلقائي من QR الورقة)' },
+        { value: '__free__', text: 'مسح حر (تلقائي من QR)' },
       ]
-      for (const env of realEnvelopes.value) {
+      realEnvelopes.value.forEach((env, idx) => {
         const centerLabel = env.examCenterName || env.exam_center_name || 'مركز'
-        const codePart = env.examCenterCode ? ` (${env.examCenterCode})` : ''
+        const envCode = env.envelope_code ? ` [${env.envelope_code}]` : ''
+        const seqLabel = env.global_sequence || (idx + 1)
         opts.push({
           value: env.id,
-          text: `مظروف ${env.envelope_number} — ${centerLabel}${codePart} | ${env.seat_from} ← ${env.seat_to} (${env.students_count} طالب)`,
+          text: `مظروف ${seqLabel} — ${centerLabel}${envCode} (${env.students_count} طالب)`,
         })
-      }
+      })
       return opts
     })
 
@@ -1749,7 +1759,9 @@ export default {
         try {
           const u = new URL(path)
           finalUrl = `${u.pathname}${u.search || ''}`
-        } catch (e) {}
+        } catch (e) {
+          console.warn('Invalid image URL passed to resolveImageUrl:', e)
+        }
       }
       if (finalUrl.startsWith('/api/')) {
         const token = localStorage.getItem('token') || sessionStorage.getItem('token') || localStorage.getItem('access_token')
@@ -1810,34 +1822,25 @@ export default {
       generateEnvelopeBarcode()
     }
 
-    // Actual Scanned Sheets Count (Only real scanned sheets from OMR engine)
-    const actualScannedCount = computed(() => {
-      return batchResult.value?.sheets ? batchResult.value.sheets.length : 0
-    })
-
-    const reconciliationCalculated = computed(() => {
-      return actualScannedCount.value > 0
-    })
-
-    // Reconciliation Formula & Status (Based on real database & scanned count)
-    const discrepancyAmount = computed(() => {
-      const exp = Number(currentEnvelope.expectedCount) || 0
-      const actualTotal = actualScannedCount.value + (Number(currentEnvelope.absentCount) || 0)
-      return exp - actualTotal
-    })
-
-    const reconciliationStatus = computed(() => {
-      if (!reconciliationCalculated.value) return 'IDLE'
-      const diff = discrepancyAmount.value
-      if (diff === 0) return 'BALANCED'
-      if (diff > 0) return 'DEFICIT'
-      return 'SURPLUS'
-    })
-
-    // Sheets displayed in table (Real scanned sheets only)
-    const displaySheets = computed(() => {
-      return batchResult.value?.sheets || []
-    })
+    // Persisted DB submissions merged with live batch results
+    const savedSubmissions = ref([])
+    const fetchSavedSubmissions = async () => {
+      if (!selectedExamId.value) { savedSubmissions.value = []; return }
+      try {
+        const resp = await submissionsAPI.list({ exam: selectedExamId.value, page_size: 500 })
+        const rows = resp.data?.results || (Array.isArray(resp.data) ? resp.data : [])
+        savedSubmissions.value = rows.map(mapSubmissionToSheet)
+      } catch (err) {
+        console.warn('Failed to load saved submissions:', err)
+        savedSubmissions.value = []
+      }
+    }
+    const scopedSavedSubmissions = computed(() => filterSubmissionsByEnvelope(savedSubmissions.value, selectedRealEnvelope.value))
+    const displaySheets = computed(() => mergeDisplaySheets(batchResult.value?.sheets, scopedSavedSubmissions.value))
+    const actualScannedCount = computed(() => displaySheets.value.length)
+    const reconciliationCalculated = computed(() => actualScannedCount.value > 0)
+    const discrepancyAmount = computed(() => (Number(currentEnvelope.expectedCount) || 0) - (actualScannedCount.value + (Number(currentEnvelope.absentCount) || 0)))
+    const reconciliationStatus = computed(() => !reconciliationCalculated.value ? 'IDLE' : (discrepancyAmount.value === 0 ? 'BALANCED' : (discrepancyAmount.value > 0 ? 'DEFICIT' : 'SURPLUS')))
 
     const isNeedsReview = (s) => {
       const st = String(s?.status || '').toLowerCase()
@@ -1920,9 +1923,10 @@ export default {
       const raw = registeredStudents.value || []
       const sheets = displaySheets.value || []
 
+      const isMismatched = (s) => String(s?.error_message || '').includes('MISMATCHED_EXAM') || String(s?.student_name || '').includes('ورقة تابعة لاختبار آخر')
       const all = raw.map((student, idx) => {
         const sSeat = String(student.seat_number || '').trim()
-        const matched = sheets.find((s) => String(s.seat_number || '').trim() === sSeat)
+        const matched = sheets.find((s) => !isMismatched(s) && String(s.seat_number || '').trim() === sSeat)
         let status = 'waiting'
         if (matched) {
           if (String(matched.status || '').toLowerCase() === 'needs_review' || matched.needs_review || matched.error_message) {
@@ -1938,6 +1942,8 @@ export default {
           ...student,
           matchedSheet: matched || null,
           scan_status: status,
+          scan_status_label: SCAN_STATUS_LABELS[status] || status,
+          student_score: matched ? `${matched.score != null ? matched.score : 0} / ${matched.max_score || 40}` : '—',
         }
       })
 
@@ -1996,7 +2002,7 @@ export default {
       const all = (displaySheets.value || []).map((s, idx) => ({
         id: s.id || s.seat_number || s.filename || `scan_${idx}`,
         ...s,
-        roster_match: Boolean(s.seat_number && regSeats.has(String(s.seat_number).trim())),
+        roster_match: !String(s.error_message || '').includes('MISMATCHED_EXAM') && !String(s.student_name || '').includes('ورقة تابعة لاختبار آخر') && Boolean(s.seat_number && regSeats.has(String(s.seat_number).trim())),
       }))
 
       const total = all.length
@@ -2151,6 +2157,7 @@ export default {
         const [resp, envRes] = await Promise.all([
           api.get(`/api/omr/exam-linking/${selectedExamId.value}/`),
           examsService.getExamEnvelopes(selectedExamId.value, { page: 1, page_size: 500, hasPagination: true }).catch(() => ({ results: [] })),
+          fetchSavedSubmissions(),
         ])
         const data = resp.data || {}
         examDetails.value = data
@@ -2196,8 +2203,6 @@ export default {
         const targetExam = route.query.exam || route.query.exam_id
         if (targetExam) {
           selectedExamId.value = Number(targetExam)
-        } else if (!selectedExamId.value && availableExams.value.length > 0) {
-          selectedExamId.value = availableExams.value[0].id
         }
       } catch (err) {
         console.error('Failed to load exams:', err)
@@ -2254,20 +2259,6 @@ export default {
     const formatTotalSize = () => totalBatchSizeFormatted.value
 
     // Real Event-Driven Batch Grading via Backend (ZERO fake client timers)
-    const FAILURE_CODE_LABELS_AR = {
-      CORRUPTED_IMAGE: 'صورة تالفة أو غير صالحة',
-      STORAGE_FAILED: 'تعذر حفظ الصورة',
-      DUPLICATE_SEAT_IN_BATCH: 'تكرار رقم الجلوس',
-      TEMPLATE_NOT_FOUND: 'ورقة أو قالب غير معرف',
-      INVALID_EXAM: 'عدم تطابق الورقة مع الاختبار',
-      AI_MODEL_UNAVAILABLE: 'عدم جاهزية محرك القراءة',
-      GPU_ERROR: 'انشغال أو خطأ في المعالج',
-      DATABASE_ERROR: 'خطأ في حفظ البيانات',
-      LOCKED_IN_CONTROL: 'ورقة مقفلة في الكنترول',
-      OMR_ENGINE_FAILURE: 'تعذر محاذاة أو قراءة التظليل',
-      UNEXPECTED_BUG: 'تعذر معالجة الورقة',
-    }
-    const formatFailureLabel = (code) => FAILURE_CODE_LABELS_AR[code] || 'تعذر المعالجة'
 
     const startBatchGrading = async () => {
       if (batchFiles.value.length === 0 || !selectedExamId.value) return
@@ -2412,6 +2403,7 @@ export default {
             sub_message: failureList[0]?.filename ? `الملف: ${failureList[0].filename}` : '',
           })
         } else if (isPartialFailure) {
+          await fetchSavedSubmissions()
           const primaryErr =
             respData.message ||
             `اكتمل التصحيح جزئياً مع تعذر قراءة ${failedCount} ورقة`
@@ -2426,6 +2418,7 @@ export default {
             sub_message: firstFailText,
           })
         } else {
+          await fetchSavedSubmissions()
           currentProcessingStepIndex.value = 4
           serverDoneSheets.value = respData.total_papers ?? serverDoneSheets.value
           gradingProgress.value = 100
@@ -2603,7 +2596,9 @@ export default {
             try {
               const resp = await submissionsAPI.get(numId)
               data = resp.data?.data || resp.data
-            } catch (_) {}
+            } catch (fetchErr) {
+              console.warn('Could not fetch submission by id:', fetchErr)
+            }
           }
           if ((!data || !data.id) && targetSheet.seat_number && selectedExamId.value) {
             const resp = await submissionsAPI.list({
@@ -2822,10 +2817,11 @@ export default {
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
 }
 
-/* ── Core ImportExcel-Style Upload Dialog ──────────────────── */
 .omr-import-card {
-  background: rgb(var(--v-theme-surface));
-  border: 1px solid rgba(var(--v-border-color), 0.14);
+  background: rgb(var(--v-theme-surface)) !important;
+  color: rgb(var(--v-theme-on-surface)) !important;
+  border: 1px solid rgba(var(--v-border-color), 0.22);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35) !important;
 }
 .omr-import-header {
   display: flex;

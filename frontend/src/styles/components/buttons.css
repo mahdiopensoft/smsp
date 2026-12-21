@@ -107,3 +107,26 @@
 .v-btn__append {
   margin-inline-start: 0.375rem !important;
 }
+
+/* Segmented Controls / Grouped Buttons (restore Vuetify flush seams in RTL/LTR) */
+.v-btn-group .v-btn:not(.v-btn--icon),
+.v-btn-toggle .v-btn:not(.v-btn--icon) {
+  border-radius: 0 !important;
+}
+
+.v-btn-group .v-btn:first-child,
+.v-btn-toggle .v-btn:first-child {
+  border-start-start-radius: inherit !important;
+  border-end-start-radius: inherit !important;
+}
+
+.v-btn-group .v-btn:last-child,
+.v-btn-toggle .v-btn:last-child {
+  border-start-end-radius: inherit !important;
+  border-end-end-radius: inherit !important;
+}
+
+.v-btn-group .v-btn:hover:not(.v-btn--disabled, .v-btn--loading),
+.v-btn-toggle .v-btn:hover:not(.v-btn--disabled, .v-btn--loading) {
+  transform: none !important;
+}

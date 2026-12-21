@@ -434,8 +434,8 @@
 
 /* Badges / Chips */
 .custom-data-table .v-chip {
-  font-weight: 700 !important;
-  letter-spacing: 0.02em;
+  font-weight: var(--font-weight-normal, 400) !important;
+  letter-spacing: 0;
 }
 
 /* Progress / Loader */

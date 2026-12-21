@@ -24,7 +24,7 @@
         <span class="text-caption text-medium-emphasis">
           يعمل 100% محلياً بدون إنترنت • 114 سورة / 6,236 آية بالرسم العثماني المعتمد لمجمع الملك فهد
         </span>
-        <v-chip size="x-small" color="teal-darken-1" variant="tonal" class="font-weight-bold">
+        <v-chip size="x-small" color="info" variant="tonal" label class="font-weight-regular">
           الوجهة: {{ targetLabel || 'نص السؤال' }}
         </v-chip>
       </div>
@@ -109,7 +109,7 @@
                   {{ res.text }}
                 </v-list-item-title>
                 <v-list-item-subtitle class="d-flex align-center gap-2 mt-1">
-                  <v-chip size="x-small" color="teal" variant="tonal" class="font-weight-bold">
+                  <v-chip size="x-small" color="secondary" variant="tonal" label class="font-weight-regular">
                     {{ res.surahName }} — آية {{ res.ayahNumber }}
                   </v-chip>
                   <span class="text-caption">الجزء {{ res.juz }} • صفحة {{ res.page }}</span>
@@ -173,7 +173,7 @@
               </span>
             </div>
             <div class="d-flex align-center gap-2">
-              <v-chip size="x-small" color="teal" variant="tonal" class="font-weight-bold">
+              <v-chip size="x-small" color="secondary" variant="tonal" label class="font-weight-regular">
                 محدد: {{ selectedWordsCount }} من {{ wordTokens.length }} كلمة
               </v-chip>
               <v-btn
@@ -241,8 +241,8 @@
           <v-spacer />
 
           <v-btn-toggle v-model="displayMode" mandatory density="compact" color="teal" variant="outlined" rounded="lg">
-            <v-btn value="inline" size="small" class="font-weight-bold">مضمن بالسطر</v-btn>
-            <v-btn value="block" size="small" class="font-weight-bold">فقرة مستقلة بالمنتصف</v-btn>
+            <v-btn value="inline" size="small">مضمن بالسطر</v-btn>
+            <v-btn value="block" size="small">فقرة مستقلة بالمنتصف</v-btn>
           </v-btn-toggle>
         </div>
 
@@ -253,7 +253,7 @@
               <v-icon size="16" color="teal-darken-2">mdi-eye-check</v-icon>
               المعاينة الحية بالرسم العثماني (كما ستظهر في ورقة الاختبار المطبوعة)
             </span>
-            <v-chip v-if="currentMetaLabel" size="x-small" color="teal-darken-2" variant="tonal" class="font-weight-bold">
+            <v-chip v-if="currentMetaLabel" size="x-small" color="secondary" variant="tonal" label class="font-weight-regular">
               {{ currentMetaLabel }}
             </v-chip>
           </div>

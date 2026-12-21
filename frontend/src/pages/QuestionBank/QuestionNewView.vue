@@ -22,7 +22,7 @@
 
       <!-- Header Stats & Quick Actions -->
       <div class="d-flex align-center gap-2 flex-wrap">
-        <v-chip v-if="questions.length > 1" color="primary" variant="tonal" class="font-weight-bold px-3">
+        <v-chip v-if="questions.length > 1" size="small" color="info" variant="tonal" label class="font-weight-regular px-3">
           <v-icon start size="15">mdi-format-list-numbered</v-icon>
           إجمالي الأسئلة: {{ questions.length }}
         </v-chip>
@@ -103,9 +103,9 @@
 
                 <v-chip
                   size="small"
-                  :color="getTypeColor(q.type)"
-                  variant="tonal"
-                  class="font-weight-bold flex-shrink-0"
+                  color="secondary"
+                  variant="tonal" label
+                  class="font-weight-regular flex-shrink-0"
                 >
                   <v-icon start size="14">{{ getTypeIcon(q.type) }}</v-icon>
                   {{ getTypeLabel(q.type) }}
@@ -114,8 +114,8 @@
                 <v-chip
                   size="x-small"
                   :color="isQuestionValid(q) ? 'success' : 'warning'"
-                  variant="tonal"
-                  class="font-weight-bold flex-shrink-0"
+                  variant="tonal" label
+                  class="font-weight-regular flex-shrink-0"
                 >
                   <v-icon start size="12">{{ isQuestionValid(q) ? 'mdi-check-circle' : 'mdi-clock-outline' }}</v-icon>
                   {{ isQuestionValid(q) ? 'مكتمل' : 'قيد الإعداد' }}
@@ -125,16 +125,16 @@
                 <v-chip
                   v-if="q.image"
                   size="x-small"
-                  color="info"
-                  variant="tonal"
-                  class="font-weight-bold flex-shrink-0"
+                  color="secondary"
+                  variant="tonal" label
+                  class="font-weight-regular flex-shrink-0"
                 >
                   <v-icon start size="12">mdi-image</v-icon>
                   صورة مرفقة
                 </v-chip>
 
                 <!-- Score & Difficulty Chip -->
-                <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold flex-shrink-0">
+                <v-chip size="x-small" color="info" variant="tonal" label class="font-weight-regular flex-shrink-0">
                   ⭐ {{ q.defaultScore }} د
                 </v-chip>
               </div>
@@ -205,7 +205,7 @@
               <!-- 1. Question Type Selector (The 5 Large Color Cards) -->
               <div class="mb-6">
                 <h3 class="text-h6 mb-4 d-flex align-center gap-2">
-                  <v-icon color="indigo">mdi-shape-outline</v-icon>
+                  <v-icon color="primary">mdi-shape-outline</v-icon>
                   اختر نوع السؤال
                 </h3>
 
@@ -218,25 +218,21 @@
                   >
                     <div
                       class="type-option-card pa-4 rounded-xl d-flex align-center gap-3"
-                      :class="[
-                        `type-card-${qt.color}`,
-                        { 'type-option-card--active': isSelected }
-                      ]"
+                      :class="{ 'type-option-card--active': isSelected }"
                       @click="() => { toggle(); onQuestionTypeChanged(q); }"
                     >
                       <v-avatar
                         size="42"
-                        :color="qt.color"
-                        :variant="isSelected ? 'flat' : 'tonal'"
-                        :class="isSelected ? 'text-white' : ''"
+                        :color="isSelected ? 'white' : 'secondary'"
+                        variant="tonal"
                         rounded="lg"
                       >
-                        <v-icon size="22" :color="isSelected ? 'white' : qt.color">
+                        <v-icon size="22" :color="isSelected ? 'white' : 'secondary'">
                           {{ isSelected ? qt.iconActive : qt.icon }}
                         </v-icon>
                       </v-avatar>
                       <div>
-                        <div class="text-body-2 font-weight-black" :class="isSelected ? 'text-white' : `text-${qt.color}`">
+                        <div class="text-body-2 font-weight-medium" :class="isSelected ? 'text-white' : 'text-high-emphasis'">
                           {{ qt.label }}
                         </div>
                       </div>
@@ -335,10 +331,9 @@
                         <v-btn
                           v-bind="studioMenuProps"
                           size="small"
-                          color="deep-purple-darken-1"
+                          color="secondary"
                           variant="tonal"
                           rounded="lg"
-                          class="font-weight-bold"
                           prepend-icon="mdi-palette-swatch-outline"
                           append-icon="mdi-menu-down"
                         >
@@ -358,10 +353,9 @@
                         <v-btn
                           v-bind="imgMenuProps"
                           size="small"
-                          color="primary"
+                          color="secondary"
                           variant="tonal"
                           rounded="lg"
-                          class="font-weight-bold"
                           prepend-icon="mdi-image-multiple-outline"
                           append-icon="mdi-menu-down"
                         >
@@ -391,14 +385,14 @@
                     <v-chip
                       v-if="q.activeTarget?.id?.startsWith(`q_${qIndex}_opt_`)"
                       size="small"
-                      color="primary"
-                      variant="flat"
-                      class="font-weight-bold"
+                      color="info"
+                      variant="tonal" label
+                      class="font-weight-regular"
                     >
                       <v-icon start size="14">mdi-crosshairs-gps</v-icon>
                       شريط الرموز يكتب في: {{ q.activeTarget.label }}
                     </v-chip>
-                    <v-chip size="small" variant="tonal" color="success" class="font-weight-bold">
+                    <v-chip size="small" variant="tonal" color="success" label class="font-weight-regular">
                       {{ q.type === 'single_choice' ? 'حدد خيار الإجابة الصحيحة' : 'حدد الإجابات الصحيحة' }}
                     </v-chip>
                   </div>
@@ -499,8 +493,8 @@
                     v-if="isCorrectOption(q, oIndex)"
                     size="x-small"
                     color="success"
-                    variant="tonal"
-                    class="font-weight-bold d-none d-sm-inline-flex"
+                    variant="tonal" label
+                    class="font-weight-regular d-none d-sm-inline-flex"
                   >
                     <v-icon start size="12">mdi-check</v-icon>
                     إجابة صحيحة
@@ -1026,9 +1020,9 @@
                   v-for="level in bloomLevels"
                   :key="level.value"
                   :value="level.value"
-                  filter
-                  variant="outlined"
-                  class="font-weight-bold"
+                  filter size="small"
+                  variant="tonal" label
+                  class="font-weight-regular"
                   active-class="bg-primary text-white border-0"
                 >
                   {{ level.text }}
@@ -1382,11 +1376,11 @@ export default {
 
       // Definitions
       questionTypeOptions: [
-        { value: "single_choice", label: "اختيار مفرد", color: "indigo", icon: "mdi-record-circle-outline", iconActive: "mdi-record-circle" },
-        { value: "multiple_choice", label: "اختيار متعدد", color: "warning", icon: "mdi-checkbox-multiple-blank-outline", iconActive: "mdi-checkbox-multiple-marked" },
-        { value: "true_false", label: "صواب / خطأ", color: "success", icon: "mdi-toggle-switch-off-outline", iconActive: "mdi-toggle-switch" },
+        { value: "single_choice", label: "اختيار مفرد", color: "primary", icon: "mdi-record-circle-outline", iconActive: "mdi-record-circle" },
+        { value: "multiple_choice", label: "اختيار متعدد", color: "primary", icon: "mdi-checkbox-multiple-blank-outline", iconActive: "mdi-checkbox-multiple-marked" },
+        { value: "true_false", label: "صواب / خطأ", color: "primary", icon: "mdi-toggle-switch-off-outline", iconActive: "mdi-toggle-switch" },
         { value: "essay", label: "مقالي", color: "primary", icon: "mdi-text-box-edit-outline", iconActive: "mdi-text-box-edit" },
-        { value: "fill_blanks", label: "فراغات", color: "deep-purple", icon: "mdi-form-textbox", iconActive: "mdi-form-textbox" },
+        { value: "fill_blanks", label: "فراغات", color: "primary", icon: "mdi-form-textbox", iconActive: "mdi-form-textbox" },
       ],
       difficultiesOptions: [
         { text: "سهل", value: 1 },
@@ -2823,90 +2817,29 @@ export default {
 
 .type-option-card {
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   overflow: hidden;
-  border-radius: 16px !important;
+  border-radius: 10px !important;
+  background: rgb(var(--v-theme-surface)) !important;
+  border: 1px solid rgba(var(--v-border-color), 0.18) !important;
 }
 
 .type-option-card:hover {
-  transform: translateY(-3px);
+  transform: translateY(-1px);
+  background: rgba(var(--v-theme-primary), 0.04) !important;
+  border-color: rgba(var(--v-theme-primary), 0.35) !important;
 }
 
-.type-card-indigo {
-  background: rgba(99, 102, 241, 0.06) !important;
-  border: 1.5px solid rgba(99, 102, 241, 0.3) !important;
-}
-.type-card-indigo:hover {
-  background: rgba(99, 102, 241, 0.12) !important;
-  border-color: rgba(99, 102, 241, 0.6) !important;
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.15) !important;
-}
-
-.type-card-warning {
-  background: rgba(245, 158, 11, 0.06) !important;
-  border: 1.5px solid rgba(245, 158, 11, 0.3) !important;
-}
-.type-card-warning:hover {
-  background: rgba(245, 158, 11, 0.12) !important;
-  border-color: rgba(245, 158, 11, 0.6) !important;
-  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.15) !important;
-}
-
-.type-card-success {
-  background: rgba(16, 185, 129, 0.06) !important;
-  border: 1.5px solid rgba(16, 185, 129, 0.3) !important;
-}
-.type-card-success:hover {
-  background: rgba(16, 185, 129, 0.12) !important;
-  border-color: rgba(16, 185, 129, 0.6) !important;
-  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.15) !important;
-}
-
-.type-card-primary {
-  background: rgba(var(--v-theme-primary), 0.06) !important;
-  border: 1.5px solid rgba(var(--v-theme-primary), 0.3) !important;
-}
-.type-card-primary:hover {
-  background: rgba(var(--v-theme-primary), 0.12) !important;
-  border-color: rgba(var(--v-theme-primary), 0.6) !important;
-  box-shadow: 0 6px 20px rgba(var(--v-theme-primary), 0.15) !important;
-}
-
-.type-card-deep-purple {
-  background: rgba(124, 58, 237, 0.06) !important;
-  border: 1.5px solid rgba(124, 58, 237, 0.3) !important;
-}
-.type-card-deep-purple:hover {
-  background: rgba(124, 58, 237, 0.12) !important;
-  border-color: rgba(124, 58, 237, 0.6) !important;
-  box-shadow: 0 6px 20px rgba(124, 58, 237, 0.15) !important;
-}
-
-.type-option-card--active.type-card-indigo {
-  background: rgb(99, 102, 241) !important;
-  border-color: rgb(99, 102, 241) !important;
-  box-shadow: 0 8px 24px rgba(99, 102, 241, 0.35) !important;
-}
-.type-option-card--active.type-card-warning {
-  background: rgb(245, 158, 11) !important;
-  border-color: rgb(245, 158, 11) !important;
-  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.35) !important;
-}
-.type-option-card--active.type-card-success {
-  background: rgb(16, 185, 129) !important;
-  border-color: rgb(16, 185, 129) !important;
-  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.35) !important;
-}
-.type-option-card--active.type-card-primary {
+.type-option-card--active {
   background: rgb(var(--v-theme-primary)) !important;
   border-color: rgb(var(--v-theme-primary)) !important;
-  box-shadow: 0 8px 24px rgba(var(--v-theme-primary), 0.35) !important;
+  box-shadow: 0 4px 14px rgba(var(--v-theme-primary), 0.22) !important;
 }
-.type-option-card--active.type-card-deep-purple {
-  background: rgb(124, 58, 237) !important;
-  border-color: rgb(124, 58, 237) !important;
-  box-shadow: 0 8px 24px rgba(124, 58, 237, 0.35) !important;
+
+.type-option-card--active:hover {
+  background: rgb(var(--v-theme-primary)) !important;
+  border-color: rgb(var(--v-theme-primary)) !important;
 }
 
 /* ===== True/False Interactive Cards ===== */

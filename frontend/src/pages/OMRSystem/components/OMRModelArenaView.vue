@@ -18,11 +18,11 @@
         </div>
 
         <div class="d-flex align-center gap-2 flex-wrap">
-          <v-chip label color="primary" variant="tonal" size="small" class="font-weight-bold">
+          <v-chip label color="info" variant="tonal" size="small" class="font-weight-regular">
             <v-icon start size="14">mdi-shield-off-outline</v-icon>
             خام بلا صمامات أمان (Raw Output)
           </v-chip>
-          <v-chip label color="primary" variant="outlined" size="small" class="font-weight-bold">
+          <v-chip label color="secondary" variant="tonal" size="small" class="font-weight-regular">
             <v-icon start size="14">mdi-eye-outline</v-icon>
             يعرض الصور الفعلية + Grad-CAM
           </v-chip>
@@ -183,7 +183,7 @@
                 <v-icon color="primary" size="22">mdi-target</v-icon>
                 <span class="text-subtitle-2 font-weight-black">1. YOLOv8 الخام</span>
               </div>
-              <v-chip label size="x-small" color="primary" variant="tonal" class="font-mono font-weight-bold">
+              <v-chip label size="x-small" color="secondary" variant="tonal" class="font-mono font-weight-regular">
                 {{ yoloInfo.inference_ms }} ms ({{ yoloInfo.ms_per_crop }} ms/دائرة)
               </v-chip>
             </div>
@@ -198,7 +198,7 @@
                 size="x-small"
                 :color="labelColor(lbl)"
                 variant="tonal"
-                class="font-weight-bold"
+                class="font-weight-regular"
               >
                 {{ labelAr(lbl) }}: <span class="ms-1 font-mono">{{ cnt }}</span>
               </v-chip>
@@ -217,7 +217,7 @@
                 <v-icon color="primary" size="22">mdi-brain</v-icon>
                 <span class="text-subtitle-2 font-weight-black">2. ResNet CNN v5 الخام</span>
               </div>
-              <v-chip label size="x-small" color="primary" variant="tonal" class="font-mono font-weight-bold">
+              <v-chip label size="x-small" color="secondary" variant="tonal" class="font-mono font-weight-regular">
                 {{ cnnInfo.inference_ms }} ms ({{ cnnInfo.ms_per_crop }} ms/دائرة)
               </v-chip>
             </div>
@@ -232,7 +232,7 @@
                 size="x-small"
                 :color="labelColor(lbl)"
                 variant="tonal"
-                class="font-weight-bold"
+                class="font-weight-regular"
               >
                 {{ labelAr(lbl) }}: <span class="ms-1 font-mono">{{ cnt }}</span>
               </v-chip>
@@ -258,7 +258,7 @@
                 size="small"
                 :color="summary.agreement_rate_pct >= 95 ? 'success' : 'warning'"
                 variant="tonal"
-                class="font-mono font-weight-black"
+                class="font-mono font-weight-regular"
               >
                 {{ summary.agreement_rate_pct }}% تطابق
               </v-chip>
@@ -443,10 +443,10 @@
                       v-if="selectedBubble"
                       label
                       size="x-small"
-                      color="primary"
+                      color="info"
                       variant="tonal"
                       closable
-                      class="font-weight-bold"
+                      class="font-weight-regular"
                       @click:close="selectedBubble = null"
                     >
                       مثبّتة
@@ -476,7 +476,7 @@
                   <!-- Active Bubble Header & Match Badge -->
                   <div class="d-flex align-center justify-space-between gap-2 mb-2">
                     <div class="d-flex align-center gap-2">
-                      <v-chip label size="small" color="primary" variant="tonal" class="font-mono font-weight-black">
+                      <v-chip label size="small" color="info" variant="tonal" class="font-mono font-weight-regular">
                         Q{{ inspectedBubble.question_id }}
                       </v-chip>
                       <span class="text-subtitle-2 font-weight-black">
@@ -488,7 +488,7 @@
                       size="small"
                       :color="inspectedBubble.disagrees ? 'error' : 'success'"
                       variant="tonal"
-                      class="font-weight-black"
+                      class="font-weight-regular"
                     >
                       <v-icon start size="14">
                         {{ inspectedBubble.disagrees ? 'mdi-alert-circle-outline' : 'mdi-check-circle-outline' }}
@@ -509,7 +509,7 @@
                         size="x-small"
                         :color="labelColor(inspectedBubble.opencv.raw_label)"
                         variant="tonal"
-                        class="font-weight-bold"
+                        class="font-weight-regular"
                       >
                         {{ labelAr(inspectedBubble.opencv.raw_label) }}
                       </v-chip>
@@ -565,7 +565,7 @@
                       <span class="text-caption font-weight-black text-primary">1. حكم YOLOv8 الخام</span>
                       <div class="d-flex align-center gap-2">
                         <strong class="text-caption font-mono">{{ inspectedBubble.yolo_raw.raw_conf_pct }}%</strong>
-                        <v-chip label size="x-small" :color="labelColor(inspectedBubble.yolo_raw.raw_label)" variant="tonal" class="font-weight-black">
+                        <v-chip label size="x-small" :color="labelColor(inspectedBubble.yolo_raw.raw_label)" variant="tonal" class="font-weight-regular">
                           {{ labelAr(inspectedBubble.yolo_raw.raw_label) }}
                         </v-chip>
                       </div>
@@ -584,7 +584,7 @@
                       <span class="text-caption font-weight-black text-primary">2. حكم ResNet CNN v5 الخام</span>
                       <div class="d-flex align-center gap-2">
                         <strong class="text-caption font-mono">{{ inspectedBubble.cnn_raw.raw_conf_pct }}%</strong>
-                        <v-chip label size="x-small" :color="labelColor(inspectedBubble.cnn_raw.raw_label)" variant="tonal" class="font-weight-black">
+                        <v-chip label size="x-small" :color="labelColor(inspectedBubble.cnn_raw.raw_label)" variant="tonal" class="font-weight-regular">
                           {{ labelAr(inspectedBubble.cnn_raw.raw_label) }}
                         </v-chip>
                       </div>
@@ -622,7 +622,7 @@
                         size="x-small"
                         :color="entropyMeta(inspectedBubble.cnn_raw.entropy).color"
                         variant="tonal"
-                        class="font-weight-bold"
+                        class="font-weight-regular"
                       >
                         {{ entropyMeta(inspectedBubble.cnn_raw.entropy).label }}
                       </v-chip>
@@ -638,7 +638,7 @@
                       <v-col cols="6">
                         <div class="pa-2 rounded-lg border text-center verdict-box-unified">
                           <div class="text-caption text-medium-emphasis mb-1">YOLOv8 وحده</div>
-                          <v-chip label size="x-small" :color="qStatusColor(inspectedQuestionRow.yolo.status)" variant="tonal" class="font-mono font-weight-black">
+                          <v-chip label size="x-small" :color="qStatusColor(inspectedQuestionRow.yolo.status)" variant="tonal" class="font-mono font-weight-regular">
                             {{ inspectedQuestionRow.yolo.detail }}
                           </v-chip>
                         </div>
@@ -646,7 +646,7 @@
                       <v-col cols="6">
                         <div class="pa-2 rounded-lg border text-center verdict-box-unified">
                           <div class="text-caption text-medium-emphasis mb-1">CNN v5 وحده</div>
-                          <v-chip label size="x-small" :color="qStatusColor(inspectedQuestionRow.cnn.status)" variant="tonal" class="font-mono font-weight-black">
+                          <v-chip label size="x-small" :color="qStatusColor(inspectedQuestionRow.cnn.status)" variant="tonal" class="font-mono font-weight-regular">
                             {{ inspectedQuestionRow.cnn.detail }}
                           </v-chip>
                         </div>
@@ -743,7 +743,7 @@
                   <!-- Bubble Header -->
                   <div class="d-flex align-center justify-space-between mb-3 pb-2 border-b gap-2">
                     <div class="d-flex align-center flex-wrap gap-2">
-                      <v-chip label size="small" color="primary" variant="tonal" class="font-mono font-weight-black">
+                      <v-chip label size="small" color="info" variant="tonal" class="font-mono font-weight-regular">
                         {{ b.id }}
                       </v-chip>
                       <span class="text-caption text-medium-emphasis">
@@ -754,7 +754,7 @@
                         size="x-small"
                         :color="labelColor(b.opencv.raw_label)"
                         variant="tonal"
-                        class="font-weight-bold"
+                        class="font-weight-regular"
                       >
                         {{ labelAr(b.opencv.raw_label) }}
                       </v-chip>
@@ -765,7 +765,7 @@
                         size="x-small"
                         :color="b.disagrees ? 'error' : 'success'"
                         variant="tonal"
-                        class="font-weight-black"
+                        class="font-weight-regular"
                       >
                         {{ b.disagrees ? 'اختلاف' : 'متطابق' }}
                       </v-chip>
@@ -838,7 +838,7 @@
                         <div>
                           <div class="d-flex align-center justify-space-between mb-2">
                             <span class="text-caption font-weight-black text-primary">YOLOv8 الخام</span>
-                            <v-chip label size="x-small" :color="labelColor(b.yolo_raw.raw_label)" variant="tonal" class="font-weight-black">
+                            <v-chip label size="x-small" :color="labelColor(b.yolo_raw.raw_label)" variant="tonal" class="font-weight-regular">
                               {{ labelAr(b.yolo_raw.raw_label) }} ({{ b.yolo_raw.raw_conf_pct }}%)
                             </v-chip>
                           </div>
@@ -870,7 +870,7 @@
                         <div>
                           <div class="d-flex align-center justify-space-between mb-2">
                             <span class="text-caption font-weight-black text-primary">CNN v5 الخام</span>
-                            <v-chip label size="x-small" :color="labelColor(b.cnn_raw.raw_label)" variant="tonal" class="font-weight-black">
+                            <v-chip label size="x-small" :color="labelColor(b.cnn_raw.raw_label)" variant="tonal" class="font-weight-regular">
                               {{ labelAr(b.cnn_raw.raw_label) }} ({{ b.cnn_raw.raw_conf_pct }}%)
                             </v-chip>
                           </div>
@@ -893,7 +893,7 @@
                             size="x-small"
                             :color="entropyMeta(b.cnn_raw.entropy).color"
                             variant="tonal"
-                            class="font-weight-bold"
+                            class="font-weight-regular"
                           >
                             {{ entropyMeta(b.cnn_raw.entropy).label }}
                           </v-chip>
@@ -953,17 +953,17 @@
                 <td class="font-mono font-weight-black">Q{{ row.question_id }}</td>
                 <td class="text-center font-mono text-caption">{{ row.opencv.detail }}</td>
                 <td class="text-center">
-                  <v-chip label size="x-small" :color="qStatusColor(row.yolo.status)" variant="tonal" class="font-mono font-weight-bold">
+                  <v-chip label size="x-small" :color="qStatusColor(row.yolo.status)" variant="tonal" class="font-mono font-weight-regular">
                     {{ row.yolo.detail }}
                   </v-chip>
                 </td>
                 <td class="text-center">
-                  <v-chip label size="x-small" :color="qStatusColor(row.cnn.status)" variant="tonal" class="font-mono font-weight-bold">
+                  <v-chip label size="x-small" :color="qStatusColor(row.cnn.status)" variant="tonal" class="font-mono font-weight-regular">
                     {{ row.cnn.detail }}
                   </v-chip>
                 </td>
                 <td class="text-center">
-                  <v-chip label size="x-small" :color="row.disagrees ? 'error' : 'success'" variant="tonal" class="font-weight-bold">
+                  <v-chip label size="x-small" :color="row.disagrees ? 'error' : 'success'" variant="tonal" class="font-weight-regular">
                     {{ row.disagrees ? 'اختلاف' : 'تطابق' }}
                   </v-chip>
                 </td>

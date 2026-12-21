@@ -238,7 +238,7 @@ def _process_and_grade_image_file(
     matched_reg = None
     unregistered_error = ""
 
-    if exam_obj:
+    if exam_obj and not foreign_exam:
         reg_qs = StudentExamRegistration.objects.filter(examVersion__exam=exam_obj, is_deleted=False).select_related('student', 'student_profile__organization', 'examVersion')
         for c_seat in candidate_seats:
             if c_seat:
