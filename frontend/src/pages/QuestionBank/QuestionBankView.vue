@@ -241,7 +241,7 @@
     </div>
 
     <!-- View Question Dialog (Official Exam-Grade Preview) -->
-    <CustomDialog v-model="viewDialog" width="920" :showClose="true">
+    <CustomDialog v-model="viewDialog" width="980" height="auto" :showClose="true">
       <template #title>
         <div class="d-flex align-center justify-space-between w-100 flex-wrap gap-2 pe-2">
           <div class="d-flex align-center gap-3">
@@ -270,17 +270,6 @@
               </div>
             </div>
           </div>
-
-          <div class="d-flex align-center gap-2">
-            <custom-btn
-              text="سجل التعديلات والتدقيق"
-              icon="history"
-              variant="tonal"
-              color="indigo"
-              class="font-weight-bold"
-              @click="openAuditDialog(selectedQuestion)"
-            />
-          </div>
         </div>
       </template>
 
@@ -289,62 +278,40 @@
           <!-- Loading indicator while full details are loaded on demand -->
           <v-progress-linear v-if="selectedQuestion._loading" indeterminate color="primary" class="mb-4 rounded" />
 
-          <!-- Specifications Badges Ribbon -->
-          <div class="d-flex flex-wrap align-center gap-2 mb-4">
-            <!-- Status Badge -->
-            <v-chip :color="getStatusColor(selectedQuestion.status)" variant="tonal" class="font-weight-bold px-3 py-1">
-              <v-icon start size="16">{{ getStatusIcon(selectedQuestion.status) }}</v-icon>
-              {{ selectedQuestion.status }}
-            </v-chip>
-
-            <!-- Question Type -->
-            <v-chip color="primary" variant="tonal" class="font-weight-bold px-3 py-1">
-              <v-icon start size="16">mdi-shape-outline</v-icon>
-              {{ getTypeText(selectedQuestion.questionType) }}
-            </v-chip>
-
-            <!-- Difficulty -->
-            <v-chip :color="getDifficultyColor(selectedQuestion.difficulty)" variant="tonal" class="font-weight-bold px-3 py-1">
-              <v-icon start size="16">{{ getDifficultyIcon(selectedQuestion.difficulty) }}</v-icon>
-              الصعوبة: {{ getDifficultyText(selectedQuestion.difficulty) }}
-            </v-chip>
-
-            <!-- Bloom Level -->
-            <v-chip v-if="selectedQuestion.bloomLevel" variant="tonal" class="font-weight-bold px-3 py-1"
-              :style="`color: ${getBloomColor(selectedQuestion.bloomLevel)}; background-color: ${getBloomColor(selectedQuestion.bloomLevel)}18; border: 1px solid ${getBloomColor(selectedQuestion.bloomLevel)}40;`">
-              <v-icon start size="16">mdi-brain</v-icon>
-              بلوم: {{ selectedQuestion.bloomLevel }}
-            </v-chip>
-
-            <!-- Mark / Score -->
-            <v-chip color="amber-darken-3" variant="tonal" class="font-weight-bold px-3 py-1">
-              <v-icon start size="16">mdi-star-circle-outline</v-icon>
-              {{ selectedQuestion.defaultMark || 1 }} درجة
-            </v-chip>
-
-            <!-- Expected Time -->
-            <v-chip v-if="selectedQuestion.expected_time_minutes" color="teal" variant="tonal" class="font-weight-bold px-3 py-1">
-              <v-icon start size="16">mdi-clock-outline</v-icon>
-              {{ selectedQuestion.expected_time_minutes }} دقيقة
-            </v-chip>
-
-            <!-- Source: Excel Import -->
-            <v-chip v-if="selectedQuestion.is_imported || selectedQuestion.import_session" color="teal-darken-1" variant="tonal" class="font-weight-bold px-3 py-1">
-              <v-icon start size="16">mdi-file-excel</v-icon>
-              المصدر: استيراد من ملف إكسل
-            </v-chip>
+          <!-- Official Calm Specifications Strip -->
+          <div class="qb-spec-strip mb-4">
+            <div class="qb-spec-cell">
+              <span class="qb-spec-label">الحالة</span>
+              <v-chip size="x-small" :color="getStatusColor(selectedQuestion.status)" variant="tonal" class="font-weight-bold mt-0.5">
+                <v-icon start size="13">{{ getStatusIcon(selectedQuestion.status) }}</v-icon>
+                {{ selectedQuestion.status }}
+              </v-chip>
+            </div>
+            <div class="qb-spec-cell">
+              <span class="qb-spec-label">نوع السؤال</span>
+              <span class="qb-spec-val"><v-icon size="15" class="me-1 text-medium-emphasis">mdi-shape-outline</v-icon>{{ getTypeText(selectedQuestion.questionType) }}</span>
+            </div>
+            <div class="qb-spec-cell">
+              <span class="qb-spec-label">الصعوبة</span>
+              <span class="qb-spec-val"><v-icon size="15" class="me-1 text-medium-emphasis">{{ getDifficultyIcon(selectedQuestion.difficulty) }}</v-icon>{{ getDifficultyText(selectedQuestion.difficulty) }}</span>
+            </div>
+            <div v-if="selectedQuestion.bloomLevel" class="qb-spec-cell">
+              <span class="qb-spec-label">مستوى بلوم</span>
+              <span class="qb-spec-val"><v-icon size="15" class="me-1 text-medium-emphasis">mdi-brain</v-icon>{{ selectedQuestion.bloomLevel }}</span>
+            </div>
+            <div class="qb-spec-cell">
+              <span class="qb-spec-label">الدرجة</span>
+              <span class="qb-spec-val font-mono"><v-icon size="15" class="me-1 text-medium-emphasis">mdi-star-outline</v-icon>{{ selectedQuestion.defaultMark || 1 }} درجة</span>
+            </div>
+            <div v-if="selectedQuestion.expected_time_minutes" class="qb-spec-cell">
+              <span class="qb-spec-label">الزمن المتوقع</span>
+              <span class="qb-spec-val font-mono"><v-icon size="15" class="me-1 text-medium-emphasis">mdi-clock-outline</v-icon>{{ selectedQuestion.expected_time_minutes }} دقيقة</span>
+            </div>
+            <div v-if="selectedQuestion.is_imported || selectedQuestion.import_session" class="qb-spec-cell">
+              <span class="qb-spec-label">المصدر</span>
+              <span class="qb-spec-val"><v-icon size="15" class="me-1 text-medium-emphasis">mdi-file-excel-outline</v-icon>استيراد إكسل</span>
+            </div>
           </div>
-
-          <!-- Dynamic Multi-Stage Approval Stepper & Return Notes -->
-          <ApprovalTrackStepper
-            v-if="selectedQuestion.approval_summary"
-            class="mb-4"
-            :summary="selectedQuestion.approval_summary"
-            :history="selectedQuestion.approval_history || []"
-            :question-status="selectedQuestion.status"
-            :author-name="selectedQuestion.author_name || selectedQuestion.created_by_username"
-            :fallback-reason="selectedQuestion.returned_reason || selectedQuestion.rejectionReason"
-          />
 
           <!-- Rejection Reason Alert if rejected -->
           <v-alert
@@ -359,189 +326,165 @@
             <div class="text-body-2">{{ selectedQuestion.rejectionReason }}</div>
           </v-alert>
 
-          <!-- Academic Hierarchy Breadcrumb Ribbon -->
-          <div class="academic-hierarchy-card pa-3 px-4 rounded-xl mb-4 border d-flex align-center flex-wrap gap-2">
-            <div class="d-flex align-center gap-1 text-caption font-weight-bold" style="color: rgb(var(--v-theme-on-surface));">
-              <v-icon size="16" color="primary">mdi-sitemap</v-icon>
-              <span>المسار التعليمي:</span>
-            </div>
-            <template v-for="(item, idx) in getAcademicHierarchy(selectedQuestion)" :key="idx">
-              <div class="d-flex align-center gap-1 text-body-2">
-                <span class="text-caption text-disabled" v-if="idx > 0">
-                  <v-icon size="14">mdi-chevron-left</v-icon>
-                </span>
-                <div class="hierarchy-pill d-flex align-center gap-1 px-3 py-1 rounded-lg border text-caption">
-                  <v-icon size="13" color="primary">{{ item.icon }}</v-icon>
-                  <span class="text-medium-emphasis">{{ item.label }}:</span>
-                  <span class="font-weight-bold" style="color: rgb(var(--v-theme-on-surface));">{{ item.value }}</span>
-                </div>
+          <!-- Clean Structured Academic Hierarchy Strip -->
+          <div class="qb-hierarchy-strip mb-4">
+            <div class="qb-hierarchy-head">
+              <div class="d-flex align-center gap-2">
+                <v-icon size="16" color="primary">mdi-sitemap-outline</v-icon>
+                <span class="text-caption font-weight-bold text-high-emphasis">المسار التعليمي والمنهجي</span>
               </div>
-            </template>
-
-            <!-- Learning Outcome if present -->
-            <div v-if="selectedQuestion.learningOutcome" class="ms-auto d-flex align-center gap-1">
-              <v-chip size="x-small" color="indigo" variant="tonal" class="font-weight-bold">
+              <v-chip
+                v-if="selectedQuestion.learningOutcome"
+                size="x-small"
+                color="primary"
+                variant="tonal"
+                class="font-weight-bold"
+              >
                 <v-icon start size="12">mdi-target</v-icon>
                 مخرج التعلم: {{ selectedQuestion.learningOutcome.name_ar || selectedQuestion.learningOutcome }}
               </v-chip>
             </div>
-          </div>
-
-          <!-- Official Question Paper Canvas -->
-          <div class="question-paper-card rounded-2xl mb-4 border overflow-hidden">
-            <!-- Header bar of the question card -->
-            <div class="question-paper-header px-5 py-3 d-flex align-center justify-space-between border-b">
-              <div class="d-flex align-center gap-2">
-                <v-icon size="18" color="primary">mdi-format-quote-open</v-icon>
-                <span class="text-subtitle-2 font-weight-bold" style="color: rgb(var(--v-theme-on-surface));">نص السؤال المطلوب من الطالب</span>
-              </div>
-              <div class="d-flex align-center gap-2">
-                <v-chip size="x-small" variant="tonal" color="primary" class="font-weight-bold">
-                  السؤال الأساسي
-                </v-chip>
-              </div>
-            </div>
-
-            <div class="pa-5">
-              <!-- Idea / Description Callout -->
-              <div v-if="selectedQuestion.description"
-                class="question-idea-box pa-3 px-4 rounded-xl mb-4 border d-flex align-center gap-3">
-                <v-avatar size="32" color="amber-lighten-4" class="flex-shrink-0">
-                  <v-icon size="18" color="amber-darken-3">mdi-lightbulb-on</v-icon>
-                </v-avatar>
-                <div class="text-body-2">
-                  <span class="font-weight-bold text-amber-darken-4">فكرة السؤال / المفهوم العلمي: </span>
-                  <span>{{ selectedQuestion.description }}</span>
-                </div>
-              </div>
-
-              <!-- Question Image -->
-              <div v-if="selectedQuestion.image" class="question-image-frame mb-4 pa-3 rounded-xl text-center border">
-                <v-img :src="selectedQuestion.image" max-height="300" class="rounded-lg mx-auto" contain />
-                <div class="text-caption text-medium-emphasis mt-2">
-                  <v-icon size="14">mdi-image-outline</v-icon> شكل / رسم توضيحي مرفق بالسؤال
-                </div>
-              </div>
-
-              <!-- Question Text -->
-              <div class="question-body-rendered text-body-1 font-weight-bold" style="line-height: 2.1; font-size: 1.15rem !important;"
-                v-html="parseScientificMarkup(selectedQuestion.content)" />
-            </div>
-          </div>
-
-          <!-- Answers / Options Section -->
-          <div class="answers-section mb-4">
-            <div class="d-flex align-center justify-space-between mb-3 px-1">
-              <div class="d-flex align-center gap-2">
-                <v-icon size="20" color="success">mdi-format-list-checks</v-icon>
-                <h4 class="text-subtitle-1 font-weight-black">
-                  {{ (selectedQuestion.options && selectedQuestion.options.length) ? 'الخيارات وبدائل الإجابة' : 'نموذج الإجابة الصحيحة' }}
-                </h4>
-              </div>
-              <span class="text-caption text-medium-emphasis" v-if="selectedQuestion.options && selectedQuestion.options.length">
-                {{ selectedQuestion.options.length }} خيارات معتمدة
-              </span>
-            </div>
-
-            <!-- Single Choice / Multiple Choice Options -->
-            <div v-if="selectedQuestion.options && selectedQuestion.options.length" class="d-flex flex-column gap-2">
+            <div class="qb-hierarchy-grid">
               <div
+                v-for="(item, idx) in getAcademicHierarchy(selectedQuestion)"
+                :key="idx"
+                class="qb-hierarchy-cell"
+              >
+                <span class="qb-spec-label">
+                  <v-icon size="13" class="me-1">{{ item.icon }}</v-icon>{{ item.label }}
+                </span>
+                <span class="qb-spec-val">{{ item.value }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Unified Official Question & Options Card -->
+          <div class="question-paper-card qb-elevated-card mb-4 border pa-5">
+            <!-- Idea / Description Callout -->
+            <div v-if="selectedQuestion.description"
+              class="question-idea-box pa-3 px-4 rounded-xl mb-4 border d-flex align-center gap-3">
+              <v-avatar size="32" color="amber-lighten-4" class="flex-shrink-0">
+                <v-icon size="18" color="amber-darken-3">mdi-lightbulb-on</v-icon>
+              </v-avatar>
+              <div class="text-body-2">
+                <span class="font-weight-bold text-amber-darken-4">فكرة السؤال / المفهوم العلمي: </span>
+                <span>{{ selectedQuestion.description }}</span>
+              </div>
+            </div>
+
+            <!-- Question Image -->
+            <div v-if="selectedQuestion.image" class="question-image-frame mb-4 pa-3 rounded-xl text-center border">
+              <v-img :src="selectedQuestion.image" max-height="280" class="rounded-lg mx-auto" contain />
+              <div class="text-caption text-medium-emphasis mt-2">
+                <v-icon size="14">mdi-image-outline</v-icon> شكل / رسم توضيحي مرفق بالسؤال
+              </div>
+            </div>
+
+            <!-- Question Text -->
+            <div
+              class="question-body-rendered text-body-1 font-weight-bold"
+              style="line-height: 2; font-size: 1.12rem !important;"
+              v-html="$sanitizeHtml(parseScientificMarkup(selectedQuestion.content))"
+            />
+
+            <!-- Divider separating question stem from integrated answer options -->
+            <v-divider
+              v-if="(selectedQuestion.options && selectedQuestion.options.length) || (selectedQuestion.isTrue !== null && selectedQuestion.isTrue !== undefined) || selectedQuestion.answerText"
+              class="my-4"
+            />
+
+            <!-- Single / Multiple Choice Options (2 per row inside same card) -->
+            <v-row v-if="selectedQuestion.options && selectedQuestion.options.length" dense>
+              <v-col
                 v-for="(answer, i) in selectedQuestion.options"
                 :key="answer.id || i"
-                class="option-row-card pa-4 rounded-xl d-flex align-center justify-space-between gap-3 border"
-                :class="{ 'option-row-correct': answer.isTrue, 'option-row-neutral': !answer.isTrue }"
+                cols="12"
+                sm="6"
               >
-                <div class="d-flex align-center gap-3 overflow-hidden flex-grow-1">
-                  <!-- Letter Badge (أ ، ب ، ج ، د) -->
-                  <v-avatar
-                    size="36"
-                    :color="answer.isTrue ? 'success' : 'primary'"
-                    :variant="answer.isTrue ? 'flat' : 'tonal'"
-                    class="font-weight-bold flex-shrink-0"
-                  >
-                    {{ getOptionLetter(i) }}
-                  </v-avatar>
+                <div
+                  class="option-row-card pa-3 rounded-xl d-flex align-center justify-space-between gap-2 border h-100"
+                  :class="{ 'option-row-correct': answer.isTrue, 'option-row-neutral': !answer.isTrue }"
+                >
+                  <div class="d-flex align-center gap-3 overflow-hidden flex-grow-1">
+                    <v-avatar
+                      size="32"
+                      :color="answer.isTrue ? 'success' : 'secondary'"
+                      :variant="answer.isTrue ? 'flat' : 'tonal'"
+                      class="font-weight-bold flex-shrink-0"
+                    >
+                      {{ getOptionLetter(i) }}
+                    </v-avatar>
 
-                  <div class="d-flex flex-column flex-grow-1 overflow-hidden">
-                    <div class="text-body-1 font-weight-medium" v-html="parseScientificMarkup(answer.text)" />
-                    <v-img v-if="answer.image" :src="answer.image" max-height="120" contain class="mt-2 rounded-lg border" />
-                    <div v-if="answer.latex" class="text-caption font-weight-medium mt-1 dir-ltr text-left">
-                      <code>{{ answer.latex }}</code>
+                    <div class="d-flex flex-column flex-grow-1 overflow-hidden">
+                      <div class="text-body-2 font-weight-medium" v-html="$sanitizeHtml(parseScientificMarkup(answer.text))" />
+                      <v-img v-if="answer.image" :src="answer.image" max-height="110" contain class="mt-2 rounded-lg border" />
+                      <div v-if="answer.latex" class="text-caption font-weight-medium mt-1 dir-ltr text-left">
+                        <code>{{ answer.latex }}</code>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <!-- Right Indicator Badge -->
-                <div class="flex-shrink-0">
                   <v-chip
                     v-if="answer.isTrue"
                     color="success"
-                    variant="flat"
-                    size="small"
-                    class="font-weight-bold px-3"
+                    variant="tonal"
+                    size="x-small"
+                    class="font-weight-bold flex-shrink-0"
                   >
-                    <v-icon start size="14">mdi-check-circle</v-icon>
+                    <v-icon start size="13">mdi-check-circle</v-icon>
+                    صحيحة
+                  </v-chip>
+                </div>
+              </v-col>
+            </v-row>
+
+            <!-- True / False Dual Option Cards (integrated inside same card) -->
+            <v-row v-else-if="selectedQuestion.isTrue !== null && selectedQuestion.isTrue !== undefined" dense>
+              <v-col cols="12" sm="6">
+                <div
+                  class="pa-3 rounded-xl border d-flex align-center justify-space-between h-100"
+                  :class="selectedQuestion.isTrue ? 'tf-card-active' : 'tf-card-inactive'"
+                >
+                  <div class="d-flex align-center gap-3">
+                    <v-avatar size="32" :color="selectedQuestion.isTrue ? 'success' : 'grey-lighten-2'" :variant="selectedQuestion.isTrue ? 'flat' : 'tonal'">
+                      <v-icon size="18" :color="selectedQuestion.isTrue ? 'white' : 'grey'">mdi-check</v-icon>
+                    </v-avatar>
+                    <span class="text-subtitle-2 font-weight-bold" :class="selectedQuestion.isTrue ? 'text-success' : 'text-medium-emphasis'">
+                      صواب (True)
+                    </span>
+                  </div>
+                  <v-chip v-if="selectedQuestion.isTrue" color="success" size="x-small" variant="tonal" class="font-weight-bold">
                     الإجابة الصحيحة
                   </v-chip>
-                  <v-chip v-else size="x-small" variant="tonal" color="blue-grey" class="text-caption px-2">
-                    بديل غير صحيح
+                </div>
+              </v-col>
+              <v-col cols="12" sm="6">
+                <div
+                  class="pa-3 rounded-xl border d-flex align-center justify-space-between h-100"
+                  :class="!selectedQuestion.isTrue ? 'tf-card-active' : 'tf-card-inactive'"
+                >
+                  <div class="d-flex align-center gap-3">
+                    <v-avatar size="32" :color="!selectedQuestion.isTrue ? 'success' : 'grey-lighten-2'" :variant="!selectedQuestion.isTrue ? 'flat' : 'tonal'">
+                      <v-icon size="18" :color="!selectedQuestion.isTrue ? 'white' : 'grey'">mdi-close</v-icon>
+                    </v-avatar>
+                    <span class="text-subtitle-2 font-weight-bold" :class="!selectedQuestion.isTrue ? 'text-success' : 'text-medium-emphasis'">
+                      خطأ (False)
+                    </span>
+                  </div>
+                  <v-chip v-if="!selectedQuestion.isTrue" color="success" size="x-small" variant="tonal" class="font-weight-bold">
+                    الإجابة الصحيحة
                   </v-chip>
                 </div>
-              </div>
-            </div>
+              </v-col>
+            </v-row>
 
-            <!-- True / False Dual Card Showcase -->
-            <div v-else-if="selectedQuestion.isTrue !== null && selectedQuestion.isTrue !== undefined" class="d-flex gap-4">
-              <!-- True Card -->
-              <div
-                class="pa-4 rounded-xl flex-grow-1 border d-flex align-center justify-space-between transition-all"
-                :class="selectedQuestion.isTrue ? 'tf-card-active' : 'tf-card-inactive'"
-              >
-                <div class="d-flex align-center gap-3">
-                  <v-avatar size="36" :color="selectedQuestion.isTrue ? 'success' : 'grey-lighten-2'" :variant="selectedQuestion.isTrue ? 'flat' : 'tonal'">
-                    <v-icon size="20" :color="selectedQuestion.isTrue ? 'white' : 'grey'">mdi-check</v-icon>
-                  </v-avatar>
-                  <div>
-                    <div class="text-subtitle-1 font-weight-bold" :class="selectedQuestion.isTrue ? 'text-success' : 'text-medium-emphasis'">
-                      صواب (True)
-                    </div>
-                    <div class="text-caption text-medium-emphasis">العبارة صحيحة علمياً</div>
-                  </div>
-                </div>
-                <v-chip v-if="selectedQuestion.isTrue" color="success" size="small" variant="flat" class="font-weight-bold">
-                  الإجابة الصحيحة
-                </v-chip>
+            <!-- Essay / Fill in the blank Model Answer (integrated inside same card) -->
+            <div v-else-if="selectedQuestion.answerText" class="model-answer-box pa-4 rounded-xl border">
+              <div class="d-flex align-center gap-2 mb-2">
+                <v-icon size="18" color="success">mdi-text-box-check-outline</v-icon>
+                <span class="text-subtitle-2 font-weight-bold text-success-darken-1">الإجابة النموذجية</span>
               </div>
-
-              <!-- False Card -->
-              <div
-                class="pa-4 rounded-xl flex-grow-1 border d-flex align-center justify-space-between transition-all"
-                :class="!selectedQuestion.isTrue ? 'tf-card-active' : 'tf-card-inactive'"
-              >
-                <div class="d-flex align-center gap-3">
-                  <v-avatar size="36" :color="!selectedQuestion.isTrue ? 'success' : 'grey-lighten-2'" :variant="!selectedQuestion.isTrue ? 'flat' : 'tonal'">
-                    <v-icon size="20" :color="!selectedQuestion.isTrue ? 'white' : 'grey'">mdi-close</v-icon>
-                  </v-avatar>
-                  <div>
-                    <div class="text-subtitle-1 font-weight-bold" :class="!selectedQuestion.isTrue ? 'text-success' : 'text-medium-emphasis'">
-                      خطأ (False)
-                    </div>
-                    <div class="text-caption text-medium-emphasis">العبارة خاطئة علمياً</div>
-                  </div>
-                </div>
-                <v-chip v-if="!selectedQuestion.isTrue" color="success" size="small" variant="flat" class="font-weight-bold">
-                  الإجابة الصحيحة
-                </v-chip>
-              </div>
-            </div>
-
-            <!-- Essay / Fill in the blank Model Answer -->
-            <div v-else-if="selectedQuestion.answerText" class="model-answer-box pa-5 rounded-2xl border">
-              <div class="d-flex align-center gap-2 mb-3">
-                <v-icon size="20" color="success">mdi-text-box-check-outline</v-icon>
-                <span class="text-subtitle-2 font-weight-bold text-success-darken-1">معايير الإجابة النموذجية وسلّم التقدير</span>
-              </div>
-              <div class="text-body-1 font-weight-medium" style="line-height: 1.9;" v-html="$sanitizeHtml(selectedQuestion.answerText)" />
+              <div class="text-body-2 font-weight-medium" style="line-height: 1.9;" v-html="$sanitizeHtml(selectedQuestion.answerText)" />
             </div>
           </div>
 
@@ -661,7 +604,6 @@
 
 import { bankService } from "@/services/bankService";
 import { academicService } from "@/services/academicService";
-import ApprovalTrackStepper from "@/pages/QuestionReview/components/ApprovalTrackStepper.vue";
 import QuestionAuditDialog from "@/pages/QuestionReview/components/QuestionAuditDialog.vue";
 import { parseScientificMarkup } from "@/utils/scientificRenderer";
 import shared from "external-components";
@@ -669,7 +611,6 @@ import shared from "external-components";
 export default {
   name: "QuestionBankView",
   components: {
-    ApprovalTrackStepper,
     QuestionAuditDialog,
   },
 
@@ -1584,6 +1525,40 @@ export default {
   border: 1px solid rgba(var(--v-border-color), 0.14) !important;
   box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.02);
 }
+.qb-spec-strip {
+  display: flex; flex-wrap: wrap; align-items: stretch;
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.09); border-radius: 14px; overflow: hidden;
+  box-shadow: 0 6px 20px -4px rgba(15, 23, 42, 0.07), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+}
+.qb-spec-cell {
+  flex: 1 1 115px; display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  padding: 10px 14px; border-inline-end: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+}
+.qb-spec-cell:last-child { border-inline-end: none; }
+.qb-spec-label { font-size: 0.72rem; color: rgba(var(--v-theme-on-surface), 0.56); font-weight: 500; }
+.qb-spec-val { font-size: 0.84rem; font-weight: 700; color: rgb(var(--v-theme-on-surface)); display: inline-flex; align-items: center; }
+.qb-hierarchy-strip {
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.09); border-radius: 14px; overflow: hidden;
+  box-shadow: 0 6px 20px -4px rgba(15, 23, 42, 0.07), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+}
+.qb-elevated-card {
+  background: rgb(var(--v-theme-surface));
+  border-radius: 14px !important;
+  box-shadow: 0 6px 20px -4px rgba(15, 23, 42, 0.07), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+}
+.qb-hierarchy-head {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  padding: 8px 14px; background: rgba(var(--v-theme-on-surface), 0.025);
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+}
+.qb-hierarchy-grid { display: flex; flex-wrap: wrap; }
+.qb-hierarchy-cell {
+  flex: 1 1 150px; display: flex; flex-direction: column; gap: 3px;
+  padding: 10px 14px; border-inline-end: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+}
+.qb-hierarchy-cell:last-child { border-inline-end: none; }
 
 @media print {
   body * {
