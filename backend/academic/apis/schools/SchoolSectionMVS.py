@@ -7,7 +7,8 @@ from academic.serializers.schools.SchoolSection import SchoolSectionSerializer
 class SchoolSectionMVS(AllMVS):
     queryset = SchoolSection.objects.select_related('organization').all()
     serializer_class = SchoolSectionSerializer
-    select_serializer_fields = ['id', 'name_ar', 'code', 'organization']
+    fields_4_search = ['name_ar', 'name_en', 'code']
+    select_serializer_fields = ['id', 'name_ar', 'code', 'order', 'organization']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
         'create', 'update', 'destroy', 'retrieve', 'partial_update',
@@ -26,4 +27,4 @@ class SchoolSectionMVS(AllMVS):
             qs = qs.filter(
                 Q(name_ar__icontains=search) | Q(name_en__icontains=search) | Q(code__icontains=search)
             )
-        return qs.order_by('organization_id', 'name_ar', 'id')
+        return qs.order_by('order', 'organization_id', 'name_ar', 'id')

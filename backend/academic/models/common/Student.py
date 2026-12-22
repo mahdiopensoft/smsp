@@ -127,6 +127,24 @@ class Student(BaseSyncModel):
         blank=True,
         verbose_name=_("الصف والمسار الدراسي (المدارس)")
     )
+    fk_section = models.ForeignKey(
+        'academic.SchoolSection',
+        related_name='students',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("الشعبة الدراسية")
+    )
+    is_approved = models.BooleanField(default=False, db_index=True, verbose_name=_("معتمد؟"))
+    approved_at = models.DateTimeField(null=True, blank=True, verbose_name=_("تاريخ الاعتماد"))
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        related_name='approved_students',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("اعتمد بواسطة")
+    )
 
     # ── الانتساب للجامعات ──
     university_college = models.ForeignKey(

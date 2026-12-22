@@ -1,7 +1,8 @@
 <template>
   <div class="students-master-view">
-    <!-- Add / Edit Student Drawer -->
+    <!-- Add Student Dialog & Quick Edit Student Dialog -->
     <add-students v-model="drawer" :data="data" :getData="getData" />
+    <quick-edit-student-dialog v-model="editDialog" :student="editStudentData" :getData="getData" />
 
     <!-- ── Comprehensive Filters Bar ── -->
     <filter-fields label="خيارات التصفية الأكاديمية والهرمية لسجلات الطلاب" class="main-card border-0 pa-5 rounded-2xl mb-6 elevation-1">
@@ -1140,17 +1141,21 @@
 
 <script>
 import AddStudents from './AddStudents.vue';
+import QuickEditStudentDialog from './QuickEditStudentDialog.vue';
 
 export default {
   name: 'StudentsView',
   components: {
     AddStudents,
+    QuickEditStudentDialog,
   },
   data() {
     return {
       data: {},
       items: { count: 0, results: [] },
       drawer: false,
+      editDialog: false,
+      editStudentData: null,
       loading: false,
       url: "api/academic/students/",
 
@@ -1499,8 +1504,8 @@ export default {
     },
 
     editItem(itemData) {
-      this.data = { ...itemData };
-      this.drawer = true;
+      this.editStudentData = { ...itemData };
+      this.editDialog = true;
     },
 
     // ── فتح نافذة التفاصيل الشاملة (زر العين) ──

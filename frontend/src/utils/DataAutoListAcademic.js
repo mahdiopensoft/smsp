@@ -1566,6 +1566,14 @@ export default function DataAutoListAcademic(param) {
       value: "id",
     },
 
+    Sections: {
+      label: "الشعبة",
+      icon: "google-classroom",
+      method: () => shared.getData({ path: "api/academic/school-sections/all/" }),
+      title: "name_ar",
+      value: "id",
+    },
+
     StudentClassification: {
       label: "تصنيف الطالب",
       icon: "tag-multiple-outline",

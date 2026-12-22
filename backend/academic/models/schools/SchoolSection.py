@@ -7,11 +7,12 @@ from academic.utils.sync_validators import validate_unique_sync_field
 
 class SchoolSection(BaseSyncModel):
     """
-    الأقسام والشُعب المدرسية (مقابل school.Section في نظام الكنترول).
+    الأقسام والشُعب الدراسية (أ، ب، ج...) — مقابل school.Section في نظام الكنترول.
     """
+    code = models.CharField(max_length=50, null=True, blank=True, db_index=True, verbose_name=_("رمز الشعبة"))
     name_ar = models.CharField(max_length=100, verbose_name=_("اسم الشعبة (عربي)"))
     name_en = models.CharField(max_length=100, null=True, blank=True, verbose_name=_("اسم الشعبة (إنجليزي)"))
-    code = models.CharField(max_length=50, null=True, blank=True, db_index=True, verbose_name=_("رمز الشعبة"))
+    order = models.PositiveSmallIntegerField(default=1, verbose_name=_("الترتيب"))
     organization = models.ForeignKey(
         'common.Organization',
         related_name='school_sections',
@@ -25,9 +26,9 @@ class SchoolSection(BaseSyncModel):
 
     class Meta:
         db_table = 'schools_section'
-        ordering = ['organization_id', 'name_ar', 'id']
-        verbose_name = _("شعبة مدرسية")
-        verbose_name_plural = _("الأقسام والشُعب المدرسية")
+        ordering = ['order', 'organization_id', 'name_ar', 'id']
+        verbose_name = _("شعبة دراسية")
+        verbose_name_plural = _("الأقسام والشُعب الدراسية")
         constraints = [
             models.UniqueConstraint(
                 fields=['control_id'],

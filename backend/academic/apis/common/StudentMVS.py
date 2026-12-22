@@ -9,12 +9,19 @@ from academic.utils.organization_helpers import (
     resolve_gov_and_dir_ids,
 )
 from django.db.models import Prefetch, Q
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from academic.services.schools.student_approval_service import (
+    approve_student_record,
+    apply_student_quick_update,
+    serialize_student_approval_detail,
+)
 
 class StudentMVS(AllMVS):
     queryset = Student.objects.select_related(
         'country', 'nationality', 'registration_date', 'governorate', 'directorate', 'directorate__fk_governorate',
         'organization', 'organization__fk_parent_organization', 'organization__fk_governorate', 'organization__fk_directorate',
-        'exam_center', 'user', 'religion_fk', 'guardian',
+        'exam_center', 'user', 'religion_fk', 'guardian', 'fk_section',
         'class_track', 'class_track__level', 'class_track__track',
         'university_college', 'university_department', 'university_specialization', 'university_level',
         'institute_field', 'institute_education_system', 'institute_specialization', 'institute_level'
@@ -192,3 +199,20 @@ class StudentMVS(AllMVS):
             )
 
         return qs.order_by('-academic_number')
+
+    @action(detail=True, methods=['get'], url_path='approval-details')
+    def approval_details(self, request, pk=None):
+        student = self.get_object()
+        return Response({'success': True, 'data': serialize_student_approval_detail(student, request=request)})
+
+    @action(detail=True, methods=['post'], url_path='quick-update')
+    def quick_update(self, request, pk=None):
+        student = self.get_object()
+        data = apply_student_quick_update(student, request.data, request.FILES, request=request)
+        return Response({'success': True, 'message': 'تم حفظ التعديلات بنجاح', 'data': data})
+
+    @action(detail=True, methods=['post'], url_path='approve')
+    def approve(self, request, pk=None):
+        student = self.get_object()
+        data = approve_student_record(student, request.user, request=request)
+        return Response({'success': True, 'message': 'تم اعتماد الطالب بنجاح', 'data': data})
