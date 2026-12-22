@@ -2,459 +2,121 @@
   <custom-dialog
     v-model="dialogOpen"
     :title="data?.id ? 'تعديل بيانات طالب' : 'إضافة طالب جديد'"
-    width="1240"
+    width="980"
     height="auto"
   >
     <v-form ref="form" @submit.prevent="handleSubmit">
       <div class="add-student-form">
-        <!-- ── نوع المؤسسة التعليمية (عرض كامل مستقل) ── -->
-        <div class="mb-3">
-          <div class="text-caption text-medium-emphasis mb-2 d-flex align-center gap-1">
-            <v-icon size="15" color="secondary">mdi-office-building-outline</v-icon>
-            <span>نوع المؤسسة التعليمية</span>
-          </div>
-          <v-btn-toggle
-            v-model="studentType"
-            mandatory
-            color="primary"
-            variant="outlined"
-            density="compact"
-            rounded="lg"
-            class="w-100 d-flex"
-            @update:model-value="onStudentTypeChange"
-          >
-            <v-btn value="school" class="flex-grow-1" size="small" prepend-icon="mdi-school-outline">
-              تعليم مدرسي
-            </v-btn>
-            <v-btn value="university" class="flex-grow-1" size="small" prepend-icon="mdi-domain">
-              تعليم جامعي
-            </v-btn>
-            <v-btn value="institute" class="flex-grow-1" size="small" prepend-icon="mdi-tools">
-              معاهد وتدريب مهني
-            </v-btn>
+        <!-- ── نوع المؤسسة التعليمية ── -->
+        <div class="form-panel">
+          <div class="panel-title"><v-icon size="16" color="primary">mdi-office-building-outline</v-icon><span>نوع المؤسسة التعليمية</span></div>
+          <v-btn-toggle v-model="studentType" mandatory color="primary" variant="outlined" density="compact" rounded="lg" class="w-100 d-flex" @update:model-value="onStudentTypeChange">
+            <v-btn value="school" class="flex-grow-1" size="small" prepend-icon="mdi-school-outline">تعليم مدرسي</v-btn>
+            <v-btn value="university" class="flex-grow-1" size="small" prepend-icon="mdi-domain">تعليم جامعي</v-btn>
+            <v-btn value="institute" class="flex-grow-1" size="small" prepend-icon="mdi-tools">معاهد وتدريب مهني</v-btn>
           </v-btn-toggle>
         </div>
 
-        <v-divider class="my-3" />
-
-        <!-- ── 1. البيانات الأساسية والشخصية + بطاقة صورة الطالب ── -->
-        <div class="section-heading d-flex align-center gap-2 mb-3">
-          <v-icon size="18" color="primary">mdi-account-details-outline</v-icon>
-          <span class="text-body-2 font-weight-bold">البيانات الأساسية والشخصية</span>
-        </div>
-
-        <div class="personal-section-grid mb-2">
-          <!-- بطاقة صورة الطالب (مستقلة وبحجم واضح) -->
-          <div class="student-photo-card d-flex flex-column align-center justify-center pa-3 rounded-lg border">
-            <custom-image
-              :model-value="studentImageForCore"
-              width="172"
-              height="172"
-              @update:model-value="(val) => { data.student_image = val; }"
-            />
-            <span class="text-body-2 font-weight-medium text-high-emphasis mt-2">صورة الطالب</span>
-            <span class="text-caption text-medium-emphasis text-center">اضغط للإضافة أو التعديل</span>
+        <!-- ── 1. البيانات الأساسية والشخصية + صورة الطالب ── -->
+        <div class="form-panel">
+          <div class="panel-title"><v-icon size="16" color="primary">mdi-account-details-outline</v-icon><span>البيانات الأساسية والشخصية</span></div>
+          <div class="personal-section-grid">
+            <div class="student-photo-card d-flex flex-column align-center justify-center pa-3 rounded-lg border">
+              <custom-image :model-value="studentImageForCore" width="160" height="160" @update:model-value="(val) => { data.student_image = val; }" />
+              <span class="text-body-2 font-weight-medium text-high-emphasis mt-2">صورة الطالب</span>
+              <span class="text-caption text-medium-emphasis text-center">اضغط للإضافة أو التعديل</span>
+            </div>
+            <div class="flex-grow-1 min-w-0 d-flex flex-column gap-2">
+              <v-row dense>
+                <custom-text-field v-model="data.name_ar" label="اسم الطالب كاملاً (عربي)" placeholder="الاسم الرباعي أو الثلاثي" icon="format-title" cols="6" hideDetails="auto" :rules="[$required]" />
+                <custom-text-field v-model="data.name_en" label="اسم الطالب (إنجليزي)" placeholder="Full Name in English" icon="alphabetical" cols="6" dir="ltr" hideDetails="auto" />
+              </v-row>
+              <v-row dense>
+                <custom-text-field v-model="data.academic_number" label="الرقم الأكاديمي / رقم القيد" placeholder="مثال: 20261001" icon="card-account-details-outline" type="number" cols="4" hideDetails="auto" />
+                <custom-text-field v-model="data.student_id" label="معرف الطالب / الرقم الوطني" placeholder="مثال: 0101002345" icon="identifier" cols="4" hideDetails="auto" />
+                <auto-list v-model="data.gender" name="LocalTextOption" :objects="genderChoices" label="الجنس" placeholder="اختر الجنس" cols="4" :add="false" :clearable="false" hideDetails="auto" :rules="[$required]" />
+              </v-row>
+              <v-row dense>
+                <custom-date v-model="data.birthdate" label="تاريخ الميلاد" cols="4" hideDetails="auto" />
+                <custom-text-field v-model="data.birth_place" label="مكان الميلاد" placeholder="المدينة / المحافظة" icon="map-marker-outline" cols="4" hideDetails="auto" />
+                <auto-list v-model="data.religion_fk" name="Religion" placeholder="اختر الديانة" label="الديانة" cols="4" :add="false" hideDetails="auto" />
+              </v-row>
+              <v-row dense>
+                <auto-list v-model="data.nationality" name="Country" placeholder="اختر الجنسية" label="الجنسية" cols="4" :add="false" hideDetails="auto" />
+                <auto-list v-model="data.country" name="Country" placeholder="اختر الدولة" label="الدولة / بلد الإقامة" cols="4" :add="false" hideDetails="auto" />
+                <auto-list v-model="data.classifications" name="StudentClassification" placeholder="تصنيفات الطالب (اختياري)" label="تصنيفات الطالب" cols="4" multiple chips :add="false" hideDetails="auto" />
+              </v-row>
+            </div>
           </div>
-
-          <!-- حقول البيانات الشخصية -->
-          <v-row dense class="flex-grow-1 my-0">
-          <custom-text-field
-            v-model="data.name_ar"
-            label="اسم الطالب كاملاً (عربي)"
-            placeholder="الاسم الرباعي أو الثلاثي"
-            icon="format-title"
-            cols="4"
-            hideDetails="auto"
-            :rules="[$required]"
-          />
-
-          <custom-text-field
-            v-model="data.name_en"
-            label="اسم الطالب (إنجليزي)"
-            placeholder="Full Name in English"
-            icon="alphabetical"
-            cols="4"
-            dir="ltr"
-            hideDetails="auto"
-          />
-
-          <custom-text-field
-            v-model="data.academic_number"
-            label="الرقم الأكاديمي / رقم القيد"
-            placeholder="مثال: 20261001"
-            icon="card-account-details-outline"
-            type="number"
-            cols="4"
-            hideDetails="auto"
-          />
-
-          <custom-text-field
-            v-model="data.student_id"
-            label="معرف الطالب / الرقم الوطني"
-            placeholder="مثال: 0101002345"
-            icon="identifier"
-            cols="4"
-            hideDetails="auto"
-          />
-
-          <auto-list
-            v-model="data.gender"
-            name="LocalTextOption"
-            :objects="genderChoices"
-            label="الجنس"
-            placeholder="اختر الجنس"
-            cols="4"
-            :add="false"
-            :clearable="false"
-            hideDetails="auto"
-            :rules="[$required]"
-          />
-
-          <custom-date
-            v-model="data.birthdate"
-            label="تاريخ الميلاد"
-            cols="4"
-            hideDetails="auto"
-          />
-
-          <custom-text-field
-            v-model="data.birth_place"
-            label="مكان الميلاد"
-            placeholder="المدينة / المحافظة"
-            icon="map-marker-outline"
-            cols="4"
-            hideDetails="auto"
-          />
-
-          <auto-list
-            v-model="data.religion_fk"
-            name="Religion"
-            placeholder="اختر الديانة"
-            label="الديانة"
-            cols="4"
-            :add="false"
-            hideDetails="auto"
-          />
-
-          <auto-list
-            v-model="data.nationality"
-            name="Country"
-            placeholder="اختر الجنسية"
-            label="الجنسية"
-            cols="4"
-            :add="false"
-            hideDetails="auto"
-          />
-
-          <auto-list
-            v-model="data.country"
-            name="Country"
-            placeholder="اختر الدولة"
-            label="الدولة / بلد الإقامة"
-            cols="4"
-            :add="false"
-            hideDetails="auto"
-          />
-
-          <auto-list
-            v-model="data.classifications"
-            name="StudentClassification"
-            placeholder="تصنيفات الطالب (اختياري)"
-            label="تصنيفات الطالب"
-            cols="8"
-            multiple
-            chips
-            :add="false"
-            hideDetails="auto"
-          />
-        </v-row>
         </div>
-
-        <v-divider class="my-2" />
 
         <!-- ── 2. بيانات ولي الأمر وأرقام التواصل ── -->
-        <div class="section-heading d-flex align-center gap-2 mb-2">
-          <v-icon size="18" color="primary">mdi-account-tie-outline</v-icon>
-          <span class="text-body-2 font-weight-bold">بيانات ولي الأمر وأرقام التواصل</span>
+        <div class="form-panel">
+          <div class="panel-title"><v-icon size="16" color="primary">mdi-account-tie-outline</v-icon><span>بيانات ولي الأمر وأرقام التواصل</span></div>
+          <v-row dense>
+            <auto-list v-model="data.guardian" name="Guardian" placeholder="اختر ولي أمر مسجل (اختياري)" label="ولي الأمر المسجل (مرجعي)" cols="4" :add="false" hideDetails="auto" />
+            <custom-text-field v-model="data.parent_name" label="اسم ولي الأمر" placeholder="الاسم الكامل لولي الأمر" icon="account-tie-outline" cols="4" hideDetails="auto" />
+            <custom-text-field v-model="data.parent_relation" label="صلة القرابة" placeholder="أب / أم / أخ / عم..." icon="account-switch-outline" cols="4" hideDetails="auto" />
+          </v-row>
+          <v-row dense class="mt-1">
+            <custom-text-field v-model="data.phone_number" label="رقم الهاتف / الجوال" placeholder="05XXXXXXXX" icon="phone-outline" cols="4" dir="ltr" hideDetails="auto" />
+            <custom-text-field v-model="data.home_number" label="هاتف المنزل / الثابت" placeholder="01XXXXXX" icon="deskphone" cols="4" dir="ltr" hideDetails="auto" />
+            <custom-text-field v-model="data.address" label="العنوان ومحل السكن" placeholder="المدينة - الحي - الشارع" icon="home-outline" cols="4" hideDetails="auto" />
+          </v-row>
         </div>
-
-        <v-row dense class="mb-2">
-          <auto-list
-            v-model="data.guardian"
-            name="Guardian"
-            placeholder="اختر ولي أمر مسجل (اختياري)"
-            label="ولي الأمر المسجل (مرجعي)"
-            cols="4"
-            :add="false"
-            hideDetails="auto"
-          />
-
-          <custom-text-field
-            v-model="data.parent_name"
-            label="اسم ولي الأمر"
-            placeholder="الاسم الكامل لولي الأمر"
-            icon="account-tie-outline"
-            cols="4"
-            hideDetails="auto"
-          />
-
-          <custom-text-field
-            v-model="data.parent_relation"
-            label="صلة القرابة"
-            placeholder="أب / أم / أخ / عم..."
-            icon="account-switch-outline"
-            cols="4"
-            hideDetails="auto"
-          />
-
-          <custom-text-field
-            v-model="data.phone_number"
-            label="رقم الهاتف / الجوال"
-            placeholder="05XXXXXXXX"
-            icon="phone-outline"
-            cols="4"
-            dir="ltr"
-            hideDetails="auto"
-          />
-
-          <custom-text-field
-            v-model="data.home_number"
-            label="هاتف المنزل / الثابت"
-            placeholder="01XXXXXX"
-            icon="deskphone"
-            cols="4"
-            dir="ltr"
-            hideDetails="auto"
-          />
-
-          <custom-text-field
-            v-model="data.address"
-            label="العنوان ومحل السكن"
-            placeholder="المدينة - الحي - الشارع"
-            icon="home-outline"
-            cols="4"
-            hideDetails="auto"
-          />
-        </v-row>
-
-        <v-divider class="my-2" />
 
         <!-- ── 3. المؤسسة التعليمية والهيكل الإداري ── -->
-        <div class="section-heading d-flex align-center gap-2 mb-2">
-          <v-icon size="18" color="primary">mdi-domain</v-icon>
-          <span class="text-body-2 font-weight-bold">المؤسسة التعليمية والهيكل الإداري</span>
+        <div class="form-panel">
+          <div class="panel-title"><v-icon size="16" color="primary">mdi-domain</v-icon><span>المؤسسة التعليمية والهيكل الإداري</span></div>
+          <v-row dense>
+            <auto-list v-model="selectedGovernorate" name="Governorate" placeholder="اختر المحافظة" label="المحافظة" :cols="studentType === 'school' ? '4' : '6'" :add="false" hideDetails="auto" @update:model-value="onGovernorateChange" />
+            <auto-list v-if="studentType === 'school'" v-model="data.directorate" name="Directorate" :param="selectedGovernorate" :placeholder="selectedGovernorate ? 'اختر المديرية التابعة' : 'اختر المحافظة أولاً'" label="المديرية" cols="4" :add="false" :disabled="!selectedGovernorate" hideDetails="auto" @update:model-value="onDirectorateChange" />
+            <auto-list v-model="data.organization" name="Organization" :param="organizationParam" :placeholder="orgPlaceholder" :label="orgFieldLabel" :cols="studentType === 'school' ? '4' : '6'" :add="false" :disabled="isOrgDisabled" hideDetails="auto" />
+          </v-row>
         </div>
-
-        <v-row dense class="mb-2">
-          <auto-list
-            v-model="selectedGovernorate"
-            name="Governorate"
-            placeholder="اختر المحافظة"
-            label="المحافظة"
-            :cols="studentType === 'school' ? '4' : '6'"
-            :add="false"
-            hideDetails="auto"
-            @update:model-value="onGovernorateChange"
-          />
-
-          <auto-list
-            v-if="studentType === 'school'"
-            v-model="data.directorate"
-            name="Directorate"
-            :param="selectedGovernorate"
-            :placeholder="selectedGovernorate ? 'اختر المديرية التابعة' : 'اختر المحافظة أولاً'"
-            label="المديرية"
-            cols="4"
-            :add="false"
-            :disabled="!selectedGovernorate"
-            hideDetails="auto"
-            @update:model-value="onDirectorateChange"
-          />
-
-          <auto-list
-            v-model="data.organization"
-            name="Organization"
-            :param="organizationParam"
-            :placeholder="orgPlaceholder"
-            :label="orgFieldLabel"
-            :cols="studentType === 'school' ? '4' : '6'"
-            :add="false"
-            :disabled="isOrgDisabled"
-            hideDetails="auto"
-          />
-        </v-row>
-
-        <v-divider class="my-2" />
 
         <!-- ── 4. القيد والتصنيف الأكاديمي ── -->
-        <template v-if="studentType === 'school'">
-          <div class="section-heading d-flex align-center gap-2 mb-2">
-            <v-icon size="18" color="primary">mdi-school-outline</v-icon>
-            <span class="text-body-2 font-weight-bold">القيد والتصنيف الأكاديمي (مدرسي)</span>
-          </div>
-
-          <v-row dense class="mb-2">
-            <auto-list
-              v-model="selectedStage"
-              name="Stage"
-              placeholder="اختر المرحلة الدراسية"
-              label="المرحلة الدراسية"
-              cols="4"
-              :add="false"
-              hideDetails="auto"
-              @update:model-value="onStageChange"
-            />
-
-            <auto-list
-              v-model="data.class_track"
-              name="ClassTrackByStage"
-              :param="selectedStage"
-              :placeholder="selectedStage ? 'اختر الصف والمسار' : 'اختر المرحلة أولاً'"
-              label="الصف والمسار الدراسي"
-              cols="4"
-              :add="false"
-              :disabled="!selectedStage"
-              hideDetails="auto"
-              :rules="selectedStage ? [$required] : []"
-            />
-
-            <auto-list
-              v-model="data.exam_center"
-              name="ExamCenter"
-              :param="examCenterParam"
-              placeholder="المركز الامتحاني (اختياري)"
-              label="المركز الامتحاني"
-              cols="4"
-              :add="false"
-              hideDetails="auto"
-            />
+        <div v-if="studentType === 'school'" class="form-panel">
+          <div class="panel-title"><v-icon size="16" color="primary">mdi-school-outline</v-icon><span>القيد والتصنيف الأكاديمي (مدرسي)</span></div>
+          <v-row dense>
+            <auto-list v-model="selectedStage" name="Stage" placeholder="اختر المرحلة الدراسية" label="المرحلة الدراسية" cols="4" :add="false" hideDetails="auto" @update:model-value="onStageChange" />
+            <auto-list v-model="data.class_track" name="ClassTrackByStage" :param="selectedStage" :placeholder="selectedStage ? 'اختر الصف والمسار' : 'اختر المرحلة أولاً'" label="الصف والمسار الدراسي" cols="4" :add="false" :disabled="!selectedStage" hideDetails="auto" :rules="selectedStage ? [$required] : []" />
+            <auto-list v-model="data.exam_center" name="ExamCenter" :param="examCenterParam" placeholder="المركز الامتحاني (اختياري)" label="المركز الامتحاني" cols="4" :add="false" hideDetails="auto" />
           </v-row>
-        </template>
-
-        <template v-if="studentType === 'university'">
-          <div class="section-heading d-flex align-center gap-2 mb-2">
-            <v-icon size="18" color="primary">mdi-domain</v-icon>
-            <span class="text-body-2 font-weight-bold">القيد والتصنيف الأكاديمي (جامعي)</span>
-          </div>
-
-          <v-row dense class="mb-2">
-            <auto-list
-              v-model="data.university_college"
-              name="College"
-              placeholder="اختر الكلية الجامعية"
-              label="الكلية الجامعية"
-              cols="3"
-              :add="false"
-              hideDetails="auto"
-              @update:model-value="onCollegeChange"
-            />
-
-            <auto-list
-              v-model="data.university_department"
-              name="DepartmentByCollege"
-              :param="data.university_college"
-              :placeholder="data.university_college ? 'اختر القسم الأكاديمي' : 'اختر الكلية أولاً'"
-              label="القسم الأكاديمي"
-              cols="3"
-              :add="false"
-              :disabled="!data.university_college"
-              hideDetails="auto"
-              @update:model-value="data.university_specialization = null"
-            />
-
-            <auto-list
-              v-model="data.university_specialization"
-              name="Specialization"
-              :param="data.university_department || data.university_college"
-              :placeholder="data.university_department ? 'اختر التخصص والبرنامج' : 'اختر القسم أو الكلية أولاً'"
-              label="التخصص والبرنامج الجامعي"
-              cols="3"
-              :add="false"
-              :disabled="!data.university_department && !data.university_college"
-              hideDetails="auto"
-              :rules="(data.university_department || data.university_college) ? [$required] : []"
-            />
-
-            <auto-list
-              v-model="data.university_level"
-              name="EducationalLevels"
-              placeholder="اختر المستوى الدراسي"
-              label="المستوى والدرجة الجامعية"
-              cols="3"
-              :add="false"
-              hideDetails="auto"
-            />
-          </v-row>
-        </template>
-
-        <template v-if="studentType === 'institute'">
-          <div class="section-heading d-flex align-center gap-2 mb-2">
-            <v-icon size="18" color="primary">mdi-tools</v-icon>
-            <span class="text-body-2 font-weight-bold">القيد والتصنيف الأكاديمي (معاهد وتدريب)</span>
-          </div>
-
-          <v-row dense class="mb-2">
-            <auto-list
-              v-model="data.institute_field"
-              name="InstituteField"
-              placeholder="اختر المجال المهني / التقني"
-              label="المجال المهني / التقني"
-              cols="3"
-              :add="false"
-              hideDetails="auto"
-              @update:model-value="onInstituteFieldChange"
-            />
-
-            <auto-list
-              v-model="data.institute_education_system"
-              name="InstituteEducationSystem"
-              :param="data.institute_field"
-              :placeholder="data.institute_field ? 'اختر نظام التعليم' : 'اختر المجال أولاً'"
-              label="نظام التعليم والتدريب"
-              cols="3"
-              :add="false"
-              :disabled="!data.institute_field"
-              hideDetails="auto"
-            />
-
-            <auto-list
-              v-model="data.institute_specialization"
-              name="InstituteSpecialization"
-              :param="data.institute_education_system || data.institute_field"
-              :placeholder="data.institute_field ? 'اختر التخصص المهني' : 'اختر المجال أولاً'"
-              label="التخصص المهني / التقني"
-              cols="3"
-              :add="false"
-              :disabled="!data.institute_field"
-              hideDetails="auto"
-            />
-
-            <auto-list
-              v-model="data.institute_level"
-              name="InstituteLevel"
-              placeholder="اختر المستوى التدريبي"
-              label="المستوى التدريبي للمعهد"
-              cols="3"
-              :add="false"
-              hideDetails="auto"
-            />
-          </v-row>
-        </template>
-
-        <v-divider class="my-2" />
-
-        <!-- ── 5. التسجيل والحساب والتفعيل ── -->
-        <div class="section-heading d-flex align-center gap-2 mb-2">
-          <v-icon size="18" color="primary">mdi-card-account-details-outline</v-icon>
-          <span class="text-body-2 font-weight-bold">بيانات التسجيل والحساب</span>
         </div>
 
-        <v-row dense class="align-start">
-          <auto-list v-model="data.registration_date" name="AcademicYear" placeholder="سنة التسجيل الأكاديمية" label="سنة التسجيل الأكاديمية" cols="4" :add="false" hideDetails="auto" />
-          <custom-text-field v-model="data.plain_password" label="كلمة المرور الأولية (للمزامنة)" placeholder="كلمة مرور الحساب المبدئية" icon="lock-outline" cols="4" hideDetails="auto" />
-          <custom-check-box v-model="data.is_active" label="تفعيل سجل الطالب في النظام" cols="4" />
-          <custom-file v-model="data.registration_form" label="نموذج التسجيل (PDF / صورة)" accept="image/*,.pdf" cols="12" hideDetails="auto" />
-        </v-row>
+        <div v-if="studentType === 'university'" class="form-panel">
+          <div class="panel-title"><v-icon size="16" color="primary">mdi-domain</v-icon><span>القيد والتصنيف الأكاديمي (جامعي)</span></div>
+          <v-row dense>
+            <auto-list v-model="data.university_college" name="College" placeholder="اختر الكلية الجامعية" label="الكلية الجامعية" cols="3" :add="false" hideDetails="auto" @update:model-value="onCollegeChange" />
+            <auto-list v-model="data.university_department" name="DepartmentByCollege" :param="data.university_college" :placeholder="data.university_college ? 'اختر القسم الأكاديمي' : 'اختر الكلية أولاً'" label="القسم الأكاديمي" cols="3" :add="false" :disabled="!data.university_college" hideDetails="auto" @update:model-value="data.university_specialization = null" />
+            <auto-list v-model="data.university_specialization" name="Specialization" :param="data.university_department || data.university_college" :placeholder="data.university_department ? 'اختر التخصص والبرنامج' : 'اختر القسم أو الكلية أولاً'" label="التخصص والبرنامج الجامعي" cols="3" :add="false" :disabled="!data.university_department && !data.university_college" hideDetails="auto" :rules="(data.university_department || data.university_college) ? [$required] : []" />
+            <auto-list v-model="data.university_level" name="EducationalLevels" placeholder="اختر المستوى الدراسي" label="المستوى والدرجة الجامعية" cols="3" :add="false" hideDetails="auto" />
+          </v-row>
+        </div>
+
+        <div v-if="studentType === 'institute'" class="form-panel">
+          <div class="panel-title"><v-icon size="16" color="primary">mdi-tools</v-icon><span>القيد والتصنيف الأكاديمي (معاهد وتدريب)</span></div>
+          <v-row dense>
+            <auto-list v-model="data.institute_field" name="InstituteField" placeholder="اختر المجال المهني / التقني" label="المجال المهني / التقني" cols="3" :add="false" hideDetails="auto" @update:model-value="onInstituteFieldChange" />
+            <auto-list v-model="data.institute_education_system" name="InstituteEducationSystem" :param="data.institute_field" :placeholder="data.institute_field ? 'اختر نظام التعليم' : 'اختر المجال أولاً'" label="نظام التعليم والتدريب" cols="3" :add="false" :disabled="!data.institute_field" hideDetails="auto" />
+            <auto-list v-model="data.institute_specialization" name="InstituteSpecialization" :param="data.institute_education_system || data.institute_field" :placeholder="data.institute_field ? 'اختر التخصص المهني' : 'اختر المجال أولاً'" label="التخصص المهني / التقني" cols="3" :add="false" :disabled="!data.institute_field" hideDetails="auto" />
+            <auto-list v-model="data.institute_level" name="InstituteLevel" placeholder="اختر المستوى التدريبي" label="المستوى التدريبي للمعهد" cols="3" :add="false" hideDetails="auto" />
+          </v-row>
+        </div>
+
+        <!-- ── 5. التسجيل والحساب والتفعيل ── -->
+        <div class="form-panel">
+          <div class="panel-title"><v-icon size="16" color="primary">mdi-card-account-details-outline</v-icon><span>بيانات التسجيل والحساب</span></div>
+          <v-row dense class="align-center">
+            <auto-list v-model="data.registration_date" name="AcademicYear" placeholder="سنة التسجيل الأكاديمية" label="سنة التسجيل الأكاديمية" cols="4" :add="false" hideDetails="auto" />
+            <custom-text-field v-model="data.plain_password" label="كلمة المرور الأولية (للمزامنة)" placeholder="كلمة مرور الحساب المبدئية" icon="lock-outline" cols="4" hideDetails="auto" />
+            <custom-check-box v-model="data.is_active" label="تفعيل سجل الطالب في النظام" cols="4" hide-details />
+          </v-row>
+          <v-row dense class="mt-1">
+            <custom-file v-model="data.registration_form" label="نموذج التسجيل (PDF / صورة)" accept="image/*,.pdf" cols="12" hideDetails="auto" />
+          </v-row>
+        </div>
       </div>
     </v-form>
 
@@ -733,30 +395,44 @@ export default {
 <style scoped>
 .gap-1 { gap: 4px; }
 .gap-2 { gap: 8px; }
+.min-w-0 { min-width: 0; }
 .add-student-form {
-  max-height: calc(100vh - 220px);
+  max-height: calc(100vh - 210px);
   overflow-y: auto;
   overflow-x: hidden;
-  padding-inline: 2px;
+  padding: 4px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.form-panel {
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity, 0.14));
+  background-color: rgb(var(--v-theme-surface));
+}
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgb(var(--v-theme-on-surface));
+  margin-bottom: 8px;
 }
 .personal-section-grid {
   display: flex;
   align-items: stretch;
-  gap: 16px;
+  gap: 12px;
 }
 .student-photo-card {
-  width: 196px;
+  width: 184px;
   flex-shrink: 0;
-  background: rgb(var(--v-theme-background));
+  background: rgba(var(--v-theme-on-surface), 0.02);
 }
 .student-photo-card :deep(.main-image .v-img__img) { object-fit: contain !important; background: rgb(var(--v-theme-surface)); }
 @media (max-width: 760px) {
-  .personal-section-grid {
-    flex-direction: column;
-    align-items: center;
-  }
-  .student-photo-card {
-    width: 100%;
-  }
+  .personal-section-grid { flex-direction: column; align-items: center; }
+  .student-photo-card { width: 100%; }
 }
 </style>
