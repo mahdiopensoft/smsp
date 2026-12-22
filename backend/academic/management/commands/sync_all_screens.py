@@ -213,6 +213,23 @@ SCHOOL_SCREENS = [
             {"icon": "check-circle-outline", "name": "is_active", "index": 8, "label": "حالة التفعيل"},
         ],
     },
+    {"id": None, "route": "exam-types", "component": "ExamTypesView", "name_ar": "أنواع الدرجات", "name_en": "Grade Types", "icon": "format-list-bulleted-type", "view": "SchoolTypeOfGradeMVS", "main_model": "SchoolTypeOfGrade", "order": 5, "fields": [
+        {"icon": "abjad-arabic", "name": "name_ar", "index": 1, "label": "اسم البند (عربي)", "required": True},
+        {"icon": "alpha-e", "name": "name_en", "index": 2, "label": "اسم البند (إنجليزي)"},
+        {"icon": "tag-outline", "name": "category", "index": 3, "label": "تصنيف البند", "name_list": "GradeCategoryChoice"},
+        {"icon": "barcode", "name": "code", "index": 4, "label": "رمز البند"},
+        {"icon": "sort-numeric-ascending", "name": "order", "index": 5, "label": "ترتيب البند"},
+        {"icon": "text", "name": "description", "index": 6, "label": "الوصف"},
+        {"icon": "check-circle-outline", "name": "is_active", "index": 7, "label": "نشط"},
+    ]},
+    {"id": None, "route": "mark-systems", "component": "MarkSystemsView", "name_ar": "أنظمة الدرجات", "name_en": "Marks Systems", "icon": "chart-box-outline", "view": "SchoolMarksSystemMVS", "main_model": "SchoolMarksSystem", "order": 6, "fields": [
+        {"icon": "abjad-arabic", "name": "name", "index": 1, "label": "اسم نظام الدرجات", "required": True},
+        {"icon": "format-list-numbered", "name": "num_number", "index": 2, "label": "عدد بنود التوزيع", "required": True},
+        {"icon": "numeric-9-plus-box-outline", "name": "max_grade", "index": 3, "label": "النهاية العظمى", "required": True},
+        {"icon": "numeric-1-box-outline", "name": "min_grade", "index": 4, "label": "النهاية الصغرى", "required": True},
+        {"icon": "check-all", "name": "requires_double_entry", "index": 5, "label": "يتطلب إدخال مزدوج"},
+        {"icon": "check-circle-outline", "name": "is_active", "index": 6, "label": "نشط"},
+    ]},
     {
         "id": 63,
         "route": "class-subjects",
@@ -222,11 +239,11 @@ SCHOOL_SCREENS = [
         "icon": "link-variant",
         "view": "SchoolClassSubjectMVS",
         "main_model": "SchoolClassSubject",
-        "order": 5,
+        "order": 7,
         "fields": [
             {"icon": "routes", "name": "class_track", "index": 1, "label": "مسار الصف", "name_list": "SchoolClassTrack", "required": True},
             {"icon": "book-open-page-variant", "name": "school_subject", "index": 2, "label": "المادة الدراسية المدرسية", "name_list": "SchoolSubject", "required": True},
-            {"icon": "school-outline", "name": "grading_system", "index": 3, "label": "نظام الدرجات", "name_list": "GradingSystem"},
+            {"icon": "chart-box-outline", "name": "marks_system", "index": 3, "label": "نظام الدرجات", "name_list": "SchoolMarksSystem"},
             {"icon": "numeric-1-box-outline", "name": "min_score", "index": 4, "label": "درجة الصغرى (الرسوب)"},
             {"icon": "numeric-9-plus-box-outline", "name": "max_score", "index": 5, "label": "الدرجة الكبرى"},
             {"icon": "plus-box-outline", "name": "added_to_total", "index": 6, "label": "مضاف إلى المجموع"},
@@ -247,7 +264,7 @@ SCHOOL_SCREENS = [
         "icon": "calendar-range",
         "view": "UniversitySemesterMVS",
         "main_model": "UniversitySemester",
-        "order": 6,
+        "order": 8,
         "fields": [
             {"icon": "abjad-arabic", "name": "name_ar", "index": 1, "label": "اسم الفصل الدراسي (عربي)", "required": True},
             {"icon": "alpha-e", "name": "name_en", "index": 2, "label": "اسم الفصل الدراسي (إنجليزي)"},
@@ -266,7 +283,7 @@ SCHOOL_SCREENS = [
         "icon": "book-multiple",
         "view": "SchoolUnitMVS",
         "main_model": "SchoolUnit",
-        "order": 7,
+        "order": 9,
         "fields": [
             {"icon": "link-variant", "name": "class_subject", "index": 1, "label": "مادة مسار الصف", "name_list": "SchoolClassSubject"},
             {"icon": "book-open-page-variant", "name": "school_subject", "index": 2, "label": "المادة الدراسية المدرسية", "name_list": "SchoolSubject"},
@@ -285,7 +302,7 @@ SCHOOL_SCREENS = [
         "icon": "bookmark-multiple",
         "view": "SchoolLessonMVS",
         "main_model": "SchoolLesson",
-        "order": 8,
+        "order": 10,
         "fields": [
             {"icon": "book-open-page-variant", "name": "subject", "index": 1, "label": "المادة الدراسية المدرسية", "name_list": "SchoolSubject", "required": True},
             {"icon": "folder-outline", "name": "unit", "index": 2, "label": "الوحدة الدراسية", "name_list": "SchoolUnit"},
@@ -304,7 +321,7 @@ SCHOOL_SCREENS = [
         "icon": "calendar-range",
         "view": "SchoolExamPeriodMVS",
         "main_model": "SchoolExamPeriod",
-        "order": 9,
+        "order": 11,
         "fields": [
             {"icon": "calendar-clock", "name": "academic_year", "index": 1, "label": "السنة الدراسية (اختياري)"},
             {"icon": "pound", "name": "code", "index": 2, "label": "رقم / كود الفترة (1..8)"},
@@ -325,7 +342,7 @@ SCHOOL_SCREENS = [
         "icon": "office-building-marker-outline",
         "view": "ExamCenterMVS",
         "main_model": "ExamCenter",
-        "order": 10,
+        "order": 12,
         "fields": [
             {"icon": "barcode", "name": "code", "index": 1, "label": "رمز المركز", "required": True},
             {"icon": "office-building-marker-outline", "name": "name_ar", "index": 2, "label": "اسم المركز الامتحاني"},
@@ -1546,33 +1563,14 @@ class Command(BaseCommand):
     )
 
     def add_arguments(self, parser):
-        parser.add_argument(
-            "--skip-gate-sync",
-            action="store_true",
-            help="Skip registering the 29 Control Gate Sync factories (screens only).",
-        )
-        parser.add_argument(
-            "--server-url",
-            type=str,
-            default=None,
-            help="Optional Control server base URL passed to setup_control_gate_sync.",
-        )
-        parser.add_argument(
-            "--skip-existing",
-            action="store_true",
-            help="Skip updating screens/folders that already exist and only create missing ones.",
-        )
+        parser.add_argument("--skip-gate-sync", action="store_true", help="Skip registering Control Gate Sync factories.")
+        parser.add_argument("--server-url", type=str, default=None, help="Optional Control server base URL.")
+        parser.add_argument("--skip-existing", action="store_true", help="Only create missing screens/folders.")
 
     def handle(self, *args, **options):
         global _SKIP_EXISTING
         _SKIP_EXISTING = bool(options.get("skip_existing"))
-        self.stdout.write(self.style.MIGRATE_HEADING("=" * 78))
-        self.stdout.write(
-            self.style.MIGRATE_HEADING(
-                "  Unified Platform Screens & Sync Bootstrapper (sync_all_screens)"
-            )
-        )
-        self.stdout.write(self.style.MIGRATE_HEADING("=" * 78))
+        self.stdout.write(self.style.MIGRATE_HEADING("Unified Platform Screens & Sync Bootstrapper (sync_all_screens)"))
 
         self.stdout.write("[1/7] Syncing Academic, Schools, Universities, Institutes & Common (System 8)...")
         _sync_academic_screens()
@@ -1589,13 +1587,17 @@ class Command(BaseCommand):
         self.stdout.write("[5/7] Syncing Reports screens (System 5)...")
         _sync_report_screens()
 
-        self.stdout.write("[6/7] Syncing Control Gate Sync screen (System 9) & 29 Gate Sync factories...")
+        self.stdout.write("[6/8] Syncing Results & Gradebook System (System 10 — 4 screens)...")
+        from submissions.services.results_screens_seed import sync_results_screens
+        sync_results_screens(_upsert_screen)
+
+        self.stdout.write("[7/8] Syncing Control Gate Sync screen (System 9) & 29 Gate Sync factories...")
         gate_sync_msg = _sync_control_gate(
             skip_gate_sync=bool(options.get("skip_gate_sync")),
             server_url=options.get("server_url"),
         )
 
-        self.stdout.write("[7/7] Cleaning obsolete screens, deduplicating routes & verifying permissions...")
+        self.stdout.write("[8/8] Cleaning obsolete screens, deduplicating routes & verifying permissions...")
         obsolete_ids = sorted(
             set(Screen.objects.filter(route__in=OBSOLETE_ROUTES).values_list("id", flat=True))
             | set(Screen.objects.filter(component__in=OBSOLETE_COMPONENTS).values_list("id", flat=True))
@@ -1672,10 +1674,8 @@ class Command(BaseCommand):
             route_seen.add(rk)
 
         self.stdout.write("-" * 78)
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"DONE: {total_active} active screens | obsolete removed={removed_obsolete} | "
-                f"duplicates removed={removed_dups} (remaining={remaining_dups}) | "
-                f"permissions repaired={granted_missing} | gate_sync={gate_sync_msg}"
-            )
-        )
+        self.stdout.write(self.style.SUCCESS(
+            f"DONE: {total_active} active screens | obsolete removed={removed_obsolete} | "
+            f"duplicates removed={removed_dups} (remaining={remaining_dups}) | "
+            f"permissions repaired={granted_missing} | gate_sync={gate_sync_msg}"
+        ))

@@ -80,22 +80,34 @@
       >
         <template v-slot:action>
           <div class="d-flex align-center flex-wrap gap-2">
-            <v-chip
-              size="small"
-              color="primary"
-              variant="tonal"
-              class="font-weight-bold"
-            >
+            <v-chip size="small" color="primary" variant="tonal" class="font-weight-medium">
               إجمالي المواد: {{ items.length }}
             </v-chip>
-            <v-chip
-              size="small"
-              color="success"
-              variant="tonal"
-              class="font-weight-bold"
-            >
+            <v-chip size="small" color="success" variant="tonal" class="font-weight-medium">
               المسندة: {{ assignedCount }}
             </v-chip>
+            <template v-if="isTableEditing">
+              <v-autocomplete
+                v-model="defaultMarksSystem"
+                :items="marksSystems"
+                item-title="display_name"
+                item-value="id"
+                label="نظام الدرجات الافتراضي"
+                prepend-inner-icon="mdi-chart-box-outline"
+                density="compact"
+                variant="outlined"
+                hide-details
+                clearable
+                :disabled="loading || saving || items.length === 0"
+                class="default-ms-select"
+              />
+              <custom-btn
+                type="done"
+                label="تطبيق على المحدد"
+                :disabled="!defaultMarksSystem || assignedCount === 0 || saving"
+                :click="applyDefaultMarksSystem"
+              />
+            </template>
           </div>
         </template>
 
@@ -126,25 +138,25 @@
             <span class="font-weight-medium text-body-2">{{ item.subject_name }}</span>
           </template>
 
-          <!-- الأنظمة -->
-          <template v-else-if="key === 'grading_system_id'">
-            <v-select
+          <!-- نظام الدرجات المدرسي -->
+          <template v-else-if="key === 'marks_system_id'">
+            <v-autocomplete
               v-if="isTableEditing"
-              v-model="item.grading_system_id"
-              :items="gradingSystems"
-              item-title="name_ar"
+              v-model="item.marks_system_id"
+              :items="marksSystems"
+              item-title="display_name"
               item-value="id"
               density="compact"
               variant="outlined"
               hide-details
               clearable
-              placeholder="اختر النظام"
+              placeholder="اختر نظام الدرجات"
               class="matrix-select my-1"
               :menu-props="{ zIndex: 10050 }"
-              @update:model-value="onGradingSystemChange(item)"
+              @update:model-value="onMarksSystemChange(item)"
             />
             <span v-else class="text-body-2">
-              {{ getGradingSystemName(item.grading_system_id) }}
+              {{ getMarksSystemName(item.marks_system_id) }}
             </span>
           </template>
 
@@ -207,20 +219,8 @@
           <!-- مفعل -->
           <template v-else-if="key === 'is_active'">
             <div class="d-flex justify-center">
-              <v-checkbox-btn
-                v-if="isTableEditing"
-                v-model="item.is_active"
-                color="success"
-                density="compact"
-                hide-details
-              />
-              <v-chip
-                v-else
-                size="x-small"
-                :color="item.is_active ? 'success' : 'error'"
-                variant="tonal"
-                class="font-weight-bold"
-              >
+              <v-checkbox-btn v-if="isTableEditing" v-model="item.is_active" color="success" density="compact" hide-details />
+              <v-chip v-else size="x-small" :color="item.is_active ? 'success' : 'error'" variant="tonal" class="font-weight-medium">
                 {{ item.is_active ? "مفعل" : "معطل" }}
               </v-chip>
             </div>
@@ -265,7 +265,8 @@ export default {
       saving: false,
       tableMounted: false,
       items: [],
-      gradingSystems: [],
+      marksSystems: [],
+      defaultMarksSystem: null,
       url: "api/academic/class-subjects/",
     };
   },
@@ -276,7 +277,7 @@ export default {
           ? { title: "إسناد", key: "is_assigned", width: "56", align: "center", type: { name: "check" }, check: false }
           : { title: "إسناد", key: "is_assigned", width: "75", align: "center" },
         { title: "المادة", key: "subject_name", width: "170" },
-        { title: "الأنظمة", key: "grading_system_id", width: "220" },
+        { title: "نظام الدرجات", key: "marks_system_id", width: "225" },
         { title: "درجة الرسوب", key: "min_score", width: "110", align: "center" },
         { title: "أعلى درجة", key: "max_score", width: "110", align: "center" },
         { title: "تضاف للمجموع؟", key: "added_to_total", width: "115", align: "center" },
@@ -294,12 +295,10 @@ export default {
     assignedCount() {
       return this.items.filter((i) => i.is_assigned).length;
     },
-    gradingSystemMap() {
+    marksSystemMap() {
       const map = {};
-      for (const g of this.gradingSystems) {
-        if (g && g.id != null) {
-          map[g.id] = g;
-        }
+      for (const m of this.marksSystems) {
+        if (m && m.id != null) map[m.id] = m;
       }
       return map;
     },
@@ -314,34 +313,27 @@ export default {
     assignedCount(newVal, oldVal) {
       if (this.isTableEditing && newVal > oldVal) {
         this.items.forEach((item) => {
-          if (item.is_assigned) {
-            this.onAssignedChange(item);
-          }
+          if (item.is_assigned) this.onAssignedChange(item);
         });
       }
     },
   },
   async created() {
-    await this.fetchGradingSystems();
+    await this.fetchMarksSystems();
   },
   methods: {
-    getGradingSystemName(id) {
+    getMarksSystemName(id) {
       if (id == null || id === "") return "—";
-      const sys = this.gradingSystemMap[id];
-      return sys ? sys.name_ar || sys.name || "—" : "—";
+      const sys = this.marksSystemMap[id];
+      return sys ? sys.display_name || sys.name || "—" : "—";
     },
-
     onAssignedChange(item) {
       if (item.is_assigned) {
-        if (!item.grading_system_id && this.gradingSystems.length > 0) {
-          const defaultSys = this.gradingSystems[0];
-          item.grading_system_id = defaultSys.id;
-          if (defaultSys.success_grade != null) {
-            item.min_score = defaultSys.success_grade;
-          }
-          if (defaultSys.grade_total != null) {
-            item.max_score = defaultSys.grade_total;
-          }
+        if (!item.marks_system_id && this.marksSystems.length > 0) {
+          const picked = (this.defaultMarksSystem && this.marksSystemMap[this.defaultMarksSystem]) || this.marksSystems[0];
+          item.marks_system_id = picked.id;
+          if (picked.min_grade != null) item.min_score = picked.min_grade;
+          if (picked.max_grade != null) item.max_score = picked.max_grade;
         }
         if (item.is_active == null) item.is_active = true;
         if (item.added_to_total == null) item.added_to_total = true;
@@ -350,16 +342,27 @@ export default {
         if (item.priority_weight == null) item.priority_weight = 1;
       }
     },
-
-    onGradingSystemChange(item) {
-      const sys = this.gradingSystemMap[item.grading_system_id];
+    onMarksSystemChange(item) {
+      const sys = this.marksSystemMap[item.marks_system_id];
       if (sys) {
-        if (sys.success_grade != null) {
-          item.min_score = sys.success_grade;
+        if (sys.min_grade != null) item.min_score = sys.min_grade;
+        if (sys.max_grade != null) item.max_score = sys.max_grade;
+      }
+    },
+    applyDefaultMarksSystem() {
+      const sys = this.marksSystemMap[this.defaultMarksSystem];
+      if (!sys) return;
+      let count = 0;
+      this.items.forEach((item) => {
+        if (item.is_assigned) {
+          item.marks_system_id = sys.id;
+          if (sys.min_grade != null) item.min_score = sys.min_grade;
+          if (sys.max_grade != null) item.max_score = sys.max_grade;
+          count += 1;
         }
-        if (sys.grade_total != null) {
-          item.max_score = sys.grade_total;
-        }
+      });
+      if (this.$alert) {
+        this.$alert("success", { message: `تم تطبيق نظام «${sys.name}» على (${count}) مادة محددة.` });
       }
     },
 
@@ -392,35 +395,21 @@ export default {
       this.items = [];
     },
 
-    normalizeGradingSystems(list) {
-      return (Array.isArray(list) ? list : []).map((g) => ({
-        ...g,
-        name_ar: g.name_ar || g.name || g.title || "",
+    normalizeMarksSystems(list) {
+      return (Array.isArray(list) ? list : []).map((m) => ({
+        ...m,
+        name: m.name || m.name_ar || "",
+        display_name: m.display_name || `${m.name || m.name_ar || ""} (${m.min_grade ?? 49}/${m.max_grade ?? 100})`,
       }));
     },
-
-    async fetchGradingSystems() {
+    async fetchMarksSystems() {
       try {
-        if (this.$dataList && this.$dataList().GradingSystem) {
-          const res = await this.$dataList().GradingSystem.method();
-          const raw = Array.isArray(res) ? res : res?.data ?? [];
-          this.gradingSystems = this.normalizeGradingSystems(raw);
-        } else {
-          const res = await this.$axios.get("api/academic/grading-systems/all/");
-          const raw = res.data?.data ?? res.data?.results ?? res.data ?? [];
-          this.gradingSystems = this.normalizeGradingSystems(raw);
-        }
+        const res = await this.$axios.get("api/academic/school-marks-systems/?hasPagination=false&is_active=true");
+        const raw = res.data?.data ?? res.data?.results ?? res.data ?? [];
+        this.marksSystems = this.normalizeMarksSystems(raw);
       } catch (e) {
-        console.warn("Could not fetch grading systems:", e);
-        try {
-          const res2 = await this.$axios.get(
-            "api/academic/grading-systems/?hasPagination=false"
-          );
-          const raw2 = res2.data?.data ?? res2.data?.results ?? res2.data ?? [];
-          this.gradingSystems = this.normalizeGradingSystems(raw2);
-        } catch (e2) {
-          console.warn("Fallback grading systems failed:", e2);
-        }
+        console.warn("Could not fetch school marks systems:", e);
+        this.marksSystems = [];
       }
     },
 
@@ -477,6 +466,7 @@ export default {
             subject_id: cs?.subject || s.id,
             subject_name: s.name_ar,
             is_assigned: !!cs,
+            marks_system_id: cs?.marks_system ?? null,
             grading_system_id: cs?.grading_system ?? null,
             min_score: cs?.min_score ?? null,
             max_score: cs?.max_score ?? null,
@@ -506,31 +496,15 @@ export default {
 
         const res = await this.$axios.post(`${this.url}bulk-save/`, payload);
         const msg = res.data?.message || "تم حفظ مواد مسار الصف بنجاح";
-
-        if (this.$snack) {
-          this.$snack("add", { message: msg });
-        } else if (this.$state) {
-          this.$state.alert = true;
-          this.$state.alert_details = {
-            type: "success",
-            message: msg,
-          };
-        }
+        if (this.$snack) this.$snack("add", { message: msg });
+        else if (this.$alert) this.$alert("success", { message: msg });
         await this.loadMatrixData();
         return res;
       } catch (err) {
         console.error("Error saving class subjects:", err);
-        const errMsg =
-          err?.response?.data?.message || "حدث خطأ أثناء حفظ مواد مسار الصف";
-        if (this.$snack) {
-          this.$snack("error", { message: errMsg });
-        } else if (this.$state) {
-          this.$state.alert = true;
-          this.$state.alert_details = {
-            type: "error",
-            message: errMsg,
-          };
-        }
+        const errMsg = err?.response?.data?.message || "حدث خطأ أثناء حفظ مواد مسار الصف";
+        if (this.$snack) this.$snack("error", { message: errMsg });
+        else if (this.$alert) this.$alert("errorData", { message: errMsg });
         throw err;
       } finally {
         this.saving = false;
@@ -541,31 +515,13 @@ export default {
 </script>
 
 <style scoped>
-.class-subjects-page {
-  font-family: inherit;
-}
-.table-container {
-  width: 100%;
-}
-.table-container :deep(thead th),
-.table-container :deep(thead th span) {
-  font-weight: 400 !important;
-}
-.table-container :deep(thead th .v-checkbox .v-label) {
-  display: none !important;
-}
-.table-container :deep(thead th .v-checkbox .v-selection-control) {
-  justify-content: center;
-  min-height: auto;
-}
-.matrix-select {
-  min-width: 190px;
-}
-.matrix-num-input {
-  min-width: 85px;
-  max-width: 110px;
-}
-.matrix-note-input {
-  min-width: 150px;
-}
+.class-subjects-page { font-family: inherit; }
+.table-container { width: 100%; }
+.table-container :deep(thead th), .table-container :deep(thead th span) { font-weight: 400 !important; }
+.table-container :deep(thead th .v-checkbox .v-label) { display: none !important; }
+.table-container :deep(thead th .v-checkbox .v-selection-control) { justify-content: center; min-height: auto; }
+.default-ms-select { min-width: 240px; max-width: 290px; }
+.matrix-select { min-width: 210px; }
+.matrix-num-input { min-width: 85px; max-width: 110px; }
+.matrix-note-input { min-width: 150px; }
 </style>

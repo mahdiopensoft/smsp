@@ -8,7 +8,7 @@
           :attr="{
             class_track: { name_list: 'SchoolClassTrack' },
             school_subject: { name_list: 'SchoolSubject' },
-            grading_system: { name_list: 'GradingSystem' },
+            marks_system: { name_list: 'SchoolMarksSystem' },
             added_to_total: { default: true },
             optional: { default: false },
             is_core_subject: { default: false },

@@ -10,6 +10,7 @@ from rest_framework import status
 from academic.models.schools.SchoolSubject import SchoolSubject
 from academic.models.universities.UniversitySubject import UniversitySubject as Subject
 from academic.models.schools.SchoolClassTrack import SchoolClassTrack
+from academic.models.schools.SchoolMarksSystem import SchoolMarksSystem
 from academic.models.universities.UniversityGradingSystem import UniversityGradingSystem
 
 
@@ -35,6 +36,7 @@ class SchoolClassSubjectMVS(AllMVS):
         'class_track__level',
         'class_track__track',
         'school_subject',
+        'marks_system',
         'grading_system',
         'subject',
     ).all()
@@ -50,6 +52,7 @@ class SchoolClassSubjectMVS(AllMVS):
         'optional': ['exact'],
         'is_core_subject': ['exact'],
         'control_id': ['exact'],
+        'marks_system': ['exact'],
         'grading_system': ['exact'],
         'subject': ['exact'],
         'school_subject': ['exact'],
@@ -100,6 +103,10 @@ class SchoolClassSubjectMVS(AllMVS):
         control_id = self.request.query_params.get('control_id')
         if control_id and str(control_id).strip().isdigit():
             qs = qs.filter(control_id=int(str(control_id).strip()))
+
+        ms_id = self.request.query_params.get('marks_system') or self.request.query_params.get('fk_marks_system')
+        if ms_id and str(ms_id).strip().isdigit():
+            qs = qs.filter(marks_system_id=int(str(ms_id).strip()))
 
         gs_id = self.request.query_params.get('grading_system')
         if gs_id and str(gs_id).strip().isdigit():
@@ -161,21 +168,21 @@ class SchoolClassSubjectMVS(AllMVS):
         assigned_map_school = {cs.school_subject_id: cs for cs in assigned_qs if cs.school_subject_id}
         assigned_map_common = {cs.subject_id: cs for cs in assigned_qs if cs.subject_id}
 
-        # 3. جلب أنظمة الدرجات لربط النظام المناسب تلقائياً إن وجد
-        grading_systems = list(UniversityGradingSystem.objects.filter(is_deleted=False, is_active=True))
+        # 3. جلب أنظمة الدرجات المدرسية لربط النظام المناسب تلقائياً إن وجد
+        marks_systems = list(SchoolMarksSystem.objects.filter(is_deleted=False, is_active=True))
 
         matrix_rows = []
         for s in school_subjects:
             cs = assigned_map_school.get(s.id) or assigned_map_common.get(s.id)
             is_assigned = bool(cs)
-            min_score = cs.min_score if cs else 50
+            min_score = cs.min_score if cs else 49
             max_score = cs.max_score if cs else 100
 
-            matched_sys_id = getattr(cs, 'grading_system_id', None) if cs else None
-            if matched_sys_id is None and min_score is not None and max_score is not None:
-                for gs in grading_systems:
-                    if gs.success_grade == min_score and gs.grade_total == max_score:
-                        matched_sys_id = gs.id
+            matched_ms_id = getattr(cs, 'marks_system_id', None) if cs else None
+            if matched_ms_id is None and cs and min_score is not None and max_score is not None:
+                for ms in marks_systems:
+                    if ms.min_grade == min_score and ms.max_grade == max_score:
+                        matched_ms_id = ms.id
                         break
 
             matrix_rows.append({
@@ -185,7 +192,8 @@ class SchoolClassSubjectMVS(AllMVS):
                 'subject_name': s.name_ar,
                 'subject_code': getattr(s, 'subject_code', None) or '',
                 'is_assigned': is_assigned,
-                'grading_system_id': matched_sys_id,
+                'marks_system_id': matched_ms_id,
+                'grading_system_id': getattr(cs, 'grading_system_id', None) if cs else None,
                 'min_score': min_score,
                 'max_score': max_score,
                 'added_to_total': cs.added_to_total if cs else True,
@@ -252,6 +260,10 @@ class SchoolClassSubjectMVS(AllMVS):
                     priority_weight = raw_weight if (raw_weight is not None and raw_weight >= 1) else 1
                     raw_double = item.get('requires_double_entry')
                     requires_double_entry = None if raw_double in (None, '') else bool(raw_double)
+                    ms_id = _parse_optional_int(
+                        item.get('marks_system_id') or item.get('marks_system') or item.get('fk_marks_system')
+                    )
+                    ms_obj = SchoolMarksSystem.objects.filter(id=ms_id, is_deleted=False).first() if ms_id else None
                     gs_id = _parse_optional_int(item.get('grading_system_id') or item.get('grading_system'))
                     gs_obj = UniversityGradingSystem.objects.filter(id=gs_id, is_deleted=False).first() if gs_id else None
                     is_active = bool(item.get('is_active', item.get('active', True)))
@@ -283,6 +295,9 @@ class SchoolClassSubjectMVS(AllMVS):
                             rec.is_core_subject = is_core_subject
                             rec.priority_weight = priority_weight
                             rec.requires_double_entry = requires_double_entry
+                            rec.marks_system = ms_obj
+                            if ms_obj and ms_obj.control_id:
+                                rec.marks_system_control_id = ms_obj.control_id
                             rec.grading_system = gs_obj
                             rec.is_active = is_active
                             rec.note = note
@@ -308,6 +323,9 @@ class SchoolClassSubjectMVS(AllMVS):
                         obj.is_core_subject = is_core_subject
                         obj.priority_weight = priority_weight
                         obj.requires_double_entry = requires_double_entry
+                        obj.marks_system = ms_obj
+                        if ms_obj and ms_obj.control_id:
+                            obj.marks_system_control_id = ms_obj.control_id
                         obj.grading_system = gs_obj
                         obj.is_active = is_active
                         obj.note = note
@@ -329,6 +347,8 @@ class SchoolClassSubjectMVS(AllMVS):
                             is_core_subject=is_core_subject,
                             priority_weight=priority_weight,
                             requires_double_entry=requires_double_entry,
+                            marks_system=ms_obj,
+                            marks_system_control_id=ms_obj.control_id if ms_obj and ms_obj.control_id else None,
                             grading_system=gs_obj,
                             is_active=is_active,
                             note=note

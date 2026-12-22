@@ -54,13 +54,21 @@ class SchoolClassSubject(BaseSyncModel):
         verbose_name=_("وزن الأولوية للرأفة"),
         help_text=_("يُستخدم للمفاضلة بين المواد عند توزيع درجات الرأفة (الأعلى وزناً يوزع له أولاً).")
     )
+    marks_system = models.ForeignKey(
+        'academic.SchoolMarksSystem',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='class_subjects',
+        verbose_name=_("نظام الدرجات المدرسي"),
+    )
     grading_system = models.ForeignKey(
         'academic.UniversityGradingSystem',
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
         related_name='school_class_subjects',
-        verbose_name=_("نظام الدرجات")
+        verbose_name=_("نظام الدرجات (تاريخي)")
     )
     marks_system_control_id = models.BigIntegerField(
         null=True,
@@ -139,12 +147,14 @@ class SchoolClassSubject(BaseSyncModel):
 
     @property
     def fk_marks_system(self):
-        return self.grading_system
+        return self.marks_system or self.grading_system
 
     @property
     def is_double_entry_required(self) -> bool:
         if self.requires_double_entry is not None:
             return bool(self.requires_double_entry)
+        if self.marks_system_id and self.marks_system:
+            return bool(self.marks_system.requires_double_entry)
         return True
 
     @property

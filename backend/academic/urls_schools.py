@@ -18,6 +18,9 @@ from academic.apis.schools.StudentSubjectEnrollmentMVS import StudentSubjectEnro
 from academic.apis.schools.SpecialCaseTypeMVS import SpecialCaseTypeMVS
 from academic.apis.schools.StudentSpecialCaseRecordMVS import StudentSpecialCaseRecordMVS
 from academic.apis.schools.SchoolResultApprovalMVS import SchoolResultApprovalMVS
+from academic.apis.schools.SchoolTypeOfGradeMVS import SchoolTypeOfGradeMVS
+from academic.apis.schools.SchoolMarksSystemMVS import SchoolMarksSystemMVS
+from academic.apis.schools.SchoolMarksDistributionPlanMVS import SchoolMarksDistributionPlanMVS
 
 router_schools = DefaultRouter()
 
@@ -44,3 +47,8 @@ router_schools.register(r'student-subject-enrollments', StudentSubjectEnrollment
 router_schools.register(r'special-case-types', SpecialCaseTypeMVS, basename='special-case-type')
 router_schools.register(r'student-special-cases', StudentSpecialCaseRecordMVS, basename='student-special-case')
 router_schools.register(r'result-approvals', SchoolResultApprovalMVS, basename='result-approval')
+
+# أنواع وأنظمة وتوزيع الدرجات المدرسية (Control Parity)
+router_schools.register(r'school-type-of-grades', SchoolTypeOfGradeMVS, basename='school-type-of-grade')
+router_schools.register(r'school-marks-systems', SchoolMarksSystemMVS, basename='school-marks-system')
+router_schools.register(r'school-marks-distribution-plans', SchoolMarksDistributionPlanMVS, basename='school-marks-distribution-plan')

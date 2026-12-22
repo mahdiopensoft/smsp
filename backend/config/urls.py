@@ -128,6 +128,7 @@ urlpatterns += [
     path('api/exams/', include('exams.urls')),
     path('api/omr/', include('omr.urls')),
     path('api/submissions/', include('submissions.urls')),
+    path('api/results/', include('submissions.results_urls')),
     path('api/templates-engine/', include('templates_engine.urls')),
     path('api/templates/', include('templates_engine.urls')),
     path('api/common/', include('OpenSoftCoreV41.common.urls')),

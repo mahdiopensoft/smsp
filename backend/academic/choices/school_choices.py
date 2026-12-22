@@ -243,3 +243,10 @@ class ApprovalStatusChoice(BaseTextChoices):
     PENDING = 'PENDING', _('قيد الانتظار')
     APPROVED = 'APPROVED', _('معتمد')
     REJECTED = 'REJECTED', _('مرفوض')
+
+
+class GradeCategoryChoice(BaseIntegerChoices):
+    COLLECTOR = 1, _('محصلة أعمال سنة')
+    FINAL_EXAM = 2, _('امتحان نهائي')
+    ADDITIONAL = 3, _('أنشطة / أخرى')
+

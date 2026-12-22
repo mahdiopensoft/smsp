@@ -19,11 +19,22 @@ class SchoolClassSubjectSerializer(DynamicFieldsModelSerializer):
     fk_subject__name_ar = serializers.SerializerMethodField()
     fk_subject__full_name = serializers.CharField(source='full_name', read_only=True)
     active = serializers.BooleanField(source='is_active', read_only=True)
-    fk_marks_system = serializers.IntegerField(source='marks_system_control_id', read_only=True)
-    grading_system_name = serializers.CharField(source='grading_system.name_ar', read_only=True)
+    fk_marks_system = serializers.SerializerMethodField()
+    marks_system_name = serializers.CharField(source='marks_system.name', read_only=True)
+    grading_system_name = serializers.SerializerMethodField()
     is_double_entry_required = serializers.BooleanField(read_only=True)
     sync_key = serializers.CharField(read_only=True)
     name_ar = serializers.SerializerMethodField()
+
+    def get_fk_marks_system(self, obj):
+        return obj.marks_system_id or obj.marks_system_control_id
+
+    def get_grading_system_name(self, obj):
+        if getattr(obj, 'marks_system', None):
+            return obj.marks_system.name
+        if getattr(obj, 'grading_system', None):
+            return obj.grading_system.name_ar
+        return ''
 
     def get_subject_name(self, obj):
         if getattr(obj, 'school_subject', None):
@@ -68,9 +79,9 @@ class SchoolClassSubjectSerializer(DynamicFieldsModelSerializer):
                 data['school_subject'] = data['school_subject_id']
             if 'active' in data and 'is_active' not in data:
                 data['is_active'] = data['active']
-            if 'fk_marks_system' in data and ('marks_system_control_id' not in data or data.get('marks_system_control_id') in (None, '')):
-                data['marks_system_control_id'] = data['fk_marks_system']
-            for nullable_field in ('min_score', 'max_score', 'requires_double_entry', 'marks_system_control_id'):
+            if 'fk_marks_system' in data and ('marks_system' not in data or data.get('marks_system') in (None, '')):
+                data['marks_system'] = data['fk_marks_system']
+            for nullable_field in ('min_score', 'max_score', 'requires_double_entry', 'marks_system', 'marks_system_control_id'):
                 if nullable_field in data and data[nullable_field] == '':
                     data[nullable_field] = None
             if 'note' in data and isinstance(data['note'], str):

@@ -1,6 +1,8 @@
 import shared from "external-components";
 // import DataAutoListSchool from "./DataAutoListSchool";
 import DataAutoListAcademic from "./DataAutoListAcademic";
+import DataAutoListSchoolGrading from "./DataAutoListSchoolGrading";
+import DataAutoListResults from "./DataAutoListResults";
 
 function normalizeGeoList(res) {
   let list = [];
@@ -28,6 +30,8 @@ function extractGovId(raw) {
 export default function dataList(param) {
   return {
     ...DataAutoListAcademic(param),
+    ...DataAutoListSchoolGrading(param),
+    ...DataAutoListResults(param),
     // ...DataAutoListSchool(param),
 
     ScreenTypeChoices: {

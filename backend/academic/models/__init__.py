@@ -45,6 +45,9 @@ from .schools.StudentSubjectEnrollment import StudentSubjectEnrollment
 from .schools.SpecialCaseType import SpecialCaseType
 from .schools.StudentSpecialCaseRecord import StudentSpecialCaseRecord
 from .schools.SchoolResultApproval import SchoolResultApproval
+from .schools.SchoolTypeOfGrade import SchoolTypeOfGrade
+from .schools.SchoolMarksSystem import SchoolMarksSystem
+from .schools.SchoolMarksDistributionPlan import SchoolMarksDistributionPlan
 
 # Aliases for Schools
 Level = SchoolLevel
@@ -130,6 +133,9 @@ __all__ = [
     'SpecialCaseType',
     'StudentSpecialCaseRecord',
     'SchoolResultApproval',
+    'SchoolTypeOfGrade',
+    'SchoolMarksSystem',
+    'SchoolMarksDistributionPlan',
     # Schools (Aliases)
     'Level',
     'Track',
