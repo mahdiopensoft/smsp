@@ -204,6 +204,17 @@ export function tokenizeUthmaniWords(ayahList) {
   return tokens
 }
 
+export const QURAN_MASK_STYLES = [
+  { value: 'line', label: 'خط للكتابة', short: 'ــــــ', long: 'ــــــــــــ' },
+  { value: 'parens', label: 'نقاط بأقواس', short: '(......)', long: '(............)' },
+  { value: 'ellipsis', label: 'علامة حذف', short: '……', long: '……' },
+]
+
+function resolveMaskText(styleKey, tokenCount) {
+  const style = QURAN_MASK_STYLES.find((s) => s.value === styleKey) || QURAN_MASK_STYLES[0]
+  return tokenCount <= 1 ? style.short : style.long
+}
+
 /**
  * Build the final Uthmani snippet text + clean printable output for ScientificFormulaEditor.
  * Note: KFGQPC UthmanicHafs automatically wraps plain Arabic-Indic digits (١، ٢، ٤٧)
@@ -215,6 +226,9 @@ export function buildQuranSnippet({
   ayahs,
   wordStart = 0,
   wordEnd = null,
+  hiddenIndices = [],
+  maskStyle = 'line',
+  keepHiddenAyahNumber = true,
   basmalah = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
   includeBasmalah = false,
   showBrackets = true,
@@ -235,19 +249,61 @@ export function buildQuranSnippet({
 
   const sliced = tokens.slice(safeStart, safeEnd + 1)
   const isPartialClip = safeStart > 0 || safeEnd < totalWords - 1
+  const hiddenSet = hiddenIndices instanceof Set ? hiddenIndices : new Set(hiddenIndices || [])
+
+  // Detect ayahs whose entire visible words are hidden so keepHiddenAyahNumber applies accurately
+  const ayahTotals = new Map()
+  const ayahHiddenCounts = new Map()
+  for (let i = 0; i < totalWords; i++) {
+    const num = tokens[i].ayahNumber
+    ayahTotals.set(num, (ayahTotals.get(num) || 0) + 1)
+    if (hiddenSet.has(i)) {
+      ayahHiddenCounts.set(num, (ayahHiddenCounts.get(num) || 0) + 1)
+    }
+  }
+  const isAyahFullyHidden = (num) => (ayahHiddenCounts.get(num) || 0) >= (ayahTotals.get(num) || 1)
 
   const parts = []
   if (includeBasmalah && surahNumber !== 1 && surahNumber !== 9 && ayahs[0].ayahNumber === 1 && safeStart === 0) {
     parts.push(basmalah)
   }
 
-  for (let i = 0; i < sliced.length; i++) {
+  let hasMasked = false
+  let i = 0
+  while (i < sliced.length) {
+    const globalIdx = safeStart + i
     const tk = sliced[i]
+
+    if (hiddenSet.has(globalIdx)) {
+      hasMasked = true
+      // Group contiguous hidden tokens until either a visible token or a preserved ayah medallion
+      let runCount = 0
+      let emittedMedallion = null
+      while (i < sliced.length && hiddenSet.has(safeStart + i)) {
+        const cur = sliced[i]
+        runCount++
+        i++
+        if (showAyahNumbers && cur.isLastInAyah) {
+          const shouldShowNum = !isAyahFullyHidden(cur.ayahNumber) || keepHiddenAyahNumber
+          if (shouldShowNum) {
+            emittedMedallion = toArabicIndicDigits(cur.ayahNumber)
+            break
+          }
+        }
+      }
+      parts.push(resolveMaskText(maskStyle, runCount))
+      if (emittedMedallion) {
+        parts.push(emittedMedallion)
+      }
+      continue
+    }
+
     parts.push(tk.word)
     // Plain Arabic-Indic digits ONLY — UthmanicHafs OpenType ligature places them inside one ornate medallion!
     if (showAyahNumbers && tk.isLastInAyah) {
       parts.push(toArabicIndicDigits(tk.ayahNumber))
     }
+    i++
   }
 
   let body = parts.join(' ').trim()
@@ -273,5 +329,6 @@ export function buildQuranSnippet({
     markup,
     refLabel,
     isPartialClip,
+    hasMasked,
   }
 }

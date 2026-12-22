@@ -34,12 +34,14 @@ export function isArabicRtlFormula(latex) {
 }
 
 function postProcessArabicRtlContainer(container) {
-  // 1. Group consecutive standalone digit spans (.mord with 0-9 / .) into ONE un-mirrored span
-  //    so multi-digit numbers like "12", "25", "100", "3.14" read properly (never "21" or "001")!
+  // 1. Group consecutive standalone digit spans (both Western 0-9 and Arabic-Indic ٠-٩) into ONE un-mirrored span
+  //    so multi-digit numbers like "12", "١٤", "25", "١٠٠" read properly!
+  const DIGIT_RUN_RE = /^[0-9\u0660-\u0669.]+$/
+  const DIGIT_CHAR_RE = /^[0-9\u0660-\u0669.]$/
   const parents = new Set()
   container.querySelectorAll('.katex-html .mord').forEach((el) => {
     if (el.closest('.mord.text') || el.children.length > 0) return
-    if (/^[0-9.]+$/.test(el.textContent.trim())) {
+    if (DIGIT_RUN_RE.test(el.textContent.trim())) {
       parents.add(el.parentElement)
     }
   })
@@ -55,7 +57,7 @@ function postProcessArabicRtlContainer(container) {
         c.classList.contains('mord') &&
         !c.classList.contains('text') &&
         c.children.length === 0 &&
-        /^[0-9.]$/.test(c.textContent.trim())
+        DIGIT_CHAR_RE.test(c.textContent.trim())
       if (isDigit) {
         const run = [c]
         let j = i + 1
@@ -66,7 +68,7 @@ function postProcessArabicRtlContainer(container) {
             nxt.classList.contains('mord') &&
             !nxt.classList.contains('text') &&
             nxt.children.length === 0 &&
-            /^[0-9.]$/.test(nxt.textContent.trim())
+            DIGIT_CHAR_RE.test(nxt.textContent.trim())
           ) {
             run.push(nxt)
             j++
@@ -102,13 +104,22 @@ function postProcessArabicRtlContainer(container) {
 export function renderKatexSmart(latex, { displayMode = false, forceRtl = null } = {}) {
   const clean = (latex || '').trim()
   if (!clean) return ''
-  const rawHtml = katex.renderToString(clean, {
+  const useRtl = forceRtl !== null ? Boolean(forceRtl) : isArabicRtlFormula(clean)
+  // In Arabic RTL math, separate adjacent standalone single-letter variables (\mathrm{س}\mathrm{ص} → س ص)
+  // so KaTeX never merges them into a cursive word like "سص". Connected words use \operatorname{...} / \text{...}.
+  const prepared = useRtl
+    ? clean
+      .replace(/\\mathrm\{([\u0621-\u064A]{2,})\}/g, (_, letters) =>
+        Array.from(letters).map((ch) => `\\mathrm{${ch}}`).join('\\,')
+      )
+      .replace(/\\mathrm\{([\u0621-\u064A])\}(?=\s*\\mathrm\{[\u0621-\u064A]\})/g, '\\mathrm{$1}\\,')
+    : clean
+  const rawHtml = katex.renderToString(prepared, {
     displayMode,
     throwOnError: false,
     strict: 'ignore',
     trust: false,
   })
-  const useRtl = forceRtl !== null ? Boolean(forceRtl) : isArabicRtlFormula(clean)
   if (!useRtl) {
     return rawHtml
   }
@@ -220,7 +231,8 @@ export function syncMathFieldDirectionCss(mf, isArabicRtl = true) {
       justify-content: flex-end !important;
     }
     .ML__base {
-      display: inline-block;
+      display: inline-flex !important;
+      align-items: baseline;
       transform: scaleX(-1);
     }
     /* Connected multi-letter Arabic words via \\operatorname{...} stay 100% joined cursive Arabic,
@@ -263,4 +275,41 @@ export function syncMathFieldDirectionCss(mf, isArabicRtl = true) {
     : ''
 
   style.textContent = baseLtrCss + arabicRtlMirrorCss
+  syncMathFieldDigitOrder(mf, isArabicRtl)
+}
+
+/**
+ * Fixes multi-digit number reversal (e.g. "14" showing as "41") inside MathLive Arabic RTL mode
+ * purely via CSS flex `order` — ZERO DOM node moves, so caret & selection stay 100% intact.
+ */
+export function syncMathFieldDigitOrder(mf, isArabicRtl = true) {
+  if (!mf?.shadowRoot) return
+  mf.shadowRoot.querySelectorAll('.ML__base').forEach((base) => {
+    const children = Array.from(base.children)
+    if (!isArabicRtl) {
+      children.forEach((el) => { el.style.order = '' })
+      return
+    }
+    children.forEach((el, idx) => { el.style.order = String(idx) })
+    let i = 0
+    while (i < children.length) {
+      const isDigit = (el) => el.classList?.contains('ML__cmr') && el.children.length === 0 && /^[0-9\u0660-\u0669.]$/.test((el.textContent || '').trim())
+      if (!isDigit(children[i])) { i++; continue }
+      let j = i
+      while (j + 1 < children.length && isDigit(children[j + 1])) j++
+      if (j > i) {
+        for (let k = 0; k <= j - i; k++) {
+          children[i + k].style.order = String(j - k)
+        }
+      }
+      i = j + 1
+    }
+  })
+}
+
+const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩'
+export function convertFormulaDigits(latex, toArabicIndic = true) {
+  return String(latex || '').replace(toArabicIndic ? /[0-9]/g : /[\u0660-\u0669]/g, (ch) =>
+    toArabicIndic ? ARABIC_INDIC[Number(ch)] : String(ARABIC_INDIC.indexOf(ch))
+  )
 }

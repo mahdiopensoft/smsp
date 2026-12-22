@@ -107,7 +107,7 @@ class QuestionMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, AllMVS
             'lesson__unit__semester_subject__semester',
             'school_lesson',
             'school_lesson__school_subject',
-            'school_lesson__unit',
+            'school_lesson__unit', 'semester',
             'school_lesson__unit__school_subject',
             'school_lesson__unit__class_subject__subject',
             'school_lesson__unit__class_subject__school_subject',

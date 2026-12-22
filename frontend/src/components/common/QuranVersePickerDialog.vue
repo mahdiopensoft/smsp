@@ -163,48 +163,18 @@
           </div>
         </div>
 
-        <!-- Word-Range Clipping Tool (Zero Diacritic Corruption) -->
-        <div v-if="wordTokens.length > 0" class="word-clipper-box rounded-xl pa-3 mb-3 border">
-          <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-2">
-            <div class="d-flex align-center gap-2">
-              <v-icon size="18" color="teal-darken-2">mdi-content-cut</v-icon>
-              <span class="text-caption font-weight-bold text-teal-darken-3">
-                اقتطاع مقطع محدد بالكلمات (اختياري — اضغط على كلمة البداية ثم كلمة النهاية دون المساس بالتشكيل):
-              </span>
-            </div>
-            <div class="d-flex align-center gap-2">
-              <v-chip size="x-small" color="secondary" variant="tonal" label class="font-weight-regular">
-                محدد: {{ selectedWordsCount }} من {{ wordTokens.length }} كلمة
-              </v-chip>
-              <v-btn
-                v-if="wordStart > 0 || wordEnd < wordTokens.length - 1"
-                size="x-small"
-                variant="text"
-                color="primary"
-                prepend-icon="mdi-restore"
-                @click="resetWordSelection"
-              >
-                تحديد كامل الآية
-              </v-btn>
-            </div>
-          </div>
-
-          <div class="word-chips-flow d-flex flex-wrap gap-1 pa-2 rounded-lg bg-surface">
-            <button
-              v-for="(tk, idx) in wordTokens"
-              :key="`w-${idx}`"
-              type="button"
-              class="quran-word-chip quran-uthmani-text"
-              :class="{
-                'is-in-range': idx >= wordStart && idx <= wordEnd,
-                'is-edge': idx === wordStart || idx === wordEnd,
-              }"
-              @click="onWordClick(idx)"
-            >
-              {{ tk.word }}
-            </button>
-          </div>
-        </div>
+        <!-- Word-Range Clipping & Ayah/Word Masking Tool (Zero Diacritic Corruption) -->
+        <QuranWordMaskBar
+          v-model:hidden-indices="hiddenWordIndices"
+          v-model:mask-style="maskStyle"
+          v-model:keep-hidden-ayah-number="keepHiddenAyahNumber"
+          :word-tokens="wordTokens"
+          :word-start="wordStart"
+          :word-end="wordEnd"
+          :show-ayah-numbers="showAyahNumbers"
+          @word-click="onWordClick"
+          @reset-clip="resetWordSelection"
+        />
 
         <!-- Formatting Options -->
         <div class="d-flex align-center flex-wrap gap-3 mb-3 px-2 py-2 rounded-lg bg-surface-variant-soft border">
@@ -292,6 +262,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import QuranWordMaskBar from '@/components/common/QuranWordMaskBar.vue'
 import {
   loadQuranDataset,
   ensureUthmaniFontReady,
@@ -323,10 +294,13 @@ const toAyah = ref(1)
 const searchQuery = ref('')
 const mushafPage = ref(1)
 
-// Word range clipper state
+// Word range clipper & masking state
 const wordStart = ref(0)
 const wordEnd = ref(0)
 const clickAnchorStep = ref(0)
+const hiddenWordIndices = ref([])
+const maskStyle = ref('line')
+const keepHiddenAyahNumber = ref(true)
 
 // Formatting options
 const showBrackets = ref(true)
@@ -432,11 +406,8 @@ watch(wordTokens, (tks) => {
   wordStart.value = 0
   wordEnd.value = Math.max(0, tks.length - 1)
   clickAnchorStep.value = 0
+  hiddenWordIndices.value = []
 }, { immediate: true })
-
-const selectedWordsCount = computed(() =>
-  wordTokens.value.length ? Math.max(0, wordEnd.value - wordStart.value + 1) : 0
-)
 
 const canIncludeBasmalah = computed(() => {
   const sNum = Number(selectedSurahNumber.value)
@@ -456,6 +427,9 @@ const snippetPreview = computed(() =>
     ayahs: selectedAyahs.value,
     wordStart: wordStart.value,
     wordEnd: wordEnd.value,
+    hiddenIndices: hiddenWordIndices.value,
+    maskStyle: maskStyle.value,
+    keepHiddenAyahNumber: keepHiddenAyahNumber.value,
     basmalah: dataset.value?.basmalah,
     includeBasmalah: canIncludeBasmalah.value && includeBasmalah.value,
     showBrackets: showBrackets.value,
@@ -521,46 +495,6 @@ const confirmInsert = () => {
 <style scoped>
 .search-results-box {
   border-color: rgba(var(--v-border-color), 0.22);
-}
-
-.word-clipper-box {
-  background: rgba(15, 118, 110, 0.04);
-  border-color: rgba(15, 118, 110, 0.25) !important;
-}
-
-.word-chips-flow {
-  max-height: 155px;
-  overflow-y: auto;
-  border: 1px solid rgba(var(--v-border-color), 0.14);
-}
-
-.quran-word-chip {
-  padding: 4px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(15, 118, 110, 0.2);
-  background: rgba(var(--v-theme-surface), 1);
-  color: rgba(var(--v-theme-on-surface), 0.72);
-  font-size: 1.18rem;
-  line-height: 1.85;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.quran-word-chip:hover {
-  border-color: #0f766e;
-  background: rgba(15, 118, 110, 0.08);
-}
-
-.quran-word-chip.is-in-range {
-  background: rgba(15, 118, 110, 0.14);
-  border-color: #0f766e;
-  color: rgba(var(--v-theme-on-surface), 0.96);
-}
-
-.quran-word-chip.is-edge {
-  background: #0f766e;
-  color: #ffffff;
-  border-color: #115e59;
 }
 
 .bg-surface-variant-soft {

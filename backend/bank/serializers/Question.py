@@ -256,6 +256,8 @@ class QuestionSerializer(serializers.ModelSerializer):
     stage_id = serializers.SerializerMethodField(read_only=True)
     class_track_name = serializers.SerializerMethodField(read_only=True)
     class_track_id = serializers.SerializerMethodField(read_only=True)
+    semester_id = serializers.SerializerMethodField(read_only=True)
+    semester_name = serializers.SerializerMethodField(read_only=True)
 
     # University Hierarchy
     college_name = serializers.SerializerMethodField(read_only=True)
@@ -615,27 +617,20 @@ class QuestionSerializer(serializers.ModelSerializer):
             return 'إكسل'
         return 'يدوي'
 
-    def _get_preloaded_stages_map(self, obj):
-        if hasattr(self, '_stages_map_cache'):
-            return self._stages_map_cache
-        from bank.services.approval_workflow_service import preload_workflow_stages_map
+    def _resolve_semester(self, obj):
+        if getattr(obj, 'semester', None):
+            return obj.semester
+        active = getattr(obj, 'school_lesson', None) or getattr(obj, 'institute_lesson', None) or getattr(obj, 'lesson', None)
+        unit = getattr(active, 'unit', None) if active else None
+        return (getattr(unit, 'semester', None) or getattr(getattr(unit, 'semester_subject', None), 'semester', None)) if unit else None
 
-        parent = getattr(self, 'parent', None)
-        if parent and hasattr(parent, 'instance') and isinstance(parent.instance, (list, tuple)):
-            wf_ids = [getattr(i, 'approval_workflow_id', None) for i in parent.instance]
-            self._stages_map_cache = preload_workflow_stages_map(wf_ids)
-        else:
-            wf_id = getattr(obj, 'approval_workflow_id', None)
-            self._stages_map_cache = preload_workflow_stages_map([wf_id] if wf_id else [])
-        return self._stages_map_cache
+    def get_semester_id(self, obj):
+        sem = self._resolve_semester(obj)
+        return sem.id if sem else None
 
-    def get_approval_summary(self, obj):
-        from bank.services.approval_workflow_service import build_question_workflow_summary
-
-        request = self.context.get('request') if isinstance(self.context, dict) else None
-        user = request.user if (request and getattr(request.user, 'is_authenticated', False)) else None
-        stages_map = self._get_preloaded_stages_map(obj)
-        return build_question_workflow_summary(obj, user=user, stages_map=stages_map)
+    def get_semester_name(self, obj):
+        sem = self._resolve_semester(obj)
+        return (sem.name_ar or sem.name_en) if sem else None
 
     def get_stage_name(self, obj):
         try:

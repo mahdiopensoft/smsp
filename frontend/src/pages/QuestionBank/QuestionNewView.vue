@@ -320,6 +320,7 @@
                   v-model="q.text"
                   v-model:active-target="q.activeTarget"
                   :available-targets="getAvailableTargetsForQuestion(q, qIndex)"
+                  :attached-image="q.image || ''"
                   label="نص السؤال"
                   placeholder="اكتب صياغة السؤال هنا... واستخدم الأزرار بالأعلى لإدراج معادلة بصرية أو آية قرآنية أو رسم علمي أو صورة."
                   :rows="4"
@@ -345,6 +346,7 @@
                         <v-list-item prepend-icon="mdi-flash" title="فيزياء 2D (دوائر، قوى، بصريات)" @click="openScienceStudio('physics', qIndex)" />
                         <v-list-item prepend-icon="mdi-hexagon-multiple-outline" title="كيمياء 2D (صيغ بنائية ومركبات)" @click="openScienceStudio('chemistry', qIndex)" />
                         <v-list-item prepend-icon="mdi-brain" title="أحياء (تأشير تشريحي + مربع بانيت)" @click="openScienceStudio('biology', qIndex)" />
+                        <v-list-item prepend-icon="mdi-periodic-table" title="الجدول الدوري (118 عنصراً) والتفاعلات" @click="openScienceStudio('periodic', qIndex)" />
                         <v-list-item prepend-icon="mdi-cube-scan" title="ثلاثي الأبعاد 3D (طباعة 300 DPI)" @click="openScienceStudio('3d', qIndex)" />
                       </v-list>
                     </v-menu>
@@ -1122,7 +1124,15 @@
     <Studio3DDialog
       v-model="studio3dDialog"
       :academic-context="academicContext"
+      :custom-element="studio3dCustomElement"
       @saved="onMediaAssetSelected"
+    />
+    <PeriodicTableDialog
+      v-model="periodicTableDialog"
+      :academic-context="academicContext"
+      @insert-text="onStudioInsertText"
+      @saved="onMediaAssetSelected"
+      @open-3d-element="onOpenElementIn3D"
     />
 
     <!-- Quick Add Unit / Lesson Objective Dialog (Core unified custom-dialog + auto-list — REQ-11) -->
@@ -1199,6 +1209,7 @@ import PhysicsDiagramStudioDialog from "@/components/common/PhysicsDiagramStudio
 import ChemistryStructureStudioDialog from "@/components/common/ChemistryStructureStudioDialog.vue";
 import BiologyStudioDialog from "@/components/common/BiologyStudioDialog.vue";
 import Studio3DDialog from "@/components/common/Studio3DDialog.vue";
+import PeriodicTableDialog from "@/components/common/PeriodicTableDialog.vue";
 import { parseScientificMarkup, ensureKaTeXLoaded } from "@/utils/scientificRenderer";
 import { BLOOM_SELECT_OPTIONS } from "@/utils/bloomConstants";
 
@@ -1213,6 +1224,7 @@ export default {
     ChemistryStructureStudioDialog,
     BiologyStudioDialog,
     Studio3DDialog,
+    PeriodicTableDialog,
   },
 
   data() {
@@ -1242,6 +1254,8 @@ export default {
       chemistryStudioDialog: false,
       biologyStudioDialog: false,
       studio3dDialog: false,
+      periodicTableDialog: false,
+      studio3dCustomElement: null,
       availableObjectives: [],
       loadingObjectives: false,
       quickObjectiveDialog: false,
@@ -1861,13 +1875,25 @@ export default {
       if (studioType === "physics") this.physicsStudioDialog = true;
       else if (studioType === "chemistry") this.chemistryStudioDialog = true;
       else if (studioType === "biology") this.biologyStudioDialog = true;
-      else if (studioType === "3d") this.studio3dDialog = true;
+      else if (studioType === "periodic") this.periodicTableDialog = true;
+      else if (studioType === "3d") {
+        this.studio3dCustomElement = null;
+        this.studio3dDialog = true;
+      }
+    },
+
+    onOpenElementIn3D(el) {
+      this.studio3dCustomElement = el || null;
+      this.studio3dDialog = true;
     },
 
     onStudioInsertText(snippet) {
       const targetQ = this.questions[this.mediaArchiveTargetIndex];
       if (!targetQ || !snippet) return;
-      targetQ.text = (targetQ.text || "") + snippet;
+      const cur = targetQ.text || "";
+      const isBlock = snippet.trimStart().startsWith("$$");
+      const sep = !cur ? "" : isBlock ? (cur.endsWith("\n") ? "" : "\n") : /\s$/.test(cur) ? "" : " ";
+      targetQ.text = `${cur}${sep}${snippet}`;
       this.$alert("success", { message: "تم إدراج المحتوى العلمي في نص السؤال بنجاح" });
     },
 
@@ -2652,6 +2678,7 @@ export default {
             submit_for_review: status === "قيد المراجعة" && !isAlreadyPending,
             institution_type: this.academicContext.institution_type || "school",
             lesson: this.academicContext.lessonId,
+            semester: this.academicContext.semesterId || null,
             difficulty: q.difficulty,
             bloomLevel: q.bloomLevel,
             defaultMark: q.defaultScore,
@@ -2722,6 +2749,7 @@ export default {
 
         const bulkPayload = {
           lesson: this.academicContext.lessonId,
+          semester: this.academicContext.semesterId || null,
           institution_type: this.academicContext.institution_type || "school",
           questions: questionsPayload,
         };

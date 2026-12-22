@@ -149,6 +149,7 @@
           <textarea
             ref="textareaRef"
             :value="modelValue"
+            dir="auto"
             class="scientific-textarea w-100 rounded-lg pa-3"
             :rows="rows || 5"
             :placeholder="placeholder || 'اكتب نص السؤال هنا... يمكنك إدراج الكسور والمعادلات من الشريط بالأعلى أو كتابة رموز LaTeX بين علامتي $ مثل: $x^2 + \\frac{1}{2}$'"
@@ -178,18 +179,23 @@
             </v-chip>
           </div>
 
-          <div v-if="!modelValue || !modelValue.trim()" class="text-center py-6 text-medium-emphasis">
+          <div v-if="(!modelValue || !modelValue.trim()) && !attachedImage" class="text-center py-6 text-medium-emphasis">
             <v-icon size="32" class="mb-2 opacity-40">mdi-eye-outline</v-icon>
             <div class="text-caption">اكتب نص السؤال أو اضغط على أي رمز بالأعلى لرؤية النتيجة المباشرة هنا</div>
           </div>
 
           <!-- Formatted Rendered Output (Click any rendered math formula to edit visually!) -->
-          <div
-            v-else
-            class="scientific-rendered-content text-body-1"
-            v-html="$sanitizeHtml(renderedHtml)"
-            @click="onPreviewClick"
-          ></div>
+          <template v-else>
+            <div
+              v-if="modelValue && modelValue.trim()"
+              class="scientific-rendered-content text-body-1"
+              v-html="$sanitizeHtml(renderedHtml)"
+              @click="onPreviewClick"
+            ></div>
+            <div v-if="attachedImage" class="preview-attached-image text-center mt-3">
+              <img :src="attachedImage" alt="الصورة المساعدة للسؤال" class="rounded-lg border-subtle" />
+            </div>
+          </template>
         </div>
       </div>
     </div>
@@ -333,6 +339,10 @@ const props = defineProps({
   availableTargets: {
     type: Array,
     default: () => []
+  },
+  attachedImage: {
+    type: String,
+    default: ''
   }
 })
 
@@ -844,6 +854,14 @@ defineExpose({
   line-height: 1.9;
   font-size: 1.05rem;
   color: rgb(var(--v-theme-on-surface));
+}
+
+.preview-attached-image img {
+  max-width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  background: #ffffff;
+  padding: 4px;
 }
 
 /* ===== Built-in Math Fallback Styling ===== */
