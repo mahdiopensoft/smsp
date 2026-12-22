@@ -6,9 +6,8 @@
           v-model="selectedExamId"
           name="ResultsEligibleExam"
           label="الاختبار المدرسي الوزاري"
-          :objects="exams"
           :add="false"
-          :resetIcon="false"
+          :resetIcon="true"
           hideDetails="auto"
           cols="5"
           @update:model-value="onExamSelected"
@@ -17,12 +16,13 @@
           v-model="selectedPlanId"
           name="ResultsDistributionPlan"
           label="بند توزيع الامتحان النهائي (من نظام الدرجات)"
-          :objects="eligiblePlans"
+          :param="selectedExamId || undefined"
           :add="false"
-          :resetIcon="false"
-          :disabled="!selectedExam"
+          :resetIcon="true"
+          :disabled="!selectedExamId"
           hideDetails="auto"
           cols="5"
+          @itemsShow="onPlansLoaded"
         />
         <v-col cols="12" md="2" class="d-flex justify-end py-2">
           <custom-btn
@@ -120,7 +120,9 @@
 
     <div class="results-card pa-3">
       <custom-data-table
+        ref="postingTable"
         v-bind="{ items, getData, headers }"
+        :pagination="true"
         :hasFilter="false"
         :log="false"
         :restore="false"
@@ -188,27 +190,18 @@ export default {
   name: 'ResultsPostingView',
   data() {
     return {
-      exams: [],
       selectedExamId: null,
       selectedPlanId: null,
       appliedExamId: null,
       appliedPlanId: null,
       readiness: null,
       includeAbsent: true,
-      loadingExams: false,
       filtering: false,
       posting: false,
-      items: {},
-      url: 'api/results/student-grades/',
+      items: resultsService.emptyPage(),
     }
   },
   computed: {
-    selectedExam() {
-      return this.exams.find((e) => e.id === this.selectedExamId) || null
-    },
-    eligiblePlans() {
-      return this.selectedExam?.eligible_plans || []
-    },
     headers() {
       return [
         { title: 'رقم الجلوس', key: 'seat_number', sortable: true, width: '120px' },
@@ -223,31 +216,15 @@ export default {
       ]
     },
   },
-  mounted() {
-    this.loadEligibleExams()
-  },
   methods: {
     lifecycleColor(st) {
       return { PREVIEW: 'grey', POSTED: 'info', APPROVED: 'primary', DISPATCHED: 'success', REOPENED: 'warning' }[st] || 'grey'
     },
-    async loadEligibleExams() {
-      this.loadingExams = true
-      try {
-        const list = await resultsService.getEligibleExams()
-        this.exams = list.map((e) => ({
-          ...e,
-          displayLabel: `${e.title} — ${e.subject_name} (${e.total_marks} درجة | مسكّنون: ${e.registered_count})`,
-        }))
-      } catch (err) {
-        this.$alert('error', { title: 'تعذر تحميل الاختبارات', message: extractApiError(err) })
-      } finally {
-        this.loadingExams = false
-      }
-    },
-    onExamSelected(examId) {
+    onExamSelected() {
       this.selectedPlanId = null
-      if (!examId) return
-      const plans = this.eligiblePlans
+    },
+    onPlansLoaded(plans) {
+      if (!this.selectedExamId || this.selectedPlanId || !Array.isArray(plans) || !plans.length) return
       const matched = plans.find((p) => p.exact_match) || plans[0]
       if (matched) this.selectedPlanId = matched.id
     },
@@ -258,15 +235,16 @@ export default {
       }
       this.appliedExamId = this.selectedExamId
       this.appliedPlanId = this.selectedPlanId
+      this.$refs.postingTable?.resetPagination?.()
       this.filtering = true
       try {
-        await Promise.all([this.loadReadiness(), this.getData()])
+        await Promise.all([this.loadReadiness(), this.getData({ params: { page: 1, page_size: 10 } })])
       } finally {
         this.filtering = false
       }
     },
     onIncludeAbsentChange() {
-      if (this.appliedExamId) this.getData()
+      if (this.appliedExamId) this.getData({ params: { page: 1, page_size: 10 } })
     },
     async loadReadiness() {
       if (!this.appliedExamId) return
@@ -286,7 +264,7 @@ export default {
           include_absent: this.includeAbsent,
         })
         this.$alert('success', { title: 'تم الرصد الرسمي', message: res.message })
-        await Promise.all([this.loadReadiness(), this.getData(), this.loadEligibleExams()])
+        await Promise.all([this.loadReadiness(), this.getData({ params: { page: 1, page_size: 10 } })])
       } catch (err) {
         this.$alert('error', { title: 'تعذر رصد الدرجات', message: extractApiError(err) })
       } finally {
@@ -295,7 +273,7 @@ export default {
     },
     async getData(params = this.$params) {
       if (!this.appliedExamId) {
-        this.items = { results: [], count: 0 }
+        this.items = resultsService.emptyPage()
         return { data: this.items }
       }
       const res = await resultsService.listPaged('student-grades/posting-preview/', params, {
@@ -303,7 +281,7 @@ export default {
         distribution_plan_id: this.appliedPlanId,
         include_absent: this.includeAbsent,
       })
-      this.items = res?.data || { results: [], count: 0 }
+      this.items = res?.data || resultsService.emptyPage()
       return res
     },
   },

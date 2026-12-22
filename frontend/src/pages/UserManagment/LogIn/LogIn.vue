@@ -3,7 +3,7 @@
     :back-ground="logoImage"
     :logo="logo"
     class="hero-image"
-    :hasSSO="true"
+    :hasSSO="false"
     @after-login="afterLogin"
     :loadingBtn="loading"
   >
@@ -43,7 +43,7 @@ const afterLogin = async () => {
 
     if (redirectPath) router.push({ path: redirectPath });
     else {
-      router.push({ name: "home" });
+      router.push({ name: "dash-board" });
     }
   } catch (error) {
     loading.value = false;

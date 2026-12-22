@@ -1,26 +1,14 @@
 """
-Default Gate Sync registration and inbound factories module for SMSP
-(Question Bank — Pure Receiver).
-
-Follows the official Gate Sync Core architecture (`OpenSoftCoreV41.gate_sync`):
-- All Gate Sync code lives strictly in `sync/factories/default.py` and
-  `sync/factories/serializers.py`.
-- SMSP operates strictly as a Receiver (`IS_SYNC_RECIVER = True`, `can_pull = False`).
-- ALL 15 receiver screens (receiving from 17 Control Push screens) use
-  `remote_id='ex_id'` (UUID via `ExIdModel`) and resolve EVERY ForeignKey relation
-  via `RelationMapType(..., field='ex_id')`.
-- Geography tables (`Country`, `Governorate`, `Directorate`, `Region`) are seeded once
-  via a shared JSON fixture with unified `ex_id` UUIDs and resolved natively via
-  `RelationMapType(..., field='ex_id')`.
-- Uses `BaseInboundFactory(GenericModelFactory)` by default; custom `factory=` is
-  specified ONLY for the 3 narrow constraint-handling subclasses defined below.
-- Compatible with both `python manage.py register_sync_screen` and
-  `python manage.py setup_control_gate_sync`.
+Default Gate Sync registration and inbound factories module for SMSP (Pure Receiver).
+Receives all 30 Control Push screens via 28 SMSP receiver screens (100% UUID `ex_id`).
 """
 from __future__ import annotations
 
+import logging
 import sys
 import threading
+
+logger = logging.getLogger(__name__)
 from contextlib import contextmanager
 from typing import Any, Dict, List, Optional
 
@@ -38,12 +26,16 @@ from OpenSoftCoreV41.gate_sync.lib.factory_types import (
 
 from academic.models import (
     AcademicYear,
+    Estimate,
     ExamCenter,
     ExamCommittee,
+    Religion,
     SchoolClassSubject,
     SchoolClassTrack,
     SchoolExamPeriod,
     SchoolLevel,
+    SchoolMarksSystem,
+    SchoolSection,
     SchoolSubject,
     SchoolTrack,
     Student,
@@ -103,8 +95,8 @@ def _ensure_sync_audit_guard():
 
             if post_save.disconnect(log_add_change_action):
                 post_save.connect(_guarded_log_add_change_action, weak=False)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Skipping sync audit guard patch: %s", exc)
         _audit_log_patched = True
 
 
@@ -120,11 +112,7 @@ def _skip_audit_log():
 
 
 class BaseInboundFactory(GenericModelFactory):
-    """
-    Standard GenericModelFactory receiver that resolves dotted
-    `inbound_serializer_class` strings stored in `SyncScreen.settings`
-    and skips redundant per-row cross-DB audit logging during bulk sync.
-    """
+    """Standard GenericModelFactory receiver with bulk screen registration & audit guard."""
 
     _request = None
 
@@ -145,14 +133,18 @@ class BaseInboundFactory(GenericModelFactory):
                 if not hasattr(value, attr):
                     try:
                         setattr(value, attr, default)
-                    except Exception:
-                        pass
+                    except (AttributeError, TypeError) as exc:
+                        logger.debug("Could not set default request attr %s: %s", attr, exc)
         self._request = value
 
     def validate_inbound_data(self, data: Dict[str, Any], system_id: Optional[str] = None) -> Dict[str, Any]:
         if isinstance(self.inbound_serializer_class, str):
             self.inbound_serializer_class = import_string(self.inbound_serializer_class)
         return super().validate_inbound_data(data, system_id=system_id)
+
+    def ensure_sync_screen_registered(self):
+        from sync.factories.extended_registrations import fast_ensure_sync_screen_registered
+        return fast_ensure_sync_screen_registered(self)
 
     def update_or_create_local(self, *args, **kwargs):
         with _skip_audit_log():
@@ -240,7 +232,7 @@ class NaturalKeyFallbackInboundFactory(BaseInboundFactory):
 
 def get_control_sync_registrations() -> List[RegisterModelType]:
     """Ordered Gate Sync Core receiver registrations for SMSP (`can_pull=False`, 100% `ex_id`)."""
-    return [
+    base_registrations = [
         # ── 1. Organizations (Geography is pre-seeded via JSON) ─────────────
         RegisterModelType(
             subject='OrganizationMVS',
@@ -346,6 +338,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
             relation_mappings={
                 'class_track_ex_id': RelationMapType(model=SchoolClassTrack, field='ex_id', target_field='class_track'),
                 'subject_ex_id': RelationMapType(model=SchoolSubject, field='ex_id', target_field='school_subject'),
+                'marks_system_ex_id': RelationMapType(model=SchoolMarksSystem, field='ex_id', target_field='marks_system'),
             },
             factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
@@ -424,6 +417,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
                 'governorate_ex_id': RelationMapType(model=Governorate, field='ex_id', target_field='governorate'),
                 'directorate_ex_id': RelationMapType(model=Directorate, field='ex_id', target_field='directorate'),
                 'registration_year_ex_id': RelationMapType(model=AcademicYear, field='ex_id', target_field='registration_date'),
+                'religion_ex_id': RelationMapType(model=Religion, field='ex_id', target_field='religion_fk'),
             },
             factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
@@ -444,6 +438,8 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
                 'organization_ex_id': RelationMapType(model=Organization, field='ex_id', target_field='organization'),
                 'class_track_ex_id': RelationMapType(model=SchoolClassTrack, field='ex_id', target_field='class_track'),
                 'year_ex_id': RelationMapType(model=AcademicYear, field='ex_id', target_field='academic_year'),
+                'section_ex_id': RelationMapType(model=SchoolSection, field='ex_id', target_field='section'),
+                'estimate_ex_id': RelationMapType(model=Estimate, field='ex_id', target_field='estimate'),
             },
             factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
@@ -503,6 +499,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
             relation_mappings={
                 'enrollment_ex_id': RelationMapType(model=StudentEnrollment, field='ex_id', target_field='enrollment'),
                 'class_subject_ex_id': RelationMapType(model=SchoolClassSubject, field='ex_id', target_field='class_subject'),
+                'estimate_ex_id': RelationMapType(model=Estimate, field='ex_id', target_field='estimate'),
             },
             factory='sync.factories.default.NaturalKeyFallbackInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
@@ -515,6 +512,9 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
             label='مواد الطلاب الامتحانية',
         ),
     ]
+    from sync.factories.extended_registrations import get_extended_control_sync_registrations
+    registrations = base_registrations + get_extended_control_sync_registrations(CONTROL_SYNC_GROUP_NAME)
+    return sorted(registrations, key=lambda r: r.priority)
 
 
 def register_control_sync_factories(server_url: Optional[str] = None):

@@ -90,7 +90,7 @@ class StudentExamGradeMVS(AllMVS):
         is_pass = params.get('is_pass')
         if is_pass in ('true', 'false', '1', '0'):
             qs = qs.filter(is_pass=is_pass in ('true', '1'))
-        search = (params.get('search') or '').strip()
+        search = (params.get('search') or params.get('txt_search') or '').strip()
         if search:
             qs = qs.filter(
                 Q(seat_number__icontains=search)
@@ -104,12 +104,23 @@ class StudentExamGradeMVS(AllMVS):
 
     @action(detail=False, methods=['get'], url_path='eligible-exams')
     def eligible_exams(self, request):
-        """List ministerial school exams with their eligible FINAL_EXAM distribution plans & counts."""
-        exams = (
+        """List ministerial school exams with optional pagination & search for AutoList."""
+        qs = (
             Exam.objects.select_related('year', 'class_track', 'school_subject', 'class_subject__marks_system')
             .filter(institution_type='school', is_deleted=False)
-            .order_by('-id')[:120]
+            .order_by('-id')
         )
+        search = (request.query_params.get('search') or request.query_params.get('txt_search') or '').strip()
+        if search:
+            qs = qs.filter(
+                Q(title__icontains=search)
+                | Q(uniqueCode__icontains=search)
+                | Q(school_subject__name_ar__icontains=search)
+            )
+
+        paginate_flag = str(request.query_params.get('paginate', '')).lower() in ('true', '1') or bool(request.query_params.get('page'))
+        paged_exams = self.paginate_queryset(qs) if paginate_flag else None
+        exams = list(paged_exams) if paged_exams is not None else list(qs[:120])
         exam_ids = [e.id for e in exams]
         reg_counts = dict(
             StudentExamRegistration.objects.filter(examVersion__exam_id__in=exam_ids, is_deleted=False)
@@ -143,18 +154,22 @@ class StudentExamGradeMVS(AllMVS):
             plans = get_exam_final_distribution_plans(exam)
             exam_max = Decimal(str(exam.total_marks or 0)).quantize(Decimal('0.01'))
             gs = grade_stats.get(exam.id, {})
+            subj_name = exam.resolved_subject_name or '—'
+            reg_cnt = reg_counts.get(exam.id, 0)
             items.append({
                 'id': exam.id,
                 'title': exam.title,
                 'uniqueCode': exam.uniqueCode,
-                'subject_name': exam.resolved_subject_name or '—',
+                'subject_name': subj_name,
+                'display_label': f"{exam.title} — {subj_name} ({float(exam_max):g} درجة | مسكّنون: {reg_cnt})",
+                'name': f"{exam.title} — {subj_name} ({float(exam_max):g} درجة | مسكّنون: {reg_cnt})",
                 'class_track_name': str(exam.class_track) if exam.class_track_id else '—',
                 'year_id': exam.year_id,
                 'year_name': str(exam.year) if exam.year_id else '—',
                 'total_marks': float(exam_max),
                 'marks_system_id': cs.marks_system_id if cs else None,
                 'marks_system_name': cs.marks_system.name if (cs and cs.marks_system_id) else None,
-                'registered_count': reg_counts.get(exam.id, 0),
+                'registered_count': reg_cnt,
                 'completed_submissions': sub_done.get(exam.id, 0),
                 'posted_count': gs.get('posted', 0),
                 'approved_count': gs.get('approved', 0),
@@ -174,6 +189,30 @@ class StudentExamGradeMVS(AllMVS):
                     for p in plans
                 ],
             })
+        if paged_exams is not None:
+            return self.get_paginated_response(items)
+        return Response({'results': items, 'count': len(items)})
+
+    @action(detail=False, methods=['get'], url_path='distribution-plans')
+    def distribution_plans(self, request):
+        """Return eligible FINAL_EXAM distribution plans for a given exam_id (used by AutoList)."""
+        exam_id = request.query_params.get('exam_id') or request.query_params.get('exam')
+        exam = Exam.objects.filter(id=exam_id, is_deleted=False).first() if exam_id else None
+        if not exam:
+            return Response({'results': [], 'count': 0})
+        exam_max = Decimal(str(exam.total_marks or 0)).quantize(Decimal('0.01'))
+        plans = get_exam_final_distribution_plans(exam)
+        items = [
+            {
+                'id': p.id,
+                'name': f"{p.fk_type_of_grade.name_ar} — {p.fk_marks_system.name} (عظمى {p.grade} / صغرى {p.fail_grade})",
+                'label': f"{p.fk_type_of_grade.name_ar} — {p.fk_marks_system.name} (عظمى {p.grade} / صغرى {p.fail_grade})",
+                'grade': float(p.grade),
+                'fail_grade': float(p.fail_grade),
+                'exact_match': Decimal(str(p.grade)).quantize(Decimal('0.01')) == exam_max,
+            }
+            for p in plans
+        ]
         return Response({'results': items, 'count': len(items)})
 
     @action(detail=False, methods=['get'], url_path='readiness')
@@ -206,7 +245,7 @@ class StudentExamGradeMVS(AllMVS):
 
         search = (params.get('search') or params.get('txt_search') or '').strip()
         page = int(params.get('page') or 1)
-        per_page = int(params.get('perPage') or params.get('page_size') or 10)
+        per_page = int(params.get('page_size') or params.get('perPage') or 10)
 
         if StudentExamGrade.objects.filter(exam=exam, is_deleted=False).exists():
             qs = self.get_queryset().filter(exam=exam)

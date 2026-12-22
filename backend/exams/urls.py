@@ -4,6 +4,10 @@ from rest_framework.routers import DefaultRouter
 from exams.apis.ExamGenerationSettingMVS import ExamGenerationSettingMVS
 from exams.apis.ExamScheduleMVS import ExamScheduleMVS
 from exams.apis.SchoolExamAttendanceMVS import SchoolExamAttendanceMVS
+from exams.apis.SchoolExamInfractionMVS import SchoolExamInfractionMVS
+from academic.apis.schools.SpecialCaseTypeMVS import SpecialCaseTypeMVS
+from academic.apis.schools.StudentSpecialCaseRecordMVS import StudentSpecialCaseRecordMVS
+from academic.apis.schools.SchoolResultApprovalMVS import SchoolResultApprovalMVS
 from exams.apis.ExamMVS import ExamMVS
 from exams.apis.ExamVersionMVS import ExamVersionMVS
 from exams.apis.ExamQuestionOrderMVS import ExamQuestionOrderMVS
@@ -72,6 +76,11 @@ router.register(r'exams', ExamMVS, basename='exam')
 router.register(r'exam-generation-settings', ExamGenerationSettingMVS, basename='exam-generation-setting')
 router.register(r'exam-schedules', ExamScheduleMVS, basename='exam-schedule')
 router.register(r'exam-attendances', SchoolExamAttendanceMVS, basename='exam-attendance')
+router.register(r'exam-student-attendances', SchoolExamAttendanceMVS, basename='exam-student-attendance')
+router.register(r'exam-infractions', SchoolExamInfractionMVS, basename='exam-infraction')
+router.register(r'special-case-types', SpecialCaseTypeMVS, basename='exam-special-case-type')
+router.register(r'student-special-cases', StudentSpecialCaseRecordMVS, basename='exam-student-special-case')
+router.register(r'result-approvals', SchoolResultApprovalMVS, basename='exam-result-approval')
 router.register(r'exam-versions', ExamVersionMVS, basename='exam-version')
 router.register(r'exam-question-orders', ExamQuestionOrderMVS, basename='exam-question-order')
 router.register(r'student-exam-registrations', StudentExamRegistrationMVS, basename='student-exam-registration')

@@ -177,8 +177,9 @@ def build_posting_preview_page(exam, distribution_plan=None, *, include_absent: 
 
     regs_qs = regs_qs.order_by('seatNumber', 'id')
     total = regs_qs.count()
-    page = max(1, int(page or 1))
     per_page = max(1, min(100, int(per_page or 10)))
+    num_pages = max(1, math.ceil(total / per_page)) if total else 1
+    page = min(max(1, int(page or 1)), num_pages)
     offset = (page - 1) * per_page
     page_regs = list(regs_qs[offset:offset + per_page])
 
@@ -237,8 +238,11 @@ def build_posting_preview_page(exam, distribution_plan=None, *, include_absent: 
         'is_preview': True,
         'pagination': {
             'count': total,
-            'page': page,
-            'per_page': per_page,
-            'total_pages': max(1, math.ceil(total / per_page)) if total else 1,
+            'current_page': page,
+            'num_pages': num_pages,
+            'page_size': per_page,
+            'has_next': page < num_pages,
+            'has_previous': page > 1,
+            'links': {'next': None, 'previous': None},
         },
     }

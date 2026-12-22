@@ -6,9 +6,8 @@
           v-model="selectedExamId"
           name="ResultsEligibleExam"
           label="اختر الاختبار للاعتماد والترحيل"
-          :objects="exams"
           :add="false"
-          :resetIcon="false"
+          :resetIcon="true"
           hideDetails="auto"
           cols="6"
         />
@@ -53,7 +52,9 @@
 
     <div class="results-card pa-3">
       <custom-data-table
+        ref="dispatchTable"
         v-bind="{ items, getData, headers, actionList }"
+        :pagination="true"
         :hasFilter="false"
         :log="false"
         :restore="false"
@@ -166,11 +167,9 @@ export default {
   name: 'ResultsDispatchView',
   data() {
     return {
-      exams: [],
       selectedExamId: null,
       appliedExamId: null,
       summary: null,
-      loadingExams: false,
       filtering: false,
       approving: false,
       dispatching: false,
@@ -181,8 +180,7 @@ export default {
       dispatchNotes: '',
       selectedBatch: null,
       rollbackReason: '',
-      items: {},
-      url: 'api/results/dispatch-batches/',
+      items: resultsService.emptyPage(),
     }
   },
   computed: {
@@ -230,28 +228,15 @@ export default {
       return actions
     },
     async refreshAll() {
-      await Promise.all([this.loadEligibleExams(), this.getData()])
+      await this.getData({ params: { page: 1, page_size: 10 } })
       if (this.appliedExamId) await this.loadSummary()
-    },
-    async loadEligibleExams() {
-      this.loadingExams = true
-      try {
-        const list = await resultsService.getEligibleExams()
-        this.exams = list.map((e) => ({
-          ...e,
-          displayLabel: `${e.title} — ${e.subject_name} (مرصود: ${e.posted_count} | معتمد: ${e.approved_count})`,
-        }))
-      } catch (err) {
-        this.$alert('error', { title: 'تعذر تحميل الاختبارات', message: extractApiError(err) })
-      } finally {
-        this.loadingExams = false
-      }
     },
     async applyFilter() {
       this.appliedExamId = this.selectedExamId || null
+      this.$refs.dispatchTable?.resetPagination?.()
       this.filtering = true
       try {
-        await Promise.all([this.loadSummary(), this.getData()])
+        await Promise.all([this.loadSummary(), this.getData({ params: { page: 1, page_size: 10 } })])
       } finally {
         this.filtering = false
       }
@@ -327,7 +312,7 @@ export default {
     async getData(params = this.$params) {
       const extra = this.appliedExamId ? { exam: this.appliedExamId } : {}
       const res = await resultsService.listPaged('dispatch-batches/', params, extra)
-      this.items = res?.data || { results: [], count: 0 }
+      this.items = res?.data || resultsService.emptyPage()
       return res
     },
   },

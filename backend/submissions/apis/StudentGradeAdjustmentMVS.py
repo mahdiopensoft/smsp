@@ -31,7 +31,7 @@ class StudentGradeAdjustmentMVS(AllMVS):
         needs_re = params.get('needs_redispatch')
         if needs_re in ('true', 'false', '1', '0'):
             qs = qs.filter(needs_redispatch=needs_re in ('true', '1'))
-        search = (params.get('search') or '').strip()
+        search = (params.get('search') or params.get('txt_search') or '').strip()
         if search:
             qs = qs.filter(
                 Q(decree_reference__icontains=search)
