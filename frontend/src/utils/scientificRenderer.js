@@ -77,9 +77,10 @@ export function parseScientificMarkup(raw) {
     return stashBlock(`<code class="px-1 py-0.5 rounded font-mono text-primary bg-surface-variant font-weight-bold" style="direction: ltr; display: inline-block;">${escapeHtml(code)}</code>`)
   })
 
-  // 3. Parse Markdown Tables
-  html = html.replace(/(?:^|\n)(\|.+?\|\n\|[-:| ]+?\|\n(?:\|.+?\|\n?)+)/g, (match, tableText) => {
-    return stashBlock(renderMarkdownTable(tableText))
+  // 3. Parse Markdown Tables (match full rows ending with | so multi-column rows never split)
+  html = html.replace(/(?:^|\n)(\|[^\n]+\|\r?\n\|[\s:\-|]+\|\r?\n(?:\|[^\n]+\|(?:\r?\n|$))+)/g, (match, tableText) => {
+    const prefix = match.startsWith('\n') ? '\n' : ''
+    return `${prefix}${stashBlock(renderMarkdownTable(tableText))}`
   })
 
   // 4. Render Math & Chemistry Formulas ($$...$$ and $...$)
@@ -220,24 +221,32 @@ function fallbackMathRenderer(tex, displayMode) {
 }
 
 function renderMarkdownTable(tableText) {
-  const lines = tableText.trim().split('\n')
+  const lines = tableText.trim().split(/\r?\n/).filter(l => l.trim().length > 0)
   if (lines.length < 2) return tableText
 
-  const headerCells = lines[0].split('|').filter(c => c.trim().length > 0).map(c => c.trim())
-  const rows = lines.slice(2).map(line => {
-    return line.split('|').filter(c => c.trim().length > 0).map(c => c.trim())
-  })
+  const splitRow = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim())
+  const headerCells = splitRow(lines[0])
+  const rows = lines.slice(2).map(splitRow)
+  const isPunnett = (headerCells[0] || '').includes('♂') || (headerCells[0] || '').includes('♀')
+  const tableDir = isPunnett ? ' dir="ltr"' : ''
+  const tableStyle = isPunnett
+    ? 'border-collapse: collapse; margin: 6px auto; min-width: 240px; border: 1.5px solid #334155;'
+    : 'border-collapse: collapse; width: 100%; margin: 6px 0; border: 1px solid #94a3b8;'
+  const thStyle = 'background: #f1f5f9; color: #0f172a; border: 1px solid #64748b; padding: 6px 14px; text-align: center; font-weight: 700;'
+  const tdStyle = 'background: #ffffff; color: #0f172a; border: 1px solid #64748b; padding: 6px 14px; text-align: center; font-weight: 600;'
 
-  let html = `<div class="my-3 overflow-x-auto"><table class="scientific-table w-100 rounded-lg border-subtle"><thead><tr class="bg-surface-variant">`
+  let html = `<div class="my-3 overflow-x-auto"><table class="scientific-table"${tableDir} style="${tableStyle}"><thead><tr>`
   headerCells.forEach(h => {
-    html += `<th class="pa-2 text-center font-weight-bold border-subtle">${parseScientificMarkup(h)}</th>`
+    html += `<th style="${thStyle}">${parseScientificMarkup(h)}</th>`
   })
   html += `</tr></thead><tbody>`
 
   rows.forEach(r => {
     html += `<tr>`
-    r.forEach(c => {
-      html += `<td class="pa-2 text-center border-subtle">${parseScientificMarkup(c)}</td>`
+    r.forEach((c, idx) => {
+      const cellTag = isPunnett && idx === 0 ? 'th' : 'td'
+      const cellStyle = isPunnett && idx === 0 ? thStyle : tdStyle
+      html += `<${cellTag} style="${cellStyle}">${parseScientificMarkup(c)}</${cellTag}>`
     })
     html += `</tr>`
   })
