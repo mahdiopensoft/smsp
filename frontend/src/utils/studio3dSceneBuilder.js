@@ -69,13 +69,13 @@ function addGeometryMesh(parent, geometry, isBw, showWireframeEdges) {
   }
 }
 
-export function buildStudio3DScene(rootGroup, key, { isBw, showAxes, showLabels, showWireframeEdges, customElement = null }) {
+export function buildStudio3DScene(rootGroup, key, { isBw, showAxes, showLabels, fullLabels = false, showWireframeEdges, customElement = null }) {
   if (showAxes) {
     rootGroup.add(new THREE.AxesHelper(2.7))
     if (showLabels) addAxesLabels(rootGroup, 2.95)
   }
   if (showLabels) {
-    addModelLabels(rootGroup, key, isBw, customElement)
+    addModelLabels(rootGroup, key, isBw, customElement, fullLabels)
   }
 
   // ── 0. DYNAMIC ELEMENT ATOM 3D (Any of the 118 Periodic Table Elements) ──

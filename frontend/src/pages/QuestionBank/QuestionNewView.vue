@@ -1890,7 +1890,10 @@ export default {
     onStudioInsertText(snippet) {
       const targetQ = this.questions[this.mediaArchiveTargetIndex];
       if (!targetQ || !snippet) return;
-      targetQ.text = (targetQ.text || "") + snippet;
+      const cur = targetQ.text || "";
+      const isBlock = snippet.trimStart().startsWith("$$");
+      const sep = !cur ? "" : isBlock ? (cur.endsWith("\n") ? "" : "\n") : /\s$/.test(cur) ? "" : " ";
+      targetQ.text = `${cur}${sep}${snippet}`;
       this.$alert("success", { message: "تم إدراج المحتوى العلمي في نص السؤال بنجاح" });
     },
 

@@ -201,116 +201,157 @@ function putLabel(parent, text, pos, opts = {}) {
   parent.add(s)
 }
 
-export function addModelLabels(parent, key, isBw = false, customElement = null) {
+export function addModelLabels(parent, key, isBw = false, customElement = null, fullLabels = false) {
   const cRed = isBw ? '#1e293b' : '#dc2626'
   const cBlue = isBw ? '#334155' : '#1d4ed8'
   const cSlate = '#334155'
   const cPurple = isBw ? '#334155' : '#7e22ce'
   const cGreen = isBw ? '#334155' : '#15803d'
+  const t = (s, f) => (fullLabels ? f : s)
+  const sc = fullLabels ? 0.23 : 0.26
+  const L = (txt, pos, color, border, scale = sc) => putLabel(parent, txt, pos, { color, border, scale })
 
   if (key === 'atom_dynamic_3d' && customElement) {
     const letters = ['K', 'L', 'M', 'N', 'O', 'P', 'Q']
     const shells = customElement.shells || []
-    putLabel(parent, `نواة ${customElement.symbol} (${customElement.number}p⁺)`, [0, 0.72, 0], { color: cRed, border: cRed, scale: 0.28 })
-    const maxR = 2.4
-    const minR = 1.0
-    const step = shells.length > 1 ? (maxR - minR) / (shells.length - 1) : 0
+    L(t(`نواة ${customElement.symbol} (${customElement.number}p⁺)`, `نواة ${customElement.nameAr} ${customElement.symbol} (${customElement.number}p⁺, ${customElement.neutrons}n⁰)`), [0, 0.72, 0], cRed, cRed)
+    const step = shells.length > 1 ? 1.4 / (shells.length - 1) : 0
     shells.forEach((cnt, idx) => {
-      const r = shells.length === 1 ? 1.45 : minR + idx * step
+      const r = shells.length === 1 ? 1.45 : 1.0 + idx * step
       const side = idx % 2 === 0 ? 1 : -1
-      putLabel(parent, `${letters[idx] || idx + 1} (${cnt}e⁻)`, [side * (r + 0.42), idx * 0.25 + 0.32, 0], {
-        color: idx === 0 ? cBlue : cSlate,
-        border: idx === 0 ? cBlue : '#475569',
-        scale: 0.21,
-      })
+      L(t(`${letters[idx] || idx + 1} (${cnt}e⁻)`, `مستوى الطاقة ${letters[idx] || idx + 1} (${cnt}e⁻)`), [side * (r + 0.42), idx * 0.25 + 0.32, 0], idx === 0 ? cBlue : cSlate, idx === 0 ? cBlue : '#475569', 0.21)
     })
   } else if (key === 'atom_bohr_3d') {
-    putLabel(parent, 'النواة (p⁺ + n⁰)', [0, 0.72, 0], { color: cRed, border: cRed, scale: 0.28 })
-    putLabel(parent, 'e⁻', [1.55, 1.48, 0.25], { color: cBlue, border: cBlue, scale: 0.25 })
-    putLabel(parent, 'مدار إلكتروني', [-2.55, -0.35, 0.25], { color: cSlate, border: '#475569', scale: 0.25 })
+    L(t('النواة (p⁺ + n⁰)', 'النواة: بروتونات (p⁺) + نيوترونات (n⁰)'), [0, 0.72, 0], cRed, cRed)
+    L(t('e⁻', 'إلكترون (e⁻)'), [1.55, 1.48, 0.25], cBlue, cBlue)
+    L('مدار إلكتروني', [-2.55, -0.35, 0.25], cSlate, '#475569', 0.25)
   } else if (key === 'atom_carbon_3d') {
-    putLabel(parent, 'نواة C-12', [0, 0.68, 0], { color: cRed, border: cRed, scale: 0.27 })
-    putLabel(parent, 'مستوى K', [1.35, 0.28, 0], { color: cBlue, border: cBlue, scale: 0.24 })
-    putLabel(parent, 'مستوى L', [2.28, 0.28, 0], { color: cSlate, border: '#475569', scale: 0.24 })
+    L(t('نواة C-12', 'نواة الكربون (C-12)'), [0, 0.68, 0], cRed, cRed)
+    L(t('مستوى K', 'مستوى الطاقة K (2e⁻)'), [1.35, 0.28, 0], cBlue, cBlue, 0.24)
+    L(t('مستوى L', 'مستوى الطاقة L (4e⁻)'), [2.28, 0.28, 0], cSlate, '#475569', 0.24)
   } else if (key === 'physics_magnet_3d') {
-    putLabel(parent, 'شمالي (N)', [-0.82, 0.78, 0], { color: cRed, border: cRed, scale: 0.27 })
-    putLabel(parent, 'جنوبي (S)', [0.82, 0.78, 0], { color: cBlue, border: cBlue, scale: 0.27 })
+    L(t('شمالي (N)', 'القطب الشمالي (N)'), [-0.82, 0.78, 0], cRed, cRed)
+    L(t('جنوبي (S)', 'القطب الجنوبي (S)'), [0.82, 0.78, 0], cBlue, cBlue)
   } else if (key === 'physics_dipole_3d') {
-    putLabel(parent, '+q', [-1.35, 0.78, 0], { color: cRed, border: cRed, scale: 0.38 })
-    putLabel(parent, '−q', [1.35, 0.78, 0], { color: cBlue, border: cBlue, scale: 0.38 })
+    L(t('+q', 'شحنة موجبة (+q)'), [-1.35, 0.78, 0], cRed, cRed)
+    L(t('−q', 'شحنة سالبة (−q)'), [1.35, 0.78, 0], cBlue, cBlue)
   } else if (key === 'mol_mnco6') {
-    putLabel(parent, 'Mn', [0, 0.72, 0], { color: cPurple, border: cPurple, scale: 0.36 })
-    putLabel(parent, 'C', [1.15, 0.56, 0], { color: cSlate, border: cSlate, scale: 0.32 })
-    putLabel(parent, 'O', [1.92, 0.6, 0], { color: cRed, border: cRed, scale: 0.32 })
+    L(t('Mn', 'منغنيز (Mn)'), [0, 0.72, 0], cPurple, cPurple)
+    L(t('C', 'كربون (C)'), [1.15, 0.56, 0], cSlate, cSlate, 0.24)
+    L(t('O', 'أكسجين (O)'), [1.92, 0.6, 0], cRed, cRed, 0.24)
   } else if (key === 'crystal_nacl') {
-    putLabel(parent, 'Na⁺', [1.05, 1.55, 1.05], { color: cPurple, border: cPurple, scale: 0.36 })
-    putLabel(parent, 'Cl⁻', [0, 1.55, 1.05], { color: cGreen, border: cGreen, scale: 0.36 })
+    L(t('Na⁺', 'أيون صوديوم (Na⁺)'), [1.05, 1.55, 1.05], cPurple, cPurple)
+    L(t('Cl⁻', 'أيون كلوريد (Cl⁻)'), [0, 1.55, 1.05], cGreen, cGreen)
   } else if (key === 'mol_ch4') {
-    putLabel(parent, 'C', [0, 0.68, 0], { color: cSlate, border: cSlate, scale: 0.34 })
-    putLabel(parent, 'H', [1.08, 1.28, 1.08], { color: cSlate, border: '#64748b', scale: 0.32 })
-    putLabel(parent, 'H', [-1.08, 1.28, -1.08], { color: cSlate, border: '#64748b', scale: 0.32 })
+    L(t('C', 'كربون (C)'), [0, 0.68, 0], cSlate, cSlate)
+    L(t('H', 'هيدروجين (H)'), [1.08, 1.28, 1.08], cSlate, '#64748b', 0.24)
+    L(t('H', 'هيدروجين (H)'), [-1.08, 1.28, -1.08], cSlate, '#64748b', 0.24)
   } else if (key === 'mol_nh3') {
-    putLabel(parent, 'N', [0, 1.08, 0], { color: cBlue, border: cBlue, scale: 0.36 })
-    putLabel(parent, 'H', [1.28, -0.78, 0], { color: cSlate, border: '#64748b', scale: 0.32 })
-    putLabel(parent, 'H', [-0.65, -0.78, 1.15], { color: cSlate, border: '#64748b', scale: 0.32 })
+    L(t('N', 'نيتروجين (N)'), [0, 1.08, 0], cBlue, cBlue)
+    L(t('H', 'هيدروجين (H)'), [1.28, -0.78, 0], cSlate, '#64748b', 0.24)
+    L(t('H', 'هيدروجين (H)'), [-0.65, -0.78, 1.15], cSlate, '#64748b', 0.24)
   } else if (key === 'mol_h2o') {
-    putLabel(parent, 'O', [0, 0.98, 0], { color: cRed, border: cRed, scale: 0.36 })
-    putLabel(parent, 'H', [-1.15, -0.98, 0], { color: cSlate, border: '#64748b', scale: 0.34 })
-    putLabel(parent, 'H', [1.15, -0.98, 0], { color: cSlate, border: '#64748b', scale: 0.34 })
+    L(t('O', 'أكسجين (O)'), [0, 0.98, 0], cRed, cRed)
+    L(t('H', 'هيدروجين (H)'), [-1.15, -0.98, 0], cSlate, '#64748b', 0.24)
+    L(t('H', 'هيدروجين (H)'), [1.15, -0.98, 0], cSlate, '#64748b', 0.24)
   } else if (key === 'mol_co2') {
-    putLabel(parent, 'O', [-1.45, 0.68, 0], { color: cRed, border: cRed, scale: 0.36 })
-    putLabel(parent, 'C', [0, 0.72, 0], { color: cSlate, border: cSlate, scale: 0.36 })
-    putLabel(parent, 'O', [1.45, 0.68, 0], { color: cRed, border: cRed, scale: 0.36 })
+    L(t('O', 'أكسجين (O)'), [-1.45, 0.68, 0], cRed, cRed)
+    L(t('C', 'كربون (C)'), [0, 0.72, 0], cSlate, cSlate)
+    L(t('O', 'أكسجين (O)'), [1.45, 0.68, 0], cRed, cRed)
   } else if (key === 'mol_benzene') {
-    putLabel(parent, 'C', [1.25, 0.56, 0], { color: cSlate, border: cSlate, scale: 0.32 })
-    putLabel(parent, 'H', [2.15, 0.48, 0], { color: cSlate, border: '#64748b', scale: 0.32 })
+    L(t('C', 'كربون (C)'), [1.25, 0.56, 0], cSlate, cSlate, 0.24)
+    L(t('H', 'هيدروجين (H)'), [2.15, 0.48, 0], cSlate, '#64748b', 0.24)
   } else if (key === 'mol_ethanol') {
-    putLabel(parent, 'C', [-1.1, 0.38, 0], { color: cSlate, border: cSlate, scale: 0.32 })
-    putLabel(parent, 'C', [0.2, 0.92, 0], { color: cSlate, border: cSlate, scale: 0.32 })
-    putLabel(parent, 'O', [1.35, -0.98, 0], { color: cRed, border: cRed, scale: 0.32 })
-    putLabel(parent, 'H', [2.25, 0.58, 0], { color: cSlate, border: '#64748b', scale: 0.32 })
+    L(t('C', 'كربون (C)'), [-1.1, 0.38, 0], cSlate, cSlate, 0.24)
+    L(t('C', 'كربون (C)'), [0.2, 0.92, 0], cSlate, cSlate, 0.24)
+    L(t('O', 'أكسجين (O)'), [1.35, -0.98, 0], cRed, cRed, 0.24)
+    L(t('H', 'هيدروجين (H)'), [2.25, 0.58, 0], cSlate, '#64748b', 0.24)
   } else if (key === 'geo_cone' || key === 'geo_pyramid') {
-    putLabel(parent, 'القمة', [0, 1.55, 0], { color: cSlate, border: cSlate, scale: 0.32 })
-    putLabel(parent, 'القاعدة', [0, -1.55, 0], { color: cSlate, border: cSlate, scale: 0.32 })
+    L('القمة', [0, 1.55, 0], cSlate, cSlate, 0.25); L('القاعدة', [0, -1.55, 0], cSlate, cSlate, 0.25)
   } else if (key === 'geo_cylinder') {
-    putLabel(parent, 'القاعدة العليا', [0, 1.55, 0], { color: cSlate, border: cSlate, scale: 0.32 })
-    putLabel(parent, 'الارتفاع h', [1.55, 0, 0], { color: cSlate, border: cSlate, scale: 0.32 })
+    L('القاعدة العليا', [0, 1.55, 0], cSlate, cSlate, 0.25); L(t('الارتفاع h', 'الارتفاع (h)'), [1.55, 0, 0], cSlate, cSlate, 0.25)
   } else if (key === 'geo_sphere') {
-    putLabel(parent, 'المركز O', [0, 0, 0], { color: cSlate, border: cSlate, scale: 0.32 })
-    putLabel(parent, 'r', [0.95, 0.45, 0], { color: cBlue, border: cBlue, scale: 0.3 })
+    L(t('المركز O', 'مركز الكرة (O)'), [0, 0, 0], cSlate, cSlate, 0.25); L(t('r', 'نصف القطر (r)'), [0.95, 0.45, 0], cBlue, cBlue, 0.24)
   }
 }
 
+const FORMULA_MAP = {
+  atom_bohr_3d: { formula: 'نموذج بور / رذرفورد', subtitle: 'الذرة ومداراتها' },
+  atom_carbon_3d: { formula: '¹²₆C', subtitle: 'ذرة الكربون (K=2, L=4)' },
+  physics_magnet_3d: { formula: 'N — S', subtitle: 'قضيب مغناطيسي' },
+  physics_dipole_3d: { formula: '+q ↔ −q', subtitle: 'ثنائي القطب الكهربائي' },
+  mol_mnco6: { formula: 'Mn(CO)₆', subtitle: 'سداسي كربونيل المنغنيز' },
+  crystal_nacl: { formula: 'NaCl', subtitle: 'بلورة كلوريد الصوديوم' },
+  mol_ch4: { formula: 'CH₄', subtitle: 'الميثان (109.5°)' },
+  mol_nh3: { formula: 'NH₃', subtitle: 'الأمونيا (107°)' },
+  mol_h2o: { formula: 'H₂O', subtitle: 'الماء (104.5°)' },
+  mol_co2: { formula: 'CO₂', subtitle: 'ثاني أكسيد الكربون' },
+  mol_benzene: { formula: 'C₆H₆', subtitle: 'حلقة البنزين العطرية' },
+  mol_ethanol: { formula: 'C₂H₅OH', subtitle: 'الإيثانول' },
+  geo_cube: { formula: 'مكعب هندسي', subtitle: '' }, geo_cuboid: { formula: 'متوازي مستطيلات', subtitle: '' },
+  geo_cone: { formula: 'مخروط دائري قائم', subtitle: '' }, geo_cylinder: { formula: 'أسطوانة دائرية قائمة', subtitle: '' },
+  geo_pyramid: { formula: 'هرم رباعي منتظم', subtitle: '' }, geo_tetrahedron: { formula: 'رباعي الأوجه', subtitle: '' },
+  geo_prism: { formula: 'منشور ثلاثي', subtitle: '' }, geo_hex_prism: { formula: 'منشور سداسي منتظم', subtitle: '' },
+  geo_sphere: { formula: 'كرة هندسية', subtitle: '' }, geo_torus: { formula: 'حلقة هندسية (Torus)', subtitle: '' },
+}
+
+export function getModelFormulaHeader(modelKey, customElement = null) {
+  if (modelKey === 'atom_dynamic_3d' && customElement) {
+    return { formula: customElement.symbol, subtitle: `ذرة ${customElement.nameAr} (Z=${customElement.number}, A=${customElement.massNumber})` }
+  }
+  return FORMULA_MAP[modelKey] || null
+}
+
 /**
- * Composites the high-resolution WebGL render with an optional crisp bottom Legend bar
- * so the exported 300 DPI PNG is 100% print-ready for official exams.
+ * Composites the high-resolution WebGL render with optional crisp top Compound Formula header
+ * and bottom Legend bar so the exported 300 DPI PNG is 100% print-ready for official exams.
  */
-export async function composite300DpiWithLegend(webglCanvas, { legendItems = [], showLegend = true } = {}) {
+export async function composite300DpiWithLegend(webglCanvas, { legendItems = [], showLegend = true, header = null } = {}) {
   const width = 1800
+  const headerHeight = header?.formula ? 110 : 0
   const sceneHeight = 1200
   const legendHeight = showLegend && legendItems.length ? 116 : 0
 
   const out = document.createElement('canvas')
   out.width = width
-  out.height = sceneHeight + legendHeight
+  out.height = headerHeight + sceneHeight + legendHeight
   const ctx = out.getContext('2d')
 
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, out.width, out.height)
-  ctx.drawImage(webglCanvas, 0, 0, width, sceneHeight)
 
+  if (headerHeight > 0) {
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.direction = 'ltr'
+    ctx.fillStyle = '#0f172a'
+    ctx.font = '700 46px Tajawal, Arial, sans-serif'
+    const labelText = header.subtitle ? `${header.formula}  —  ${header.subtitle}` : header.formula
+    if (/[\u0600-\u06FF]/.test(header.formula)) ctx.direction = 'rtl'
+    ctx.fillText(labelText, width / 2, headerHeight / 2 + 2)
+    ctx.strokeStyle = '#e2e8f0'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(48, headerHeight - 1)
+    ctx.lineTo(width - 48, headerHeight - 1)
+    ctx.stroke()
+  }
+
+  ctx.drawImage(webglCanvas, 0, headerHeight, width, sceneHeight)
+
+  const legendTop = headerHeight + sceneHeight
   if (legendHeight > 0) {
     ctx.strokeStyle = '#cbd5e1'
     ctx.lineWidth = 2
     ctx.beginPath()
-    ctx.moveTo(48, sceneHeight + 1)
-    ctx.lineTo(width - 48, sceneHeight + 1)
+    ctx.moveTo(48, legendTop + 1)
+    ctx.lineTo(width - 48, legendTop + 1)
     ctx.stroke()
 
     ctx.direction = 'rtl'
     ctx.textBaseline = 'middle'
     ctx.font = '700 28px Tajawal, Arial, sans-serif'
-    const cy = sceneHeight + legendHeight / 2
+    const cy = legendTop + legendHeight / 2
 
     const itemWidths = legendItems.map((it) => ctx.measureText(it.label).width + 66)
     const totalW = itemWidths.reduce((a, b) => a + b, 0) + (legendItems.length - 1) * 34

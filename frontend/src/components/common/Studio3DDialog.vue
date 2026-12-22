@@ -38,7 +38,9 @@
 
       <!-- Options Bar -->
       <div class="d-flex align-center flex-wrap gap-3 mb-2 px-1">
-        <v-checkbox v-model="showLabels" label="إظهار أسماء العناصر ومفتاح الرسم" density="compact" color="primary" hide-details @update:model-value="rebuildScene" />
+        <v-checkbox v-model="showLabels" label="التسميات والمفتاح" density="compact" color="primary" hide-details @update:model-value="rebuildScene" />
+        <v-checkbox v-if="showLabels" v-model="fullLabels" label="أسماء كاملة" density="compact" color="primary" hide-details @update:model-value="rebuildScene" />
+        <v-checkbox v-model="showFormulaHeader" label="إظهار صيغة المركب" density="compact" color="primary" hide-details />
         <v-checkbox v-model="showAxes" label="محاور X, Y, Z" density="compact" color="primary" hide-details @update:model-value="rebuildScene" />
         <v-checkbox v-model="showWireframeEdges" label="إبراز الحواف" density="compact" color="primary" hide-details @update:model-value="rebuildScene" />
         <v-checkbox v-model="autoRotate" label="دوران تلقائي" density="compact" color="indigo" hide-details />
@@ -48,8 +50,12 @@
         <v-btn size="x-small" variant="tonal" color="secondary" prepend-icon="mdi-restore" @click="resetCamera">إعادة الزاوية</v-btn>
       </div>
 
-      <!-- Interactive Three.js 3D Viewport + Live Legend Bar -->
+      <!-- Interactive Three.js 3D Viewport + Formula Header + Live Legend Bar -->
       <div class="three-stage rounded-xl border overflow-hidden">
+        <div v-if="showFormulaHeader && activeFormulaHeader" class="studio-formula-bar text-center px-3 py-2 border-b">
+          <span class="formula-code font-weight-bold" dir="ltr">{{ activeFormulaHeader.formula }}</span>
+          <span v-if="activeFormulaHeader.subtitle" class="text-caption text-medium-emphasis ms-2">— {{ activeFormulaHeader.subtitle }}</span>
+        </div>
         <div
           ref="viewportRef"
           class="three-viewport"
@@ -93,7 +99,7 @@
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import * as THREE from 'three'
 import { uploadStudioImageToArchive } from '@/utils/mediaArchiveUpload'
-import { STUDIO_3D_MODELS, getModelLegend, composite300DpiWithLegend } from '@/utils/studio3dLabels'
+import { STUDIO_3D_MODELS, getModelLegend, getModelFormulaHeader, composite300DpiWithLegend } from '@/utils/studio3dLabels'
 import { buildStudio3DScene, clearGroupResources } from '@/utils/studio3dSceneBuilder'
 
 const props = defineProps({
@@ -109,6 +115,8 @@ const snapshotTitle = ref('مجسم ثلاثي الأبعاد (3D)')
 const selectedModelKey = ref('atom_bohr_3d')
 const renderStyle = ref('color')
 const showLabels = ref(true)
+const fullLabels = ref(false)
+const showFormulaHeader = ref(true)
 const showAxes = ref(false)
 const showWireframeEdges = ref(true)
 const autoRotate = ref(false)
@@ -131,6 +139,9 @@ const filteredModelOptions = computed(() =>
 )
 const activeLegendItems = computed(() =>
   getModelLegend(selectedModelKey.value, renderStyle.value === 'print_bw', props.customElement)
+)
+const activeFormulaHeader = computed(() =>
+  getModelFormulaHeader(selectedModelKey.value, props.customElement)
 )
 
 function getSwatchStyle(item) {
@@ -181,6 +192,7 @@ function rebuildScene() {
     isBw: renderStyle.value === 'print_bw',
     showAxes: showAxes.value,
     showLabels: showLabels.value,
+    fullLabels: fullLabels.value,
     showWireframeEdges: showWireframeEdges.value,
     customElement: props.customElement,
   })
@@ -315,6 +327,7 @@ async function capture300DpiSnapshot() {
     const blob = await composite300DpiWithLegend(renderer.domElement, {
       legendItems: activeLegendItems.value,
       showLegend: showLabels.value,
+      header: showFormulaHeader.value ? activeFormulaHeader.value : null,
     })
 
     camera.aspect = oldAspect
@@ -362,6 +375,8 @@ const closeDialog = () => emit('update:modelValue', false)
 .three-viewport:active {
   cursor: grabbing;
 }
+.studio-formula-bar { background: #f8fafc; color: #0f172a; }
+.formula-code { font-size: 18px !important; letter-spacing: 0.3px; display: inline-block; }
 .studio-legend-bar {
   background: #f8fafc;
   color: #0f172a;

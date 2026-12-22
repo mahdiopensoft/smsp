@@ -28,20 +28,46 @@ const ARABIC_NAMES = {
   114: 'فليروفيوم', 115: 'موسكوفيوم', 116: 'ليفرموريوم', 117: 'تينيسين', 118: 'أوغانيسون',
 }
 
+// Classic Arabic / Yemeni Ministry Chemistry Textbook Periodic Table palette (distinct, print-friendly tones)
 export const CATEGORY_META = {
-  'alkali metal': { label: 'فلز قلوي', color: '#dc2626', bg: '#fef2f2', border: '#fca5a5' },
-  'alkaline earth metal': { label: 'فلز قلوي ترابي', color: '#c2410c', bg: '#fff7ed', border: '#fdba74' },
-  'transition metal': { label: 'فلز انتقالي', color: '#1d4ed8', bg: '#eff6ff', border: '#93c5fd' },
-  'post-transition metal': { label: 'فلز ضعيف (بعد انتقالي)', color: '#0e7490', bg: '#ecfeff', border: '#67e8f9' },
-  metalloid: { label: 'شبه فلز', color: '#0f766e', bg: '#f0fdfa', border: '#5eead4' },
-  'diatomic nonmetal': { label: 'لا فلز', color: '#15803d', bg: '#f0fdf4', border: '#86efac' },
-  'polyatomic nonmetal': { label: 'لا فلز', color: '#15803d', bg: '#f0fdf4', border: '#86efac' },
-  halogen: { label: 'هالوجين', color: '#7e22ce', bg: '#faf5ff', border: '#d8b4fe' },
-  'noble gas': { label: 'غاز نبيل', color: '#4338ca', bg: '#eef2ff', border: '#a5b4fc' },
-  lanthanide: { label: 'لانثانيد', color: '#be185d', bg: '#fdf2f8', border: '#f9a8d4' },
-  actinide: { label: 'أكتينيد', color: '#9f1239', bg: '#fff1f2', border: '#fda4af' },
-  unknown: { label: 'غير مصنف', color: '#475569', bg: '#f8fafc', border: '#cbd5e1' },
+  'alkali metal': { label: 'فلز قلوي (1A)', color: '#991b1b', bg: '#fecaca', border: '#f87171' },
+  'alkaline earth metal': { label: 'فلز قلوي ترابي (2A)', color: '#9a3412', bg: '#fed7aa', border: '#fb923c' },
+  'transition metal': { label: 'فلز انتقالي (d)', color: '#854d0e', bg: '#fef08a', border: '#eab308' },
+  'post-transition metal': { label: 'فلز ضعيف', color: '#075985', bg: '#bae6fd', border: '#38bdf8' },
+  metalloid: { label: 'شبه فلز', color: '#115e59', bg: '#99f6e4', border: '#2dd4bf' },
+  'diatomic nonmetal': { label: 'لا فلز', color: '#166534', bg: '#bbf7d0', border: '#4ade80' },
+  'polyatomic nonmetal': { label: 'لا فلز', color: '#166534', bg: '#bbf7d0', border: '#4ade80' },
+  halogen: { label: 'هالوجين (7A)', color: '#6b21a8', bg: '#e9d5ff', border: '#c084fc' },
+  'noble gas': { label: 'غاز نبيل (8A)', color: '#3730a3', bg: '#c7d2fe', border: '#818cf8' },
+  lanthanide: { label: 'لانثانيدات (f)', color: '#9d174d', bg: '#fbcfe8', border: '#f472b6' },
+  actinide: { label: 'أكتينيدات (f)', color: '#9f1239', bg: '#fecdd3', border: '#fb7185' },
+  unknown: { label: 'غير مصنف', color: '#334155', bg: '#e2e8f0', border: '#94a3b8' },
 }
+
+export const LEGEND_CATEGORIES = [
+  { key: 'alkali metal', ...CATEGORY_META['alkali metal'] },
+  { key: 'alkaline earth metal', ...CATEGORY_META['alkaline earth metal'] },
+  { key: 'transition metal', ...CATEGORY_META['transition metal'] },
+  { key: 'post-transition metal', ...CATEGORY_META['post-transition metal'] },
+  { key: 'metalloid', ...CATEGORY_META.metalloid },
+  { key: 'nonmetal', ...CATEGORY_META['diatomic nonmetal'] },
+  { key: 'halogen', ...CATEGORY_META.halogen },
+  { key: 'noble gas', ...CATEGORY_META['noble gas'] },
+  { key: 'lanthanide', ...CATEGORY_META.lanthanide },
+  { key: 'actinide', ...CATEGORY_META.actinide },
+]
+
+export const GROUP_HEADERS = [
+  { col: 1, num: '1', iupac: '1A' }, { col: 2, num: '2', iupac: '2A' },
+  { col: 3, num: '3', iupac: '3B' }, { col: 4, num: '4', iupac: '4B' },
+  { col: 5, num: '5', iupac: '5B' }, { col: 6, num: '6', iupac: '6B' },
+  { col: 7, num: '7', iupac: '7B' }, { col: 8, num: '8', iupac: '8B' },
+  { col: 9, num: '9', iupac: '8B' }, { col: 10, num: '10', iupac: '8B' },
+  { col: 11, num: '11', iupac: '1B' }, { col: 12, num: '12', iupac: '2B' },
+  { col: 13, num: '13', iupac: '3A' }, { col: 14, num: '14', iupac: '4A' },
+  { col: 15, num: '15', iupac: '5A' }, { col: 16, num: '16', iupac: '6A' },
+  { col: 17, num: '17', iupac: '7A' }, { col: 18, num: '18', iupac: '8A' },
+]
 
 export const PHASE_AR = { Gas: 'غاز', Liquid: 'سائل', Solid: 'صلب' }
 

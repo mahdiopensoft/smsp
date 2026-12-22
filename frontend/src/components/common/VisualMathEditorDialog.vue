@@ -72,16 +72,10 @@
       <!-- Instant Arabic Math Quick-Key Strip (Only in Arabic mode for effortless typing without switching keyboards) -->
       <div v-if="notationLocale === 'arabic'" class="arabic-keys-strip rounded-lg px-2 py-1 mb-3 border d-flex align-center flex-wrap gap-1">
         <span class="text-caption font-weight-bold text-primary me-1">مفاتيح سريعة (عربي):</span>
-        <button
-          v-for="ak in arabicQuickKeys"
-          :key="ak.label"
-          type="button"
-          class="ar-key-btn rounded"
-          :title="ak.title"
-          @click="insertTemplate(ak.latex)"
-        >
-          {{ ak.label }}
-        </button>
+        <button v-for="ak in arabicQuickKeys" :key="ak.label" type="button" class="ar-key-btn rounded" :title="ak.title" @click="insertTemplate(ak.latex)">{{ ak.label }}</button>
+        <button type="button" class="ar-key-btn rounded" title="تحويل كل الأرقام داخل المعادلة إلى ٠–٩" @click="convertAllDigits(true)">٠-٩ ⇄</button>
+        <button type="button" class="ar-key-btn rounded" title="تحويل كل الأرقام داخل المعادلة إلى 0–9" @click="convertAllDigits(false)">0-9 ⇄</button>
+        <button v-for="d in '٠١٢٣٤٥٦٧٨٩'" :key="d" type="button" class="ar-key-btn rounded" :title="`إدراج الرقم ${d}`" @click="insertTemplate(d)">{{ d }}</button>
       </div>
 
       <!-- Live Interactive MathLive WYSIWYG Field -->
@@ -97,6 +91,7 @@
               variant="tonal"
               color="secondary"
               prepend-icon="mdi-keyboard"
+              @mousedown.prevent
               @click="toggleVirtualKeyboard"
             >
               لوحة المفاتيح
@@ -131,9 +126,6 @@
             @keydown="onMathFieldKeydown"
           ></math-field>
         </div>
-
-        <!-- Dedicated host inside the dialog so MathLive Virtual Keyboard never gets trapped behind Vuetify overlay -->
-        <div ref="vkContainerRef" class="mathlive-vk-host"></div>
 
         <!-- Optional Raw LaTeX Inspector -->
         <div class="d-flex align-center justify-space-between mt-2 flex-wrap gap-2">
@@ -207,7 +199,7 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import 'mathlive'
 import { MathfieldElement } from 'mathlive'
-import { renderKatexSmart, isArabicRtlFormula, syncMathFieldDirectionCss } from '@/utils/arabicMathRtl'
+import { renderKatexSmart, isArabicRtlFormula, syncMathFieldDirectionCss, convertFormulaDigits } from '@/utils/arabicMathRtl'
 
 if (typeof window !== 'undefined' && MathfieldElement) {
   MathfieldElement.fontsDirectory = '/mathlive/fonts'
@@ -225,7 +217,6 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'insert'])
 
 const mathFieldRef = ref(null)
-const vkContainerRef = ref(null)
 const currentLatex = ref('')
 const displayMode = ref('inline')
 const notationLocale = ref('arabic') // Arabic ministerial default for Yemen curriculum!
@@ -256,6 +247,7 @@ const arabicQuickKeys = [
   { label: 'ح', title: 'الأعداد الحقيقية ح', latex: '\\mathrm{ح}' },
   { label: '∞', title: 'ما لا نهاية', latex: '\\infty' },
   { label: '°', title: 'درجة', latex: '^{\\circ}' },
+  { label: 'مسافة', title: 'مسافة فاصلة بين المتغيرات (مثل س ص)', latex: '\\,' },
 ]
 
 const renderCache = new Map()
@@ -371,6 +363,7 @@ const activeTemplates = computed(() => {
       { title: 'التوافيق (ن ق ر)', caption: 'توافيق', latex: isAr ? '^{#0}\\mathrm{ق}_{#?}' : '\\binom{#0}{#?}', previewLatex: isAr ? '^{\\mathrm{ن}}\\mathrm{ق}_{\\mathrm{ر}}' : '\\binom{n}{r}' },
       { title: 'التباديل (ن ل ر)', caption: 'تباديل', latex: isAr ? '^{#0}\\mathrm{ل}_{#?}' : '^{#0}P_{#?}', previewLatex: isAr ? '^{\\mathrm{ن}}\\mathrm{ل}_{\\mathrm{ر}}' : '^{n}P_{r}' },
       { title: 'مضروب العدد', caption: 'مضروب !', latex: `#0!`, previewLatex: `${vN}!` },
+      ...(isAr ? [{ title: 'مضروب عربي وزاري (|ن)', caption: 'مضروب |ن', latex: '\\underline{\\left|#0\\right.}', previewLatex: '\\underline{\\left|\\mathrm{ن}\\right.}' }] : []),
       { title: 'معادلة القطع المكافئ', caption: 'قطع مكافئ', latex: `${vY}^{2} = 4${sp}${vA}${sp}${vX}`, previewLatex: `${vY}^2=4${sp}${vA}${sp}${vX}` },
       { title: 'معادلة القطع الناقص', caption: 'قطع ناقص', latex: `\\frac{${vX}^{2}}{${vA}^{2}} + \\frac{${vY}^{2}}{${vB}^{2}} = 1`, previewLatex: `\\frac{${vX}^2}{${vA}^2}+\\frac{${vY}^2}{${vB}^2}=1` },
       { title: 'معادلة القطع الزائد', caption: 'قطع زائد', latex: `\\frac{${vX}^{2}}{${vA}^{2}} - \\frac{${vY}^{2}}{${vB}^{2}} = 1`, previewLatex: `\\frac{${vX}^2}{${vA}^2}-\\frac{${vY}^2}{${vB}^2}=1` },
@@ -500,14 +493,14 @@ const shouldUseArabicRtlInField = () => {
 }
 
 const syncEditorDirection = () => {
-  if (mathFieldRef.value) {
-    syncMathFieldDirectionCss(mathFieldRef.value, shouldUseArabicRtlInField())
-  }
+  const mf = mathFieldRef.value
+  if (!mf) return
+  const rtl = shouldUseArabicRtlInField()
+  syncMathFieldDirectionCss(mf, rtl)
+  requestAnimationFrame(() => { if (mathFieldRef.value) syncMathFieldDirectionCss(mathFieldRef.value, rtl) })
 }
 
-watch([notationLocale, currentLatex], () => {
-  syncEditorDirection()
-})
+watch([notationLocale, currentLatex], () => syncEditorDirection())
 
 watch(
   () => props.modelValue,
@@ -535,8 +528,8 @@ watch(
       mf.value = currentLatex.value
       ensureMathMode(mf)
       try {
-        if (window.mathVirtualKeyboard && vkContainerRef.value) {
-          window.mathVirtualKeyboard.container = vkContainerRef.value
+        if (window.mathVirtualKeyboard) {
+          window.mathVirtualKeyboard.container = document.body
         }
       } catch {
         // ignore
@@ -575,25 +568,13 @@ onBeforeUnmount(() => {
 
 const onMathFieldInput = (evt) => {
   const mf = evt?.target || mathFieldRef.value
-  if (mf) {
-    currentLatex.value = mf.value || ''
-  }
+  if (mf) { currentLatex.value = mf.value || ''; syncEditorDirection() }
 }
-
 const onManualLatexEdit = (val) => {
   currentLatex.value = val || ''
-  if (mathFieldRef.value) {
-    mathFieldRef.value.value = currentLatex.value
-  }
+  if (mathFieldRef.value) { mathFieldRef.value.value = currentLatex.value; syncEditorDirection() }
 }
-
-const focusMathField = () => {
-  try {
-    mathFieldRef.value?.focus?.()
-  } catch {
-    // ignore
-  }
-}
+const focusMathField = () => { try { mathFieldRef.value?.focus?.() } catch { /* ignore */ } }
 
 const ensureMathMode = (mf) => {
   if (!mf) return
@@ -670,14 +651,16 @@ const toggleVirtualKeyboard = () => {
   const mf = mathFieldRef.value
   if (!mf) return
   try {
-    mf.focus()
     if (window.mathVirtualKeyboard) {
+      window.mathVirtualKeyboard.container = document.body
       if (window.mathVirtualKeyboard.visible) {
         window.mathVirtualKeyboard.hide()
       } else {
+        mf.focus()
         window.mathVirtualKeyboard.show()
       }
     } else {
+      mf.focus()
       mf.executeCommand('toggleVirtualKeyboard')
     }
   } catch {
@@ -687,10 +670,11 @@ const toggleVirtualKeyboard = () => {
 
 const clearField = () => {
   currentLatex.value = ''
-  if (mathFieldRef.value) {
-    mathFieldRef.value.value = ''
-    mathFieldRef.value.focus()
-  }
+  if (mathFieldRef.value) { mathFieldRef.value.value = ''; mathFieldRef.value.focus() }
+}
+const convertAllDigits = (toIndic) => {
+  const next = convertFormulaDigits(currentLatex.value, toIndic)
+  onManualLatexEdit(next)
 }
 
 const onDialogToggle = (val) => {
@@ -815,11 +799,6 @@ const confirmInsert = () => {
   --contains-highlight-background-color: rgba(29, 78, 216, 0.04);
   --placeholder-color: #2563eb;
   --smart-fence-color: #1d4ed8;
-}
-
-.mathlive-vk-host {
-  position: relative;
-  z-index: 99999;
 }
 
 .print-preview-box {
