@@ -26,6 +26,7 @@ class QuestionFastEntryMVS(AllMVS):
 
     def _process_bulk_create(self, request):
         lesson_id = request.data.get('lesson') or request.data.get('fk_lesson')
+        top_semester = request.data.get('semester') or request.data.get('semester_id')
         questions_data = request.data.get('questions', [])
         
         if not questions_data:
@@ -85,10 +86,13 @@ class QuestionFastEntryMVS(AllMVS):
                         q_data.get('bloomLevel') or q_data.get('bloom_level'),
                         default='تطبيق',
                     )
+                    raw_semester = q_data.get('semester') if 'semester' in q_data else (q_data.get('semester_id') if 'semester_id' in q_data else top_semester)
+                    semester_id = int(raw_semester) if raw_semester is not None and str(raw_semester).isdigit() else None
                     q = Question.objects.create(
                         content=q_data.get('content', ''),
                         image=image_file,
                         media_asset_id=media_asset_id,
+                        semester_id=semester_id,
                         questionType=q_data.get('questionType') or q_data.get('question_type', 'Single Choice'),
                         difficulty=q_data.get('difficulty', 2),
                         bloomLevel=bloom_val,

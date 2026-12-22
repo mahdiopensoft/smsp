@@ -68,6 +68,14 @@ class Question(SoftDeleteModel):
         null=True,
         blank=True
     )
+    semester = models.ForeignKey(
+        'academic.UniversitySemester',
+        on_delete=models.SET_NULL,
+        related_name='questions',
+        verbose_name=_("الفصل الدراسي"),
+        null=True,
+        blank=True
+    )
     import_session = models.ForeignKey(
         'bank.ImportSession', 
         on_delete=models.CASCADE, 

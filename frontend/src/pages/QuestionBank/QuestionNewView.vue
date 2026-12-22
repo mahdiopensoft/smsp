@@ -2678,6 +2678,7 @@ export default {
             submit_for_review: status === "قيد المراجعة" && !isAlreadyPending,
             institution_type: this.academicContext.institution_type || "school",
             lesson: this.academicContext.lessonId,
+            semester: this.academicContext.semesterId || null,
             difficulty: q.difficulty,
             bloomLevel: q.bloomLevel,
             defaultMark: q.defaultScore,
@@ -2748,6 +2749,7 @@ export default {
 
         const bulkPayload = {
           lesson: this.academicContext.lessonId,
+          semester: this.academicContext.semesterId || null,
           institution_type: this.academicContext.institution_type || "school",
           questions: questionsPayload,
         };

@@ -39,7 +39,7 @@ class QuestionNewMVS(RequestContextSerializerMixin, AllMVS):
         'lesson__unit__semester_subject__semester',
         'school_lesson',
         'school_lesson__school_subject',
-        'school_lesson__unit',
+        'school_lesson__unit', 'semester',
         'school_lesson__unit__school_subject',
         'school_lesson__unit__class_subject__school_subject',
         'school_lesson__unit__class_subject__subject',
@@ -234,7 +234,7 @@ class QuestionNewMVS(RequestContextSerializerMixin, AllMVS):
             'department_id': None,
             'specialization_id': None,
             'semester_subject_id': None,
-            'semester_id': None,
+            'semester_id': question.semester_id or None,
             'stage_id': None,
             'class_track_id': None,
             'subject_id': None,
@@ -264,8 +264,8 @@ class QuestionNewMVS(RequestContextSerializerMixin, AllMVS):
                 data['fk_unit'] = unit.id
                 data['unit_id'] = unit.id
                 
-                # Check unit semester
-                if getattr(unit, 'semester_id', None):
+                # Check unit semester (fallback only if question does not store an explicit semester)
+                if getattr(unit, 'semester_id', None) and not data.get('semester_id'):
                     data['semester_id'] = unit.semester_id
 
                 # Check school-specific relations
@@ -281,7 +281,7 @@ class QuestionNewMVS(RequestContextSerializerMixin, AllMVS):
                         )
                         data['fk_subject'] = resolved_sub_id
                         data['subject_id'] = resolved_sub_id
-                        if getattr(class_sub, 'semester_id', None):
+                        if getattr(class_sub, 'semester_id', None) and not data.get('semester_id'):
                             data['semester_id'] = class_sub.semester_id
                         if getattr(class_sub, 'class_track', None):
                             data['class_track_id'] = class_sub.class_track_id
@@ -307,7 +307,7 @@ class QuestionNewMVS(RequestContextSerializerMixin, AllMVS):
                         data['fk_subject'] = sem_sub.fk_subject_id
                         data['subject_id'] = sem_sub.fk_subject_id
                         data['semester_subject_id'] = sem_sub.id
-                        if getattr(sem_sub, 'semester_id', None):
+                        if getattr(sem_sub, 'semester_id', None) and not data.get('semester_id'):
                             data['semester_id'] = sem_sub.semester_id
                         if getattr(sem_sub, 'fk_specialization', None):
                             spec = sem_sub.fk_specialization
