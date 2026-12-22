@@ -53,44 +53,57 @@ export function parseScientificMarkup(raw) {
     return stashQuran(`<span class="quran-verse-inline quran-uthmani-text" dir="rtl">﴿${escapeHtml(verseInner)}﴾</span>${cleanRef}`)
   })
 
+  // Stash rendered HTML blocks (code, tables, math) so newline-to-<br> never corrupts SVG paths or <pre> blocks.
+  const sciPlaceholders = []
+  const stashBlock = (renderedHtml) => {
+    const token = `@@SCI_BLOCK_${sciPlaceholders.length}@@`
+    sciPlaceholders.push(renderedHtml)
+    return token
+  }
+
   // 1. Parse Code Blocks ```lang ... ```
   html = html.replace(/```([a-zA-Z0-9_]*)\n([\s\S]*?)```/g, (match, lang, code) => {
-    return `<div class="code-block-wrapper my-3 rounded-lg overflow-hidden border-subtle">
+    return stashBlock(`<div class="code-block-wrapper my-3 rounded-lg overflow-hidden border-subtle">
       <div class="code-block-header px-3 py-1 bg-surface-variant d-flex justify-space-between align-center font-mono text-caption">
         <span class="text-uppercase font-weight-bold text-primary">${lang || 'code'}</span>
         <span>كود برمجي</span>
       </div>
       <pre class="pa-3 ma-0 text-ltr font-mono" style="background: rgba(0,0,0,0.85); color: #e2e8f0; overflow-x: auto; font-size: 0.88rem; direction: ltr; text-align: left;"><code>${escapeHtml(code.trim())}</code></pre>
-    </div>`
+    </div>`)
   })
 
   // 2. Parse Inline Code `...`
   html = html.replace(/`([^`]+)`/g, (match, code) => {
-    return `<code class="px-1 py-0.5 rounded font-mono text-primary bg-surface-variant font-weight-bold" style="direction: ltr; display: inline-block;">${escapeHtml(code)}</code>`
+    return stashBlock(`<code class="px-1 py-0.5 rounded font-mono text-primary bg-surface-variant font-weight-bold" style="direction: ltr; display: inline-block;">${escapeHtml(code)}</code>`)
   })
 
   // 3. Parse Markdown Tables
   html = html.replace(/(?:^|\n)(\|.+?\|\n\|[-:| ]+?\|\n(?:\|.+?\|\n?)+)/g, (match, tableText) => {
-    return renderMarkdownTable(tableText)
+    return stashBlock(renderMarkdownTable(tableText))
   })
 
   // 4. Render Math & Chemistry Formulas ($$...$$ and $...$)
   // Display Math ($$...$$)
   html = html.replace(/\$\$([\s\S]+?)\$\$/g, (match, tex) => {
-    return renderTex(tex.trim(), true)
+    return stashBlock(renderTex(tex.trim(), true))
   })
 
   // Inline Math ($...$)
   html = html.replace(/\$([^\$\n]+?)\$/g, (match, tex) => {
-    return renderTex(tex.trim(), false)
+    return stashBlock(renderTex(tex.trim(), false))
   })
 
-  // 5. Line Breaks
+  // 5. Line Breaks (only in plain text outside stashed blocks)
   html = html.replace(/\n/g, '<br>')
 
-  // 6. Restore Quran Uthmani blocks
+  // 6. Restore stashed HTML blocks (use callback so special '$' sequences inside KaTeX are never interpreted)
+  for (let i = sciPlaceholders.length - 1; i >= 0; i--) {
+    html = html.replace(`@@SCI_BLOCK_${i}@@`, () => sciPlaceholders[i])
+  }
+
+  // 7. Restore Quran Uthmani blocks
   for (let i = 0; i < quranPlaceholders.length; i++) {
-    html = html.replace(`@@QURAN_BLOCK_${i}@@`, quranPlaceholders[i])
+    html = html.replace(`@@QURAN_BLOCK_${i}@@`, () => quranPlaceholders[i])
   }
 
   return sanitizeHtml(html)
