@@ -1,0 +1,2888 @@
+[
+  {
+    "model": "common.directorate",
+    "pk": 1,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.369000+00:00",
+      "ex_id": "9d37b367-4bb7-4bbe-a148-2b92aad95e4d",
+      "fk_governorate": 1,
+      "name_ar": "صنعاء القديمة",
+      "name_en": "Sanea' Al-Qadima",
+      "code": "001"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 2,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.371000+00:00",
+      "ex_id": "44fed4e7-3815-43a6-aaca-0b7eb514c38a",
+      "fk_governorate": 1,
+      "name_ar": "آزال",
+      "name_en": "Azal",
+      "code": "002"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 3,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.372000+00:00",
+      "ex_id": "27c7b3d1-5ca8-4b0d-989a-4f82bc9c26b0",
+      "fk_governorate": 1,
+      "name_ar": "الصافية",
+      "name_en": "Al-Saafia",
+      "code": "003"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 4,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.373000+00:00",
+      "ex_id": "238de6b9-2779-400b-9062-ca83dfb39cc8",
+      "fk_governorate": 1,
+      "name_ar": "السبعين",
+      "name_en": "Al-Sabeyn",
+      "code": "004"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 5,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.374000+00:00",
+      "ex_id": "811be023-2799-4bb9-acc3-d8c84e50a4d4",
+      "fk_governorate": 1,
+      "name_ar": "شعوب",
+      "name_en": "Shueub",
+      "code": "005"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 6,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.375000+00:00",
+      "ex_id": "5f8095bc-de12-4cf3-b358-326f122349dc",
+      "fk_governorate": 1,
+      "name_ar": "الوحدة",
+      "name_en": "Al-Wahda",
+      "code": "006"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 7,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.377000+00:00",
+      "ex_id": "abb9229d-fcbd-48d6-bd6a-715894324472",
+      "fk_governorate": 1,
+      "name_ar": "التحرير",
+      "name_en": "Al-Tahrir",
+      "code": "007"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 8,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.378000+00:00",
+      "ex_id": "87e1ff81-9655-4b12-b199-86fe7d8d8131",
+      "fk_governorate": 1,
+      "name_ar": "الثورة",
+      "name_en": "Al-Thawra",
+      "code": "008"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 9,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.379000+00:00",
+      "ex_id": "1c576b92-5652-42c9-a4d6-4b625d4a358b",
+      "fk_governorate": 1,
+      "name_ar": "معين",
+      "name_en": "Mueayan",
+      "code": "009"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 10,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.380000+00:00",
+      "ex_id": "5376418d-acb9-49f8-a9db-f205065b85cf",
+      "fk_governorate": 1,
+      "name_ar": "بني الحارث",
+      "name_en": "Buni Al-Harith",
+      "code": "010"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 360,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-06T16:56:28.752555+00:00",
+      "ex_id": "95dd2355-df22-4470-8ff3-b1ab28c2feb3",
+      "fk_governorate": 1,
+      "name_ar": "12",
+      "name_en": null,
+      "code": null
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 11,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.381000+00:00",
+      "ex_id": "b683252a-b8b4-4c79-8e89-14bf5b0102b6",
+      "fk_governorate": 2,
+      "name_ar": "همدان",
+      "name_en": "Hamdan",
+      "code": "011"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 12,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.382000+00:00",
+      "ex_id": "8d38f3d0-369c-4fe6-a292-a8ed6776dbbb",
+      "fk_governorate": 2,
+      "name_ar": "أرحب",
+      "name_en": "'arahab",
+      "code": "012"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 13,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.383000+00:00",
+      "ex_id": "2e590488-164c-48fe-929c-f4928540f61e",
+      "fk_governorate": 2,
+      "name_ar": "جحانه",
+      "name_en": "Juhanah",
+      "code": "013"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 14,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.384000+00:00",
+      "ex_id": "a9d15f7e-af0a-48a2-8004-35bb6d486e48",
+      "fk_governorate": 2,
+      "name_ar": "بلاد الروس",
+      "name_en": "Bilad Al-Ruws",
+      "code": "014"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 15,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.385000+00:00",
+      "ex_id": "74000fa0-1f07-4c98-9eef-5f4d56a959a9",
+      "fk_governorate": 2,
+      "name_ar": "سنحان و بني بهلول",
+      "name_en": "Sanhan W Buni Bahlul",
+      "code": "015"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 16,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.386000+00:00",
+      "ex_id": "3f31a748-29db-407e-86e6-6c26a873ee5c",
+      "fk_governorate": 2,
+      "name_ar": "الحصن",
+      "name_en": "Al-Hisn",
+      "code": "016"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 17,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.387000+00:00",
+      "ex_id": "5b894ae0-ae9d-447c-98f2-524c1c2fd11d",
+      "fk_governorate": 2,
+      "name_ar": "صعفان",
+      "name_en": "Saefan",
+      "code": "017"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 18,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.389000+00:00",
+      "ex_id": "91bf3af5-601b-4591-8d0c-f7c34301e07b",
+      "fk_governorate": 2,
+      "name_ar": "بنى حشيش",
+      "name_en": "Banaa Hashish",
+      "code": "018"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 19,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.391000+00:00",
+      "ex_id": "c2fef4ac-761f-4aec-a432-5d1904dc1039",
+      "fk_governorate": 2,
+      "name_ar": "الطيال",
+      "name_en": "Al-Ttyal",
+      "code": "019"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 20,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.392000+00:00",
+      "ex_id": "5cbf2d3e-1f58-4e98-86e2-d19a167746ae",
+      "fk_governorate": 2,
+      "name_ar": "خولان",
+      "name_en": "Khawlan",
+      "code": "020"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 21,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.393000+00:00",
+      "ex_id": "74a163c3-4482-497f-aea4-60e4a128ce39",
+      "fk_governorate": 2,
+      "name_ar": "بني ضبيان",
+      "name_en": "Bani Dabyan",
+      "code": "021"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 22,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.394000+00:00",
+      "ex_id": "252f271d-44c7-4614-ac09-9bbd4d5db38f",
+      "fk_governorate": 2,
+      "name_ar": "الحيمه الخارجيه",
+      "name_en": "Al-Hayamuh Al-Kharijih",
+      "code": "022"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 23,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.395000+00:00",
+      "ex_id": "f21eff6c-5006-4e3d-8064-1321c5e5ee34",
+      "fk_governorate": 2,
+      "name_ar": "الحيمه الداخليه",
+      "name_en": "Al-Hayamuh Al-Daakhilih",
+      "code": "023"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 24,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.396000+00:00",
+      "ex_id": "c330caed-2317-46c7-9d75-d9ddf9c59f64",
+      "fk_governorate": 2,
+      "name_ar": "مناخة",
+      "name_en": "Munakha",
+      "code": "024"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 25,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.397000+00:00",
+      "ex_id": "11dc6c4d-a6dd-4737-9184-285ba703dd12",
+      "fk_governorate": 2,
+      "name_ar": "نهم",
+      "name_en": "Naham",
+      "code": "025"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 26,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.398000+00:00",
+      "ex_id": "15258d1b-d21f-4137-920a-fa52589504d1",
+      "fk_governorate": 2,
+      "name_ar": "بنى مطر",
+      "name_en": "Bunaa Matar",
+      "code": "026"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 355,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.399000+00:00",
+      "ex_id": "3d936cf7-8d1a-4509-83d7-1d03293b09ea",
+      "fk_governorate": 2,
+      "name_ar": "صنعاء الجديدة",
+      "name_en": "Sanea' Al-Jadida",
+      "code": "355"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 35,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.401000+00:00",
+      "ex_id": "8eafe86d-ceda-410a-8c20-f8132c987e45",
+      "fk_governorate": 4,
+      "name_ar": "بيت الفقيه",
+      "name_en": "Bayt Al-Faqih",
+      "code": "035"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 36,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.402000+00:00",
+      "ex_id": "4cddb32d-405f-4479-bbb0-3b5f234393f8",
+      "fk_governorate": 4,
+      "name_ar": "التحيتا",
+      "name_en": "Al-Tahita",
+      "code": "036"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 37,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.403000+00:00",
+      "ex_id": "9078a5c2-df4a-41c3-8a5d-dbd9368b00be",
+      "fk_governorate": 4,
+      "name_ar": "كمران",
+      "name_en": "Kamiran",
+      "code": "037"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 38,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.404000+00:00",
+      "ex_id": "95278662-07e5-4c4e-874b-e163bee1bc24",
+      "fk_governorate": 4,
+      "name_ar": "الخوخه",
+      "name_en": "Al-Khukhuh",
+      "code": "038"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 39,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.405000+00:00",
+      "ex_id": "17a80f76-c1c0-4345-91b2-c918d26025eb",
+      "fk_governorate": 4,
+      "name_ar": "الدريهمي",
+      "name_en": "Al-Dirihmi",
+      "code": "039"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 40,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.406000+00:00",
+      "ex_id": "6803503a-4c48-4fb7-b5b6-d95e1aba366f",
+      "fk_governorate": 4,
+      "name_ar": "اللحية",
+      "name_en": "Al-Lihya",
+      "code": "040"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 41,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.408000+00:00",
+      "ex_id": "381b08e7-16d5-4f4e-835f-a070f2ae6abe",
+      "fk_governorate": 4,
+      "name_ar": "زبيد",
+      "name_en": "Zubayd",
+      "code": "041"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 42,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.408000+00:00",
+      "ex_id": "d2186500-8e22-4006-8784-6c617fbcdb2f",
+      "fk_governorate": 4,
+      "name_ar": "جبل راس",
+      "name_en": "Jabal Ras",
+      "code": "042"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 43,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.409000+00:00",
+      "ex_id": "7a80bacf-2414-464b-8b41-f55c24047ec6",
+      "fk_governorate": 4,
+      "name_ar": "المراوعه",
+      "name_en": "Al-Marawieuh",
+      "code": "043"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 44,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.410000+00:00",
+      "ex_id": "1dc751e7-2787-4b7f-b4bc-504eb4f7a5d9",
+      "fk_governorate": 4,
+      "name_ar": "الجراحي",
+      "name_en": "Al-Jirahi",
+      "code": "044"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 45,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.411000+00:00",
+      "ex_id": "548071fb-9883-4a4f-892e-2d0ee09de9bc",
+      "fk_governorate": 4,
+      "name_ar": "الزهره",
+      "name_en": "Al-Zahruh",
+      "code": "045"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 46,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.412000+00:00",
+      "ex_id": "4d343bce-74e1-420f-914c-ef90fb3d5da9",
+      "fk_governorate": 4,
+      "name_ar": "المغلاف",
+      "name_en": "Al-Mighlaf",
+      "code": "046"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 47,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.413000+00:00",
+      "ex_id": "9b3def0d-d8fe-4ccb-98d1-d0441a8d3899",
+      "fk_governorate": 4,
+      "name_ar": "المنصورية",
+      "name_en": "Al-Mansuria",
+      "code": "047"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 48,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.414000+00:00",
+      "ex_id": "abc65267-a135-4475-ba6e-fea3818b8589",
+      "fk_governorate": 4,
+      "name_ar": "الزيدية",
+      "name_en": "Al-Zaydia",
+      "code": "048"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 49,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.415000+00:00",
+      "ex_id": "32f64031-32b0-43d0-88dc-ffb894abd832",
+      "fk_governorate": 4,
+      "name_ar": "الحالي",
+      "name_en": "Al-Halia",
+      "code": "049"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 50,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.417000+00:00",
+      "ex_id": "71de3a01-b1c0-4e14-b32d-bac2c6d9cb45",
+      "fk_governorate": 4,
+      "name_ar": "الحجيله",
+      "name_en": "Al-Hajiluh",
+      "code": "050"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 51,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.418000+00:00",
+      "ex_id": "66881e42-73ab-40be-a6c0-f971f9d44b59",
+      "fk_governorate": 4,
+      "name_ar": "السخنه",
+      "name_en": "Al-Sukhnuh",
+      "code": "051"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 52,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.419000+00:00",
+      "ex_id": "245f4d9c-0a81-4df0-bca6-74eff23fc022",
+      "fk_governorate": 4,
+      "name_ar": "المنيره",
+      "name_en": "Al-Muniruh",
+      "code": "052"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 53,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.420000+00:00",
+      "ex_id": "152a319b-68d2-417c-af92-4571caa8fc6f",
+      "fk_governorate": 4,
+      "name_ar": "الحوك",
+      "name_en": "Al-Huk",
+      "code": "053"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 54,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.421000+00:00",
+      "ex_id": "6fd27c46-f0b0-4e85-8123-ae376d3d910c",
+      "fk_governorate": 4,
+      "name_ar": "الصليف",
+      "name_en": "Al-Salif",
+      "code": "054"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 55,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.422000+00:00",
+      "ex_id": "0b6e31c6-9e04-44ef-a291-da9fc713485a",
+      "fk_governorate": 4,
+      "name_ar": "الميناء",
+      "name_en": "Al-Mina'",
+      "code": "055"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 56,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.423000+00:00",
+      "ex_id": "743d17a2-dfa7-436f-abc3-4cdff989bd4c",
+      "fk_governorate": 4,
+      "name_ar": "باجل",
+      "name_en": "Bajil",
+      "code": "056"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 57,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.424000+00:00",
+      "ex_id": "c76419dc-63e3-410e-bb13-6682f1080b20",
+      "fk_governorate": 4,
+      "name_ar": "الضحى",
+      "name_en": "Al-Duhaa",
+      "code": "057"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 58,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.426000+00:00",
+      "ex_id": "2176c561-7175-404b-afc0-d9ed2b0ae012",
+      "fk_governorate": 4,
+      "name_ar": "حيس",
+      "name_en": "His",
+      "code": "058"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 59,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.427000+00:00",
+      "ex_id": "781138cf-af78-4632-b3ff-689213420887",
+      "fk_governorate": 4,
+      "name_ar": "القناوص",
+      "name_en": "Al-Qanawis",
+      "code": "059"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 60,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.428000+00:00",
+      "ex_id": "271bd657-c903-4cb9-92d8-5209f3a0aa78",
+      "fk_governorate": 4,
+      "name_ar": "برع",
+      "name_en": "Barae",
+      "code": "060"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 358,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.429000+00:00",
+      "ex_id": "bc0bc18e-ccd1-48c4-8ca1-8f0748a4bc34",
+      "fk_governorate": 4,
+      "name_ar": "مربع المدينة",
+      "name_en": "Murabae Al-Madina",
+      "code": "358"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 61,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.431000+00:00",
+      "ex_id": "9c2047c4-c970-4351-8f4a-dc6d4534ccdf",
+      "fk_governorate": 5,
+      "name_ar": "جهران",
+      "name_en": "Jahran",
+      "code": "061"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 62,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.432000+00:00",
+      "ex_id": "2bc8de15-fb4c-4cf5-86fd-be32fba26f51",
+      "fk_governorate": 5,
+      "name_ar": "عتمه",
+      "name_en": "Eatmah",
+      "code": "062"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 63,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.434000+00:00",
+      "ex_id": "4801a9d2-4e8f-401c-9322-4754e3accc4c",
+      "fk_governorate": 5,
+      "name_ar": "ميفعة عنس",
+      "name_en": "Mayfaeat Eans",
+      "code": "063"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 64,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.435000+00:00",
+      "ex_id": "92b7b523-045b-49da-a1d2-6a9c49e00401",
+      "fk_governorate": 5,
+      "name_ar": "الحداء",
+      "name_en": "Al-Hida'",
+      "code": "064"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 65,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.436000+00:00",
+      "ex_id": "e7eaa121-a306-4b3d-8cdc-6568ce96349f",
+      "fk_governorate": 5,
+      "name_ar": "عنس",
+      "name_en": "Eans",
+      "code": "065"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 66,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.437000+00:00",
+      "ex_id": "286ce2ae-1e9e-4d6b-9549-dcb581f7bd3d",
+      "fk_governorate": 5,
+      "name_ar": "وصاب السافل",
+      "name_en": "Wasab Al-Saafil",
+      "code": "066"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 67,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.438000+00:00",
+      "ex_id": "4e7e9395-9f54-4ce2-823c-73105a73bcb0",
+      "fk_governorate": 5,
+      "name_ar": "وصاب العالي",
+      "name_en": "Wasab Al-Eali",
+      "code": "067"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 68,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.439000+00:00",
+      "ex_id": "a811837e-c416-4f0e-bdef-709bab09d396",
+      "fk_governorate": 5,
+      "name_ar": "جبل الشرق",
+      "name_en": "Jabal Al-Sharq",
+      "code": "068"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 69,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.441000+00:00",
+      "ex_id": "105ecff9-2ae1-4e83-80a1-aa9dcd164833",
+      "fk_governorate": 5,
+      "name_ar": "المنار",
+      "name_en": "Al-Manar",
+      "code": "069"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 70,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.444000+00:00",
+      "ex_id": "aa36112e-033d-48e3-adb8-ae5dd2f53ebe",
+      "fk_governorate": 5,
+      "name_ar": "مغرب عنس",
+      "name_en": "Maghrib Eans",
+      "code": "070"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 71,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.440000+00:00",
+      "ex_id": "59d3c0ea-b630-4339-b509-6eec05e3f84c",
+      "fk_governorate": 5,
+      "name_ar": "ضوران انس",
+      "name_en": "Dawaran Ans",
+      "code": "071"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 72,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.446000+00:00",
+      "ex_id": "fa678438-cea1-419e-bafa-28da56e66a43",
+      "fk_governorate": 5,
+      "name_ar": "مدينة ذمار",
+      "name_en": "Madinat Dhimar",
+      "code": "072"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 73,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.447000+00:00",
+      "ex_id": "cf3459c8-c6c8-4381-97a8-a606faad19a4",
+      "fk_governorate": 6,
+      "name_ar": "حرف سفيان",
+      "name_en": "Harf Sufyan",
+      "code": "073"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 74,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.448000+00:00",
+      "ex_id": "6e23539d-a5ff-4e27-ad9f-f4d34c268dc6",
+      "fk_governorate": 6,
+      "name_ar": "حوث",
+      "name_en": "Huth",
+      "code": "074"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 75,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.449000+00:00",
+      "ex_id": "71cdad28-edbc-4796-9d2e-dffb9fb925a2",
+      "fk_governorate": 6,
+      "name_ar": "العشـــــه",
+      "name_en": "Al-Eushh",
+      "code": "075"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 76,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.452000+00:00",
+      "ex_id": "87a543d6-c9ca-4b41-b134-fefeaf96406b",
+      "fk_governorate": 6,
+      "name_ar": "قفلة عذر",
+      "name_en": "Quflat Eudhr",
+      "code": "076"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 77,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.453000+00:00",
+      "ex_id": "5ddbaef9-cd26-4b20-a144-c7accc6333f9",
+      "fk_governorate": 6,
+      "name_ar": "شهاره",
+      "name_en": "Shaharuh",
+      "code": "077"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 78,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.455000+00:00",
+      "ex_id": "bf44c694-6662-4a74-97df-5cb737bf770f",
+      "fk_governorate": 6,
+      "name_ar": "المــدان",
+      "name_en": "Al-Mudan",
+      "code": "078"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 79,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.456000+00:00",
+      "ex_id": "4e8f06a1-b80d-4107-b738-be20114ca32f",
+      "fk_governorate": 6,
+      "name_ar": "صـويــــر",
+      "name_en": "Swir",
+      "code": "079"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 80,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.458000+00:00",
+      "ex_id": "b48e8746-4a8e-4787-8b3e-cba723d2e4f8",
+      "fk_governorate": 6,
+      "name_ar": "ظليمة حبور",
+      "name_en": "Zalimat Hubur",
+      "code": "080"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 81,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.459000+00:00",
+      "ex_id": "a4ed2807-0448-4779-a08a-8938994424fa",
+      "fk_governorate": 6,
+      "name_ar": "السوده",
+      "name_en": "Al-Suwdah",
+      "code": "081"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 82,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.461000+00:00",
+      "ex_id": "e69cdf73-c43c-4103-8d36-9866b3217c27",
+      "fk_governorate": 6,
+      "name_ar": "خمر",
+      "name_en": "Khamr",
+      "code": "082"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 83,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.462000+00:00",
+      "ex_id": "2f30b339-1709-43db-91d1-91bdeaa5bf61",
+      "fk_governorate": 6,
+      "name_ar": "ذيبين",
+      "name_en": "Dhibin",
+      "code": "083"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 84,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.445000+00:00",
+      "ex_id": "9d1670ce-2f7c-4f81-ae65-43f35a4e068f",
+      "fk_governorate": 6,
+      "name_ar": "خارف",
+      "name_en": "Kharif",
+      "code": "084"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 85,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.463000+00:00",
+      "ex_id": "d4027db6-a6cc-4a20-8852-dee729c31a5f",
+      "fk_governorate": 6,
+      "name_ar": "ريده",
+      "name_en": "Ridah",
+      "code": "085"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 86,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.464000+00:00",
+      "ex_id": "2cf41a8a-aa5a-43ac-a184-cde82dc9a449",
+      "fk_governorate": 6,
+      "name_ar": "جبل عيال يزيد",
+      "name_en": "Jabal Eial Yazid",
+      "code": "086"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 87,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.465000+00:00",
+      "ex_id": "2133c163-9926-4ffa-8ec8-b377f43779d2",
+      "fk_governorate": 6,
+      "name_ar": "السود",
+      "name_en": "Al-Suwd",
+      "code": "087"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 88,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.466000+00:00",
+      "ex_id": "2bbba4e0-0e1d-4c9b-862d-d472a2dece7a",
+      "fk_governorate": 6,
+      "name_ar": "عمران",
+      "name_en": "Eimran",
+      "code": "088"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 89,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.467000+00:00",
+      "ex_id": "8c6d6e35-1770-490e-ac41-f9709f603018",
+      "fk_governorate": 6,
+      "name_ar": "مسور",
+      "name_en": "Musawar",
+      "code": "089"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 90,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.468000+00:00",
+      "ex_id": "b98e0179-5ec6-4ebe-9e9b-a8f47eecf2fd",
+      "fk_governorate": 6,
+      "name_ar": "ثلاء",
+      "name_en": "Thala'",
+      "code": "090"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 91,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.469000+00:00",
+      "ex_id": "e8a44178-6f8e-4b58-97fb-977fbdf5816b",
+      "fk_governorate": 6,
+      "name_ar": "عيال سريح",
+      "name_en": "Eial Sarih",
+      "code": "091"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 92,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.470000+00:00",
+      "ex_id": "3332d9a8-5953-4d2d-97ff-1f4d1908eb9c",
+      "fk_governorate": 6,
+      "name_ar": "بني صريم",
+      "name_en": "Bani Sarim",
+      "code": "092"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 93,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.493000+00:00",
+      "ex_id": "5f5c7f0c-cbfe-42d8-bc4a-eada8cf6e412",
+      "fk_governorate": 7,
+      "name_ar": "بكيل المير",
+      "name_en": "Bikil Al-Mir",
+      "code": "093"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 94,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.491000+00:00",
+      "ex_id": "214a3c14-3171-4d72-97eb-d36578bac8bb",
+      "fk_governorate": 7,
+      "name_ar": "بني العوام",
+      "name_en": "Buni Al-Eawami",
+      "code": "094"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 95,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.498000+00:00",
+      "ex_id": "c222f4d3-b10d-4afd-85f0-6eaeb9b045a3",
+      "fk_governorate": 7,
+      "name_ar": "افلح الشام",
+      "name_en": "Aiflah Al-Shaam",
+      "code": "095"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 96,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.483000+00:00",
+      "ex_id": "58d80737-64e8-4662-97ce-98a2427ce219",
+      "fk_governorate": 7,
+      "name_ar": "افلح اليمن",
+      "name_en": "Aiflah Al-Yaman",
+      "code": "096"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 97,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.502000+00:00",
+      "ex_id": "acae5bbf-7621-4af4-a2b4-5fa03ede0d39",
+      "fk_governorate": 7,
+      "name_ar": "بني قيس الطور",
+      "name_en": "Buni Qays Al-Tuwr",
+      "code": "097"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 98,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.473000+00:00",
+      "ex_id": "f6c310a2-f904-46ce-b27e-c8b5b6146d2e",
+      "fk_governorate": 7,
+      "name_ar": "كحلان الشرف",
+      "name_en": "Kahalan Al-Sharaf",
+      "code": "098"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 99,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.488000+00:00",
+      "ex_id": "0ae62eeb-214b-4fd5-a2c3-77870799176c",
+      "fk_governorate": 7,
+      "name_ar": "كحلان عفار",
+      "name_en": "Kahalan Eafaar",
+      "code": "099"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 100,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.485000+00:00",
+      "ex_id": "850a6e00-91ce-479f-bbff-ec7cacc5d7a9",
+      "fk_governorate": 7,
+      "name_ar": "خيران المحرق",
+      "name_en": "Khayran Al-Mahriq",
+      "code": "100"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 101,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.495000+00:00",
+      "ex_id": "c496a777-4585-4f92-8043-4d53c4108698",
+      "fk_governorate": 7,
+      "name_ar": "مديرية حجة",
+      "name_en": "Mudiriat Huja",
+      "code": "101"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 102,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.501000+00:00",
+      "ex_id": "d6873554-14a9-47f6-8ec7-689bc2891917",
+      "fk_governorate": 7,
+      "name_ar": "مدينة حجة",
+      "name_en": "Madinat Huja",
+      "code": "102"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 103,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.486000+00:00",
+      "ex_id": "3854fbcb-40c2-4f14-ae1c-ef9833ce596e",
+      "fk_governorate": 7,
+      "name_ar": "قفل شمر",
+      "name_en": "Qufl Shamr",
+      "code": "103"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 104,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.504000+00:00",
+      "ex_id": "51efc9ef-7c34-4d98-82e1-4b68e15a5405",
+      "fk_governorate": 7,
+      "name_ar": "قاره",
+      "name_en": "Qarah",
+      "code": "104"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 105,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.471000+00:00",
+      "ex_id": "3ce3c4ef-cba9-4cb5-b73e-2df13f68e04e",
+      "fk_governorate": 7,
+      "name_ar": "اسلم",
+      "name_en": "Aslam",
+      "code": "105"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 106,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.481000+00:00",
+      "ex_id": "885950e4-7ac1-474a-9248-9281fd0ab930",
+      "fk_governorate": 7,
+      "name_ar": "الجميمه",
+      "name_en": "Al-Jamimuh",
+      "code": "106"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 107,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.498000+00:00",
+      "ex_id": "4130bb9a-fd8e-4b41-83e3-1cdf1ead1d11",
+      "fk_governorate": 7,
+      "name_ar": "وشحه",
+      "name_en": "Washahh",
+      "code": "107"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 108,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.478000+00:00",
+      "ex_id": "437dff1a-db7e-4110-aee3-6a8bf3ecbb6a",
+      "fk_governorate": 7,
+      "name_ar": "الشغادره",
+      "name_en": "Al-Shaghadirah",
+      "code": "108"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 109,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.497000+00:00",
+      "ex_id": "6b7b27a2-6751-408e-8d2f-91e991fcae08",
+      "fk_governorate": 7,
+      "name_ar": "المحابشـه",
+      "name_en": "Al-Mahabishuh",
+      "code": "109"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 110,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.499000+00:00",
+      "ex_id": "dd176cff-403a-40a4-877d-4de737f63bed",
+      "fk_governorate": 7,
+      "name_ar": "المغربه",
+      "name_en": "Al-Maghribah",
+      "code": "110"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 111,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.479000+00:00",
+      "ex_id": "01819715-4519-42fe-a3c8-530dac955550",
+      "fk_governorate": 7,
+      "name_ar": "المفتــاح",
+      "name_en": "Al-Muftaah",
+      "code": "111"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 112,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.490000+00:00",
+      "ex_id": "bca426f9-7a65-4ca7-8693-7cab90df694c",
+      "fk_governorate": 7,
+      "name_ar": "حرض",
+      "name_en": "Harad",
+      "code": "112"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 114,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.484000+00:00",
+      "ex_id": "509771ee-a053-4f5d-83c7-357bddaac9ff",
+      "fk_governorate": 7,
+      "name_ar": "كشـر",
+      "name_en": "Kashr",
+      "code": "114"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 115,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.500000+00:00",
+      "ex_id": "46b999d8-cdda-47ab-a37c-4de845fb1003",
+      "fk_governorate": 7,
+      "name_ar": "شرس",
+      "name_en": "Shars",
+      "code": "115"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 116,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.477000+00:00",
+      "ex_id": "8050ca4b-6daa-49fb-8762-fd6f157e943a",
+      "fk_governorate": 7,
+      "name_ar": "عبس",
+      "name_en": "Eabs",
+      "code": "116"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 117,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.443000+00:00",
+      "ex_id": "4390f23d-2fc2-43f1-8690-60022185bc28",
+      "fk_governorate": 7,
+      "name_ar": "كعيدنه",
+      "name_en": "Kaeidanih",
+      "code": "117"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 118,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.474000+00:00",
+      "ex_id": "f4ad683d-ff31-4f0f-b4ee-dcc8a7c43883",
+      "fk_governorate": 7,
+      "name_ar": "مبين",
+      "name_en": "Mubin",
+      "code": "118"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 119,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.475000+00:00",
+      "ex_id": "103baf9d-0650-43a6-8e27-ae6e10d40fa6",
+      "fk_governorate": 7,
+      "name_ar": "الشاهل",
+      "name_en": "Al-Shaahil",
+      "code": "119"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 120,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.494000+00:00",
+      "ex_id": "e80553ff-521c-43d6-91bc-b7f773883c25",
+      "fk_governorate": 7,
+      "name_ar": "وضره",
+      "name_en": "Wadaruh",
+      "code": "120"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 121,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.503000+00:00",
+      "ex_id": "49a6a650-e5c7-470c-b294-b72c5b1ad73c",
+      "fk_governorate": 7,
+      "name_ar": "مستباء",
+      "name_en": "Mustaba'",
+      "code": "121"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 122,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.480000+00:00",
+      "ex_id": "1f2c04c8-cf33-4abd-86cf-d9b104f0a56d",
+      "fk_governorate": 7,
+      "name_ar": "ميدي",
+      "name_en": "Midi",
+      "code": "122"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 123,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.489000+00:00",
+      "ex_id": "20ce62cf-8dff-445f-8fd7-76e03b67ae91",
+      "fk_governorate": 7,
+      "name_ar": "نـجـرة",
+      "name_en": "Najara",
+      "code": "123"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 124,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.521000+00:00",
+      "ex_id": "5a29f353-0bd5-4da4-95fa-6883bae87417",
+      "fk_governorate": 8,
+      "name_ar": "العدين",
+      "name_en": "Al-Eadayn",
+      "code": "124"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 125,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.517000+00:00",
+      "ex_id": "7b6c5f48-efde-4485-adfa-b2b0c0c37221",
+      "fk_governorate": 8,
+      "name_ar": "اب",
+      "name_en": "Ab",
+      "code": "125"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 126,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.521000+00:00",
+      "ex_id": "4a9a6803-5d28-4b02-98ee-51f0cbb40875",
+      "fk_governorate": 8,
+      "name_ar": "بعدان",
+      "name_en": "Buedan",
+      "code": "126"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 127,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.514000+00:00",
+      "ex_id": "bac8363c-ee42-4e8e-b69a-954ffe08d6f5",
+      "fk_governorate": 8,
+      "name_ar": "جبله",
+      "name_en": "Jabalah",
+      "code": "127"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 128,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.525000+00:00",
+      "ex_id": "e17c4472-c3b0-485a-bede-8e29fdb541bc",
+      "fk_governorate": 8,
+      "name_ar": "النادره",
+      "name_en": "Al-Naadirah",
+      "code": "128"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 129,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.519000+00:00",
+      "ex_id": "748c830e-2d8c-411e-bfdc-50257aea30e7",
+      "fk_governorate": 8,
+      "name_ar": "حبيش",
+      "name_en": "Habish",
+      "code": "129"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 130,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.508000+00:00",
+      "ex_id": "8048c60e-719f-48b9-b9fe-36e535e39a25",
+      "fk_governorate": 8,
+      "name_ar": "حزم العدين",
+      "name_en": "Hazm Al-Eadayn",
+      "code": "130"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 131,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.511000+00:00",
+      "ex_id": "f5623047-e717-4bf2-8a6b-d8ee7643fbf3",
+      "fk_governorate": 8,
+      "name_ar": "ذي السفال",
+      "name_en": "Dhi Al-Safaal",
+      "code": "131"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 132,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.518000+00:00",
+      "ex_id": "cc32ba1d-f056-404d-a22a-9948026fcb7a",
+      "fk_governorate": 8,
+      "name_ar": "الرضمه",
+      "name_en": "Al-Radmuh",
+      "code": "132"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 133,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.507000+00:00",
+      "ex_id": "9419a843-a193-4104-9688-25b71def942b",
+      "fk_governorate": 8,
+      "name_ar": "السبره",
+      "name_en": "Al-Sabrah",
+      "code": "133"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 134,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.516000+00:00",
+      "ex_id": "a861c5a1-6731-49de-8a37-bcdbde07382b",
+      "fk_governorate": 8,
+      "name_ar": "السده",
+      "name_en": "Al-Sadah",
+      "code": "134"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 135,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.510000+00:00",
+      "ex_id": "18697288-5909-426c-b90e-735a82e58c4b",
+      "fk_governorate": 8,
+      "name_ar": "السياني",
+      "name_en": "Al-Siyani",
+      "code": "135"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 136,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.506000+00:00",
+      "ex_id": "d204790b-f7b7-440d-b831-0280b6d75c59",
+      "fk_governorate": 8,
+      "name_ar": "الشعر",
+      "name_en": "Al-Shier",
+      "code": "136"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 137,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.524000+00:00",
+      "ex_id": "420c9791-b563-4ded-add3-6b931fc8f87e",
+      "fk_governorate": 8,
+      "name_ar": "الظهار",
+      "name_en": "Al-Zihar",
+      "code": "137"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 138,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.509000+00:00",
+      "ex_id": "f8990e7b-b076-4c47-ada2-c2cfec885a30",
+      "fk_governorate": 8,
+      "name_ar": "فرع العدين",
+      "name_en": "Fare Al-Eadayn",
+      "code": "138"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 139,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.527000+00:00",
+      "ex_id": "fb824864-840c-4d17-9959-6a544f704a3a",
+      "fk_governorate": 8,
+      "name_ar": "القفر",
+      "name_en": "Al-Qafr",
+      "code": "139"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 140,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.526000+00:00",
+      "ex_id": "a198dc9d-c288-41e5-8fd4-f9e9729664bc",
+      "fk_governorate": 8,
+      "name_ar": "المخادر",
+      "name_en": "Al-Makhadir",
+      "code": "140"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 141,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.512000+00:00",
+      "ex_id": "c82d1f57-e8f3-496c-8a62-40483590df03",
+      "fk_governorate": 8,
+      "name_ar": "مذيخره",
+      "name_en": "Mudhikhirih",
+      "code": "141"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 142,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.523000+00:00",
+      "ex_id": "bdea7393-d756-4134-9ee1-8eee0b39d5fe",
+      "fk_governorate": 8,
+      "name_ar": "المشنه",
+      "name_en": "Al-Mashanah",
+      "code": "142"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 143,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.505000+00:00",
+      "ex_id": "776ec944-bad6-402b-b786-eb6f3d381dda",
+      "fk_governorate": 8,
+      "name_ar": "يريم",
+      "name_en": "Yirim",
+      "code": "143"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 144,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.535000+00:00",
+      "ex_id": "8750ea4c-342f-44c5-8183-aa18b3a68887",
+      "fk_governorate": 9,
+      "name_ar": "الحشوه",
+      "name_en": "Al-Hashwuh",
+      "code": "144"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 145,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.541000+00:00",
+      "ex_id": "87e10a62-529f-43b2-9740-5a4956896825",
+      "fk_governorate": 9,
+      "name_ar": "الصفراء",
+      "name_en": "Al-Safra'",
+      "code": "145"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 146,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.537000+00:00",
+      "ex_id": "a5d0f8f0-d345-4c4e-912d-6e56d98e5db9",
+      "fk_governorate": 9,
+      "name_ar": "الظاهر",
+      "name_en": "Al-Zaahir",
+      "code": "146"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 147,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.539000+00:00",
+      "ex_id": "328f4539-fc52-4067-a738-062d575c3c63",
+      "fk_governorate": 9,
+      "name_ar": "باقم",
+      "name_en": "Baqim",
+      "code": "147"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 148,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.543000+00:00",
+      "ex_id": "bbbb02ef-69ce-4d7a-b847-9073795a5190",
+      "fk_governorate": 9,
+      "name_ar": "حيدان",
+      "name_en": "Hidan",
+      "code": "148"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 149,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.530000+00:00",
+      "ex_id": "bbe8a5de-a686-4703-be26-9b97e8a21cd1",
+      "fk_governorate": 9,
+      "name_ar": "رازح",
+      "name_en": "Razih",
+      "code": "149"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 150,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.527000+00:00",
+      "ex_id": "1f23dca9-ade1-45e6-907a-bd210d83188e",
+      "fk_governorate": 9,
+      "name_ar": "ساقين",
+      "name_en": "Saqayn",
+      "code": "150"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 151,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.534000+00:00",
+      "ex_id": "603503df-4e12-4a17-9ab7-7d4e54b8d03b",
+      "fk_governorate": 9,
+      "name_ar": "سحار",
+      "name_en": "Sahaar",
+      "code": "151"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 152,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.542000+00:00",
+      "ex_id": "b104f176-c856-46b6-bed9-9a71c12e0577",
+      "fk_governorate": 9,
+      "name_ar": "شداء",
+      "name_en": "Shida'",
+      "code": "152"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 153,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.538000+00:00",
+      "ex_id": "fc052bdd-308c-4b9c-96f0-a8cb89dfc32f",
+      "fk_governorate": 9,
+      "name_ar": "صعده",
+      "name_en": "Saeidah",
+      "code": "153"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 154,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.535000+00:00",
+      "ex_id": "66eddfaf-6a2d-47f0-a3df-782761da3d4b",
+      "fk_governorate": 9,
+      "name_ar": "غمر",
+      "name_en": "Ghamar",
+      "code": "154"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 155,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.529000+00:00",
+      "ex_id": "d8ce68d1-1a0d-46f7-903a-37c13ea6bd35",
+      "fk_governorate": 9,
+      "name_ar": "قطابر",
+      "name_en": "Qatabir",
+      "code": "155"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 156,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.533000+00:00",
+      "ex_id": "826f61fb-f94e-434b-8b86-c4704a364323",
+      "fk_governorate": 9,
+      "name_ar": "كتاف والبقع",
+      "name_en": "Kataf W-Al-Buqae",
+      "code": "156"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 157,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.530000+00:00",
+      "ex_id": "a1ae5aaa-1dd2-42eb-b685-2aa5e4bf673d",
+      "fk_governorate": 9,
+      "name_ar": "مجز",
+      "name_en": "Majaz",
+      "code": "157"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 158,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.532000+00:00",
+      "ex_id": "900900da-9b09-441a-ad54-070cf6bb43c5",
+      "fk_governorate": 9,
+      "name_ar": "منبه",
+      "name_en": "Munabah",
+      "code": "158"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 159,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.556000+00:00",
+      "ex_id": "fd0524ac-85aa-4132-8ab5-47a4befe46b0",
+      "fk_governorate": 10,
+      "name_ar": "مدينة البيضاء",
+      "name_en": "Madinat Al-Bayda'",
+      "code": "159"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 160,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.547000+00:00",
+      "ex_id": "ce6fa089-26a2-4da6-ae2e-eec33e7075af",
+      "fk_governorate": 10,
+      "name_ar": "البيضاء",
+      "name_en": "Al-Bayda'",
+      "code": "160"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 161,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.549000+00:00",
+      "ex_id": "2d75a026-6742-43ad-8dcb-1f1cf96e8013",
+      "fk_governorate": 10,
+      "name_ar": "الزاهر",
+      "name_en": "Al-Zaahir",
+      "code": "161"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 162,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.544000+00:00",
+      "ex_id": "ad204f5c-6c36-4dd6-937f-56e22b5fd3df",
+      "fk_governorate": 10,
+      "name_ar": "ردمان",
+      "name_en": "Radman",
+      "code": "162"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 163,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.561000+00:00",
+      "ex_id": "539a9579-8f5c-465e-9c21-26aaa3e3ba04",
+      "fk_governorate": 10,
+      "name_ar": "الرياشيه",
+      "name_en": "Al-Rayashih",
+      "code": "163"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 164,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.546000+00:00",
+      "ex_id": "bf062eba-547d-45d1-bb0e-5a82d11a57ce",
+      "fk_governorate": 10,
+      "name_ar": "السواديه",
+      "name_en": "Al-Sawadih",
+      "code": "164"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 165,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.559000+00:00",
+      "ex_id": "687b2596-5a5c-4668-ab32-68fb618cb9a6",
+      "fk_governorate": 10,
+      "name_ar": "الشرية",
+      "name_en": "Al-Sharia",
+      "code": "165"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 166,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.563000+00:00",
+      "ex_id": "09bdb1e0-5def-4ccc-a0c6-e195fb79f7a3",
+      "fk_governorate": 10,
+      "name_ar": "صباح",
+      "name_en": "Sabah",
+      "code": "166"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 167,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.545000+00:00",
+      "ex_id": "9bfe5b3b-41bf-4f2d-89c0-76ff225cc708",
+      "fk_governorate": 10,
+      "name_ar": "الصومعه",
+      "name_en": "Al-Sawmaeah",
+      "code": "167"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 168,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.553000+00:00",
+      "ex_id": "c8b0245d-7ef2-467e-bdcb-61345715f607",
+      "fk_governorate": 10,
+      "name_ar": "الطفه",
+      "name_en": "Al-Tafah",
+      "code": "168"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 169,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.558000+00:00",
+      "ex_id": "8fee538e-c780-493a-98fb-91637a73c068",
+      "fk_governorate": 10,
+      "name_ar": "العرش",
+      "name_en": "Al-Earsh",
+      "code": "169"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 170,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.564000+00:00",
+      "ex_id": "de746a02-61bf-456d-b71b-bfabb0dde78d",
+      "fk_governorate": 10,
+      "name_ar": "القريشيه",
+      "name_en": "Al-Qurayshih",
+      "code": "170"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 171,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.557000+00:00",
+      "ex_id": "8e2156b4-a0ca-41b9-bea6-47957066a9dc",
+      "fk_governorate": 10,
+      "name_ar": "ذي ناعم",
+      "name_en": "Dhi Naeim",
+      "code": "171"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 172,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.560000+00:00",
+      "ex_id": "a0d2a787-5953-4f23-a8df-a5be887070a7",
+      "fk_governorate": 10,
+      "name_ar": "مسوره",
+      "name_en": "Musuruh",
+      "code": "172"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 173,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.566000+00:00",
+      "ex_id": "deb9a971-83da-44f7-acb0-3fde9b68e796",
+      "fk_governorate": 10,
+      "name_ar": "مكيراس",
+      "name_en": "Makiras",
+      "code": "173"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 174,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.552000+00:00",
+      "ex_id": "4dbd5c7a-a094-4c3e-92f9-ad4c6ed57456",
+      "fk_governorate": 10,
+      "name_ar": "الملاجم",
+      "name_en": "Al-Malajim",
+      "code": "174"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 175,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.550000+00:00",
+      "ex_id": "8e9f2dbf-7ec9-42dc-a76a-6915cdaff101",
+      "fk_governorate": 10,
+      "name_ar": "ناطع",
+      "name_en": "Natie",
+      "code": "175"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 176,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.555000+00:00",
+      "ex_id": "56d21ab2-7e76-4337-aeae-fba5974eaf3f",
+      "fk_governorate": 10,
+      "name_ar": "نعمان",
+      "name_en": "Nueman",
+      "code": "176"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 177,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.565000+00:00",
+      "ex_id": "cacb212d-d493-4ee9-b990-ea5de5a84a1c",
+      "fk_governorate": 10,
+      "name_ar": "ولدربيع",
+      "name_en": "W-Al-Idarbie",
+      "code": "177"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 178,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.562000+00:00",
+      "ex_id": "cb19eaa7-dcb7-4b33-9c84-f3056b19e042",
+      "fk_governorate": 10,
+      "name_ar": "رداع",
+      "name_en": "Rudae",
+      "code": "178"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 196,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.567000+00:00",
+      "ex_id": "149d91cc-6c92-4403-b032-1138e5fce7d7",
+      "fk_governorate": 12,
+      "name_ar": "ماويه",
+      "name_en": "Mawih",
+      "code": "196"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 197,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.568000+00:00",
+      "ex_id": "b4e762ff-3c66-4430-bcde-bad479e50f8f",
+      "fk_governorate": 12,
+      "name_ar": "شرعب السلام",
+      "name_en": "Shareab Al-Salam",
+      "code": "197"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 198,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.570000+00:00",
+      "ex_id": "ee1326b1-1dfd-475d-a324-1aa39fd9beec",
+      "fk_governorate": 12,
+      "name_ar": "شرعب الرونه",
+      "name_en": "Shareab Al-Ruwnah",
+      "code": "198"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 199,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.536000+00:00",
+      "ex_id": "d4adf4ea-110b-475b-8570-302641a2034c",
+      "fk_governorate": 12,
+      "name_ar": "مقبنه",
+      "name_en": "Muqbinuh",
+      "code": "199"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 205,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.573000+00:00",
+      "ex_id": "9d6fb8da-15dc-4ae1-8859-090973c32541",
+      "fk_governorate": 12,
+      "name_ar": "صبر الموادم",
+      "name_en": "Sabr Al-Mawadim",
+      "code": "205"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 207,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.574000+00:00",
+      "ex_id": "2b0a5933-ba03-49cb-9ed1-1d95690e40df",
+      "fk_governorate": 12,
+      "name_ar": "خدير",
+      "name_en": "Khadir",
+      "code": "207"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 208,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.572000+00:00",
+      "ex_id": "ff02f758-b760-46e3-abb2-0155cbc55097",
+      "fk_governorate": 12,
+      "name_ar": "الصلو",
+      "name_en": "Al-Salw",
+      "code": "208"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 211,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.569000+00:00",
+      "ex_id": "9616c764-5a91-4e5b-979f-8ebf697f17bd",
+      "fk_governorate": 12,
+      "name_ar": "حيفان",
+      "name_en": "Hifan",
+      "code": "211"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 214,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.578000+00:00",
+      "ex_id": "a2899429-6534-4791-82bc-1459afb7e576",
+      "fk_governorate": 12,
+      "name_ar": "صاله",
+      "name_en": "Saluh",
+      "code": "214"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 215,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.571000+00:00",
+      "ex_id": "bdf2f59d-2c7b-4777-8070-4ba0860377d2",
+      "fk_governorate": 12,
+      "name_ar": "التعزية",
+      "name_en": "Al-Taezia",
+      "code": "215"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 218,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.576000+00:00",
+      "ex_id": "62886f29-1e72-4d79-95b7-d18079707d20",
+      "fk_governorate": 12,
+      "name_ar": "سامع",
+      "name_en": "Samie",
+      "code": "218"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 219,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.579000+00:00",
+      "ex_id": "68a982ff-5bc9-49ee-af7d-a48f1388351f",
+      "fk_governorate": 13,
+      "name_ar": "برط العنان",
+      "name_en": "Bart Al-Einan",
+      "code": "219"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 220,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.586000+00:00",
+      "ex_id": "41d1e240-f31a-4af8-831c-94b9aef8d263",
+      "fk_governorate": 13,
+      "name_ar": "الحزم",
+      "name_en": "Al-Hazm",
+      "code": "220"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 221,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.581000+00:00",
+      "ex_id": "e6be8807-bad5-40b4-ab50-3bcbdb98fbc7",
+      "fk_governorate": 13,
+      "name_ar": "الحميدات",
+      "name_en": "Al-Hamidat",
+      "code": "221"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 222,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.584000+00:00",
+      "ex_id": "9a005add-a671-4661-9a9b-07980899f5ff",
+      "fk_governorate": 13,
+      "name_ar": "خب والشعف",
+      "name_en": "Khabun W-Al-Shaef",
+      "code": "222"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 223,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.583000+00:00",
+      "ex_id": "84e2faea-397a-47d7-be1b-0511ee9f1481",
+      "fk_governorate": 13,
+      "name_ar": "خراب المراشى",
+      "name_en": "Kharab Al-Marashaa",
+      "code": "223"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 224,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.584000+00:00",
+      "ex_id": "493dcdda-2b64-4691-ba56-1ab5096ecfae",
+      "fk_governorate": 13,
+      "name_ar": "الخلق",
+      "name_en": "Al-Khulq",
+      "code": "224"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 225,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.580000+00:00",
+      "ex_id": "9503efa6-ad61-498e-95e9-a1166dcafae0",
+      "fk_governorate": 13,
+      "name_ar": "رجوزه",
+      "name_en": "Rujuzuh",
+      "code": "225"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 226,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.585000+00:00",
+      "ex_id": "2edba0e0-8ab2-4bce-a6df-8b7c08c5340d",
+      "fk_governorate": 13,
+      "name_ar": "الزاهر",
+      "name_en": "Al-Zaahir",
+      "code": "226"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 227,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.587000+00:00",
+      "ex_id": "79802556-4730-462d-ba86-31fa7e557a56",
+      "fk_governorate": 13,
+      "name_ar": "الغيل",
+      "name_en": "Al-Ghayl",
+      "code": "227"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 228,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.588000+00:00",
+      "ex_id": "f68d4525-7cf0-42f5-8048-3d594ba5d654",
+      "fk_governorate": 13,
+      "name_ar": "المتون",
+      "name_en": "Al-Mutun",
+      "code": "228"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 229,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.590000+00:00",
+      "ex_id": "cea64411-c3ed-4fdd-ab7a-4e59a2f52331",
+      "fk_governorate": 13,
+      "name_ar": "المصلوب",
+      "name_en": "Al-Maslub",
+      "code": "229"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 230,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.591000+00:00",
+      "ex_id": "67bab8cf-1390-46ad-a606-7c465ee35024",
+      "fk_governorate": 13,
+      "name_ar": "المطمه",
+      "name_en": "Al-Matamah",
+      "code": "230"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 231,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.594000+00:00",
+      "ex_id": "ad587d06-d69b-4c81-b98c-bb0ca4b40a56",
+      "fk_governorate": 14,
+      "name_ar": "بدبده",
+      "name_en": "Bidabdih",
+      "code": "231"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 236,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.597000+00:00",
+      "ex_id": "b098fa39-8ac9-4430-84ee-d57426933429",
+      "fk_governorate": 14,
+      "name_ar": "حريب القرامش",
+      "name_en": "Harib Al-Qaramish",
+      "code": "236"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 237,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.593000+00:00",
+      "ex_id": "d1d328f9-14f3-4328-ba59-87cb45ad726d",
+      "fk_governorate": 14,
+      "name_ar": "رحبه",
+      "name_en": "Rahabah",
+      "code": "237"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 240,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.592000+00:00",
+      "ex_id": "4e0ad12d-01d4-4e41-a95c-0bb1fa13449a",
+      "fk_governorate": 14,
+      "name_ar": "العبدية",
+      "name_en": "Al-Eabdia",
+      "code": "240"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 241,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.595000+00:00",
+      "ex_id": "b095c8e9-40d6-4da0-a062-cdbe294af96b",
+      "fk_governorate": 14,
+      "name_ar": "ماهليه",
+      "name_en": "Mahlih",
+      "code": "241"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 243,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.594000+00:00",
+      "ex_id": "39bc3e8a-e2a6-42ca-b8ee-4caae1c18e1e",
+      "fk_governorate": 14,
+      "name_ar": "مجزر",
+      "name_en": "Majzar",
+      "code": "243"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 303,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.599000+00:00",
+      "ex_id": "50b39a9b-3986-45da-8bbc-d41bb6a1fa91",
+      "fk_governorate": 17,
+      "name_ar": "الحشاء",
+      "name_en": "Al-Hisha'",
+      "code": "303"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 305,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.605000+00:00",
+      "ex_id": "a3d097a7-6cef-4b84-a316-1b31c5b4046f",
+      "fk_governorate": 17,
+      "name_ar": "الشعيب",
+      "name_en": "Al-Shueayb",
+      "code": "305"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 307,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.602000+00:00",
+      "ex_id": "a2cff8bb-f15e-41eb-97ec-1d1fd3ec00ea",
+      "fk_governorate": 17,
+      "name_ar": "جبن",
+      "name_en": "Jubn",
+      "code": "307"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 308,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.606000+00:00",
+      "ex_id": "390f8e7e-e418-4d17-accd-ae9b58fe4665",
+      "fk_governorate": 17,
+      "name_ar": "جحاف",
+      "name_en": "Jihaf",
+      "code": "308"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 309,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.598000+00:00",
+      "ex_id": "fbc39cd4-f428-4065-9a01-3b2b78ff82ec",
+      "fk_governorate": 17,
+      "name_ar": "دمت",
+      "name_en": "Dumt",
+      "code": "309"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 310,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.600000+00:00",
+      "ex_id": "26bf6d78-c946-4787-b50e-97ff6000df6b",
+      "fk_governorate": 17,
+      "name_ar": "قعطبه",
+      "name_en": "Qaetabuh",
+      "code": "310"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 311,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.612000+00:00",
+      "ex_id": "09417c00-6034-4c8c-a362-cf268e978958",
+      "fk_governorate": 18,
+      "name_ar": "ملحان",
+      "name_en": "Milhan",
+      "code": "311"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 312,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.615000+00:00",
+      "ex_id": "aa129867-87ec-49b3-928a-a35dd5157414",
+      "fk_governorate": 18,
+      "name_ar": "الخبت",
+      "name_en": "Al-Khubt",
+      "code": "312"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 313,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.614000+00:00",
+      "ex_id": "184b8a49-1cc2-45b8-9dbc-b541ee2c1238",
+      "fk_governorate": 18,
+      "name_ar": "الطويلة",
+      "name_en": "Al-Tawila",
+      "code": "313"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 314,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.610000+00:00",
+      "ex_id": "45864bed-888a-4410-9ece-f5ba9aa7d44c",
+      "fk_governorate": 18,
+      "name_ar": "بنى سعد",
+      "name_en": "Bunaa Saed",
+      "code": "314"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 315,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.608000+00:00",
+      "ex_id": "7fccc98d-5fb3-46f3-86e9-1e63c00a8a19",
+      "fk_governorate": 18,
+      "name_ar": "الرجم",
+      "name_en": "Al-Rajm",
+      "code": "315"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 316,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.603000+00:00",
+      "ex_id": "cf946055-56b5-4bfb-8ae9-6a17b93f954f",
+      "fk_governorate": 18,
+      "name_ar": "مديرية المحويت",
+      "name_en": "Mudiriat Al-Mihwit",
+      "code": "316"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 317,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.616000+00:00",
+      "ex_id": "aac63d46-5eb0-4565-8daf-ff1554492fb7",
+      "fk_governorate": 18,
+      "name_ar": "مدينة المحويت",
+      "name_en": "Madinat Al-Mahwit",
+      "code": "317"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 318,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.607000+00:00",
+      "ex_id": "45a225b3-5282-4399-ab07-1a4c9b059cd3",
+      "fk_governorate": 18,
+      "name_ar": "شبام كوكبان",
+      "name_en": "Shibam Kawkaban",
+      "code": "318"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 319,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.611000+00:00",
+      "ex_id": "b1c5ae05-2945-4b16-bc3e-1e38b004e68a",
+      "fk_governorate": 18,
+      "name_ar": "حفاش",
+      "name_en": "Hufash",
+      "code": "319"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 335,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.622000+00:00",
+      "ex_id": "9a02e652-86e6-4ff8-9939-16bf3c7e8a7a",
+      "fk_governorate": 20,
+      "name_ar": "بلاد الطعام",
+      "name_en": "Bilad Al-Taeam",
+      "code": "335"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 336,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.619000+00:00",
+      "ex_id": "10581960-36e1-4540-8344-dbc03364fb6a",
+      "fk_governorate": 20,
+      "name_ar": "السلفيه",
+      "name_en": "Al-Salafiah",
+      "code": "336"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 337,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.622000+00:00",
+      "ex_id": "a67765f7-9859-401f-a3d4-455efa0072d8",
+      "fk_governorate": 20,
+      "name_ar": "الجبين",
+      "name_en": "Al-Jabin",
+      "code": "337"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 338,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.618000+00:00",
+      "ex_id": "9ed0c887-83ab-428d-97d6-9136d2735666",
+      "fk_governorate": 20,
+      "name_ar": "مزهر",
+      "name_en": "Muzhir",
+      "code": "338"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 339,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.620000+00:00",
+      "ex_id": "92e13a6f-4ccf-46f7-844b-4ab4fd399123",
+      "fk_governorate": 20,
+      "name_ar": "كسمه",
+      "name_en": "Kasamah",
+      "code": "339"
+    }
+  },
+  {
+    "model": "common.directorate",
+    "pk": 340,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-08-04T09:31:53.621000+00:00",
+      "ex_id": "6bf0a415-6871-4a7d-b736-e7960eea004f",
+      "fk_governorate": 20,
+      "name_ar": "الجعفريه",
+      "name_en": "Al-Jaefarih",
+      "code": "340"
+    }
+  }
+]

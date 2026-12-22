@@ -27,6 +27,8 @@ class StudentSerializer(serializers.ModelSerializer):
     stage_id = serializers.SerializerMethodField(read_only=True)
     stage_name = serializers.SerializerMethodField(read_only=True)
     class_track_name = serializers.CharField(source='class_track.full_name', read_only=True)
+    section_id = serializers.IntegerField(source='fk_section_id', read_only=True)
+    section_name = serializers.CharField(source='fk_section.name_ar', read_only=True)
 
     # تفاصيل الجامعات
     university_college_name = serializers.CharField(source='university_college.name_ar', read_only=True)

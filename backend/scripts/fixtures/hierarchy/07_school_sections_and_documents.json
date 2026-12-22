@@ -1,0 +1,146 @@
+[
+  {
+    "model": "academic.schoolsection",
+    "pk": 1,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-12-22T16:16:12.778469+00:00",
+      "ex_id": "8fa849f4-0244-431e-b9d3-59244439de84",
+      "portal_id": null,
+      "source_system": null,
+      "last_synced_at": null,
+      "code": "A",
+      "name_ar": "أ",
+      "name_en": "A",
+      "order": 1,
+      "is_active": true,
+      "control_id": null
+    }
+  },
+  {
+    "model": "academic.schoolsection",
+    "pk": 2,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-12-22T16:16:12.825111+00:00",
+      "ex_id": "30a0a4ed-4621-4b64-aec4-d596fd2703c5",
+      "portal_id": null,
+      "source_system": null,
+      "last_synced_at": null,
+      "code": "B",
+      "name_ar": "ب",
+      "name_en": "B",
+      "order": 2,
+      "is_active": true,
+      "control_id": null
+    }
+  },
+  {
+    "model": "academic.schoolsection",
+    "pk": 3,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-12-22T16:16:12.835155+00:00",
+      "ex_id": "971a5363-46f2-4170-b310-54724f95fb51",
+      "portal_id": null,
+      "source_system": null,
+      "last_synced_at": null,
+      "code": "C",
+      "name_ar": "ج",
+      "name_en": "C",
+      "order": 3,
+      "is_active": true,
+      "control_id": null
+    }
+  },
+  {
+    "model": "academic.schoolsection",
+    "pk": 4,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-12-22T16:16:12.844054+00:00",
+      "ex_id": "f455ae09-b751-4d12-9d6d-c46e2a5059dd",
+      "portal_id": null,
+      "source_system": null,
+      "last_synced_at": null,
+      "code": "D",
+      "name_ar": "د",
+      "name_en": "D",
+      "order": 4,
+      "is_active": true,
+      "control_id": null
+    }
+  },
+  {
+    "model": "academic.schoolclassdocument",
+    "pk": 1,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-12-22T16:16:12.853239+00:00",
+      "ex_id": "f3c800d7-8fed-4cdc-a3e3-5449d68b1b22",
+      "portal_id": null,
+      "source_system": null,
+      "last_synced_at": null,
+      "document_name": "شهادة الميلاد",
+      "class_track": null,
+      "is_required": true,
+      "order": 1,
+      "is_active": true,
+      "control_id": null
+    }
+  },
+  {
+    "model": "academic.schoolclassdocument",
+    "pk": 2,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-12-22T16:16:12.863575+00:00",
+      "ex_id": "a9874c40-87d4-4906-8af5-393e527b7ec3",
+      "portal_id": null,
+      "source_system": null,
+      "last_synced_at": null,
+      "document_name": "الشهادة الأساسية / المرحلة السابقة",
+      "class_track": null,
+      "is_required": false,
+      "order": 2,
+      "is_active": true,
+      "control_id": null
+    }
+  },
+  {
+    "model": "academic.schoolclassdocument",
+    "pk": 3,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-12-22T16:16:12.872859+00:00",
+      "ex_id": "bb2d9a6e-e89e-4a0f-8e57-eb16c6214bc3",
+      "portal_id": null,
+      "source_system": null,
+      "last_synced_at": null,
+      "document_name": "صورة البطاقة الشخصية لولي الأمر",
+      "class_track": null,
+      "is_required": false,
+      "order": 3,
+      "is_active": true,
+      "control_id": null
+    }
+  },
+  {
+    "model": "academic.schoolclassdocument",
+    "pk": 4,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-12-22T16:16:12.882193+00:00",
+      "ex_id": "fbc97a3e-cfbb-4495-adbe-6ef061a3a775",
+      "portal_id": null,
+      "source_system": null,
+      "last_synced_at": null,
+      "document_name": "شهادة حسن السيرة والسلوك",
+      "class_track": null,
+      "is_required": false,
+      "order": 4,
+      "is_active": true,
+      "control_id": null
+    }
+  }
+]

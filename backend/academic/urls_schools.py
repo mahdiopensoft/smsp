@@ -21,6 +21,8 @@ from academic.apis.schools.SchoolResultApprovalMVS import SchoolResultApprovalMV
 from academic.apis.schools.SchoolTypeOfGradeMVS import SchoolTypeOfGradeMVS
 from academic.apis.schools.SchoolMarksSystemMVS import SchoolMarksSystemMVS
 from academic.apis.schools.SchoolMarksDistributionPlanMVS import SchoolMarksDistributionPlanMVS
+from academic.apis.schools.SchoolSectionMVS import SchoolSectionMVS
+from academic.apis.schools.SchoolClassDocumentMVS import SchoolClassDocumentMVS
 
 router_schools = DefaultRouter()
 
@@ -52,3 +54,5 @@ router_schools.register(r'result-approvals', SchoolResultApprovalMVS, basename='
 router_schools.register(r'school-type-of-grades', SchoolTypeOfGradeMVS, basename='school-type-of-grade')
 router_schools.register(r'school-marks-systems', SchoolMarksSystemMVS, basename='school-marks-system')
 router_schools.register(r'school-marks-distribution-plans', SchoolMarksDistributionPlanMVS, basename='school-marks-distribution-plan')
+router_schools.register(r'school-sections', SchoolSectionMVS, basename='school-section')
+router_schools.register(r'school-class-documents', SchoolClassDocumentMVS, basename='school-class-document')

@@ -1,0 +1,58 @@
+[
+  {
+    "model": "academic.examcenter",
+    "pk": 5,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-12-06T11:45:45.264221+00:00",
+      "ex_id": "03ef0d1f-63a3-4218-965a-5a780c11774c",
+      "portal_id": null,
+      "source_system": null,
+      "last_synced_at": null,
+      "name_ar": "مركز الكويت الامتحاني المجمع (بنين)",
+      "code": "701",
+      "organization": 41,
+      "academic_year": 5,
+      "governorate": 1,
+      "directorate": 7,
+      "manager_name": "أ. عبد الله محمد الشامي",
+      "manager_user": null,
+      "students_capacity": 60,
+      "reserve_capacity": 10,
+      "committees_num": 2,
+      "teacher_committee_capacity": 4,
+      "is_active": true,
+      "is_backup": false,
+      "use_reserve_capacity": false,
+      "control_id": null
+    }
+  },
+  {
+    "model": "academic.examcenter",
+    "pk": 6,
+    "fields": {
+      "is_deleted": false,
+      "created_at": "2026-12-06T11:45:45.277638+00:00",
+      "ex_id": "866180f8-2aae-4f8c-b2b0-058061e13c40",
+      "portal_id": null,
+      "source_system": null,
+      "last_synced_at": null,
+      "name_ar": "مركز بلقيس الامتحاني المجمع",
+      "code": "702",
+      "organization": 40,
+      "academic_year": 5,
+      "governorate": 1,
+      "directorate": 7,
+      "manager_name": "أ. أمة الله يحيى المتوكل",
+      "manager_user": null,
+      "students_capacity": 50,
+      "reserve_capacity": 10,
+      "committees_num": 2,
+      "teacher_committee_capacity": 4,
+      "is_active": true,
+      "is_backup": false,
+      "use_reserve_capacity": false,
+      "control_id": null
+    }
+  }
+]

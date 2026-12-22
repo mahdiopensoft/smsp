@@ -48,6 +48,9 @@ from .schools.SchoolResultApproval import SchoolResultApproval
 from .schools.SchoolTypeOfGrade import SchoolTypeOfGrade
 from .schools.SchoolMarksSystem import SchoolMarksSystem
 from .schools.SchoolMarksDistributionPlan import SchoolMarksDistributionPlan
+from .schools.SchoolSection import SchoolSection
+from .schools.SchoolClassDocument import SchoolClassDocument
+from .schools.StudentDocument import StudentDocument
 
 # Aliases for Schools
 Level = SchoolLevel
@@ -136,6 +139,9 @@ __all__ = [
     'SchoolTypeOfGrade',
     'SchoolMarksSystem',
     'SchoolMarksDistributionPlan',
+    'SchoolSection',
+    'SchoolClassDocument',
+    'StudentDocument',
     # Schools (Aliases)
     'Level',
     'Track',
