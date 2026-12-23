@@ -291,31 +291,9 @@ def _match_model_region_group(entry, model_region_assignments):
 
 
 def _ensure_student_user_ids(students):
-    """Ensure every student has a linked auth User (creating missing accounts only when needed)."""
-    missing = [s for s in students if not s.user_id]
-    if not missing:
-        return
-
-    from django.contrib.auth import get_user_model
-    from OpenSoftCoreV41.usermanager.models.UserType import UserType
-
-    User = get_user_model()
-    ut = UserType.objects.filter(name_en__iexact="student").first() or UserType.objects.first()
-
-    for student in missing:
-        try:
-            username = f"std_{student.academic_number or student.id}"
-            u_defaults = {
-                'first_name': (student.name_ar or 'طالب')[:30],
-                'is_active': True,
-            }
-            if ut:
-                u_defaults['fk_user_type_id'] = ut.id
-            u, _ = User.objects.get_or_create(username=username, defaults=u_defaults)
-            student.user = u
-            student.save(update_fields=['user'])
-        except Exception:
-            pass
+    """Ensure every student has a linked auth User in bulk (no N+1 queries)."""
+    from exams.services.student_user_sync import ensure_student_user_ids_bulk
+    ensure_student_user_ids_bulk(students)
 
 
 def _freeze_versions_keys(versions, user=None):
