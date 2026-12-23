@@ -97,6 +97,7 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
+import { useTheme } from 'vuetify'
 import * as THREE from 'three'
 import { uploadStudioImageToArchive } from '@/utils/mediaArchiveUpload'
 import { STUDIO_3D_MODELS, getModelLegend, getModelFormulaHeader, composite300DpiWithLegend } from '@/utils/studio3dLabels'
@@ -121,6 +122,9 @@ const showAxes = ref(false)
 const showWireframeEdges = ref(true)
 const autoRotate = ref(false)
 const saving = ref(false)
+const theme = useTheme()
+const isDark = computed(() => Boolean(theme.global.current.value.dark))
+const viewportBgHex = () => (isDark.value ? 0x1e293b : 0xffffff)
 
 const allModels = computed(() => {
   if (!props.customElement) return STUDIO_3D_MODELS
@@ -207,7 +211,7 @@ function initThree() {
   const h = 340
 
   scene = new THREE.Scene()
-  scene.background = new THREE.Color(0xffffff)
+  scene.background = new THREE.Color(viewportBgHex())
 
   camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100)
   updateCameraPosition()
@@ -287,6 +291,10 @@ watch(
   }
 )
 
+watch(isDark, () => {
+  if (scene) scene.background = new THREE.Color(viewportBgHex())
+})
+
 onBeforeUnmount(disposeThree)
 
 const onPointerDown = (evt) => {
@@ -318,6 +326,8 @@ async function capture300DpiSnapshot() {
     const oldAspect = camera.aspect
     const oldRatio = renderer.getPixelRatio() || 1
 
+    const prevBg = scene.background
+    scene.background = new THREE.Color(0xffffff)
     camera.aspect = 1800 / 1200
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(1)
@@ -330,6 +340,7 @@ async function capture300DpiSnapshot() {
       header: showFormulaHeader.value ? activeFormulaHeader.value : null,
     })
 
+    scene.background = prevBg
     camera.aspect = oldAspect
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(oldRatio)
@@ -361,52 +372,15 @@ const closeDialog = () => emit('update:modelValue', false)
 </script>
 
 <style scoped>
-.three-stage {
-  background: #ffffff;
-}
-.three-viewport {
-  width: 100%;
-  height: 340px;
-  background: #ffffff;
-  overflow: hidden;
-  cursor: grab;
-  user-select: none;
-}
-.three-viewport:active {
-  cursor: grabbing;
-}
-.studio-formula-bar { background: #f8fafc; color: #0f172a; }
+.three-stage { background: rgb(var(--v-theme-surface)); }
+.three-viewport { width: 100%; height: 340px; background: rgb(var(--v-theme-surface)); overflow: hidden; cursor: grab; user-select: none; }
+.three-viewport:active { cursor: grabbing; }
+.studio-formula-bar { background: rgba(var(--v-theme-on-surface), 0.04); color: rgb(var(--v-theme-on-surface)); }
 .formula-code { font-size: 18px !important; letter-spacing: 0.3px; display: inline-block; }
-.studio-legend-bar {
-  background: #f8fafc;
-  color: #0f172a;
-}
-.legend-swatch {
-  display: inline-block;
-  flex-shrink: 0;
-}
-.swatch-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 1.5px solid #0f172a;
-}
-.swatch-square {
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
-  border: 1.5px solid #0f172a;
-}
-.swatch-ring {
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  border: 2.5px solid #334155;
-  background: transparent;
-}
-.swatch-line {
-  width: 18px;
-  height: 3px;
-  border-radius: 2px;
-}
+.studio-legend-bar { background: rgba(var(--v-theme-on-surface), 0.04); color: rgb(var(--v-theme-on-surface)); }
+.legend-swatch { display: inline-block; flex-shrink: 0; }
+.swatch-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(var(--v-theme-on-surface), 0.55); }
+.swatch-square { width: 12px; height: 12px; border-radius: 2px; border: 1.5px solid rgba(var(--v-theme-on-surface), 0.55); }
+.swatch-ring { width: 13px; height: 13px; border-radius: 50%; border: 2.5px solid rgba(var(--v-theme-on-surface), 0.65); background: transparent; }
+.swatch-line { width: 18px; height: 3px; border-radius: 2px; }
 </style>

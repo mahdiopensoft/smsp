@@ -607,27 +607,14 @@ const closeDialog = () => emit('update:modelValue', false)
 </script>
 
 <style scoped>
-.bg-surface-soft {
-  background: rgba(var(--v-theme-on-surface), 0.025);
-}
-.bg-primary-soft {
-  background: rgba(var(--v-theme-primary), 0.05);
-}
+.bg-surface-soft { background: rgba(var(--v-theme-on-surface), 0.025); }
+.bg-primary-soft { background: rgba(var(--v-theme-primary), 0.05); }
 .canvas-shell {
-  background-color: #ffffff;
-  background-image:
-    linear-gradient(to right, #e2e8f0 1px, transparent 1px),
-    linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
+  background-color: rgb(var(--v-theme-surface));
+  background-image: linear-gradient(to right, rgba(var(--v-theme-on-surface), 0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(var(--v-theme-on-surface), 0.08) 1px, transparent 1px);
   background-size: 20px 20px;
 }
-.physics-svg-canvas {
-  width: 100%;
-  height: 390px;
-  display: block;
-  user-select: none;
-  touch-action: none;
-}
-.phys-draggable {
-  cursor: move;
-}
+.physics-svg-canvas { width: 100%; height: 390px; display: block; user-select: none; touch-action: none; }
+:global(.v-theme--dark) .physics-svg-canvas { filter: invert(0.89) hue-rotate(180deg); }
+.phys-draggable { cursor: move; }
 </style>

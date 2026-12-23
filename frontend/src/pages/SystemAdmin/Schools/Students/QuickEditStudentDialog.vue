@@ -8,7 +8,7 @@
         <v-alert v-if="justBecameReady && canApproveNow" type="success" variant="tonal" density="compact" icon="mdi-check-circle-outline" class="text-body-2">
           تم استيفاء البيانات الأساسية — يمكنك اعتماد الطالب الآن.
         </v-alert>
-        <v-alert v-else-if="!localStudent.is_approved && blockersList.length" type="warning" variant="tonal" density="compact" icon="mdi-alert-circle-outline" class="text-caption">
+        <v-alert v-else-if="!localStudent.is_approved && blockersList.length" color="blue-grey-darken-1" variant="tonal" density="compact" border="start" icon="mdi-information-outline" class="text-caption">
           نواقص قبل الاعتماد: {{ blockersList.join("، ") }}
         </v-alert>
 

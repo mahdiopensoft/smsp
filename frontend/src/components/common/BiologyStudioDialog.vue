@@ -223,10 +223,16 @@ const bioTemplateOptions = [
   { text: 'الحبل الشوكي', value: 'spinal_cord' },
   { text: 'القلب وحجراته', value: 'heart' },
   { text: 'الحمض النووي DNA', value: 'dna_helix' },
+  { text: 'العين البشرية', value: 'human_eye' },
+  { text: 'الأذن البشرية', value: 'human_ear' },
+  { text: 'الجهاز التنفسي', value: 'respiratory_system' },
+  { text: 'الجهاز الهضمي', value: 'digestive_system' },
+  { text: 'البلاستيدة الخضراء', value: 'chloroplast' },
 ]
+const ASSET_BASE = '/assets/biology'
 const templateCards = bioTemplateOptions.map((o) => ({
   ...o,
-  thumb: buildSvgDataUrl(BIO_TEMPLATE_SVGS[o.value].svg, 520, 400),
+  thumb: `${ASSET_BASE}/${o.value}.jpg`,
 }))
 
 const activeTab = ref('annotator')
@@ -264,17 +270,29 @@ const legendSvgItems = computed(() => {
   }))
 })
 
-function applyBioTemplate(key) {
-  const tpl = BIO_TEMPLATE_SVGS[key]
-  if (!tpl) return
+async function applyBioTemplate(key) {
+  const opt = bioTemplateOptions.find((o) => o.value === key)
+  const tpl = BIO_TEMPLATE_SVGS[key] || { title: opt?.text || key, pins: [], svg: '' }
   selectedBioTemplate.value = key
   diagramTitle.value = tpl.title
-  bgDataUrl.value = buildSvgDataUrl(tpl.svg, 520, 400)
-  imgRect.value = { x: 90, y: 30, w: 520, h: 400 }
   masks.value = []
   annotations.value = (tpl.pins || []).map((p) => ({ id: seq++, name: '', ...p }))
   selectedId.value = null
   actionError.value = ''
+  const imgUrl = `${ASSET_BASE}/${key}.jpg`
+  try {
+    const res = await fetch(imgUrl)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const blob = await res.blob()
+    const reader = new FileReader()
+    reader.onload = (e) => loadImageToStage(e.target.result, tpl.title)
+    reader.readAsDataURL(blob)
+  } catch {
+    if (tpl.svg) {
+      bgDataUrl.value = buildSvgDataUrl(tpl.svg, 520, 400)
+      imgRect.value = { x: 90, y: 30, w: 520, h: 400 }
+    }
+  }
 }
 
 function loadImageToStage(dataUrl, fallbackTitle = '') {
@@ -420,13 +438,16 @@ const closeDialog = () => emit('update:modelValue', false)
 .bg-surface-soft { background: rgba(var(--v-theme-on-surface), 0.025); }
 .tpl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 720px) { .tpl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.tpl-card { background: #fff; cursor: pointer; transition: all 0.14s ease; }
-.tpl-card:hover { border-color: rgb(var(--v-theme-success)) !important; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06); }
-.tpl-thumb { width: 100%; height: 118px; object-fit: contain; display: block; border-radius: 6px; }
-.bio-stage-wrap { background: #ffffff; }
-.bio-svg-canvas { width: 100%; max-height: 410px; display: block; user-select: none; margin: 0 auto; }
+.tpl-card { background: rgb(var(--v-theme-surface)); cursor: pointer; transition: all 0.14s ease; }
+.tpl-card:hover { border-color: rgb(var(--v-theme-success)) !important; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); }
+.tpl-thumb { width: 100%; height: 118px; object-fit: contain; display: block; border-radius: 6px; background: #ffffff; }
+.bio-stage-wrap { background: rgb(var(--v-theme-surface)); }
+.bio-svg-canvas { width: 100%; max-height: 410px; display: block; user-select: none; margin: 0 auto; border-radius: 8px; }
+:global(.v-theme--dark) .bio-svg-canvas,
+:global(.v-theme--dark) .tpl-thumb { filter: brightness(0.92) contrast(0.98); }
 .draggable-el { cursor: move; }
 .punnett-preview-table { border-collapse: collapse; min-width: 280px; }
-.punnett-preview-table th, .punnett-preview-table td { border: 1.5px solid #334155; padding: 8px 16px; font-weight: 700; font-size: 15px; }
-.punnett-preview-table th { background: #f1f5f9; }
+.punnett-preview-table th, .punnett-preview-table td { border: 1.5px solid rgba(var(--v-theme-on-surface), 0.35); padding: 8px 16px; font-weight: 700; font-size: 15px; }
+.punnett-preview-table th { background: rgba(var(--v-theme-on-surface), 0.1); color: rgb(var(--v-theme-on-surface)); }
+.punnett-preview-table td { color: rgb(var(--v-theme-on-surface)); }
 </style>

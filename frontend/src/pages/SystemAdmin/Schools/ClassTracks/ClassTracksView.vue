@@ -12,15 +12,19 @@
           placeholder="المرحلة الدراسية"
           cols="2"
           :add="false"
+          @update:model-value="onStageChange"
         />
 
-        <!-- Level Filter -->
+        <!-- Level Filter (cascades by selected stage) -->
         <auto-list
+          :key="`lvl-${filterStage ?? 'all'}`"
           v-model="filterLevel"
           name="SchoolLevel"
+          :param="levelFilterParam"
           placeholder="الصف الدراسي"
           cols="3"
           :add="false"
+          :disabled="filterStage === null || filterStage === undefined || filterStage === ''"
         />
 
         <!-- Track Filter -->
@@ -183,6 +187,10 @@ export default {
         .then((response) => (this.items = response.data));
     },
 
+    onStageChange() {
+      this.filterLevel = null;
+    },
+
     applyFilters() {
       if (this.$refs.table) {
         this.$refs.table.params.page = 1;
@@ -218,6 +226,11 @@ export default {
     },
   },
   computed: {
+    levelFilterParam() {
+      return this.filterStage !== null && this.filterStage !== undefined && this.filterStage !== ''
+        ? { stage: this.filterStage }
+        : {};
+    },
     headers() {
       return [
         { title: "المرحلة الدراسية", key: "level_stage_name" },
