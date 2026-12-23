@@ -1,122 +1,89 @@
 <template>
-  <!-- added by samer -->
   <Home>
     <template v-slot:title>
-      <VCol v-if="profile">
+      <div
+        v-if="profile"
+        class="w-100 py-5 px-4 d-flex flex-column align-center text-center sidebar-header-container"
+      >
         <h2
-          style="
-    font-size: 20px;
-    text-align: center;
-}"
+          v-if="profile?.organization_name"
+          class="text-subtitle-1 font-weight-black mb-3 text-wrap text-high-emphasis"
+          style="line-height: 1.4; font-size: 1.05rem !important; color: inherit"
         >
-          {{ profile?.organization_name }}
+          {{ profile.organization_name }}
         </h2>
-        <h4 class="mt-2 ms-3" style="text-align: center">
-          {{ profile?.year_m }}
-        </h4>
-        <h4 class="ms-3" style="text-align: center">{{ profile?.year_h }}</h4>
-      </VCol>
-      <VCol v-else class="text-center"> </VCol>
+
+        <div
+          v-if="profile?.year_m || profile?.year"
+          class="d-flex align-center justify-center flex-wrap w-100 mt-1"
+          style="gap: 8px"
+        >
+          <v-chip
+            v-if="profile?.year_m"
+            size="small"
+            variant="tonal"
+            color="primary"
+            class="font-weight-medium px-3 justify-center rounded-lg"
+            style="font-size: 0.75rem; letter-spacing: 0.5px"
+          >
+            <v-icon start icon="mdi-calendar-range" size="13" class="me-1" />
+            {{ profile.year_m }} م
+          </v-chip>
+
+          <v-chip
+            v-if="profile?.year"
+            size="small"
+            variant="tonal"
+            color="warning"
+            class="font-weight-medium px-3 justify-center rounded-lg"
+            style="font-size: 0.75rem; letter-spacing: 0.5px"
+          >
+            <v-icon start icon="mdi-moon-waning-crescent" size="13" class="me-1" />
+            {{ profile.year }} هـ
+          </v-chip>
+        </div>
+      </div>
+      <div v-else-if="loadingHeader" class="w-100 d-flex justify-center py-6">
+        <v-progress-circular indeterminate color="primary" :width="3" size="28" />
+      </div>
     </template>
   </Home>
 </template>
+
 <script setup>
 import { state } from "@/store/state";
 </script>
 
 <script>
 import shared from "external-components";
-// import connectWebSocket from "@/utils/notifications";
-import logo from "@/assets/logo.png";
 
 export default {
+  components: { Home: shared.Home },
   data() {
     return {
-      image2: new URL("@/assets/logo.png", import.meta.url).href,
-
-
       profile: undefined,
-      // Websocket: null,
+      loadingHeader: true,
       tab: {},
     };
   },
-  components: { Home: shared.Home },
-  mounted() {
-    // this.Websocket = connectWebSocket();
-  },
-
   async created() {
-    // await this.getDataGeneralizations();
-    // await this.getDataRegulation();
-    // await this.getunreadNotificationsCount();
+    try {
+      const res = await this.$axios("get-header/");
+      this.profile = res?.data?.data || res?.data || null;
+    } catch (err) {
+      console.warn("Could not fetch sidebar header:", err);
+      this.profile = null;
+    } finally {
+      this.loadingHeader = false;
+    }
   },
-
-
   methods: {
-
-
     moveToNex(screen) {
       this.$navigateTo({
         name: screen,
         blank: false,
       });
     },
-    async getDataGeneralizations() {
-      try {
-        const response = await this.$axios.get(
-          "system-management/generalizations-notifications",
-          {
-            params: {
-              user: state.profile?.id,
-            },
-          }
-        );
-        state.unread_generalization = response.data;
-      } catch (error) {
-        console.error("Error fetching group generalizations:", error);
-      }
-    },
-    async getDataRegulation() {
-      try {
-        const response = await this.$axios.get(
-          "system-management/regulations-notifications",
-          {
-            params: {
-              user: state.profile?.id,
-            },
-          }
-        );
-        state.unread_regulations = response.data;
-      } catch (error) {
-        console.error("Error fetching group regulations:", error);
-      }
-    },
-    getunreadNotificationsCount() {
-      var generalization_count = state.unread_generalization?.length;
-      var occation_count = state.unread_regulations?.length;
-      state.notifications_count = generalization_count + occation_count;
-      return state.notifications_count;
-    },
   },
-
 };
 </script>
-<style scoped>
-.custom-menu-card {
-  width: 400px;
-  max-height: 500px;
-  overflow-y: auto;
-}
-.custom-menu-card2 {
-  width: 250px;
-  max-height: 500px;
-  overflow-y: auto;
-}
-.custom-menu-list {
-  padding: 12px;
-}
-.custom-menu-list .v-list-item {
-  min-height: 64px;
-  padding: 8px 16px;
-}
-</style>

@@ -51,6 +51,8 @@ from .schools.SchoolMarksDistributionPlan import SchoolMarksDistributionPlan
 from .schools.Estimate import Estimate
 from .schools.SchoolSection import SchoolSection
 from .schools.SchoolDistribution import SchoolDistribution
+from .schools.SchoolClassDocument import SchoolClassDocument
+from .schools.StudentDocument import StudentDocument
 
 # Aliases for Schools
 Level = SchoolLevel
@@ -142,6 +144,8 @@ __all__ = [
     'Estimate',
     'SchoolSection',
     'SchoolDistribution',
+    'SchoolClassDocument',
+    'StudentDocument',
     # Schools (Aliases)
     'Level',
     'Track',

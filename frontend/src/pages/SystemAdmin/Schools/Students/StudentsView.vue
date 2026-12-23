@@ -8,30 +8,36 @@
     <filter-fields label="خيارات التصفية الأكاديمية والهرمية لسجلات الطلاب" class="main-card border-0 pa-5 rounded-2xl mb-6 elevation-1">
       <v-row dense class="align-start">
         <!-- 1. نوع المؤسسة التعليمية (مدارس / جامعات / معاهد) -->
-        <v-col cols="12" md="12" class="mb-3">
-          <v-btn-toggle
-            v-model="filterInstitutionType"
-            mandatory
-            color="primary"
-            variant="outlined"
-            density="compact"
-            rounded="lg"
-            class="w-100 d-flex flex-wrap institutional-toggle"
-            @update:model-value="onInstitutionTypeChange"
-          >
-            <v-btn value="school" class="flex-grow-1 font-weight-bold">
-              <v-icon start size="16" color="teal">mdi-school</v-icon>
-              مدارس التعليم العام
-            </v-btn>
-            <v-btn value="university" class="flex-grow-1 font-weight-bold">
-              <v-icon start size="16" color="indigo">mdi-domain</v-icon>
-              الجامعات والكليات
-            </v-btn>
-            <v-btn value="institute" class="flex-grow-1 font-weight-bold">
-              <v-icon start size="16" color="amber-darken-3">mdi-tools</v-icon>
-              المعاهد ومراكز التدريب
-            </v-btn>
-          </v-btn-toggle>
+        <v-col cols="12" class="mb-3 d-flex align-center">
+          <div class="segmented-control sector-segmented" role="tablist" aria-label="تصفية حسب القطاع التعليمي">
+            <button
+              type="button"
+              class="d-inline-flex align-center gap-2"
+              :class="{ active: filterInstitutionType === 'school' }"
+              @click="onInstitutionTypeChange('school')"
+            >
+              <v-icon size="16">mdi-school-outline</v-icon>
+              <span>المدارس</span>
+            </button>
+            <button
+              type="button"
+              class="d-inline-flex align-center gap-2"
+              :class="{ active: filterInstitutionType === 'university' }"
+              @click="onInstitutionTypeChange('university')"
+            >
+              <v-icon size="16">mdi-town-hall</v-icon>
+              <span>الجامعات</span>
+            </button>
+            <button
+              type="button"
+              class="d-inline-flex align-center gap-2"
+              :class="{ active: filterInstitutionType === 'institute' }"
+              @click="onInstitutionTypeChange('institute')"
+            >
+              <v-icon size="16">mdi-certificate-outline</v-icon>
+              <span>المعاهد</span>
+            </button>
+          </div>
         </v-col>
 
         <!-- 2. المحافظة والمديرية والمؤسسة التعليمية -->
@@ -1404,9 +1410,9 @@ export default {
     },
 
     onInstitutionTypeChange(val) {
-      if (!val) {
-        this.filterInstitutionType = 'school';
-      }
+      const next = val || 'school';
+      if (this.filterInstitutionType === next) return;
+      this.filterInstitutionType = next;
       this.filterOrganization = null;
       this.filterDirectorate = null;
       this.filterStage = null;
@@ -1605,6 +1611,38 @@ export default {
   background: rgb(var(--v-theme-surface)) !important;
   border: 1px solid rgba(var(--v-border-color), 0.12);
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
+}
+
+.segmented-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  background: rgb(var(--v-theme-background));
+  border: 1px solid rgba(var(--v-border-color), 0.12);
+  padding: 4px;
+  border-radius: 12px;
+  gap: 2px;
+}
+
+.segmented-control button {
+  border: none;
+  background: transparent;
+  padding: 7px 16px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.segmented-control button:not(.active):hover {
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.segmented-control button.active {
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-primary));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
 .profile-header-card {

@@ -34,9 +34,18 @@ const backendProxy = {
   '/choices': { target: 'http://localhost:5001', changeOrigin: true },
   '/chat': { target: 'http://localhost:5001', changeOrigin: true },
   '/hijri-dates': { target: 'http://localhost:5001', changeOrigin: true },
+  '/get-header': { target: 'http://localhost:5001', changeOrigin: true },
   '/media': { target: 'http://localhost:5001', changeOrigin: true },
   '/sso': { target: 'http://localhost:5001', changeOrigin: true },
-  '/sync': { target: 'http://localhost:5001', changeOrigin: true },
+  '/sync': {
+    target: 'http://localhost:5001',
+    changeOrigin: true,
+    bypass(req) {
+      if (req.headers.accept && req.headers.accept.includes('text/html')) {
+        return '/index.html';
+      }
+    },
+  },
   '/platform-sync': { target: 'http://localhost:5001', changeOrigin: true },
   '/ws': { target: 'ws://localhost:5001', ws: true, changeOrigin: true },
 };

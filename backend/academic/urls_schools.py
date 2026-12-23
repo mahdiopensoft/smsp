@@ -24,6 +24,7 @@ from academic.apis.schools.SchoolMarksDistributionPlanMVS import SchoolMarksDist
 from academic.apis.schools.EstimateMVS import EstimateMVS
 from academic.apis.schools.SchoolSectionMVS import SchoolSectionMVS
 from academic.apis.schools.SchoolDistributionMVS import SchoolDistributionMVS
+from academic.apis.schools.SchoolClassDocumentMVS import SchoolClassDocumentMVS
 
 router_schools = DefaultRouter()
 
@@ -62,4 +63,6 @@ router_schools.register(r'marks-distribution-plans', SchoolMarksDistributionPlan
 # المراجع والتوزيعات المدرسية الإضافية (Control Gate Sync Parity)
 router_schools.register(r'estimates', EstimateMVS, basename='estimate')
 router_schools.register(r'sections', SchoolSectionMVS, basename='section')
+router_schools.register(r'school-sections', SchoolSectionMVS, basename='school-section')
 router_schools.register(r'school-distributions', SchoolDistributionMVS, basename='school-distribution')
+router_schools.register(r'school-class-documents', SchoolClassDocumentMVS, basename='school-class-document')
