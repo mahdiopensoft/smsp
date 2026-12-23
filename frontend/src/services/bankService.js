@@ -113,6 +113,10 @@ export const bankService = {
         })
         return data
     },
+    async validateImportCurriculum(payload) {
+        const { data } = await api.post(`${BASE}question-import/validate-curriculum/`, payload)
+        return data
+    },
 
     // ===================================================
     // 4.1 شاشة استكمال البيانات (Bulk Complete Screen)
