@@ -34,7 +34,7 @@
           />
         </div>
         <custom-btn
-          v-if="!previewOnly"
+          v-if="!previewOnly && !hidePrint"
           type="add"
           label="طباعة مفتاح الإجابة"
           icon="mdi-printer"
@@ -86,7 +86,7 @@
       </div>
 
       <custom-btn
-        v-if="dialogMode && !previewOnly"
+        v-if="dialogMode && !previewOnly && !hidePrint"
         type="add"
         label="طباعة مفتاح الإجابة"
         icon="mdi-printer"
@@ -307,6 +307,7 @@ import { getBloomLabel } from '@/utils/bloomConstants'
 const props = defineProps({
   dialogMode: { type: Boolean, default: false },
   previewOnly: { type: Boolean, default: false },
+  hidePrint: { type: Boolean, default: false },
   examId: { type: [Number, String], default: null },
   versionId: { type: [Number, String], default: null },
   examData: { type: Object, default: null },
