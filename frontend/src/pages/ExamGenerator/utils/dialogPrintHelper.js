@@ -9,22 +9,42 @@ export async function printElementInIframe(element, { title = 'طباعة', extr
     return
   }
 
+  const FRAME_ID = 'omr-dialog-print-frame'
+  const existingFrame = document.getElementById(FRAME_ID)
+  if (existingFrame && existingFrame.parentNode) {
+    existingFrame.parentNode.removeChild(existingFrame)
+  }
+
+  // Use an off-screen non-zero frame instead of 0x0 visibility:hidden so Windows/Chromium
+  // print preview compositors never stall on "Loading preview...".
   const iframe = document.createElement('iframe')
+  iframe.id = FRAME_ID
+  iframe.setAttribute('aria-hidden', 'true')
   iframe.style.position = 'fixed'
-  iframe.style.right = '0'
-  iframe.style.bottom = '0'
-  iframe.style.width = '0'
-  iframe.style.height = '0'
+  iframe.style.left = '-10000px'
+  iframe.style.top = '-10000px'
+  iframe.style.width = '1024px'
+  iframe.style.height = '768px'
   iframe.style.border = '0'
-  iframe.style.visibility = 'hidden'
+  iframe.style.opacity = '0.01'
+  iframe.style.pointerEvents = 'none'
+  iframe.style.zIndex = '-9999'
   document.body.appendChild(iframe)
 
+  let cleaned = false
+  let fallbackTimer = null
   const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
+    if (fallbackTimer) {
+      clearTimeout(fallbackTimer)
+      fallbackTimer = null
+    }
     setTimeout(() => {
       if (iframe.parentNode) {
         iframe.parentNode.removeChild(iframe)
       }
-    }, 500)
+    }, 1000)
   }
 
   try {
@@ -51,6 +71,7 @@ export async function printElementInIframe(element, { title = 'طباعة', extr
     }
 
     const safeTitle = String(title || 'طباعة').replace(/[<>]/g, '')
+    const baseHref = `${window.location.origin}/`
 
     // Clone and strip non-printable elements (measurement sandboxes, preview toolbars) before serializing
     const clonedEl = element.cloneNode(true)
@@ -61,6 +82,7 @@ export async function printElementInIframe(element, { title = 'طباعة', extr
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
+  <base href="${baseHref}" />
   <title>${safeTitle}</title>
   ${stylesHtml}
   <style>
@@ -143,13 +165,22 @@ export async function printElementInIframe(element, { title = 'طباعة', extr
       setTimeout(resolve, 2500)
     })
 
+    // Wait briefly for embedded fonts (with safe timeout so slow/offline fonts never hang)
+    if (doc.fonts && doc.fonts.ready) {
+      await Promise.race([
+        doc.fonts.ready.catch((err) => console.warn('Print iframe fonts wait skipped:', err)),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ])
+    }
+
     const win = iframe.contentWindow
     if (win) {
+      win.addEventListener('afterprint', cleanup, { once: true })
       win.focus()
-      win.onafterprint = cleanup
       win.print()
-      // Fallback cleanup in case onafterprint doesn't fire
-      setTimeout(cleanup, 3000)
+      // Keep the iframe alive while print preview is open (5 min fallback instead of 3s,
+      // which prematurely destroyed the iframe on slower machines / Windows Chrome).
+      fallbackTimer = setTimeout(cleanup, 300000)
     } else {
       cleanup()
     }
