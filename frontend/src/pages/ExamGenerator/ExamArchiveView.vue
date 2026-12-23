@@ -1899,10 +1899,8 @@ export default {
           this.approvalConfirmDialog = false
           this.examToApprove = null
 
-          // Refresh archive list/stats; bank_generated routes to /exam-dispatch,
-          // while imported_models remains in administrative archive (print center handles printing).
-          this.getData()
-          this.fetchStats()
+          // Refresh list; bank_generated routes to /exam-dispatch, imported_models stays here.
+          await this.getData()
           if (!(exam.creation_mode === 'imported_models' || this.isReadyModelsArchive)) {
             this.$router.push({ path: '/exam-dispatch', query: { examId: exam.id } })
           }

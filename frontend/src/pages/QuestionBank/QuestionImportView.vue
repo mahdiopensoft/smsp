@@ -24,7 +24,7 @@
               size="x-small"
               color="primary"
               variant="tonal"
-              class="ms-2 font-weight-bold font-mono"
+              class="ms-2 font-weight-medium font-mono"
             >
               #{{ appendExamId }}
             </v-chip>
@@ -316,11 +316,11 @@
             </div>
 
             <!-- Loaded File Header Info Bar -->
-            <div v-if="selectedFile" class="d-flex align-center justify-space-between pa-3 rounded-lg bg-grey-lighten-4 mb-4 border">
+            <div v-if="selectedFile" class="file-info-bar d-flex align-center justify-space-between pa-3 rounded-lg mb-4 border">
               <div class="d-flex align-center gap-3">
                 <v-icon color="success" size="24">mdi-file-excel</v-icon>
                 <div>
-                  <span class="font-weight-bold text-body-2">{{ selectedFile.name }}</span>
+                  <bdi dir="ltr" class="font-weight-bold text-body-2">{{ selectedFile.name }}</bdi>
                   <span class="text-caption text-medium-emphasis ms-2">({{ formatBytes(selectedFile.size) }})</span>
                 </div>
               </div>
@@ -384,26 +384,32 @@
                 </div>
               </div>
 
-              <!-- Inline Editable Table -->
-              <div class="table-wrapper rounded-lg border overflow-hidden">
+              <!-- Inline Editable Table with Horizontal Scroll & Real Pagination -->
+              <div class="table-wrapper rounded-lg border">
                 <v-table density="compact" class="preview-data-table">
                   <thead>
                     <tr>
                       <th style="width: 45px;" class="text-center">#</th>
-                      <th style="width: 140px;">نوع السؤال</th>
-                      <th style="min-width: 200px;">نص السؤال</th>
-                      <th style="width: 110px;">الخيار 1</th>
-                      <th style="width: 110px;">الخيار 2</th>
-                      <th style="width: 110px;">الخيار 3</th>
-                      <th style="width: 110px;">الخيار 4</th>
-                      <th style="width: 150px;">الإجابة الصحيحة</th>
-                      <th style="width: 65px;" class="text-center">الدرجة</th>
+                      <th style="width: 130px;">نوع السؤال</th>
+                      <th style="min-width: 240px;">نص السؤال</th>
+                      <th style="min-width: 120px;">الخيار 1</th>
+                      <th style="min-width: 120px;">الخيار 2</th>
+                      <th style="min-width: 120px;">الخيار 3</th>
+                      <th style="min-width: 120px;">الخيار 4</th>
+                      <th style="min-width: 140px;">الإجابة الصحيحة</th>
+                      <th style="width: 70px;" class="text-center">الدرجة</th>
+                      <th style="width: 85px;" class="text-center">الصعوبة</th>
+                      <th style="width: 85px;" class="text-center">بلوم</th>
+                      <th style="width: 75px;" class="text-center">الزمن (د)</th>
+                      <th style="min-width: 150px;">الوحدة (اختياري)</th>
+                      <th style="min-width: 150px;">الدرس (اختياري)</th>
+                      <th style="min-width: 160px;">هدف الدرس (اختياري)</th>
                       <th style="width: 80px;" class="text-center">الحالة</th>
                       <th style="width: 90px;" class="text-center">إجراءات</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <template v-for="(row, idx) in filteredPreviewRows" :key="row.uid">
+                    <template v-for="row in paginatedPreviewRows" :key="row.uid">
                       <tr
                         :class="{ 'editing-row': editingUid === row.uid, 'has-error': row.errors.length > 0 }"
                       >
@@ -604,7 +610,7 @@
                               <span v-if="!row.answer" class="text-error font-weight-bold">
                                 • غير محددة
                               </span>
-                              <span v-else class="font-weight-medium">{{ formatDisplayAnswer(row) }}</span>
+                              <bdi v-else dir="ltr" class="font-weight-medium">{{ formatDisplayAnswer(row) }}</bdi>
                             </div>
                           </template>
                         </td>
@@ -627,6 +633,42 @@
                           <template v-else>
                             <span class="text-caption font-weight-medium">{{ row.mark || 1 }}</span>
                           </template>
+                        </td>
+
+                        <!-- Difficulty -->
+                        <td class="text-center text-caption">{{ row.difficulty || 'متوسط' }}</td>
+
+                        <!-- Bloom -->
+                        <td class="text-center text-caption">{{ row.bloom || 'تطبيق' }}</td>
+
+                        <!-- Time -->
+                        <td class="text-center">
+                          <v-text-field v-if="editingUid === row.uid" v-model.number="editForm.time" type="number" min="1" density="compact" variant="outlined" hide-details class="table-inline-input text-center" style="width: 55px; margin: 0 auto;" />
+                          <span v-else class="text-caption">{{ row.time || 1 }}</span>
+                        </td>
+
+                        <!-- Optional Unit -->
+                        <td>
+                          <v-text-field v-if="editingUid === row.uid" v-model="editForm.unit" placeholder="افتراضي" density="compact" variant="outlined" hide-details class="table-inline-input" />
+                          <span v-else class="text-caption" :class="row.curriculumErrors?.includes('unit_not_found') ? 'text-error font-weight-bold' : (row.unit ? '' : 'text-medium-emphasis')">
+                            {{ row.unit || row.resolvedUnitName || '—' }}
+                          </span>
+                        </td>
+
+                        <!-- Optional Lesson -->
+                        <td>
+                          <v-text-field v-if="editingUid === row.uid" v-model="editForm.lesson" placeholder="افتراضي" density="compact" variant="outlined" hide-details class="table-inline-input" />
+                          <span v-else class="text-caption" :class="(row.curriculumErrors || []).some(c => c.startsWith('lesson_')) ? 'text-error font-weight-bold' : (row.lesson ? '' : 'text-medium-emphasis')">
+                            {{ row.lesson || row.resolvedLessonName || '—' }}
+                          </span>
+                        </td>
+
+                        <!-- Optional Learning Outcome -->
+                        <td>
+                          <v-text-field v-if="editingUid === row.uid" v-model="editForm.objective" placeholder="اختياري" density="compact" variant="outlined" hide-details class="table-inline-input" />
+                          <span v-else class="text-caption text-truncate d-inline-block" style="max-width: 150px;" :class="row.curriculumErrors?.includes('objective_not_found') ? 'text-error font-weight-bold' : 'text-medium-emphasis'" :title="row.objective || row.resolvedObjectiveLabel || ''">
+                            {{ row.objective || row.resolvedObjectiveLabel || '—' }}
+                          </span>
                         </td>
 
                         <!-- Status -->
@@ -683,7 +725,7 @@
                                 color="error"
                                 variant="text"
                                 title="حذف هذا السؤال"
-                                :click="() => { deleteRow(row) }"
+                                :click="() => { requestDeleteRow(row) }"
                               />
                             </template>
                           </div>
@@ -692,7 +734,7 @@
 
                       <!-- Large Textarea Sub-Row for Essay Questions when Editing -->
                       <tr v-if="editingUid === row.uid && editForm.type === 'Essay'" class="editing-subrow">
-                        <td colspan="11" class="pa-3 bg-grey-lighten-5 border-b">
+                        <td colspan="17" class="pa-3 border-b">
                           <div class="d-flex flex-column gap-2">
                             <div class="d-flex align-center gap-1 text-caption font-weight-bold text-primary">
                               <v-icon size="16" color="primary">mdi-text-box-edit-outline</v-icon>
@@ -706,7 +748,7 @@
                               density="compact"
                               variant="outlined"
                               hide-details
-                              class="bg-white rounded-lg"
+                              class="table-inline-input rounded-lg"
                             />
                           </div>
                         </td>
@@ -714,12 +756,43 @@
                     </template>
 
                     <tr v-if="filteredPreviewRows.length === 0">
-                      <td colspan="11" class="text-center text-medium-emphasis py-6">
+                      <td colspan="17" class="text-center text-medium-emphasis py-6">
                         لا توجد أسئلة في هذا القسم
                       </td>
                     </tr>
                   </tbody>
                 </v-table>
+              </div>
+
+              <!-- Real Pagination & Row Range Footer -->
+              <div class="d-flex align-center justify-space-between flex-wrap gap-3 mt-3 px-1">
+                <div class="d-flex align-center gap-2 text-caption text-medium-emphasis">
+                  <span>عرض</span>
+                  <v-select
+                    v-model="previewPageSize"
+                    :items="[10, 25, 50, 100]"
+                    density="compact"
+                    variant="outlined"
+                    hide-details
+                    style="max-width: 82px;"
+                    @update:model-value="previewPage = 1"
+                  />
+                  <span>صف | عرض {{ previewRangeLabel }} من {{ filteredPreviewRows.length }}</span>
+                </div>
+                <v-pagination
+                  v-if="previewTotalPages > 1"
+                  v-model="previewPage"
+                  :length="previewTotalPages"
+                  :total-visible="6"
+                  density="compact"
+                  rounded="lg"
+                  color="primary"
+                />
+              </div>
+              <div v-if="curriculumValidationErrors.length > 0" class="mt-3 pa-3 rounded-lg border text-caption text-error" style="background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.35) !important;">
+                <div class="font-weight-bold mb-1">تنبيهات التحقق من الوحدات والدروس ({{ curriculumValidationErrors.length }}):</div>
+                <div v-for="(ce, cIdx) in curriculumValidationErrors.slice(0, 5)" :key="cIdx">• {{ ce.message }}</div>
+                <div v-if="curriculumValidationErrors.length > 5">... و {{ curriculumValidationErrors.length - 5 }} ملاحظات أخرى</div>
               </div>
             </div>
           </div>
@@ -767,6 +840,13 @@
     </v-row>
       </div>
     </div>
+
+    <delete-dialog
+      v-model="deleteDialogOpen"
+      title="تأكيد حذف السؤال"
+      :message="deleteDialogMessage"
+      @confirm-delete="confirmDeleteRow"
+    />
   </div>
 </template>
 
@@ -774,6 +854,12 @@
 import * as XLSX from "xlsx";
 import { bankService } from "@/services/bankService";
 import ReadyModelsImportPanel from "./components/ReadyModelsImportPanel.vue";
+import {
+  downloadUniversalQuestionsTemplate,
+  getImportErrorLabel,
+  getImportTypeText,
+  parseQuestionImportSheet,
+} from "./utils/questionImportHelpers";
 
 export default {
   name: "QuestionImportView",
@@ -789,6 +875,15 @@ export default {
         this.appendExamId = q?.examId || null;
         this.appendExamTitle = q?.examTitle || "";
       },
+    },
+    previewFilter() {
+      this.previewPage = 1;
+    },
+    selectedSubjectPk() {
+      if (this.parsedPreview?.rows?.length) this.validateCurriculumLive();
+    },
+    "form.lessonId"() {
+      if (this.parsedPreview?.rows?.length) this.validateCurriculumLive();
     },
   },
 
@@ -826,9 +921,15 @@ export default {
       localFileError: "",
       parsedPreview: null,
       previewFilter: "all", // 'all' | 'valid' | 'error'
+      previewPage: 1,
+      previewPageSize: 10,
+      validatingCurriculum: false,
+      curriculumValidationErrors: [],
 
       // Inline Editing State
       editingUid: null,
+      deleteDialogOpen: false,
+      pendingDeleteRow: null,
       editForm: {
         type: "Single Choice",
         text: "",
@@ -839,6 +940,10 @@ export default {
         answer: "1",
         multipleAnswers: ["1"],
         mark: 1,
+        time: 1,
+        unit: "",
+        lesson: "",
+        objective: "",
       },
 
       questionTypes: [
@@ -883,20 +988,26 @@ export default {
       return { unit: this.form.unitId, institution_type: this.form.institution_type || "school" };
     },
 
+    selectedSubjectPk() {
+      if (this.form.institution_type === "university") return this.form.semesterSubjectId || null;
+      if (this.form.institution_type === "institute") return this.form.instituteSubjectId || null;
+      return this.form.subjectId || null;
+    },
+
+    allRowsHaveExcelLesson() {
+      if (!this.parsedPreview?.rows?.length) return false;
+      return this.parsedPreview.rows.every((r) => Boolean((r.lesson || "").trim()));
+    },
+
     isHierarchyValid() {
-      if (this.form.institution_type === "university") {
-        return !!(this.form.semesterSubjectId && this.form.unitId && this.form.lessonId);
-      } else if (this.form.institution_type === "institute") {
-        return !!(this.form.instituteSubjectId && this.form.unitId && this.form.lessonId);
-      } else {
-        return !!(this.form.subjectId && this.form.unitId && this.form.lessonId);
-      }
+      if (!this.selectedSubjectPk) return false;
+      return Boolean(this.form.lessonId || this.allRowsHaveExcelLesson);
     },
 
     isValidToSubmit() {
       const hasValid = this.parsedPreview && this.parsedPreview.validCount > 0;
       const noErrors = this.parsedPreview ? this.parsedPreview.errorCount === 0 : false;
-      return !!(this.isHierarchyValid && hasValid && noErrors && !this.editingUid);
+      return !!(this.isHierarchyValid && hasValid && noErrors && !this.editingUid && !this.validatingCurriculum);
     },
 
     filteredPreviewRows() {
@@ -905,6 +1016,25 @@ export default {
       if (this.previewFilter === "valid") return rows.filter((r) => r.errors.length === 0);
       if (this.previewFilter === "error") return rows.filter((r) => r.errors.length > 0);
       return rows;
+    },
+
+    previewTotalPages() {
+      return Math.max(1, Math.ceil(this.filteredPreviewRows.length / Math.max(1, this.previewPageSize)));
+    },
+
+    paginatedPreviewRows() {
+      const safePage = Math.min(Math.max(1, this.previewPage), this.previewTotalPages);
+      const start = (safePage - 1) * this.previewPageSize;
+      return this.filteredPreviewRows.slice(start, start + this.previewPageSize);
+    },
+
+    previewRangeLabel() {
+      const total = this.filteredPreviewRows.length;
+      if (!total) return "0";
+      const safePage = Math.min(Math.max(1, this.previewPage), this.previewTotalPages);
+      const start = (safePage - 1) * this.previewPageSize + 1;
+      const end = Math.min(total, safePage * this.previewPageSize);
+      return `${start}–${end}`;
     },
 
     inlineChoiceItems() {
@@ -918,6 +1048,14 @@ export default {
       if (this.editForm.opt4) items.push({ title: `4: ${this.editForm.opt4}`, value: "4" });
       else items.push({ title: "الخيار 4", value: "4" });
       return items;
+    },
+
+    deleteDialogMessage() {
+      if (!this.pendingDeleteRow) return "هل أنت متأكد من حذف هذا السؤال من قائمة المعاينة؟";
+      const snippet = (this.pendingDeleteRow.text || "").trim().slice(0, 70);
+      return snippet
+        ? `هل أنت متأكد من حذف السؤال رقم (${this.pendingDeleteRow.rowNum}): «${snippet}${this.pendingDeleteRow.text.length > 70 ? "..." : ""}»؟`
+        : `هل أنت متأكد من حذف السؤال رقم (${this.pendingDeleteRow.rowNum}) من قائمة المعاينة؟`;
     },
   },
 
@@ -1081,84 +1219,7 @@ export default {
 
     // === TEMPLATE DOWNLOAD ===
     downloadTemplate() {
-      const wb = XLSX.utils.book_new();
-      const wsData = [
-        [
-          "نوع السؤال",
-          "نص السؤال",
-          "الخيار 1",
-          "الخيار 2",
-          "الخيار 3",
-          "الخيار 4",
-          "الإجابة الصحيحة",
-          "الدرجة",
-          "مستوى الصعوبة",
-          "مستوى بلوم"
-        ],
-        [
-          "اختيار واحد",
-          "ما هي عاصمة الجمهورية اليمنية؟",
-          "صنعاء",
-          "عدن",
-          "تعز",
-          "مأرب",
-          "1",
-          1,
-          "سهل",
-          "تذكر"
-        ],
-        [
-          "خيارات متعددة",
-          "أي من المدن التالية تعتبر مدناً ساحلية يمنية؟",
-          "عدن",
-          "صنعاء",
-          "المكلا",
-          "ذمار",
-          "1, 3",
-          2,
-          "متوسط",
-          "فهم"
-        ],
-        [
-          "صح وخطأ",
-          "تقع مدينة صنعاء التاريخية في قارة آسيا.",
-          "",
-          "",
-          "",
-          "",
-          "صح",
-          1,
-          "سهل",
-          "تذكر"
-        ],
-        [
-          "مقالي",
-          "اشرح الأهمية الاستراتيجية لموقع مضيق باب المندب للتجارة الدولية.",
-          "",
-          "",
-          "",
-          "",
-          "ممر مائي استراتيجي يربط البحر الأحمر بالمحيط الهندي...",
-          3,
-          "صعب",
-          "تحليل"
-        ]
-      ];
-      const ws = XLSX.utils.aoa_to_sheet(wsData);
-      ws["!cols"] = [
-        { wch: 16 },
-        { wch: 45 },
-        { wch: 18 },
-        { wch: 18 },
-        { wch: 18 },
-        { wch: 18 },
-        { wch: 20 },
-        { wch: 10 },
-        { wch: 14 },
-        { wch: 14 }
-      ];
-      XLSX.utils.book_append_sheet(wb, ws, "الأسئلة");
-      XLSX.writeFile(wb, "Universal_Questions_Template.xlsx");
+      downloadUniversalQuestionsTemplate();
     },
 
     // === PARSE EXCEL ===
@@ -1167,154 +1228,18 @@ export default {
       try {
         const data = await file.arrayBuffer();
         const workbook = XLSX.read(data, { type: "array" });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
         const rawJson = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-
         if (!rawJson || rawJson.length < 2) {
           this.parsedPreview = null;
           this.$alert("errorData", { message: "الملف فارغ أو لا يحتوي على صفوف صالحة." });
           return;
         }
-
-        const headers = (rawJson[0] || []).map((h) => String(h || "").trim().toLowerCase());
-        let typeIdx = -1;
-        let qIdx = -1;
-        let sectionIdx = -1;
-        let opt1Idx = -1;
-        let opt2Idx = -1;
-        let opt3Idx = -1;
-        let opt4Idx = -1;
-        let ansIdx = -1;
-        let markIdx = -1;
-
-        const optIndices = [];
-        headers.forEach((h, idx) => {
-          if (h.includes("فقرة") || h.includes("section")) sectionIdx = idx;
-          else if (h.includes("نوع") || h.includes("type")) typeIdx = idx;
-          else if (h.includes("نص") || h.includes("سؤال") || h.includes("content") || h.includes("question")) qIdx = idx;
-
-          const isBareOpt = ["1", "2", "3", "4", "أ", "ب", "ج", "د", "a", "b", "c", "d"].includes(h);
-          const isOpt = isBareOpt || h.includes("خيار") || h.includes("بديل") || h.includes("option") || h.includes("opt");
-          if (isOpt) {
-            optIndices.push(idx);
-            if (h === "1" || h === "أ" || h === "a" || h.includes("1") || h.includes("اول") || h.includes("أول") || h.includes("first")) opt1Idx = idx;
-            else if (h === "2" || h === "ب" || h === "b" || h.includes("2") || h.includes("ثاني") || h.includes("ثان") || h.includes("second")) opt2Idx = idx;
-            else if (h === "3" || h === "ج" || h === "c" || h.includes("3") || h.includes("ثالث") || h.includes("third")) opt3Idx = idx;
-            else if (h === "4" || h === "د" || h === "d" || h.includes("4") || h.includes("رابع") || h.includes("fourth")) opt4Idx = idx;
-          }
-
-          if (h.includes("صحيحة") || h.includes("إجابة") || h.includes("مرجعية") || h.includes("answer") || h.includes("correct")) ansIdx = idx;
-          else if (h.includes("درجة") || h.includes("mark") || h.includes("score")) markIdx = idx;
-        });
-
-        // Fallback for options
-        if (opt1Idx === -1 && optIndices.length >= 1) opt1Idx = optIndices[0];
-        if (opt2Idx === -1 && optIndices.length >= 2) opt2Idx = optIndices[1];
-        if (opt3Idx === -1 && optIndices.length >= 3) opt3Idx = optIndices[2];
-        if (opt4Idx === -1 && optIndices.length >= 4) opt4Idx = optIndices[3];
-
-        // Positional fallbacks for standard template
-        if (typeIdx === -1 && qIdx === -1) {
-          typeIdx = 0;
-          qIdx = 1;
-        } else if (qIdx === -1 && typeIdx === 0) {
-          qIdx = 1;
-        } else if (qIdx === -1) {
-          qIdx = 0;
-        }
-
-        if (opt1Idx === -1) opt1Idx = qIdx + 1;
-        if (opt2Idx === -1) opt2Idx = qIdx + 2;
-        if (opt3Idx === -1) opt3Idx = qIdx + 3;
-        if (opt4Idx === -1) opt4Idx = qIdx + 4;
-        if (ansIdx === -1) ansIdx = opt4Idx + 1;
-        if (markIdx === -1) markIdx = ansIdx + 1;
-
-        const previewRows = [];
-        let counter = 1;
-
-        for (let i = 1; i < rawJson.length; i++) {
-          const row = rawJson[i];
-          if (!row || row.length === 0) continue;
-
-          // Skip header repetition or empty lines
-          const isAllEmpty = row.every((c) => c === undefined || c === null || String(c).trim() === "");
-          if (isAllEmpty) continue;
-
-          const rawText = qIdx >= 0 && qIdx < row.length ? String(row[qIdx] || "").trim() : "";
-          if (rawText.startsWith("نص السؤال") || rawText.startsWith("نوع السؤال")) continue;
-
-          const rawType = typeIdx >= 0 && typeIdx < row.length ? String(row[typeIdx] || "").trim().toLowerCase() : "";
-          const rawSection = sectionIdx >= 0 && sectionIdx < row.length ? String(row[sectionIdx] || "").trim().toLowerCase() : "";
-          const opt1 = opt1Idx >= 0 && opt1Idx < row.length ? String(row[opt1Idx] || "").trim() : "";
-          const opt2 = opt2Idx >= 0 && opt2Idx < row.length ? String(row[opt2Idx] || "").trim() : "";
-          const opt3 = opt3Idx >= 0 && opt3Idx < row.length ? String(row[opt3Idx] || "").trim() : "";
-          const opt4 = opt4Idx >= 0 && opt4Idx < row.length ? String(row[opt4Idx] || "").trim() : "";
-          const rawAns = ansIdx >= 0 && ansIdx < row.length ? String(row[ansIdx] || "").trim() : "";
-          const rawMark = markIdx >= 0 && markIdx < row.length ? parseFloat(row[markIdx]) || 1 : 1;
-
-          const hasAnyOptions = Boolean(opt1 || opt2 || opt3 || opt4);
-          const ansLower = rawAns.toLowerCase();
-          const sectionIndicatesTF = rawSection.includes("(ص)") || rawSection.includes("صح") || rawSection.includes("الخطأ") || rawSection.includes("صواب");
-
-          let determinedType = "Single Choice";
-          let normalizedAns = rawAns;
-          if (rawType.includes("صح") || rawType.includes("true") || rawType.includes("صواب") || rawType === "tf" || rawType === "t/f") {
-            determinedType = "True/False";
-          } else if (rawType.includes("متعدد") || rawType.includes("multiple")) {
-            determinedType = "Multiple Choice";
-          } else if (rawType.includes("مقال") || rawType.includes("essay")) {
-            determinedType = "Essay";
-          } else if (rawType.includes("واحد") || rawType.includes("single")) {
-            determinedType = "Single Choice";
-          } else {
-            if (["صح", "صواب", "نعم", "true", "خطأ", "خطا", "لا", "false", "ص", "خ"].includes(ansLower)) {
-              determinedType = "True/False";
-            } else if (!hasAnyOptions && (sectionIndicatesTF || ["1", "2", "0", "t", "f"].includes(ansLower))) {
-              determinedType = "True/False";
-            } else if (ansLower.includes(",") || ansLower.includes("،") || ansLower.includes(";")) {
-              determinedType = "Multiple Choice";
-            } else if (ansLower.length > 3 && isNaN(Number(ansLower)) && !opt1 && !opt2) {
-              determinedType = "Essay";
-            } else {
-              determinedType = "Single Choice";
-            }
-          }
-
-          if (determinedType === "True/False") {
-            if (["1", "صح", "صواب", "نعم", "true", "ص", "t"].includes(ansLower)) {
-              normalizedAns = "صح";
-            } else if (["2", "0", "خطأ", "خطا", "لا", "false", "خ", "f"].includes(ansLower)) {
-              normalizedAns = "خطأ";
-            }
-          }
-
-          // If True/False or Essay, options are cleared
-          const finalOpt1 = (determinedType === "True/False" || determinedType === "Essay") ? "" : opt1;
-          const finalOpt2 = (determinedType === "True/False" || determinedType === "Essay") ? "" : opt2;
-          const finalOpt3 = (determinedType === "True/False" || determinedType === "Essay") ? "" : opt3;
-          const finalOpt4 = (determinedType === "True/False" || determinedType === "Essay") ? "" : opt4;
-
-          const rowObj = {
-            uid: `row_${Date.now()}_${counter}_${Math.random().toString(36).substring(2, 6)}`,
-            rowNum: counter++,
-            text: rawText,
-            type: determinedType,
-            opt1: finalOpt1,
-            opt2: finalOpt2,
-            opt3: finalOpt3,
-            opt4: finalOpt4,
-            answer: normalizedAns,
-            mark: rawMark,
-            errors: [],
-          };
-
-          this.validateRow(rowObj);
-          previewRows.push(rowObj);
-        }
-
+        const previewRows = parseQuestionImportSheet(rawJson);
+        previewRows.forEach((rowObj) => this.validateRow(rowObj));
+        this.previewPage = 1;
         this.syncParsedPreview(previewRows);
+        await this.validateCurriculumLive();
       } catch (err) {
         console.error("Parse excel error:", err);
         this.$alert("errorData", { message: "حدث خطأ أثناء قراءة ملف الإكسل. يرجى مراجعة محتوى الملف." });
@@ -1334,8 +1259,56 @@ export default {
       if (!rowObj.answer || !String(rowObj.answer).trim()) {
         errors.push("no_answer");
       }
+      const numMark = Number(rowObj.mark);
+      if (isNaN(numMark) || numMark <= 0) {
+        errors.push("invalid_mark");
+      }
+      if (Array.isArray(rowObj.curriculumErrors) && rowObj.curriculumErrors.length) {
+        errors.push(...rowObj.curriculumErrors);
+      }
       rowObj.errors = errors;
       return errors.length === 0;
+    },
+
+    async validateCurriculumLive() {
+      if (!this.parsedPreview?.rows?.length || !this.selectedSubjectPk) {
+        this.curriculumValidationErrors = [];
+        return;
+      }
+      const hasAnyCurr = this.parsedPreview.rows.some((r) => (r.unit || r.lesson || r.objective));
+      if (!hasAnyCurr && this.form.lessonId) {
+        this.curriculumValidationErrors = [];
+        this.parsedPreview.rows.forEach((r) => { r.curriculumErrors = []; });
+        this.syncParsedPreview(this.parsedPreview.rows);
+        return;
+      }
+      this.validatingCurriculum = true;
+      try {
+        const res = await bankService.validateImportCurriculum({
+          institution_type: this.form.institution_type || "school",
+          subject_id: this.selectedSubjectPk,
+          fk_lesson: this.form.lessonId || null,
+          rows: this.parsedPreview.rows.map((r) => ({
+            unit: r.unit || "",
+            lesson: r.lesson || "",
+            objective: r.objective || "",
+          })),
+        });
+        this.curriculumValidationErrors = res?.errors || [];
+        (res?.results || []).forEach((item) => {
+          const row = this.parsedPreview.rows[item.row_index];
+          if (!row) return;
+          row.resolvedUnitName = item.unit_name || "";
+          row.resolvedLessonName = item.lesson_name || "";
+          row.resolvedObjectiveLabel = item.objective_label || "";
+          row.curriculumErrors = item.errors || [];
+        });
+        this.syncParsedPreview(this.parsedPreview.rows);
+      } catch (err) {
+        console.warn("Curriculum validation failed:", err);
+      } finally {
+        this.validatingCurriculum = false;
+      }
     },
 
     syncParsedPreview(rows) {
@@ -1361,22 +1334,11 @@ export default {
     },
 
     getTypeText(type) {
-      const map = {
-        "Single Choice": "اختيار واحد",
-        "Multiple Choice": "خيارات متعددة",
-        "True/False": "صح وخطأ",
-        Essay: "مقالي",
-      };
-      return map[type] || type || "-";
+      return getImportTypeText(type);
     },
 
     errorLabel(code) {
-      const map = {
-        no_text: "نص السؤال غير مكتوب",
-        missing_options: "الخيارات 1 و 2 مطلوبة",
-        no_answer: "الإجابة الصحيحة غير محددة",
-      };
-      return map[code] || "بيانات ناقصة";
+      return getImportErrorLabel(code);
     },
 
     // === INLINE EDITING ===
@@ -1402,6 +1364,10 @@ export default {
         answer: row.answer || (row.type === "True/False" ? "صح" : "1"),
         multipleAnswers: multipleAnswers,
         mark: row.mark || 1,
+        time: row.time || 1,
+        unit: row.unit || "",
+        lesson: row.lesson || "",
+        objective: row.objective || "",
       };
     },
 
@@ -1432,10 +1398,15 @@ export default {
         row.answer = String(this.editForm.answer || "").trim();
       }
 
-      row.mark = Number(this.editForm.mark) || 1;
+      row.mark = Number(this.editForm.mark) || 0;
+      row.time = Math.max(1, parseInt(this.editForm.time, 10) || 1);
+      row.unit = (this.editForm.unit || "").trim();
+      row.lesson = (this.editForm.lesson || "").trim();
+      row.objective = (this.editForm.objective || "").trim();
 
       this.syncParsedPreview(this.parsedPreview.rows);
       this.editingUid = null;
+      this.validateCurriculumLive();
     },
 
     onInlineTypeChange(newType) {
@@ -1456,11 +1427,22 @@ export default {
       }
     },
 
-    deleteRow(row) {
-      if (!this.parsedPreview || !this.parsedPreview.rows) return;
+    requestDeleteRow(row) {
+      this.pendingDeleteRow = row;
+      this.deleteDialogOpen = true;
+    },
+
+    confirmDeleteRow() {
+      const row = this.pendingDeleteRow;
+      this.pendingDeleteRow = null;
+      if (!row || !this.parsedPreview || !this.parsedPreview.rows) return;
       const filtered = this.parsedPreview.rows.filter((r) => r.uid !== row.uid);
       if (this.editingUid === row.uid) this.editingUid = null;
       this.syncParsedPreview(filtered);
+      if (this.previewPage > this.previewTotalPages) {
+        this.previewPage = this.previewTotalPages;
+      }
+      this.$alert("success", { message: "تم حذف السؤال من قائمة المعاينة." });
     },
 
     addNewRow() {
@@ -1520,7 +1502,8 @@ export default {
         formData.append("file", this.selectedFile);
       }
       formData.append("institution_type", this.form.institution_type || "school");
-      formData.append("fk_lesson", this.form.lessonId);
+      if (this.selectedSubjectPk) formData.append("subject_id", this.selectedSubjectPk);
+      if (this.form.lessonId) formData.append("fk_lesson", this.form.lessonId);
       formData.append("questions", JSON.stringify(questionsToImport));
 
       this.isSubmitting = true;
@@ -1547,142 +1530,4 @@ export default {
 };
 </script>
 
-<style scoped>
-.qb-import-container {
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.qb-import-shell {
-  border-color: rgba(var(--v-border-color), 0.16) !important;
-  box-shadow: 0 2px 14px rgba(15, 23, 42, 0.04);
-}
-
-.qb-import-tabs-bar {
-  background: rgba(var(--v-theme-on-surface), 0.04);
-  box-shadow: inset 0 -1px 0 rgba(var(--v-border-color), 0.14);
-}
-
-.qb-import-tab {
-  letter-spacing: 0 !important;
-  font-size: 0.92rem !important;
-  text-transform: none !important;
-  border-radius: 0 !important;
-  color: rgba(var(--v-theme-on-surface), 0.68);
-  transition: background-color 0.18s ease, color 0.18s ease;
-}
-
-.qb-import-tab + .qb-import-tab {
-  border-inline-start: 1px solid rgba(var(--v-border-color), 0.12);
-}
-
-.qb-import-tab.v-tab--selected {
-  background: rgb(var(--v-theme-surface));
-  color: rgb(var(--v-theme-primary));
-  font-weight: 800 !important;
-  position: relative;
-  z-index: 1;
-  box-shadow: inset 0 3px 0 0 rgb(var(--v-theme-primary));
-}
-
-.qb-import-workspace {
-  background: rgb(var(--v-theme-surface));
-}
-
-/* Official Upload Dropzone */
-.upload-dropzone {
-  background: #f8fafc;
-  border: 2px dashed #cbd5e1;
-  cursor: pointer;
-  min-height: 180px;
-  transition: all 0.2s ease;
-}
-
-.upload-dropzone:hover, .upload-dropzone.is-dragover {
-  border-color: rgb(var(--v-theme-primary));
-  background: rgba(var(--v-theme-primary), 0.04);
-}
-
-/* Official Data Table */
-.table-wrapper {
-  background: rgb(var(--v-theme-surface));
-  max-height: 480px;
-  overflow: auto;
-}
-
-.preview-data-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.preview-data-table thead tr th {
-  background: #f8fafc !important;
-  color: #475569 !important;
-  font-weight: 600 !important;
-  font-size: 0.8125rem !important;
-  border-bottom: 1px solid #e2e8f0 !important;
-  padding: 8px 10px !important;
-  white-space: nowrap;
-  position: sticky;
-  top: 0;
-  z-index: 2;
-}
-
-.preview-data-table tbody tr td {
-  border-bottom: 1px solid #f1f5f9;
-  padding: 6px 10px !important;
-  font-size: 0.8125rem;
-}
-
-.preview-data-table tbody tr:hover {
-  background: #f8fafc;
-}
-
-/* Editing Row Highlight */
-.preview-data-table tbody tr.editing-row {
-  background: #f0f7ff !important;
-}
-
-.editing-subrow td {
-  background: #f8fafc !important;
-}
-
-/* Table Inline Input Styling */
-.table-inline-input :deep(.v-field__input) {
-  padding: 4px 8px !important;
-  font-size: 0.8125rem !important;
-  min-height: 32px !important;
-}
-
-.table-inline-input :deep(.v-field) {
-  border-radius: 6px !important;
-  background: #ffffff !important;
-}
-
-/* Official Clean Status Badges */
-.status-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.status-valid {
-  background: #ecfdf5;
-  color: #059669;
-  border: 1px solid #a7f3d0;
-}
-
-.status-invalid {
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-}
-
-/* Gap Utilities */
-.gap-1 { gap: 4px; }
-.gap-2 { gap: 8px; }
-.gap-3 { gap: 12px; }
-.gap-4 { gap: 16px; }
-</style>
+<style scoped src="./QuestionImportView.css"></style>
