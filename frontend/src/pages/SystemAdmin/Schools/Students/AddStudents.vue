@@ -8,42 +8,37 @@
     <v-form ref="form" @submit.prevent="handleSubmit">
       <div class="add-student-form">
         <!-- ── نوع المؤسسة التعليمية ── -->
-        <div class="sector-tabs-card" role="tablist" aria-label="نوع المؤسسة التعليمية">
-          <button
-            type="button"
-            role="tab"
-            class="sector-tab-item"
-            :aria-selected="studentType === 'school'"
-            :class="{ 'is-active': studentType === 'school' }"
-            @click="onStudentTypeChange('school')"
-          >
-            <span class="sector-tab-icon"><v-icon size="19">mdi-school-outline</v-icon></span>
-            <span class="sector-tab-title">التعليم الأساسي والثانوي</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            class="sector-tab-item"
-            :aria-selected="studentType === 'university'"
-            :class="{ 'is-active': studentType === 'university' }"
-            @click="onStudentTypeChange('university')"
-          >
-            <span class="sector-tab-icon"><v-icon size="19">mdi-town-hall</v-icon></span>
-            <span class="sector-tab-title">الجامعات والكليات</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            class="sector-tab-item"
-            :aria-selected="studentType === 'institute'"
-            :class="{ 'is-active': studentType === 'institute' }"
-            @click="onStudentTypeChange('institute')"
-          >
-            <span class="sector-tab-icon"><v-icon size="19">mdi-certificate-outline</v-icon></span>
-            <span class="sector-tab-title">المعاهد ومراكز التدريب</span>
-          </button>
+        <div class="form-panel">
+          <div class="panel-title"><v-icon size="16" color="primary">mdi-office-building-outline</v-icon><span>نوع المؤسسة التعليمية</span></div>
+          <div class="segmented-control sector-segmented w-100" role="tablist" aria-label="نوع المؤسسة التعليمية">
+            <button
+              type="button"
+              class="d-inline-flex align-center justify-center gap-2 flex-grow-1"
+              :class="{ active: studentType === 'school' }"
+              @click="selectStudentType('school')"
+            >
+              <v-icon size="20">mdi-school-outline</v-icon>
+              <span>المدارس</span>
+            </button>
+            <button
+              type="button"
+              class="d-inline-flex align-center justify-center gap-2 flex-grow-1"
+              :class="{ active: studentType === 'university' }"
+              @click="selectStudentType('university')"
+            >
+              <v-icon size="20">mdi-town-hall</v-icon>
+              <span>الجامعات</span>
+            </button>
+            <button
+              type="button"
+              class="d-inline-flex align-center justify-center gap-2 flex-grow-1"
+              :class="{ active: studentType === 'institute' }"
+              @click="selectStudentType('institute')"
+            >
+              <v-icon size="20">mdi-certificate-outline</v-icon>
+              <span>المعاهد</span>
+            </button>
+          </div>
         </div>
 
         <!-- ── 1. البيانات الأساسية والشخصية + صورة الطالب ── -->
@@ -115,7 +110,7 @@
         </div>
 
         <div v-if="studentType === 'university'" class="form-panel">
-          <div class="panel-title"><v-icon size="16" color="primary">mdi-domain</v-icon><span>القيد والتصنيف الأكاديمي (جامعي)</span></div>
+          <div class="panel-title"><v-icon size="16" color="primary">mdi-town-hall</v-icon><span>القيد والتصنيف الأكاديمي (جامعي)</span></div>
           <v-row dense>
             <auto-list v-model="data.university_college" name="College" placeholder="اختر الكلية الجامعية" label="الكلية الجامعية" cols="3" :add="false" hideDetails="auto" @update:model-value="onCollegeChange" />
             <auto-list v-model="data.university_department" name="DepartmentByCollege" :param="data.university_college" :placeholder="data.university_college ? 'اختر القسم الأكاديمي' : 'اختر الكلية أولاً'" label="القسم الأكاديمي" cols="3" :add="false" :disabled="!data.university_college" hideDetails="auto" @update:model-value="data.university_specialization = null" />
@@ -125,7 +120,7 @@
         </div>
 
         <div v-if="studentType === 'institute'" class="form-panel">
-          <div class="panel-title"><v-icon size="16" color="primary">mdi-tools</v-icon><span>القيد والتصنيف الأكاديمي (معاهد وتدريب)</span></div>
+          <div class="panel-title"><v-icon size="16" color="primary">mdi-certificate-outline</v-icon><span>القيد والتصنيف الأكاديمي (معاهد وتدريب)</span></div>
           <v-row dense>
             <auto-list v-model="data.institute_field" name="InstituteField" placeholder="اختر المجال المهني / التقني" label="المجال المهني / التقني" cols="3" :add="false" hideDetails="auto" @update:model-value="onInstituteFieldChange" />
             <auto-list v-model="data.institute_education_system" name="InstituteEducationSystem" :param="data.institute_field" :placeholder="data.institute_field ? 'اختر نظام التعليم' : 'اختر المجال أولاً'" label="نظام التعليم والتدريب" cols="3" :add="false" :disabled="!data.institute_field" hideDetails="auto" />
@@ -294,9 +289,13 @@ export default {
     },
   },
   methods: {
-    onStudentTypeChange(newType) {
-      if (this.isInitializing || !newType || this.studentType === newType) return;
+    selectStudentType(newType) {
+      if (this.studentType === newType) return;
       this.studentType = newType;
+      this.onStudentTypeChange(newType);
+    },
+    onStudentTypeChange(newType) {
+      if (this.isInitializing) return;
       this.data.organization = null;
       if (newType !== 'school') this.data.directorate = null;
       if (newType !== 'school') {
@@ -426,6 +425,36 @@ export default {
 .gap-1 { gap: 4px; }
 .gap-2 { gap: 8px; }
 .min-w-0 { min-width: 0; }
+.segmented-control {
+  display: flex;
+  flex-wrap: wrap;
+  background: rgb(var(--v-theme-background));
+  border: 1px solid rgba(var(--v-border-color), 0.14);
+  padding: 4px;
+  border-radius: 10px;
+  gap: 4px;
+}
+.segmented-control button {
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 8px 18px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.68);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.segmented-control button:not(.active):hover {
+  color: rgb(var(--v-theme-on-surface));
+  background: rgba(var(--v-theme-on-surface), 0.04);
+}
+.segmented-control button.active {
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-primary));
+  border-color: rgba(var(--v-theme-primary), 0.18);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
 .add-student-form {
   max-height: calc(100vh - 210px);
   overflow-y: auto;
@@ -434,76 +463,6 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.sector-tabs-card {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  background: rgb(var(--v-theme-surface));
-  border: 1px solid rgba(var(--v-border-color), 0.14);
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-}
-.sector-tab-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 11px 14px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-.sector-tab-item + .sector-tab-item {
-  border-inline-start: 1px solid rgba(var(--v-border-color), 0.1);
-}
-.sector-tab-item::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: 3px;
-  background: rgb(var(--v-theme-primary));
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-.sector-tab-item:hover:not(.is-active) {
-  background: rgba(var(--v-theme-primary), 0.03);
-}
-.sector-tab-item.is-active {
-  background: rgba(var(--v-theme-primary), 0.06);
-}
-.sector-tab-item.is-active::after {
-  opacity: 1;
-}
-.sector-tab-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  background: rgba(var(--v-theme-on-surface), 0.05);
-  color: rgba(var(--v-theme-on-surface), 0.62);
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-.sector-tab-item.is-active .sector-tab-icon {
-  background: rgba(var(--v-theme-primary), 0.14);
-  color: rgb(var(--v-theme-primary));
-}
-.sector-tab-title {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: rgba(var(--v-theme-on-surface), 0.82);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sector-tab-item.is-active .sector-tab-title {
-  color: rgb(var(--v-theme-primary));
 }
 .form-panel {
   padding: 12px;
@@ -532,9 +491,6 @@ export default {
 }
 .student-photo-card :deep(.main-image .v-img__img) { object-fit: contain !important; background: rgb(var(--v-theme-surface)); }
 @media (max-width: 760px) {
-  .sector-tabs-card { grid-template-columns: 1fr; }
-  .sector-tab-item { justify-content: flex-start; }
-  .sector-tab-item + .sector-tab-item { border-inline-start: none; border-top: 1px solid rgba(var(--v-border-color), 0.1); }
   .personal-section-grid { flex-direction: column; align-items: center; }
   .student-photo-card { width: 100%; }
 }
