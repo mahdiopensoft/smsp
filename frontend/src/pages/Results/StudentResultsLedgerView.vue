@@ -39,9 +39,9 @@
           cols="2"
         />
         <v-col cols="12" md="2" class="d-flex justify-end py-2">
-          <custom-btn
-            label="تصفية"
-            icon="filter-outline"
+          <custom-btn type="filter"
+            label="فلترة"
+
             color="primary"
             :loading="filtering"
             :click="applyFilters"

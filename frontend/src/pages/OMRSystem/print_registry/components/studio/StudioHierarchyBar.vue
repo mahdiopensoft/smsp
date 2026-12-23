@@ -40,9 +40,8 @@
           :click="() => { $emit('update:showHierarchyFilters', !showHierarchyFilters) }"
         />
         <custom-btn
-          type="show"
-          label="تفريغ الفلاتر"
-          icon="mdi-filter-remove-outline"
+          label="الغاء فلترة"
+          icon="filter-off"
           color="error"
           variant="tonal"
           class="font-weight-bold"

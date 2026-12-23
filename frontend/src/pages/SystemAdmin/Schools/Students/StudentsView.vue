@@ -4,42 +4,57 @@
     <add-students v-model="drawer" :data="data" :getData="getData" />
     <quick-edit-student-dialog v-model="editDialog" :student="editStudentData" :getData="getData" />
 
+    <!-- ── Official Sector Tabs Bar ── -->
+    <div class="sector-tabs-card mb-4" role="tablist" aria-label="القطاع التعليمي">
+      <button
+        type="button"
+        role="tab"
+        class="sector-tab-item"
+        :aria-selected="filterInstitutionType === 'school'"
+        :class="{ 'is-active': filterInstitutionType === 'school' }"
+        @click="onInstitutionTypeChange('school')"
+      >
+        <span class="sector-tab-icon"><v-icon size="20">mdi-school-outline</v-icon></span>
+        <span class="sector-tab-text">
+          <span class="sector-tab-title">مدارس التعليم العام</span>
+          <span class="sector-tab-sub">التعليم الأساسي والثانوي</span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        class="sector-tab-item"
+        :aria-selected="filterInstitutionType === 'university'"
+        :class="{ 'is-active': filterInstitutionType === 'university' }"
+        @click="onInstitutionTypeChange('university')"
+      >
+        <span class="sector-tab-icon"><v-icon size="20">mdi-town-hall</v-icon></span>
+        <span class="sector-tab-text">
+          <span class="sector-tab-title">الجامعات والكليات</span>
+          <span class="sector-tab-sub">التعليم العالي والأكاديمي</span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        class="sector-tab-item"
+        :aria-selected="filterInstitutionType === 'institute'"
+        :class="{ 'is-active': filterInstitutionType === 'institute' }"
+        @click="onInstitutionTypeChange('institute')"
+      >
+        <span class="sector-tab-icon"><v-icon size="20">mdi-certificate-outline</v-icon></span>
+        <span class="sector-tab-text">
+          <span class="sector-tab-title">المعاهد ومراكز التدريب</span>
+          <span class="sector-tab-sub">التعليم المهني والتقني</span>
+        </span>
+      </button>
+    </div>
+
     <!-- ── Comprehensive Filters Bar ── -->
     <filter-fields label="خيارات التصفية الأكاديمية والهرمية لسجلات الطلاب" class="main-card border-0 pa-5 rounded-2xl mb-6 elevation-1">
       <v-row dense class="align-start">
-        <!-- 1. نوع المؤسسة التعليمية (مدارس / جامعات / معاهد) -->
-        <v-col cols="12" class="mb-3 d-flex align-center">
-          <div class="segmented-control sector-segmented" role="tablist" aria-label="تصفية حسب القطاع التعليمي">
-            <button
-              type="button"
-              class="d-inline-flex align-center gap-2"
-              :class="{ active: filterInstitutionType === 'school' }"
-              @click="onInstitutionTypeChange('school')"
-            >
-              <v-icon size="16">mdi-school-outline</v-icon>
-              <span>المدارس</span>
-            </button>
-            <button
-              type="button"
-              class="d-inline-flex align-center gap-2"
-              :class="{ active: filterInstitutionType === 'university' }"
-              @click="onInstitutionTypeChange('university')"
-            >
-              <v-icon size="16">mdi-town-hall</v-icon>
-              <span>الجامعات</span>
-            </button>
-            <button
-              type="button"
-              class="d-inline-flex align-center gap-2"
-              :class="{ active: filterInstitutionType === 'institute' }"
-              @click="onInstitutionTypeChange('institute')"
-            >
-              <v-icon size="16">mdi-certificate-outline</v-icon>
-              <span>المعاهد</span>
-            </button>
-          </div>
-        </v-col>
-
         <!-- 2. المحافظة والمديرية والمؤسسة التعليمية -->
         <v-col cols="12" sm="6" md="3">
           <auto-list
@@ -267,21 +282,21 @@
         <!-- أزرار الإجراءات -->
         <v-col cols="auto" class="d-flex align-start align-self-start gap-2 py-2">
           <custom-btn
-            type="show"
-            label="تصفية النتائج"
+            type="filter"
+            label="فلترة"
             color="primary"
-            icon="mdi-filter"
+
             class="px-5"
             style="height: 40px;"
             :click="applyFilters"
           />
           <custom-btn
-            type="cancel_filter"
+            icon="filter-off"
             :click="resetFilters"
             variant="tonal"
             color="error"
-            label="تفريغ الفلاتر"
-            icon="mdi-filter-off"
+            label="الغاء فلترة"
+
             style="height: 40px;"
           />
         </v-col>
@@ -1613,36 +1628,116 @@ export default {
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
 }
 
-.segmented-control {
-  display: inline-flex;
-  flex-wrap: wrap;
-  background: rgb(var(--v-theme-background));
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-  padding: 4px;
-  border-radius: 12px;
-  gap: 2px;
+.sector-tabs-card {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(var(--v-border-color), 0.14);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
 
-.segmented-control button {
+.sector-tab-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px 18px;
   border: none;
   background: transparent;
-  padding: 7px 16px;
-  font-size: 0.84rem;
-  font-weight: 700;
-  color: rgba(var(--v-theme-on-surface), 0.7);
-  border-radius: 8px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  text-align: start;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-.segmented-control button:not(.active):hover {
-  color: rgb(var(--v-theme-on-surface));
+.sector-tab-item + .sector-tab-item {
+  border-inline-start: 1px solid rgba(var(--v-border-color), 0.1);
 }
 
-.segmented-control button.active {
-  background: rgb(var(--v-theme-surface));
+.sector-tab-item::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgb(var(--v-theme-primary));
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.sector-tab-item:hover:not(.is-active) {
+  background: rgba(var(--v-theme-primary), 0.03);
+}
+
+.sector-tab-item.is-active {
+  background: rgba(var(--v-theme-primary), 0.06);
+}
+
+.sector-tab-item.is-active::after {
+  opacity: 1;
+}
+
+.sector-tab-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  color: rgba(var(--v-theme-on-surface), 0.62);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.sector-tab-item.is-active .sector-tab-icon {
+  background: rgba(var(--v-theme-primary), 0.14);
   color: rgb(var(--v-theme-primary));
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.sector-tab-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sector-tab-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.82);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sector-tab-item.is-active .sector-tab-title {
+  color: rgb(var(--v-theme-primary));
+}
+
+.sector-tab-sub {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: rgba(var(--v-theme-on-surface), 0.52);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 768px) {
+  .sector-tabs-card {
+    grid-template-columns: 1fr;
+  }
+  .sector-tab-item {
+    justify-content: flex-start;
+  }
+  .sector-tab-item + .sector-tab-item {
+    border-inline-start: none;
+    border-top: 1px solid rgba(var(--v-border-color), 0.1);
+  }
 }
 
 .profile-header-card {

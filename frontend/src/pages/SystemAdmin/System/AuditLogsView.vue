@@ -57,18 +57,18 @@
         <!-- Filter Actions -->
         <v-col cols="auto" class="d-flex align-center gap-2">
           <custom-btn
-            type="show"
-            label="تصفية السجل"
+            type="filter"
+            label="فلترة"
             color="primary"
             class="font-weight-bold px-6 mb-6"
             :click="loadData"
           />
           <custom-btn
-            type="cancel_filter"
+            icon="filter-off"
             :click="resetFilters"
             variant="tonal"
             color="error"
-            label="تفريغ الفلاتر"
+            label="الغاء فلترة"
             class="font-weight-bold mb-6"
           />
         </v-col>

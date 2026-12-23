@@ -12,9 +12,9 @@
           cols="6"
         />
         <v-col cols="12" md="2" class="d-flex justify-start py-2">
-          <custom-btn
-            label="تصفية"
-            icon="filter-outline"
+          <custom-btn type="filter"
+            label="فلترة"
+
             color="primary"
             :loading="filtering"
             :click="applyFilter"

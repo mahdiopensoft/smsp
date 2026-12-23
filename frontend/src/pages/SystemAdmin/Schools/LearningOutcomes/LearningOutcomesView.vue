@@ -180,15 +180,15 @@
 
         <v-col cols="auto" class="d-flex align-center gap-2">
           <custom-btn
-            type="show"
-            label="تصفية"
+            type="filter"
+            label="فلترة"
             color="primary"
             class="font-weight-bold mb-6"
             :click="applyFilters"
           />
           <custom-btn
-            type="cancel_filter"
-            label="تفريغ"
+            icon="filter-off"
+            label="الغاء فلترة"
             variant="tonal"
             color="error"
             class="font-weight-bold mb-6"

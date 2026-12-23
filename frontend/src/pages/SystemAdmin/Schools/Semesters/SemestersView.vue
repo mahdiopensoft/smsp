@@ -30,18 +30,18 @@
         <!-- Filter Actions -->
         <v-col cols="auto" class="d-flex align-start align-self-start gap-2 py-2">
           <custom-btn
-            type="show"
-            label="تصفية"
+            type="filter"
+            label="فلترة"
             color="primary"
             style="height: 40px;"
             :click="applyFilters"
           />
           <custom-btn
-            type="cancel_filter"
+            icon="filter-off"
             :click="resetFilters"
             variant="tonal"
             color="error"
-            label="تفريغ"
+            label="الغاء فلترة"
             style="height: 40px;"
           />
         </v-col>

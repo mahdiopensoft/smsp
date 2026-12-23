@@ -698,7 +698,7 @@
             </v-btn>
             <v-btn v-else-if="appliedSearch || statusFilter !== 'all'" variant="tonal" color="primary" class="action-btn-premium" @click="resetAllFilters">
               <v-icon icon="mdi-filter-off-outline" start></v-icon>
-              إعادة ضبط الفلاتر
+              الغاء فلترة
             </v-btn>
           </div>
         </v-col>

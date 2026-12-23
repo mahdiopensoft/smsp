@@ -400,11 +400,11 @@
             <custom-btn
               type="show"
               :isIcon="true"
-              label="إلغاء جميع الفلاتر"
+              label="الغاء فلترة"
               icon="mdi-filter-off-outline"
               color="secondary"
               variant="tonal"
-              title="إلغاء جميع الفلاتر"
+              title="الغاء فلترة"
               :click="resetStage3Filters"
             />
           </v-col>

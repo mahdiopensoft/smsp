@@ -46,17 +46,17 @@
       <!-- 4. أزرار إجراءات الفلترة الموحدة -->
       <v-col cols="auto" class="d-flex align-center gap-2 mb-6">
         <custom-btn
-          type="show"
-          label="عرض"
+          type="filter"
+          label="فلترة"
           color="primary"
           class="font-weight-bold px-5"
           :click="() => $emit('apply')"
         />
         <custom-btn
-          type="cancel_filter"
+          icon="filter-off"
           variant="tonal"
           color="error"
-          label="إلغاء الفلترة"
+          label="الغاء فلترة"
           class="font-weight-bold"
           :click="() => $emit('reset')"
         />

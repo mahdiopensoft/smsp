@@ -30,14 +30,14 @@
         />
         <v-col cols="auto" class="d-flex align-center gap-2 py-2">
           <custom-btn
-            type="show"
-            label="عرض"
+            type="filter"
+            label="فلترة"
             color="primary"
             :click="applyFilters"
           />
           <custom-btn
-            type="cancel_filter"
-            label="إلغاء الفلترة"
+            icon="filter-off"
+            label="الغاء فلترة"
             variant="tonal"
             color="error"
             :click="resetFilters"
