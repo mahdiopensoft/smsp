@@ -106,9 +106,9 @@
 
         <!-- Filter Actions -->
         <v-col cols="auto" class="d-flex align-center gap-2">
-          <custom-btn type="show" label="عرض" color="primary" class="font-weight-bold px-6 mb-6"
+          <custom-btn type="filter" label="فلترة" color="primary" class="font-weight-bold px-6 mb-6"
             :click="applyFilters" />
-          <custom-btn type="cancel_filter" :click="resetFilters" variant="tonal" color="error" label="إلغاء الفلترة"
+          <custom-btn icon="filter-off" :click="resetFilters" variant="tonal" color="error" label="الغاء فلترة"
             class="font-weight-bold mb-6" />
         </v-col>
       </v-row>

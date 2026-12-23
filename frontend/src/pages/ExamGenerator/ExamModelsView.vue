@@ -156,15 +156,15 @@
           <!-- Filter Actions -->
           <v-col cols="auto" class="d-flex align-center gap-2">
             <custom-btn
-              type="show"
-              label="عرض"
+              type="filter"
+              label="فلترة"
               color="primary"
               class="font-weight-bold px-6 mb-6"
               :click="() => onExamSelected(selectedExamId)"
             />
             <custom-btn
-              type="cancel_filter"
-              label="إلغاء الفلترة"
+              icon="filter-off"
+              label="الغاء فلترة"
               variant="tonal"
               color="error"
               class="font-weight-bold mb-6"

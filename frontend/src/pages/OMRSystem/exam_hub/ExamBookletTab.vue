@@ -113,12 +113,12 @@
         <!-- زر تفريغ التصفية الموحد -->
         <v-col cols="12" md="2" class="d-flex align-center py-2">
           <custom-btn
-            type="cancel_filter"
+            icon="filter-off"
             :click="resetFilters"
             variant="tonal"
             color="error"
-            label="تفريغ التصفية"
-            icon="mdi-filter-off"
+            label="الغاء فلترة"
+
             class="font-weight-bold w-100"
             :disabled="!filterSchool && !filterDirectorate && !filterGovernorate"
           />

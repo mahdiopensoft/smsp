@@ -38,15 +38,15 @@
 
           <v-col cols="auto" class="d-flex align-center gap-2">
             <custom-btn
-              type="show"
-              label="عرض"
+              type="filter"
+              label="فلترة"
               color="primary"
               class="font-weight-bold px-6 mb-6"
               :click="applyFilters"
             />
             <custom-btn
-              type="cancel_filter"
-              label="إلغاء الفلترة"
+              icon="filter-off"
+              label="الغاء فلترة"
               variant="tonal"
               color="error"
               class="font-weight-bold mb-6"
@@ -437,9 +437,9 @@
 
               <div v-if="step2FilterGovernorate || step2FilterDirectorate" class="d-flex align-center">
                 <custom-btn
-                  type="show"
-                  label="إعادة ضبط الفلاتر"
-                  icon="mdi-filter-remove-outline"
+
+                  label="الغاء فلترة" icon="filter-off"
+
                   color="error"
                   variant="text"
                   class="font-weight-bold"
@@ -478,16 +478,16 @@
                 <!-- Filter Actions -->
                 <v-col cols="auto" class="d-flex align-center gap-2 mb-6">
                   <custom-btn
-                    type="show"
-                    label="عرض"
+                    type="filter"
+                    label="فلترة"
                     color="primary"
                     class="font-weight-bold px-5"
                     :loading="loadingSchools"
                     :click="() => getResolvedSchoolsData({ page: 1 })"
                   />
                   <custom-btn
-                    type="cancel_filter"
-                    label="إلغاء الفلترة"
+                    icon="filter-off"
+                    label="الغاء فلترة"
                     color="error"
                     variant="tonal"
                     class="font-weight-bold"

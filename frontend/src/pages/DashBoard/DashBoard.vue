@@ -83,7 +83,6 @@
             </div>
             <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
               <span class="text-truncate">عبر {{ formatNum(stats.generatedExams) }} اختبارات معتمدة</span>
-              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
             </div>
           </div>
         </v-col>
@@ -108,7 +107,6 @@
             </div>
             <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
               <span class="text-truncate">موزعة على المحافظات</span>
-              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
             </div>
           </div>
         </v-col>
@@ -133,19 +131,18 @@
             </div>
             <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
               <span class="text-truncate">مختوم: {{ formatNum(stats.sealedEnvelopes) }} / {{ formatNum(stats.totalEnvelopes) }} مظروف</span>
-              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
             </div>
           </div>
         </v-col>
 
         <v-col cols="12" sm="6" lg="3">
           <div class="stat-glass-card stat-compact pa-3 rounded-xl cursor-pointer" @click="navigateTo(stats.omrNeedsReview > 0 ? 'omr-human-review' : 'omr-scanner')">
-            <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-              <div class="d-flex align-center gap-3 min-w-0">
+            <div class="d-flex align-center justify-space-between gap-2">
+              <div class="d-flex align-center gap-3 overflow-hidden">
                 <div class="stat-icon-wrapper bg-amber-soft flex-shrink-0">
                   <v-icon size="20" color="#d97706">mdi-qrcode-scan</v-icon>
                 </div>
-                <div class="min-w-0">
+                <div class="overflow-hidden">
                   <div class="stat-value font-weight-black text-brand-amber">
                     {{ formatNum(stats.totalRegistrations) }}
                   </div>
@@ -158,7 +155,6 @@
             </div>
             <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
               <span class="text-truncate">تسكين {{ stats.seatingCoverageRate }}% • مراجعة OMR: {{ formatNum(stats.omrNeedsReview) }}</span>
-              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
             </div>
           </div>
         </v-col>
@@ -302,7 +298,6 @@
             </div>
             <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
               <span class="text-truncate">بنك: {{ formatNum(stats.bankQuestions) }} • نماذج جاهزة: {{ formatNum(stats.readyModelQuestions) }}</span>
-              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
             </div>
           </div>
         </v-col>
@@ -327,7 +322,6 @@
             </div>
             <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
               <span class="text-truncate">معتمد في البنك: {{ formatNum(stats.bankApproved) }} سؤال</span>
-              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
             </div>
           </div>
         </v-col>
@@ -352,7 +346,6 @@
             </div>
             <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
               <span class="text-truncate">تحتاج قرار لجان المراجعة</span>
-              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
             </div>
           </div>
         </v-col>
@@ -377,7 +370,6 @@
             </div>
             <div class="stat-footer mt-2 pt-2 border-t border-slate-100 d-flex align-center justify-space-between text-medium-emphasis">
               <span class="text-truncate">عبر {{ formatNum(curriculumTotals.subjects) }} مواد دراسية</span>
-              <v-icon size="13" class="flex-shrink-0">mdi-arrow-left</v-icon>
             </div>
           </div>
         </v-col>
@@ -1071,15 +1063,25 @@ const activityIcon = (badge) => ({
   box-shadow:
     0 8px 24px -6px rgba(15, 23, 42, 0.09),
     0 2px 8px -2px rgba(15, 23, 42, 0.05) !important;
-  transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
 }
 
 .stat-glass-card:hover {
-  transform: translateY(-3px);
+  transform: none !important;
   box-shadow:
-    0 16px 32px -8px rgba(1, 116, 200, 0.14),
-    0 6px 14px -4px rgba(15, 23, 42, 0.08) !important;
+    0 12px 28px -8px rgba(1, 116, 200, 0.14),
+    0 4px 12px -4px rgba(15, 23, 42, 0.08) !important;
   border-color: rgba(1, 116, 200, 0.24);
+}
+
+.stat-glass-card::after,
+.stat-glass-card:hover::after {
+  display: none !important;
+}
+
+.stat-glass-card:hover .stat-value,
+.stat-glass-card:hover .stat-icon-wrapper {
+  transform: none !important;
 }
 
 .stat-icon-wrapper {
@@ -1322,7 +1324,6 @@ const activityIcon = (badge) => ({
   background: rgb(var(--v-theme-surface));
   border-color: rgba(var(--v-border-color), 0.25);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
-  transform: translateY(-3px);
 }
 
 .bloom-icon-box {
@@ -1355,7 +1356,6 @@ const activityIcon = (badge) => ({
   background: rgb(var(--v-theme-surface));
   border-color: rgba(var(--v-border-color), 0.25);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
-  transform: translateY(-3px);
 }
 
 /* ===== Timeline Activity ===== */
@@ -1396,7 +1396,6 @@ const activityIcon = (badge) => ({
   background: rgb(var(--v-theme-surface));
   border-color: rgba(var(--v-border-color), 0.25);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
-  transform: translateY(-3px);
 }
 
 .rank-badge {
@@ -1507,7 +1506,6 @@ const activityIcon = (badge) => ({
 }
 
 .contrib-card:hover {
-  transform: translateY(-3px);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
   background: rgb(var(--v-theme-surface));
 }

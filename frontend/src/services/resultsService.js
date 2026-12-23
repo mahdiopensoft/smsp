@@ -39,13 +39,37 @@ export function extractApiError(err, fallback = 'حدث خطأ أثناء تنف
 }
 
 export const resultsService = {
+  emptyPage(pageSize = 10) {
+    return {
+      results: [],
+      count: 0,
+      pagination: {
+        count: 0,
+        current_page: 1,
+        num_pages: 1,
+        page_size: pageSize,
+        has_next: false,
+        has_previous: false,
+      },
+    }
+  },
+
   async listPaged(endpoint, tableParams = {}, extraFilters = {}) {
     const raw = tableParams?.params && typeof tableParams.params === 'object' ? tableParams.params : tableParams
     const base = typeof raw === 'object' && raw ? { ...raw } : {}
-    const merged = { ...base, ...extraFilters }
+    if (!base.page_size && base.perPage) {
+      base.page_size = base.perPage
+    }
+    delete base.perPage
+    delete base.hasPagination
+    if (base.filters && typeof base.filters === 'object' && Object.keys(base.filters).length === 0) {
+      delete base.filters
+    }
+    const merged = { page: 1, page_size: 10, ...base, ...extraFilters }
     if (!merged.search && merged.txt_search) {
       merged.search = merged.txt_search
     }
+    delete merged.txt_search
     const cleanParams = Object.fromEntries(
       Object.entries(merged).filter(([, v]) => v !== null && v !== undefined && v !== '')
     )

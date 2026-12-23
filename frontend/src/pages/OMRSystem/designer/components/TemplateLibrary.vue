@@ -32,9 +32,9 @@
       </p>
       <div class="d-flex justify-center gap-3">
         <custom-btn
-          type="show"
-          label="إعادة تعيين الفلاتر"
-          icon="mdi-refresh"
+
+          label="الغاء فلترة" icon="filter-off"
+
           color="secondary"
           variant="tonal"
           class="font-weight-bold"

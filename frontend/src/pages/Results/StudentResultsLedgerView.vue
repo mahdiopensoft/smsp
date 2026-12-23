@@ -7,6 +7,7 @@
           name="AcademicYear"
           label="العام الدراسي"
           :add="false"
+          :resetIcon="true"
           hideDetails="auto"
           cols="3"
         />
@@ -14,9 +15,8 @@
           v-model="filters.exam"
           name="ResultsEligibleExam"
           label="الاختبار"
-          :objects="exams"
           :add="false"
-          :resetIcon="false"
+          :resetIcon="true"
           hideDetails="auto"
           cols="3"
         />
@@ -25,7 +25,7 @@
           name="GradeLifecycleStatus"
           label="حالة الاعتماد"
           :add="false"
-          :resetIcon="false"
+          :resetIcon="true"
           hideDetails="auto"
           cols="2"
         />
@@ -34,14 +34,14 @@
           name="GradePassResult"
           label="النتيجة"
           :add="false"
-          :resetIcon="false"
+          :resetIcon="true"
           hideDetails="auto"
           cols="2"
         />
         <v-col cols="12" md="2" class="d-flex justify-end py-2">
-          <custom-btn
-            label="تصفية"
-            icon="filter-outline"
+          <custom-btn type="filter"
+            label="فلترة"
+
             color="primary"
             :loading="filtering"
             :click="applyFilters"
@@ -52,7 +52,9 @@
 
     <div class="results-card pa-3">
       <custom-data-table
+        ref="ledgerTable"
         v-bind="{ items, getData, headers }"
+        :pagination="true"
         :hasFilter="false"
         :log="false"
         :restore="false"
@@ -111,10 +113,9 @@ export default {
   name: 'StudentResultsLedgerView',
   data() {
     return {
-      exams: [],
       filtering: false,
       exporting: false,
-      items: {},
+      items: resultsService.emptyPage(),
       filters: {
         academic_year: null,
         exam: null,
@@ -148,20 +149,11 @@ export default {
     },
   },
   mounted() {
-    this.loadExams()
-    this.getData()
+    this.getData({ params: { page: 1, page_size: 10 } })
   },
   methods: {
     lifecycleColor(st) {
       return { POSTED: 'info', APPROVED: 'primary', DISPATCHED: 'success', REOPENED: 'warning' }[st] || 'grey'
-    },
-    async loadExams() {
-      try {
-        const list = await resultsService.getEligibleExams()
-        this.exams = list.map((e) => ({ ...e, displayLabel: `${e.title} — ${e.subject_name}` }))
-      } catch (err) {
-        this.$alert('error', { title: 'تعذر تحميل الاختبارات', message: extractApiError(err) })
-      }
     },
     activeParams() {
       const p = {}
@@ -173,16 +165,17 @@ export default {
     },
     async applyFilters() {
       this.appliedFilters = { ...this.filters }
+      this.$refs.ledgerTable?.resetPagination?.()
       this.filtering = true
       try {
-        await this.getData()
+        await this.getData({ params: { page: 1, page_size: 10 } })
       } finally {
         this.filtering = false
       }
     },
     async getData(params = this.$params) {
       const res = await resultsService.listPaged('student-grades/', params, this.activeParams())
-      this.items = res?.data || { results: [], count: 0 }
+      this.items = res?.data || resultsService.emptyPage()
       return res
     },
     async exportCsv() {

@@ -27,19 +27,19 @@
         <!-- Filter Actions (تصفية + تفريغ) -->
         <v-col cols="auto" class="d-flex align-center gap-2">
           <custom-btn
-            type="show"
-            label="تصفية"
+            type="filter"
+            label="فلترة"
             color="primary"
             class="font-weight-bold flex-grow-1 mb-6"
             :loading="loading"
             :click="applyFilters"
           />
           <custom-btn
-            type="cancel_filter"
+            icon="filter-off"
             :click="resetFilters"
             variant="tonal"
             color="error"
-            label="تفريغ"
+            label="الغاء فلترة"
             class="font-weight-bold flex-grow-1 mb-6"
             :disabled="loading || saving"
           />

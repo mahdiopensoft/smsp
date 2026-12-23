@@ -1,11 +1,18 @@
-export default function DataAutoListResults() {
+import shared from "external-components";
+
+export default function DataAutoListResults(param) {
   return {
     ResultsEligibleExam: {
       label: "الاختبار المدرسي الوزاري",
       icon: "file-document-outline",
       add: false,
-      method: () => Promise.resolve([]),
-      title: "displayLabel",
+      method: (reqParams) =>
+        shared.api
+          .get("api/results/student-grades/eligible-exams/", {
+            params: reqParams && typeof reqParams === "object" ? reqParams : undefined,
+          })
+          .then((res) => (res?.data?.pagination ? res.data : res?.data?.results || [])),
+      title: "display_label",
       value: "id",
     },
 
@@ -13,7 +20,14 @@ export default function DataAutoListResults() {
       label: "بند توزيع الامتحان النهائي",
       icon: "chart-box-outline",
       add: false,
-      method: () => Promise.resolve([]),
+      method: () => {
+        if (!param) return Promise.resolve([]);
+        return shared.api
+          .get("api/results/student-grades/distribution-plans/", {
+            params: { exam_id: param },
+          })
+          .then((res) => res?.data?.results || []);
+      },
       title: "label",
       value: "id",
     },
@@ -65,7 +79,14 @@ export default function DataAutoListResults() {
       label: "الحالة الامتحانية",
       icon: "account-check-outline",
       add: false,
-      method: () => Promise.resolve([]),
+      method: () =>
+        shared
+          .getData({ path: "choices/StudentSubjectStatusChoice/" })
+          .then((res) =>
+            Array.isArray(res)
+              ? res.map((x) => ({ ...x, id: String(x.id), name: x.name_ar || x.name }))
+              : []
+          ),
       title: "name",
       value: "id",
     },

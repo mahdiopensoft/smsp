@@ -151,19 +151,19 @@
           <!-- أزرار الإجراءات -->
           <v-col cols="auto" class="d-flex align-center gap-2 mb-6">
             <custom-btn
-              type="show"
-              label="عرض"
+              type="filter"
+              label="فلترة"
               color="primary"
               class="font-weight-bold px-5"
               :loading="loadingMaster"
               :click="refreshMasterData"
             />
             <custom-btn
-              type="cancel_filter"
+              icon="filter-off"
               :click="resetHierarchyFilters"
               variant="tonal"
               color="error"
-              label="إلغاء الفلترة"
+              label="الغاء فلترة"
               class="font-weight-bold"
             />
           </v-col>
@@ -643,18 +643,18 @@
           <!-- أزرار الإجراءات -->
           <v-col cols="auto" class="d-flex align-center gap-2 mb-6">
             <custom-btn
-              type="show"
-              label="عرض"
+              type="filter"
+              label="فلترة"
               color="primary"
               class="font-weight-bold px-5"
               :click="() => onExamChange(selectedExamId)"
             />
             <custom-btn
-              type="cancel_filter"
+              icon="filter-off"
               :click="resetDetailFilters"
               variant="tonal"
               color="error"
-              label="إلغاء الفلترة"
+              label="الغاء فلترة"
               class="font-weight-bold"
             />
             <custom-btn

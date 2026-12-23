@@ -1,6 +1,16 @@
 <template>
   <div class="academic-years-page">
     <add-academic-years v-model="drawer" :data="data" :getData="handleDrawerSave" :items="items" />
+    <v-alert
+      type="info"
+      variant="tonal"
+      density="compact"
+      border="start"
+      icon="mdi-information-outline"
+      class="mb-3 rounded-lg text-body-2"
+    >
+      <strong>ملاحظة:</strong> عمود <strong>السنة الحالية</strong> يحتوي على زر تفاعلي يتيح لك اختيار وتحديد العام الدراسي الحالي بالنقر المباشر على <strong>«تعيين كعام حالي»</strong>.
+    </v-alert>
     <custom-data-table
       ref="table"
       actionList
@@ -40,12 +50,11 @@
               العام الحالي
             </v-chip>
             <custom-btn
-              type="show"
+              v-else
               label="تعيين كعام حالي"
-              icon=""
+              icon="calendar-check-outline"
               color="primary"
               variant="tonal"
-              v-else
               class="font-weight-bold text-caption rounded-pill px-3"
               :loading="togglingId === item.id"
               :click="() => { promptSetCurrentYear(item) }"

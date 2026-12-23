@@ -31,7 +31,7 @@ class GradeDispatchBatchMVS(AllMVS):
         st = params.get('status')
         if st and st != 'all':
             qs = qs.filter(status=st)
-        search = (params.get('search') or '').strip()
+        search = (params.get('search') or params.get('txt_search') or '').strip()
         if search:
             qs = qs.filter(Q(receipt_code__icontains=search) | Q(exam__title__icontains=search))
         return qs

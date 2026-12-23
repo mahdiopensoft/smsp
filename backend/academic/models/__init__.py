@@ -48,7 +48,9 @@ from .schools.SchoolResultApproval import SchoolResultApproval
 from .schools.SchoolTypeOfGrade import SchoolTypeOfGrade
 from .schools.SchoolMarksSystem import SchoolMarksSystem
 from .schools.SchoolMarksDistributionPlan import SchoolMarksDistributionPlan
+from .schools.Estimate import Estimate
 from .schools.SchoolSection import SchoolSection
+from .schools.SchoolDistribution import SchoolDistribution
 from .schools.SchoolClassDocument import SchoolClassDocument
 from .schools.StudentDocument import StudentDocument
 
@@ -139,7 +141,9 @@ __all__ = [
     'SchoolTypeOfGrade',
     'SchoolMarksSystem',
     'SchoolMarksDistributionPlan',
+    'Estimate',
     'SchoolSection',
+    'SchoolDistribution',
     'SchoolClassDocument',
     'StudentDocument',
     # Schools (Aliases)

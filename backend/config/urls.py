@@ -75,8 +75,11 @@ schema_view = get_schema_view(
     permission_classes=_DOC_PERMISSIONS,
 )
 
+from academic.apis.common.GetCurrentYearAPIView import GetCurrentYearAPIView
+
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('get-header/', GetCurrentYearAPIView.as_view(), name='get-current-year'),
 
 
 

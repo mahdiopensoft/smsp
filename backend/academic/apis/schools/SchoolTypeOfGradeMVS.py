@@ -22,6 +22,7 @@ class SchoolTypeOfGradeMVS(AllMVS):
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
         'create', 'update', 'destroy', 'retrieve', 'partial_update',
+        'sync-import', 'sync-export', 'sync-push', 'sync-pull',
     ]
     filterset_fields = {
         'category': ['exact'],

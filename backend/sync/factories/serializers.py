@@ -1,12 +1,4 @@
-"""
-Gate Sync Serializers for SMSP (Pure Receiver).
-
-Follows the standard OpenSoftCoreV41.gate_sync pattern (`sync/factories/serializers.py`):
-- `IsDeletedSerializer(SyncModelSerializer)` for standard sync metadata.
-- Lightweight DRF `InboundSyncSerializer` classes used by `GenericModelFactory`
-  (`RegisterModelType.inbound_serializer_class`) to map Control field names,
-  normalize dates/types, and enforce max-length safety before ORM save.
-"""
+"""Gate Sync Serializers for SMSP (Pure Receiver)."""
 from __future__ import annotations
 
 import uuid
@@ -364,7 +356,7 @@ class StudentInboundSerializer(BaseControlInboundSerializer):
         gender = _parse_int(raw.get('gender'), default=1)
         if gender not in (1, 2):
             gender = 1
-        return {
+        out = {
             'control_id': cid,
             'ex_id': raw.get('ex_id'),
             'academic_number': _parse_int(raw.get('academic_number')),
@@ -381,6 +373,10 @@ class StudentInboundSerializer(BaseControlInboundSerializer):
             'home_number': _clean_str(raw.get('home_number'), 20),
             'is_active': True,
         }
+        if 'classification_ex_ids' in raw:
+            from sync.factories.extended_serializers import resolve_classification_ids
+            out['classifications'] = resolve_classification_ids(raw.get('classification_ex_ids'))
+        return out
 
 
 class StudentEnrollmentInboundSerializer(BaseControlInboundSerializer):
@@ -388,6 +384,7 @@ class StudentEnrollmentInboundSerializer(BaseControlInboundSerializer):
         return {
             'control_id': _parse_int(raw.get('control_id') or raw.get('id')),
             'status': _parse_bool(raw.get('status'), default=True),
+            'is_approved': _parse_bool(raw.get('is_approved'), default=True),
             'study_mode': _parse_int(raw.get('study_mode'), default=1),
             'eligibility_status': _parse_int(raw.get('eligibility_status'), default=1),
             'progress_status': _parse_int(raw.get('progress_status'), default=1),

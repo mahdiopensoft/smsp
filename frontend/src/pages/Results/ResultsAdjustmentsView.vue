@@ -12,16 +12,15 @@
           v-model="selectedExamId"
           name="ResultsEligibleExam"
           label="تصفية حسب الاختبار"
-          :objects="exams"
           :add="false"
-          :resetIcon="false"
+          :resetIcon="true"
           hideDetails="auto"
           cols="6"
         />
         <v-col cols="12" md="2" class="d-flex justify-start py-2">
-          <custom-btn
-            label="تصفية"
-            icon="filter-outline"
+          <custom-btn type="filter"
+            label="فلترة"
+
             color="primary"
             :loading="filtering"
             :click="applyFilter"
@@ -57,7 +56,9 @@
 
       <div v-show="activeTab === 'grades'">
         <custom-data-table
+          ref="gradesTable"
           v-bind="{ items: gradeItems, getData: getGrades, headers: gradeHeaders, actionList: gradeActions }"
+          :pagination="true"
           :hasFilter="false"
           :log="false"
           :restore="false"
@@ -85,7 +86,9 @@
 
       <div v-show="activeTab === 'logs'">
         <custom-data-table
+          ref="logsTable"
           v-bind="{ items: logItems, getData: getLogs, headers: logHeaders }"
+          :pagination="true"
           :hasFilter="false"
           :log="false"
           :restore="false"
@@ -113,7 +116,7 @@
 </template>
 
 <script>
-import { extractApiError, resultsService } from '@/services/resultsService'
+import { resultsService } from '@/services/resultsService'
 import GradeAdjustmentDialog from './GradeAdjustmentDialog.vue'
 
 export default {
@@ -122,12 +125,11 @@ export default {
   data() {
     return {
       activeTab: 'grades',
-      exams: [],
       selectedExamId: null,
       appliedExamId: null,
       filtering: false,
-      gradeItems: {},
-      logItems: {},
+      gradeItems: resultsService.emptyPage(),
+      logItems: resultsService.emptyPage(),
       dialogOpen: false,
       selectedGrade: null,
     }
@@ -173,8 +175,7 @@ export default {
     },
   },
   mounted() {
-    this.loadExams()
-    this.getLogs()
+    this.getLogs({ params: { page: 1, page_size: 10 } })
   },
   methods: {
     lifecycleColor(st) {
@@ -192,40 +193,37 @@ export default {
         },
       ]
     },
-    async loadExams() {
-      try {
-        const list = await resultsService.getEligibleExams()
-        this.exams = list.map((e) => ({ ...e, displayLabel: `${e.title} — ${e.subject_name}` }))
-      } catch (err) {
-        this.$alert('error', { title: 'تعذر تحميل الاختبارات', message: extractApiError(err) })
-      }
-    },
     async applyFilter() {
       if (!this.selectedExamId && this.activeTab === 'grades') {
         this.$alert('warning', { title: 'تنبيه', message: 'يرجى اختيار الاختبار أولاً ثم الضغط على تصفية.' })
         return
       }
       this.appliedExamId = this.selectedExamId || null
+      this.$refs.gradesTable?.resetPagination?.()
+      this.$refs.logsTable?.resetPagination?.()
       this.filtering = true
       try {
-        await Promise.all([this.getGrades(), this.getLogs()])
+        await Promise.all([
+          this.getGrades({ params: { page: 1, page_size: 10 } }),
+          this.getLogs({ params: { page: 1, page_size: 10 } }),
+        ])
       } finally {
         this.filtering = false
       }
     },
     async getGrades(params = this.$params) {
       if (!this.appliedExamId) {
-        this.gradeItems = { results: [], count: 0, pagination: { count: 0 } }
+        this.gradeItems = resultsService.emptyPage()
         return { data: this.gradeItems }
       }
       const res = await resultsService.listPaged('student-grades/', params, { exam: this.appliedExamId })
-      this.gradeItems = res?.data || { results: [], count: 0 }
+      this.gradeItems = res?.data || resultsService.emptyPage()
       return res
     },
     async getLogs(params = this.$params) {
       const extra = this.appliedExamId ? { exam: this.appliedExamId } : {}
       const res = await resultsService.listPaged('adjustments/', params, extra)
-      this.logItems = res?.data || { results: [], count: 0 }
+      this.logItems = res?.data || resultsService.emptyPage()
       return res
     },
     onAdjustmentSaved() {

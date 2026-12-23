@@ -64,14 +64,13 @@ var routes_paths = {
   path: "/",
   name: "home",
   component: index,
-  redirect: { name: "screen" },
   props: {
     name_ar: "الرئيسية",
     name_en: "home",
   },
   children: [
     {
-      path: "/",
+      path: "",
       name: "dash-board",
       component: DashBoard,
       meta: { requiresAuth: true },
@@ -79,8 +78,7 @@ var routes_paths = {
     {
       path: "screen",
       name: "screen",
-
-      component: DashBoard,
+      redirect: { name: "dash-board" },
       meta: { requiresAuth: true },
     },
     {

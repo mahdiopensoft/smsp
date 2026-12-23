@@ -28,6 +28,7 @@ var settings = {
     ? import.meta.env.VITE_CLIENT_SECRET
     : '0b174bccbb1205107c86b85ce96f933698835335e3dd2c3565daeaf48e0406c9',
   url: url,
+  url_img: url?.slice(0, -1),
   websocket_url: websocket_url,
   url_sidbar: url,
   url_login: url,

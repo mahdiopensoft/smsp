@@ -42,6 +42,14 @@ class StudentSubjectEnrollment(BaseSyncModel):
         blank=True,
         verbose_name=_("السنة الدراسية"),
     )
+    estimate = models.ForeignKey(
+        'academic.Estimate',
+        related_name='student_subject_enrollments',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("تقدير المادة"),
+    )
     status = models.DecimalField(
         max_digits=3,
         decimal_places=1,

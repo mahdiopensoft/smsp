@@ -127,14 +127,16 @@ async function bootstarApp() {
     // =========================
 
     if (authStore.isAuthenticated) {
-      const modules = import.meta.glob("./pages/**/*.vue");
-
-
-      const allRoute = await shared.dynamicRoutes(modules);
-      allRoute.forEach((route) => {
-        router.addRoute("home", route);
-      });
-      await startProject(modules);
+      try {
+        const modules = import.meta.glob("./pages/**/*.vue");
+        const allRoute = await shared.dynamicRoutes(modules);
+        allRoute.forEach((route) => {
+          router.addRoute("home", route);
+        });
+        await startProject(modules);
+      } catch (routeErr) {
+        console.warn("Dynamic route bootstrap failed; falling back to login:", routeErr);
+      }
     }
 
     app.use(router);
@@ -168,20 +170,23 @@ export async function startProject(pages) {
   await addImport(localComponent);
 }
 async function addImport(list) {
-  try {
-
-    await Promise.all(
+  const results = await Promise.allSettled(
     Object.entries(list).map(async ([path, resolver]) => {
       const fileName = path
         .split("/")
         .pop()
         .replace(/\.\w+$/, "");
       const component = await resolver();
-      app.component(fileName, component.default);
-    }));
-  } catch (_) {
-    console.error(_);
-  }
+      if (component?.default) {
+        app.component(fileName, component.default);
+      }
+    })
+  );
+  results.forEach((r) => {
+    if (r.status === "rejected") {
+      console.warn("Skipped optional component during bootstrap:", r.reason);
+    }
+  });
 }
 
 

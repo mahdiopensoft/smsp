@@ -44,18 +44,18 @@
         <!-- 4. أزرار الإجراءات -->
         <v-col cols="auto" class="d-flex align-center gap-2 mb-6">
           <custom-btn
-            type="show"
-            label="عرض"
+            type="filter"
+            label="فلترة"
             color="primary"
             class="font-weight-bold px-6"
             :click="applyFilters"
           />
           <custom-btn
-            type="cancel_filter"
+            icon="filter-off"
             :click="resetFilters"
             variant="tonal"
             color="error"
-            label="إلغاء الفلترة"
+            label="الغاء فلترة"
             class="font-weight-bold"
           />
         </v-col>
