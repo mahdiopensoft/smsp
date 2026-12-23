@@ -52,8 +52,8 @@
             </div>
             <div class="flex-grow-1 min-w-0 d-flex flex-column gap-2">
               <v-row dense>
-                <custom-text-field v-model="data.name_ar" label="اسم الطالب كاملاً (عربي)" placeholder="الاسم الرباعي أو الثلاثي" icon="format-title" cols="6" hideDetails="auto" :rules="[$required]" />
-                <custom-text-field v-model="data.name_en" label="اسم الطالب (إنجليزي)" placeholder="Full Name in English" icon="alphabetical" cols="6" dir="ltr" hideDetails="auto" />
+                <custom-text-field v-model="data.name_ar" label="اسم الطالب كاملاً (عربي)" placeholder="الاسم الرباعي (4 كلمات على الأقل)" icon="format-title" cols="6" hideDetails="auto" :rules="[$required, $wordCount(4)]" />
+                <custom-text-field v-model="data.name_en" label="اسم الطالب (إنجليزي)" placeholder="Full Name in English" icon="alphabetical" cols="6" dir="ltr" hideDetails="auto" :rules="[$en]" />
               </v-row>
               <v-row dense>
                 <custom-text-field v-model="data.academic_number" label="الرقم الأكاديمي / رقم القيد" placeholder="مثال: 20261001" icon="card-account-details-outline" type="number" cols="4" hideDetails="auto" />
@@ -61,13 +61,13 @@
                 <auto-list v-model="data.gender" name="LocalTextOption" :objects="genderChoices" label="الجنس" placeholder="اختر الجنس" cols="4" :add="false" :clearable="false" hideDetails="auto" :rules="[$required]" />
               </v-row>
               <v-row dense>
-                <custom-date v-model="data.birthdate" label="تاريخ الميلاد" cols="4" hideDetails="auto" :rules="[$required]" />
+                <custom-date v-model="data.birthdate" label="تاريخ الميلاد" cols="4" hideDetails="auto" />
                 <custom-text-field v-model="data.birth_place" label="مكان الميلاد" placeholder="المدينة / المحافظة" icon="map-marker-outline" cols="4" hideDetails="auto" />
                 <auto-list v-model="data.religion_fk" name="Religion" placeholder="اختر الديانة" label="الديانة" cols="4" :add="false" hideDetails="auto" />
               </v-row>
               <v-row dense>
-                <auto-list v-model="data.nationality" name="Country" placeholder="اختر الجنسية" label="الجنسية" cols="4" :add="false" hideDetails="auto" :rules="[$required]" />
-                <auto-list v-model="data.country" name="Country" placeholder="اختر الدولة" label="الدولة / بلد الإقامة" cols="4" :add="false" hideDetails="auto" />
+                <auto-list v-model="data.nationality" name="Country" placeholder="اختر الجنسية" label="الجنسية" cols="4" :add="false" hideDetails="auto" />
+                <auto-list v-model="data.country" name="Country" placeholder="اختر الدولة" label="الدولة / بلد الإقامة" cols="4" :add="false" hideDetails="auto" :rules="[$required]" />
                 <auto-list v-model="data.classifications" name="StudentClassification" placeholder="تصنيفات الطالب (اختياري)" label="تصنيفات الطالب" cols="4" multiple chips :add="false" hideDetails="auto" />
               </v-row>
             </div>
@@ -83,8 +83,8 @@
             <custom-text-field v-model="data.parent_relation" label="صلة القرابة" placeholder="أب / أم / أخ / عم..." icon="account-switch-outline" cols="4" hideDetails="auto" />
           </v-row>
           <v-row dense class="mt-1">
-            <custom-text-field v-model="data.phone_number" label="رقم الهاتف / الجوال" placeholder="05XXXXXXXX" icon="phone-outline" cols="4" dir="ltr" hideDetails="auto" />
-            <custom-text-field v-model="data.home_number" label="هاتف المنزل / الثابت" placeholder="01XXXXXX" icon="deskphone" cols="4" dir="ltr" hideDetails="auto" />
+            <custom-text-field v-model="data.phone_number" label="رقم الهاتف / الجوال" placeholder="05XXXXXXXX" icon="phone-outline" cols="4" dir="ltr" hideDetails="auto" :rules="[$numeric]" />
+            <custom-text-field v-model="data.home_number" label="هاتف المنزل / الثابت" placeholder="01XXXXXX" icon="deskphone" cols="4" dir="ltr" hideDetails="auto" :rules="[$numeric]" />
             <custom-text-field v-model="data.address" label="العنوان ومحل السكن" placeholder="المدينة - الحي - الشارع" icon="home-outline" cols="4" hideDetails="auto" />
           </v-row>
         </div>
@@ -268,6 +268,8 @@ export default {
         this.isInitializing = true;
         if (val.is_active === undefined || val.is_active === null) val.is_active = true;
         if (val.gender === undefined || val.gender === null) val.gender = 1;
+        if (!val.id && (val.country === undefined || val.country === null)) val.country = 1;
+        if (!val.id && (val.nationality === undefined || val.nationality === null)) val.nationality = 1;
         if (val.classifications === undefined || val.classifications === null) val.classifications = [];
 
         if (val.university_college || val.university_specialization) this.studentType = 'university';
@@ -390,7 +392,10 @@ export default {
       if (this.saving) return;
       const formRef = this.$refs.form;
       if (formRef && !(await formRef.validate()).valid) {
-        this.$alert?.('warning', { title: 'بيانات ناقصة', message: 'يرجى استكمال الحقول الإلزامية قبل الحفظ.' });
+        this.$nextTick(() => {
+          const firstErr = formRef.$el?.querySelector?.('.v-input--error');
+          firstErr?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        });
         return;
       }
       this.saving = true;
