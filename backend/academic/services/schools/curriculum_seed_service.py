@@ -41,7 +41,7 @@ def seed_school_curriculum(semesters: dict, marks_systems: dict) -> Dict[str, An
     """Seed school levels, tracks, class-tracks, subjects, class-subjects, units, lessons & outcomes."""
     levels = {}
     for code, ar, en, stage, order, is_min in [
-        ('G09', 'الصف التاسع الأساسي', 'Grade 9 Basic', ClassPhaseChoice.PRIMARY, 9, True),
+        ('G09', 'الصف التاسع الأساسي', 'Grade 9 Basic', ClassPhaseChoice.PREPARATORY, 9, True),
         ('G10', 'الصف الأول الثانوي', 'Grade 10 Secondary', ClassPhaseChoice.SECONDARY, 10, False),
         ('G11', 'الصف الثاني الثانوي', 'Grade 11 Secondary', ClassPhaseChoice.SECONDARY, 11, False),
         ('G12', 'الصف الثالث الثانوي', 'Grade 12 Secondary', ClassPhaseChoice.SECONDARY, 12, True),

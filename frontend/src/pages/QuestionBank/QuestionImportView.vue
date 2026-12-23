@@ -384,410 +384,107 @@
                 </div>
               </div>
 
-              <!-- Inline Editable Table with Horizontal Scroll & Real Pagination -->
-              <div class="table-wrapper rounded-lg border">
-                <v-table density="compact" class="preview-data-table">
-                  <thead>
-                    <tr>
-                      <th style="width: 45px;" class="text-center">#</th>
-                      <th style="width: 130px;">نوع السؤال</th>
-                      <th style="min-width: 240px;">نص السؤال</th>
-                      <th style="min-width: 120px;">الخيار 1</th>
-                      <th style="min-width: 120px;">الخيار 2</th>
-                      <th style="min-width: 120px;">الخيار 3</th>
-                      <th style="min-width: 120px;">الخيار 4</th>
-                      <th style="min-width: 140px;">الإجابة الصحيحة</th>
-                      <th style="width: 70px;" class="text-center">الدرجة</th>
-                      <th style="width: 85px;" class="text-center">الصعوبة</th>
-                      <th style="width: 85px;" class="text-center">بلوم</th>
-                      <th style="width: 75px;" class="text-center">الزمن (د)</th>
-                      <th style="min-width: 150px;">الوحدة (اختياري)</th>
-                      <th style="min-width: 150px;">الدرس (اختياري)</th>
-                      <th style="min-width: 160px;">هدف الدرس (اختياري)</th>
-                      <th style="width: 80px;" class="text-center">الحالة</th>
-                      <th style="width: 90px;" class="text-center">إجراءات</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <template v-for="row in paginatedPreviewRows" :key="row.uid">
-                      <tr
-                        :class="{ 'editing-row': editingUid === row.uid, 'has-error': row.errors.length > 0 }"
-                      >
-                        <!-- # -->
-                        <td class="text-center text-caption font-weight-bold">{{ row.rowNum }}</td>
-
-                        <!-- Question Type -->
-                        <td>
-                          <template v-if="editingUid === row.uid">
-                            <v-select
-                              v-model="editForm.type"
-                              :items="questionTypes"
-                              item-title="title"
-                              item-value="value"
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              class="table-inline-input"
-                              @update:model-value="onInlineTypeChange"
-                            />
-                          </template>
-                          <template v-else>
-                            <span class="text-caption font-weight-medium">{{ getTypeText(row.type) }}</span>
-                          </template>
-                        </td>
-
-                        <!-- Question Content Text -->
-                        <td>
-                          <template v-if="editingUid === row.uid">
-                            <v-text-field
-                              v-model="editForm.text"
-                              placeholder="اكتب نص السؤال هنا..."
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              class="table-inline-input"
-                            />
-                          </template>
-                          <template v-else>
-                            <div class="text-truncate text-caption" style="max-width: 240px;" :title="row.text">
-                              <span v-if="!row.text" class="text-error font-weight-bold">
-                                • نص السؤال فارغ
-                              </span>
-                              <span v-else>{{ row.text }}</span>
-                            </div>
-                          </template>
-                        </td>
-
-                        <!-- Option 1 -->
-                        <td>
-                          <!-- If True/False or Essay, hide options completely -->
-                          <template v-if="!needsOptions(editingUid === row.uid ? editForm.type : row.type)">
-                            <div class="text-center text-medium-emphasis text-caption">—</div>
-                          </template>
-                          <template v-else-if="editingUid === row.uid">
-                            <v-text-field
-                              v-model="editForm.opt1"
-                              placeholder="الخيار 1"
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              class="table-inline-input"
-                            />
-                          </template>
-                          <template v-else>
-                            <div class="text-truncate text-caption" style="max-width: 110px;" :title="row.opt1">
-                              <span v-if="!row.opt1" class="text-error">
-                                • فارغ
-                              </span>
-                              <span v-else>{{ row.opt1 }}</span>
-                            </div>
-                          </template>
-                        </td>
-
-                        <!-- Option 2 -->
-                        <td>
-                          <template v-if="!needsOptions(editingUid === row.uid ? editForm.type : row.type)">
-                            <div class="text-center text-medium-emphasis text-caption">—</div>
-                          </template>
-                          <template v-else-if="editingUid === row.uid">
-                            <v-text-field
-                              v-model="editForm.opt2"
-                              placeholder="الخيار 2"
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              class="table-inline-input"
-                            />
-                          </template>
-                          <template v-else>
-                            <div class="text-truncate text-caption" style="max-width: 110px;" :title="row.opt2">
-                              <span v-if="!row.opt2" class="text-error">
-                                • فارغ
-                              </span>
-                              <span v-else>{{ row.opt2 }}</span>
-                            </div>
-                          </template>
-                        </td>
-
-                        <!-- Option 3 -->
-                        <td>
-                          <template v-if="!needsOptions(editingUid === row.uid ? editForm.type : row.type)">
-                            <div class="text-center text-medium-emphasis text-caption">—</div>
-                          </template>
-                          <template v-else-if="editingUid === row.uid">
-                            <v-text-field
-                              v-model="editForm.opt3"
-                              placeholder="الخيار 3"
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              class="table-inline-input"
-                            />
-                          </template>
-                          <template v-else>
-                            <div class="text-truncate text-caption" style="max-width: 110px;" :title="row.opt3">
-                              {{ row.opt3 || '' }}
-                            </div>
-                          </template>
-                        </td>
-
-                        <!-- Option 4 -->
-                        <td>
-                          <template v-if="!needsOptions(editingUid === row.uid ? editForm.type : row.type)">
-                            <div class="text-center text-medium-emphasis text-caption">—</div>
-                          </template>
-                          <template v-else-if="editingUid === row.uid">
-                            <v-text-field
-                              v-model="editForm.opt4"
-                              placeholder="الخيار 4"
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              class="table-inline-input"
-                            />
-                          </template>
-                          <template v-else>
-                            <div class="text-truncate text-caption" style="max-width: 110px;" :title="row.opt4">
-                              {{ row.opt4 || '' }}
-                            </div>
-                          </template>
-                        </td>
-
-                        <!-- Correct Answer -->
-                        <td>
-                          <template v-if="editingUid === row.uid">
-                            <!-- 1. Single Choice dropdown -->
-                            <v-select
-                              v-if="editForm.type === 'Single Choice'"
-                              v-model="editForm.answer"
-                              :items="inlineChoiceItems"
-                              item-title="title"
-                              item-value="value"
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              class="table-inline-input"
-                            />
-
-                            <!-- 2. Multiple Choice multi-select with chips -->
-                            <v-select
-                              v-else-if="editForm.type === 'Multiple Choice'"
-                              v-model="editForm.multipleAnswers"
-                              :items="inlineChoiceItems"
-                              item-title="title"
-                              item-value="value"
-                              multiple
-                              chips
-                              closable-chips
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              class="table-inline-input"
-                              placeholder="حدد الإجابات الصحيحة..."
-                            />
-
-                            <!-- 3. True/False dropdown (NO options shown) -->
-                            <v-select
-                              v-else-if="editForm.type === 'True/False'"
-                              v-model="editForm.answer"
-                              :items="['صح', 'خطأ']"
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              class="table-inline-input"
-                            />
-
-                            <!-- 4. Essay note pointing to large textarea below -->
-                            <div v-else class="text-caption text-primary font-weight-bold d-flex align-center gap-1">
-                              <v-icon size="14">mdi-arrow-down</v-icon>
-                              <span>اكتب الإجابة أدناه</span>
-                            </div>
-                          </template>
-
-                          <!-- Display Mode for Answer -->
-                          <template v-else>
-                            <div class="text-truncate text-caption" style="max-width: 150px;" :title="row.answer">
-                              <span v-if="!row.answer" class="text-error font-weight-bold">
-                                • غير محددة
-                              </span>
-                              <bdi v-else dir="ltr" class="font-weight-medium">{{ formatDisplayAnswer(row) }}</bdi>
-                            </div>
-                          </template>
-                        </td>
-
-                        <!-- Mark -->
-                        <td class="text-center">
-                          <template v-if="editingUid === row.uid">
-                            <v-text-field
-                              v-model.number="editForm.mark"
-                              type="number"
-                              min="0.5"
-                              step="0.5"
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              class="table-inline-input text-center"
-                              style="width: 55px; margin: 0 auto;"
-                            />
-                          </template>
-                          <template v-else>
-                            <span class="text-caption font-weight-medium">{{ row.mark || 1 }}</span>
-                          </template>
-                        </td>
-
-                        <!-- Difficulty -->
-                        <td class="text-center text-caption">{{ row.difficulty || 'متوسط' }}</td>
-
-                        <!-- Bloom -->
-                        <td class="text-center text-caption">{{ row.bloom || 'تطبيق' }}</td>
-
-                        <!-- Time -->
-                        <td class="text-center">
-                          <v-text-field v-if="editingUid === row.uid" v-model.number="editForm.time" type="number" min="1" density="compact" variant="outlined" hide-details class="table-inline-input text-center" style="width: 55px; margin: 0 auto;" />
-                          <span v-else class="text-caption">{{ row.time || 1 }}</span>
-                        </td>
-
-                        <!-- Optional Unit -->
-                        <td>
-                          <v-text-field v-if="editingUid === row.uid" v-model="editForm.unit" placeholder="افتراضي" density="compact" variant="outlined" hide-details class="table-inline-input" />
-                          <span v-else class="text-caption" :class="row.curriculumErrors?.includes('unit_not_found') ? 'text-error font-weight-bold' : (row.unit ? '' : 'text-medium-emphasis')">
-                            {{ row.unit || row.resolvedUnitName || '—' }}
-                          </span>
-                        </td>
-
-                        <!-- Optional Lesson -->
-                        <td>
-                          <v-text-field v-if="editingUid === row.uid" v-model="editForm.lesson" placeholder="افتراضي" density="compact" variant="outlined" hide-details class="table-inline-input" />
-                          <span v-else class="text-caption" :class="(row.curriculumErrors || []).some(c => c.startsWith('lesson_')) ? 'text-error font-weight-bold' : (row.lesson ? '' : 'text-medium-emphasis')">
-                            {{ row.lesson || row.resolvedLessonName || '—' }}
-                          </span>
-                        </td>
-
-                        <!-- Optional Learning Outcome -->
-                        <td>
-                          <v-text-field v-if="editingUid === row.uid" v-model="editForm.objective" placeholder="اختياري" density="compact" variant="outlined" hide-details class="table-inline-input" />
-                          <span v-else class="text-caption text-truncate d-inline-block" style="max-width: 150px;" :class="row.curriculumErrors?.includes('objective_not_found') ? 'text-error font-weight-bold' : 'text-medium-emphasis'" :title="row.objective || row.resolvedObjectiveLabel || ''">
-                            {{ row.objective || row.resolvedObjectiveLabel || '—' }}
-                          </span>
-                        </td>
-
-                        <!-- Status -->
-                        <td class="text-center">
-                          <span v-if="row.errors.length === 0" class="status-badge status-valid">
-                            سليم
-                          </span>
-                          <span v-else class="status-badge status-invalid" :title="row.errors.map(e => errorLabel(e)).join(', ')">
-                            ناقص
-                          </span>
-                        </td>
-
-                        <!-- Actions -->
-                        <td class="text-center">
-                          <div class="d-flex align-center justify-center gap-1">
-                            <template v-if="editingUid === row.uid">
-                              <custom-btn
-                                type="show"
-                                :isIcon="true"
-                                label="حفظ التعديل"
-                                icon="mdi-check"
-                                color="success"
-                                variant="flat"
-                                title="حفظ التعديل"
-                                :click="() => { saveInlineEdit(row) }"
-                              />
-                              <custom-btn
-                                type="show"
-                                :isIcon="true"
-                                label="إلغاء"
-                                icon="mdi-close"
-                                color="grey"
-                                variant="text"
-                                title="إلغاء"
-                                :click="cancelInlineEdit"
-                              />
-                            </template>
-                            <template v-else>
-                              <custom-btn
-                                type="show"
-                                :isIcon="true"
-                                label="تعديل هذا السطر مباشرة"
-                                icon="mdi-pencil-outline"
-                                color="primary"
-                                variant="text"
-                                title="تعديل هذا السطر مباشرة"
-                                :click="() => { startInlineEdit(row) }"
-                              />
-                              <custom-btn
-                                type="show"
-                                :isIcon="true"
-                                label="حذف هذا السؤال"
-                                icon="mdi-delete-outline"
-                                color="error"
-                                variant="text"
-                                title="حذف هذا السؤال"
-                                :click="() => { requestDeleteRow(row) }"
-                              />
-                            </template>
-                          </div>
-                        </td>
-                      </tr>
-
-                      <!-- Large Textarea Sub-Row for Essay Questions when Editing -->
-                      <tr v-if="editingUid === row.uid && editForm.type === 'Essay'" class="editing-subrow">
-                        <td colspan="17" class="pa-3 border-b">
-                          <div class="d-flex flex-column gap-2">
-                            <div class="d-flex align-center gap-1 text-caption font-weight-bold text-primary">
-                              <v-icon size="16" color="primary">mdi-text-box-edit-outline</v-icon>
-                              <span>الإجابة النموذجية المرجعية للسؤال المقالي (حقل نص موسع):</span>
-                            </div>
-                            <v-textarea
-                              v-model="editForm.answer"
-                              placeholder="اكتب أو الصق نص الإجابة النموذجية بالتفصيل هنا..."
-                              rows="3"
-                              auto-grow
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              class="table-inline-input rounded-lg"
-                            />
-                          </div>
-                        </td>
-                      </tr>
+              <!-- Unified Core Data Table (Search, Sort, Column Visibility, Pagination, Horizontal Scroll) -->
+              <div class="rounded-lg border overflow-hidden">
+                <custom-data-table
+                  ref="previewTableRef"
+                  :headers="previewTableHeaders"
+                  :items="previewTableItems"
+                  :getData="getPreviewTableData"
+                  :pagination="true"
+                  :customLoading="validatingCurriculum"
+                  class="bg-transparent"
+                  :hasFilter="false"
+                  :log="false"
+                  :restore="false"
+                  :showSelect="false"
+                  :numbering="false"
+                  :editItem="false"
+                  :actionList="(item) => [
+                    { title_ar: 'تعديل السؤال', title_en: 'Edit Question', click: () => openEditDialog(item) },
+                    { title_ar: 'حذف السؤال', title_en: 'Delete Question', click: () => requestDeleteRow(item) },
+                  ]"
+                >
+                  <template v-slot:item-slot="{ item, key }">
+                    <template v-if="key === 'rowNum'">
+                      <span class="font-mono font-weight-bold text-medium-emphasis">{{ item.rowNum }}</span>
                     </template>
-
-                    <tr v-if="filteredPreviewRows.length === 0">
-                      <td colspan="17" class="text-center text-medium-emphasis py-6">
-                        لا توجد أسئلة في هذا القسم
-                      </td>
-                    </tr>
-                  </tbody>
-                </v-table>
-              </div>
-
-              <!-- Real Pagination & Row Range Footer -->
-              <div class="d-flex align-center justify-space-between flex-wrap gap-3 mt-3 px-1">
-                <div class="d-flex align-center gap-2 text-caption text-medium-emphasis">
-                  <span>عرض</span>
-                  <v-select
-                    v-model="previewPageSize"
-                    :items="[10, 25, 50, 100]"
-                    density="compact"
-                    variant="outlined"
-                    hide-details
-                    style="max-width: 82px;"
-                    @update:model-value="previewPage = 1"
-                  />
-                  <span>صف | عرض {{ previewRangeLabel }} من {{ filteredPreviewRows.length }}</span>
-                </div>
-                <v-pagination
-                  v-if="previewTotalPages > 1"
-                  v-model="previewPage"
-                  :length="previewTotalPages"
-                  :total-visible="6"
-                  density="compact"
-                  rounded="lg"
-                  color="primary"
-                />
+                    <template v-else-if="key === 'type'">
+                      <span class="text-caption font-weight-medium">{{ getTypeText(item.type) }}</span>
+                    </template>
+                    <template v-else-if="key === 'text'">
+                      <div class="text-truncate text-caption" style="max-width: 260px;" :title="item.text">
+                        <span v-if="!item.text" class="text-error font-weight-bold">• نص السؤال فارغ</span>
+                        <span v-else>{{ item.text }}</span>
+                      </div>
+                    </template>
+                    <template v-else-if="key === 'opt1' || key === 'opt2'">
+                      <span v-if="!needsOptions(item.type)" class="text-medium-emphasis text-caption">—</span>
+                      <div v-else class="text-truncate text-caption" style="max-width: 130px;" :title="item[key]">
+                        <span v-if="!item[key]" class="text-error">• فارغ</span>
+                        <span v-else>{{ item[key] }}</span>
+                      </div>
+                    </template>
+                    <template v-else-if="key === 'opt3' || key === 'opt4'">
+                      <span v-if="!needsOptions(item.type)" class="text-medium-emphasis text-caption">—</span>
+                      <div v-else class="text-truncate text-caption" style="max-width: 130px;" :title="item[key]">
+                        {{ item[key] || '' }}
+                      </div>
+                    </template>
+                    <template v-else-if="key === 'answer'">
+                      <div class="text-truncate text-caption" style="max-width: 160px;" :title="item.answer">
+                        <span v-if="!item.answer" class="text-error font-weight-bold">• غير محددة</span>
+                        <bdi v-else dir="ltr" class="font-weight-medium">{{ formatDisplayAnswer(item) }}</bdi>
+                      </div>
+                    </template>
+                    <template v-else-if="key === 'unit'">
+                      <div class="text-truncate text-caption" style="max-width: 180px;" :title="item.unit || item.resolvedUnitName || ''" :class="item.curriculumErrors?.includes('unit_not_found') ? 'text-error font-weight-bold' : (item.unit ? '' : 'text-medium-emphasis')">
+                        {{ item.unit || item.resolvedUnitName || '—' }}
+                      </div>
+                    </template>
+                    <template v-else-if="key === 'lesson'">
+                      <div class="text-truncate text-caption" style="max-width: 200px;" :title="item.lesson || item.resolvedLessonName || ''" :class="(item.curriculumErrors || []).some(c => c.startsWith('lesson_')) ? 'text-error font-weight-bold' : (item.lesson ? '' : 'text-medium-emphasis')">
+                        {{ item.lesson || item.resolvedLessonName || '—' }}
+                      </div>
+                    </template>
+                    <template v-else-if="key === 'objective'">
+                      <div class="text-truncate text-caption" style="max-width: 160px;" :title="item.objective || item.resolvedObjectiveLabel || ''" :class="item.curriculumErrors?.includes('objective_not_found') ? 'text-error font-weight-bold' : 'text-medium-emphasis'">
+                        {{ item.objective || item.resolvedObjectiveLabel || '—' }}
+                      </div>
+                    </template>
+                    <template v-else-if="key === 'status'">
+                      <span v-if="item.errors.length === 0" class="status-badge status-valid">سليم</span>
+                      <span v-else class="status-badge status-invalid" :title="item.errors.map(e => errorLabel(e)).join(', ')">ناقص</span>
+                    </template>
+                    <template v-else-if="key === 'actions'">
+                      <div class="d-flex align-center justify-center gap-1">
+                        <custom-btn
+                          type="show"
+                          :isIcon="true"
+                          label="تعديل السؤال"
+                          icon="mdi-pencil-outline"
+                          color="primary"
+                          variant="text"
+                          title="تعديل السؤال"
+                          :click="() => openEditDialog(item)"
+                        />
+                        <custom-btn
+                          type="show"
+                          :isIcon="true"
+                          label="حذف السؤال"
+                          icon="mdi-delete-outline"
+                          color="error"
+                          variant="text"
+                          title="حذف السؤال"
+                          :click="() => requestDeleteRow(item)"
+                        />
+                      </div>
+                    </template>
+                    <template v-else>
+                      <span class="text-caption">{{ item[key] ?? '—' }}</span>
+                    </template>
+                  </template>
+                </custom-data-table>
               </div>
               <div v-if="curriculumValidationErrors.length > 0" class="mt-3 pa-3 rounded-lg border text-caption text-error" style="background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.35) !important;">
                 <div class="font-weight-bold mb-1">تنبيهات التحقق من الوحدات والدروس ({{ curriculumValidationErrors.length }}):</div>
@@ -841,6 +538,12 @@
       </div>
     </div>
 
+    <QuestionImportEditDialog
+      v-model="editDialogOpen"
+      :row="editingRow"
+      @save="handleSaveEditedRow"
+    />
+
     <delete-dialog
       v-model="deleteDialogOpen"
       title="تأكيد حذف السؤال"
@@ -854,6 +557,7 @@
 import * as XLSX from "xlsx";
 import { bankService } from "@/services/bankService";
 import ReadyModelsImportPanel from "./components/ReadyModelsImportPanel.vue";
+import QuestionImportEditDialog from "./components/QuestionImportEditDialog.vue";
 import {
   downloadUniversalQuestionsTemplate,
   getImportErrorLabel,
@@ -865,6 +569,7 @@ export default {
   name: "QuestionImportView",
   components: {
     ReadyModelsImportPanel,
+    QuestionImportEditDialog,
   },
 
   watch: {
@@ -875,6 +580,12 @@ export default {
         this.appendExamId = q?.examId || null;
         this.appendExamTitle = q?.examTitle || "";
       },
+    },
+    editDialogOpen(open) {
+      if (!open) {
+        this.editingUid = null;
+        this.editingRow = null;
+      }
     },
     previewFilter() {
       this.previewPage = 1;
@@ -923,35 +634,35 @@ export default {
       previewFilter: "all", // 'all' | 'valid' | 'error'
       previewPage: 1,
       previewPageSize: 10,
+      previewSearch: "",
       validatingCurriculum: false,
       curriculumValidationErrors: [],
 
-      // Inline Editing State
+      previewTableHeaders: [
+        { title: "#", key: "rowNum", width: "54px", align: "center", sortable: false },
+        { title: "نوع السؤال", key: "type", minWidth: "120px" },
+        { title: "نص السؤال", key: "text", minWidth: "240px" },
+        { title: "الخيار 1", key: "opt1", minWidth: "120px" },
+        { title: "الخيار 2", key: "opt2", minWidth: "120px" },
+        { title: "الخيار 3", key: "opt3", minWidth: "120px" },
+        { title: "الخيار 4", key: "opt4", minWidth: "120px" },
+        { title: "الإجابة الصحيحة", key: "answer", minWidth: "140px" },
+        { title: "الدرجة", key: "mark", width: "75px", align: "center" },
+        { title: "الصعوبة", key: "difficulty", width: "85px", align: "center" },
+        { title: "بلوم", key: "bloom", width: "85px", align: "center" },
+        { title: "الزمن (د)", key: "time", width: "80px", align: "center" },
+        { title: "الوحدة", key: "unit", minWidth: "170px" },
+        { title: "الدرس", key: "lesson", minWidth: "190px" },
+        { title: "هدف الدرس", key: "objective", minWidth: "150px" },
+        { title: "الحالة", key: "status", width: "85px", align: "center", sortable: false },
+      ],
+
+      // Row Edit Dialog State
+      editDialogOpen: false,
+      editingRow: null,
       editingUid: null,
       deleteDialogOpen: false,
       pendingDeleteRow: null,
-      editForm: {
-        type: "Single Choice",
-        text: "",
-        opt1: "",
-        opt2: "",
-        opt3: "",
-        opt4: "",
-        answer: "1",
-        multipleAnswers: ["1"],
-        mark: 1,
-        time: 1,
-        unit: "",
-        lesson: "",
-        objective: "",
-      },
-
-      questionTypes: [
-        { title: "اختيار واحد", value: "Single Choice" },
-        { title: "خيارات متعددة", value: "Multiple Choice" },
-        { title: "صح وخطأ", value: "True/False" },
-        { title: "مقالي", value: "Essay" },
-      ],
     };
   },
 
@@ -1012,9 +723,16 @@ export default {
 
     filteredPreviewRows() {
       if (!this.parsedPreview || !this.parsedPreview.rows) return [];
-      const rows = this.parsedPreview.rows;
-      if (this.previewFilter === "valid") return rows.filter((r) => r.errors.length === 0);
-      if (this.previewFilter === "error") return rows.filter((r) => r.errors.length > 0);
+      let rows = this.parsedPreview.rows;
+      if (this.previewFilter === "valid") rows = rows.filter((r) => r.errors.length === 0);
+      else if (this.previewFilter === "error") rows = rows.filter((r) => r.errors.length > 0);
+      const q = (this.previewSearch || "").trim().toLowerCase();
+      if (q) {
+        rows = rows.filter((r) =>
+          [r.text, r.opt1, r.opt2, r.opt3, r.opt4, r.answer, r.unit, r.lesson, r.objective, this.getTypeText(r.type)]
+            .some((v) => String(v || "").toLowerCase().includes(q))
+        );
+      }
       return rows;
     },
 
@@ -1022,32 +740,23 @@ export default {
       return Math.max(1, Math.ceil(this.filteredPreviewRows.length / Math.max(1, this.previewPageSize)));
     },
 
-    paginatedPreviewRows() {
-      const safePage = Math.min(Math.max(1, this.previewPage), this.previewTotalPages);
-      const start = (safePage - 1) * this.previewPageSize;
-      return this.filteredPreviewRows.slice(start, start + this.previewPageSize);
-    },
-
-    previewRangeLabel() {
-      const total = this.filteredPreviewRows.length;
-      if (!total) return "0";
-      const safePage = Math.min(Math.max(1, this.previewPage), this.previewTotalPages);
-      const start = (safePage - 1) * this.previewPageSize + 1;
-      const end = Math.min(total, safePage * this.previewPageSize);
-      return `${start}–${end}`;
-    },
-
-    inlineChoiceItems() {
-      const items = [];
-      const opt1 = this.editForm.opt1 ? `1: ${this.editForm.opt1}` : "الخيار 1";
-      const opt2 = this.editForm.opt2 ? `2: ${this.editForm.opt2}` : "الخيار 2";
-      items.push({ title: opt1, value: "1" });
-      items.push({ title: opt2, value: "2" });
-      if (this.editForm.opt3) items.push({ title: `3: ${this.editForm.opt3}`, value: "3" });
-      else items.push({ title: "الخيار 3", value: "3" });
-      if (this.editForm.opt4) items.push({ title: `4: ${this.editForm.opt4}`, value: "4" });
-      else items.push({ title: "الخيار 4", value: "4" });
-      return items;
+    previewTableItems() {
+      const all = this.filteredPreviewRows;
+      const perPage = Math.max(1, Number(this.previewPageSize) || 10);
+      const numPages = Math.max(1, Math.ceil(all.length / perPage));
+      const currentPage = Math.min(Math.max(1, Number(this.previewPage) || 1), numPages);
+      const start = (currentPage - 1) * perPage;
+      return {
+        results: all.slice(start, start + perPage),
+        count: all.length,
+        pagination: {
+          count: all.length,
+          total: all.length,
+          num_pages: numPages,
+          current_page: currentPage,
+          page_size: perPage,
+        },
+      };
     },
 
     deleteDialogMessage() {
@@ -1341,90 +1050,65 @@ export default {
       return getImportErrorLabel(code);
     },
 
-    // === INLINE EDITING ===
-    startInlineEdit(row) {
-      this.editingUid = row.uid;
-
-      // Parse multiple answers if Multiple Choice
-      let multipleAnswers = [];
-      if (row.type === "Multiple Choice" && row.answer) {
-        const parts = String(row.answer).replace(/،/g, ",").split(",");
-        multipleAnswers = parts.map((p) => p.trim()).filter(Boolean);
-      } else if (row.type === "Multiple Choice") {
-        multipleAnswers = ["1"];
+    // === UNIFIED TABLE DATA ADAPTER ===
+    async getPreviewTableData(tableParams = null) {
+      if (tableParams?.params) {
+        const p = tableParams.params;
+        if (p.search !== undefined) {
+          const next = String(p.search || "");
+          if (next !== this.previewSearch) {
+            this.previewSearch = next;
+            this.previewPage = 1;
+          }
+        }
+        if (p.page) this.previewPage = Number(p.page);
+        const nextSize = p.page_size || p.perPage;
+        if (nextSize) this.previewPageSize = Number(nextSize);
       }
-
-      this.editForm = {
-        type: row.type || "Single Choice",
-        text: row.text || "",
-        opt1: row.opt1 || "",
-        opt2: row.opt2 || "",
-        opt3: row.opt3 || "",
-        opt4: row.opt4 || "",
-        answer: row.answer || (row.type === "True/False" ? "صح" : "1"),
-        multipleAnswers: multipleAnswers,
-        mark: row.mark || 1,
-        time: row.time || 1,
-        unit: row.unit || "",
-        lesson: row.lesson || "",
-        objective: row.objective || "",
-      };
+      return this.previewTableItems;
     },
 
-    cancelInlineEdit() {
-      this.editingUid = null;
+    // === ROW EDIT DIALOG ===
+    openEditDialog(row) {
+      this.editingRow = row;
+      this.editingUid = row.uid;
+      this.editDialogOpen = true;
     },
 
-    saveInlineEdit(row) {
-      row.type = this.editForm.type;
-      row.text = (this.editForm.text || "").trim();
-
+    handleSaveEditedRow(form) {
+      const row = this.editingRow;
+      if (!row) return;
+      row.type = form.type;
+      row.text = (form.text || "").trim();
       if (row.type === "True/False" || row.type === "Essay") {
         row.opt1 = "";
         row.opt2 = "";
         row.opt3 = "";
         row.opt4 = "";
       } else {
-        row.opt1 = (this.editForm.opt1 || "").trim();
-        row.opt2 = (this.editForm.opt2 || "").trim();
-        row.opt3 = (this.editForm.opt3 || "").trim();
-        row.opt4 = (this.editForm.opt4 || "").trim();
+        row.opt1 = (form.opt1 || "").trim();
+        row.opt2 = (form.opt2 || "").trim();
+        row.opt3 = (form.opt3 || "").trim();
+        row.opt4 = (form.opt4 || "").trim();
       }
-
-      if (row.type === "Multiple Choice") {
-        const sorted = (this.editForm.multipleAnswers || []).slice().sort();
-        row.answer = sorted.join(", ");
-      } else {
-        row.answer = String(this.editForm.answer || "").trim();
-      }
-
-      row.mark = Number(this.editForm.mark) || 0;
-      row.time = Math.max(1, parseInt(this.editForm.time, 10) || 1);
-      row.unit = (this.editForm.unit || "").trim();
-      row.lesson = (this.editForm.lesson || "").trim();
-      row.objective = (this.editForm.objective || "").trim();
-
-      this.syncParsedPreview(this.parsedPreview.rows);
+      row.answer = row.type === "Multiple Choice"
+        ? (form.multipleAnswers || []).slice().sort().join(", ")
+        : String(form.answer || "").trim();
+      row.mark = Number(form.mark) || 0;
+      row.time = Math.max(1, parseInt(form.time, 10) || 1);
+      row.difficulty = form.difficulty || "متوسط";
+      row.bloom = form.bloom || "تطبيق";
+      row.unit = (form.unit || "").trim();
+      row.lesson = (form.lesson || "").trim();
+      row.objective = (form.objective || "").trim();
       this.editingUid = null;
+      this.editingRow = null;
+      this.syncParsedPreview(this.parsedPreview.rows);
       this.validateCurriculumLive();
     },
 
-    onInlineTypeChange(newType) {
-      if (newType === "True/False") {
-        if (!["صح", "خطأ"].includes(this.editForm.answer)) {
-          this.editForm.answer = "صح";
-        }
-      } else if (newType === "Single Choice") {
-        if (this.editForm.multipleAnswers && this.editForm.multipleAnswers.length > 0) {
-          this.editForm.answer = this.editForm.multipleAnswers[0];
-        } else if (!["1", "2", "3", "4"].includes(this.editForm.answer)) {
-          this.editForm.answer = "1";
-        }
-      } else if (newType === "Multiple Choice") {
-        if (!this.editForm.multipleAnswers || this.editForm.multipleAnswers.length === 0) {
-          this.editForm.multipleAnswers = [this.editForm.answer || "1"];
-        }
-      }
+    startInlineEdit(row) {
+      this.openEditDialog(row);
     },
 
     requestDeleteRow(row) {

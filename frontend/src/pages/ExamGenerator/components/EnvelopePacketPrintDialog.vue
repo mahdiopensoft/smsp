@@ -1180,7 +1180,7 @@ const printEntireEnvelopePacket = async () => {
 
       await printElementInIframe(printContainerRef.value, {
         title: `${isOmr ? 'حزمة_OMR' : 'حزمة_الأسئلة'}_${props.envelope.envelope_code}`,
-        includeHostStyles: !isOmr,
+        includeHostStyles: false,
         extraCss,
       })
       awaitingConfirmation.value = true
