@@ -257,7 +257,7 @@ const insertEquation = () => { if (builtLatex.value) emit('insert-text', builtLa
 </script>
 
 <style scoped>
-.eq-preview-stage { min-height: 62px; font-size: 20px; background: #ffffff; }
+.eq-preview-stage { min-height: 62px; font-size: 20px; background: rgb(var(--v-theme-surface)); color: rgb(var(--v-theme-on-surface)); }
 .sides-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 900px) { .sides-grid { grid-template-columns: 1fr; } }
 .side-card { background: rgb(var(--v-theme-surface)); }

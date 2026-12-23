@@ -925,26 +925,25 @@
     </custom-dialog>
 
     <!-- ── نافذة رفع ومعالجة أوراق المظروف الاحترافية (مطابقة لنمط ImportExcel في الكور) ── -->
-    <v-dialog v-model="showUploadDialog" max-width="760" :persistent="isGrading">
+    <v-dialog v-model="showUploadDialog" max-width="820" :persistent="isGrading">
       <v-card class="omr-import-card d-flex flex-column rounded-2xl overflow-hidden" elevation="0" dir="rtl">
         <!-- Header matching Core ImportExcel -->
         <div class="omr-import-header">
           <div class="omr-import-header__brand">
             <div class="omr-import-header__icon">
-              <v-icon size="22" color="primary">mdi-file-document-multiple-outline</v-icon>
+              <v-icon size="22" color="info">mdi-file-document-multiple-outline</v-icon>
             </div>
-            <div>
+            <div style="min-width: 0;">
               <div class="omr-import-header__title">رفع ومعالجة أوراق الإجابة (OMR)</div>
-              <div class="omr-import-header__subtitle">
-                <span v-if="selectedRealEnvelope" class="font-mono">
-                  {{ selectedRealEnvelope.envelope_code }} — {{ selectedRealEnvelope.examCenterName }} ({{ selectedRealEnvelope.seat_from }} ← {{ selectedRealEnvelope.seat_to }})
-                </span>
+              <div class="omr-import-header__subtitle text-truncate">
+                <bdi v-if="selectedRealEnvelope" class="font-mono">{{ selectedRealEnvelope.envelope_code }}</bdi>
+                <span v-if="selectedRealEnvelope"> — {{ selectedRealEnvelope.examCenterName }} (<bdi dir="ltr">{{ selectedRealEnvelope.seat_from }}–{{ selectedRealEnvelope.seat_to }}</bdi>)</span>
                 <span v-else>مسح حر — سيتم التعرف تلقائياً على الطالب والنموذج من QR الورقة</span>
               </div>
             </div>
           </div>
 
-          <div class="omr-steps-track">
+          <div class="omr-steps-track flex-shrink-0">
             <template v-for="(s, i) in [
               { label: 'اختيار الأوراق', icon: 'mdi-cloud-upload-outline' },
               { label: 'معالجة AI', icon: 'mdi-robot-outline' },
@@ -952,23 +951,11 @@
             ]" :key="i">
               <div v-if="i > 0" class="omr-steps-track__line" :class="{ 'is-done': uploadModalStep > i }" />
               <div class="omr-steps-track__step">
-                <div
-                  class="omr-steps-track__bubble"
-                  :class="{
-                    'is-active': uploadModalStep === i + 1,
-                    'is-done': uploadModalStep > i + 1,
-                    'is-pending': uploadModalStep < i + 1
-                  }"
-                >
+                <div class="omr-steps-track__bubble" :class="{ 'is-active': uploadModalStep === i + 1, 'is-done': uploadModalStep > i + 1, 'is-pending': uploadModalStep < i + 1 }">
                   <v-icon v-if="uploadModalStep > i + 1" size="14" color="white">mdi-check</v-icon>
                   <v-icon v-else size="14" :color="uploadModalStep === i + 1 ? 'white' : 'grey-lighten-1'">{{ s.icon }}</v-icon>
                 </div>
-                <div
-                  class="omr-steps-track__label"
-                  :class="{ 'is-active': uploadModalStep === i + 1, 'is-done': uploadModalStep > i + 1 }"
-                >
-                  {{ s.label }}
-                </div>
+                <div class="omr-steps-track__label" :class="{ 'is-active': uploadModalStep === i + 1, 'is-done': uploadModalStep > i + 1 }">{{ s.label }}</div>
               </div>
             </template>
           </div>
@@ -1049,58 +1036,49 @@
           </div>
 
           <!-- Step 2: Live AI Processing (4-Stage Executive Pipeline) -->
-          <div v-else class="omr-live-box pa-4 rounded-xl border" :class="{ 'border-error': gradingFailed }">
-            <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-3">
-              <div class="d-flex align-center gap-3">
+          <div v-else class="omr-live-box pa-4 rounded-xl border" :class="{ 'is-partial': gradingFailed && processedSheetsCount > 0, 'is-total-fail': gradingFailed && processedSheetsCount === 0 }">
+            <div class="d-flex align-start justify-space-between flex-nowrap gap-3 mb-3">
+              <div class="d-flex align-center gap-3" style="min-width: 0;">
                 <div class="omr-live-ring">
-                  <v-icon v-if="gradingFailed" size="34" color="error">mdi-alert-octagon-outline</v-icon>
+                  <v-icon v-if="gradingFailed && processedSheetsCount > 0" size="34" color="warning">mdi-alert-circle-outline</v-icon>
+                  <v-icon v-else-if="gradingFailed" size="34" color="error">mdi-alert-octagon-outline</v-icon>
                   <template v-else>
-                    <v-progress-circular indeterminate color="primary" size="42" width="3.5" />
-                    <v-icon size="18" color="primary" class="omr-live-ring__icon">mdi-robot-outline</v-icon>
+                    <v-progress-circular indeterminate color="info" size="42" width="3.5" />
+                    <v-icon size="18" color="info" class="omr-live-ring__icon">mdi-robot-outline</v-icon>
                   </template>
                 </div>
-                <div>
+                <div style="min-width: 0;">
                   <div class="d-flex align-center gap-2 flex-wrap">
-                    <span class="text-subtitle-2 font-weight-black" :class="gradingFailed ? 'text-error' : 'text-high-emphasis'">{{ gradingStatus }}</span>
-                    <v-chip v-if="gradingFailed" size="x-small" color="error" variant="flat" class="font-weight-bold">
-                      توقف بسبب خطأ
-                    </v-chip>
-                    <v-chip v-else size="x-small" color="primary" variant="tonal" class="font-weight-bold">
-                      <span class="omr-live-dot me-1"></span>
-                      يعمل الآن
-                    </v-chip>
+                    <span class="text-subtitle-2 font-weight-bold" :class="gradingFailed ? (processedSheetsCount > 0 ? 'text-warning' : 'text-error') : 'text-high-emphasis'">{{ gradingStatus }}</span>
+                    <span v-if="gradingFailed && processedSheetsCount > 0" class="text-caption text-warning font-weight-medium">(مكتمل جزئياً)</span>
+                    <span v-else-if="gradingFailed" class="text-caption text-error font-weight-medium">(توقف بسبب خطأ)</span>
+                    <span v-else class="text-caption text-info font-weight-medium d-inline-flex align-center gap-1"><span class="omr-live-dot"></span>يعمل الآن</span>
                   </div>
-                  <div class="text-caption text-medium-emphasis mt-1 d-flex align-center flex-wrap gap-2">
-                    <span>المظروف: <bdi class="font-mono font-weight-bold text-high-emphasis">{{ currentEnvelope.envelopeCode || 'مسح حر' }}</bdi></span>
-                    <span>•</span>
-                    <span>الأوراق: <strong class="font-mono" :class="gradingFailed ? 'text-error' : 'text-primary'">{{ processedSheetsCount }} / {{ totalSheetsCount }}</strong></span>
+                  <div class="omr-meta-line d-flex align-center flex-wrap mt-1 text-caption text-medium-emphasis">
+                    <span>المظروف: <bdi class="font-mono text-high-emphasis">{{ currentEnvelope.envelopeCode || 'مسح حر' }}</bdi></span>
+                    <span class="omr-meta-sep">•</span>
+                    <span>الأوراق: <bdi dir="ltr" class="font-mono" :class="processedSheetsCount > 0 ? 'text-success' : 'text-high-emphasis'">{{ processedSheetsCount }} / {{ totalSheetsCount }}</bdi></span>
                     <template v-if="liveThroughput > 0">
-                      <span>•</span>
-                      <span>السرعة الفعلية: <strong class="font-mono text-success">{{ liveThroughput }} ورقة/ث</strong></span>
+                      <span class="omr-meta-sep">•</span>
+                      <span>السرعة: <bdi dir="ltr" class="font-mono text-info">{{ liveThroughput }}</bdi> ورقة/ث</span>
                     </template>
-                    <span>•</span>
-                    <span>
-                      المحرك:
-                      <strong class="text-high-emphasis">
-                        {{ lastAiRuntime ? `OpenCV + YOLO (${lastAiRuntime.yolo_device || '—'}) + CNN (${lastAiRuntime.cnn_device || '—'})` : 'OpenCV + YOLO + CNN' }}
-                      </strong>
-                    </span>
+                    <span class="omr-meta-sep">•</span>
+                    <span>المحرك: <bdi dir="ltr" class="font-mono text-high-emphasis">{{ lastAiRuntime ? `YOLO ${lastAiRuntime.yolo_device || '—'} · CNN ${lastAiRuntime.cnn_device || '—'}` : 'OpenCV · YOLO · CNN' }}</bdi></span>
                   </div>
                 </div>
               </div>
 
-              <div class="text-left">
-                <div class="text-h5 font-weight-black font-mono leading-none" :class="gradingFailed ? 'text-error' : 'text-primary'">{{ gradingProgress }}%</div>
-                <div class="text-caption text-medium-emphasis">{{ gradingFailed ? 'توقف المعالجة' : 'التقدم الكلي' }}</div>
+              <div class="text-center flex-shrink-0 px-2">
+                <div class="text-h5 font-weight-black font-mono leading-none" :class="gradingFailed ? (processedSheetsCount > 0 ? 'text-warning' : 'text-error') : 'text-info'">{{ gradingProgress }}%</div>
+                <div class="text-caption text-medium-emphasis mt-1">{{ gradingFailed ? (processedSheetsCount > 0 ? 'انتهت مع ملاحظات' : 'توقف المعالجة') : 'التقدم الكلي' }}</div>
               </div>
             </div>
 
             <v-progress-linear
               :model-value="gradingProgress"
-              :color="gradingFailed ? 'error' : 'primary'"
-              :bg-color="gradingFailed ? 'error' : 'primary'"
-              bg-opacity="0.12"
-              height="10"
+              :color="gradingFailed ? (processedSheetsCount > 0 ? 'warning' : 'error') : 'info'"
+              bg-opacity="0.16"
+              height="8"
               rounded="pill"
               :striped="!gradingFailed"
               class="mb-4"
@@ -1144,60 +1122,42 @@
             </div>
           </div>
 
-          <v-alert
-            v-if="gradingError"
-            type="error"
-            variant="tonal"
-            density="compact"
-            class="mt-3 rounded-xl font-weight-bold"
-            closable
-            @click:close="gradingError = null"
-          >
-            <div>{{ gradingError }}</div>
-            <div v-if="gradingFailureDetails.length > 0" class="mt-2 pt-2 border-t text-caption font-weight-medium">
-              <div class="font-weight-black mb-1">سجل تفاصيل الأخطاء ({{ gradingFailureDetails.length }}):</div>
-              <div
-                v-for="(fd, fIdx) in gradingFailureDetails.slice(0, 6)"
-                :key="fIdx"
-                class="mb-1"
-                style="word-break: break-word; line-height: 1.5;"
-              >
-                • <strong>{{ fd.filename || `ورقة #${fd.source_page_number || fIdx + 1}` }}</strong>
-                <span class="text-medium-emphasis">({{ formatFailureLabel(fd.error_code) }})</span>:
-                {{ fd.error_message }}
+          <div v-if="gradingError" class="omr-issue-card mt-3 rounded-xl border pa-3" :class="processedSheetsCount > 0 ? 'is-warning' : 'is-error'">
+            <div class="d-flex align-center justify-space-between gap-2 mb-2">
+              <div class="d-flex align-center gap-2 text-subtitle-2 font-weight-bold" :class="processedSheetsCount > 0 ? 'text-warning' : 'text-error'">
+                <v-icon size="18">{{ processedSheetsCount > 0 ? 'mdi-file-alert-outline' : 'mdi-alert-circle-outline' }}</v-icon>
+                <span>{{ gradingFailureDetails.length ? `الأوراق المرفوضة أو المتعثرة (${gradingFailureDetails.length})` : 'سبب التعثر' }}</span>
               </div>
-              <div v-if="gradingFailureDetails.length > 6" class="text-medium-emphasis">
-                ... و {{ gradingFailureDetails.length - 6 }} أخطاء أخرى
-              </div>
+              <v-btn icon="mdi-close" size="x-small" variant="text" @click="gradingError = null" />
             </div>
-          </v-alert>
+            <div v-if="gradingFailureDetails.length === 0" class="text-caption" style="line-height: 1.65;">{{ gradingError }}</div>
+            <div v-else class="d-flex flex-column gap-2">
+              <div v-for="(fd, fIdx) in gradingFailureDetails.slice(0, 6)" :key="fIdx" class="omr-issue-row rounded-lg pa-2">
+                <div class="d-flex align-center flex-wrap gap-2 mb-1">
+                  <v-chip size="x-small" color="error" variant="tonal" class="font-weight-medium">{{ formatFailureLabel(fd.error_code) }}</v-chip>
+                  <bdi dir="ltr" class="text-caption font-mono font-weight-bold text-high-emphasis">{{ fd.filename || `page_${fd.source_page_number || fIdx + 1}` }}</bdi>
+                </div>
+                <div class="text-caption text-medium-emphasis" style="word-break: break-word; line-height: 1.55;">{{ fd.error_message }}</div>
+              </div>
+              <div v-if="gradingFailureDetails.length > 6" class="text-caption text-medium-emphasis">... و {{ gradingFailureDetails.length - 6 }} أخطاء أخرى</div>
+            </div>
+          </div>
         </div>
 
         <v-divider />
 
         <!-- Footer Actions -->
-        <div class="pa-4 d-flex align-center justify-space-between bg-surface">
-          <custom-btn
-            label="إغلاق"
-            variant="outlined"
-            color="secondary"
-            :disabled="isGrading"
-            :click="() => { gradingFailed = false; showUploadDialog = false }"
-          />
-          <div v-if="isGrading" class="d-flex align-center gap-2 px-4 py-2 rounded-lg" style="background: rgba(var(--v-theme-primary), 0.08);">
-            <v-progress-circular indeterminate size="16" width="2" color="primary" />
-            <span class="text-caption font-weight-bold text-primary">جاري التصحيح بالذكاء الاصطناعي — يرجى الانتظار...</span>
+        <div class="pa-4 d-flex align-center justify-space-between bg-surface gap-2 flex-wrap">
+          <div class="d-flex align-center gap-2">
+            <custom-btn label="إغلاق" variant="outlined" color="secondary" :disabled="isGrading" :click="() => { gradingFailed = false; showUploadDialog = false }" />
+            <v-btn v-if="gradingFailed && !isGrading" variant="tonal" color="secondary" rounded="lg" prepend-icon="mdi-upload" class="font-weight-bold" @click="() => { gradingFailed = false; gradingError = null; gradingFailureDetails = []; clearFiles() }">رفع دفعة جديدة</v-btn>
           </div>
-          <custom-btn
-            v-else
-            type="add"
-            label="بدء المسح والتصحيح بالذكاء الاصطناعي"
-            icon="mdi-play-circle-outline"
-            color="primary"
-            class="font-weight-bold px-6"
-            :disabled="batchFiles.length === 0 || !selectedExamId"
-            :click="startBatchGrading"
-          />
+          <div v-if="isGrading" class="d-flex align-center gap-2 px-4 py-2 rounded-lg" style="background: rgba(var(--v-theme-info), 0.1);">
+            <v-progress-circular indeterminate size="16" width="2" color="info" />
+            <span class="text-caption font-weight-bold text-info">جاري التصحيح بالذكاء الاصطناعي — يرجى الانتظار...</span>
+          </div>
+          <v-btn v-else-if="gradingFailed && processedSheetsCount > 0" color="info" variant="flat" rounded="lg" prepend-icon="mdi-table-eye" class="font-weight-bold px-5 omr-cta-btn" @click="() => { gradingFailed = false; activeConsoleTab = 'scanned'; showUploadDialog = false }">عرض النتائج في الجدول ({{ processedSheetsCount }})</v-btn>
+          <v-btn v-else color="info" variant="flat" rounded="lg" prepend-icon="mdi-play-circle-outline" class="font-weight-bold px-6 omr-cta-btn" :disabled="batchFiles.length === 0 || !selectedExamId" @click="startBatchGrading">بدء المسح والتصحيح بالذكاء الاصطناعي</v-btn>
         </div>
       </v-card>
     </v-dialog>
@@ -2874,32 +2834,21 @@ export default {
   justify-content: center;
   background: rgba(var(--v-border-color), 0.25);
 }
-.omr-steps-track__bubble.is-active {
-  background: rgb(var(--v-theme-primary));
-}
-.omr-steps-track__bubble.is-done {
-  background: rgb(var(--v-theme-success));
-}
-.omr-steps-track__label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: rgba(var(--v-theme-on-surface), 0.55);
-}
-.omr-steps-track__label.is-active {
-  color: rgb(var(--v-theme-primary));
-  font-weight: 800;
-}
-.omr-steps-track__label.is-done {
-  color: rgb(var(--v-theme-success));
-}
-.omr-steps-track__line {
-  width: 22px;
-  height: 2px;
-  background: rgba(var(--v-border-color), 0.28);
-}
-.omr-steps-track__line.is-done {
-  background: rgb(var(--v-theme-success));
-}
+.omr-steps-track__bubble.is-active { background: #2563eb; }
+.omr-steps-track__bubble.is-done { background: #16a34a; }
+.omr-steps-track__label { font-size: 0.75rem; font-weight: 600; color: rgba(var(--v-theme-on-surface), 0.6); white-space: nowrap; }
+.omr-steps-track__label.is-active { color: #60a5fa; font-weight: 800; }
+.omr-steps-track__label.is-done { color: #22c55e; }
+.omr-steps-track__line { width: 18px; height: 2px; background: rgba(var(--v-border-color), 0.28); flex-shrink: 0; }
+.omr-steps-track__line.is-done { background: #16a34a; }
+.omr-issue-card.is-warning { background: rgba(245, 158, 11, 0.08); border-color: rgba(245, 158, 11, 0.35) !important; }
+.omr-issue-card.is-error { background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.35) !important; }
+.omr-issue-row { background: rgba(var(--v-theme-on-surface), 0.04); border: 1px solid rgba(var(--v-border-color), 0.14); }
+.omr-live-box.is-partial { border-color: rgba(245, 158, 11, 0.35) !important; }
+.omr-live-box.is-total-fail { border-color: rgba(239, 68, 68, 0.4) !important; }
+.omr-cta-btn { background: #2563eb !important; color: #ffffff !important; }
+.omr-meta-line { gap: 4px 10px; line-height: 1.7; }
+.omr-meta-sep { opacity: 0.45; }
 .omr-dropzone {
   border: 2px dashed rgba(var(--v-theme-primary), 0.35);
   border-radius: 14px;

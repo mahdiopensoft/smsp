@@ -443,8 +443,9 @@ const closeDialog = () => emit('update:modelValue', false)
 
 <style scoped>
 .bg-surface-soft { background: rgba(var(--v-theme-on-surface), 0.025); }
-.canvas-shell { background-color: #ffffff; background-image: radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 24px 24px; }
+.canvas-shell { background-color: rgb(var(--v-theme-surface)); background-image: radial-gradient(rgba(var(--v-theme-on-surface), 0.16) 1px, transparent 1px); background-size: 24px 24px; }
 .chem-svg-canvas { width: 100%; height: 375px; display: block; cursor: crosshair; user-select: none; }
+:global(.v-theme--dark) .chem-svg-canvas { filter: invert(0.89) hue-rotate(180deg); border-radius: 8px; }
 .cursor-delete { cursor: not-allowed; }
 .cursor-move { cursor: move; }
 .atom-node { cursor: grab; }

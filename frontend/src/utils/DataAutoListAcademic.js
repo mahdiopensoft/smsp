@@ -1498,10 +1498,19 @@ export default function DataAutoListAcademic(param) {
     SchoolLevel: {
       label: "الصف الدراسي",
       icon: "bookshelf",
-      method: () =>
-        shared.getData({
+      method: (p) => {
+        const raw = (p !== undefined && p !== null) ? p : param;
+        const queryParams = {};
+        if (raw && typeof raw === "object") {
+          Object.assign(queryParams, raw);
+        } else if (raw !== null && raw !== undefined && raw !== "") {
+          queryParams.stage = raw;
+        }
+        return shared.getData({
           path: "api/academic/levels/all/",
-        }),
+          params: queryParams,
+        });
+      },
       title: "name_ar",
       value: "id",
     },

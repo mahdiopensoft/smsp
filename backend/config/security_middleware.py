@@ -113,3 +113,68 @@ class BankXSSSanitizationMiddleware:
             if pattern.search(value):
                 return f"XSS pattern in {context}"
         return ""
+
+
+class StaleSessionCookieCleanupMiddleware:
+    """
+    Breaks infinite auth refresh loops when the browser holds a stale `oss_rt`
+    refresh-token cookie whose `session_key` does not match `sms_sessionid`.
+
+    Strictly preserves security: refuses to refresh a mismatched session cookie
+    and clears the dead cookies on both mismatch and failed `/auth/logout/` calls.
+    """
+
+    STALE_COOKIES = ('oss_rt', 'oss_am', 'sms_sessionid')
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        path = (request.path or '').rstrip('/').lower()
+
+        if path == '/auth/token/refresh':
+            rt = request.COOKIES.get('oss_rt')
+            sid = request.COOKIES.get('sms_sessionid')
+            token_sid = self._extract_session_key(rt)
+            if sid and token_sid and sid != token_sid:
+                logger.warning(
+                    "Clearing mismatched stale cookies on %s (token=%s != cookie=%s)",
+                    request.path,
+                    token_sid[:12],
+                    sid[:12],
+                )
+                resp = JsonResponse(
+                    {
+                        "success": False,
+                        "code": "SESSION_MISMATCH",
+                        "message": "انتهت صلاحية الجلسة القديمة، يرجى إعادة تسجيل الدخول.",
+                    },
+                    status=401,
+                )
+                self._clear_cookies(resp)
+                return resp
+
+        response = self.get_response(request)
+
+        if path == '/auth/logout' and response.status_code == 401:
+            self._clear_cookies(response)
+
+        return response
+
+    def _extract_session_key(self, jwt_token: str) -> str:
+        if not jwt_token or jwt_token.count('.') < 2:
+            return ''
+        try:
+            import base64
+
+            payload_b64 = jwt_token.split('.')[1]
+            padding = '=' * (-len(payload_b64) % 4)
+            payload = json.loads(base64.urlsafe_b64decode(payload_b64 + padding).decode('utf-8'))
+            return str(payload.get('session_key') or '')
+        except (ValueError, TypeError, KeyError, UnicodeDecodeError) as exc:
+            logger.debug("Could not decode refresh token payload for mismatch check: %s", exc)
+            return ''
+
+    def _clear_cookies(self, response) -> None:
+        for name in self.STALE_COOKIES:
+            response.delete_cookie(name, path='/')

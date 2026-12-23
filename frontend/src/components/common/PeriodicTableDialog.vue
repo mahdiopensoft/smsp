@@ -180,15 +180,9 @@
             </v-col>
 
             <v-col cols="12" md="6" class="d-flex">
-              <div class="bohr-stage rounded-xl border bg-white text-center pa-2 w-100 d-flex align-center justify-center">
-                <svg
-                  ref="bohrSvgRef"
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 640 460"
-                  width="100%"
-                  style="max-height: 255px; display: block; margin: 0 auto;"
-                >
-                  <rect width="640" height="460" fill="#ffffff" />
+              <div class="bohr-stage rounded-xl border text-center pa-2 w-100 d-flex align-center justify-center">
+                <svg ref="bohrSvgRef" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 460" width="100%" style="max-height: 255px; display: block; margin: 0 auto;">
+                  <rect data-export-bg width="640" height="460" :fill="isDark ? '#1e293b' : '#ffffff'" />
                   <circle
                     v-for="ring in bohrLayout.rings"
                     :key="`r-${ring.letter}`"
@@ -196,7 +190,7 @@
                     :cy="bohrLayout.cy"
                     :r="ring.radius"
                     fill="none"
-                    :stroke="bohrLayout.ringStroke"
+                    :stroke="isDark && isBw ? '#cbd5e1' : bohrLayout.ringStroke"
                     stroke-width="2"
                   />
                   <g v-for="ring in bohrLayout.rings" :key="`el-${ring.letter}`">
@@ -206,8 +200,8 @@
                       :cx="ePt.x"
                       :cy="ePt.y"
                       r="8"
-                      :fill="bohrLayout.electronFill"
-                      stroke="#ffffff"
+                      :fill="isDark && isBw ? '#e2e8f0' : bohrLayout.electronFill"
+                      :stroke="isDark ? '#0f172a' : '#ffffff'"
                       stroke-width="1.5"
                     />
                   </g>
@@ -218,7 +212,7 @@
                   <text :x="bohrLayout.cx" :y="bohrLayout.cy + 16" text-anchor="middle" fill="#ffffff" font-family="Tajawal, Arial, sans-serif" font-size="11" font-weight="600">
                     {{ selectedElement.number }}p⁺ {{ selectedElement.neutrons }}n⁰
                   </text>
-                  <text x="320" y="438" text-anchor="middle" fill="#0f172a" font-family="Tajawal, Arial, sans-serif" font-size="18" font-weight="700" direction="rtl">
+                  <text data-export-title x="320" y="438" text-anchor="middle" :fill="isDark ? '#f1f5f9' : '#0f172a'" font-family="Tajawal, Arial, sans-serif" font-size="18" font-weight="700" direction="rtl">
                     ذرة {{ selectedElement.nameAr }} ({{ selectedElement.symbol }}) — {{ bohrLayout.distributionText }}
                   </text>
                 </svg>
@@ -250,6 +244,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import { useTheme } from 'vuetify'
 import {
   loadPeriodicTable,
   filterElements,
@@ -307,6 +302,8 @@ const matchedNumbers = computed(() =>
 )
 
 const isBw = computed(() => bohrStyle.value === 'bw')
+const theme = useTheme()
+const isDark = computed(() => Boolean(theme.global.current.value.dark))
 const bohrLayout = computed(() => computeBohr2DLayout(selectedElement.value, { isBw: isBw.value }))
 
 function insertSymbol(withIsotope) {
@@ -328,7 +325,15 @@ async function saveBohr2DToArchive() {
   actionError.value = ''
   try {
     const el = selectedElement.value
-    const blob = await svgElementToPngBlob(bohrSvgRef.value, 1280, 920)
+    const exportSvg = bohrSvgRef.value.cloneNode(true)
+    exportSvg.querySelector('[data-export-bg]')?.setAttribute('fill', '#ffffff')
+    exportSvg.querySelector('[data-export-title]')?.setAttribute('fill', '#0f172a')
+    if (isDark.value && isBw.value) {
+      exportSvg.querySelectorAll('circle[stroke="#cbd5e1"]').forEach((c) => c.setAttribute('stroke', bohrLayout.value.ringStroke))
+      exportSvg.querySelectorAll('circle[fill="#e2e8f0"]').forEach((c) => c.setAttribute('fill', bohrLayout.value.electronFill))
+    }
+    exportSvg.querySelectorAll('circle[stroke="#0f172a"]').forEach((c) => c.setAttribute('stroke', '#ffffff'))
+    const blob = await svgElementToPngBlob(exportSvg, 1280, 920)
     const asset = await uploadStudioImageToArchive({
       blob,
       filename: `atom_${el.symbol}_${el.number}_${Date.now()}.png`,
@@ -355,16 +360,17 @@ const closeDialog = () => emit('update:modelValue', false)
 </script>
 
 <style scoped>
-.pt-scroll-wrap { overflow-x: auto; background: #ffffff; padding: 10px 12px !important; }
+.pt-scroll-wrap { overflow-x: auto; background: rgb(var(--v-theme-surface)); padding: 10px 12px !important; }
+.bohr-stage { background: rgb(var(--v-theme-surface)); }
 .pt-grid { display: grid; direction: ltr; grid-template-columns: 20px repeat(18, minmax(0, 1fr)); gap: 2px; min-width: 920px; width: 100%; box-sizing: border-box; }
 .pt-cell.is-bw, .pt-legend-pill.is-bw, .pt-series-slot.is-bw, .el-hero-tile.is-bw { background: #f8fafc !important; border-color: #334155 !important; color: #0f172a !important; }
 .pt-cell.is-bw .pt-sym { color: #0f172a !important; }
 .pt-cell.is-bw.is-selected { background: #e2e8f0 !important; border-width: 2px !important; }
-.pt-group-hdr { display: flex; flex-direction: column; align-items: center; font-size: 9px !important; font-weight: 700; color: #334155; line-height: 1.1; padding-bottom: 2px; }
-.pt-group-hdr small { font-size: 8px !important; color: #64748b; font-weight: 500; }
-.pt-period-hdr { display: flex; align-items: center; justify-content: center; font-size: 10px !important; font-weight: 700; color: #475569; }
+.pt-group-hdr { display: flex; flex-direction: column; align-items: center; font-size: 9px !important; font-weight: 700; color: rgba(var(--v-theme-on-surface), 0.85); line-height: 1.1; padding-bottom: 2px; }
+.pt-group-hdr small { font-size: 8px !important; color: rgba(var(--v-theme-on-surface), 0.55); font-weight: 500; }
+.pt-period-hdr { display: flex; align-items: center; justify-content: center; font-size: 10px !important; font-weight: 700; color: rgba(var(--v-theme-on-surface), 0.72); }
 .pt-series-slot { display: flex; align-items: center; justify-content: center; border: 1px dashed; border-radius: 6px; font-size: 9px !important; font-weight: 700; }
-.pt-series-lbl { display: flex; align-items: center; justify-content: flex-end; padding-inline-end: 6px; font-size: 10px !important; font-weight: 700; color: #475569; direction: rtl; }
+.pt-series-lbl { display: flex; align-items: center; justify-content: flex-end; padding-inline-end: 6px; font-size: 10px !important; font-weight: 700; color: rgba(var(--v-theme-on-surface), 0.78); direction: rtl; }
 .pt-legend-pill { padding: 2px 8px; border-radius: 6px; border: 1px solid; font-size: 10px !important; font-weight: 600; cursor: pointer; }
 .pt-legend-pill.is-active { border-width: 2px; box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.16); }
 .pt-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 3px 1px; min-height: 48px; border: 1.5px solid #cbd5e1; border-radius: 6px; cursor: pointer; transition: transform 0.1s ease, opacity 0.15s ease; color: #0f172a; }

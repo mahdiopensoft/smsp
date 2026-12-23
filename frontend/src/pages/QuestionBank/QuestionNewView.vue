@@ -2853,7 +2853,20 @@ export default {
 .type-option-card--active {
   background: rgb(var(--v-theme-primary)) !important;
   border-color: rgb(var(--v-theme-primary)) !important;
+  color: rgb(var(--v-theme-on-primary)) !important;
   box-shadow: 0 4px 14px rgba(var(--v-theme-primary), 0.22) !important;
+}
+:global(.v-theme--dark) .type-option-card--active,
+:global(.v-theme--dark) .type-option-card--active:hover {
+  background: #2563eb !important;
+  border-color: #3b82f6 !important;
+  color: #ffffff !important;
+}
+.type-option-card--active .text-white {
+  color: rgb(var(--v-theme-on-primary)) !important;
+}
+:global(.v-theme--dark) .type-option-card--active .text-white {
+  color: #ffffff !important;
 }
 
 .type-option-card--active:hover {

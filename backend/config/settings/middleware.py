@@ -11,6 +11,9 @@ MIDDLEWARE = [
     
     # CORS middleware - يجب أن يكون مبكراً
     'corsheaders.middleware.CorsMiddleware',
+
+    # Break infinite auth refresh loops on mismatched stale session cookies
+    'config.security_middleware.StaleSessionCookieCleanupMiddleware',
     
     # Input sanitization — blocks SQL injection, XSS, path traversal
     'OpenSoftCoreV41.utils.middleware.input_sanitization.InputSanitizationMiddleware',
