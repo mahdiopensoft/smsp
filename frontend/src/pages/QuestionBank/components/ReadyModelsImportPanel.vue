@@ -415,7 +415,7 @@
               <input
                 ref="excelInput"
                 type="file"
-                accept=".xlsx,.xlsm,.xls,.zip,application/zip,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                accept=".zip,.xlsx,.xlsm,.xls"
                 :multiple="importMode === 'separate_files' || importMode === 'ministry_package'"
                 class="d-none"
                 @change="onFilesSelected"
@@ -455,21 +455,21 @@
               <div v-if="!parsing" class="d-flex justify-center align-center gap-2 mt-3 flex-wrap" @click.stop>
                 <custom-btn
                   type="show"
-                  label="اختيار مجلد المادة كاملاً (PATs)"
-                  icon="mdi-folder-open-outline"
-                  color="primary"
-                  :variant="importMode === 'ministry_package' ? 'flat' : 'outlined'"
-                  class="font-weight-bold"
-                  :click="triggerFolderPicker"
+                  label="اختيار ملف مضغوط ZIP / Excel"
+                  icon="mdi-file-excel-outline"
+                  color="info"
+                  variant="flat"
+                  class="font-weight-bold ready-primary-btn"
+                  :click="triggerExcelPicker"
                 />
                 <custom-btn
                   type="show"
-                  label="اختيار ملفات Excel / ZIP"
-                  icon="mdi-file-excel-outline"
-                  color="primary"
-                  :variant="importMode === 'ministry_package' ? 'outlined' : 'flat'"
+                  label="اختيار مجلد المادة (PATs)"
+                  icon="mdi-folder-open-outline"
+                  color="secondary"
+                  variant="outlined"
                   class="font-weight-bold"
-                  :click="triggerExcelPicker"
+                  :click="triggerFolderPicker"
                 />
               </div>
             </div>
@@ -663,6 +663,7 @@
                   :log="false"
                   :restore="false"
                   :showSelect="false"
+                  :numbering="false"
                   :editItem="false"
                   :actionList="(item) => [
                     { title_ar: 'معاينة أسئلة النموذج', title_en: 'Preview Model', click: () => openModelPreview(item) },
@@ -671,7 +672,10 @@
                   ]"
                 >
                   <template v-slot:item-slot="{ item, key }">
-                    <template v-if="key === 'version_code'">
+                    <template v-if="key === '_seq'">
+                      <span class="font-mono font-weight-bold text-medium-emphasis">{{ item._seq }}</span>
+                    </template>
+                    <template v-else-if="key === 'version_code'">
                       <span
                         class="font-mono font-weight-black text-primary cursor-pointer"
                         @click="openModelPreview(item)"
@@ -1265,6 +1269,7 @@ export default {
       stagedPage: 1,
       stagedPerPage: 10,
       stagedTableHeaders: [
+        { title: '#', key: '_seq', width: '56px', align: 'center', sortable: false },
         { title: 'الرمز', key: 'version_code', sortable: false },
         { title: 'النموذج', key: 'display_label', sortable: false },
         { title: 'الملف المصدر', key: 'source_info', sortable: false },
@@ -1545,8 +1550,10 @@ export default {
       const start = (currentPage - 1) * perPage
       return {
         results: all.slice(start, start + perPage),
+        count: all.length,
         pagination: {
           count: all.length,
+          total: all.length,
           num_pages: numPages,
           current_page: currentPage,
           page_size: perPage,
@@ -1790,11 +1797,7 @@ export default {
 
     onDropzoneClick() {
       if (this.parsing) return
-      if (this.importMode === 'ministry_package') {
-        this.triggerFolderPicker()
-      } else {
-        this.triggerExcelPicker()
-      }
+      this.triggerExcelPicker()
     },
 
     triggerFolderPicker() {
@@ -1953,7 +1956,8 @@ export default {
           }
         }
         if (p.page) this.stagedPage = Number(p.page)
-        if (p.perPage) this.stagedPerPage = Number(p.perPage)
+        const nextSize = p.page_size || p.perPage
+        if (nextSize) this.stagedPerPage = Number(nextSize)
       }
       return this.stagedTableItems
     },
@@ -2252,6 +2256,7 @@ export default {
   border-color: rgb(var(--v-theme-primary));
   background: rgba(var(--v-theme-primary), 0.08);
 }
+.ready-primary-btn { background: #2563eb !important; color: #ffffff !important; }
 
 .delivery-mode-toggle {
   display: flex !important;
