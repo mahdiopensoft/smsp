@@ -279,7 +279,7 @@
 
           <!-- Group 4: Primary Print Action -->
           <v-btn
-            v-if="!previewOnly"
+            v-if="!previewOnly && !hidePrint"
             size="small"
             color="primary"
             variant="flat"
@@ -355,6 +355,7 @@ import { captureOfficialQuestionPaperCanvases, downloadCanvasesAsPdf } from '@/c
 const props = defineProps({
   dialogMode: { type: Boolean, default: false },
   previewOnly: { type: Boolean, default: false },
+  hidePrint: { type: Boolean, default: false },
   examId: { type: [Number, String], default: null },
   versionId: { type: [Number, String], default: null },
   examData: { type: Object, default: null },

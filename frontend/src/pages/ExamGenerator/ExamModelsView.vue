@@ -917,6 +917,7 @@
         v-if="printQuestionsDialog && exam && activePrintVersion"
         :key="`pq-${exam.id}-${activePrintVersion.id}`"
         :dialog-mode="true"
+        :hide-print="true"
         :exam-id="exam.id"
         :version-id="activePrintVersion.id"
         :exam-data="exam"
@@ -929,7 +930,7 @@
       v-model="printKeyDialog"
       width="1020"
       height="90vh"
-      :title="activePrintVersion ? `مفتاح الإجابة — ${activePrintVersion.display_label || 'نموذج ' + activePrintVersion.versionCode}` : 'مفتاح الإجابة'"
+      :title="activePrintVersion ? `معاينة مفتاح الإجابة — ${activePrintVersion.display_label || 'نموذج ' + activePrintVersion.versionCode}` : 'معاينة مفتاح الإجابة'"
       :subTitle="exam ? `${exam.title}${exam.subjectName && exam.subjectName !== exam.title ? ' • ' + exam.subjectName : ''}` : ''"
       :showClose="true"
     >
@@ -937,6 +938,7 @@
         v-if="printKeyDialog && exam && activePrintVersion"
         :key="`pk-${exam.id}-${activePrintVersion.id}`"
         :dialog-mode="true"
+        :hide-print="true"
         :exam-id="exam.id"
         :version-id="activePrintVersion.id"
         :exam-data="exam"
@@ -965,6 +967,7 @@
         v-if="printSheetsDialog && exam && activePrintVersion"
         :key="`ps-${exam.id}-${activePrintVersion.id}`"
         :dialog-mode="true"
+        :hide-print="true"
         :exam-id="exam.id"
         :version-id="activePrintVersion.id"
         :exam-data="exam"
@@ -1248,7 +1251,7 @@ export default {
         : ''
       const examPart = this.exam?.subjectName || this.exam?.title || ''
       return [
-        'طباعة النموذج',
+        'معاينة النموذج',
         verLabel,
         examPart,
       ].filter(Boolean).join(' — ')
@@ -1260,7 +1263,7 @@ export default {
         : ''
       const examPart = this.exam?.subjectName || this.exam?.title || ''
       return [
-        'ورقة التظليل (OMR)',
+        'معاينة ورقة التظليل (OMR)',
         verLabel,
         examPart,
       ].filter(Boolean).join(' — ')
@@ -1472,9 +1475,9 @@ export default {
     getVersionActionList(item) {
       const actions = [
         { title_ar: 'معاينة أسئلة وبيانات النموذج', title_en: 'Preview Model', click: () => this.openPreviewModal(item) },
-        { title_ar: 'طباعة النموذج', title_en: 'Print Model', click: () => this.openPrintQuestionsDialog(item) },
-        { title_ar: 'مفتاح الإجابة', title_en: 'Answer Key', click: () => this.openPrintKeyDialog(item) },
-        { title_ar: 'أوراق OMR', title_en: 'OMR Sheet', click: () => this.openPrintSheetsDialog(item) },
+        { title_ar: 'معاينة النموذج', title_en: 'Preview Model Paper', click: () => this.openPrintQuestionsDialog(item) },
+        { title_ar: 'معاينة مفتاح الإجابة', title_en: 'Preview Answer Key', click: () => this.openPrintKeyDialog(item) },
+        { title_ar: 'معاينة أوراق OMR', title_en: 'Preview OMR Sheet', click: () => this.openPrintSheetsDialog(item) },
       ]
       if (!this.exam?.is_approved) {
         if (this.isImportedModels) {

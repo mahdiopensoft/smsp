@@ -133,15 +133,8 @@ export function buildOfficialQuestionPaperSharedCss(): string {
       white-space: nowrap !important;
       letter-spacing: 5px !important;
       direction: ltr !important;
-      color: transparent !important;
-      -webkit-text-fill-color: transparent !important;
-      background-image:
-        radial-gradient(circle, rgba(0, 0, 0, 0.21) 0.58px, transparent 0.68px),
-        radial-gradient(circle, rgba(0, 0, 0, 0.21) 0.58px, transparent 0.68px) !important;
-      background-size: 2.8px 2.8px !important;
-      background-position: 0 0, 1.4px 1.4px !important;
-      -webkit-background-clip: text !important;
-      background-clip: text !important;
+      color: rgba(0, 0, 0, 0.11) !important;
+      -webkit-text-fill-color: rgba(0, 0, 0, 0.11) !important;
     }
     .yemeni-official-question-paper .paper-watermark-item.wm-long {
       font-size: 88pt !important;
