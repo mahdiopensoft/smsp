@@ -1,10 +1,11 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from django.utils.translation import gettext_lazy as _
 from academic.choices.school_choices import get_stage_name
 from academic.models.common.Student import Student
 from academic.utils.sync_validators import strip_sync_unique_validators, validate_drf_unique_sync_field
 
-class StudentSerializer(serializers.ModelSerializer):
+class StudentSerializer(DynamicFieldsModelSerializer):
     country_name = serializers.CharField(source='country.name_ar', read_only=True)
     nationality_name = serializers.CharField(source='nationality.name_ar', read_only=True)
     registration_year_name = serializers.SerializerMethodField(read_only=True)
@@ -21,14 +22,11 @@ class StudentSerializer(serializers.ModelSerializer):
     academic_info = serializers.SerializerMethodField(read_only=True)
     religion_name = serializers.SerializerMethodField(read_only=True)
     guardian_details = serializers.SerializerMethodField(read_only=True)
-    classification_details = serializers.SerializerMethodField(read_only=True)
 
     # تفاصيل المدارس
     stage_id = serializers.SerializerMethodField(read_only=True)
     stage_name = serializers.SerializerMethodField(read_only=True)
     class_track_name = serializers.CharField(source='class_track.full_name', read_only=True)
-    section_id = serializers.IntegerField(source='fk_section_id', read_only=True)
-    section_name = serializers.CharField(source='fk_section.name_ar', read_only=True)
 
     # تفاصيل الجامعات
     university_college_name = serializers.CharField(source='university_college.name_ar', read_only=True)
@@ -118,18 +116,11 @@ class StudentSerializer(serializers.ModelSerializer):
         for nullable_key in ('academic_number', 'birthdate'):
             if nullable_key in payload and payload.get(nullable_key) == '':
                 payload[nullable_key] = None
-        if 'classifications' in payload and payload.get('classifications') is None:
-            payload['classifications'] = []
         return super().to_internal_value(payload)
 
     @staticmethod
     def _sync_flat_compatibility_fields(instance):
         updated_fields = []
-        if instance.religion_fk_id and instance.religion_fk:
-            rel_name = (instance.religion_fk.name_ar or '')[:50]
-            if rel_name and instance.religion != rel_name:
-                instance.religion = rel_name
-                updated_fields.append('religion')
         if instance.guardian_id and instance.guardian and not instance.parent_name:
             instance.parent_name = (instance.guardian.name or '')[:150]
             updated_fields.append('parent_name')
@@ -137,24 +128,16 @@ class StudentSerializer(serializers.ModelSerializer):
             instance.save(update_fields=updated_fields)
 
     def create(self, validated_data):
-        classifications = validated_data.pop('classifications', None)
         instance = super().create(validated_data)
-        if classifications is not None:
-            instance.classifications.set(classifications)
         self._sync_flat_compatibility_fields(instance)
         return instance
 
     def update(self, instance, validated_data):
-        classifications = validated_data.pop('classifications', None)
         instance = super().update(instance, validated_data)
-        if classifications is not None:
-            instance.classifications.set(classifications)
         self._sync_flat_compatibility_fields(instance)
         return instance
 
     def get_religion_name(self, obj):
-        if obj.religion_fk_id and obj.religion_fk:
-            return obj.religion_fk.name_ar
         return obj.religion
 
     def get_guardian_details(self, obj):
@@ -173,20 +156,6 @@ class StudentSerializer(serializers.ModelSerializer):
             'address': g.address,
             'control_id': g.control_id,
         }
-
-    def get_classification_details(self, obj):
-        items = getattr(obj, 'prefetched_classifications', None)
-        if items is None:
-            items = obj.classifications.filter(is_deleted=False)
-        return [
-            {
-                'id': item.id,
-                'name': item.name,
-                'color': item.color,
-            }
-            for item in items
-            if not getattr(item, 'is_deleted', False)
-        ]
 
     def get_registration_year_name(self, obj):
         if obj.registration_date:

@@ -1,8 +1,9 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from exams.models.ExamDistribution import ExamDistribution
 from exams.models.ExamSchoolDispatchStatus import ExamSchoolDispatchStatus
 
-class ExamSchoolDispatchStatusSerializer(serializers.ModelSerializer):
+class ExamSchoolDispatchStatusSerializer(DynamicFieldsModelSerializer):
     school_name_ar = serializers.CharField(source='school.name_ar', read_only=True)
     school_name_en = serializers.CharField(source='school.name_en', read_only=True)
     school_branch_no = serializers.CharField(source='school.branch_no', read_only=True)
@@ -25,7 +26,7 @@ class ExamSchoolDispatchStatusSerializer(serializers.ModelSerializer):
         return '-'
 
 
-class ExamDistributionSerializer(serializers.ModelSerializer):
+class ExamDistributionSerializer(DynamicFieldsModelSerializer):
     name = serializers.SerializerMethodField(read_only=True)
     name_ar = serializers.SerializerMethodField(read_only=True)
     exam_title = serializers.CharField(source='exam.title', read_only=True)

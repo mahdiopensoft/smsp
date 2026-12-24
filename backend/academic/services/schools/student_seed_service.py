@@ -1,8 +1,7 @@
 """Idempotent seeder for realistic Yemeni students and all student-related records."""
 from __future__ import annotations
 
-from datetime import date, datetime
-from decimal import Decimal
+from datetime import date
 from typing import Any, Dict
 
 from django.utils import timezone
@@ -17,11 +16,8 @@ from academic.models import (
     StudentDocument,
     StudentEnrollment,
     StudentSeatAssignment,
-    StudentSpecialCaseRecord,
     StudentSubjectEnrollment,
 )
-from exams.models.SchoolExamAttendance import SchoolExamAttendance
-from exams.models.SchoolExamInfraction import SchoolExamInfraction
 
 MALE_FIRST = [
     'أحمد', 'محمد', 'عبدالله', 'يوسف', 'إبراهيم', 'عمر', 'علي', 'خالد', 'طارق', 'مازن',
@@ -46,34 +42,18 @@ GUARDIAN_JOBS = ['مهندس', 'معلم', 'طبيب', 'تاجر', 'موظف ح�
 
 
 def seed_students_and_related(ctx: Dict[str, Any], total_students: int = 60) -> Dict[str, int]:
-    """Seed students, guardians, documents, enrollments, seats, subjects, attendance, cases & infractions."""
+    """Seed students, guardians, documents, enrollments, seats & subject enrollments."""
     year = ctx['year']
     schools = ctx['target_schools']
     centers = ctx['centers']
     committees = ctx['committees']
-    sections = ctx['sections']
     class_tracks = ctx['class_tracks']
     class_subjects = ctx['class_subjects']
-    schedules = ctx['schedules']
-    religions = ctx['religions']
-    estimates = ctx['estimates']
-    classifications = ctx['classifications']
-    special_case_types = ctx['special_case_types']
 
     yemen = Country.objects.filter(is_deleted=False).order_by('id').first()
     class_docs = list(SchoolClassDocument.objects.filter(is_deleted=False).order_by('order', 'id'))
     track_keys = ['G09_GEN', 'G12_SCI', 'G12_LIT']
-    estimate_list = [
-        estimates['ممتاز'],
-        estimates['جيد جداً'],
-        estimates['جيد'],
-        estimates['مقبول'],
-    ]
-    cls_regular = classifications['منتظم']
-    cls_honor = classifications['متفوق']
-    cls_special = classifications['ذوي الاحتياجات الخاصة']
 
-    sched_by_cs_id = {s.class_subject_id: s for s in schedules if s.class_subject_id}
     male_schools = [s for s in schools if 'بنات' not in (s.name_ar or '')] or schools
     female_schools = [s for s in schools if 'بنات' in (s.name_ar or '') or 'الأهلية' in (s.name_ar or '')] or schools
 
@@ -84,13 +64,7 @@ def seed_students_and_related(ctx: Dict[str, Any], total_students: int = 60) -> 
         'enrollments': 0,
         'seats': 0,
         'subject_enrollments': 0,
-        'attendances': 0,
-        'special_cases': 0,
-        'infractions': 0,
     }
-
-    created_enrollments = []
-    created_sse = []
 
     for idx in range(total_students):
         is_male = idx < (total_students // 2)
@@ -124,7 +98,6 @@ def seed_students_and_related(ctx: Dict[str, Any], total_students: int = 60) -> 
         center = centers[0] if (is_male and centers) else (centers[-1] if centers else None)
         center_comms = [c for c in committees if center and c.exam_center_id == center.id] or committees
         committee = center_comms[idx % len(center_comms)] if center_comms else None
-        section = sections[idx % len(sections)] if sections else None
 
         acad_num = 14470001 + idx
         student_name = f"{first} {father} {grand} {family}"
@@ -138,8 +111,7 @@ def seed_students_and_related(ctx: Dict[str, Any], total_students: int = 60) -> 
                 'gender': Student.GenderChoices.MALE if is_male else Student.GenderChoices.FEMALE,
                 'birthdate': date(birth_yr, (idx % 12) + 1, (idx % 27) + 1),
                 'birth_place': 'أمانة العاصمة — صنعاء',
-                'religion': religions['ISL'].name_ar,
-                'religion_fk': religions['ISL'],
+                'religion': 'مسلم',
                 'guardian': guardian,
                 'parent_name': guardian_name,
                 'parent_relation': 'الأب',
@@ -160,12 +132,6 @@ def seed_students_and_related(ctx: Dict[str, Any], total_students: int = 60) -> 
                 'is_deleted': False,
             },
         )
-        cls_list = [cls_regular]
-        if idx % 5 == 0:
-            cls_list.append(cls_honor)
-        if idx in (3, 18, 42):
-            cls_list.append(cls_special)
-        student.classifications.set(cls_list)
         counts['students'] += 1
 
         # Student documents (linked to 07_school_sections_and_documents)
@@ -189,8 +155,6 @@ def seed_students_and_related(ctx: Dict[str, Any], total_students: int = 60) -> 
             defaults={
                 'organization': org,
                 'class_track': ct,
-                'section': section,
-                'estimate': estimate_list[idx % len(estimate_list)],
                 'status': True,
                 'is_approved': True,
                 'study_mode': StudentEnrollment.StudyMode.CONTINUOUS,
@@ -199,7 +163,6 @@ def seed_students_and_related(ctx: Dict[str, Any], total_students: int = 60) -> 
                 'is_deleted': False,
             },
         )
-        created_enrollments.append((enrollment, ct_key))
         counts['enrollments'] += 1
 
         # Seat Assignment (Round 1)
@@ -224,80 +187,23 @@ def seed_students_and_related(ctx: Dict[str, Any], total_students: int = 60) -> 
         )
         counts['seats'] += 1
 
-        # Subject Enrollments & Exam Attendance
+        # Subject Enrollments
         for (k_ct, _sc), cs in class_subjects.items():
             if k_ct != ct_key:
                 continue
-            sse, _ = StudentSubjectEnrollment.objects.update_or_create(
+            StudentSubjectEnrollment.objects.update_or_create(
                 enrollment=enrollment,
                 class_subject=cs,
                 is_retake=False,
                 defaults={
                     'student': student,
                     'academic_year': year,
-                    'estimate': estimate_list[idx % len(estimate_list)],
                     'status': StudentSubjectStatusChoice.REGULAR,
                     'is_pass': True,
                     'control_source_model': StudentSubjectEnrollment.SourceModel.STUDENT_SUBJECT,
                     'is_deleted': False,
                 },
             )
-            created_sse.append(sse)
             counts['subject_enrollments'] += 1
-
-            sched = sched_by_cs_id.get(cs.id)
-            if sched:
-                is_present = not (idx % 20 == 19)
-                SchoolExamAttendance.objects.update_or_create(
-                    seat_assignment=seat,
-                    exam_schedule=sched,
-                    defaults={
-                        'student': student,
-                        'academic_year': year,
-                        'is_attendance': is_present,
-                        'notes': None if is_present else 'غائب بعذر مسجل',
-                        'is_deleted': False,
-                    },
-                )
-                counts['attendances'] += 1
-
-    # Sample Special Cases (3 students)
-    sct_values = list(special_case_types.values())
-    for i, (enr, _ctk) in enumerate(created_enrollments[:3]):
-        StudentSpecialCaseRecord.objects.update_or_create(
-            enrollment=enr,
-            case_type=sct_values[i % len(sct_values)],
-            class_subject=None,
-            defaults={
-                'student': enr.student,
-                'academic_year': year,
-                'case_date': date(2026, 6, 5),
-                'approved_by': 'لجنة النظام والمراقبة — أمانة العاصمة',
-                'notes': 'تم اعتماد الحالة الخاصة بموجب محضر رسمي.',
-                'is_deleted': False,
-            },
-        )
-        counts['special_cases'] += 1
-
-    # Sample Exam Infractions (2 records)
-    for i, sse in enumerate(created_sse[:2]):
-        SchoolExamInfraction.objects.update_or_create(
-            student_subject_enrollment=sse,
-            decision_number=f"DEC-1447-00{i + 1}",
-            defaults={
-                'student': sse.student,
-                'academic_year': year,
-                'type': SchoolExamInfraction.InfractionType.PHONE_USE if i == 0 else SchoolExamInfraction.InfractionType.DISORDER,
-                'description': 'ضبط مخالفة داخل اللجنة الامتحانية وتوثيقها بمحضر رسمي.',
-                'status': SchoolExamInfraction.InfractionStatus.APPROVED,
-                'decision_date': date(2026, 6, 12),
-                'sanction_type': SchoolExamInfraction.SanctionType.WRITTEN_WARNING,
-                'deducted_marks': Decimal('0.00'),
-                'is_enforced': True,
-                'enforced_at': timezone.make_aware(datetime(2026, 6, 12, 13, 30, 0)),
-                'is_deleted': False,
-            },
-        )
-        counts['infractions'] += 1
 
     return counts

@@ -12,18 +12,17 @@ Actions:
 - POST /{exam_id}/rollback-batch/{batch_id}/
 """
 
-import base64
-import json
-import uuid
-
+import base64, json, uuid
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
-from rest_framework import permissions, status, viewsets
+from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
+from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from exams.serializers.Exam import ExamSerializer
 
 from bank.models.Answer import Answer
 from bank.models.AuditLog import AuditLog
@@ -297,11 +296,10 @@ def _persist_single_model(exam: Exam, model_payload: dict, batch: ExamModelImpor
     return version, created_q_count
 
 
-class ImportedExamModelsMVS(viewsets.ViewSet):
-    """
-    Ready-Made Exam Models Excel Import & Management API.
-    """
-    permission_classes = [permissions.IsAuthenticated]
+class ImportedExamModelsMVS(AllMVS):
+    """Ready-Made Exam Models Excel Import & Management API."""
+    queryset = Exam.objects.all()
+    serializer_class = ExamSerializer
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     @action(detail=False, methods=["get"], url_path="template")

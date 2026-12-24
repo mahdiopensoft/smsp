@@ -1,7 +1,8 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from exams.models.ExamModelRegionAssignment import ExamModelRegionAssignment
 
-class ExamModelRegionAssignmentSerializer(serializers.ModelSerializer):
+class ExamModelRegionAssignmentSerializer(DynamicFieldsModelSerializer):
     difficulty_profile_display = serializers.CharField(source='get_difficulty_profile_display', read_only=True)
     target_name = serializers.SerializerMethodField(read_only=True)
 

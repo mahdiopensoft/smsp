@@ -1,17 +1,16 @@
 from django.conf import settings
-from rest_framework import viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from OpenSoftCoreV41.gate_sync.models import SyncGroup, SyncLog, SyncScreenGroup
+from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from sync.factories.default import (
     CONTROL_SYNC_GROUP_NAME,
     register_control_sync_factories,
 )
 
 
-class ControlGateSyncMVS(viewsets.ViewSet):
+class ControlGateSyncMVS(AllMVS):
     """
     واجهة مراقبة وتهيئة استقبال المزامنة الشبكية في بنك الأسئلة (SMSP — Receiver Only).
 
@@ -20,7 +19,7 @@ class ControlGateSyncMVS(viewsets.ViewSet):
     - بنك الأسئلة (Receiver — `IS_SYNC_RECIVER = True`) يستقبل الدفعات الموقّعة بـ HMAC-SHA256
       عبر نقاط `/<prefix>/sync/import/` فقط، ولا يسحب بيانات من الكنترول.
     """
-    permission_classes = [IsAuthenticated]
+    queryset = SyncLog.objects.all()
 
     def _get_or_create_group(self):
         group = SyncGroup.objects.filter(name_en=CONTROL_SYNC_GROUP_NAME, is_deleted=False).first()

@@ -1,8 +1,9 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from omr.models.OMRSheetResult import OMRSheetResult
 from omr.serializers.OMRQuestionResult import OMRQuestionResultSerializer
 
-class OMRSheetResultSerializer(serializers.ModelSerializer):
+class OMRSheetResultSerializer(DynamicFieldsModelSerializer):
     student_name = serializers.SerializerMethodField()
     seat_number = serializers.SerializerMethodField()
     exam_title = serializers.SerializerMethodField()

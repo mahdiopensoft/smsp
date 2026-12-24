@@ -373,9 +373,6 @@ class StudentInboundSerializer(BaseControlInboundSerializer):
             'home_number': _clean_str(raw.get('home_number'), 20),
             'is_active': True,
         }
-        if 'classification_ex_ids' in raw:
-            from sync.factories.extended_serializers import resolve_classification_ids
-            out['classifications'] = resolve_classification_ids(raw.get('classification_ex_ids'))
         return out
 
 

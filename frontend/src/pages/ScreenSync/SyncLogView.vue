@@ -53,7 +53,7 @@
 
           <v-col cols="12" md="auto" class="d-flex align-center gap-2">
             <custom-btn
-              type="filter" label="فلترة"
+              type="filter"
               :height="40"
               :click="applyFilters"
               class="mb-4"

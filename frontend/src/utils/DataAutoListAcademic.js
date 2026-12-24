@@ -1567,42 +1567,10 @@ export default function DataAutoListAcademic(param) {
       value: "id",
     },
 
-    Religion: {
-      label: "الديانة",
-      icon: "book-cross",
-      method: () => shared.getData({ path: "api/academic/religions/all/" }),
-      title: "name_ar",
-      value: "id",
-    },
-
-    Sections: {
-      label: "الشعبة",
-      icon: "google-classroom",
-      method: () => shared.getData({ path: "api/academic/school-sections/all/" }),
-      title: "name_ar",
-      value: "id",
-    },
-
-    StudentClassification: {
-      label: "تصنيف الطالب",
-      icon: "tag-multiple-outline",
-      method: () => shared.getData({ path: "api/academic/student-classifications/all/" }),
-      title: "name",
-      value: "id",
-    },
-
     Guardian: {
       label: "ولي الأمر",
       icon: "account-tie",
       method: () => shared.getData({ path: "api/academic/guardians/all/" }),
-      title: "name",
-      value: "id",
-    },
-
-    SpecialCaseType: {
-      label: "نوع الحالة الخاصة",
-      icon: "account-alert-outline",
-      method: () => shared.getData({ path: "api/academic/special-case-types/all/" }),
       title: "name",
       value: "id",
     },

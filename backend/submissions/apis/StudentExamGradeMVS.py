@@ -56,7 +56,7 @@ class StudentExamGradeMVS(AllMVS):
         .order_by('-id')
     )
     serializer_class = StudentExamGradeSerializer
-    enable_actions = ['list', 'retrieve', 'filter', 'filter_paginate']
+    enable_actions = ['all', 'select', 'list', 'second_list', 'retrieve', 'filter', 'filter_paginate']
     filterset_fields = {
         'exam': ['exact'],
         'academic_year': ['exact'],

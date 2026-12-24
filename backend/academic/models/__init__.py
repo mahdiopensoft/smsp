@@ -9,8 +9,6 @@
 # 1. المشتركات (Common)
 from .common.BaseSyncModel import BaseSyncModel
 from .common.AcademicYear import AcademicYear
-from .common.Religion import Religion
-from .common.StudentClassification import StudentClassification
 from .common.Guardian import Guardian
 from .common.Student import Student
 from .common.LearningOutcome import LearningOutcome
@@ -42,15 +40,9 @@ from .schools.ExamCommittee import ExamCommittee
 from .schools.StudentEnrollment import StudentEnrollment
 from .schools.StudentSeatAssignment import StudentSeatAssignment
 from .schools.StudentSubjectEnrollment import StudentSubjectEnrollment
-from .schools.SpecialCaseType import SpecialCaseType
-from .schools.StudentSpecialCaseRecord import StudentSpecialCaseRecord
-from .schools.SchoolResultApproval import SchoolResultApproval
 from .schools.SchoolTypeOfGrade import SchoolTypeOfGrade
 from .schools.SchoolMarksSystem import SchoolMarksSystem
 from .schools.SchoolMarksDistributionPlan import SchoolMarksDistributionPlan
-from .schools.Estimate import Estimate
-from .schools.SchoolSection import SchoolSection
-from .schools.SchoolDistribution import SchoolDistribution
 from .schools.SchoolClassDocument import SchoolClassDocument
 from .schools.StudentDocument import StudentDocument
 
@@ -103,8 +95,6 @@ __all__ = [
     # Common
     'BaseSyncModel',
     'AcademicYear',
-    'Religion',
-    'StudentClassification',
     'Guardian',
     'Student',
     'LearningOutcome',
@@ -135,15 +125,9 @@ __all__ = [
     'StudentEnrollment',
     'StudentSeatAssignment',
     'StudentSubjectEnrollment',
-    'SpecialCaseType',
-    'StudentSpecialCaseRecord',
-    'SchoolResultApproval',
     'SchoolTypeOfGrade',
     'SchoolMarksSystem',
     'SchoolMarksDistributionPlan',
-    'Estimate',
-    'SchoolSection',
-    'SchoolDistribution',
     'SchoolClassDocument',
     'StudentDocument',
     # Schools (Aliases)

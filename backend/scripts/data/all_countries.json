@@ -1,0 +1,15 @@
+[
+    {
+        "model": "common.country",
+        "pk": 1,
+        "fields": {
+            "ex_id": "9095064a-8e8f-4a77-a9a9-2220cb2fbd4f",
+            "is_deleted": false,
+            "name_ar": "اليمن",
+            "name_en": "Yemen",
+            "nationality_name_ar": "يمني",
+            "nationality_name_en": "Yemeni",
+            "code": null
+        }
+    }
+]

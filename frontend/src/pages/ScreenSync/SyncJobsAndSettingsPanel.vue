@@ -448,7 +448,7 @@
               إلغاء
             </v-btn>
             <v-btn
-              v-if="!isActiveStatus(pipe.status)"
+              v-if="!isActiveStatus(pipe.status) && pipe.status !== 'PAUSED'"
               icon
               size="x-small"
               variant="text"
@@ -494,17 +494,6 @@
                 class="metric-pill"
               >
                 متبقي: <strong>{{ getPipelineMetrics(pipe).remaining }}</strong> شاشة
-              </span>
-              <span v-if="getPipelineMetrics(pipe).elapsedLabel" class="metric-pill">
-                <v-icon icon="mdi-timer-outline" size="13" />
-                الوقت: <strong>{{ getPipelineMetrics(pipe).elapsedLabel }}</strong>
-              </span>
-              <span
-                v-if="getPipelineMetrics(pipe).etaLabel && isActiveStatus(pipe.status)"
-                class="metric-pill text-primary"
-              >
-                <v-icon icon="mdi-hourglass" size="13" color="primary" />
-                المتبقي ≈ <strong>{{ getPipelineMetrics(pipe).etaLabel }}</strong>
               </span>
             </div>
             <span class="pro-percent-badge" :class="'tone-' + jobStatusColor(pipe.status)">
@@ -710,7 +699,7 @@
               إلغاء
             </v-btn>
             <v-btn
-              v-if="!isActiveStatus(job.status)"
+              v-if="!isActiveStatus(job.status) && job.status !== 'PAUSED'"
               icon
               size="x-small"
               variant="text"
@@ -761,24 +750,6 @@
               >
                 متبقي: <strong>{{ formatNum(getJobMetrics(job).remaining) }}</strong>
               </span>
-              <span v-if="getJobMetrics(job).elapsedLabel" class="metric-pill">
-                <v-icon icon="mdi-timer-outline" size="13" />
-                الوقت: <strong>{{ getJobMetrics(job).elapsedLabel }}</strong>
-              </span>
-              <span
-                v-if="getJobMetrics(job).speedLabel && isActiveStatus(job.status)"
-                class="metric-pill"
-              >
-                <v-icon icon="mdi-speedometer" size="13" color="primary" />
-                <strong>{{ getJobMetrics(job).speedLabel }}</strong>
-              </span>
-              <span
-                v-if="getJobMetrics(job).etaLabel && isActiveStatus(job.status)"
-                class="metric-pill text-primary"
-              >
-                <v-icon icon="mdi-clock-fast" size="13" color="primary" />
-                المتبقي ≈ <strong>{{ getJobMetrics(job).etaLabel }}</strong>
-              </span>
             </div>
             <span
               class="pro-percent-badge"
@@ -799,8 +770,36 @@ const ACTIVE_STATUSES = new Set(["QUEUED", "RUNNING", "PAUSING", "CANCELLING"]);
 const PAUSABLE_STATUSES = new Set(["QUEUED", "RUNNING"]);
 const RESUMABLE_STATUSES = new Set(["PAUSED", "FAILED", "PARTIAL"]);
 const TERMINAL_STATUSES = new Set(["COMPLETED", "PARTIAL", "FAILED", "CANCELLED"]);
+const HIDDEN_TERMINAL_STATUSES = new Set(["COMPLETED", "CANCELLED"]);
+const DISMISSED_STORAGE_KEY = "gate_sync_dismissed_jobs_v1";
+const MAX_DISMISSED_IDS = 100;
 const BASE_POLL_MS = 2000;
 const MAX_POLL_MS = 12000;
+
+function loadDismissedIds() {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return new Set();
+    const raw = window.localStorage.getItem(DISMISSED_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return new Set(parsed.slice(-MAX_DISMISSED_IDS).map((v) => String(v)));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return new Set();
+}
+
+function saveDismissedIds(setObj) {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    const arr = Array.from(setObj || []).map((v) => String(v)).slice(-MAX_DISMISSED_IDS);
+    window.localStorage.setItem(DISMISSED_STORAGE_KEY, JSON.stringify(arr));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export default {
   name: "SyncJobsAndSettingsPanel",
@@ -860,14 +859,12 @@ export default {
       jobsEndpointUnavailable: false,
       showRecentPanel: false,
       panelCollapsed: false,
-      dismissedIds: new Set(),
+      dismissedIds: loadDismissedIds(),
       previouslyActiveIds: new Set(),
       recentWatchedIds: new Set(),
       lastPipelineCompleted: {},
       liveAnnouncement: "",
       visibilityHandler: null,
-      nowMs: Date.now(),
-      clockTimer: null,
       smoothTimer: null,
       smoothPercents: {},
       restartedKeys: new Set(),
@@ -879,7 +876,7 @@ export default {
     },
     visiblePipelines() {
       const candidates = this.pipelines
-        .filter((p) => p.status !== "COMPLETED")
+        .filter((p) => !HIDDEN_TERMINAL_STATUSES.has(p.status))
         .filter((p) => !this.dismissedIds.has("pipe:" + p.id))
         .filter(
           (p) =>
@@ -903,8 +900,8 @@ export default {
     },
     visibleJobs() {
       return this.jobs
-        .filter((j) => j.status !== "COMPLETED")
-        .filter((j) => !this.dismissedIds.has(j.id))
+        .filter((j) => !HIDDEN_TERMINAL_STATUSES.has(j.status))
+        .filter((j) => !this.dismissedIds.has(String(j.id)))
         .filter(
           (j) =>
             this.showRecentPanel ||
@@ -932,8 +929,8 @@ export default {
     },
     hasDismissibleItems() {
       return (
-        this.visibleStandaloneJobs.some((j) => !ACTIVE_STATUSES.has(j.status)) ||
-        this.visiblePipelines.some((p) => !ACTIVE_STATUSES.has(p.status))
+        this.visibleStandaloneJobs.some((j) => !ACTIVE_STATUSES.has(j.status) && j.status !== "PAUSED") ||
+        this.visiblePipelines.some((p) => !ACTIVE_STATUSES.has(p.status) && p.status !== "PAUSED")
       );
     },
     activeCount() {
@@ -959,7 +956,10 @@ export default {
       return (
         this.visibleStandaloneJobs.filter((j) => j.status === "FAILED").length +
         this.visiblePipelines.filter(
-          (p) => p.status === "FAILED" || Number(p.failed_screens || 0) > 0
+          (p) =>
+            !ACTIVE_STATUSES.has(p.status) &&
+            p.status !== "PAUSED" &&
+            (p.status === "FAILED" || Number(p.failed_screens || 0) > 0)
         ).length
       );
     },
@@ -1052,13 +1052,6 @@ export default {
       return Number(val || 0).toLocaleString();
     },
     startLiveClock() {
-      if (!this.clockTimer) {
-        this.nowMs = Date.now();
-        this.clockTimer = setInterval(() => {
-          if (typeof document !== "undefined" && document.hidden) return;
-          this.nowMs = Date.now();
-        }, 1000);
-      }
       if (!this.smoothTimer) {
         this.tickSmoothPercents();
         this.smoothTimer = setInterval(() => {
@@ -1068,10 +1061,6 @@ export default {
       }
     },
     stopLiveClock() {
-      if (this.clockTimer) {
-        clearInterval(this.clockTimer);
-        this.clockTimer = null;
-      }
       if (this.smoothTimer) {
         clearInterval(this.smoothTimer);
         this.smoothTimer = null;
@@ -1144,7 +1133,7 @@ export default {
       let changed = false;
 
       for (const [key, info] of Object.entries(targets)) {
-        const cur = typeof next[key] === "number" ? next[key] : Math.max(info.real, info.active ? 1 : 0);
+        const cur = typeof next[key] === "number" ? next[key] : info.real;
         if (!info.active) {
           const finalVal = info.status === "COMPLETED" ? 100 : info.real;
           if (cur !== finalVal) {
@@ -1153,20 +1142,16 @@ export default {
           }
           continue;
         }
-        // Real progress is ahead: smoothly catch up toward real%
-        if (info.real > cur) {
-          const inc = Math.max(1, Math.ceil((info.real - cur) * 0.35));
-          next[key] = Math.min(99, cur + inc);
+        // Smoothly interpolate ONLY toward the truthful backend percent (never invent fake
+        // progress ahead of real%, and never regress backwards during the same active run).
+        const targetVal = Math.min(99, Math.max(0, info.real));
+        if (targetVal > cur) {
+          const inc = Math.max(1, Math.ceil((targetVal - cur) * 0.45));
+          next[key] = Math.min(targetVal, cur + inc);
           changed = true;
-        } else {
-          // Excel-style ease-out counter: Math.max(1, Math.ceil(remaining * 0.12)) every 300ms
-          const maxCap = info.real > 0 ? Math.min(95, Math.max(92, info.real + 15)) : 92;
-          if (cur < maxCap) {
-            const remaining = maxCap - cur;
-            const inc = Math.max(1, Math.ceil(remaining * 0.12));
-            next[key] = Math.min(maxCap, cur + inc);
-            changed = true;
-          }
+        } else if (typeof next[key] !== "number") {
+          next[key] = targetVal;
+          changed = true;
         }
       }
 
@@ -1193,60 +1178,19 @@ export default {
       if (typeof val === "number") {
         return Math.min(99, Math.max(effectiveReal, Math.round(val)));
       }
-      return Math.max(1, effectiveReal);
-    },
-    formatDurationAr(totalSec) {
-      const sec = Math.max(0, Math.round(Number(totalSec || 0)));
-      if (sec < 60) return `${sec} ث`;
-      const mins = Math.floor(sec / 60);
-      const remSec = sec % 60;
-      if (mins < 60) return remSec > 0 ? `${mins} د ${remSec} ث` : `${mins} د`;
-      const hrs = Math.floor(mins / 60);
-      const remMin = mins % 60;
-      return remMin > 0 ? `${hrs} س ${remMin} د` : `${hrs} س`;
-    },
-    computeElapsedSeconds(item) {
-      const startRaw = item?.started_at || item?.created_at;
-      if (!startRaw) return 0;
-      const startMs = new Date(startRaw).getTime();
-      if (!Number.isFinite(startMs)) return 0;
-      const endMs = item?.completed_at ? new Date(item.completed_at).getTime() : this.nowMs;
-      if (!Number.isFinite(endMs) || endMs < startMs) return 0;
-      return Math.max(0, (endMs - startMs) / 1000);
+      return Math.min(99, effectiveReal);
     },
     getJobMetrics(job) {
       const processed = Number(job?.processed_records || 0);
       const total = Number(job?.total_records || 0);
       const remaining = total > processed ? total - processed : 0;
-      const elapsedSec = this.computeElapsedSeconds(job);
-      const elapsedLabel = elapsedSec >= 1 ? this.formatDurationAr(elapsedSec) : "";
-      let speedLabel = "";
-      let etaLabel = "";
-      if (processed > 0 && elapsedSec >= 1.5) {
-        const rate = processed / elapsedSec;
-        if (rate >= 0.5) {
-          speedLabel = `${rate >= 10 ? Math.round(rate) : rate.toFixed(1)} سجل/ث`;
-        }
-        if (remaining > 0 && rate > 0) {
-          etaLabel = this.formatDurationAr(remaining / rate);
-        }
-      }
-      return { remaining, elapsedLabel, speedLabel, etaLabel };
+      return { remaining };
     },
     getPipelineMetrics(pipe) {
       const total = Number(pipe?.total_screens || 0);
       const done = Number(pipe?.completed_screens || 0) + Number(pipe?.failed_screens || 0);
       const remaining = total > done ? total - done : 0;
-      const elapsedSec = this.computeElapsedSeconds(pipe);
-      const elapsedLabel = elapsedSec >= 1 ? this.formatDurationAr(elapsedSec) : "";
-      let etaLabel = "";
-      const pct = this.effectivePipelinePercent(pipe);
-      if (pct >= 5 && pct < 100 && elapsedSec >= 2) {
-        const estTotal = elapsedSec / (pct / 100);
-        const remSec = Math.max(1, estTotal - elapsedSec);
-        etaLabel = this.formatDurationAr(remSec);
-      }
-      return { remaining, elapsedLabel, etaLabel };
+      return { remaining };
     },
     isPullJob(job) {
       return String(job?.direction || "").toUpperCase() === "PULL";
@@ -1524,7 +1468,6 @@ export default {
         this.showRecentPanel = false;
         return;
       }
-      this.dismissedIds = new Set();
       this.showRecentPanel = true;
       this.resetBackoff();
       this.fetchJobs({ includeRecent: true });
@@ -1677,7 +1620,7 @@ export default {
             if (
               this.recentWatchedIds.has(oldJ.id) &&
               !nextJobIds.has(oldJ.id) &&
-              !this.dismissedIds.has(oldJ.id)
+              !this.dismissedIds.has(String(oldJ.id))
             ) {
               nextJobs.push(oldJ);
             }
@@ -1771,7 +1714,8 @@ export default {
         this.fetchJobs({ includeRecent: true });
         return;
       }
-      this.dismissedIds.delete(job.id);
+      this.dismissedIds.delete(String(job.id));
+      saveDismissedIds(this.dismissedIds);
       const idx = this.jobs.findIndex((j) => j.id === job.id);
       if (idx >= 0) this.jobs.splice(idx, 1, job);
       else this.jobs.unshift(job);
@@ -1789,6 +1733,7 @@ export default {
       }
       const pk = "pipe:" + pipe.id;
       this.dismissedIds.delete(pk);
+      saveDismissedIds(this.dismissedIds);
       const idx = this.pipelines.findIndex((p) => p.id === pipe.id);
       if (idx >= 0) this.pipelines.splice(idx, 1, pipe);
       else this.pipelines.unshift(pipe);
@@ -1818,29 +1763,38 @@ export default {
       }
     },
     dismissItem(item, isPipeline) {
-      const key = isPipeline ? "pipe:" + item.id : item.id;
-      this.dismissedIds.add(key);
-      this.recentWatchedIds.delete(key);
+      if (!item || ACTIVE_STATUSES.has(item.status) || item.status === "PAUSED") return;
+      const key = isPipeline ? "pipe:" + item.id : String(item.id);
+      const next = new Set(this.dismissedIds);
+      next.add(key);
+      this.dismissedIds = next;
+      saveDismissedIds(next);
+      this.recentWatchedIds.delete(isPipeline ? key : item.id);
       if (!this.hasVisibleJobs) {
         this.showRecentPanel = false;
       }
       this.emitSummary();
     },
     dismissCompleted() {
+      const next = new Set(this.dismissedIds);
       this.jobs.forEach((j) => {
-        if (!ACTIVE_STATUSES.has(j.status)) {
-          this.dismissedIds.add(j.id);
+        if (!ACTIVE_STATUSES.has(j.status) && j.status !== "PAUSED") {
+          next.add(String(j.id));
           this.recentWatchedIds.delete(j.id);
         }
       });
       this.pipelines.forEach((p) => {
-        if (!ACTIVE_STATUSES.has(p.status)) {
+        if (!ACTIVE_STATUSES.has(p.status) && p.status !== "PAUSED") {
           const pk = "pipe:" + p.id;
-          this.dismissedIds.add(pk);
+          next.add(pk);
           this.recentWatchedIds.delete(pk);
         }
       });
-      this.showRecentPanel = false;
+      this.dismissedIds = next;
+      saveDismissedIds(next);
+      if (!this.hasVisibleJobs) {
+        this.showRecentPanel = false;
+      }
       this.emitSummary();
     },
     async controlJob(job, actionName) {
@@ -1860,9 +1814,16 @@ export default {
           this.smoothPercents = { ...this.smoothPercents, [targetKey]: 1 };
         }
         if (updated && updated.id) {
-          this.trackNewJob(updated);
+          if (HIDDEN_TERMINAL_STATUSES.has(updated.status)) {
+            this.recentWatchedIds.delete(updated.id);
+          } else {
+            this.trackNewJob(updated);
+          }
         }
         await this.fetchJobs({ includeRecent: this.showRecentPanel });
+        if (!this.hasVisibleJobs) {
+          this.showRecentPanel = false;
+        }
       } catch (error) {
         const msg = error?.response?.data?.message || "تعذّر تنفيذ الأمر";
         this.notify("error", msg);
@@ -1887,9 +1848,16 @@ export default {
           this.smoothPercents = { ...this.smoothPercents, [targetKey]: 1 };
         }
         if (updated && updated.id) {
-          this.trackNewPipeline(updated);
+          if (HIDDEN_TERMINAL_STATUSES.has(updated.status)) {
+            this.recentWatchedIds.delete("pipe:" + updated.id);
+          } else {
+            this.trackNewPipeline(updated);
+          }
         }
         await this.fetchJobs({ includeRecent: this.showRecentPanel });
+        if (!this.hasVisibleJobs) {
+          this.showRecentPanel = false;
+        }
       } catch (error) {
         const msg = error?.response?.data?.message || "تعذّر تنفيذ الأمر";
         this.notify("error", msg);

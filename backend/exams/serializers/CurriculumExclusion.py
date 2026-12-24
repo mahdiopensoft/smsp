@@ -1,10 +1,11 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from academic.choices.school_choices import get_stage_name
 from exams.models.CurriculumExclusion import CurriculumExclusion
 from academic.models.schools.SchoolUnit import SchoolUnit
 from academic.models.schools.SchoolLesson import SchoolLesson
 
-class CurriculumExclusionSerializer(serializers.ModelSerializer):
+class CurriculumExclusionSerializer(DynamicFieldsModelSerializer):
     academic_year_name = serializers.SerializerMethodField()
     institution_type_display = serializers.CharField(source='get_institution_type_display', read_only=True)
     exclusion_type_display = serializers.CharField(source='get_exclusion_type_display', read_only=True)

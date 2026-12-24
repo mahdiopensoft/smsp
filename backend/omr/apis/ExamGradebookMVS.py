@@ -6,15 +6,15 @@ Endpoint: /api/omr/gradebook/
 ويتيح استعراض كشوفات الرصد، تدقيق الدرجات، وترحيلها رسمياً لسجلات الطلاب.
 """
 
-from rest_framework.viewsets import ViewSet
+from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import status, permissions
+from exams.serializers.Exam import ExamSerializer
 from django.db.models import Count, Avg, Max, Min, Q
 from django.utils import timezone
 from django.db import transaction
-import uuid
-import hashlib
+import uuid, hashlib
 
 from academic.choices.school_choices import normalize_stage_value
 from exams.models.Exam import Exam
@@ -52,12 +52,12 @@ def _calculate_grade_letter(percent: float) -> dict:
         return {"code": "F", "name_ar": "راسب", "color": "error"}
 
 
-class ExamGradebookMVS(ViewSet):
-    """
-    سجل درجات الاختبارات والترحيل لنظام الكنترول المركزي.
-    """
+class ExamGradebookMVS(AllMVS):
+    """سجل درجات الاختبارات والترحيل لنظام الكنترول المركزي."""
     from omr.permissions import IsControlOfficer
     permission_classes = [permissions.IsAuthenticated, IsControlOfficer]
+    queryset = Exam.objects.all()
+    serializer_class = ExamSerializer
 
     @staticmethod
     def _resolve_subject_filter(subj_val):

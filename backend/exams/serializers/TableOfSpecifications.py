@@ -1,7 +1,8 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from exams.models.TableOfSpecifications import TableOfSpecifications
 
-class TableOfSpecificationsSerializer(serializers.ModelSerializer):
+class TableOfSpecificationsSerializer(DynamicFieldsModelSerializer):
     subject_name = serializers.SerializerMethodField()
     level_name = serializers.SerializerMethodField()
     institution_type_display = serializers.SerializerMethodField()

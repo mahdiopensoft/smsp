@@ -1,0 +1,266 @@
+[
+    {
+        "model": "common.governorate",
+        "pk": 1,
+        "fields": {
+            "ex_id": "67673b03-f2af-497f-8ff1-6dd60ae5db73",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "أمانة العاصمة",
+            "name_en": "Amanat Al Asimah",
+            "code": "1300"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 2,
+        "fields": {
+            "ex_id": "d9d99e0c-8270-44f2-8985-7ace386d7b14",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "صنعاء",
+            "name_en": "Sana'a",
+            "code": "2300"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 3,
+        "fields": {
+            "ex_id": "3b34c5bd-c5eb-4f18-afde-3de4fdaf8d15",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "عدن",
+            "name_en": "Aden",
+            "code": "2500"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 4,
+        "fields": {
+            "ex_id": "5287621e-13ae-4366-9e1a-e6cc26393e2a",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "الحديدة",
+            "name_en": "Al-Hudaydah",
+            "code": "1800"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 5,
+        "fields": {
+            "ex_id": "d52d5123-6ca6-4ed2-a8fc-32989cd3bd9a",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "ذمار",
+            "name_en": "Dhamar",
+            "code": "2000"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 6,
+        "fields": {
+            "ex_id": "587b91a2-44e6-4764-8baf-67177ba1eed3",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "عمران",
+            "name_en": "Amran",
+            "code": "2600"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 7,
+        "fields": {
+            "ex_id": "00cfea06-244b-44ce-9d87-1b6f325e047d",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "حجة",
+            "name_en": "Hajjah",
+            "code": "1700"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 8,
+        "fields": {
+            "ex_id": "7b8a6903-e72c-48ac-b98b-d0c1c616e4a7",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "إب",
+            "name_en": "Ibb",
+            "code": "1100"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 9,
+        "fields": {
+            "ex_id": "edfe952e-7600-4529-8808-452a7046319d",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "صعدة",
+            "name_en": "Sa'ada",
+            "code": "2200"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 10,
+        "fields": {
+            "ex_id": "44bb4362-43c8-495b-b2a2-757969f60176",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "البيضاء",
+            "name_en": "Al-Bayda",
+            "code": "1400"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 11,
+        "fields": {
+            "ex_id": "a31258bf-8d2a-4e0e-b8fa-2b1d51c98447",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "لحج",
+            "name_en": "Lahj",
+            "code": "2700"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 12,
+        "fields": {
+            "ex_id": "260dcc29-deb9-4384-8cb3-41992f55a021",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "تعز",
+            "name_en": "Taiz",
+            "code": "1500"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 13,
+        "fields": {
+            "ex_id": "23f66cb7-aeff-4eed-a67a-ab3905cceb50",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "الجوف",
+            "name_en": "Al-Jawf",
+            "code": "1600"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 14,
+        "fields": {
+            "ex_id": "f85e502f-24ec-46e7-b629-a30cede3b785",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "مأرب",
+            "name_en": "Marib",
+            "code": "2800"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 15,
+        "fields": {
+            "ex_id": "dd97528c-91ca-4bd6-ac16-9d91e2e8606f",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "أبين",
+            "name_en": "Abyan",
+            "code": "1200"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 16,
+        "fields": {
+            "ex_id": "cea34f49-83fd-4eef-ae60-5da80fd29b81",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "شبوة",
+            "name_en": "Shabwah",
+            "code": "2100"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 17,
+        "fields": {
+            "ex_id": "d3cf58ac-4be3-4d77-bcff-9bd561f1457a",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "الضالع",
+            "name_en": "Al-Dhale'e",
+            "code": "2400"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 18,
+        "fields": {
+            "ex_id": "a138c5e1-017b-4e28-89fc-b10a3df9bd2f",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "المحويت",
+            "name_en": "Al-Mahwit",
+            "code": "2900"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 19,
+        "fields": {
+            "ex_id": "c088eb1c-0cee-4646-9061-aae4ec01407f",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "حضرموت",
+            "name_en": "Hadhramaut",
+            "code": "1900"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 20,
+        "fields": {
+            "ex_id": "9bc971d1-a11d-4d91-93fa-4b25f6e548c3",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "ريمة",
+            "name_en": "Raymah",
+            "code": "3200"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 21,
+        "fields": {
+            "ex_id": "5093827a-61a1-4b12-aead-ff5621dc30d9",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "المهرة",
+            "name_en": "Al-Mahrah",
+            "code": "3000"
+        }
+    },
+    {
+        "model": "common.governorate",
+        "pk": 22,
+        "fields": {
+            "ex_id": "b397b0c4-bf2f-4873-8b5d-c8d638875684",
+            "is_deleted": false,
+            "fk_country": 1,
+            "name_ar": "أرخبيل سقطرى",
+            "name_en": "Socotra",
+            "code": "3300"
+        }
+    }
+]

@@ -1,7 +1,8 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from bank.models.ImportSession import ImportSession
 
-class ImportSessionSerializer(serializers.ModelSerializer):
+class ImportSessionSerializer(DynamicFieldsModelSerializer):
     class Meta:
         model = ImportSession
         fields = '__all__'

@@ -10,8 +10,6 @@ from academic.apis.common.LearningOutcomeMVS import LearningOutcomeMVS
 from academic.apis.common.ExamPeriodMVS import ExamPeriodMVS
 from academic.apis.common.StudentMVS import StudentMVS
 from academic.apis.common.StudentsReportMVS import StudentsReportMVS
-from academic.apis.common.ReligionMVS import ReligionMVS
-from academic.apis.common.StudentClassificationMVS import StudentClassificationMVS
 from academic.apis.common.GuardianMVS import GuardianMVS
 from academic.apis.common.ControlGateSyncMVS import ControlGateSyncMVS
 
@@ -32,7 +30,5 @@ router_common.register(r'exam-periods', ExamPeriodMVS, basename='exam-period')
 # الطلاب والبيانات المرجعية للطلاب (Students & Student Metadata)
 router_common.register(r'students', StudentMVS, basename='student')
 router_common.register(r'students-report', StudentsReportMVS, basename='students-report')
-router_common.register(r'religions', ReligionMVS, basename='religion')
-router_common.register(r'student-classifications', StudentClassificationMVS, basename='student-classification')
 router_common.register(r'guardians', GuardianMVS, basename='guardian')
 router_common.register(r'control-gate-sync', ControlGateSyncMVS, basename='control-gate-sync')

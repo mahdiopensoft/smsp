@@ -1,6 +1,6 @@
 """
 Default Gate Sync registration and inbound factories module for SMSP (Pure Receiver).
-Receives all 30 Control Push screens via 28 SMSP receiver screens (100% UUID `ex_id`).
+Receives the 18 active SMSP receiver screens (covering 20 Control Push screens, 100% UUID `ex_id`).
 """
 from __future__ import annotations
 
@@ -26,16 +26,13 @@ from OpenSoftCoreV41.gate_sync.lib.factory_types import (
 
 from academic.models import (
     AcademicYear,
-    Estimate,
     ExamCenter,
     ExamCommittee,
-    Religion,
     SchoolClassSubject,
     SchoolClassTrack,
     SchoolExamPeriod,
     SchoolLevel,
     SchoolMarksSystem,
-    SchoolSection,
     SchoolSubject,
     SchoolTrack,
     Student,
@@ -153,23 +150,98 @@ class BaseInboundFactory(GenericModelFactory):
 
 class OrganizationInboundFactory(BaseInboundFactory):
     """
-    Matches organizations strictly by `ex_id` (since `branch_no` is NOT unique
-    across levels/schools in Control) and protects root organization (`id=1`)
-    from being soft-deleted.
+    Matches organizations strictly by `ex_id` first:
+    - Unifies pre-seeded local root organization (`id=1`) or exact same-name local
+      organization on `(branch_no, company_level, is_deleted=False)` with Control's `ex_id`.
+    - Never overwrites a DIFFERENT Control organization that happens to share the same
+      `(branch_no, company_level)` (e.g. two schools in different governorates both with
+      `branch_no='3'`); instead disambiguates `branch_no` within 10 chars so both rows
+      coexist cleanly with their exact Control `ex_id`s (including on re-sync updates).
+    - Protects root organization (`id=1`) from being soft-deleted.
     """
+
+    @staticmethod
+    def _ensure_unique_branch_no(qs, regular_data, remote_id, exclude_pk=None, current_branch_no=None):
+        if regular_data.get('is_deleted', False):
+            return
+        company_level = regular_data.get('company_level')
+        branch_no = regular_data.get('branch_no')
+        if company_level is None or branch_no in (None, ''):
+            return
+
+        branch_str = str(branch_no)[:10]
+        conflict_qs = qs.filter(company_level=company_level, is_deleted=False)
+        if exclude_pk is not None:
+            conflict_qs = conflict_qs.exclude(pk=exclude_pk)
+
+        if not conflict_qs.filter(branch_no=branch_str).exists():
+            regular_data['branch_no'] = branch_str
+            return
+
+        # Keep existing unique branch_no on updates if still free
+        if current_branch_no and not conflict_qs.filter(branch_no=str(current_branch_no)[:10]).exists():
+            regular_data['branch_no'] = str(current_branch_no)[:10]
+            return
+
+        # Deterministic <=10-char disambiguation derived from UUID ex_id
+        hex_id = str(remote_id or '').replace('-', '')
+        candidates = []
+        if hex_id:
+            candidates.append(f"{branch_str[:4]}-{hex_id[:5]}"[:10])
+            candidates.append(hex_id[:10])
+            candidates.append(hex_id[-10:])
+        for idx in range(1, 50):
+            sfx = f"-{idx}"
+            candidates.append(f"{branch_str[:10 - len(sfx)]}{sfx}")
+
+        for cand in candidates:
+            if cand and not conflict_qs.filter(branch_no=cand).exists():
+                regular_data['branch_no'] = cand
+                return
 
     def save(self, remote_id, system_id, target_field, regular_data):
         qs = self.use_all_object_func(self.model_class).using(self.using)
         existing = qs.filter(ex_id=remote_id).first()
+
+        if existing is None and not regular_data.get('is_deleted', False):
+            branch_no = regular_data.get('branch_no')
+            company_level = regular_data.get('company_level')
+            incoming_name = (regular_data.get('name_ar') or '').strip()
+            if branch_no not in (None, '') and company_level is not None:
+                candidate = qs.filter(
+                    branch_no=str(branch_no)[:10],
+                    company_level=company_level,
+                    is_deleted=False,
+                ).first()
+                if candidate is not None:
+                    cand_name = (candidate.name_ar or '').strip()
+                    # Only unify pre-seeded root org (id=1) or exact same-name org;
+                    # NEVER overwrite a distinct organization that happens to share branch_no!
+                    if candidate.id == 1 or (incoming_name and cand_name == incoming_name):
+                        existing = candidate
+
         if existing is not None:
+            self._ensure_unique_branch_no(
+                qs,
+                regular_data,
+                remote_id,
+                exclude_pk=existing.pk,
+                current_branch_no=existing.branch_no,
+            )
+            if remote_id and str(existing.ex_id) != str(remote_id):
+                existing.ex_id = remote_id
             for k, v in regular_data.items():
-                if k == 'id':
+                if k in ('id', 'ex_id'):
                     continue
                 if existing.id == 1 and k == 'is_deleted':
+                    continue
+                if k == 'fk_parent_organization' and getattr(v, 'pk', None) == existing.pk:
                     continue
                 setattr(existing, k, v)
             existing.save(using=self.using)
             return existing, False
+
+        self._ensure_unique_branch_no(qs, regular_data, remote_id)
         return super().save(remote_id, system_id, target_field, regular_data)
 
 
@@ -417,7 +489,6 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
                 'governorate_ex_id': RelationMapType(model=Governorate, field='ex_id', target_field='governorate'),
                 'directorate_ex_id': RelationMapType(model=Directorate, field='ex_id', target_field='directorate'),
                 'registration_year_ex_id': RelationMapType(model=AcademicYear, field='ex_id', target_field='registration_date'),
-                'religion_ex_id': RelationMapType(model=Religion, field='ex_id', target_field='religion_fk'),
             },
             factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
@@ -438,8 +509,6 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
                 'organization_ex_id': RelationMapType(model=Organization, field='ex_id', target_field='organization'),
                 'class_track_ex_id': RelationMapType(model=SchoolClassTrack, field='ex_id', target_field='class_track'),
                 'year_ex_id': RelationMapType(model=AcademicYear, field='ex_id', target_field='academic_year'),
-                'section_ex_id': RelationMapType(model=SchoolSection, field='ex_id', target_field='section'),
-                'estimate_ex_id': RelationMapType(model=Estimate, field='ex_id', target_field='estimate'),
             },
             factory='sync.factories.default.BaseInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
@@ -499,7 +568,6 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
             relation_mappings={
                 'enrollment_ex_id': RelationMapType(model=StudentEnrollment, field='ex_id', target_field='enrollment'),
                 'class_subject_ex_id': RelationMapType(model=SchoolClassSubject, field='ex_id', target_field='class_subject'),
-                'estimate_ex_id': RelationMapType(model=Estimate, field='ex_id', target_field='estimate'),
             },
             factory='sync.factories.default.NaturalKeyFallbackInboundFactory',
             group=CONTROL_SYNC_GROUP_NAME,
@@ -518,7 +586,7 @@ def get_control_sync_registrations() -> List[RegisterModelType]:
 
 
 def register_control_sync_factories(server_url: Optional[str] = None):
-    """Idempotently register all 15 SMSP Receiver Gate Sync screens and prune removed ones."""
+    """Idempotently register all 18 SMSP Receiver Gate Sync screens and prune removed ones."""
     from OpenSoftCoreV41.gate_sync.lib.utils import configure_screen_adapter
     from OpenSoftCoreV41.gate_sync.models import SyncGroup, SyncObjectStatus, SyncScreenGroup, SyncScreenOrg
 

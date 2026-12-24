@@ -1,7 +1,8 @@
-from rest_framework.viewsets import ViewSet
+from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework import permissions, status
+from rest_framework import status
+from submissions.serializers.Submission import SubmissionSerializer
 from django.db.models import Count, Avg, Max, Min, Q
 from django.utils import timezone
 
@@ -56,12 +57,10 @@ def _detect_cheating_or_violation(sub):
     return False, ""
 
 
-class OMRVerificationMVS(ViewSet):
-    """
-    شاشة المطابقة والتحقق من الأوراق المفقودة والرقابة الشاملة.
-    Endpoint: /api/omr/verification/
-    """
-    permission_classes = [permissions.IsAuthenticated]
+class OMRVerificationMVS(AllMVS):
+    """شاشة المطابقة والتحقق من الأوراق المفقودة والرقابة الشاملة (/api/omr/verification/)."""
+    queryset = Submission.objects.all()
+    serializer_class = SubmissionSerializer
 
     def list(self, request):
         """

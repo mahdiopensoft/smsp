@@ -1,7 +1,8 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from exams.models.ExamGenerationSetting import ExamGenerationSetting
 
-class ExamGenerationSettingSerializer(serializers.ModelSerializer):
+class ExamGenerationSettingSerializer(DynamicFieldsModelSerializer):
     class Meta:
         model = ExamGenerationSetting
         fields = '__all__'

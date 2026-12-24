@@ -8,6 +8,9 @@ from .authentication_settings import get_default_authentication_classes
 # ═══════════════════════════════════════════════════════════════════════════════
 # 🔧 إعدادات REST Framework
 # ═══════════════════════════════════════════════════════════════════════════════
+# السماح للمستخدمين المسجلين بجلب قوائم الاختيار (select / AutoList) دون 403 عند تفعيل CorePermission
+BYPASS_SELECT_SCREEN_PERMISSION = config('BYPASS_SELECT_SCREEN_PERMISSION', default=True, cast=bool)
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': get_default_authentication_classes(),
     'DEFAULT_PERMISSION_CLASSES': (

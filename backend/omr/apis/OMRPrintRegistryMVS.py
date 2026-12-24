@@ -1,7 +1,7 @@
-from rest_framework.viewsets import ViewSet
+from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from rest_framework.response import Response
-from rest_framework import permissions
 from django.db.models import Count, Min, Max, Q
+from exams.serializers.StudentExamRegistration import StudentExamRegistrationSerializer
 
 from exams.models.Exam import Exam
 from exams.models.StudentExamRegistration import StudentExamRegistration
@@ -11,12 +11,13 @@ from omr.utils.center_helpers import (
     parse_center_filters,
 )
 
-class OMRPrintRegistryMVS(ViewSet):
+class OMRPrintRegistryMVS(AllMVS):
     """
     ViewSet for tracking printed OMR sheets and batches.
     Endpoint: /api/omr/print-registry/
     """
-    permission_classes = [permissions.IsAuthenticated]
+    queryset = StudentExamRegistration.objects.all()
+    serializer_class = StudentExamRegistrationSerializer
 
     def list(self, request):
         """

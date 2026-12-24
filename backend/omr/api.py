@@ -3648,13 +3648,9 @@ def remark_audit_api(request):
 
 
 @api_view(["GET", "POST"])
+@permission_classes([permissions.IsAuthenticated])
 def scoring_policy_api(request):
-    """
-    GET /api/omr/scoring-policy/?template_id=<optional>
-      Returns the active global scoring policy (or template-specific override) + templates list.
-    POST /api/omr/scoring-policy/
-      Body: { scope: 'global' | 'template', template_id?: int, clear_template_overrides?: bool, policy: {...} }
-    """
+    """GET/POST /api/omr/scoring-policy/ — Active global or template-specific OMR scoring policy."""
     from dataclasses import asdict
     from omr.config import (
         OMRConfig,

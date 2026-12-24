@@ -52,8 +52,8 @@
             </div>
             <div class="flex-grow-1 min-w-0 d-flex flex-column gap-2">
               <v-row dense>
-                <custom-text-field v-model="data.name_ar" label="اسم الطالب كاملاً (عربي)" placeholder="الاسم الرباعي أو الثلاثي" icon="format-title" cols="6" hideDetails="auto" :rules="[$required]" />
-                <custom-text-field v-model="data.name_en" label="اسم الطالب (إنجليزي)" placeholder="Full Name in English" icon="alphabetical" cols="6" dir="ltr" hideDetails="auto" />
+                <custom-text-field v-model="data.name_ar" label="اسم الطالب كاملاً (عربي)" placeholder="الاسم الرباعي (4 كلمات على الأقل)" icon="format-title" cols="6" hideDetails="auto" :rules="[$required, $wordCount(4)]" />
+                <custom-text-field v-model="data.name_en" label="اسم الطالب (إنجليزي)" placeholder="Full Name in English" icon="alphabetical" cols="6" dir="ltr" hideDetails="auto" :rules="[$en]" />
               </v-row>
               <v-row dense>
                 <custom-text-field v-model="data.academic_number" label="الرقم الأكاديمي / رقم القيد" placeholder="مثال: 20261001" icon="card-account-details-outline" type="number" cols="4" hideDetails="auto" />
@@ -63,28 +63,27 @@
               <v-row dense>
                 <custom-date v-model="data.birthdate" label="تاريخ الميلاد" cols="4" hideDetails="auto" />
                 <custom-text-field v-model="data.birth_place" label="مكان الميلاد" placeholder="المدينة / المحافظة" icon="map-marker-outline" cols="4" hideDetails="auto" />
-                <auto-list v-model="data.religion_fk" name="Religion" placeholder="اختر الديانة" label="الديانة" cols="4" :add="false" hideDetails="auto" />
+                <custom-text-field v-model="data.religion" label="الديانة" placeholder="الديانة (اختياري)" icon="book-open-variant" cols="4" hideDetails="auto" />
               </v-row>
               <v-row dense>
-                <auto-list v-model="data.nationality" name="Country" placeholder="اختر الجنسية" label="الجنسية" cols="4" :add="false" hideDetails="auto" />
-                <auto-list v-model="data.country" name="Country" placeholder="اختر الدولة" label="الدولة / بلد الإقامة" cols="4" :add="false" hideDetails="auto" />
-                <auto-list v-model="data.classifications" name="StudentClassification" placeholder="تصنيفات الطالب (اختياري)" label="تصنيفات الطالب" cols="4" multiple chips :add="false" hideDetails="auto" />
+                <auto-list v-model="data.nationality" name="Country" placeholder="اختر الجنسية" label="الجنسية" cols="6" :add="false" hideDetails="auto" />
+                <auto-list v-model="data.country" name="Country" placeholder="اختر الدولة" label="الدولة / بلد الإقامة" cols="6" :add="false" hideDetails="auto" :rules="[$required]" />
               </v-row>
             </div>
           </div>
         </div>
 
-        <!-- ── 2. بيانات ولي الأمر وأرقام التواصل ── -->
+        <!-- ── 2. بيانات ولي الأمر وأرقام التواصل (اختياري) ── -->
         <div class="form-panel">
-          <div class="panel-title"><v-icon size="16" color="primary">mdi-account-tie-outline</v-icon><span>بيانات ولي الأمر وأرقام التواصل</span></div>
+          <div class="panel-title"><v-icon size="16" color="primary">mdi-account-tie-outline</v-icon><span>بيانات ولي الأمر وأرقام التواصل</span><span class="optional-tag">(إضافي / اختياري)</span></div>
           <v-row dense>
             <auto-list v-model="data.guardian" name="Guardian" placeholder="اختر ولي أمر مسجل (اختياري)" label="ولي الأمر المسجل (مرجعي)" cols="4" :add="false" hideDetails="auto" />
             <custom-text-field v-model="data.parent_name" label="اسم ولي الأمر" placeholder="الاسم الكامل لولي الأمر" icon="account-tie-outline" cols="4" hideDetails="auto" />
             <custom-text-field v-model="data.parent_relation" label="صلة القرابة" placeholder="أب / أم / أخ / عم..." icon="account-switch-outline" cols="4" hideDetails="auto" />
           </v-row>
           <v-row dense class="mt-1">
-            <custom-text-field v-model="data.phone_number" label="رقم الهاتف / الجوال" placeholder="05XXXXXXXX" icon="phone-outline" cols="4" dir="ltr" hideDetails="auto" />
-            <custom-text-field v-model="data.home_number" label="هاتف المنزل / الثابت" placeholder="01XXXXXX" icon="deskphone" cols="4" dir="ltr" hideDetails="auto" />
+            <custom-text-field v-model="data.phone_number" label="رقم الهاتف / الجوال" placeholder="05XXXXXXXX" icon="phone-outline" cols="4" dir="ltr" hideDetails="auto" :rules="[$numeric]" />
+            <custom-text-field v-model="data.home_number" label="هاتف المنزل / الثابت" placeholder="01XXXXXX" icon="deskphone" cols="4" dir="ltr" hideDetails="auto" :rules="[$numeric]" />
             <custom-text-field v-model="data.address" label="العنوان ومحل السكن" placeholder="المدينة - الحي - الشارع" icon="home-outline" cols="4" hideDetails="auto" />
           </v-row>
         </div>
@@ -93,9 +92,9 @@
         <div class="form-panel">
           <div class="panel-title"><v-icon size="16" color="primary">mdi-domain</v-icon><span>المؤسسة التعليمية والهيكل الإداري</span></div>
           <v-row dense>
-            <auto-list v-model="selectedGovernorate" name="Governorate" placeholder="اختر المحافظة" label="المحافظة" :cols="studentType === 'school' ? '4' : '6'" :add="false" hideDetails="auto" @update:model-value="onGovernorateChange" />
-            <auto-list v-if="studentType === 'school'" v-model="data.directorate" name="Directorate" :param="selectedGovernorate" :placeholder="selectedGovernorate ? 'اختر المديرية التابعة' : 'اختر المحافظة أولاً'" label="المديرية" cols="4" :add="false" :disabled="!selectedGovernorate" hideDetails="auto" @update:model-value="onDirectorateChange" />
-            <auto-list v-model="data.organization" name="Organization" :param="organizationParam" :placeholder="orgPlaceholder" :label="orgFieldLabel" :cols="studentType === 'school' ? '4' : '6'" :add="false" :disabled="isOrgDisabled" hideDetails="auto" />
+            <auto-list v-model="selectedGovernorate" name="Governorate" placeholder="اختر المحافظة" label="المحافظة" :cols="studentType === 'school' ? '4' : '6'" :add="false" hideDetails="auto" :rules="[$required]" @update:model-value="onGovernorateChange" />
+            <auto-list v-if="studentType === 'school'" v-model="data.directorate" name="Directorate" :param="selectedGovernorate" :placeholder="selectedGovernorate ? 'اختر المديرية التابعة' : 'اختر المحافظة أولاً'" label="المديرية" cols="4" :add="false" :disabled="!selectedGovernorate" hideDetails="auto" :rules="[$required]" @update:model-value="onDirectorateChange" />
+            <auto-list v-model="data.organization" name="Organization" :param="organizationParam" :placeholder="orgPlaceholder" :label="orgFieldLabel" :cols="studentType === 'school' ? '4' : '6'" :add="false" :disabled="isOrgDisabled" hideDetails="auto" :rules="[$required]" />
           </v-row>
         </div>
 
@@ -103,8 +102,8 @@
         <div v-if="studentType === 'school'" class="form-panel">
           <div class="panel-title"><v-icon size="16" color="primary">mdi-school-outline</v-icon><span>القيد والتصنيف الأكاديمي (مدرسي)</span></div>
           <v-row dense>
-            <auto-list v-model="selectedStage" name="Stage" placeholder="اختر المرحلة الدراسية" label="المرحلة الدراسية" cols="4" :add="false" hideDetails="auto" @update:model-value="onStageChange" />
-            <auto-list v-model="data.class_track" name="ClassTrackByStage" :param="selectedStage" :placeholder="selectedStage ? 'اختر الصف والمسار' : 'اختر المرحلة أولاً'" label="الصف والمسار الدراسي" cols="4" :add="false" :disabled="!selectedStage" hideDetails="auto" :rules="selectedStage ? [$required] : []" />
+            <auto-list v-model="selectedStage" name="Stage" placeholder="اختر المرحلة الدراسية" label="المرحلة الدراسية" cols="4" :add="false" hideDetails="auto" :rules="[$required]" @update:model-value="onStageChange" />
+            <auto-list v-model="data.class_track" name="ClassTrackByStage" :param="selectedStage" :placeholder="selectedStage ? 'اختر الصف والمسار' : 'اختر المرحلة أولاً'" label="الصف والمسار الدراسي" cols="4" :add="false" :disabled="!selectedStage" hideDetails="auto" :rules="[$required]" />
             <auto-list v-model="data.exam_center" name="ExamCenter" :param="examCenterParam" placeholder="المركز الامتحاني (اختياري)" label="المركز الامتحاني" cols="4" :add="false" hideDetails="auto" />
           </v-row>
         </div>
@@ -112,20 +111,20 @@
         <div v-if="studentType === 'university'" class="form-panel">
           <div class="panel-title"><v-icon size="16" color="primary">mdi-town-hall</v-icon><span>القيد والتصنيف الأكاديمي (جامعي)</span></div>
           <v-row dense>
-            <auto-list v-model="data.university_college" name="College" placeholder="اختر الكلية الجامعية" label="الكلية الجامعية" cols="3" :add="false" hideDetails="auto" @update:model-value="onCollegeChange" />
-            <auto-list v-model="data.university_department" name="DepartmentByCollege" :param="data.university_college" :placeholder="data.university_college ? 'اختر القسم الأكاديمي' : 'اختر الكلية أولاً'" label="القسم الأكاديمي" cols="3" :add="false" :disabled="!data.university_college" hideDetails="auto" @update:model-value="data.university_specialization = null" />
-            <auto-list v-model="data.university_specialization" name="Specialization" :param="data.university_department || data.university_college" :placeholder="data.university_department ? 'اختر التخصص والبرنامج' : 'اختر القسم أو الكلية أولاً'" label="التخصص والبرنامج الجامعي" cols="3" :add="false" :disabled="!data.university_department && !data.university_college" hideDetails="auto" :rules="(data.university_department || data.university_college) ? [$required] : []" />
-            <auto-list v-model="data.university_level" name="EducationalLevels" placeholder="اختر المستوى الدراسي" label="المستوى والدرجة الجامعية" cols="3" :add="false" hideDetails="auto" />
+            <auto-list v-model="data.university_college" name="College" placeholder="اختر الكلية الجامعية" label="الكلية الجامعية" cols="3" :add="false" hideDetails="auto" :rules="[$required]" @update:model-value="onCollegeChange" />
+            <auto-list v-model="data.university_department" name="DepartmentByCollege" :param="data.university_college" :placeholder="data.university_college ? 'اختر القسم الأكاديمي' : 'اختر الكلية أولاً'" label="القسم الأكاديمي" cols="3" :add="false" :disabled="!data.university_college" hideDetails="auto" :rules="[$required]" @update:model-value="data.university_specialization = null" />
+            <auto-list v-model="data.university_specialization" name="Specialization" :param="data.university_department || data.university_college" :placeholder="data.university_department ? 'اختر التخصص والبرنامج' : 'اختر القسم أو الكلية أولاً'" label="التخصص والبرنامج الجامعي" cols="3" :add="false" :disabled="!data.university_department && !data.university_college" hideDetails="auto" :rules="[$required]" />
+            <auto-list v-model="data.university_level" name="EducationalLevels" placeholder="اختر المستوى الدراسي" label="المستوى والدرجة الجامعية" cols="3" :add="false" hideDetails="auto" :rules="[$required]" />
           </v-row>
         </div>
 
         <div v-if="studentType === 'institute'" class="form-panel">
           <div class="panel-title"><v-icon size="16" color="primary">mdi-certificate-outline</v-icon><span>القيد والتصنيف الأكاديمي (معاهد وتدريب)</span></div>
           <v-row dense>
-            <auto-list v-model="data.institute_field" name="InstituteField" placeholder="اختر المجال المهني / التقني" label="المجال المهني / التقني" cols="3" :add="false" hideDetails="auto" @update:model-value="onInstituteFieldChange" />
-            <auto-list v-model="data.institute_education_system" name="InstituteEducationSystem" :param="data.institute_field" :placeholder="data.institute_field ? 'اختر نظام التعليم' : 'اختر المجال أولاً'" label="نظام التعليم والتدريب" cols="3" :add="false" :disabled="!data.institute_field" hideDetails="auto" />
-            <auto-list v-model="data.institute_specialization" name="InstituteSpecialization" :param="data.institute_education_system || data.institute_field" :placeholder="data.institute_field ? 'اختر التخصص المهني' : 'اختر المجال أولاً'" label="التخصص المهني / التقني" cols="3" :add="false" :disabled="!data.institute_field" hideDetails="auto" />
-            <auto-list v-model="data.institute_level" name="InstituteLevel" placeholder="اختر المستوى التدريبي" label="المستوى التدريبي للمعهد" cols="3" :add="false" hideDetails="auto" />
+            <auto-list v-model="data.institute_field" name="InstituteField" placeholder="اختر المجال المهني / التقني" label="المجال المهني / التقني" cols="3" :add="false" hideDetails="auto" :rules="[$required]" @update:model-value="onInstituteFieldChange" />
+            <auto-list v-model="data.institute_education_system" name="InstituteEducationSystem" :param="data.institute_field" :placeholder="data.institute_field ? 'اختر نظام التعليم' : 'اختر المجال أولاً'" label="نظام التعليم والتدريب" cols="3" :add="false" :disabled="!data.institute_field" hideDetails="auto" :rules="[$required]" />
+            <auto-list v-model="data.institute_specialization" name="InstituteSpecialization" :param="data.institute_education_system || data.institute_field" :placeholder="data.institute_field ? 'اختر التخصص المهني' : 'اختر المجال أولاً'" label="التخصص المهني / التقني" cols="3" :add="false" :disabled="!data.institute_field" hideDetails="auto" :rules="[$required]" />
+            <auto-list v-model="data.institute_level" name="InstituteLevel" placeholder="اختر المستوى التدريبي" label="المستوى التدريبي للمعهد" cols="3" :add="false" hideDetails="auto" :rules="[$required]" />
           </v-row>
         </div>
 
@@ -133,7 +132,7 @@
         <div class="form-panel">
           <div class="panel-title"><v-icon size="16" color="primary">mdi-card-account-details-outline</v-icon><span>بيانات التسجيل والحساب</span></div>
           <v-row dense class="align-center">
-            <auto-list v-model="data.registration_date" name="AcademicYear" placeholder="سنة التسجيل الأكاديمية" label="سنة التسجيل الأكاديمية" cols="4" :add="false" hideDetails="auto" />
+            <auto-list v-model="data.registration_date" name="AcademicYear" placeholder="سنة التسجيل الأكاديمية" label="سنة التسجيل الأكاديمية" cols="4" :add="false" hideDetails="auto" :rules="[$required]" />
             <custom-text-field v-model="data.plain_password" label="كلمة المرور الأولية (للمزامنة)" placeholder="كلمة مرور الحساب المبدئية" icon="lock-outline" cols="4" hideDetails="auto" />
             <custom-check-box v-model="data.is_active" label="تفعيل سجل الطالب في النظام" cols="4" hide-details />
           </v-row>
@@ -268,7 +267,8 @@ export default {
         this.isInitializing = true;
         if (val.is_active === undefined || val.is_active === null) val.is_active = true;
         if (val.gender === undefined || val.gender === null) val.gender = 1;
-        if (val.classifications === undefined || val.classifications === null) val.classifications = [];
+        if (!val.id && (val.country === undefined || val.country === null)) val.country = 1;
+        if (!val.id && (val.nationality === undefined || val.nationality === null)) val.nationality = 1;
 
         if (val.university_college || val.university_specialization) this.studentType = 'university';
         else if (val.institute_field || val.institute_specialization) this.studentType = 'institute';
@@ -293,6 +293,7 @@ export default {
       if (this.studentType === newType) return;
       this.studentType = newType;
       this.onStudentTypeChange(newType);
+      this.$nextTick(() => this.$refs.form?.resetValidation());
     },
     onStudentTypeChange(newType) {
       if (this.isInitializing) return;
@@ -354,7 +355,6 @@ export default {
       const payload = { ...this.data };
       if (payload.academic_number === '' || payload.academic_number === undefined) payload.academic_number = null;
       if (payload.birthdate === '' || payload.birthdate === undefined) payload.birthdate = null;
-      if (payload.classifications === null || payload.classifications === undefined) payload.classifications = [];
       let hasFiles = false;
       for (const fKey of ['student_image', 'registration_form']) {
         const raw = Array.isArray(payload[fKey]) ? payload[fKey][0] : payload[fKey];
@@ -389,7 +389,10 @@ export default {
       if (this.saving) return;
       const formRef = this.$refs.form;
       if (formRef && !(await formRef.validate()).valid) {
-        this.$alert?.('warning', { title: 'بيانات ناقصة', message: 'يرجى استكمال الحقول الإلزامية قبل الحفظ.' });
+        this.$nextTick(() => {
+          const firstErr = formRef.$el?.querySelector?.('.v-input--error');
+          firstErr?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        });
         return;
       }
       this.saving = true;
@@ -478,6 +481,11 @@ export default {
   font-weight: 700;
   color: rgb(var(--v-theme-on-surface));
   margin-bottom: 8px;
+}
+.optional-tag {
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(var(--v-theme-on-surface), 0.55);
 }
 .personal-section-grid {
   display: flex;

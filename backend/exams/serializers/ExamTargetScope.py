@@ -1,7 +1,8 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from exams.models.ExamTargetScope import ExamTargetScope
 
-class ExamTargetScopeSerializer(serializers.ModelSerializer):
+class ExamTargetScopeSerializer(DynamicFieldsModelSerializer):
     scope_level_display = serializers.CharField(source='get_scope_level_display', read_only=True)
     target_name = serializers.SerializerMethodField(read_only=True)
 

@@ -314,17 +314,8 @@ export const academicService = {
     async getSchoolExamPeriods(params = {}) {
         return await fetchAllPages(`${BASE}school-exam-periods/`, params)
     },
-    async getReligions(params = {}) {
-        return await fetchAllPages(`${BASE}religions/`, params)
-    },
-    async getStudentClassifications(params = {}) {
-        return await fetchAllPages(`${BASE}student-classifications/`, params)
-    },
     async getGuardians(params = {}) {
         return await fetchAllPages(`${BASE}guardians/`, params)
-    },
-    async getSpecialCaseTypes(params = {}) {
-        return await fetchAllPages(`${BASE}special-case-types/`, params)
     },
     async getExamSchedules(params = {}) {
         return await fetchAllPages('exams/exam-schedules/', params)

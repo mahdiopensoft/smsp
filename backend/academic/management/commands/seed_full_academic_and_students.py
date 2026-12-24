@@ -6,40 +6,31 @@ from django.db import connection, transaction
 
 from academic.models import (
     AcademicYear,
-    Estimate,
     ExamCenter,
     ExamCommittee,
     Guardian,
-    Religion,
     SchoolClassSubject,
     SchoolClassTrack,
-    SchoolDistribution,
     SchoolExamPeriod,
     SchoolLearningOutcome,
     SchoolLesson,
     SchoolLevel,
     SchoolMarksDistributionPlan,
     SchoolMarksSystem,
-    SchoolResultApproval,
     SchoolSubject,
     SchoolTrack,
     SchoolTypeOfGrade,
     SchoolUnit,
-    SpecialCaseType,
     Student,
-    StudentClassification,
     StudentDocument,
     StudentEnrollment,
     StudentSeatAssignment,
-    StudentSpecialCaseRecord,
     StudentSubjectEnrollment,
     UniversitySemester,
 )
 from academic.services.schools.full_seed_service import seed_academic_setup
 from academic.services.schools.student_seed_service import seed_students_and_related
 from exams.models.ExamSchedule import ExamSchedule
-from exams.models.SchoolExamAttendance import SchoolExamAttendance
-from exams.models.SchoolExamInfraction import SchoolExamInfraction
 
 
 class Command(BaseCommand):
@@ -62,13 +53,12 @@ class Command(BaseCommand):
             st_counts = seed_students_and_related(ctx, total_students=max(1, int(options["students"])))
 
         touched_models = [
-            AcademicYear, Religion, Estimate, StudentClassification, SpecialCaseType,
-            UniversitySemester, SchoolTypeOfGrade, SchoolMarksSystem, SchoolMarksDistributionPlan,
-            SchoolLevel, SchoolTrack, SchoolClassTrack, SchoolSubject, SchoolClassSubject,
-            SchoolUnit, SchoolLesson, SchoolLearningOutcome, SchoolExamPeriod, ExamCenter,
-            ExamCommittee, SchoolDistribution, SchoolResultApproval, ExamSchedule,
-            Guardian, Student, StudentDocument, StudentEnrollment, StudentSeatAssignment,
-            StudentSubjectEnrollment, SchoolExamAttendance, StudentSpecialCaseRecord, SchoolExamInfraction,
+            AcademicYear, UniversitySemester, SchoolTypeOfGrade, SchoolMarksSystem,
+            SchoolMarksDistributionPlan, SchoolLevel, SchoolTrack, SchoolClassTrack,
+            SchoolSubject, SchoolClassSubject, SchoolUnit, SchoolLesson,
+            SchoolLearningOutcome, SchoolExamPeriod, ExamCenter, ExamCommittee,
+            ExamSchedule, Guardian, Student, StudentDocument, StudentEnrollment,
+            StudentSeatAssignment, StudentSubjectEnrollment,
         ]
         if connection.vendor == "postgresql":
             sql_list = connection.ops.sequence_reset_sql(no_style(), touched_models)
