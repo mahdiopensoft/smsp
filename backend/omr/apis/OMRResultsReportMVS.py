@@ -21,7 +21,7 @@ class OMRResultsReportMVS(AllMVS):
         'submission__registration__student',
     ).order_by('-created_at')
     serializer_class = OMRSheetResultSerializer
-    enable_actions = ['list', 'retrieve', 'filter', 'filter_paginate']
+    enable_actions = ['all', 'select', 'list', 'second_list', 'retrieve', 'filter', 'filter_paginate']
 
     def list(self, request, *args, **kwargs):
         qs = self.get_queryset()

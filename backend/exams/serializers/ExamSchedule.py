@@ -1,11 +1,12 @@
 from datetime import datetime
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from django.utils.translation import gettext_lazy as _
 from exams.models.ExamSchedule import ExamSchedule
 from academic.utils.sync_validators import strip_sync_unique_validators, validate_drf_unique_sync_field
 
 
-class ExamScheduleSerializer(serializers.ModelSerializer):
+class ExamScheduleSerializer(DynamicFieldsModelSerializer):
     academic_year_name = serializers.CharField(source='academic_year.__str__', read_only=True)
     school_exam_period_name = serializers.CharField(source='school_exam_period.name_ar', read_only=True)
     class_subject_name = serializers.CharField(source='class_subject.__str__', read_only=True)

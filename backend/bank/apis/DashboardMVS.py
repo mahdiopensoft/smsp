@@ -1,18 +1,20 @@
-from rest_framework import permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.viewsets import ViewSet
 
+from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from bank.models.Question import Question
+from bank.serializers.Question import QuestionSerializer
 from bank.services.dashboard_service import get_dashboard_summary
 
 
-class DashboardMVS(ViewSet):
+class DashboardMVS(AllMVS):
     """
     Main Dashboard Metrics & Aggregations ViewSet.
     Endpoint: /api/bank/dashboard/summary/
     """
 
-    permission_classes = [permissions.IsAuthenticated]
+    queryset = Question.objects.none()
+    serializer_class = QuestionSerializer
 
     def list(self, request):
         return self._build_response(request)

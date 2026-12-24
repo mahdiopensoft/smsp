@@ -1,4 +1,6 @@
-from rest_framework import permissions, serializers, status, viewsets
+from rest_framework import serializers, status
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
+from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -10,7 +12,7 @@ from exams.services.envelope_packing_service import (
 )
 
 
-class PrintSettingsProfileSerializer(serializers.ModelSerializer):
+class PrintSettingsProfileSerializer(DynamicFieldsModelSerializer):
     scope_mode_display = serializers.CharField(source='get_scope_mode_display', read_only=True)
     packing_strategy_display = serializers.CharField(source='get_packing_strategy_display', read_only=True)
     center_boundary_mode_display = serializers.CharField(source='get_center_boundary_mode_display', read_only=True)
@@ -29,17 +31,17 @@ class PrintSettingsProfileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PrintSettingsProfile
-        exclude = ['is_deleted']
-        read_only_fields = ['id', 'created_at', 'created_by']
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at', 'created_by', 'is_deleted']
 
 
-class PrintSettingsProfileMVS(viewsets.ModelViewSet):
+class PrintSettingsProfileMVS(AllMVS):
     """
     REST API لملفات الإعدادات الديناميكية للطباعة والمظاريف.
     Endpoint: /api/exams/print-settings/
     """
+    queryset = PrintSettingsProfile.objects.all()
     serializer_class = PrintSettingsProfileSerializer
-    permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
         qs = PrintSettingsProfile.objects.filter(is_deleted=False)
@@ -91,7 +93,8 @@ class PrintSettingsProfileMVS(viewsets.ModelViewSet):
             ).exclude(pk=serializer.instance.pk).update(is_default=False)
         serializer.save()
 
-    def perform_destroy(self, instance):
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
         if instance.is_default and instance.exam_id is None:
             other = PrintSettingsProfile.objects.filter(
                 exam__isnull=True, is_deleted=False
@@ -102,6 +105,7 @@ class PrintSettingsProfileMVS(viewsets.ModelViewSet):
         instance.is_deleted = True
         instance.is_default = False
         instance.save(update_fields=['is_deleted', 'is_default'])
+        return Response({'success': True, 'message': 'تم حذف ملف الإعدادات بنجاح.'}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post'], url_path='set-default')
     def set_default(self, request, pk=None):

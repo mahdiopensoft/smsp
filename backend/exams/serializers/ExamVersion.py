@@ -1,7 +1,8 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from exams.models.ExamVersion import ExamVersion
 
-class ExamVersionSerializer(serializers.ModelSerializer):
+class ExamVersionSerializer(DynamicFieldsModelSerializer):
     difficulty_profile_display = serializers.CharField(source='get_difficulty_profile_display', read_only=True)
 
     class Meta:

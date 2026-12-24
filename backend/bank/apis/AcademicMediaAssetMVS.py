@@ -2,17 +2,17 @@ import hashlib
 import mimetypes
 from django.db import transaction
 from django.db.models import Count, Q
-from rest_framework import serializers, status, viewsets
+from rest_framework import serializers, status
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
+from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from bank.models.AcademicMediaAsset import AcademicMediaAsset
 from bank.models.AuditLog import AuditLog
 from bank.models.Question import Question
 from exams.models.ExamQuestionOrder import ExamQuestionOrder
-
 
 def _compute_sha256(uploaded_file) -> str:
     hasher = hashlib.sha256()
@@ -69,7 +69,7 @@ def _auto_fill_hierarchy(attrs: dict) -> dict:
     return attrs
 
 
-class AcademicMediaAssetSerializer(serializers.ModelSerializer):
+class AcademicMediaAssetSerializer(DynamicFieldsModelSerializer):
     file_url = serializers.SerializerMethodField(read_only=True)
     usage_count = serializers.SerializerMethodField(read_only=True)
     used_in_approved_exam = serializers.SerializerMethodField(read_only=True)
@@ -172,15 +172,9 @@ class AcademicMediaAssetSerializer(serializers.ModelSerializer):
         return full or obj.uploaded_by.username
 
 
-class AcademicMediaAssetMVS(viewsets.ModelViewSet):
-    """
-    Academic Image Archive API (REQ-17).
-    Endpoint: /api/bank/media-assets/
-    Supports hierarchical academic filtering (lesson / unit / subject / all),
-    SHA-256 deduplication, safe versioned replace, and safe soft-delete.
-    """
-
-    permission_classes = [IsAuthenticated]
+class AcademicMediaAssetMVS(AllMVS):
+    """Academic Image Archive API (REQ-17): /api/bank/media-assets/"""
+    queryset = AcademicMediaAsset.objects.all()
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     serializer_class = AcademicMediaAssetSerializer
 

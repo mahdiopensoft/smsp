@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.db.models import Count, Q
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 
 from bank.models.ApprovalWorkflow import (
     QuestionApprovalAction,
@@ -11,7 +12,7 @@ from bank.models.Question import Question
 from bank.services.approval_workflow_service import get_user_display_name
 
 
-class QuestionApprovalStageSerializer(serializers.ModelSerializer):
+class QuestionApprovalStageSerializer(DynamicFieldsModelSerializer):
     id = serializers.IntegerField(required=False, allow_null=True)
     stage_order = serializers.IntegerField(required=False)
     assigned_user_name = serializers.SerializerMethodField(read_only=True)
@@ -58,7 +59,7 @@ class QuestionApprovalStageSerializer(serializers.ModelSerializer):
         ).count()
 
 
-class QuestionApprovalWorkflowSerializer(serializers.ModelSerializer):
+class QuestionApprovalWorkflowSerializer(DynamicFieldsModelSerializer):
     stages = QuestionApprovalStageSerializer(many=True, required=False)
     subject_name = serializers.SerializerMethodField(read_only=True)
     subject_id = serializers.SerializerMethodField(read_only=True)

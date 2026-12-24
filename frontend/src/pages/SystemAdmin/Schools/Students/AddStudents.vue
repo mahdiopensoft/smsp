@@ -63,12 +63,11 @@
               <v-row dense>
                 <custom-date v-model="data.birthdate" label="تاريخ الميلاد" cols="4" hideDetails="auto" />
                 <custom-text-field v-model="data.birth_place" label="مكان الميلاد" placeholder="المدينة / المحافظة" icon="map-marker-outline" cols="4" hideDetails="auto" />
-                <auto-list v-model="data.religion_fk" name="Religion" placeholder="اختر الديانة" label="الديانة" cols="4" :add="false" hideDetails="auto" />
+                <custom-text-field v-model="data.religion" label="الديانة" placeholder="الديانة (اختياري)" icon="book-open-variant" cols="4" hideDetails="auto" />
               </v-row>
               <v-row dense>
-                <auto-list v-model="data.nationality" name="Country" placeholder="اختر الجنسية" label="الجنسية" cols="4" :add="false" hideDetails="auto" />
-                <auto-list v-model="data.country" name="Country" placeholder="اختر الدولة" label="الدولة / بلد الإقامة" cols="4" :add="false" hideDetails="auto" :rules="[$required]" />
-                <auto-list v-model="data.classifications" name="StudentClassification" placeholder="تصنيفات الطالب (اختياري)" label="تصنيفات الطالب" cols="4" multiple chips :add="false" hideDetails="auto" />
+                <auto-list v-model="data.nationality" name="Country" placeholder="اختر الجنسية" label="الجنسية" cols="6" :add="false" hideDetails="auto" />
+                <auto-list v-model="data.country" name="Country" placeholder="اختر الدولة" label="الدولة / بلد الإقامة" cols="6" :add="false" hideDetails="auto" :rules="[$required]" />
               </v-row>
             </div>
           </div>
@@ -270,7 +269,6 @@ export default {
         if (val.gender === undefined || val.gender === null) val.gender = 1;
         if (!val.id && (val.country === undefined || val.country === null)) val.country = 1;
         if (!val.id && (val.nationality === undefined || val.nationality === null)) val.nationality = 1;
-        if (val.classifications === undefined || val.classifications === null) val.classifications = [];
 
         if (val.university_college || val.university_specialization) this.studentType = 'university';
         else if (val.institute_field || val.institute_specialization) this.studentType = 'institute';
@@ -357,7 +355,6 @@ export default {
       const payload = { ...this.data };
       if (payload.academic_number === '' || payload.academic_number === undefined) payload.academic_number = null;
       if (payload.birthdate === '' || payload.birthdate === undefined) payload.birthdate = null;
-      if (payload.classifications === null || payload.classifications === undefined) payload.classifications = [];
       let hasFiles = false;
       for (const fKey of ['student_image', 'registration_form']) {
         const raw = Array.isArray(payload[fKey]) ? payload[fKey][0] : payload[fKey];

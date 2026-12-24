@@ -1,6 +1,6 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status
+from rest_framework import permissions, status
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
 
@@ -18,6 +18,7 @@ class ExamExportPackageAPI(APIView):
       GET /api/exams/export/package/?branch_no=50001
       GET /api/exams/export/package/?school_id=15
     """
+    permission_classes = [permissions.IsAuthenticated]
     def get(self, request):
         branch_no = request.query_params.get('branch_no')
         school_id = request.query_params.get('school_id')
@@ -270,6 +271,7 @@ class ExamExportPackageAckAPI(APIView):
         "results_synced_back": false
     }
     """
+    permission_classes = [permissions.IsAuthenticated]
     def post(self, request):
         dist_id = request.data.get('distribution_id')
         branch_no = request.data.get('branch_no')

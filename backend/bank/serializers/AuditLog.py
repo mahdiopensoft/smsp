@@ -1,7 +1,8 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from bank.models.AuditLog import AuditLog
 
-class AuditLogSerializer(serializers.ModelSerializer):
+class AuditLogSerializer(DynamicFieldsModelSerializer):
     user_name = serializers.SerializerMethodField()
 
     class Meta:

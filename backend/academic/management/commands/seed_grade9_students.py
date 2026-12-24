@@ -41,7 +41,6 @@ from academic.services.schools.grade9_seed_constants import (
     PHOTO_REL_PATH,
     SCHOOL_PKS,
     SCHOOL_TO_CENTER_CODE,
-    ensure_grade9_references,
 )
 
 
@@ -127,8 +126,6 @@ class Command(BaseCommand):
         now_ts = timezone.now()
 
         with transaction.atomic():
-            islam, estimates, sections = ensure_grade9_references()
-
             # 1. Ensure enough ExamCommittee halls per center (~30 students/hall)
             existing_comms = {}
             for cm in ExamCommittee.objects.filter(is_deleted=False, exam_center_id__in=center_demand.keys()):
@@ -215,8 +212,7 @@ class Command(BaseCommand):
                     is_male = (idx % 2 == 0)
 
                 center = centers_by_code.get(SCHOOL_TO_CENTER_CODE.get(org.id)) or fallback_center
-                section = sections[idx % len(sections)]
-                meta_by_acad[acad_num] = (idx, org, center, section)
+                meta_by_acad[acad_num] = (idx, org, center)
                 if acad_num in existing_acad:
                     continue
 
@@ -236,8 +232,7 @@ class Command(BaseCommand):
                         gender=Student.GenderChoices.MALE if is_male else Student.GenderChoices.FEMALE,
                         birthdate=date(2010 if idx % 2 == 0 else 2011, (idx % 12) + 1, (idx % 27) + 1),
                         birth_place=f"{gov_name} — {dir_name}",
-                        religion=islam.name_ar,
-                        religion_fk=islam,
+                        religion="مسلم",
                         guardian=guardian,
                         parent_name=guardian.name,
                         parent_relation="الأب",
@@ -252,7 +247,6 @@ class Command(BaseCommand):
                         exam_center=center,
                         registration_date=year,
                         class_track=g9_track,
-                        fk_section=section,
                         student_image=PHOTO_REL_PATH,
                         is_active=True,
                         is_approved=True,
@@ -282,15 +276,13 @@ class Command(BaseCommand):
             for acad_num, st in students_by_acad.items():
                 if st.id in existing_enr_sids:
                     continue
-                idx, org, _center, section = meta_by_acad[acad_num]
+                idx, org, _center = meta_by_acad[acad_num]
                 enr_to_create.append(
                     StudentEnrollment(
                         student=st,
                         organization=org,
                         class_track=g9_track,
                         academic_year=year,
-                        section=section,
-                        estimate=estimates[idx % len(estimates)],
                         status=True,
                         is_approved=True,
                         is_deleted=False,
@@ -315,7 +307,7 @@ class Command(BaseCommand):
             for acad_num in sorted(students_by_acad.keys()):
                 st = students_by_acad[acad_num]
                 enr = enr_by_sid[st.id]
-                idx, _org, center, _section = meta_by_acad[acad_num]
+                idx, _org, center = meta_by_acad[acad_num]
                 c_pos = center_cursor[center.id]
                 center_cursor[center.id] += 1
                 if enr.id in existing_seat_eids:
@@ -349,8 +341,6 @@ class Command(BaseCommand):
             sse_to_create = []
             for acad_num, st in students_by_acad.items():
                 enr = enr_by_sid[st.id]
-                idx, _org, _center, _section = meta_by_acad[acad_num]
-                est = estimates[idx % len(estimates)]
                 for cs in class_subjects:
                     if (enr.id, cs.id) in existing_sse_pairs:
                         continue
@@ -360,7 +350,6 @@ class Command(BaseCommand):
                             student=st,
                             class_subject=cs,
                             academic_year=year,
-                            estimate=est,
                             status=StudentSubjectStatusChoice.REGULAR,
                             is_deleted=False,
                         )

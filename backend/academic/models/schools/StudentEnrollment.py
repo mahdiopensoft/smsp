@@ -50,22 +50,6 @@ class StudentEnrollment(BaseSyncModel):
         on_delete=models.CASCADE,
         verbose_name=_("السنة الدراسية"),
     )
-    section = models.ForeignKey(
-        'academic.SchoolSection',
-        related_name='student_enrollments',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        verbose_name=_("الشعبة / القسم"),
-    )
-    estimate = models.ForeignKey(
-        'academic.Estimate',
-        related_name='student_enrollments',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        verbose_name=_("التقدير العام"),
-    )
     status = models.BooleanField(default=True, verbose_name=_("الحالة"))
     is_approved = models.BooleanField(default=True, db_index=True, verbose_name=_("معتمد لدخول الامتحان"))
     study_mode = models.PositiveSmallIntegerField(

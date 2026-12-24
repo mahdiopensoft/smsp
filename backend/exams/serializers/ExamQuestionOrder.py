@@ -1,7 +1,8 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from exams.models.ExamQuestionOrder import ExamQuestionOrder
 
-class ExamQuestionOrderSerializer(serializers.ModelSerializer):
+class ExamQuestionOrderSerializer(DynamicFieldsModelSerializer):
     class Meta:
         model = ExamQuestionOrder
         fields = '__all__'

@@ -1,7 +1,8 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from submissions.models.SubmissionBatch import SubmissionBatch
 
-class SubmissionBatchSerializer(serializers.ModelSerializer):
+class SubmissionBatchSerializer(DynamicFieldsModelSerializer):
     class Meta:
         model = SubmissionBatch
         fields = '__all__'

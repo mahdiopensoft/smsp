@@ -1,8 +1,9 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from bank.models.Answer import Answer
 from bank.serializers.Base64ImageField import Base64ImageField
 
-class AnswerSerializer(serializers.ModelSerializer):
+class AnswerSerializer(DynamicFieldsModelSerializer):
     image = Base64ImageField(required=False, allow_null=True)
 
     class Meta:

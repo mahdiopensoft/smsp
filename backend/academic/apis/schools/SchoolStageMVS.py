@@ -1,16 +1,20 @@
-from rest_framework import status, viewsets
+from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from OpenSoftCoreV41.utils.helpers.exceptions.response_handler import ResponseHandler
+from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from academic.choices.school_choices import get_stage_choices_payload, normalize_stage_value
+from academic.models.schools.SchoolLevel import SchoolLevel
+from academic.serializers.schools.SchoolLevel import SchoolLevelSerializer
 
 
-class SchoolStageMVS(viewsets.ViewSet):
+class SchoolStageMVS(AllMVS):
     """
     Read-only ViewSet serving fixed ClassPhaseChoice stages (1=أساسي, 2=إعدادي, 3=ثانوي)
     to match Control without maintaining a separate database table.
     """
-    permission_classes = []
+    queryset = SchoolLevel.objects.none()
+    serializer_class = SchoolLevelSerializer
 
     def _filtered_items(self, request):
         items = get_stage_choices_payload()

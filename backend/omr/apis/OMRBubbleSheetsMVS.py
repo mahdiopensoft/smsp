@@ -14,7 +14,7 @@ class OMRBubbleSheetsMVS(AllMVS):
     """
     queryset = ExamTemplate.objects.filter(is_deleted=False).order_by('-created_at')
     serializer_class = ExamTemplateSerializer
-    enable_actions = ['list', 'retrieve', 'select', 'filter', 'filter_paginate']
+    enable_actions = ['all', 'select', 'list', 'second_list', 'retrieve', 'filter', 'filter_paginate']
 
     def get_queryset(self):
         qs = super().get_queryset()

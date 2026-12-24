@@ -16,7 +16,7 @@ class OMRTemplatesMVS(AllMVS):
     queryset = ExamTemplate.objects.filter(is_deleted=False).order_by('-created_at')
     serializer_class = ExamTemplateSerializer
     enable_actions = [
-        'all', 'select', 'list', 'retrieve', 'filter', 'filter_paginate',
+        'all', 'select', 'list', 'second_list', 'retrieve', 'filter', 'filter_paginate',
         'create', 'update', 'partial_update', 'destroy',
     ]
 

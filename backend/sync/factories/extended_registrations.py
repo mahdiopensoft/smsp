@@ -1,10 +1,10 @@
 """
-Extended Gate Sync Receiver Registrations for SMSP (13 new Control -> SMSP screens).
+Extended Gate Sync Receiver Registrations for SMSP (Grading Systems: 3 Control -> SMSP screens).
 
-Loaded by `sync/factories/default.py` so total registered receivers match all
-30 Control Push screens (28 SMSP receiver screens, since Seat & Retake Seat
-share `StudentSeatAssignmentMVS` and Subject & Retake Subject share
-`StudentSubjectEnrollmentMVS`).
+Loaded by `sync/factories/default.py` so total registered receivers are the 18 active
+SMSP receiver screens (covering the 18 Round-1 + 2 Round-2 Control Push screens,
+since Seat & Retake Seat share `StudentSeatAssignmentMVS` and Subject & Retake Subject
+share `StudentSubjectEnrollmentMVS`).
 """
 from __future__ import annotations
 
@@ -14,42 +14,15 @@ from OpenSoftCoreV41.common.models.Branch import Organization
 from OpenSoftCoreV41.gate_sync.lib.factory_types import RegisterModelType, RelationMapType
 
 from academic.models import (
-    AcademicYear,
-    Estimate,
-    ExamCenter,
-    Religion,
-    SchoolClassSubject,
-    SchoolDistribution,
     SchoolMarksDistributionPlan,
     SchoolMarksSystem,
-    SchoolResultApproval,
-    SchoolSection,
     SchoolTypeOfGrade,
-    SpecialCaseType,
-    StudentClassification,
-    StudentEnrollment,
-    StudentSeatAssignment,
-    StudentSpecialCaseRecord,
-    StudentSubjectEnrollment,
 )
-from exams.models.ExamSchedule import ExamSchedule
-from exams.models.SchoolExamAttendance import SchoolExamAttendance
-from exams.models.SchoolExamInfraction import SchoolExamInfraction
 
 from sync.factories.extended_serializers import (
-    EstimateInboundSerializer,
-    ReligionInboundSerializer,
-    SchoolDistributionInboundSerializer,
-    SchoolExamAttendanceInboundSerializer,
-    SchoolExamInfractionInboundSerializer,
     SchoolMarksDistributionPlanInboundSerializer,
     SchoolMarksSystemInboundSerializer,
-    SchoolResultApprovalInboundSerializer,
-    SchoolSectionInboundSerializer,
     SchoolTypeOfGradeInboundSerializer,
-    SpecialCaseTypeInboundSerializer,
-    StudentClassificationInboundSerializer,
-    StudentSpecialCaseRecordInboundSerializer,
 )
 
 BASE_FACTORY = 'sync.factories.default.BaseInboundFactory'
@@ -85,6 +58,8 @@ def fast_ensure_sync_screen_registered(factory_obj):
         deep_merge_settings(existing_screen.settings, incoming_settings)
         if existing_screen else incoming_settings
     )
+    if 'relation_mappings' in incoming_settings:
+        merged_screen_settings['relation_mappings'] = incoming_settings['relation_mappings']
     updated_data = {
         'fk_screen': ScreenAdapter.get_screen(factory_obj.remote_model_name, raise_exception=False),
         'fk_parent': parent,
@@ -108,6 +83,8 @@ def fast_ensure_sync_screen_registered(factory_obj):
         deep_merge_settings(existing_ssg.settings, incoming_settings)
         if existing_ssg else incoming_settings
     )
+    if 'relation_mappings' in incoming_settings:
+        merged_group_settings['relation_mappings'] = incoming_settings['relation_mappings']
     SyncScreenGroup.objects.update_or_create(
         fk_sync_screen_id=sync_screen.id,
         fk_sync_group_id=group,
@@ -131,71 +108,8 @@ def fast_ensure_sync_screen_registered(factory_obj):
 
 
 def get_extended_control_sync_registrations(group_name: str) -> List[RegisterModelType]:
-    """Return the 13 extended receiver registrations ordered by dependency priority."""
+    """Return the 3 grading-system receiver registrations ordered by dependency priority."""
     return [
-        # ── Reference Tables (62 - 68) ──────────────────────────────────────
-        RegisterModelType(
-            subject='ReligionMVS',
-            model_class=Religion,
-            inbound_serializer_class=ReligionInboundSerializer,
-            factory=BASE_FACTORY,
-            group=group_name,
-            priority=62,
-            remote_prefix_url='api/academic/religions',
-            viewset='academic.apis.common.ReligionMVS.ReligionMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='الديانات',
-        ),
-        RegisterModelType(
-            subject='EstimateMVS',
-            model_class=Estimate,
-            inbound_serializer_class=EstimateInboundSerializer,
-            factory=BASE_FACTORY,
-            group=group_name,
-            priority=64,
-            remote_prefix_url='api/academic/estimates',
-            viewset='academic.apis.schools.EstimateMVS.EstimateMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='التقديرات',
-        ),
-        RegisterModelType(
-            subject='StudentClassificationMVS',
-            model_class=StudentClassification,
-            inbound_serializer_class=StudentClassificationInboundSerializer,
-            factory=BASE_FACTORY,
-            group=group_name,
-            priority=66,
-            remote_prefix_url='api/academic/student-classifications',
-            viewset='academic.apis.common.StudentClassificationMVS.StudentClassificationMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='تصنيفات الطلاب',
-        ),
-        RegisterModelType(
-            subject='SchoolSectionMVS',
-            model_class=SchoolSection,
-            inbound_serializer_class=SchoolSectionInboundSerializer,
-            relation_mappings={
-                'organization_ex_id': RelationMapType(
-                    model=Organization, field='ex_id', target_field='organization'
-                ),
-            },
-            factory=BASE_FACTORY,
-            group=group_name,
-            priority=68,
-            remote_prefix_url='api/academic/sections',
-            viewset='academic.apis.schools.SchoolSectionMVS.SchoolSectionMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='الأقسام والشُعب',
-        ),
-
         # ── Grading Systems & Distribution Plans (102 - 106) ────────────────
         RegisterModelType(
             subject='SchoolTypeOfGradeMVS',
@@ -246,141 +160,5 @@ def get_extended_control_sync_registrations(group_name: str) -> List[RegisterMod
             create_missing_relations=False,
             remote_id='ex_id',
             label='خطط توزيع الدرجات',
-        ),
-
-        # ── Special Case Types & School Distribution (120, 145) ─────────────
-        RegisterModelType(
-            subject='SpecialCaseTypeMVS',
-            model_class=SpecialCaseType,
-            inbound_serializer_class=SpecialCaseTypeInboundSerializer,
-            factory=BASE_FACTORY,
-            group=group_name,
-            priority=120,
-            remote_prefix_url='api/exams/special-case-types',
-            viewset='academic.apis.schools.SpecialCaseTypeMVS.SpecialCaseTypeMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='أنواع الحالات الخاصة',
-        ),
-        RegisterModelType(
-            subject='SchoolDistributionMVS',
-            model_class=SchoolDistribution,
-            inbound_serializer_class=SchoolDistributionInboundSerializer,
-            relation_mappings={
-                'year_ex_id': RelationMapType(
-                    model=AcademicYear, field='ex_id', target_field='academic_year'
-                ),
-                'exam_center_ex_id': RelationMapType(
-                    model=ExamCenter, field='ex_id', target_field='exam_center'
-                ),
-                'organization_ex_id': RelationMapType(
-                    model=Organization, field='ex_id', target_field='organization'
-                ),
-            },
-            factory=BASE_FACTORY,
-            group=group_name,
-            priority=145,
-            remote_prefix_url='api/academic/school-distributions',
-            viewset='academic.apis.schools.SchoolDistributionMVS.SchoolDistributionMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='توزيع المدارس على المراكز',
-        ),
-
-        # ── Operational Exam Records (250 - 270) ────────────────────────────
-        RegisterModelType(
-            subject='SchoolExamAttendanceMVS',
-            model_class=SchoolExamAttendance,
-            inbound_serializer_class=SchoolExamAttendanceInboundSerializer,
-            relation_mappings={
-                'exam_schedule_ex_id': RelationMapType(
-                    model=ExamSchedule, field='ex_id', target_field='exam_schedule'
-                ),
-                'seat_assignment_ex_id': RelationMapType(
-                    model=StudentSeatAssignment, field='ex_id', target_field='seat_assignment'
-                ),
-            },
-            factory=BASE_FACTORY,
-            group=group_name,
-            priority=250,
-            remote_prefix_url='api/exams/exam-student-attendances',
-            viewset='exams.apis.SchoolExamAttendanceMVS.SchoolExamAttendanceMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='حضور وغياب الطلاب في الامتحان',
-        ),
-        RegisterModelType(
-            subject='StudentSpecialCaseRecordMVS',
-            model_class=StudentSpecialCaseRecord,
-            inbound_serializer_class=StudentSpecialCaseRecordInboundSerializer,
-            relation_mappings={
-                'enrollment_ex_id': RelationMapType(
-                    model=StudentEnrollment, field='ex_id', target_field='enrollment'
-                ),
-                'class_subject_ex_id': RelationMapType(
-                    model=SchoolClassSubject, field='ex_id', target_field='class_subject'
-                ),
-                'year_ex_id': RelationMapType(
-                    model=AcademicYear, field='ex_id', target_field='academic_year'
-                ),
-                'special_case_type_ex_id': RelationMapType(
-                    model=SpecialCaseType, field='ex_id', target_field='case_type'
-                ),
-            },
-            factory=BASE_FACTORY,
-            group=group_name,
-            priority=255,
-            remote_prefix_url='api/exams/student-special-cases',
-            viewset='academic.apis.schools.StudentSpecialCaseRecordMVS.StudentSpecialCaseRecordMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='الحالات الخاصة للطلاب',
-        ),
-        RegisterModelType(
-            subject='SchoolExamInfractionMVS',
-            model_class=SchoolExamInfraction,
-            inbound_serializer_class=SchoolExamInfractionInboundSerializer,
-            relation_mappings={
-                'student_subject_ex_id': RelationMapType(
-                    model=StudentSubjectEnrollment,
-                    field='ex_id',
-                    target_field='student_subject_enrollment',
-                ),
-            },
-            factory=BASE_FACTORY,
-            group=group_name,
-            priority=260,
-            remote_prefix_url='api/exams/exam-infractions',
-            viewset='exams.apis.SchoolExamInfractionMVS.SchoolExamInfractionMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='المخالفات الامتحانية',
-        ),
-        RegisterModelType(
-            subject='SchoolResultApprovalMVS',
-            model_class=SchoolResultApproval,
-            inbound_serializer_class=SchoolResultApprovalInboundSerializer,
-            relation_mappings={
-                'organization_ex_id': RelationMapType(
-                    model=Organization, field='ex_id', target_field='organization'
-                ),
-                'year_ex_id': RelationMapType(
-                    model=AcademicYear, field='ex_id', target_field='academic_year'
-                ),
-            },
-            factory=BASE_FACTORY,
-            group=group_name,
-            priority=270,
-            remote_prefix_url='api/exams/result-approvals',
-            viewset='academic.apis.schools.SchoolResultApprovalMVS.SchoolResultApprovalMVS',
-            can_pull=False,
-            create_missing_relations=False,
-            remote_id='ex_id',
-            label='اعتماد النتائج',
         ),
     ]

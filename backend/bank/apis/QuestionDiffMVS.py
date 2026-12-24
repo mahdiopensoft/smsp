@@ -1,5 +1,5 @@
 import difflib
-from rest_framework.viewsets import ViewSet
+from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import status
@@ -7,6 +7,7 @@ from django.utils.html import strip_tags
 from bank.models.Question import Question
 from bank.models.QuestionVersion import QuestionVersion
 from bank.models.Answer import Answer
+from bank.serializers.Question import QuestionSerializer
 
 def generate_word_diff_html(text1, text2):
     """Generate HTML with <ins> (green) and <del> (red) word differences."""
@@ -32,12 +33,14 @@ def generate_word_diff_html(text1, text2):
             
     return " ".join(result)
 
-class QuestionDiffMVS(ViewSet):
+class QuestionDiffMVS(AllMVS):
     """
     Dedicated ViewSet for Question Versions Comparison & Visual Diff View.
     Endpoint: /api/bank/question-diff/
     Used by: QuestionDiffDialog.vue / ReviewQueueView.vue
     """
+    queryset = Question.objects.all()
+    serializer_class = QuestionSerializer
 
     @action(detail=False, methods=['get'])
     def compare(self, request):

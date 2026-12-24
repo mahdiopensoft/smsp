@@ -3,9 +3,10 @@ import math
 from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
-from rest_framework import permissions, status, viewsets
+from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 
 from exams.models.Exam import Exam
 from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
@@ -18,14 +19,9 @@ from exams.services.envelope_packing_service import (
 )
 
 
-class ExamEnvelopeMVS(viewsets.ViewSet):
-    """
-    واجهة برمجية موحّدة لمحرك توزيع المظاريف، تتبع الطباعة ثلاثي المسارات
-    (أسئلة + OMR + ليبل)، كشوف التسليم، وسجل إعادة الطباعة للتالف.
-    مصمّمة لتتحمّل اختبارات الجمهورية كاملة عبر الفلترة الجغرافية وتقسيم الصفحات من الخادم.
-    Endpoint: /api/exams/envelopes/
-    """
-    permission_classes = [permissions.IsAuthenticated]
+class ExamEnvelopeMVS(AllMVS):
+    """واجهة برمجية لمحرك توزيع المظاريف والطباعة وكشوف التسليم (/api/exams/envelopes/)."""
+    queryset = ExamPrintEnvelope.objects.all()
 
     def _get_exam(self, exam_id):
         try:

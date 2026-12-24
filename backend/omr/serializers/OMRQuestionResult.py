@@ -1,7 +1,8 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from omr.models.OMRQuestionResult import OMRQuestionResult
 
-class OMRQuestionResultSerializer(serializers.ModelSerializer):
+class OMRQuestionResultSerializer(DynamicFieldsModelSerializer):
     question_type = serializers.SerializerMethodField()
     is_true_false = serializers.SerializerMethodField()
     options = serializers.SerializerMethodField()

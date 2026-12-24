@@ -1,19 +1,19 @@
-from rest_framework.viewsets import ViewSet
+from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from rest_framework.response import Response
 from rest_framework.decorators import action
-from rest_framework import permissions, status
+from rest_framework import status
 from django.utils import timezone
 from datetime import datetime
 
 from exams.models.Exam import Exam
 from omr.models.OMRPrintOrder import OMRPrintOrder
 
-class OMRPrintOrderMVS(ViewSet):
+class OMRPrintOrderMVS(AllMVS):
     """
     ViewSet for managing official OMR print orders, approval, scheduling, and stage transitions.
     Endpoint: /api/omr/print-orders/
     """
-    permission_classes = [permissions.IsAuthenticated]
+    queryset = OMRPrintOrder.objects.all()
 
     def list(self, request):
         orders = OMRPrintOrder.objects.filter(is_deleted=False).select_related('exam')

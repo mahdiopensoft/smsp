@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 
 from academic.choices.school_choices import StudentSubjectStatusChoice
 from submissions.models.GradeDispatchBatch import GradeDispatchBatch
@@ -13,7 +14,7 @@ def _user_display(user) -> str:
     return full or getattr(user, 'username', '') or str(user)
 
 
-class StudentExamGradeSerializer(serializers.ModelSerializer):
+class StudentExamGradeSerializer(DynamicFieldsModelSerializer):
     student_name = serializers.SerializerMethodField(read_only=True)
     academic_number = serializers.SerializerMethodField(read_only=True)
     exam_title = serializers.CharField(source='exam.title', read_only=True)
@@ -107,7 +108,7 @@ class StudentExamGradeSerializer(serializers.ModelSerializer):
         return getattr(obj, '_adjustments_count', 0)
 
 
-class GradeDispatchBatchSerializer(serializers.ModelSerializer):
+class GradeDispatchBatchSerializer(DynamicFieldsModelSerializer):
     exam_title = serializers.CharField(source='exam.title', read_only=True)
     exam_code = serializers.CharField(source='exam.uniqueCode', read_only=True)
     subject_name = serializers.SerializerMethodField(read_only=True)
@@ -144,7 +145,7 @@ class GradeDispatchBatchSerializer(serializers.ModelSerializer):
         return _user_display(obj.rolled_back_by)
 
 
-class StudentGradeAdjustmentLogSerializer(serializers.ModelSerializer):
+class StudentGradeAdjustmentLogSerializer(DynamicFieldsModelSerializer):
     seat_number = serializers.CharField(source='student_grade.seat_number', read_only=True)
     secret_number = serializers.CharField(source='student_grade.secret_number', read_only=True)
     student_name = serializers.SerializerMethodField(read_only=True)

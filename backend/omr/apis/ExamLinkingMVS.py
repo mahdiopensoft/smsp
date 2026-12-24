@@ -1,10 +1,9 @@
-from rest_framework.viewsets import ViewSet
+from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import status
 from django.db.models import Count, Avg, Q
-
-from rest_framework import permissions
+from exams.serializers.Exam import ExamSerializer
 
 from academic.choices.school_choices import normalize_stage_value
 from exams.models.Exam import Exam
@@ -19,13 +18,10 @@ from omr.utils.center_helpers import (
 )
 from OpenSoftCoreV41.common.models.Branch import Organization as CoreOrg
 
-class ExamLinkingMVS(ViewSet):
-    """
-    Dedicated ViewSet for linking Generated Exams with OMR Scanning & Grading.
-    Endpoint: /api/omr/exam-linking/
-    Used by: OMRExamsView.vue (شاشة ربط الاختبارات والتصحيح)
-    """
-    permission_classes = [permissions.IsAuthenticated]
+class ExamLinkingMVS(AllMVS):
+    """Dedicated ViewSet for linking Generated Exams with OMR Scanning & Grading (/api/omr/exam-linking/)."""
+    queryset = Exam.objects.all()
+    serializer_class = ExamSerializer
 
     @staticmethod
     def _resolve_subject_filter(subj_val):

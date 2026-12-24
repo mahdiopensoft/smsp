@@ -47,7 +47,7 @@ class OMRScannerLabMVS(AllMVS):
 
     queryset = OMRSheetResult.objects.filter(is_deleted=False).prefetch_related('questions')
     serializer_class = OMRSheetResultSerializer
-    enable_actions = ['list', 'retrieve']
+    enable_actions = ['all', 'select', 'list', 'second_list', 'retrieve', 'filter', 'filter_paginate']
 
     @action(detail=False, methods=['get'], url_path='answer-key')
     def get_answer_key(self, request):

@@ -309,13 +309,12 @@
               </div>
               <draggable v-if="!loading[`screens_${group?.id}`] && !isGrroupEmpty(group)" :list="group?.screens"
                 :group="'group-' + group?.id" item-key="screen_id" handle=".node-drag-handle"
-                :disabled="isSyncReceiver"
+                :disabled="isSyncReceiver || !reorderEnabled"
                 class="pipeline-nodes-track" @change="onDragChange($event, group)">
                 <template #item="{ element, index }">
                   <div v-show="isScreenVisibleInSearch(group, element)" class="logic-node-card" :class="{
                     'is-receiver-node': isSyncReceiver,
                     'is-active': !isSyncReceiver && screenRuntimeMap[element.id]?.isSyncing,
-                    'is-selected': !isSyncReceiver && isScreenSelected(element.id),
                     'is-success':
                       !screenRuntimeMap[element.id]?.isSyncing &&
                       (element.status === 2 || element.status === 'success'),
@@ -328,19 +327,11 @@
                       !screenRuntimeMap[element.id]?.isSyncing && element.status === 99,
                     'is-compact': isCompact(group?.id),
                   }">
-                    <!-- Top Row: Drag + Select + Order + Screen Title + Actions/Receiver Date -->
+                    <!-- Top Row: Drag (when enabled) + Order + Screen Title + Actions/Receiver Date -->
                     <div class="node-top-row d-flex align-center gap-2 w-100">
-                      <div v-if="!isSyncReceiver" class="node-drag-handle reveal-on-hover" :aria-label="`سحب لإعادة ترتيب ${element?.screen}`">
+                      <div v-if="!isSyncReceiver && reorderEnabled" class="node-drag-handle reveal-on-hover" :aria-label="`سحب لإعادة ترتيب ${element?.screen}`">
                         <v-icon size="16" icon="mdi-drag-vertical"></v-icon>
                       </div>
-                      <button v-if="!isSyncReceiver" type="button" class="node-select-btn" :class="{
-                        'is-checked': isScreenSelected(element.id),
-                        'reveal-on-hover': selectedScreenIds.length === 0 && !isScreenSelected(element.id),
-                      }" :aria-pressed="isScreenSelected(element.id)" :aria-label="`تحديد شاشة ${element?.screen}`"
-                        :title="isScreenSelected(element.id) ? 'إلغاء التحديد' : 'تحديد للرفع الجماعي'"
-                        @click.stop="toggleSelectScreen(element.id)">
-                        <v-icon :icon="isScreenSelected(element.id) ? 'mdi-check' : ''" size="12" />
-                      </button>
                       <div class="node-id-tag">{{ index + 1 }}</div>
 
                       <div class="node-title-wrap flex-grow-1 overflow-hidden">
@@ -508,9 +499,9 @@
                         screenBlockingMap[`${group?.id}:${element.id}`]?.count > 0
                       " size="x-small" color="warning" variant="tonal" prepend-icon="mdi-lock-clock"
                         class="flex-shrink-0">
-                        بانتظار الشاشة السابقة
+                        بانتظار شاشة معتمدة
                         <v-tooltip activator="parent" location="top">
-                          يجب مزامنة الشاشات السابقة أولاً:
+                          يجب إكمال مزامنة الشاشات المعتمدة التالية أولاً:
                           {{ screenBlockingMap[`${group?.id}:${element.id}`].names }}
                         </v-tooltip>
                       </v-chip>
@@ -698,36 +689,11 @@
             </v-btn>
             <v-btn v-else-if="appliedSearch || statusFilter !== 'all'" variant="tonal" color="primary" class="action-btn-premium" @click="resetAllFilters">
               <v-icon icon="mdi-filter-off-outline" start></v-icon>
-              الغاء فلترة
+              إعادة ضبط الفلاتر
             </v-btn>
           </div>
         </v-col>
       </v-row>
-
-      <!-- Floating Bulk Selection Action Bar -->
-      <transition name="bulk-bar-fade">
-        <div v-if="!isSyncReceiver && selectedScreenIds.length > 0"
-          class="bulk-floating-bar d-flex align-center justify-space-between gap-3 flex-wrap" role="region"
-          aria-label="إجراءات الشاشات المحددة">
-          <div class="d-flex align-center gap-2">
-            <span class="bulk-count-pill">{{ selectedScreenIds.length }}</span>
-            <span class="text-body-2 font-weight-bold">
-              {{ selectedScreenIds.length === 1 ? "تم تحديد شاشة واحدة" : `تم تحديد ${selectedScreenIds.length} شاشات`
-              }}
-            </span>
-          </div>
-          <div class="d-flex align-center gap-2">
-            <v-btn variant="text" size="small" color="grey-darken-1" class="action-btn-premium" @click="clearSelection">
-              إلغاء التحديد
-            </v-btn>
-            <v-btn variant="flat" size="small" color="primary" class="action-btn-premium px-4"
-              @click="confirmAndSyncSelectedScreens">
-              <v-icon icon="mdi-cloud-upload-outline" start size="16" />
-              رفع المحددة
-            </v-btn>
-          </div>
-        </div>
-      </transition>
     </v-container>
 
     <!-- Bulk Groups Assignment Dialog -->
@@ -998,6 +964,7 @@ export default {
       isSyncReceiver: false,
       resyncEnabled: true,
       retryEnabled: true,
+      reorderEnabled: false,
       backgroundEnabled: false,
       jobsBackendSupported: null,
       threadBgTasks: {},
@@ -1052,7 +1019,6 @@ export default {
       searchInput: "",
       appliedSearch: "",
       statusFilter: "all",
-      selectedScreenIds: [],
       lastRefreshedAt: null,
       refreshClockTick: 0,
       refreshClockTimer: null,
@@ -1131,10 +1097,6 @@ export default {
         const inputEl = field?.$el?.querySelector("input");
         if (inputEl) inputEl.focus();
         else if (typeof field?.focus === "function") field.focus();
-      } else if (e.key === "Escape") {
-        if (this.selectedScreenIds.length > 0 && !isEditable) {
-          this.clearSelection();
-        }
       }
     };
     if (typeof window !== "undefined") {
@@ -1211,21 +1173,6 @@ export default {
       if (diffMin < 60) return diffMin === 1 ? "قبل دقيقة" : `قبل ${diffMin} دقائق`;
       const diffHr = Math.floor(diffMin / 60);
       return diffHr === 1 ? "قبل ساعة" : `قبل ${diffHr} ساعات`;
-    },
-    selectedScreenEntries() {
-      if (!this.selectedScreenIds.length) return [];
-      const wanted = new Set(this.selectedScreenIds);
-      const seen = new Set();
-      const entries = [];
-      for (const group of this.sync_groups || []) {
-        for (const screen of group?.screens || []) {
-          if (screen?.id && wanted.has(screen.id) && !seen.has(screen.id)) {
-            seen.add(screen.id);
-            entries.push({ screen, group });
-          }
-        }
-      }
-      return entries;
     },
     screenNameMap() {
       const map = {};
@@ -1375,23 +1322,15 @@ export default {
       if (this.isSyncReceiver) return {};
       const map = {};
       for (const group of this.sync_groups || []) {
-        const screens = (group?.screens || []).toSorted(
-          (a, b) => Number(a?.order || 0) - Number(b?.order || 0)
-        );
-        const unsyncedPrior = [];
+        const screens = group?.screens || [];
         for (const s of screens) {
           if (!s?.id) continue;
-          const blocking = unsyncedPrior.filter(
-            (p) => Number(p.order || 0) < Number(s.order || 0)
-          );
+          const blocking = this.resolveBlockingDependencies(s, screens);
           if (blocking.length > 0) {
             map[`${group.id}:${s.id}`] = {
               count: blocking.length,
-              names: blocking.map((p) => `${p.screen} (#${p.order})`).join("، "),
+              names: blocking.map((p) => p.screen).join("، "),
             };
-          }
-          if (!s.fk_parent && [1, 3].includes(Number(s.status))) {
-            unsyncedPrior.push(s);
           }
         }
       }
@@ -1697,6 +1636,61 @@ export default {
       }
     },
 
+    async onDragChange(evt, group) {
+      if (this.isSyncReceiver || !this.reorderEnabled) return;
+      const elm = evt?.moved;
+      if (!elm?.element?.id) return;
+      const { oldIndex, newIndex, element } = elm;
+      const screens = group?.screens;
+      const prevOrders = Array.isArray(screens) ? screens.map((s) => s.order) : [];
+      try {
+        const res = await this.$axios.put(
+          `sync/screens/${element.id}/assign-order/`,
+          {
+            order: newIndex + 1,
+            group: group?.id,
+          }
+        );
+        if (res?.data?.success === false) {
+          throw new Error(res?.data?.message || "تعذّر حفظ الترتيب");
+        }
+        if (Array.isArray(screens)) {
+          screens.forEach((screen, index) => {
+            screen.order = index + 1;
+          });
+        }
+      } catch (error) {
+        if (
+          Array.isArray(screens) &&
+          typeof oldIndex === "number" &&
+          typeof newIndex === "number" &&
+          newIndex !== oldIndex
+        ) {
+          const [movedItem] = screens.splice(newIndex, 1);
+          if (movedItem) {
+            screens.splice(oldIndex, 0, movedItem);
+          }
+          screens.forEach((screen, index) => {
+            if (prevOrders[index] !== undefined) {
+              screen.order = prevOrders[index];
+            }
+          });
+        }
+        const isHandledHttpError =
+          !error?.config?.skipInterceptor &&
+          (error?.isAxiosError ||
+            error?.response ||
+            error?.request ||
+            error?.code === "ERR_CANCELED");
+        if (!isHandledHttpError) {
+          this.$snack("errorData", {
+            message:
+              error?.message || "تعذّر حفظ الترتيب، تم إرجاع الترتيب السابق",
+          });
+        }
+      }
+    },
+
     async getData(fk_group, { silent = false } = {}) {
       try {
         if (!silent && !this.loading?.groups && fk_group != null) {
@@ -1748,6 +1742,7 @@ export default {
             group_name: group.group_name,
             order: group.order,
             settings: group.settings,
+            screen_settings: screen.settings || null,
             screens: [],
 
             settings_edit_loading: false,
@@ -1791,6 +1786,7 @@ export default {
               cur.last_sync_source_system = nxt.last_sync_source_system ?? null;
               cur.last_sync_records_count = nxt.last_sync_records_count ?? null;
               cur.settings = nxt.settings;
+              cur.screen_settings = nxt.screen_settings || null;
               cur.order = nxt.order;
               cur.screen = nxt.screen;
               if (nxt.status === 2) {
@@ -1933,6 +1929,7 @@ export default {
           cfg.resync_enabled !== undefined ? Boolean(cfg.resync_enabled) : true;
         this.retryEnabled =
           cfg.retry_enabled !== undefined ? Boolean(cfg.retry_enabled) : true;
+        this.reorderEnabled = cfg.reorder_enabled === true;
         if (this.isSyncReceiver) {
           this.jobsBackendSupported = false;
           this.backgroundEnabled = false;
@@ -1948,6 +1945,7 @@ export default {
         this.isSyncReceiver = false;
         this.resyncEnabled = true;
         this.retryEnabled = true;
+        this.reorderEnabled = false;
         this.jobsBackendSupported = false;
         this.backgroundEnabled = false;
         if ([403, 404, 405].includes(status)) {
@@ -2104,24 +2102,158 @@ export default {
         delete this.screenAbortControllers[curScreenId];
       }
     },
+    getScreenSubject(screen) {
+      const s =
+        screen?.settings?.subject || screen?.screen_settings?.subject || "";
+      return String(s || "").trim();
+    },
+    getScreenDependsOn(screen) {
+      const ssgSettings =
+        screen?.settings && typeof screen.settings === "object"
+          ? screen.settings
+          : null;
+      const scSettings =
+        screen?.screen_settings && typeof screen.screen_settings === "object"
+          ? screen.screen_settings
+          : null;
+      let raw = null;
+      if (
+        ssgSettings &&
+        Object.prototype.hasOwnProperty.call(ssgSettings, "depends_on")
+      ) {
+        raw = ssgSettings.depends_on;
+      } else if (
+        scSettings &&
+        Object.prototype.hasOwnProperty.call(scSettings, "depends_on")
+      ) {
+        raw = scSettings.depends_on;
+      }
+      if (!raw) return [];
+      const list = Array.isArray(raw)
+        ? raw
+        : typeof raw === "string"
+          ? [raw]
+          : [];
+      const selfSubj = this.getScreenSubject(screen);
+      const seen = new Set();
+      const cleaned = [];
+      for (const item of list) {
+        const subj = String(item || "").trim();
+        if (!subj || (selfSubj && subj === selfSubj) || seen.has(subj)) continue;
+        seen.add(subj);
+        cleaned.push(subj);
+      }
+      return cleaned;
+    },
+    resolveBlockingDependencies(screen, groupScreens) {
+      if (!screen || !Array.isArray(groupScreens) || !groupScreens.length) {
+        return [];
+      }
+      const directDeps = this.getScreenDependsOn(screen);
+      if (!directDeps.length) return [];
+
+      const bySubject = new Map();
+      const sortedScreens = [...groupScreens].sort(
+        (a, b) =>
+          Number(a?.order || 0) - Number(b?.order || 0) ||
+          Number(a?.id || 0) - Number(b?.id || 0)
+      );
+      for (const s of sortedScreens) {
+        const subj = this.getScreenSubject(s);
+        if (subj && !bySubject.has(subj)) {
+          bySubject.set(subj, s);
+        }
+      }
+
+      const selfSubj = this.getScreenSubject(screen);
+      const visited = new Set(selfSubj ? [selfSubj] : []);
+      const resolved = [];
+
+      const visit = (subj) => {
+        const node = bySubject.get(subj);
+        if (!node) return;
+        visited.add(subj);
+        for (const dep of this.getScreenDependsOn(node)) {
+          if (!bySubject.has(dep) || visited.has(dep)) continue;
+          visit(dep);
+        }
+        resolved.push(node);
+      };
+
+      const orderedDirect = directDeps
+        .filter((d) => bySubject.has(d) && d !== selfSubj)
+        .sort(
+          (a, b) =>
+            Number(bySubject.get(a)?.order || 0) -
+            Number(bySubject.get(b)?.order || 0)
+        );
+      for (const d of orderedDirect) {
+        if (!visited.has(d)) visit(d);
+      }
+
+      // Match backend BLOCKING_DEPENDENCY_STATUSES: NO_SYNC (1), SYNC_CHANGE (3), INITIAL_IN_PROGRESS (5)
+      const blockingStatuses = new Set([1, 3, 5]);
+      return resolved.filter(
+        (s) =>
+          s &&
+          String(s.id) !== String(screen.id) &&
+          !s.fk_parent &&
+          blockingStatuses.has(Number(s.status))
+      );
+    },
+    orderScreensTopologically(screens) {
+      if (!Array.isArray(screens) || screens.length <= 1) return screens || [];
+      const bySubject = new Map();
+      const rankOf = (s) => Number(s?.order || 0) * 1e6 + Number(s?.id || 0);
+      const sorted = [...screens].sort((a, b) => rankOf(a) - rankOf(b));
+      for (const s of sorted) {
+        const subj = this.getScreenSubject(s);
+        if (subj && !bySubject.has(subj)) bySubject.set(subj, s);
+      }
+      const inDegree = new Map();
+      const dependents = new Map();
+      for (const subj of bySubject.keys()) {
+        inDegree.set(subj, 0);
+        dependents.set(subj, []);
+      }
+      for (const [subj, s] of bySubject.entries()) {
+        for (const dep of this.getScreenDependsOn(s)) {
+          if (bySubject.has(dep) && dep !== subj) {
+            dependents.get(dep).push(subj);
+            inDegree.set(subj, (inDegree.get(subj) || 0) + 1);
+          }
+        }
+      }
+      const ready = [...bySubject.keys()].filter((k) => inDegree.get(k) === 0);
+      const emitted = new Set();
+      const ordered = [];
+      while (ready.length) {
+        ready.sort((a, b) => rankOf(bySubject.get(a)) - rankOf(bySubject.get(b)));
+        const cur = ready.shift();
+        if (emitted.has(cur)) continue;
+        emitted.add(cur);
+        ordered.push(bySubject.get(cur));
+        for (const child of dependents.get(cur) || []) {
+          const deg = (inDegree.get(child) || 0) - 1;
+          inDegree.set(child, deg);
+          if (deg === 0) ready.push(child);
+        }
+      }
+      for (const s of sorted) {
+        const subj = this.getScreenSubject(s);
+        if (!subj || !emitted.has(subj)) {
+          ordered.push(s);
+        }
+      }
+      return ordered;
+    },
     getBlockingPredecessors(screen, group = null) {
       if (!screen) return [];
       const targetGroup =
         group ||
         (this.sync_groups || []).find((g) => String(g.id) === String(screen.fk_sync_group));
       if (!targetGroup?.screens?.length) return [];
-      const targetOrder = Number(screen.order || 0);
-      if (targetOrder <= 0) return [];
-      return targetGroup.screens
-        .filter(
-          (s) =>
-            s &&
-            String(s.id) !== String(screen.id) &&
-            !s.fk_parent &&
-            Number(s.order || 0) < targetOrder &&
-            [1, 3].includes(Number(s.status))
-        )
-        .sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
+      return this.resolveBlockingDependencies(screen, targetGroup.screens);
     },
     canReadSyncLogs() {
       return Boolean(
@@ -2377,7 +2509,7 @@ export default {
             if (latestScreen?.id) this.applyScreenPatch(latestScreen);
             const timeoutMsg =
               this.canReadSyncLogs() && !task.seenPendingLog
-                ? "لم يُسجّل بدء عملية مزامنة في السجل — تأكد من مزامنة الشاشات السابقة في المجموعة أو راجع السجل"
+                ? "لم يُسجّل بدء عملية مزامنة في السجل — تأكد من مزامنة الشاشات المعتمدة في المجموعة أو راجع السجل"
                 : "لا تزال العملية قيد التشغيل في السيرفر — يمكنك تحديث الحالة لاحقاً أو مراجعة سجل المزامنة";
             this.directGroupNotice = {
               type: "warning",
@@ -2500,9 +2632,8 @@ export default {
       if (method === "push" && !retryFailed) {
         const blocking = this.getBlockingPredecessors(screen, group);
         if (blocking.length > 0) {
-          const countText =
-            blocking.length === 1 ? "شاشة سابقة" : `${blocking.length} شاشة سابقة`;
-          const depMsg = `يجب مزامنة الشاشات السابقة أولاً (${countText})`;
+          const depNames = blocking.map((p) => p.screen).join("، ");
+          const depMsg = `يجب إكمال مزامنة الشاشات المعتمدة التالية أولاً: ${depNames}`;
           screen.sync_error = depMsg;
           if (!silentToast) {
             this.$snack("warning", { message: `${screen?.screen}: ${depMsg}` });
@@ -2799,11 +2930,15 @@ export default {
         this.confirmDialog.show = false;
         this.directGroupNotice = null;
         this.loading[`${method}_${gid}`] = true;
-        const targets = onlyFailed
+        const rawTargets = onlyFailed
           ? this.getGroupFailedScreens(group)
           : (group.screens || []).filter((s) =>
             method == "pull" ? s?.settings?.can_pull : s?.status != 2
           );
+        const targets =
+          method === "push" && !onlyFailed
+            ? this.orderScreensTopologically(rawTargets)
+            : rawTargets;
         const total = targets.length;
         let doneCount = 0;
         for (let idx = 0; idx < total; idx++) {
@@ -2992,7 +3127,7 @@ export default {
     },
 
     async onDragChange(evt, group) {
-      if (this.isSyncReceiver) return;
+      if (this.isSyncReceiver || !this.reorderEnabled) return;
       const elm = evt?.moved;
       if (!elm?.element?.id) return;
       const { oldIndex, newIndex, element } = elm;
@@ -3301,38 +3436,6 @@ export default {
     resetAllFilters() {
       this.handleClearSearch();
       this.statusFilter = "all";
-    },
-    isScreenSelected(screenId) {
-      return this.selectedScreenIds.includes(screenId);
-    },
-    toggleSelectScreen(screenId) {
-      if (this.selectedScreenIds.includes(screenId)) {
-        this.selectedScreenIds = this.selectedScreenIds.filter((id) => id !== screenId);
-      } else {
-        this.selectedScreenIds = [...this.selectedScreenIds, screenId];
-      }
-    },
-    clearSelection() {
-      this.selectedScreenIds = [];
-    },
-    confirmAndSyncSelectedScreens() {
-      const entries = this.selectedScreenEntries;
-      if (!entries.length) return;
-      const count = entries.length;
-      this.openConfirm(
-        "رفع الشاشات المحددة",
-        `سيتم رفع ${count} ${count === 1 ? "شاشة" : "شاشات"} محددة بالتسلسل. هل تريد المتابعة؟`,
-        async () => {
-          await this.syncSelectedScreens(entries);
-        },
-        "primary"
-      );
-    },
-    async syncSelectedScreens(entries) {
-      this.clearSelection();
-      for (const { screen, group } of entries) {
-        await this.syncScreen(screen, "push", { group });
-      }
     },
     getLogIcon(type) {
       const icons = {
@@ -3716,11 +3819,6 @@ export default {
   border-color: rgba(var(--v-theme-on-surface), 0.15);
 }
 
-.logic-node-card.is-selected {
-  border-color: rgba(var(--v-theme-primary), 0.45);
-  background: rgba(var(--v-theme-primary), 0.035);
-}
-
 .logic-node-card.is-compact {
   padding: 8px 10px;
   margin-bottom: 6px;
@@ -3733,8 +3831,7 @@ export default {
 }
 
 .logic-node-card:hover .reveal-on-hover,
-.logic-node-card:focus-within .reveal-on-hover,
-.logic-node-card.is-selected .reveal-on-hover {
+.logic-node-card:focus-within .reveal-on-hover {
   opacity: 0.9;
 }
 
@@ -3742,32 +3839,6 @@ export default {
   .reveal-on-hover {
     opacity: 0.85;
   }
-}
-
-.node-select-btn {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  border: 1.5px solid rgba(var(--v-theme-on-surface), 0.28);
-  background: transparent;
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
-}
-
-.node-select-btn:hover {
-  border-color: rgb(var(--v-theme-primary));
-}
-
-.node-select-btn.is-checked {
-  background: rgb(var(--v-theme-primary));
-  border-color: rgb(var(--v-theme-primary));
-  opacity: 1;
 }
 
 .status-dot-pill {
@@ -3809,45 +3880,6 @@ export default {
 
 .status-dot-pill.tone-error .status-dot {
   background: #dc2626;
-}
-
-.bulk-floating-bar {
-  position: sticky;
-  bottom: 16px;
-  z-index: 20;
-  max-width: 520px;
-  margin: 16px auto 0;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: rgb(var(--v-theme-surface));
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.14);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
-}
-
-.bulk-count-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 7px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  background: rgba(var(--v-theme-primary), 0.12);
-  color: rgb(var(--v-theme-primary));
-}
-
-.bulk-bar-fade-enter-active,
-.bulk-bar-fade-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
-}
-
-.bulk-bar-fade-enter-from,
-.bulk-bar-fade-leave-to {
-  opacity: 0;
-  transform: translateY(8px);
 }
 
 .logic-node-card.is-compact .node-health-progress,

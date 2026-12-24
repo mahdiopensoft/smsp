@@ -248,22 +248,6 @@
           :add="false"
         />
 
-        <auto-list
-          v-model="filterReligion"
-          name="Religion"
-          cols="3"
-          label="الديانة"
-          :add="false"
-        />
-
-        <auto-list
-          v-model="filterClassification"
-          name="StudentClassification"
-          cols="3"
-          label="التصنيف"
-          :add="false"
-        />
-
         <!-- أزرار الإجراءات -->
         <v-col cols="auto" class="d-flex align-start align-self-start gap-2 py-2">
           <custom-btn
@@ -358,22 +342,6 @@
         <!-- 3.1 الاسم بالإنجليزية -->
         <template v-else-if="key === 'name_en'">
           <span class="text-body-2 font-mono" v-if="item.name_en">{{ item.name_en }}</span>
-          <span v-else class="text-medium-emphasis">-</span>
-        </template>
-
-        <!-- 3.2 تصنيفات الطالب -->
-        <template v-else-if="key === 'classification_details'">
-          <div class="d-flex flex-wrap gap-1" v-if="item.classification_details && item.classification_details.length">
-            <v-chip
-              v-for="cls in item.classification_details"
-              :key="cls.id"
-              size="x-small"
-              :color="cls.color || 'secondary'"
-              variant="tonal"
-            >
-              {{ cls.name }}
-            </v-chip>
-          </div>
           <span v-else class="text-medium-emphasis">-</span>
         </template>
 
@@ -1190,8 +1158,6 @@ export default {
       filterOrganization: null,
       filterGender: null,
       filterActive: null,
-      filterReligion: null,
-      filterClassification: null,
 
       // ── فلاتر المدارس ──
       filterStage: null,
@@ -1302,7 +1268,6 @@ export default {
         { title: "معرف الطالب / الرقم الوطني", key: "student_id", sortable: true, show: false },
         { title: "معرف الكنترول", key: "control_id", sortable: true, show: false },
         { title: "الاسم بالإنجليزية", key: "name_en", show: false },
-        { title: "تصنيفات الطالب", key: "classification_details", show: false },
         { title: "تاريخ الميلاد", key: "birthdate", align: "center", show: false },
         { title: "مكان الميلاد", key: "birth_place", show: false },
         { title: "الجنسية", key: "nationality_name", show: false },
@@ -1373,8 +1338,6 @@ export default {
       if (this.filterOrganization) queryParams.organization = this.filterOrganization;
       if (this.filterGender) queryParams.gender = this.filterGender;
       if (this.filterActive !== null && this.filterActive !== undefined) queryParams.is_active = this.filterActive;
-      if (this.filterReligion) queryParams.religion_fk = this.filterReligion;
-      if (this.filterClassification) queryParams.classifications = this.filterClassification;
 
       // School params
       if (this.filterInstitutionType === 'school') {
@@ -1480,8 +1443,6 @@ export default {
       this.filterOrganization = null;
       this.filterGender = null;
       this.filterActive = null;
-      this.filterReligion = null;
-      this.filterClassification = null;
 
       this.filterStage = null;
       this.filterClassTrack = null;
@@ -1505,7 +1466,7 @@ export default {
     },
 
     createStudent() {
-      this.data = { is_active: true, gender: 1, classifications: [] };
+      this.data = { is_active: true, gender: 1 };
       this.drawer = true;
     },
 

@@ -1,10 +1,11 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from django.db import transaction
 from bank.models.Question import Question
 from bank.models.Answer import Answer
 from bank.serializers.Base64ImageField import Base64ImageField
 
-class AnswerSerializer(serializers.ModelSerializer):
+class AnswerSerializer(DynamicFieldsModelSerializer):
     id = serializers.IntegerField(required=False)
 
     class Meta:
@@ -14,7 +15,7 @@ class AnswerSerializer(serializers.ModelSerializer):
             'question': {'required': False}
         }
 
-class QuestionListSerializer(serializers.ModelSerializer):
+class QuestionListSerializer(DynamicFieldsModelSerializer):
     """
     Lightweight, high-performance serializer for Question Bank Table / List.
     - Eliminates redundant relational trees
@@ -228,7 +229,7 @@ class QuestionListSerializer(serializers.ModelSerializer):
         stages_map = self._get_preloaded_stages_map(obj)
         return build_question_workflow_summary(obj, user=user, stages_map=stages_map)
 
-class QuestionSerializer(serializers.ModelSerializer):
+class QuestionSerializer(DynamicFieldsModelSerializer):
     image = Base64ImageField(required=False, allow_null=True)
     options = AnswerSerializer(many=True, required=False)
 
@@ -442,7 +443,6 @@ class QuestionSerializer(serializers.ModelSerializer):
                     Answer.objects.bulk_create(answers_to_create)
                     
             return instance
-
 
     def get_subject_name(self, obj):
         try:

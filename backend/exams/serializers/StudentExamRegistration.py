@@ -1,7 +1,8 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from exams.models.StudentExamRegistration import StudentExamRegistration
 
-class StudentExamRegistrationSerializer(serializers.ModelSerializer):
+class StudentExamRegistrationSerializer(DynamicFieldsModelSerializer):
     student_name = serializers.SerializerMethodField(read_only=True)
     exam_title = serializers.SerializerMethodField(read_only=True)
     exam_version_code = serializers.SerializerMethodField(read_only=True)

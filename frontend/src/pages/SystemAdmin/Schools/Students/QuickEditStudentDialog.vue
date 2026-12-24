@@ -65,7 +65,7 @@
             <auto-list v-model="formState.gender" name="LocalTextOption" :objects="genderChoices" cols="3" label="الجنس" clearable :add="false" hide-details="auto" />
             <custom-date v-model="formState.birthdate" cols="3" label="تاريخ الميلاد" :language="$i18n.locale" hideDetails="auto" />
             <auto-list v-model="formState.nationality" name="Country" cols="3" label="الجنسية" clearable :add="false" hide-details="auto" />
-            <auto-list v-model="formState.fk_religion" name="Religion" cols="3" label="الديانة" clearable :add="false" hide-details="auto" />
+            <custom-text-field v-model="formState.religion" cols="3" label="الديانة" icon="book-open-variant" clearable hideDetails="auto" />
           </v-row>
           <v-row dense>
             <auto-list :model-value="formState.fk_country" name="Country" cols="3" label="الدولة" clearable :add="false" hide-details="auto" @update:model-value="onCountryChanged" />
@@ -74,10 +74,9 @@
             <custom-text-field v-model="formState.birth_place" cols="3" label="مكان الميلاد" icon="map-marker-outline" clearable hideDetails="auto" />
           </v-row>
           <v-row dense>
-            <auto-list v-model="formState.fk_section" name="Sections" cols="3" label="الشعبة" clearable :add="false" hide-details="auto" />
-            <custom-text-field v-model="formState.phone_number" cols="3" label="رقم الهاتف" icon="phone-outline" dir="ltr" clearable hideDetails="auto" />
-            <custom-text-field v-model="formState.home_number" cols="3" label="رقم المنزل" icon="phone-classic" dir="ltr" clearable hideDetails="auto" />
-            <custom-text-field v-model="formState.address" cols="3" label="العنوان" icon="home-outline" clearable hideDetails="auto" />
+            <custom-text-field v-model="formState.phone_number" cols="4" label="رقم الهاتف" icon="phone-outline" dir="ltr" clearable hideDetails="auto" />
+            <custom-text-field v-model="formState.home_number" cols="4" label="رقم المنزل" icon="phone-classic" dir="ltr" clearable hideDetails="auto" />
+            <custom-text-field v-model="formState.address" cols="4" label="العنوان" icon="home-outline" clearable hideDetails="auto" />
           </v-row>
         </div>
 
@@ -139,7 +138,7 @@ const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const MAX_FORM_BYTES = 5 * 1024 * 1024;
 const SCALAR_FIELDS = [
   "name_ar", "name_en", "gender", "birthdate", "birth_place", "fk_directorate",
-  "nationality", "fk_country", "fk_religion", "fk_section", "phone_number", "home_number", "address",
+  "nationality", "fk_country", "religion", "phone_number", "home_number", "address",
 ];
 const genderChoices = [{ id: 1, name_ar: "ذكر" }, { id: 2, name_ar: "أنثى" }];
 
@@ -175,7 +174,7 @@ const docInitialSnapshot = ref({ document_acquired: false, document_issuer: "", 
 const formState = reactive({
   student_image: null, remove_student_image: false, registration_form: null, remove_registration_form: false,
   name_ar: "", name_en: "", gender: null, birthdate: null, birth_place: "", fk_directorate: null,
-  nationality: null, fk_country: null, fk_religion: null, fk_section: null, phone_number: "", home_number: "", address: "",
+  nationality: null, fk_country: null, religion: "", phone_number: "", home_number: "", address: "",
 });
 
 const resolveUrl = (val) => (val && typeof val === "string" ? ($fixImageUrl ? $fixImageUrl(val) : val) : "");
@@ -200,8 +199,7 @@ const hydrateForm = (d) => {
     fk_directorate: p.fk_directorate ?? d?.birth_directorate_id ?? toId(d?.directorate) ?? null,
     nationality: p.nationality_id ?? toId(d?.nationality) ?? null,
     fk_country: p.fk_country ?? toId(d?.country) ?? null,
-    fk_religion: p.fk_religion ?? toId(d?.religion_fk) ?? null,
-    fk_section: d?.section_id ?? toId(d?.fk_section) ?? null,
+    religion: p.religion ?? d?.religion ?? "",
     phone_number: p.phone_number ?? d?.phone_number ?? "",
     home_number: p.home_number ?? d?.home_number ?? "",
     address: p.address ?? d?.address ?? "",

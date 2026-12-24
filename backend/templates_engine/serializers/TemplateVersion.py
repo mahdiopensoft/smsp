@@ -1,7 +1,8 @@
 from rest_framework import serializers
+from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from templates_engine.models.TemplateVersion import TemplateVersion
 
-class TemplateVersionSerializer(serializers.ModelSerializer):
+class TemplateVersionSerializer(DynamicFieldsModelSerializer):
     class Meta:
         model = TemplateVersion
         fields = '__all__'

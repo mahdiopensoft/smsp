@@ -19,7 +19,7 @@ class GradeDispatchBatchMVS(AllMVS):
         'exam', 'distribution_plan__fk_type_of_grade', 'dispatched_by', 'rolled_back_by',
     ).filter(is_deleted=False).order_by('-dispatched_at', '-id')
     serializer_class = GradeDispatchBatchSerializer
-    enable_actions = ['list', 'retrieve', 'filter', 'filter_paginate']
+    enable_actions = ['all', 'select', 'list', 'second_list', 'retrieve', 'filter', 'filter_paginate']
     filterset_fields = {'exam': ['exact'], 'status': ['exact']}
 
     def get_queryset(self):

@@ -27,14 +27,6 @@ class Student(BaseSyncModel):
     birthdate = models.DateField(null=True, blank=True, verbose_name=_("تاريخ الميلاد"))
     birth_place = models.CharField(max_length=100, null=True, blank=True, verbose_name=_("مكان الميلاد"))
     religion = models.CharField(max_length=50, null=True, blank=True, verbose_name=_("الديانة"))
-    religion_fk = models.ForeignKey(
-        'academic.Religion',
-        related_name='students',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        verbose_name=_("الديانة (مرجعي)"),
-    )
     address = models.CharField(max_length=255, null=True, blank=True, verbose_name=_("العنوان"))
     phone_number = models.CharField(max_length=20, null=True, blank=True, verbose_name=_("رقم الهاتف"))
     home_number = models.CharField(max_length=20, null=True, blank=True, verbose_name=_("رقم المنزل / الهاتف الثابت"))
@@ -50,12 +42,6 @@ class Student(BaseSyncModel):
     )
     parent_name = models.CharField(max_length=150, null=True, blank=True, verbose_name=_("ولي الأمر"))
     parent_relation = models.CharField(max_length=100, null=True, blank=True, verbose_name=_("صلة القرابة"))
-    classifications = models.ManyToManyField(
-        'academic.StudentClassification',
-        blank=True,
-        related_name='students',
-        verbose_name=_("تصنيفات الطالب"),
-    )
 
     # ── الوثائق والصور ──
     student_image = models.ImageField(upload_to='students/photos/', null=True, blank=True, max_length=255, verbose_name=_("صورة الطالب"))
@@ -126,14 +112,6 @@ class Student(BaseSyncModel):
         null=True,
         blank=True,
         verbose_name=_("الصف والمسار الدراسي (المدارس)")
-    )
-    fk_section = models.ForeignKey(
-        'academic.SchoolSection',
-        related_name='students',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        verbose_name=_("الشعبة الدراسية")
     )
     is_approved = models.BooleanField(default=False, db_index=True, verbose_name=_("معتمد؟"))
     approved_at = models.DateTimeField(null=True, blank=True, verbose_name=_("تاريخ الاعتماد"))
@@ -239,8 +217,6 @@ class Student(BaseSyncModel):
         ]
 
     def save(self, *args, **kwargs):
-        if self.religion_fk_id and not (self.religion and self.religion.strip()):
-            self.religion = (self.religion_fk.name_ar or '')[:50]
         if self.guardian_id:
             if not (self.parent_name and self.parent_name.strip()):
                 self.parent_name = (self.guardian.name or '')[:150]

@@ -12,7 +12,7 @@ class StudentGradeAdjustmentMVS(AllMVS):
         'student_grade__student', 'student_grade__exam', 'changed_by', 'approved_by',
     ).filter(is_deleted=False).order_by('-created_at', '-id')
     serializer_class = StudentGradeAdjustmentLogSerializer
-    enable_actions = ['list', 'retrieve', 'filter', 'filter_paginate']
+    enable_actions = ['all', 'select', 'list', 'second_list', 'retrieve', 'filter', 'filter_paginate']
     filterset_fields = {
         'student_grade': ['exact'],
         'adjustment_type': ['exact'],

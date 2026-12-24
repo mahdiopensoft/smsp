@@ -23,7 +23,7 @@ class OMRHumanReviewMVS(AllMVS):
         'submission__registration__student_profile'
     ).prefetch_related('questions')
     serializer_class = OMRSheetResultSerializer
-    enable_actions = ['list', 'retrieve', 'filter', 'filter_paginate']
+    enable_actions = ['all', 'select', 'list', 'second_list', 'retrieve', 'filter', 'filter_paginate']
 
     def get_queryset(self):
         qs = super().get_queryset()
