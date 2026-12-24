@@ -64,6 +64,13 @@ export const examsService = {
         return data
     },
 
+    async getExamVersionsQuestionsBulk(examId, versionIds = []) {
+        const { data } = await api.post(`${BASE}exam-models/${examId}/versions-questions-bulk/`, {
+            version_ids: versionIds,
+        })
+        return data
+    },
+
     async shuffleModelQuestions(payload) {
         const { data } = await api.post(`${BASE}exam-models/shuffle/`, payload)
         return data
@@ -446,6 +453,13 @@ export const examsService = {
     async logExamReprint(payload) {
         const { data } = await api.post(`${BASE}envelopes/log-reprint/`, payload)
         return data
+    },
+    async renderEnvelopeVectorPdf(envelopeId, payload) {
+        const response = await api.post(`${BASE}envelopes/${envelopeId}/vector-pdf/`, payload, {
+            responseType: 'blob',
+            timeout: 180000,
+        })
+        return response.data
     },
 }
 

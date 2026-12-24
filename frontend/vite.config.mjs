@@ -50,9 +50,24 @@ const backendProxy = {
   '/ws': { target: 'ws://localhost:5001', ws: true, changeOrigin: true },
 };
 
+// Fix Vuetify 3.7.x VTimePicker import in read-only shared CustomDate.vue without editing shared-project-v4
+const customDateVTimePickerCompat = () => ({
+  name: "custom-date-vtimepicker-compat",
+  enforce: "pre",
+  transform(code, id) {
+    if (!id.endsWith("CustomDate.vue") || !code.includes("VTimePicker")) return null;
+    const patched = code.replace(
+      /import\s*\{\s*VMenu\s*,\s*VDialog\s*,\s*VTimePicker\s*,\s*VCol\s*\}\s*from\s*["']vuetify\/components["'];?/,
+      'import { VMenu, VDialog, VCol } from "vuetify/components";\nimport { VTimePicker } from "vuetify/labs/VTimePicker";'
+    );
+    return patched === code ? null : { code: patched, map: null };
+  },
+});
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
+    customDateVTimePickerCompat(),
     VueRouter(),
     Vue({
       template: {
