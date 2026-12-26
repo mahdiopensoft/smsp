@@ -8,55 +8,54 @@
     :re_open="false"
   >
     <template v-slot>
-      <v-row>
-        <fields
-          :data="data"
-          url="school-exam-periods"
-          :attr="fieldsAttr"
-        >
-          <template #default="{ field }">
-            <custom-time-picker
-              v-if="field.name === 'start_at'"
-              v-model="data.start_at"
-              label="وقت البداية"
-              icon="mdi-clock-start"
-              cols="12"
-            />
-            <custom-time-picker
-              v-else-if="field.name === 'end_at'"
-              v-model="data.end_at"
-              label="وقت النهاية"
-              icon="mdi-clock-end"
-              cols="12"
-            />
-            <custom-text-field
-              v-else-if="field.name === 'order'"
-              v-model="data.order"
-              label="الترتيب"
-              type="number"
-              icon="sort-numeric-ascending"
-              cols="12"
-              placeholder="تلقائي (آخر رقم متاح)"
-              :rules="orderRules"
-            />
-            <field
-              v-else
-              v-model="data[field.name]"
-              :field="field"
-              :attr="fieldsAttr[field.name] || {}"
-            />
-          </template>
-        </fields>
+      <v-row dense :key="'period-form-' + (data?.id || 'new')">
+        <auto-list
+          v-model="data.period"
+          name="LocalTextOption"
+          :objects="periodChoices"
+          label="الفترة"
+          placeholder="اختر الفترة"
+          icon="format-list-numbered"
+          cols="12"
+          :add="false"
+          :rules="[$required]"
+        />
+
+        <custom-time-picker
+          v-model="data.start_at"
+          label="وقت البداية"
+          icon="mdi-clock-start"
+          cols="12"
+          :is-required="true"
+          :rules="startAtRules"
+        />
+
+        <custom-time-picker
+          v-model="data.end_at"
+          label="وقت النهاية"
+          icon="mdi-clock-end"
+          cols="12"
+          :is-required="true"
+          :rules="endAtRules"
+        />
       </v-row>
-      <div class="text-caption text-medium-emphasis px-3 pt-1">
-        يُملأ ترتيب الفترة تلقائياً بآخر رقم متاح، ويمكنك تغييره لأي رقم ليُزاح السابق تلقائياً بدون تعارض.
-      </div>
     </template>
   </drawer>
 </template>
 
 <script>
 import CustomTimePicker from '@/components/CustomTimePicker.vue';
+
+const PERIOD_CHOICES = [
+  { text: 'الفترة الأولى', value: 1 },
+  { text: 'الفترة الثانية', value: 2 },
+  { text: 'الفترة الثالثة', value: 3 },
+  { text: 'الفترة الرابعة', value: 4 },
+  { text: 'الفترة الخامسة', value: 5 },
+  { text: 'الفترة السادسة', value: 6 },
+  { text: 'الفترة السابعة', value: 7 },
+  { text: 'الفترة الثامنة', value: 8 },
+];
 
 export default {
   name: 'AddSchoolExamPeriods',
@@ -68,66 +67,43 @@ export default {
   },
   data() {
     return {
-      orderRules: [
-        (v) =>
-          v === null ||
-          v === undefined ||
-          v === '' ||
-          (Number(v) >= 1 && Number(v) <= 1000) ||
-          'ترتيب الفترة يجب أن يكون بين 1 و 1000.',
-      ],
+      periodChoices: PERIOD_CHOICES,
     };
   },
   computed: {
-    fieldsAttr() {
-      return {
-        academic_year: {
-          name_list: 'AcademicYear',
-          label: 'السنة الدراسية (اختياري)',
-          add: false,
-          update: () => this.refreshNextOrder(),
+    startAtRules() {
+      return [
+        () => Boolean(this.data?.start_at) || 'وقت البداية مطلوب.',
+      ];
+    },
+    endAtRules() {
+      return [
+        () => Boolean(this.data?.end_at) || 'وقت النهاية مطلوب.',
+        () => {
+          const s = this.data?.start_at;
+          const e = this.data?.end_at;
+          if (!s || !e) return true;
+          return String(s).slice(0, 5) < String(e).slice(0, 5) || 'يجب أن يكون وقت النهاية بعد وقت البداية.';
         },
-        code: {
-          null: false,
-        },
-        name_ar: {
-          null: false,
-        },
-        order: {
-          depend: false,
-        },
-        is_active: {
-          default: true,
-        },
-      };
+      ];
     },
   },
   methods: {
-    async refreshNextOrder() {
-      if (!this.data || this.data.id) return;
-      try {
-        const params = {};
-        if (this.data.academic_year) params.academic_year = this.data.academic_year;
-        const resp = await this.$axios.get('api/academic/school-exam-periods/next-order/', { params });
-        const nextOrder = resp?.data?.data?.next_order ?? resp?.data?.next_order ?? null;
-        if (this.data && !this.data.id) {
-          this.data.order = nextOrder;
-        }
-      } catch (err) {
-        console.error('Error fetching next exam period order:', err);
-      }
-    },
     async saveExamPeriod() {
       const url = 'api/academic/school-exam-periods/';
-      const payload = { ...this.data };
-      const isEdit = Boolean(payload.id);
-      if (!isEdit && (payload.order === '' || payload.order === undefined)) {
-        payload.order = null;
+      const isEdit = Boolean(this.data?.id);
+      const payload = {
+        period: this.data?.period != null ? Number(this.data.period) : null,
+        start_at: this.data?.start_at || null,
+        end_at: this.data?.end_at || null,
+      };
+      if (isEdit && this.data?.academic_year) {
+        payload.academic_year = this.data.academic_year;
       }
       try {
         const resp = isEdit
-          ? await this.$axios.put(`${url}${payload.id}/`, payload)
-          : await this.$axios.post(url, payload);
+          ? await this.$axios.put(`${url}${this.data.id}/`, payload, { skipInterceptor: true })
+          : await this.$axios.post(url, payload, { skipInterceptor: true });
         if (resp?.data?.success === false) {
           this.$alert?.('error', {
             title: 'تعذر حفظ الفترة الامتحانية',

@@ -103,7 +103,7 @@
             variant="tonal" label
             class="font-weight-regular"
           >
-            {{ item.is_active ? 'مفعل' : 'معطل' }}
+            {{ item.is_active ? 'مفعل' : 'غير مفعل' }}
           </v-chip>
         </template>
       </template>
@@ -144,7 +144,7 @@ export default {
       activeOptions: [
         { text: "الكل", value: null },
         { text: "مفعل فقط", value: true },
-        { text: "معطل فقط", value: false },
+        { text: "غير مفعل فقط", value: false },
       ],
     };
   },

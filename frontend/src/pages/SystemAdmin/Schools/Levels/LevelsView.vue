@@ -130,7 +130,7 @@
             variant="tonal"
             class="font-weight-bold"
           >
-            {{ item.is_active ? 'مفعل' : 'معطل' }}
+            {{ item.is_active ? 'مفعل' : 'غير مفعل' }}
           </v-chip>
         </template>
       </template>
@@ -228,7 +228,7 @@ export default {
         { title: "المرحلة التعليمية", key: "stage_name" },
         { title: "نوع الصف", key: "level_type_name" },
         { title: "الترتيب", key: "order" },
-        { title: "وزاري", key: "ministerial" },
+        { title: "وزاري؟", key: "ministerial" },
         { title: "الحالة", key: "is_active" },
         { title: "ملاحظات", key: "note" },
       ];

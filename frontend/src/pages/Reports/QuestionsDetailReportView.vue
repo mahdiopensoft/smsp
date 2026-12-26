@@ -328,7 +328,7 @@ const statusOptions = [
   { text: 'معتمد', value: 'معتمد' },
   { text: 'مرفوض', value: 'مرفوض' },
   { text: 'مؤرشف', value: 'مؤرشف' },
-  { text: 'معطل', value: 'معطل' },
+  { text: 'غير مفعل', value: 'معطل' },
 ]
 
 // فلاتر المدارس

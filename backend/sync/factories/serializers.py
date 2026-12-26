@@ -18,17 +18,6 @@ from academic.choices.school_choices import (
 )
 from academic.models import SchoolLevel, SchoolTrack
 
-PERIOD_LABELS = {
-    1: ('الفترة الأولى', 'First Period'),
-    2: ('الفترة الثانية', 'Second Period'),
-    3: ('الفترة الثالثة', 'Third Period'),
-    4: ('الفترة الرابعة', 'Fourth Period'),
-    5: ('الفترة الخامسة', 'Fifth Period'),
-    6: ('الفترة السادسة', 'Sixth Period'),
-    7: ('الفترة السابعة', 'Seventh Period'),
-    8: ('الفترة الثامنة', 'Eighth Period'),
-}
-
 
 def get_deterministic_uuid(composite_key: str) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_DNS, str(composite_key)))
@@ -305,16 +294,11 @@ class SchoolExamPeriodInboundSerializer(BaseControlInboundSerializer):
     def transform(self, raw: dict) -> dict:
         cid = _parse_int(raw.get('control_id') or raw.get('id'))
         period_num = _parse_int(raw.get('period') or raw.get('code'), default=1)
-        ar_default, en_default = PERIOD_LABELS.get(period_num, (f"الفترة {period_num}", f"Period {period_num}"))
         return {
             'control_id': cid,
-            'code': str(period_num),
-            'order': period_num,
-            'name_ar': _clean_str(raw.get('name_ar'), 255) or ar_default,
-            'name_en': _clean_str(raw.get('name_en'), 255) or en_default,
-            'start_at': raw.get('start_at') or None,
-            'end_at': raw.get('end_at') or None,
-            'is_active': True,
+            'period': period_num,
+            'start_at': raw.get('start_at'),
+            'end_at': raw.get('end_at'),
         }
 
 

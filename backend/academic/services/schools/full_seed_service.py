@@ -101,19 +101,20 @@ def seed_academic_setup() -> Dict[str, Any]:
     curr = seed_school_curriculum(refs['semesters'], grading['marks_systems'])
 
     periods = {}
-    for code, order, ar, en, t_start, t_end in [
-        ('1', 1, 'الفترة الأولى', 'First Period', time(8, 0), time(11, 0)),
-        ('2', 2, 'الفترة الثانية', 'Second Period', time(11, 30), time(14, 0)),
+    for period_num, t_start, t_end in [
+        (1, time(8, 0), time(11, 0)),
+        (2, time(11, 30), time(14, 0)),
     ]:
         p, _ = SchoolExamPeriod.objects.update_or_create(
             academic_year=year,
-            code=code,
+            period=period_num,
             defaults={
-                'order': order, 'name_ar': ar, 'name_en': en,
-                'start_at': t_start, 'end_at': t_end, 'is_active': True, 'is_deleted': False,
+                'start_at': t_start,
+                'end_at': t_end,
+                'is_deleted': False,
             },
         )
-        periods[code] = p
+        periods[str(period_num)] = p
 
     centers = list(ExamCenter.objects.filter(academic_year=year, is_deleted=False).order_by('id'))
     if not centers:

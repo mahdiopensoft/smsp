@@ -125,7 +125,7 @@
             label
             class="font-weight-regular"
           >
-            {{ item.is_active ? 'مفعل' : 'معطل' }}
+            {{ item.is_active ? 'مفعل' : 'غير مفعل' }}
           </v-chip>
         </template>
       </template>
@@ -159,7 +159,7 @@ export default {
       activeOptions: [
         { text: "الكل", value: null },
         { text: "مفعل فقط", value: true },
-        { text: "معطل فقط", value: false },
+        { text: "غير مفعل فقط", value: false },
       ],
     };
   },
@@ -232,6 +232,7 @@ export default {
       this.data = {
         order: nextOrder,
         is_active: true,
+        class_track: this.filterClassTrack || null,
         school_subject: this.filterSubject || null,
         semester: this.filterSemester || null,
       };
@@ -239,7 +240,13 @@ export default {
     },
 
     editItem(data) {
-      this.data = { ...data };
+      this.data = {
+        ...data,
+        class_track: data.class_track ?? null,
+        school_subject: data.school_subject ?? null,
+        semester: data.semester ?? null,
+        is_active: data.is_active !== undefined ? data.is_active : true,
+      };
       this.drawer = true;
     },
   },

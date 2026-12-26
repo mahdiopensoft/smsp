@@ -81,6 +81,11 @@ class SchoolUnitSerializer(DynamicFieldsModelSerializer):
         ret = super().to_representation(instance)
         if instance.class_subject and instance.class_subject.class_track_id:
             ret['class_track'] = instance.class_subject.class_track_id
+        if not ret.get('school_subject') and instance.class_subject:
+            ret['school_subject'] = (
+                instance.class_subject.school_subject_id
+                or instance.class_subject.subject_id
+            )
         return ret
 
     def validate(self, attrs):
@@ -98,10 +103,16 @@ class SchoolUnitSerializer(DynamicFieldsModelSerializer):
         semester_id = semester.id if hasattr(semester, 'id') else semester
 
         class_subject = attrs.get('class_subject')
-        if not class_subject and self.instance:
+        if class_track_id and school_subject:
+            resolved_cs = _resolve_class_subject(class_track_id, school_subject)
+            if not resolved_cs:
+                raise serializers.ValidationError({
+                    'school_subject': 'المادة الدراسية المحددة غير مرتبطة بمسار الصف المختار.'
+                })
+            class_subject = resolved_cs
+            attrs['class_subject'] = resolved_cs
+        elif not class_subject and self.instance:
             class_subject = self.instance.class_subject
-        if not class_subject and class_track_id and school_subject:
-            class_subject = _resolve_class_subject(class_track_id, school_subject)
 
         name_ar = attrs.get('name_ar')
         if name_ar is None and self.instance:

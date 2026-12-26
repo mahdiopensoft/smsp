@@ -1,4 +1,6 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from academic.apis.schools.SchoolExamPeriodMVS import _match_period_values
+from academic.models.common.AcademicYear import AcademicYear
 from academic.models.universities.UniversityExamPeriod import UniversityExamPeriod
 from academic.models.schools.SchoolExamPeriod import SchoolExamPeriod
 from academic.models.institutes.InstituteExamPeriod import InstituteExamPeriod
@@ -6,7 +8,6 @@ from academic.models.institutes.InstituteExamPeriod import InstituteExamPeriod
 from academic.serializers.universities.UniversityExamPeriod import UniversityExamPeriodSerializer
 from academic.serializers.schools.SchoolExamPeriod import SchoolExamPeriodSerializer
 from academic.serializers.institutes.InstituteExamPeriod import InstituteExamPeriodSerializer
-from academic.apis.universities.UniversityExamPeriodMVS import UniversityExamPeriodMVS
 from django.db.models import Q
 
 class CommonExamPeriodMVS(AllMVS):
@@ -45,7 +46,19 @@ class CommonExamPeriodMVS(AllMVS):
         semester_id = self.request.query_params.get('semester') or self.request.query_params.get('fk_semester')
 
         if inst_type == 'school':
-            qs = SchoolExamPeriod.objects.all()
+            qs = SchoolExamPeriod.objects.select_related('academic_year').all()
+            academic_year = self.request.query_params.get('academic_year') or self.request.query_params.get('fk_year')
+            all_years = str(self.request.query_params.get('all_years', '')).strip().lower() in ('1', 'true', 'yes')
+            if academic_year:
+                qs = qs.filter(Q(academic_year_id=academic_year) | Q(academic_year__isnull=True))
+            elif not all_years:
+                current_year = AcademicYear.objects.filter(is_current=True, is_deleted=False).first()
+                if current_year:
+                    qs = qs.filter(Q(academic_year_id=current_year.id) | Q(academic_year__isnull=True))
+            if search:
+                matched_periods = _match_period_values(search)
+                qs = qs.filter(period__in=matched_periods) if matched_periods else qs.none()
+            return qs.order_by('period', 'id')
         elif inst_type == 'institute':
             qs = InstituteExamPeriod.objects.select_related('fk_semester').all()
             if semester_id:

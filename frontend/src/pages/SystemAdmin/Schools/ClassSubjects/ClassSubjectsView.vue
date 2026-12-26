@@ -221,7 +221,7 @@
             <div class="d-flex justify-center">
               <v-checkbox-btn v-if="isTableEditing" v-model="item.is_active" color="success" density="compact" hide-details />
               <v-chip v-else size="x-small" :color="item.is_active ? 'success' : 'error'" variant="tonal" class="font-weight-medium">
-                {{ item.is_active ? "مفعل" : "معطل" }}
+                {{ item.is_active ? "مفعل" : "غير مفعل" }}
               </v-chip>
             </div>
           </template>

@@ -87,7 +87,7 @@
             label
             class="font-weight-regular"
           >
-            {{ item.is_active ? 'مفعل' : 'معطل' }}
+            {{ item.is_active ? 'مفعل' : 'غير مفعل' }}
           </v-chip>
         </template>
       </template>
@@ -188,7 +188,7 @@ export default {
         { title: "الترتيب", key: "order" },
         { title: "الفصل الحالي", key: "is_current" },
         { title: "الحالة", key: "is_active" },
-        { title: "الملاحظة", key: "note" },
+        { title: "ملاحظة", key: "note" },
       ];
     },
   },

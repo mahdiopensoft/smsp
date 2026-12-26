@@ -538,7 +538,7 @@
             :color="item.is_active ? 'success' : 'error'"
             variant="tonal"
           >
-            {{ item.is_active ? 'مفعل' : 'معطل' }}
+            {{ item.is_active ? 'مفعل' : 'غير مفعل' }}
           </v-chip>
         </template>
 
@@ -577,7 +577,7 @@
                 <h2 class="text-h6 font-weight-black text-on-surface mb-0">{{ selectedStudent.name_ar }}</h2>
                 <v-chip size="small" :color="selectedStudent.is_active ? 'success' : 'error'" variant="tonal" class="font-weight-bold">
                   <v-icon start size="14">{{ selectedStudent.is_active ? 'mdi-check-circle' : 'mdi-close-circle' }}</v-icon>
-                  {{ selectedStudent.is_active ? 'حساب مفعل' : 'حساب معطل' }}
+                  {{ selectedStudent.is_active ? 'حساب مفعل' : 'حساب غير مفعل' }}
                 </v-chip>
                 <v-chip size="small" :color="selectedStudent.gender === 2 ? 'pink' : 'primary'" variant="tonal" class="font-weight-bold">
                   <v-icon start size="14">{{ selectedStudent.gender === 2 ? 'mdi-gender-female' : 'mdi-gender-male' }}</v-icon>
@@ -1184,7 +1184,7 @@ export default {
       activeOptions: [
         { text: "الكل", value: null },
         { text: "مفعل فقط", value: true },
-        { text: "معطل فقط", value: false },
+        { text: "غير مفعل فقط", value: false },
       ],
     };
   },

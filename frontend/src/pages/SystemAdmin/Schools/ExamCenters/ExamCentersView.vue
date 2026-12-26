@@ -108,7 +108,7 @@
 
         <template v-else-if="key === 'is_active'">
           <v-chip size="small" :color="item.is_active ? 'success' : 'error'" variant="tonal" class="font-weight-bold">
-            {{ item.is_active ? 'مفعل' : 'معطل' }}
+            {{ item.is_active ? 'مفعل' : 'غير مفعل' }}
           </v-chip>
         </template>
       </template>

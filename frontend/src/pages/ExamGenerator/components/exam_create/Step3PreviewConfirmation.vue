@@ -41,7 +41,7 @@
               {{ exam.exclude_previously_used ? 'مكافحة التكرار نشطة' : 'السماح بالتكرار' }}
             </v-chip>
           </div>
-          <span class="text-caption text-medium-emphasis d-block">بلوم: {{ bloomEnabled ? 'مفعّل' : 'معطّل' }}</span>
+          <span class="text-caption text-medium-emphasis d-block">بلوم: {{ bloomEnabled ? 'مفعل' : 'غير مفعل' }}</span>
         </div>
       </v-col>
 

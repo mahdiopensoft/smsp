@@ -66,6 +66,7 @@
           :add="false"
           :disabled="!data.subject"
           :rules="[$required]"
+          @update:model-value="onUnitChange"
         />
 
         <fields
@@ -94,7 +95,7 @@
         </fields>
       </v-row>
       <div class="text-caption text-medium-emphasis px-3 pt-1">
-        يُملأ ترتيب الدرس تلقائياً بآخر رقم متاح، ويمكنك تغييره لأي رقم (مثل 1 أو 3) ليُزاح الدرس السابق وما بعده تلقائياً مع إظهار تنبيه باسمه.
+        يُملأ ترتيب الدرس تلقائياً بآخر رقم متاح داخل الوحدة المختارة، ويمكنك تغييره لأي رقم ليُزاح السابق وما بعده داخل نفس الوحدة تلقائياً مع إظهار تنبيه باسمه.
       </div>
     </template>
   </drawer>
@@ -163,6 +164,7 @@ export default {
         this.data.subject = null;
         this.data.school_subject = null;
         this.data.unit = null;
+        if (!this.data.id) this.data.order = null;
       }
     },
     onClassTrackChange() {
@@ -170,6 +172,7 @@ export default {
         this.data.subject = null;
         this.data.school_subject = null;
         this.data.unit = null;
+        if (!this.data.id) this.data.order = null;
       }
     },
     onSubjectChange(val) {
@@ -177,11 +180,31 @@ export default {
         this.data.subject = val;
         this.data.school_subject = val;
         this.data.unit = null;
+        if (!this.data.id) this.data.order = null;
       }
     },
     onSemesterChange() {
       if (this.data) {
         this.data.unit = null;
+        if (!this.data.id) this.data.order = null;
+      }
+    },
+    async onUnitChange(unitId) {
+      if (!this.data || this.data.id) return;
+      if (!unitId) {
+        this.data.order = null;
+        return;
+      }
+      try {
+        const resp = await this.$axios.get('api/academic/school-lessons/next-order/', {
+          params: { unit: unitId },
+        });
+        const nextOrder = resp?.data?.data?.next_order ?? resp?.data?.next_order ?? null;
+        if (this.data && !this.data.id && Number(this.data.unit) === Number(unitId)) {
+          this.data.order = nextOrder;
+        }
+      } catch (err) {
+        console.error('Error fetching next lesson order for unit:', err);
       }
     },
     async saveLesson() {
@@ -249,7 +272,7 @@ export default {
           }
         }
       } catch (e) {
-        // Fallback silently
+        console.error('Failed to resolve unit hierarchy:', e);
       }
     },
   },

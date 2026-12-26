@@ -131,7 +131,7 @@
             variant="tonal"
             class="font-weight-bold"
           >
-            {{ item.is_active ? 'مفعل' : 'معطل' }}
+            {{ item.is_active ? 'مفعل' : 'غير مفعل' }}
           </v-chip>
         </template>
       </template>
@@ -167,7 +167,7 @@ export default {
       ],
       activeOptions: [
         { text: "مفعل", value: true },
-        { text: "معطل", value: false },
+        { text: "غير مفعل", value: false },
       ],
     };
   },
@@ -238,7 +238,7 @@ export default {
         { title: "المسار التعليمي", key: "track_name" },
         { title: "المسار الافتراضي", key: "is_default" },
         { title: "الحالة", key: "is_active" },
-        { title: "الملاحظة", key: "note" },
+        { title: "ملاحظة", key: "note" },
       ];
     },
   },

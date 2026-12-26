@@ -83,7 +83,7 @@
             label
             class="font-weight-regular"
           >
-            {{ item.is_active !== false ? 'مفعل' : 'معطل' }}
+            {{ item.is_active !== false ? 'مفعل' : 'غير مفعل' }}
           </v-chip>
         </template>
       </template>

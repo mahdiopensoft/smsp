@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from academic.models.common.BaseSyncModel import BaseSyncModel
 
@@ -24,9 +25,16 @@ class SchoolLesson(BaseSyncModel):
 
     class Meta:
         db_table = 'schools_lesson'
-        ordering = ['order', 'id']
+        ordering = ['unit_id', 'order', 'id']
         verbose_name = _('درس مدرسي')
         verbose_name_plural = _('الدروس المدرسية')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['unit', 'order'],
+                condition=Q(is_deleted=False),
+                name='unique_active_school_lesson_unit_order',
+            ),
+        ]
 
     def save(self, *args, **kwargs):
         if self.unit and not self.school_subject:

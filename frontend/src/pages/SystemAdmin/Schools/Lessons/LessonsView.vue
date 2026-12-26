@@ -138,7 +138,7 @@
             label
             class="font-weight-regular"
           >
-            {{ item.is_active ? 'مفعل' : 'معطل' }}
+            {{ item.is_active ? 'مفعل' : 'غير مفعل' }}
           </v-chip>
         </template>
       </template>
@@ -173,7 +173,7 @@ export default {
       activeOptions: [
         { text: "الكل", value: null },
         { text: "مفعل فقط", value: true },
-        { text: "معطل فقط", value: false },
+        { text: "غير مفعل فقط", value: false },
       ],
     };
   },
@@ -268,11 +268,15 @@ export default {
 
     async onCreate() {
       let nextOrder = null;
-      try {
-        const resp = await this.$axios.get(`${this.url}next-order/`);
-        nextOrder = resp?.data?.data?.next_order ?? resp?.data?.next_order ?? null;
-      } catch (err) {
-        console.error("Error fetching next lesson order:", err);
+      if (this.filterUnit) {
+        try {
+          const resp = await this.$axios.get(`${this.url}next-order/`, {
+            params: { unit: this.filterUnit },
+          });
+          nextOrder = resp?.data?.data?.next_order ?? resp?.data?.next_order ?? null;
+        } catch (err) {
+          console.error("Error fetching next lesson order:", err);
+        }
       }
       this.data = {
         is_active: true,

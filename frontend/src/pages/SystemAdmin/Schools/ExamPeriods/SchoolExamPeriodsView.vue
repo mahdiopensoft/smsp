@@ -2,51 +2,6 @@
   <div>
     <add-school-exam-periods v-model="drawer" :data="data" :getData="getData" />
 
-    <!-- Filters Bar -->
-    <filter-fields label="خيارات التصفية والبحث" class="main-card border-0 pa-5 rounded-2xl mb-6">
-      <v-row dense class="align-center">
-        <!-- Academic Year Filter -->
-        <auto-list
-          v-model="filterAcademicYear"
-          name="AcademicYear"
-          cols="3"
-          label="السنة الدراسية"
-          icon="calendar-clock"
-          :add="false"
-        />
-
-        <!-- Active Status Filter -->
-        <auto-list
-          v-model="filterActive"
-          name="LocalTextOption"
-          :objects="activeOptions"
-          cols="3"
-          label="حالة التفعيل"
-          icon="check-circle-outline"
-          :add="false"
-        />
-
-        <!-- Filter Actions -->
-        <v-col cols="auto" class="d-flex align-center gap-2">
-          <custom-btn
-            type="filter"
-            label="فلترة"
-            color="primary"
-            class="font-weight-bold flex-grow-1 mb-6"
-            :click="applyFilters"
-          />
-          <custom-btn
-            icon="filter-off"
-            :click="resetFilters"
-            variant="tonal"
-            color="error"
-            label="الغاء فلترة"
-            class="font-weight-bold mb-6"
-          />
-        </v-col>
-      </v-row>
-    </filter-fields>
-
     <!-- Data Table -->
     <custom-data-table
       ref="table"
@@ -64,17 +19,10 @@
       :restore="false"
     >
       <template v-slot:item-slot="{ item, key }">
-        <!-- Is Active Status -->
-        <template v-if="key === 'is_active'">
-          <v-chip
-            size="small"
-            :color="item.is_active ? 'success' : 'error'"
-            variant="tonal"
-            label
-            class="font-weight-regular"
-          >
-            {{ item.is_active ? 'مفعل' : 'معطل' }}
-          </v-chip>
+        <template v-if="key === 'start_at' || key === 'end_at'">
+          <span dir="rtl" class="font-weight-medium">
+            {{ formatArabicTime(item[key]) }}
+          </span>
         </template>
       </template>
     </custom-data-table>
@@ -95,14 +43,6 @@ export default {
       items: {},
       drawer: false,
       url: "api/academic/school-exam-periods/",
-
-      // Filters
-      filterAcademicYear: null,
-      filterActive: null,
-      activeOptions: [
-        { text: "مفعل", value: true },
-        { text: "غير مفعل", value: false },
-      ],
     };
   },
   methods: {
@@ -110,56 +50,35 @@ export default {
       const queryParams = {
         ...(params?.params || params || {}),
       };
-      if (this.filterAcademicYear) queryParams.academic_year = this.filterAcademicYear;
-      if (this.filterActive !== null && this.filterActive !== undefined) queryParams.is_active = this.filterActive;
-
       return await this.$axios
         .get(this.url, { params: queryParams })
         .then((response) => (this.items = response.data));
     },
 
-    applyFilters() {
-      if (this.$refs.table) {
-        this.$refs.table.params.page = 1;
-        this.$refs.table.fetchData();
-      } else {
-        this.getData();
-      }
+    formatArabicTime(val) {
+      if (!val || typeof val !== "string") return "-";
+      const match = val.trim().match(/^(\d{1,2}):(\d{2})/);
+      if (!match) return val;
+      const h = Number(match[1]);
+      const m = Number(match[2]);
+      const suffix = h < 12 ? "ص" : "م";
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${suffix}`;
     },
 
-    resetFilters() {
-      this.filterAcademicYear = null;
-      this.filterActive = null;
-      if (this.$refs.table) {
-        this.$refs.table.params.search = "";
-        this.$refs.table.params.page = 1;
-        this.$refs.table.fetchData();
-      } else {
-        this.getData();
-      }
-    },
-
-    async createItem() {
-      let nextOrder = null;
-      try {
-        const params = {};
-        if (this.filterAcademicYear) params.academic_year = this.filterAcademicYear;
-        const resp = await this.$axios.get(`${this.url}next-order/`, { params });
-        nextOrder = resp?.data?.data?.next_order ?? resp?.data?.next_order ?? null;
-      } catch (err) {
-        console.error("Error fetching next exam period order:", err);
-      }
+    createItem() {
       this.data = {
-        order: nextOrder,
-        is_active: true,
-        academic_year: this.filterAcademicYear || null,
+        period: null,
+        start_at: null,
+        end_at: null,
       };
       this.drawer = true;
     },
 
-    editItem(data) {
+    editItem(item) {
       this.data = {
-        ...data,
+        ...item,
+        period: item?.period != null ? Number(item.period) : null,
       };
       this.drawer = true;
     },
@@ -167,14 +86,9 @@ export default {
   computed: {
     headers() {
       return [
-        { title: "كود الفترة", key: "code", align: "center" },
-        { title: "الاسم (عربي)", key: "name_ar" },
-        { title: "الاسم (إنجليزي)", key: "name_en" },
-        { title: "السنة الدراسية", key: "academic_year_name" },
+        { title: "الفترة", key: "period_display" },
         { title: "وقت البداية", key: "start_at", align: "center" },
         { title: "وقت النهاية", key: "end_at", align: "center" },
-        { title: "الترتيب", key: "order", align: "center" },
-        { title: "الحالة", key: "is_active", align: "center" },
       ];
     },
   },

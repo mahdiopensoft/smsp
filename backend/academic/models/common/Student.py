@@ -214,6 +214,11 @@ class Student(BaseSyncModel):
                 condition=Q(is_deleted=False),
                 name='unique_student_ex_id_no_deleted',
             ),
+            models.UniqueConstraint(
+                fields=['name_ar', 'directorate', 'birthdate'],
+                condition=Q(is_deleted=False, directorate__isnull=False, birthdate__isnull=False),
+                name='unique_student_identity_integrity_no_deleted',
+            ),
         ]
 
     def save(self, *args, **kwargs):
@@ -226,9 +231,19 @@ class Student(BaseSyncModel):
 
     def clean(self):
         super().clean()
+        if self.name_ar:
+            self.name_ar = self.name_ar.strip()
         validate_unique_sync_field(self, 'academic_number', _("الرقم الأكاديمي مسجل مسبقاً لطالب آخر."))
         validate_unique_sync_field(self, 'control_id', _("معرف الكنترول مسجل مسبقاً لطالب آخر."))
         validate_unique_sync_field(self, 'ex_id', _("المعرف الخارجي (UUID) مسجل مسبقاً لطالب آخر."))
+        from academic.services.common.student_duplication_service import validate_student_triple_identity
+        validate_student_triple_identity(
+            Student,
+            self.name_ar,
+            self.directorate_id,
+            self.birthdate,
+            exclude_pk=self.pk,
+        )
 
     def __str__(self):
         return f"{self.name_ar} ({self.academic_number or self.student_id or self.id})"

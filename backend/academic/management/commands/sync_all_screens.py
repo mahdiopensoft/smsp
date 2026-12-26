@@ -323,14 +323,9 @@ SCHOOL_SCREENS = [
         "main_model": "SchoolExamPeriod",
         "order": 11,
         "fields": [
-            {"icon": "calendar-clock", "name": "academic_year", "index": 1, "label": "السنة الدراسية (اختياري)"},
-            {"icon": "pound", "name": "code", "index": 2, "label": "رقم / كود الفترة (1..8)"},
-            {"icon": "abjad-arabic", "name": "name_ar", "index": 3, "label": "اسم الفترة الامتحانية (عربي)", "required": True},
-            {"icon": "alpha-e", "name": "name_en", "index": 4, "label": "اسم الفترة الامتحانية (إنجليزي)"},
-            {"icon": "clock-start", "name": "start_at", "index": 5, "label": "وقت البداية (HH:MM)"},
-            {"icon": "clock-end", "name": "end_at", "index": 6, "label": "وقت النهاية (HH:MM)"},
-            {"icon": "sort-numeric-ascending", "name": "order", "index": 7, "label": "الترتيب"},
-            {"icon": "check-circle-outline", "name": "is_active", "index": 8, "label": "مفعل"},
+            {"icon": "format-list-numbered", "name": "period", "index": 1, "label": "الفترة", "required": True},
+            {"icon": "clock-start", "name": "start_at", "index": 2, "label": "وقت البداية", "required": True},
+            {"icon": "clock-end", "name": "end_at", "index": 3, "label": "وقت النهاية", "required": True},
         ],
     },
     {

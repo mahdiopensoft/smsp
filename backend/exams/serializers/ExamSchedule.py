@@ -8,7 +8,7 @@ from academic.utils.sync_validators import strip_sync_unique_validators, validat
 
 class ExamScheduleSerializer(DynamicFieldsModelSerializer):
     academic_year_name = serializers.CharField(source='academic_year.__str__', read_only=True)
-    school_exam_period_name = serializers.CharField(source='school_exam_period.name_ar', read_only=True)
+    school_exam_period_name = serializers.CharField(source='school_exam_period.period_display', read_only=True)
     class_subject_name = serializers.CharField(source='class_subject.__str__', read_only=True)
     school_subject_name = serializers.CharField(source='school_subject.name_ar', read_only=True)
     exam_period_id = serializers.IntegerField(source='school_exam_period_id', read_only=True)

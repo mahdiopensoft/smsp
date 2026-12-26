@@ -245,7 +245,7 @@
                         </div>
                       </div>
                       <v-switch v-model="exam.exclude_previously_used" color="warning" hide-details density="compact"
-                        :label="exam.exclude_previously_used ? 'مفعّل' : 'معطّل'" class="font-weight-bold ma-0" />
+                        :label="exam.exclude_previously_used ? 'مفعل' : 'غير مفعل'" class="font-weight-bold ma-0" />
                     </div>
                   </div>
 

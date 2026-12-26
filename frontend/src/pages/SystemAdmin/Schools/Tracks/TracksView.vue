@@ -37,7 +37,7 @@
             variant="tonal"
             class="font-weight-bold"
           >
-            {{ item.is_active ? 'مفعل' : 'معطل' }}
+            {{ item.is_active ? 'مفعل' : 'غير مفعل' }}
           </v-chip>
         </template>
       </template>
@@ -85,7 +85,7 @@ export default {
         { title: "الاسم (إنجليزي)", key: "name_en" },
         { title: "الكود", key: "code" },
         { title: "الحالة", key: "is_active" },
-        { title: "الملاحظة", key: "note" },
+        { title: "ملاحظة", key: "note" },
       ];
     },
   },

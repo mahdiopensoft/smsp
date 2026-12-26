@@ -1006,7 +1006,7 @@ export default function DataAutoListAcademic(param) {
           params: yearId ? { academic_year: yearId } : undefined,
         });
       },
-      title: "name_ar",
+      title: "period_display",
       value: "id",
     },
 

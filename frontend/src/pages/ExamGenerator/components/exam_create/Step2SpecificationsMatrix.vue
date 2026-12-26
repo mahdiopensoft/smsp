@@ -608,7 +608,7 @@
                           hide-details
                           density="compact"
                           class="ma-0 pa-0"
-                          :label="bloomEnabled ? 'مفعّل' : 'معطّل (تلقائي)'"
+                          :label="bloomEnabled ? 'مفعل' : 'غير مفعل (تلقائي)'"
                         />
                       </div>
                       <span class="text-caption text-medium-emphasis d-block mt-0.5">
@@ -629,7 +629,7 @@
 
                   <v-alert v-if="!bloomEnabled" type="info" variant="tonal" density="compact" class="rounded-xl mb-4">
                     <v-icon start>mdi-information</v-icon>
-                    مستويات بلوم المعرفية معطلة تلقائياً — لن تدخل في حسبة توليد الاختبار، ويتم توزيع الأسئلة واعتمادها حسب أوزان الصعوبة والوحدات فقط.
+                    مستويات بلوم المعرفية غير مفعلة تلقائياً — لن تدخل في حسبة توليد الاختبار، ويتم توزيع الأسئلة واعتمادها حسب أوزان الصعوبة والوحدات فقط.
                   </v-alert>
 
                   <v-row v-if="bloomEnabled" dense>

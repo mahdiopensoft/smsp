@@ -4,11 +4,18 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 from academic.models.schools.SchoolLesson import SchoolLesson
 from academic.utils.ordering import get_next_order, move_to_order, shift_for_insert
+from academic.utils.sync_validators import strip_sync_unique_validators
 from config.imports.viewmodel_core import DynamicFieldsModelSerializer
 
 
+def get_lesson_order_scope(unit_id):
+    return {'unit_id': unit_id}
+
+
 def get_next_lesson_order(unit_id=None):
-    return get_next_order(SchoolLesson, 'order')
+    if not unit_id:
+        return 1
+    return get_next_order(SchoolLesson, 'order', scope=get_lesson_order_scope(unit_id))
 
 
 class SchoolLessonSerializer(DynamicFieldsModelSerializer):
@@ -43,6 +50,12 @@ class SchoolLessonSerializer(DynamicFieldsModelSerializer):
         extra_kwargs = {
             'order': {'required': False, 'allow_null': True},
         }
+
+    def get_validators(self):
+        return strip_sync_unique_validators(
+            super().get_validators(),
+            excluded_fields=('unit', 'order'),
+        )
 
     def to_internal_value(self, data):
         data = data.copy() if hasattr(data, 'copy') else dict(data)
@@ -83,7 +96,7 @@ class SchoolLessonSerializer(DynamicFieldsModelSerializer):
 
         if order is None:
             if not self.instance:
-                attrs['order'] = get_next_lesson_order()
+                attrs['order'] = get_next_lesson_order(unit_id)
             else:
                 raise serializers.ValidationError({'order': _("ترتيب الدرس مطلوب عند التعديل.")})
         elif order < 1 or order > 1000:
@@ -93,29 +106,51 @@ class SchoolLessonSerializer(DynamicFieldsModelSerializer):
 
     def create(self, validated_data):
         with transaction.atomic():
+            unit = validated_data.get('unit')
+            unit_id = unit.id if hasattr(unit, 'id') else unit
+            scope = get_lesson_order_scope(unit_id)
             target_order = validated_data.get('order')
             if target_order is None:
-                target_order = get_next_lesson_order()
+                target_order = get_next_lesson_order(unit_id)
                 validated_data['order'] = target_order
                 occupant = None
             else:
-                occupant = shift_for_insert(SchoolLesson, 'order', target_order)
+                occupant = shift_for_insert(SchoolLesson, 'order', target_order, scope=scope)
             if occupant:
                 self._order_shift_notice = (
-                    f"الترتيب ({target_order}) كان مخصصاً للدرس «{occupant.name_ar}»؛ "
-                    f"تم حفظ الدرس في الترتيب ({target_order}) وإزاحة الدروس التالية تلقائياً."
+                    f"الترتيب ({target_order}) كان مخصصاً للدرس «{occupant.name_ar}» ضمن نفس الوحدة؛ "
+                    f"تم حفظ الدرس في الترتيب ({target_order}) وإزاحة الدروس التالية في نفس الوحدة تلقائياً."
                 )
             return super().create(validated_data)
 
     def update(self, instance, validated_data):
         with transaction.atomic():
+            old_unit_id = instance.unit_id
+            new_unit = validated_data.get('unit', instance.unit)
+            new_unit_id = new_unit.id if hasattr(new_unit, 'id') else new_unit
             new_order = validated_data.pop('order', None)
-            if new_order is not None and new_order != instance.order:
-                occupant = move_to_order(SchoolLesson, 'order', instance, new_order)
+
+            if new_unit_id != old_unit_id:
+                new_scope = get_lesson_order_scope(new_unit_id)
+                if new_order is None:
+                    target_order = get_next_lesson_order(new_unit_id)
+                    occupant = None
+                else:
+                    target_order = new_order
+                    occupant = shift_for_insert(SchoolLesson, 'order', target_order, scope=new_scope)
+                validated_data['order'] = target_order
                 if occupant:
                     self._order_shift_notice = (
-                        f"الترتيب ({new_order}) كان مخصصاً للدرس «{occupant.name_ar}»؛ "
-                        f"تم نقل الدرس إلى الترتيب ({new_order}) وإزاحة الدروس المتأثرة تلقائياً."
+                        f"الترتيب ({target_order}) كان مخصصاً للدرس «{occupant.name_ar}» ضمن الوحدة الجديدة؛ "
+                        f"تم نقل الدرس إلى الترتيب ({target_order}) وإزاحة الدروس التالية في الوحدة الجديدة تلقائياً."
+                    )
+            elif new_order is not None and new_order != instance.order:
+                scope = get_lesson_order_scope(old_unit_id)
+                occupant = move_to_order(SchoolLesson, 'order', instance, new_order, scope=scope)
+                if occupant:
+                    self._order_shift_notice = (
+                        f"الترتيب ({new_order}) كان مخصصاً للدرس «{occupant.name_ar}» ضمن نفس الوحدة؛ "
+                        f"تم نقل الدرس إلى الترتيب ({new_order}) وإزاحة الدروس المتأثرة في نفس الوحدة تلقائياً."
                     )
             return super().update(instance, validated_data)
 

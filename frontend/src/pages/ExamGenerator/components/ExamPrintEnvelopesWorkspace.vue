@@ -1291,7 +1291,7 @@ export default {
         { title: 'رقم الجلوس / الطالب', key: 'seat_number', sortable: false },
         { title: 'الوثيقة', key: 'document_type_display', sortable: false },
         { title: 'السبب', key: 'reason_display', align: 'center', sortable: false },
-        { title: 'الملاحظة', key: 'notes', sortable: false },
+        { title: 'ملاحظة', key: 'notes', sortable: false },
         { title: 'الموظف', key: 'reprinted_by', sortable: false },
         { title: 'التاريخ', key: 'created_at', align: 'center', sortable: false },
       ],

@@ -611,7 +611,7 @@ const instituteSpecParam = computed(() => {
 const matrixTabItems = computed(() => [
   { label: modelsMode.value === 'advanced' ? 'توزيع الوحدات (حسب المجموعات)' : 'توزيع الوحدات', icon: 'mdi-book-open-page-variant' },
   { label: modelsMode.value === 'advanced' ? 'مستويات الصعوبة (متقدم)' : 'مستويات الصعوبة', icon: 'mdi-speedometer' },
-  { label: bloomEnabled.value ? 'مستويات بلوم' : 'مستويات بلوم (معطّل)', icon: 'mdi-brain' },
+  { label: bloomEnabled.value ? 'مستويات بلوم' : 'مستويات بلوم (غير مفعل)', icon: 'mdi-brain' },
   { label: modelsMode.value === 'advanced' ? 'أنواع الأسئلة (حسب المجموعات)' : 'أنواع الأسئلة', icon: 'mdi-shape' },
 ])
 

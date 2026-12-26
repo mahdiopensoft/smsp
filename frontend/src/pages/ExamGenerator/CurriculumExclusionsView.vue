@@ -140,7 +140,7 @@
             variant="tonal"
             class="font-weight-medium"
           >
-            {{ item.is_active ? 'نشط' : 'معطل' }}
+            {{ item.is_active ? 'مفعل' : 'غير مفعل' }}
           </v-chip>
         </template>
       </template>

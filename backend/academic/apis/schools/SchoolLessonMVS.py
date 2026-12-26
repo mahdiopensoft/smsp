@@ -62,9 +62,11 @@ class SchoolLessonMVS(AllMVS):
                 Q(name_en__icontains=search)
             )
 
-        return qs.order_by('order', 'id').distinct()
+        return qs.order_by('unit_id', 'order', 'id').distinct()
 
     @action(detail=False, methods=['get'], url_path='next-order')
     def next_order(self, request):
-        """Return the next globally unique lesson order across active school lessons."""
-        return ResponseHandler.success(data={"next_order": get_next_lesson_order()})
+        """Return the next available lesson order within the specified unit."""
+        raw_unit = request.query_params.get('unit') or request.query_params.get('unit_id')
+        unit_id = int(str(raw_unit).strip()) if raw_unit and str(raw_unit).strip().isdigit() else None
+        return ResponseHandler.success(data={"next_order": get_next_lesson_order(unit_id)})

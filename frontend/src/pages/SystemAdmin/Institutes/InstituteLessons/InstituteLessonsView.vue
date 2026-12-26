@@ -81,7 +81,7 @@
             size="small"
             class="font-weight-bold"
           >
-            {{ item.is_active ? 'مفعل' : 'معطل' }}
+            {{ item.is_active ? 'مفعل' : 'غير مفعل' }}
           </v-chip>
         </span>
       </template>

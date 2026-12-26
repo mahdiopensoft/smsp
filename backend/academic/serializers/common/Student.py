@@ -82,9 +82,27 @@ class StudentSerializer(DynamicFieldsModelSerializer):
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
+        if 'name_ar' in attrs and isinstance(attrs['name_ar'], str):
+            attrs['name_ar'] = attrs['name_ar'].strip()
         validate_drf_unique_sync_field(Student, self.instance, attrs, 'academic_number', _("الرقم الأكاديمي مسجل مسبقاً لطالب آخر."))
         validate_drf_unique_sync_field(Student, self.instance, attrs, 'control_id', _("معرف الكنترول مسجل مسبقاً لطالب آخر."))
         validate_drf_unique_sync_field(Student, self.instance, attrs, 'ex_id', _("المعرف الخارجي (UUID) مسجل مسبقاً لطالب آخر."))
+
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from academic.services.common.student_duplication_service import validate_student_triple_identity
+        name_ar = attrs.get('name_ar', getattr(self.instance, 'name_ar', None))
+        directorate = attrs.get('directorate', getattr(self.instance, 'directorate_id', None))
+        birthdate = attrs.get('birthdate', getattr(self.instance, 'birthdate', None))
+        try:
+            validate_student_triple_identity(
+                Student,
+                name_ar,
+                directorate,
+                birthdate,
+                exclude_pk=self.instance.pk if self.instance else None,
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.message_dict if hasattr(exc, 'message_dict') else exc.messages)
         return attrs
 
     def get_validators(self):

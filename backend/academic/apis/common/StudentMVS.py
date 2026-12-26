@@ -8,8 +8,14 @@ from academic.utils.organization_helpers import (
     resolve_gov_and_dir_ids,
 )
 from django.db.models import Prefetch, Q
+from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from academic.services.common.student_duplication_service import (
+    build_duplicate_warning_payload,
+    find_duplicate_students_in_organization,
+    validate_student_triple_identity,
+)
 from academic.services.schools.student_approval_service import (
     approve_student_record,
     apply_student_quick_update,
@@ -183,6 +189,66 @@ class StudentMVS(AllMVS):
             )
 
         return qs.order_by('-academic_number')
+
+    def _check_duplication_before_write(self, request, instance=None):
+        """Enforce Control-parity triple identity block + same-org soft duplication warning."""
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from rest_framework.exceptions import ValidationError as DRFValidationError
+
+        data = request.data
+        name_ar = data.get('name_ar', getattr(instance, 'name_ar', None))
+        directorate = data.get('directorate', getattr(instance, 'directorate_id', None))
+        birthdate = data.get('birthdate', getattr(instance, 'birthdate', None))
+        if birthdate == '':
+            birthdate = None
+
+        # Layer 1 (Hard block): identical (name_ar, directorate, birthdate)
+        try:
+            validate_student_triple_identity(
+                Student,
+                name_ar,
+                directorate,
+                birthdate,
+                exclude_pk=instance.pk if instance else None,
+            )
+        except DjangoValidationError as exc:
+            raise DRFValidationError(exc.message_dict if hasattr(exc, 'message_dict') else exc.messages)
+
+        # Layer 2 (Soft warning): identical name_ar in the same organization
+        ignore_raw = str(data.get('ignore_duplication_warning', 'false')).strip().lower()
+        if ignore_raw in ('true', '1', 'yes'):
+            return None
+
+        org = data.get('organization', getattr(instance, 'organization_id', None))
+        birth_place = data.get('birth_place', getattr(instance, 'birth_place', None))
+        reg_date = data.get('registration_date', getattr(instance, 'registration_date_id', None))
+        matches = find_duplicate_students_in_organization(
+            Student,
+            organization=org,
+            name_ar=name_ar,
+            birth_place=birth_place,
+            registration_date=reg_date,
+            exclude_pk=instance.pk if instance else None,
+        )
+        if matches:
+            return Response(
+                build_duplicate_warning_payload(matches, birth_place=birth_place),
+                status=status.HTTP_409_CONFLICT,
+            )
+        return None
+
+    def create(self, request, *args, **kwargs):
+        warning_resp = self._check_duplication_before_write(request, instance=None)
+        if warning_resp is not None:
+            return warning_resp
+        return super().create(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        warning_resp = self._check_duplication_before_write(request, instance=instance)
+        if warning_resp is not None:
+            return warning_resp
+        return super().update(request, *args, **kwargs)
 
     @action(detail=True, methods=['get'], url_path='approval-details')
     def approval_details(self, request, pk=None):

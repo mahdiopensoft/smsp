@@ -72,7 +72,7 @@
 
           <template v-else-if="key === 'is_active'">
             <span class="wf-pill" :class="item.is_active ? 'is-active' : 'is-muted'">
-              {{ item.is_active ? 'نشط' : 'موقوف' }}
+              {{ item.is_active ? 'مفعل' : 'غير مفعل' }}
             </span>
           </template>
         </template>

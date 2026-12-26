@@ -153,12 +153,22 @@
       <custom-btn
         :type="data?.id ? 'update' : 'save'"
         :color="data?.id ? 'warning' : 'primary'"
-        :click="handleSubmit"
+        :click="() => handleSubmit(false)"
         :loading="saving"
         :disabled="saving"
       />
     </template>
   </custom-dialog>
+
+  <confirm-dialog
+    v-model="duplicateConfirmDialog"
+    type="warning"
+    title="تنبيه: تشابه في اسم الطالب"
+    :message="duplicateWarningMessage"
+    text_right="استمرار وحفظ الطالب"
+    text_left="إلغاء"
+    :confirmBtn="confirmDuplicateSubmit"
+  />
 </template>
 
 <script>
@@ -180,6 +190,8 @@ export default {
   data() {
     return {
       saving: false,
+      duplicateConfirmDialog: false,
+      duplicateWarningMessage: '',
       studentType: 'school',
       selectedGovernorate: null,
       selectedStage: null,
@@ -351,10 +363,15 @@ export default {
       }
       this.dialogOpen = false;
     },
-    buildRequest() {
+    buildRequest(ignoreDuplicationWarning = false) {
       const payload = { ...this.data };
       if (payload.academic_number === '' || payload.academic_number === undefined) payload.academic_number = null;
       if (payload.birthdate === '' || payload.birthdate === undefined) payload.birthdate = null;
+      if (ignoreDuplicationWarning) {
+        payload.ignore_duplication_warning = true;
+      } else {
+        delete payload.ignore_duplication_warning;
+      }
       let hasFiles = false;
       for (const fKey of ['student_image', 'registration_form']) {
         const raw = Array.isArray(payload[fKey]) ? payload[fKey][0] : payload[fKey];
@@ -367,7 +384,7 @@ export default {
           payload[fKey] = raw ?? null;
         }
       }
-      if (!hasFiles) return { body: payload, config: undefined, hasFiles: false };
+      if (!hasFiles) return { body: payload, config: { skipInterceptor: true }, hasFiles: false };
       const fd = new FormData();
       Object.entries(payload).forEach(([k, v]) => {
         if (v === undefined) return;
@@ -383,9 +400,29 @@ export default {
           fd.append(k, v);
         }
       });
-      return { body: fd, config: { headers: { 'Content-Type': 'multipart/form-data' } }, hasFiles: true };
+      return { body: fd, config: { headers: { 'Content-Type': 'multipart/form-data' }, skipInterceptor: true }, hasFiles: true };
     },
-    async handleSubmit() {
+    openDuplicateWarning(errData) {
+      const rawMsg = errData?.message || 'يوجد طالب مسجل مسبقاً بنفس الاسم في هذه المؤسسة. هل تريد الاستمرار وإضافته كطالب جديد؟';
+      const cleanMsg = String(rawMsg).replace(/^WARNING_DUPLICATE:\s*/i, '').trim();
+      const existing = Array.isArray(errData?.existing_students) ? errData.existing_students : [];
+      if (existing.length > 0) {
+        const preview = existing.slice(0, 3).map((st) => {
+          const parts = [st.name_ar];
+          if (st.academic_number) parts.push(`رقم القيد: ${st.academic_number}`);
+          if (st.birthdate) parts.push(`الميلاد: ${st.birthdate}`);
+          return parts.join(' — ');
+        });
+        this.duplicateWarningMessage = [cleanMsg, ...preview];
+      } else {
+        this.duplicateWarningMessage = cleanMsg;
+      }
+      this.duplicateConfirmDialog = true;
+    },
+    async confirmDuplicateSubmit() {
+      await this.handleSubmit(true);
+    },
+    async handleSubmit(ignoreDuplicationWarning = false) {
       if (this.saving) return;
       const formRef = this.$refs.form;
       if (formRef && !(await formRef.validate()).valid) {
@@ -397,12 +434,16 @@ export default {
       }
       this.saving = true;
       try {
-        const { body, config, hasFiles } = this.buildRequest();
+        const { body, config, hasFiles } = this.buildRequest(ignoreDuplicationWarning);
         const isEdit = Boolean(this.data?.id);
         const url = isEdit ? `api/academic/students/${this.data.id}/` : 'api/academic/students/';
         const resp = isEdit
           ? (hasFiles ? await this.$axios.patch(url, body, config) : await this.$axios.put(url, body, config))
           : await this.$axios.post(url, body, config);
+        if (resp?.data?.code === 'WARNING_DUPLICATE' || resp?.data?.requires_confirmation) {
+          this.openDuplicateWarning(resp.data);
+          return;
+        }
         if (resp?.data?.success === false) {
           this.$alert?.('error', { title: 'تعذر حفظ الطالب', message: resp.data.message || 'فشلت عملية الحفظ في الخادم.' });
           return;
@@ -413,8 +454,16 @@ export default {
         if (this.getData) this.getData();
         this.$emit(isEdit ? 'after-put' : 'after-post', resp?.data?.data || resp?.data);
       } catch (err) {
+        const status = err?.response?.status;
         const errData = err?.response?.data;
-        const msg = errData?.message || errData?.detail || (errData && typeof errData === 'object' ? Object.values(errData).flat().join(' | ') : null) || err?.message || 'حدث خطأ أثناء حفظ بيانات الطالب.';
+        if (status === 409 && (errData?.code === 'WARNING_DUPLICATE' || errData?.requires_confirmation)) {
+          this.openDuplicateWarning(errData);
+          return;
+        }
+        const detailErrors = errData?.details && typeof errData.details === 'object'
+          ? Object.values(errData.details).flat().filter(Boolean).join(' | ')
+          : null;
+        const msg = detailErrors || errData?.message || errData?.detail || (errData && typeof errData === 'object' ? Object.values(errData).flat().join(' | ') : null) || err?.message || 'حدث خطأ أثناء حفظ بيانات الطالب.';
         this.$alert?.('error', { title: 'خطأ في الحفظ', message: msg });
       } finally {
         this.saving = false;
