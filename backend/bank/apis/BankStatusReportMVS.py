@@ -121,14 +121,14 @@ class BankStatusReportMVS(AllMVS):
                     trk = ct.track.name_ar if ct.track else ''
                     track_label = f'{lvl} - {trk}' if (lvl and trk) else (lvl or trk or f'صف #{class_track_id}')
                 allowed_sids = list(
-                    SchoolClassSubject.objects.filter(class_track_id=class_track_id, is_deleted=False, school_subject_id__isnull=False)
+                    SchoolClassSubject.objects.filter(class_track_id=class_track_id, is_active=True, is_deleted=False, school_subject_id__isnull=False)
                     .values_list('school_subject_id', flat=True).distinct()
                 )
                 s_qs = s_qs.filter(id__in=allowed_sids)
             elif stage_val is not None:
                 track_label = f'مرحلة #{stage_val}'
                 allowed_sids = list(
-                    SchoolClassSubject.objects.filter(class_track__level__stage=stage_val, is_deleted=False, school_subject_id__isnull=False)
+                    SchoolClassSubject.objects.filter(class_track__level__stage=stage_val, is_active=True, is_deleted=False, school_subject_id__isnull=False)
                     .values_list('school_subject_id', flat=True).distinct()
                 )
                 s_qs = s_qs.filter(id__in=allowed_sids)

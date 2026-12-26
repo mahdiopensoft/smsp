@@ -1,0 +1,957 @@
+{
+  "schema_version": "1.0",
+  "grade": {
+    "class_track_id": 9,
+    "stage": 2,
+    "level_name_ar": "الصف التاسع",
+    "track_name_ar": "عام"
+  },
+  "subject": {
+    "name_ar": "التربية الإسلامية",
+    "name_en": "Islamic Education",
+    "subject_code": "ISL-09",
+    "is_ministerial": true,
+    "is_detailed": true
+  },
+  "semester": {
+    "order_hint": 1,
+    "name_ar": "الفصل الدراسي الأول",
+    "name_en": "First Semester"
+  },
+  "source_book": "التربية الإسلامية - الصف التاسع من التعليم الأساسي - الجزء الأول (وزارة التربية والتعليم - الجمهورية اليمنية)",
+  "units": [
+    {
+      "order": 1,
+      "name_ar": "الإيمان - الوحدة الأولى: أسماء الله تعالى وصفاته",
+      "name_en": "Faith - Unit 1: Names and Attributes of Allah",
+      "lessons": [
+        {
+          "order": 1,
+          "name_ar": "الإيمان بأسماء الله تعالى وصفاته",
+          "outcome": "أن يبيّن الطالب معنى الإيمان بأسماء الله الحسنى وصفاته العُلى وأثره في تعظيم الله تعالى.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "أيّ من الآيات الآتية تمثّل القاعدة الكلية في إثبات أسماء الله تعالى وصفاته مع تنزيهه عن مشابهة المخلوقين؟",
+              "description": "الآية الجامعة بين التنزيه وإثبات الصفات.",
+              "options": [
+                {"text": "﴿لَيْسَ كَمِثْلِهِ شَيْءٌ وَهُوَ السَّمِيعُ الْبَصِيرُ﴾", "isTrue": true},
+                {"text": "﴿إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ﴾", "isTrue": false},
+                {"text": "﴿قُلْ هُوَ اللَّهُ أَحَدٌ﴾", "isTrue": false},
+                {"text": "﴿وَالْعَصْرِ إِنَّ الْإِنسَانَ لَفِي خُسْرٍ﴾", "isTrue": false}
+              ]
+            },
+            {
+              "questionType": "True/False",
+              "bloomLevel": "فهم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "الإيمان بأسماء الله الحسنى وصفاته يقتضي إثبات ما أثبته الله لنفسه من غير تحريف ولا تمثيل.",
+              "isTrue": true,
+              "answerText": "صح"
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "name_ar": "معاني أسماء الله تعالى وصفاته",
+          "outcome": "أن يربط الطالب بين أسماء الله الحسنى ومعانيها الصحيحة في القرآن الكريم.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Matching",
+              "bloomLevel": "فهم",
+              "difficulty": 2,
+              "defaultMark": 4.0,
+              "expected_time_minutes": 3,
+              "is_suitable_for_deaf_mute": true,
+              "content": "صل كل اسم من أسماء الله الحسنى في العمود الأيمن بمعناه المناسب في العمود الأيسر:",
+              "matching_pairs": [
+                {"left_text": "الخالق", "right_text": "المبدع للشيء على غير مثال سابق", "order": 1},
+                {"left_text": "السميع", "right_text": "الذي لا يخفى عليه صوت مهما خفي", "order": 2},
+                {"left_text": "البصير", "right_text": "الذي يرى كل شيء في السر والعلن", "order": 3},
+                {"left_text": "القدير", "right_text": "كامل القدرة الذي لا يعجزه شيء", "order": 4}
+              ]
+            },
+            {
+              "questionType": "Multiple Choice",
+              "bloomLevel": "تطبيق",
+              "difficulty": 2,
+              "defaultMark": 2.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "اختر جميع الآثار التربوية الصحيحة لاستحضار اسمَي الله تعالى (السميع، البصير) في حياة المسلم:",
+              "options": [
+                {"text": "مراقبة الله في السر والعلن", "isTrue": true},
+                {"text": "البعد عن المعاصي حتى عند غياب الناس", "isTrue": true},
+                {"text": "الاعتماد على الناس في دفع الضر", "isTrue": false},
+                {"text": "الصدق في القول والعمل", "isTrue": true}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "name_ar": "ليس كمثله شيء",
+          "outcome": "أن يفسّر الطالب معنى تنزيه الله تعالى عن مشابهة المخلوقين في ذاته وصفاته.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Fill in the Blanks",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 2.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "قال تعالى: ﴿لَيْسَ [1] شَيْءٌ وَهُوَ السَّمِيعُ [2]﴾.",
+              "blank_answers": [
+                {"blank_index": 1, "accepted_answers": ["كمثله", "كَمِثْلِهِ"]},
+                {"blank_index": 2, "accepted_answers": ["البصير", "الْبَصِيرُ"]}
+              ]
+            },
+            {
+              "questionType": "True/False",
+              "bloomLevel": "تحليل",
+              "difficulty": 2,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "تشترك صفات الخالق مع صفات المخلوقين في الكيفية والحقيقة لأن الأسماء متشابهة لفظاً.",
+              "isTrue": false,
+              "answerText": "خطأ؛ الاتفاق في اللفظ لا يعني التماثل في الحقيقة أو الكيفية."
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "name_ar": "هذا هو الإله",
+          "outcome": "أن يستخلص الطالب صفات الألوهية والربوبية الدالة على استحقاق الله وحده للعبادة.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Essay",
+              "bloomLevel": "تقييم",
+              "difficulty": 3,
+              "defaultMark": 4.0,
+              "expected_time_minutes": 5,
+              "is_suitable_for_deaf_mute": false,
+              "content": "بيّن في ضوء ما درست من صفات الله تعالى لماذا لا يستحق غير الله العبادة، مع ذكر دليل واحد من القرآن الكريم.",
+              "answerText": "لأن الله وحده هو الخالق الرازق المدبّر لكل شؤون الكون، المتصف بصفات الكمال المطلق والمنزّه عن النقص، وغيره مخلوق عاجز محتاج إليه. والدليل: ﴿ذَلِكُمُ اللَّهُ رَبُّكُمْ لَا إِلَهَ إِلَّا هُوَ خَالِقُ كُلِّ شَيْءٍ فَاعْبُدُوهُ﴾."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 2,
+      "name_ar": "الإيمان - الوحدة الثانية: الإعجاز في القرآن",
+      "name_en": "Faith - Unit 2: Miraculous Nature of the Quran",
+      "lessons": [
+        {
+          "order": 1,
+          "name_ar": "الإعجاز في القرآن الكريم",
+          "outcome": "أن يعرّف الطالب الإعجاز القرآني ويعدّد وجوهه الرئيسية.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "يُقصد بإعجاز القرآن الكريم:",
+              "options": [
+                {"text": "عجز الإنس والجن عن الإتيان بمثله مع التحدي", "isTrue": true},
+                {"text": "نزوله دفعة واحدة في ليلة واحدة", "isTrue": false},
+                {"text": "كثرة عدد آياته فقط", "isTrue": false},
+                {"text": "كتابته بالخط العثماني", "isTrue": false}
+              ]
+            },
+            {
+              "questionType": "Multiple Choice",
+              "bloomLevel": "فهم",
+              "difficulty": 2,
+              "defaultMark": 2.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "اختر جميع وجوه الإعجاز الثابتة في القرآن الكريم:",
+              "options": [
+                {"text": "الإعجاز البياني واللغوي", "isTrue": true},
+                {"text": "الإعجاز العلمي والكوني", "isTrue": true},
+                {"text": "الإعجاز التشريعي والتربوي", "isTrue": true},
+                {"text": "الإعجاز الإخباري بالغيب", "isTrue": true}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "name_ar": "القرآن الكريم يسبق العلوم الحديثة",
+          "outcome": "أن يستدل الطالب بأمثلة من القرآن الكريم على الإعجاز العلمي.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Case Study",
+              "bloomLevel": "تحليل",
+              "difficulty": 2,
+              "defaultMark": 3.0,
+              "expected_time_minutes": 4,
+              "is_suitable_for_deaf_mute": false,
+              "content": "تأمّل قوله تعالى: ﴿وَجَعَلْنَا مِنَ الْمَاءِ كُلَّ شَيْءٍ حَيٍّ﴾، ثم أجب عن الأسئلة الفرعية الآتية:",
+              "sub_questions": [
+                {
+                  "order": 1,
+                  "sub_mark": 1.0,
+                  "questionType": "Single Choice",
+                  "bloomLevel": "فهم",
+                  "difficulty": 1,
+                  "content": "الحقيقة العلمية التي تشير إليها الآية الكريمة هي:",
+                  "options": [
+                    {"text": "الماء أساس تركيب الكائنات الحية واستمرار حياتها", "isTrue": true},
+                    {"text": "الكواكب تدور في أفلاك بيضاوية", "isTrue": false},
+                    {"text": "الحديد عنصر ثقيل", "isTrue": false},
+                    {"text": "السحاب يتكون من غاز الأكسجين فقط", "isTrue": false}
+                  ]
+                },
+                {
+                  "order": 2,
+                  "sub_mark": 2.0,
+                  "questionType": "Essay",
+                  "bloomLevel": "تقييم",
+                  "difficulty": 2,
+                  "content": "ما دلالة ذكر هذه الحقيقة في القرآن قبل اكتشافها بالأجهزة الحديثة؟",
+                  "answerText": "تدل على أن القرآن كلام الله الخالق العليم بكل شيء، وتقوّي يقين المؤمن بصدق الرسالة المحمدية."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "name_ar": "القرآن الكريم كتاب الهداية الأعظم",
+          "outcome": "أن يوضح الطالب كيف يحقق القرآن الهداية الشاملة للإنسان في دنياه وآخرته.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "فهم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "القرآن الكريم كتاب هداية يقتصر أثره على الجانب التعبدي دون تنظيم المعاملات والأخلاق.",
+              "isTrue": false,
+              "answerText": "خطأ؛ القرآن منهج شامل يهدي للتي هي أقوم في العقيدة والعبادة والأخلاق والمعاملات."
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "name_ar": "اقرأ كتاب الله",
+          "outcome": "أن يطبّق الطالب آداب تلاوة القرآن الكريم وتدبّره في حياته اليومية.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Essay",
+              "bloomLevel": "ابتكار",
+              "difficulty": 2,
+              "defaultMark": 3.0,
+              "expected_time_minutes": 4,
+              "is_suitable_for_deaf_mute": false,
+              "content": "اقترح خطة عملية أسبوعية لطالب في الصف التاسع تجمع بين تلاوة القرآن وتدبّر معانيه والعمل بما فيه.",
+              "answerText": "تخصيص ورد يومي ثابت بعد الفجر مع قراءة تفسير مختصر لثلاث آيات يومياً، واستخلاص قيمة أخلاقية واحدة لتطبيقها خلال اليوم، ومراجعة الحفظ في نهاية الأسبوع."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 3,
+      "name_ar": "الفقه - الوحدة الأولى: الحج",
+      "name_en": "Fiqh - Unit 1: Hajj",
+      "lessons": [
+        {
+          "order": 1,
+          "name_ar": "مكانة الحج في الإسلام",
+          "outcome": "أن يذكر الطالب حكم الحج ومكانته بين أركان الإسلام.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "ترتيب الحج بين أركان الإسلام الخمسة هو الركن:",
+              "options": [
+                {"text": "الخامس", "isTrue": true},
+                {"text": "الثالث", "isTrue": false},
+                {"text": "الرابع", "isTrue": false},
+                {"text": "الثاني", "isTrue": false}
+              ]
+            },
+            {
+              "questionType": "True/False",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "الحج واجب على كل مسلم مستطيع في العمر مرة واحدة.",
+              "isTrue": true,
+              "answerText": "صح"
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "name_ar": "مواقيت الحج وشروط وجوبه",
+          "outcome": "أن يميّز الطالب بين المواقيت الزمنية والمكانية وشروط وجوب الحج.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "فهم",
+              "difficulty": 2,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "الميقات المكاني لإحرام أهل اليمن ومن جاء من جهتهم هو:",
+              "options": [
+                {"text": "يلملم", "isTrue": true},
+                {"text": "ذو الحليفة", "isTrue": false},
+                {"text": "الجحفة", "isTrue": false},
+                {"text": "قرن المنازل", "isTrue": false}
+              ]
+            },
+            {
+              "questionType": "Matching",
+              "bloomLevel": "فهم",
+              "difficulty": 2,
+              "defaultMark": 4.0,
+              "expected_time_minutes": 3,
+              "is_suitable_for_deaf_mute": true,
+              "content": "صل كل ميقات مكاني بالجهة التي يحرم أهله منه:",
+              "matching_pairs": [
+                {"left_text": "يلملم", "right_text": "أهل اليمن", "order": 1},
+                {"left_text": "ذو الحليفة", "right_text": "أهل المدينة المنورة", "order": 2},
+                {"left_text": "الجحفة", "right_text": "أهل الشام ومصر والمغرب", "order": 3},
+                {"left_text": "ذات عرق", "right_text": "أهل العراق", "order": 4}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "name_ar": "أركان الحج",
+          "outcome": "أن يعدّد الطالب أركان الحج الأساسية ويبيّن أثر ترك أحدها.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Multiple Choice",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 2.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "اختر جميع أركان الحج التي لا يصح الحج بدونها:",
+              "options": [
+                {"text": "الإحرام", "isTrue": true},
+                {"text": "الوقوف بعرفة", "isTrue": true},
+                {"text": "طواف الإفاضة", "isTrue": true},
+                {"text": "المبيت بمزدلفة (واجب وليس ركناً)", "isTrue": false}
+              ]
+            },
+            {
+              "questionType": "True/False",
+              "bloomLevel": "تحليل",
+              "difficulty": 2,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "من ترك ركناً من أركان الحج يصح حجه ويكفي عنه ذبح هدي فقط.",
+              "isTrue": false,
+              "answerText": "خطأ؛ لا يصح الحج عند ترك ركن من أركانه، والواجب هو الذي يُجبر بالدم."
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "name_ar": "محظورات الإحرام",
+          "outcome": "أن يحدد الطالب ما يحرم على المُحرم فعله أثناء الإحرام.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "تطبيق",
+              "difficulty": 2,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "أيّ من الأفعال الآتية يُعدّ من محظورات الإحرام الخاصة بالرجال؟",
+              "options": [
+                {"text": "لبس المخيط وتغطية الرأس بملاصق", "isTrue": true},
+                {"text": "الاستحمام والاغتسال بغير طِيب", "isTrue": false},
+                {"text": "الاستظلال بالمظلة أو السيارة", "isTrue": false},
+                {"text": "التلفظ بالتلبية", "isTrue": false}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 5,
+          "name_ar": "واجبات الحج",
+          "outcome": "أن يفرّق الطالب بين أركان الحج وواجباته.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Fill in the Blanks",
+              "bloomLevel": "فهم",
+              "difficulty": 2,
+              "defaultMark": 2.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "من ترك [1] من واجبات الحج صحّ حجه وعليه [2] (ذبح شاة).",
+              "blank_answers": [
+                {"blank_index": 1, "accepted_answers": ["واجباً", "واجبا", "واجب"]},
+                {"blank_index": 2, "accepted_answers": ["دم", "فدية", "هدي"]}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 6,
+          "name_ar": "كيفية أداء مناسك الحج",
+          "outcome": "أن يرتّب الطالب مناسك الحج وفق تسلسلها الزمني الصحيح.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Ordering",
+              "bloomLevel": "تطبيق",
+              "difficulty": 2,
+              "defaultMark": 4.0,
+              "expected_time_minutes": 3,
+              "is_suitable_for_deaf_mute": true,
+              "content": "رتّب أعمال الحج الآتية حسب تسلسلها الزمني الصحيح:",
+              "ordering_items": [
+                {"text": "الإحرام من الميقات والتوجه إلى منى في يوم التروية", "correct_position": 1},
+                {"text": "الوقوف بعرفة في اليوم التاسع من ذي الحجة", "correct_position": 2},
+                {"text": "المبيت بمزدلفة ليلة العاشر وجمع الحصيات", "correct_position": 3},
+                {"text": "رمي جمرة العقبة يوم النحر ثم طواف الإفاضة", "correct_position": 4}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 7,
+          "name_ar": "أنواع الحج",
+          "outcome": "أن يقارن الطالب بين الإفراد والقران والتمتع.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "فهم",
+              "difficulty": 2,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "نوع الحج الذي يُحرم فيه الحاج بالعمرة وحدها في أشهر الحج ثم يتحلل منها ثم يُحرم بالحج هو:",
+              "options": [
+                {"text": "التمتع", "isTrue": true},
+                {"text": "الإفراد", "isTrue": false},
+                {"text": "القران", "isTrue": false},
+                {"text": "البدل", "isTrue": false}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 8,
+          "name_ar": "العمرة والزيارة",
+          "outcome": "أن يبيّن الطالب أركان العمرة والفرق بينها وبين الحج.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "يُشترط في العمرة الوقوف بعرفة كما يُشترط في الحج.",
+              "isTrue": false,
+              "answerText": "خطأ؛ لا يوجد في العمرة وقوف بعرفة ولا مبيت بمنى أو مزدلفة."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 4,
+      "name_ar": "الحديث - الوحدة الأولى: الحديث",
+      "name_en": "Hadith - Unit 1: Prophetic Traditions",
+      "lessons": [
+        {
+          "order": 1,
+          "name_ar": "أثر الجليس في سلوك الإنسان",
+          "outcome": "أن يستخلص الطالب أثر الجليس الصالح وجليس السوء من الحديث الشريف.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "فهم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "شبّه النبي ﷺ الجليس الصالح في الحديث الشريف بـ:",
+              "options": [
+                {"text": "حامل المسك", "isTrue": true},
+                {"text": "نافخ الكير", "isTrue": false},
+                {"text": "التاجر البخيل", "isTrue": false},
+                {"text": "الزارع المتكاسل", "isTrue": false}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "name_ar": "حرمة المسلم",
+          "outcome": "أن يوضّح الطالب حرمة دم المسلم وماله وعرضه.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Multiple Choice",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 2.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "بحسب الحديث «كل المسلم على المسلم حرام»، اختر الأشياء المحرَّمة التي نصّ عليها الحديث:",
+              "options": [
+                {"text": "دمه", "isTrue": true},
+                {"text": "ماله", "isTrue": true},
+                {"text": "عرضه", "isTrue": true},
+                {"text": "مناصحته بالحق", "isTrue": false}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "name_ar": "أكبر الكبائر",
+          "outcome": "أن يعدّد الطالب أكبر الكبائر الواردة في الحديث الشريف.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Ordering",
+              "bloomLevel": "تذكر",
+              "difficulty": 2,
+              "defaultMark": 3.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "رتّب أكبر الكبائر الثلاث حسب ورودها في حديث النبي ﷺ «ألا أنبئكم بأكبر الكبائر»:",
+              "ordering_items": [
+                {"text": "الإشراك بالله", "correct_position": 1},
+                {"text": "عقوق الوالدين", "correct_position": 2},
+                {"text": "قول الزور أو شهادة الزور", "correct_position": 3}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "name_ar": "النهي عن الغيبة",
+          "outcome": "أن يعرّف الطالب الغيبة ويبيّن خطورتها الاجتماعية.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "فهم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "تعريف الغيبة في الحديث الشريف هو:",
+              "options": [
+                {"text": "ذكرك أخاك بما يكره في غيابه وإن كان فيه", "isTrue": true},
+                {"text": "إرشاد أخيك إلى الصواب في وجهه بلطف", "isTrue": false},
+                {"text": "نقل الخير والمودة بين الناس", "isTrue": false},
+                {"text": "الاعتذار عن الخطأ", "isTrue": false}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 5,
+          "name_ar": "النهي عن التشبه",
+          "outcome": "أن يبيّن الطالب المقصود بالنهي عن التشبه في الحديث الشريف.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "فهم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "نهى الإسلام عن تشبه الرجال بالنساء والنساء بالرجال حفاظاً على الفطرة السليمة والهوية.",
+              "isTrue": true,
+              "answerText": "صح"
+            }
+          ]
+        },
+        {
+          "order": 6,
+          "name_ar": "حق الطريق",
+          "outcome": "أن يطبّق الطالب آداب الجلوس في الطريق كما أرشد النبي ﷺ.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Multiple Choice",
+              "bloomLevel": "تطبيق",
+              "difficulty": 2,
+              "defaultMark": 2.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "اختر جميع حقوق الطريق التي وردت في الحديث الشريف:",
+              "options": [
+                {"text": "غضّ البصر", "isTrue": true},
+                {"text": "كفّ الأذى", "isTrue": true},
+                {"text": "ردّ السلام", "isTrue": true},
+                {"text": "إغلاق الممر أمام المارة", "isTrue": false}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 7,
+          "name_ar": "الكبر",
+          "outcome": "أن يعرّف الطالب الكِبر بمعناه النبوي ويميزه عن التواضع.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Fill in the Blanks",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 2.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "عرّف النبي ﷺ الكبر بقوله: «الكبر [1] الحق و[2] الناس».",
+              "blank_answers": [
+                {"blank_index": 1, "accepted_answers": ["بطر", "بَطَرُ"]},
+                {"blank_index": 2, "accepted_answers": ["غمط", "غَمْطُ"]}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 8,
+          "name_ar": "من سنن الفطرة",
+          "outcome": "أن يعدّد الطالب سنن الفطرة ويبيّن أثرها في النظافة والصحة.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "تقليم الأظافر وتنظيف الأسنان من سنن الفطرة التي دعا إليها الإسلام.",
+              "isTrue": true,
+              "answerText": "صح"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 5,
+      "name_ar": "السيرة - الوحدة الأولى: الفتح الأعظم",
+      "name_en": "Seerah - Unit 1: The Great Victory",
+      "lessons": [
+        {
+          "order": 1,
+          "name_ar": "صلح الحديبية",
+          "outcome": "أن يحلل الطالب أسباب صلح الحديبية ونتائجه الإيجابية على الدعوة.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "وقع صلح الحديبية بين المسلمين وقريش في السنة:",
+              "options": [
+                {"text": "السادسة للهجرة", "isTrue": true},
+                {"text": "الثانية للهجرة", "isTrue": false},
+                {"text": "الثامنة للهجرة", "isTrue": false},
+                {"text": "العاشرة للهجرة", "isTrue": false}
+              ]
+            },
+            {
+              "questionType": "Essay",
+              "bloomLevel": "تحليل",
+              "difficulty": 2,
+              "defaultMark": 3.0,
+              "expected_time_minutes": 4,
+              "is_suitable_for_deaf_mute": false,
+              "content": "علّل تسمية صلح الحديبية في القرآن الكريم «فتحاً مبيناً» رغم أن بعض بنوده بدت ظاهرة القسوة على المسلمين.",
+              "answerText": "لأنه حقق هدنة أتاحت نشر الدعوة بحرية وأمان، واعترفت قريش بالمسلمين كقوة رسمية، ودخل في الإسلام خلال عامين أكثر مما دخل منذ بداية الدعوة."
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "name_ar": "مخاطبة العالم بالدعوة الإسلامية",
+          "outcome": "أن يستنتج الطالب عالمية الرسالة الإسلامية من رسائل النبي ﷺ للملوك.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "فهم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "وجّه النبي ﷺ رسائل الدعوة إلى ملوك وحكام العالم مثل هرقل وكسرى والمقوقس بعد صلح الحديبية.",
+              "isTrue": true,
+              "answerText": "صح"
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "name_ar": "فتح مكة",
+          "outcome": "أن يبيّن الطالب سبب فتح مكة ومظهر الرحمة النبوية يوم الفتح.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "كان فتح مكة في شهر رمضان من السنة:",
+              "options": [
+                {"text": "الثامنة للهجرة", "isTrue": true},
+                {"text": "الخامسة للهجرة", "isTrue": false},
+                {"text": "السادسة للهجرة", "isTrue": false},
+                {"text": "الرابعة للهجرة", "isTrue": false}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "name_ar": "غزوة حنين",
+          "outcome": "أن يستخلص الطالب الدرس الإيماني من غزوة حنين حول عدم الاغترار بالكثرة.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Essay",
+              "bloomLevel": "تقييم",
+              "difficulty": 2,
+              "defaultMark": 3.0,
+              "expected_time_minutes": 4,
+              "is_suitable_for_deaf_mute": false,
+              "content": "استخلص أهم درس تربوي من تراجع بعض المسلمين في بداية غزوة حنين ثم ثباتهم وتحقيق النصر.",
+              "answerText": "النصر من عند الله وحده وليس بمجرد كثرة العدد والعدة، كما أن ثبات القيادة والإيمان الصادق يردان الصف ويحقّقان التوازن والنصر."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 6,
+      "name_ar": "السيرة - الوحدة الثانية: مواجهة الكيد اليهودي",
+      "name_en": "Seerah - Unit 2: Confronting Plots",
+      "lessons": [
+        {
+          "order": 1,
+          "name_ar": "الوجود اليهودي في جزيرة العرب",
+          "outcome": "أن يصف الطالب أوضاع القبائل اليهودية في المدينة قبل الإسلام.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Multiple Choice",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 2.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "اختر أسماء القبائل اليهودية الثلاث التي سكنت المدينة المنورة عند قدوم النبي ﷺ:",
+              "options": [
+                {"text": "بنو قينقاع", "isTrue": true},
+                {"text": "بنو النضير", "isTrue": true},
+                {"text": "بنو قريظة", "isTrue": true},
+                {"text": "ثقيف", "isTrue": false}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "name_ar": "موقف اليهود من الإسلام والمسلمين",
+          "outcome": "أن يحلّل الطالب أسباب نقض اليهود للعهود مع الدولة الإسلامية.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "فهم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "أقرّ النبي ﷺ ليهود المدينة حقوقهم وأمنهم في وثيقة المدينة بشرط الوفاء بالعهد وعدم الخيانة.",
+              "isTrue": true,
+              "answerText": "صح"
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "name_ar": "إجلاء اليهود من المدينة",
+          "outcome": "أن يرتّب الطالب وقائع إجلاء القبائل اليهودية التي نقضت العهد.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Ordering",
+              "bloomLevel": "تذكر",
+              "difficulty": 2,
+              "defaultMark": 3.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "رتّب إخراج القبائل اليهودية الثلاث بسبب نقضها للعهد حسب الترتيب الزمني:",
+              "ordering_items": [
+                {"text": "بنو قينقاع (بعد غزوة بدر)", "correct_position": 1},
+                {"text": "بنو النضير (بعد غزوة أحد)", "correct_position": 2},
+                {"text": "بنو قريظة (بعد غزوة الخندق)", "correct_position": 3}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "name_ar": "القضاء على مراكز التآمر في خيبر",
+          "outcome": "أن يوضح الطالب أسباب ونتائج غزوة خيبر في السنة السابعة للهجرة.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "وقعت غزوة خيبر في السنة:",
+              "options": [
+                {"text": "السابعة للهجرة", "isTrue": true},
+                {"text": "الثالثة للهجرة", "isTrue": false},
+                {"text": "الخامسة للهجرة", "isTrue": false},
+                {"text": "التاسعة للهجرة", "isTrue": false}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 7,
+      "name_ar": "السيرة - الوحدة الثالثة: من أعلام الهدى",
+      "name_en": "Seerah - Unit 3: Role Models",
+      "lessons": [
+        {
+          "order": 1,
+          "name_ar": "أسيد بن حضير",
+          "outcome": "أن يذكر الطالب أبرز مواقف الصحابي الجليل أسيد بن حضير رضي الله عنه.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "أسلم أسيد بن حضير على يد مصعب بن عمير وكان من نقباء الأنصار يوم العقبة.",
+              "isTrue": true,
+              "answerText": "صح"
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "name_ar": "أم حرام بنت ملحان",
+          "outcome": "أن يستنتج الطالب مكانة المرأة الصحابية في الجهاد ونشر الخير من سيرة أم حرام بنت ملحان.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "فهم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "بشّر النبي ﷺ الصحابية أم حرام بنت ملحان بالمشاركة مع:",
+              "options": [
+                {"text": "أول جيش يركب البحر في سبيل الله", "isTrue": true},
+                {"text": "هجرة الحبشة الأولى فقط", "isTrue": false},
+                {"text": "غزوة بدر", "isTrue": false},
+                {"text": "سرية مؤتة", "isTrue": false}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

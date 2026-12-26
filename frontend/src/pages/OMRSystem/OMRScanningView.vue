@@ -443,9 +443,13 @@
                         <span class="font-mono font-weight-bold text-body-2">{{ item.model_code || 'A' }}</span>
                       </template>
 
-                      <!-- المدرسة / المركز -->
+                      <!-- المدرسة -->
                       <template v-else-if="key === 'school_name'">
-                        <span class="text-body-2">{{ item.school_name || currentEnvelope.examCenter || '-' }}</span>
+                        <span class="text-body-2">{{ item.school_name || '-' }}</span>
+                      </template>
+                      <!-- المركز الامتحاني -->
+                      <template v-else-if="key === 'center_name'">
+                        <span class="text-body-2">{{ item.center_name ? (item.center_code ? `${item.center_name} (${item.center_code})` : item.center_name) : '-' }}</span>
                       </template>
 
                       <!-- حالة سحب الورقة بالماسح (ديناميكية لحظية) -->
@@ -1213,7 +1217,7 @@ import api from '@/services/omr/client.js'
 import { submissionsAPI, gradebookAPI } from '@/services/omr/endpoints'
 import { examsService } from '@/services/examsService'
 import OMRTelemetryMonitor from './components/OMRTelemetryMonitor.vue'
-import { SCAN_STATUS_LABELS, mapSubmissionToSheet, getEnvelopeCenterKey, buildEnvelopeCenterOptions, filterStudentsByCenter, filterSubmissionsByCenterSeats, filterSubmissionsByEnvelope, mergeDisplaySheets, formatFailureLabel } from './utils/omrScanningHydration'
+import { SCAN_STATUS_LABELS, mapSubmissionToSheet, getEnvelopeCenterKey, buildEnvelopeCenterOptions, filterStudentsByCenter, filterStudentsByEnvelope, filterSubmissionsByCenterSeats, filterSubmissionsByEnvelope, mergeDisplaySheets, formatFailureLabel } from './utils/omrScanningHydration'
 
 export default {
   name: 'OMRScanningView',
@@ -1809,7 +1813,7 @@ export default {
       }
     }
     const scopedSavedSubmissions = computed(() => {
-      if (selectedRealEnvelope.value) return filterSubmissionsByEnvelope(savedSubmissions.value, selectedRealEnvelope.value)
+      if (selectedRealEnvelope.value) return filterSubmissionsByEnvelope(savedSubmissions.value, selectedRealEnvelope.value, registeredStudents.value)
       if (selectedEnvelopeCenterId.value && selectedEnvelopeCenterId.value !== 'all') {
         return filterSubmissionsByCenterSeats(savedSubmissions.value, registeredStudents.value)
       }
@@ -1873,7 +1877,8 @@ export default {
       { title: 'رقم الجلوس', key: 'seat_number', sortable: true, width: '130px' },
       { title: 'اسم الطالب المقيد بالحافظة', key: 'student_name', sortable: true },
       { title: 'النموذج المخصص', key: 'model_code', sortable: false, width: '120px', align: 'center' },
-      { title: 'المدرسة / المركز', key: 'school_name', sortable: false },
+      { title: 'المركز الامتحاني', key: 'center_name', sortable: true },
+      { title: 'المدرسة', key: 'school_name', sortable: true },
       { title: 'حالة سحب الورقة بالماسح', key: 'scan_status', sortable: false, width: '200px', align: 'center' },
       { title: 'النتيجة', key: 'student_score', sortable: false, width: '110px', align: 'center' },
     ])
@@ -2084,17 +2089,8 @@ export default {
         currentEnvelope.expectedCount = Number(env.students_count || 0)
         currentEnvelope.absentCount = 0
 
-        // Filter registered students to this real envelope's exact seat range [seat_from .. seat_to]
-        const sFrom = Number(env.seat_from)
-        const sTo = Number(env.seat_to)
-        if (!Number.isNaN(sFrom) && !Number.isNaN(sTo) && sFrom > 0 && sTo >= sFrom) {
-          registeredStudents.value = allExamRegisteredStudents.value.filter((st) => {
-            const seat = Number(st.seat_number)
-            return !Number.isNaN(seat) && seat >= sFrom && seat <= sTo
-          })
-        } else {
-          registeredStudents.value = [...allExamRegisteredStudents.value]
-        }
+        // Filter registered students strictly by real envelope membership (FK), not overlapping seat range
+        registeredStudents.value = filterStudentsByEnvelope(allExamRegisteredStudents.value, env)
       } else if (selectedEnvelopeCenterId.value && selectedEnvelopeCenterId.value !== 'all') {
         const envs = filteredRealEnvelopes.value
         registeredStudents.value = filterStudentsByCenter(allExamRegisteredStudents.value, selectedEnvelopeCenterId.value, envs)

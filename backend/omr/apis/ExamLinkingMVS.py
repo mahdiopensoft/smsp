@@ -651,7 +651,7 @@ class ExamLinkingMVS(AllMVS):
         st_qs = StudentExamRegistration.objects.filter(
             examVersion__exam=exam, is_deleted=False
         ).select_related(
-            'student_profile__organization', 'student_profile__directorate', 'student_profile__exam_center', 'exam_center', 'committee', 'student', 'examVersion'
+            'student_profile__organization', 'student_profile__directorate', 'student_profile__exam_center', 'exam_center', 'committee', 'envelope', 'student', 'examVersion'
         )
 
         center_ids, center_tokens = parse_center_filters(request)
@@ -694,6 +694,7 @@ class ExamLinkingMVS(AllMVS):
             'id', 'seatNumber', 'secretNumber', 'isPresent', 'is_printed', 'printed_at', 'print_batch',
             'exam_center__id', 'exam_center__name_ar', 'exam_center__code',
             'committee__id', 'committee__name',
+            'envelope__id', 'envelope__envelope_code',
             'student_profile__name_ar', 'student_profile__organization__name_ar', 'student_profile__organization__id',
             'student_profile__exam_center__id', 'student_profile__exam_center__name_ar', 'student_profile__exam_center__code',
             'student_profile__directorate__name_ar',
@@ -734,6 +735,8 @@ class ExamLinkingMVS(AllMVS):
                 "center_code": c_info["center_code"],
                 "committee_id": c_info["committee_id"],
                 "committee_name": c_info["committee_name"],
+                "envelope_id": reg.envelope_id,
+                "envelope_code": reg.envelope.envelope_code if reg.envelope else None,
                 "governorate": gov_name,
                 "directorate": st_dir,
                 "is_present": reg.isPresent,
@@ -835,12 +838,14 @@ class ExamLinkingMVS(AllMVS):
             'student_profile__directorate',
             'exam_center',
             'committee',
+            'envelope',
             'student',
             'examVersion'
         ).only(
             'id', 'seatNumber', 'secretNumber', 'isPresent', 'is_printed', 'printed_at', 'print_batch',
             'exam_center__id', 'exam_center__name_ar', 'exam_center__code',
             'committee__id', 'committee__name',
+            'envelope__id', 'envelope__envelope_code',
             'student_profile__name_ar', 'student_profile__organization__name_ar', 'student_profile__organization__id',
             'student_profile__exam_center__id', 'student_profile__exam_center__name_ar', 'student_profile__exam_center__code',
             'student_profile__directorate__name_ar',
@@ -986,6 +991,8 @@ class ExamLinkingMVS(AllMVS):
                 "center_code": c_info["center_code"],
                 "committee_id": c_info["committee_id"],
                 "committee_name": c_info["committee_name"],
+                "envelope_id": reg.envelope_id,
+                "envelope_code": reg.envelope.envelope_code if reg.envelope else None,
                 "governorate": gov_name or None,
                 "directorate": dir_name,
                 "is_present": reg.isPresent,

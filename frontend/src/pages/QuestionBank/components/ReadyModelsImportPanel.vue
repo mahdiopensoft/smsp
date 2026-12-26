@@ -85,7 +85,7 @@
               <auto-list
                 v-model="meta.year"
                 name="AcademicYear"
-                label="العام الدراسي *"
+                label="العام الدراسي"
                 cols="12"
                 :add="false"
                 :rules="[$required]"
@@ -117,7 +117,7 @@
                   v-model="meta.subject"
                   name="SchoolSubject"
                   :param="schoolSubjectParam"
-                  label="المادة الدراسية *"
+                  label="المادة الدراسية"
                   cols="12"
                   :add="false"
                   :rules="[$required]"
@@ -158,7 +158,7 @@
                   v-model="meta.semester_subject"
                   name="SemesterSubject"
                   :param="meta.specialization"
-                  label="المقرر الدراسي *"
+                  label="المقرر الدراسي"
                   cols="12"
                   :add="false"
                   :rules="[$required]"
@@ -206,7 +206,7 @@
                   v-model="meta.institute_subject"
                   name="InstituteSubject"
                   :param="meta.institute_curriculum"
-                  label="المادة التدريبية *"
+                  label="المادة التدريبية"
                   cols="12"
                   :add="false"
                   :rules="[$required]"
@@ -1227,7 +1227,7 @@
 
 <script>
 import { examsService } from '@/services/examsService'
-import { pickDirectoryFiles, triggerWebkitDirectoryInput } from '@/utils/directoryPicker'
+import { pickDirectoryFiles, readDroppedEntries, triggerWebkitDirectoryInput } from '@/utils/directoryPicker'
 import settings from '../../../../settings'
 
 export default {
@@ -1830,10 +1830,14 @@ export default {
 
     async triggerFolderPicker() {
       if (this.parsing) return
-      const picked = await pickDirectoryFiles()
+      let skippedDirs = []
+      const picked = await pickDirectoryFiles((list) => { skippedDirs = list })
       if (picked === null) {
         triggerWebkitDirectoryInput(this.$refs.folderInput)
         return
+      }
+      if (skippedDirs.length) {
+        this.notify(`تخطّى المتصفح (${skippedDirs.length}) مجلداً/ملفاً بسبب علامات اتجاه خفية (\\u200f) أو صلاحيات القراءة. يُنصح بضغط المجلد كملف ZIP ورفعه.`, 'warning')
       }
       if (!picked.length) return
       const allowedExt = /\.(xls|xlsx|xlsm|png|jpg|jpeg|gif|bmp|webp|zip)$/i
@@ -1882,12 +1886,44 @@ export default {
         this.notify('لم يتم العثور على ملفات Excel أو صور داخل المجلد المختار.', 'warning')
         return
       }
+      if (filtered.length > 2000) {
+        this.notify(`المجلد يحتوي على (${filtered.length}) ملفاً وهو يتجاوز الحد الأقصى للدفعة الواحدة (2000). يرجى تقسيم المجلد أو ضغطه في ملف ZIP.`, 'warning')
+        return
+      }
+      const foldersSeen = new Set()
+      filtered.forEach(f => {
+        const parts = String(f.webkitRelativePath || '').split('/').filter(Boolean)
+        if (parts.length >= 2) foldersSeen.add(parts.slice(0, 2).join('/'))
+      })
+      const skippedCount = allFiles.length - filtered.length
+      if (skippedCount > 0) {
+        this.notify(`تم تجاهل (${skippedCount}) ملفاً غير مدعوم أو مؤقت داخل المجلد؛ سيتم فحص (${filtered.length}) ملفاً من (${foldersSeen.size || 1}) مجلد.`, 'info')
+      }
       this.importMode = 'ministry_package'
       this.processFiles(filtered, null, true)
     },
 
-    onFilesDropped(e) {
+    async onFilesDropped(e) {
       this.isDragOver = false
+      let skippedDirs = []
+      const droppedEntries = await readDroppedEntries(e.dataTransfer, (list) => { skippedDirs = list })
+      if (droppedEntries) {
+        if (skippedDirs.length) {
+          this.notify(`تخطّى المتصفح (${skippedDirs.length}) مجلداً/ملفاً بسبب علامات اتجاه خفية (\\u200f) أو صلاحيات القراءة. يُنصح بضغط المجلد كملف ZIP.`, 'warning')
+        }
+        const allowedExt = /\.(xls|xlsx|xlsm|png|jpg|jpeg|gif|bmp|webp|zip)$/i
+        const filtered = droppedEntries.filter(({ file }) => {
+          const name = file.name || ''
+          return !name.startsWith('~$') && !name.startsWith('.') && allowedExt.test(name)
+        })
+        if (!filtered.length) {
+          this.notify('لم يتم العثور على ملفات Excel أو صور داخل المجلد المسحوب.', 'warning')
+          return
+        }
+        this.importMode = 'ministry_package'
+        await this.processFiles(filtered.map(i => i.file), null, true, filtered.map(i => i.relativePath))
+        return
+      }
       const files = Array.from(e.dataTransfer?.files || [])
       if (files.length) this.processFiles(files)
     },

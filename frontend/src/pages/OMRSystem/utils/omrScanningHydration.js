@@ -116,9 +116,37 @@ export function filterSubmissionsByCenterSeats(submissions, centerStudents) {
   return seatSet.size > 0 ? all.filter((s) => seatSet.has(String(s?.seat_number || '').trim())) : []
 }
 
-export function filterSubmissionsByEnvelope(submissions, env) {
+export function filterStudentsByEnvelope(students, env) {
+  const all = Array.isArray(students) ? students : []
+  if (!env) return all
+  const envId = env.id != null && env.id !== '' ? String(env.id) : ''
+  const envCode = String(env.envelope_code || '').trim()
+  const hasEnvelopeLinks = all.some((st) => st?.envelope_id != null || Boolean(st?.envelope_code))
+  if (hasEnvelopeLinks) {
+    return all.filter((st) => {
+      if (envId && st?.envelope_id != null && String(st.envelope_id) === envId) return true
+      return Boolean(envCode && st?.envelope_code && String(st.envelope_code).trim() === envCode)
+    })
+  }
+  const cKey = getEnvelopeCenterKey(env)
+  const centerPool = cKey ? filterStudentsByCenter(all, cKey, [env]) : all
+  const sFrom = Number(env.seat_from)
+  const sTo = Number(env.seat_to)
+  if (!Number.isNaN(sFrom) && !Number.isNaN(sTo) && sFrom > 0 && sTo >= sFrom) {
+    return centerPool.filter((st) => {
+      const seat = Number(st.seat_number)
+      return !Number.isNaN(seat) && seat >= sFrom && seat <= sTo
+    })
+  }
+  return centerPool
+}
+
+export function filterSubmissionsByEnvelope(submissions, env, envelopeStudents = []) {
   const all = Array.isArray(submissions) ? submissions : []
   if (!env) return all
+  if (Array.isArray(envelopeStudents) && envelopeStudents.length > 0) {
+    return filterSubmissionsByCenterSeats(all, envelopeStudents)
+  }
   const sFrom = Number(env.seat_from)
   const sTo = Number(env.seat_to)
   if (!Number.isNaN(sFrom) && !Number.isNaN(sTo) && sFrom > 0 && sTo >= sFrom) {

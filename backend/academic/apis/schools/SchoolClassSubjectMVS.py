@@ -2,7 +2,7 @@ from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from academic.choices.school_choices import normalize_stage_value
 from academic.models.schools.SchoolClassSubject import SchoolClassSubject
 from academic.serializers.schools.SchoolClassSubject import SchoolClassSubjectSerializer
-from django.db.models import Q
+from django.db.models import Q, PROTECT
 from django.db import transaction
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -29,6 +29,19 @@ def _parse_bool_param(val):
     if val in (False, 'false', 'False', 0, '0'):
         return False
     return None
+
+
+def _get_class_subject_blockers(rec):
+    """Return Arabic descriptions of linked records that prevent unassigning/deleting."""
+    blockers = []
+    for rel in SchoolClassSubject._meta.related_objects:
+        on_delete = getattr(rel.field.remote_field, 'on_delete', None)
+        if on_delete is PROTECT or rel.name in ('school_units', 'exams', 'specification_tables'):
+            cnt = rel.related_model._base_manager.filter(**{rel.field.name: rec.pk}).count()
+            if cnt > 0:
+                label = str(rel.related_model._meta.verbose_name_plural)
+                blockers.append(f"{label} ({cnt})")
+    return blockers
 
 
 class SchoolClassSubjectMVS(AllMVS):
@@ -248,6 +261,7 @@ class SchoolClassSubjectMVS(AllMVS):
                     min_score = _parse_optional_int(item.get('min_score'))
                     max_score = _parse_optional_int(item.get('max_score'))
                     if min_score is not None and max_score is not None and min_score > max_score:
+                        transaction.set_rollback(True)
                         return Response(
                             {'success': False, 'message': f"الدرجة الصغرى ({min_score}) لا يمكن أن تتجاوز الكبرى ({max_score})"},
                             status=status.HTTP_400_BAD_REQUEST
@@ -355,11 +369,26 @@ class SchoolClassSubjectMVS(AllMVS):
                         )
                 else:
                     if rec_id:
-                        SchoolClassSubject.objects.filter(id=rec_id).delete()
+                        to_remove = SchoolClassSubject.objects.select_related('school_subject', 'subject').filter(id=rec_id)
                     elif school_sub_id:
-                        SchoolClassSubject.objects.filter(class_track=class_track, school_subject_id=school_sub_id).delete()
+                        to_remove = SchoolClassSubject.objects.select_related('school_subject', 'subject').filter(class_track=class_track, school_subject_id=school_sub_id)
                     elif sub_id:
-                        SchoolClassSubject.objects.filter(class_track=class_track, subject_id=sub_id).delete()
+                        to_remove = SchoolClassSubject.objects.select_related('school_subject', 'subject').filter(class_track=class_track, subject_id=sub_id)
+                    else:
+                        continue
+                    for rec in to_remove:
+                        blockers = _get_class_subject_blockers(rec)
+                        if blockers:
+                            sub_name = (rec.school_subject.name_ar if rec.school_subject else (rec.subject.name_ar if rec.subject else f"#{rec.id}"))
+                            transaction.set_rollback(True)
+                            return Response({
+                                'success': False,
+                                'message': (
+                                    f"لا يمكن إلغاء إسناد مادة ({sub_name}) لارتباطها بسجلات قائمة: "
+                                    f"{'، '.join(blockers)}. يمكنك تعطيلها عبر إلغاء خيار «مفعّل» بدلاً من حذفها."
+                                ),
+                            }, status=status.HTTP_409_CONFLICT)
+                        rec.delete()
 
         return Response({
             'success': True,

@@ -12,7 +12,8 @@ Actions:
 - POST /{exam_id}/rollback-batch/{batch_id}/
 """
 
-import base64, json, uuid
+import base64, json, logging, uuid
+logger = logging.getLogger(__name__)
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Q
@@ -537,6 +538,11 @@ class ImportedExamModelsMVS(AllMVS):
                     existing_version_codes=existing_codes,
                     existing_content_fingerprints=existing_fps,
                     start_sequence=start_seq,
+                )
+                top_dirs = sorted({str(p).replace("\\", "/").split("/")[1] for p, _ in entries if len(str(p).replace("\\", "/").split("/")) >= 3})
+                logger.info(
+                    "parse_preview ministry_package: files=%d rel_paths=%d entries=%d top_dirs=%d (%s) models=%d",
+                    len(files), len(raw_rel_paths), len(entries), len(top_dirs), top_dirs[:10], len(result.get("models") or []),
                 )
                 annotate_models_subject_mismatch(result.get("models") or [], result.get("validation_report"), target_subject_name)
                 return Response({"success": True, "effective_import_mode": "ministry_package", **result})

@@ -205,28 +205,13 @@
       </div>
 
       <!-- State 1: No Exam Selected Yet -->
-      <div v-else-if="!hasSelectedExam" class="main-card pa-12 rounded-2xl text-center border-subtle">
-        <v-avatar size="68" color="primary" variant="tonal" class="mb-4 rounded-2xl">
-          <v-icon size="36">mdi-card-search-outline</v-icon>
-        </v-avatar>
-        <h3 class="text-h6 font-weight-black mb-1">حدد الاختبار لعرض وإدارة نماذجه</h3>
-        <p class="text-caption text-medium-emphasis mb-5 mx-auto" style="max-width: 520px;">
-          يرجى اختيار الاختبار المطلوب من القائمة أعلاه لبدء استعراض نماذجه المعتمدة، ترتيب الأسئلة، فحص الإجابات، والطباعة.
-        </p>
-        <div class="d-flex justify-center gap-2 flex-wrap">
-          <v-chip size="small" variant="tonal" color="primary" class="font-weight-bold">
-            <v-icon start size="14">mdi-filter-variant</v-icon>
-            تصفية دقيقة حسب المرحلة والتخصص
-          </v-chip>
-          <v-chip size="small" variant="tonal" color="secondary" class="font-weight-bold">
-            <v-icon start size="14">mdi-shuffle</v-icon>
-            خلط وإعادة ترتيب أسئلة النماذج
-          </v-chip>
-          <v-chip size="small" variant="tonal" color="info" class="font-weight-bold">
-            <v-icon start size="14">mdi-printer</v-icon>
-            طباعة النماذج والمفاتيح المعتمدة
-          </v-chip>
-        </div>
+      <div v-else-if="!hasSelectedExam" class="main-card rounded-2xl border-subtle py-6">
+        <v-empty-state
+          icon="mdi-card-search-outline"
+          title="حدد الاختبار لعرض وإدارة نماذجه"
+          text="اختر الاختبار من القائمة أعلاه ثم اضغط «فلترة»."
+          color="primary"
+        />
       </div>
 
       <!-- State 2: Exam Selected but Has No Versions -->

@@ -1,0 +1,748 @@
+{
+  "schema_version": "1.0",
+  "grade": {
+    "class_track_id": 9,
+    "stage": 2,
+    "level_name_ar": "الصف التاسع",
+    "track_name_ar": "عام"
+  },
+  "subject": {
+    "name_ar": "التربية الإسلامية",
+    "name_en": "Islamic Education",
+    "subject_code": "ISL-09",
+    "is_ministerial": true,
+    "is_detailed": true
+  },
+  "semester": {
+    "order_hint": 2,
+    "name_ar": "الفصل الدراسي الثاني",
+    "name_en": "Second Semester"
+  },
+  "source_book": "التربية الإسلامية - الصف التاسع من التعليم الأساسي - الجزء الثاني (وزارة التربية والتعليم - الجمهورية اليمنية)",
+  "units": [
+    {
+      "order": 8,
+      "name_ar": "الإيمان - الوحدة الأولى: آثار الإيمان",
+      "name_en": "Faith - Unit 1: Effects of Faith",
+      "lessons": [
+        {
+          "order": 1,
+          "name_ar": "أثر الإيمان في حياة الفرد",
+          "outcome": "أن يبيّن الطالب أثر الإيمان بالله في تحقيق الطمأنينة والاستقامة في حياة الفرد.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "فهم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "من أبرز آثار الإيمان الصادق في نفس الفرد المسلم:",
+              "options": [
+                {"text": "الطمأنينة والرضا والشجاعة في الحق", "isTrue": true},
+                {"text": "التكبّر على الآخرين", "isTrue": false},
+                {"text": "القلق الدائم من المستقبل", "isTrue": false},
+                {"text": "التهاون في المسؤوليات", "isTrue": false}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "name_ar": "أثر الإيمان في حياة الأسرة",
+          "outcome": "أن يشرح الطالب كيف يسهم الإيمان في تماسك الأسرة وترابطها.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Multiple Choice",
+              "bloomLevel": "تطبيق",
+              "difficulty": 2,
+              "defaultMark": 2.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "اختر جميع مظاهر أثر الإيمان في حياة الأسرة المسلمة:",
+              "options": [
+                {"text": "المودة والرحمة بين الزوجين", "isTrue": true},
+                {"text": "برّ الأبناء بوالديهم", "isTrue": true},
+                {"text": "التعاون على تربية الأبناء تربية صالحة", "isTrue": true},
+                {"text": "التنازع على الحقوق وتجاهل الواجبات", "isTrue": false}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "name_ar": "أثر الإيمان في حياة المجتمع",
+          "outcome": "أن يحلل الطالب أثر الإيمان في نشر الأمن والتكافل والعدل في المجتمع.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "تحليل",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "ضعف الإيمان في المجتمع يؤدي إلى تفشي الظلم والأنانية وضياع حقوق الضعفاء.",
+              "isTrue": true,
+              "answerText": "صح"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 9,
+      "name_ar": "الإيمان - الوحدة الثانية: الإيمان يزيد وينقص",
+      "name_en": "Faith - Unit 2: Increase and Decrease of Faith",
+      "lessons": [
+        {
+          "order": 1,
+          "name_ar": "الإيمان قول وعمل",
+          "outcome": "أن يستدل الطالب على أن الإيمان تصديق بالقلب وقول باللسان وعمل بالجوارح.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Fill in the Blanks",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 2.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "حقيقة الإيمان تصديق بـ[1] وإقرار باللسان و[2] بالجوارح.",
+              "blank_answers": [
+                {"blank_index": 1, "accepted_answers": ["القلب", "بالقلب"]},
+                {"blank_index": 2, "accepted_answers": ["عمل", "العمل"]}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "name_ar": "زيادة الإيمان ونقصانه",
+          "outcome": "أن يبيّن الطالب أن الإيمان يزيد بالطاعة وينقص بالمعصية.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "فهم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "إيمان الناس جميعاً في درجة واحدة لا يزيد بالطاعة ولا ينقص بالمعصية.",
+              "isTrue": false,
+              "answerText": "خطأ؛ يتفاوت الناس في الإيمان، فهو يزيد بالطاعات وينقص بالمعاصي."
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "name_ar": "ما يزيد به الإيمان",
+          "outcome": "أن يقترح الطالب وسائل عملية لتقوية الإيمان وتجديده.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Essay",
+              "bloomLevel": "ابتكار",
+              "difficulty": 2,
+              "defaultMark": 3.0,
+              "expected_time_minutes": 4,
+              "is_suitable_for_deaf_mute": false,
+              "content": "صمّم برنامجاً عملياً من ثلاث وسائل لتنمية الإيمان في قلب الشاب المسلم في العصر الحديث.",
+              "answerText": "المحافظة على الفرائض وتدبر القرآن الكريم، ومصاحبة الأخيار وحضور مجالس العلم النافع، والتفكر في مخلوقات الله والإكثار من الذكر والصدقة."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 10,
+      "name_ar": "الفقه - الوحدة الأولى: الزواج في الإسلام",
+      "name_en": "Fiqh - Unit 1: Marriage in Islam",
+      "lessons": [
+        {
+          "order": 1,
+          "name_ar": "الزواج",
+          "outcome": "أن يبيّن الطالب الحكمة من مشروعية الزواج وحكمه الشرعي بحسب حال المكلف.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "فهم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "شُرع الزواج في الإسلام لقضاء الشهوة فقط.",
+              "isTrue": false,
+              "answerText": "خطأ؛ شُرع لتحقيق السكن والمودة والرحمة وحفظ النسل وبناء الأسرة الصالحة والعفاف."
+            },
+            {
+              "questionType": "True/False",
+              "bloomLevel": "تطبيق",
+              "difficulty": 2,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "يجب الزواج على القادر مادياً وبدنياً الخائف على نفسه من الوقوع في المعصية.",
+              "isTrue": true,
+              "answerText": "صح"
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "name_ar": "الاختيار في الزواج",
+          "outcome": "أن يحدد الطالب المعيار الأساسي للاختيار في الزواج في ضوء الهدي النبوي.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "قدّم النبي ﷺ في اختيار الزوجين معيار:",
+              "options": [
+                {"text": "الدين والخلق", "isTrue": true},
+                {"text": "المال وحده", "isTrue": false},
+                {"text": "النسب وحده", "isTrue": false},
+                {"text": "المظهر الخارجي فقط", "isTrue": false}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "name_ar": "الخِطبة",
+          "outcome": "أن يميّز الطالب بين ما يجوز وما لا يجوز للخاطب أثناء فترة الخطبة.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "تطبيق",
+              "difficulty": 2,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "يجوز للخاطب شرعاً أن:",
+              "options": [
+                {"text": "يجلس مع خطيبته بوجود مَحرم لها", "isTrue": true},
+                {"text": "ينفرد بخطيبته أينما شاء", "isTrue": false},
+                {"text": "يسافر معها بمفردهما", "isTrue": false},
+                {"text": "يظهر لها على غير حقيقته", "isTrue": false}
+              ]
+            },
+            {
+              "questionType": "True/False",
+              "bloomLevel": "تقييم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "لا يجوز أن يظهر الخاطب أمام أهل المخطوبة على غير حقيقته.",
+              "isTrue": true,
+              "answerText": "صح"
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "name_ar": "عقد الزواج",
+          "outcome": "أن يعدّد الطالب أركان وشروط عقد الزواج الصحيح.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "رضا المرأة شرط أساس في صحة عقد الزواج.",
+              "isTrue": true,
+              "answerText": "صح"
+            },
+            {
+              "questionType": "Matching",
+              "bloomLevel": "فهم",
+              "difficulty": 2,
+              "defaultMark": 5.0,
+              "expected_time_minutes": 4,
+              "is_suitable_for_deaf_mute": true,
+              "content": "صل كل عبارة في العمود الأيمن بما يناسبها في العمود الأيسر (من تقويم الكتاب المدرسي):",
+              "matching_pairs": [
+                {"left_text": "يحرم على الجنب", "right_text": "قراءة القرآن", "order": 1},
+                {"left_text": "من أسباب الجنابة", "right_text": "خروج المني", "order": 2},
+                {"left_text": "يحرم على الحائض", "right_text": "الصيام", "order": 3},
+                {"left_text": "يجوز للخاطب", "right_text": "النظر إلى المخطوبة", "order": 4},
+                {"left_text": "من شروط الزواج", "right_text": "الإيجاب والقبول", "order": 5}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 5,
+          "name_ar": "الحقوق الزوجية",
+          "outcome": "أن يفرّق الطالب بين حقوق الزوج وحقوق الزوجة والحقوق المشتركة.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "فهم",
+              "difficulty": 2,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "من حقوق الزوجة الواجبة على زوجها:",
+              "options": [
+                {"text": "النفقة والرعاية والمعاشرة بالمعروف", "isTrue": true},
+                {"text": "تركها بلا نفقة أو سكن", "isTrue": false},
+                {"text": "منعها من برّ والديها بالمعروف", "isTrue": false},
+                {"text": "إظهار أسرارها للناس", "isTrue": false}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 6,
+          "name_ar": "الطلاق",
+          "outcome": "أن يفرّق الطالب بين الطلاق السني والطلاق البدعي، والطلاق والخلع.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "تطبيق",
+              "difficulty": 2,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "من أراد أن يطلق زوجته فإنه يُسنّ له:",
+              "options": [
+                {"text": "أن ينتظر حتى تحيض وتطهر ثم يطلقها طلقة واحدة قبل مساسها", "isTrue": true},
+                {"text": "أن يطلقها حال حيضها", "isTrue": false},
+                {"text": "أن يطلقها ثلاثاً دفعة واحدة", "isTrue": false},
+                {"text": "أن يطلقها في أي وقت وبأي حال", "isTrue": false}
+              ]
+            },
+            {
+              "questionType": "Essay",
+              "bloomLevel": "تحليل",
+              "difficulty": 2,
+              "defaultMark": 3.0,
+              "expected_time_minutes": 4,
+              "is_suitable_for_deaf_mute": false,
+              "content": "وضّح الفرق بين الطلاق والخلع في الفقه الإسلامي.",
+              "answerText": "الطلاق يتم بإرادة الزوج ويملك فيه الرجعة في الطلقة الأولى والثانية داخل العدة، بينما الخلع تطلب فيه الزوجة الفراق بعوض (رد المهر أو جزء منه) ولا رجعة فيه إلا بعقد ومهر جديدين."
+            }
+          ]
+        },
+        {
+          "order": 7,
+          "name_ar": "الحدث الأكبر (الجنابة – الحيض – النفاس)",
+          "outcome": "أن يميّز الطالب بين أحكام الجنابة والحيض والنفاس.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "فهم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "تقضي الحائض الصيام بعد طهرها ولا تقضي الصلاة.",
+              "isTrue": true,
+              "answerText": "صح"
+            },
+            {
+              "questionType": "Fill in the Blanks",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "أكثر مدة النفاس بعد الولادة هي [1] يوماً.",
+              "blank_answers": [
+                {"blank_index": 1, "accepted_answers": ["أربعون", "اربعون", "40", "أربعين", "اربعين"]}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 11,
+      "name_ar": "الحديث - الوحدة الأولى: الحديث (الجزء الثاني)",
+      "name_en": "Hadith - Unit 1: Prophetic Traditions Part 2",
+      "lessons": [
+        {
+          "order": 1,
+          "name_ar": "الكسب الحلال",
+          "outcome": "أن يوضّح الطالب أثر المطعم الحلال في استجابة الدعاء وبركة الرزق.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "فهم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "المطعم الحلال سبب من أسباب استجابة الدعاء، وأكل الحرام من موانع قبوله.",
+              "isTrue": true,
+              "answerText": "صح"
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "name_ar": "الأمر بالمعروف والنهي عن المنكر",
+          "outcome": "أن يبيّن الطالب شروط وفوائد الأمر بالمعروف والنهي عن المنكر.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Ordering",
+              "bloomLevel": "تطبيق",
+              "difficulty": 2,
+              "defaultMark": 3.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "رتّب مراتب تغيير المنكر حسب حديث «من رأى منكم منكراً»:",
+              "ordering_items": [
+                {"text": "التغيير باليد (لمن يملك القدرة والولاية)", "correct_position": 1},
+                {"text": "التغيير باللسان (النصيحة والموعظة الحسنة)", "correct_position": 2},
+                {"text": "الإنكار بالقلب وذلك أضعف الإيمان", "correct_position": 3}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "name_ar": "العدل",
+          "outcome": "أن يوضح الطالب منزلة العادلين عند الله يوم القيامة.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "بحسب الحديث الشريف، المقسطون (العادلون) يكونون يوم القيامة عند الله على:",
+              "options": [
+                {"text": "منابر من نور", "isTrue": true},
+                {"text": "أبواب مغلقة", "isTrue": false},
+                {"text": "ظلال الأشجار فقط", "isTrue": false},
+                {"text": "سفن من فضة", "isTrue": false}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "name_ar": "ذم التعصب",
+          "outcome": "أن يوضح الطالب خطر العصبية الجاهلية وموقف الإسلام منها.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "تقييم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "ميزان التفاضل بين الناس في الإسلام هو التقوى والعمل الصالح وليس النسب أو اللون أو القبيلة.",
+              "isTrue": true,
+              "answerText": "صح؛ لقوله تعالى: ﴿إِنَّ أَكْرَمَكُمْ عِندَ اللَّهِ أَتْقَاكُمْ﴾."
+            }
+          ]
+        },
+        {
+          "order": 5,
+          "name_ar": "الحسد",
+          "outcome": "أن يعلّل الطالب اعتبار الحسد اعتراضاً على قضاء الله تعالى.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Essay",
+              "bloomLevel": "تحليل",
+              "difficulty": 2,
+              "defaultMark": 3.0,
+              "expected_time_minutes": 4,
+              "is_suitable_for_deaf_mute": false,
+              "content": "الحسد اعتراض على قضاء الله تعالى؛ وضّح كيف يكون ذلك مع ذكر أسبابه وعلاجه.",
+              "answerText": "لأن الحاسد يتمنى زوال النعمة التي قسمها الله لغيره فيعترض ضمنياً على حكمة الله وعدله. من أسبابه العداوة والكبر وحب الدنيا، وعلاجه الإيمان بالقدر والدعاء للمحسود بالبركة."
+            }
+          ]
+        },
+        {
+          "order": 6,
+          "name_ar": "التوبة",
+          "outcome": "أن يعدّد الطالب شروط التوبة النصوح.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Multiple Choice",
+              "bloomLevel": "تذكر",
+              "difficulty": 2,
+              "defaultMark": 2.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "اختر جميع الشروط اللازمة لصحة التوبة النصوح:",
+              "options": [
+                {"text": "الإقلاع عن الذنب", "isTrue": true},
+                {"text": "الندم على ما فات", "isTrue": true},
+                {"text": "العزم على عدم العودة إليه", "isTrue": true},
+                {"text": "ردّ الحقوق لأصحابها إن تعلّقت بحق آدمي", "isTrue": true}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 7,
+          "name_ar": "نعيم الجنة",
+          "outcome": "أن يصف الطالب صوراً من نعيم الجنة كما ورد في الحديث القدسي.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Fill in the Blanks",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 2.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "في الحديث القدسي: أعددت لعبادي الصالحين ما لا [1] رأت ولا أذن [2] ولا خطر على قلب بشر.",
+              "blank_answers": [
+                {"blank_index": 1, "accepted_answers": ["عين", "عَيْنٌ"]},
+                {"blank_index": 2, "accepted_answers": ["سمعت", "سَمِعَتْ"]}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 8,
+          "name_ar": "عذاب النار",
+          "outcome": "أن يبيّن الطالب أثر التذكير بعذاب النار في ردع النفس عن المعاصي.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "فهم",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "وصف النبي ﷺ أهون أهل النار عذاباً بأنه:",
+              "options": [
+                {"text": "يكون له نعلان من النار يغلي منهما دماغه", "isTrue": true},
+                {"text": "لا يتأثر بالحرارة إطلاقاً", "isTrue": false},
+                {"text": "يعيش في قصر من حجر", "isTrue": false},
+                {"text": "يكون في بستان مظلل", "isTrue": false}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 12,
+      "name_ar": "السيرة - الوحدة الأولى: مواجهة الغطرسة الصليبية",
+      "name_en": "Seerah - Unit 1: Mutah and Tabuk",
+      "lessons": [
+        {
+          "order": 1,
+          "name_ar": "غزوة مؤتة",
+          "outcome": "أن يرتّب الطالب القادة الثلاثة الذين استُشهدوا في غزوة مؤتة.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Ordering",
+              "bloomLevel": "تذكر",
+              "difficulty": 2,
+              "defaultMark": 3.0,
+              "expected_time_minutes": 2,
+              "is_suitable_for_deaf_mute": true,
+              "content": "رتّب القادة الذين عيّنهم النبي ﷺ على التوالي في غزوة مؤتة:",
+              "ordering_items": [
+                {"text": "زيد بن حارثة رضي الله عنه", "correct_position": 1},
+                {"text": "جعفر بن أبي طالب رضي الله عنه", "correct_position": 2},
+                {"text": "عبد الله بن رواحة رضي الله عنه", "correct_position": 3}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "name_ar": "غزوة تبوك",
+          "outcome": "أن يبيّن الطالب سبب تسمية جيش غزوة تبوك بجيش العسرة وأبرز دروسها.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "سُمّي جيش غزوة تبوك في السنة التاسعة للهجرة بـ:",
+              "options": [
+                {"text": "جيش العسرة", "isTrue": true},
+                {"text": "جيش اليرموك", "isTrue": false},
+                {"text": "سرية ذات السلاسل", "isTrue": false},
+                {"text": "جيش الحديبية", "isTrue": false}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 13,
+      "name_ar": "السيرة - الوحدة الثانية: إكمال الدين وإتمام النعمة",
+      "name_en": "Seerah - Unit 2: Farewell Pilgrimage",
+      "lessons": [
+        {
+          "order": 1,
+          "name_ar": "حجة الوداع",
+          "outcome": "أن يستخرج الطالب المبادئ الإنسانية الجامعة في خطبة حجة الوداع.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Case Study",
+              "bloomLevel": "تحليل",
+              "difficulty": 2,
+              "defaultMark": 3.0,
+              "expected_time_minutes": 4,
+              "is_suitable_for_deaf_mute": false,
+              "content": "من خطبة حجة الوداع في السنة العاشرة للهجرة: «إن دماءكم وأموالكم وأعراضكم عليكم حرام...». أجب عما يلي:",
+              "sub_questions": [
+                {
+                  "order": 1,
+                  "sub_mark": 1.0,
+                  "questionType": "Single Choice",
+                  "bloomLevel": "تذكر",
+                  "difficulty": 1,
+                  "content": "الآية التي نزلت يوم عرفة في حجة الوداع هي:",
+                  "options": [
+                    {"text": "﴿الْيَوْمَ أَكْمَلْتُ لَكُمْ دِينَكُمْ وَأَتْمَمْتُ عَلَيْكُمْ نِعْمَتِي﴾", "isTrue": true},
+                    {"text": "﴿اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ﴾", "isTrue": false},
+                    {"text": "﴿إِذَا جَاءَ نَصْرُ اللَّهِ وَالْفَتْحُ﴾", "isTrue": false},
+                    {"text": "﴿تَبَّتْ يَدَا أَبِي لَهَبٍ﴾", "isTrue": false}
+                  ]
+                },
+                {
+                  "order": 2,
+                  "sub_mark": 2.0,
+                  "questionType": "Essay",
+                  "bloomLevel": "تقييم",
+                  "difficulty": 2,
+                  "content": "وضّح القيمة الحقوقية التي ترسيها خطبة الوداع لحماية الإنسان والمجتمع.",
+                  "answerText": "تحمي الخطبة حياة الإنسان وماله وعرضه، وترسي مبدأ المساواة وعدم التفاضل إلا بالتقوى، وتصون حقوق المرأة وتلغي الربا والثأر الجاهلي."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "name_ar": "مرض الرسول صلى الله عليه وآله وسلم",
+          "outcome": "أن يصف الطالب ثبات الصحابة عند وفاة النبي ﷺ وإمامة الرسالة الباقية.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "توفي النبي ﷺ في شهر ربيع الأول من السنة الحادية عشرة للهجرة.",
+              "isTrue": true,
+              "answerText": "صح"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 14,
+      "name_ar": "السيرة - الوحدة الثالثة: من أعلام الهدى (الجزء الثاني)",
+      "name_en": "Seerah - Unit 3: Role Models Part 2",
+      "lessons": [
+        {
+          "order": 1,
+          "name_ar": "البراء بن مالك",
+          "outcome": "أن يذكر الطالب أبرز مآثر الشجاعة والتضحية في سيرة البراء بن مالك رضي الله عنه.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "Single Choice",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "اشتُهر الصحابي البراء بن مالك رضي الله عنه ببطولته الفائقة يوم:",
+              "options": [
+                {"text": "اليمامة (حديقة الموت)", "isTrue": true},
+                {"text": "صلح الحديبية", "isTrue": false},
+                {"text": "بدر الكبرى", "isTrue": false},
+                {"text": "هجرة الحبشة", "isTrue": false}
+              ]
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "name_ar": "أسماء بنت عميس",
+          "outcome": "أن يبيّن الطالب دور الصحابية أسماء بنت عميس في الهجرة والعلم ونفع المسلمين.",
+          "target_group": "both",
+          "is_suitable_for_deaf_mute": true,
+          "questions": [
+            {
+              "questionType": "True/False",
+              "bloomLevel": "تذكر",
+              "difficulty": 1,
+              "defaultMark": 1.0,
+              "expected_time_minutes": 1,
+              "is_suitable_for_deaf_mute": true,
+              "content": "كانت الصحابية أسماء بنت عميس رضي الله عنها من السابقات إلى الإسلام وهاجرت إلى الحبشة مع زوجها جعفر بن أبي طالب.",
+              "isTrue": true,
+              "answerText": "صح"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

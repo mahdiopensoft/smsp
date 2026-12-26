@@ -38,25 +38,33 @@ class SchoolSubjectMVS(AllMVS):
     def get_queryset(self):
         qs = super().get_queryset()
 
+        cs_filter = {}
         stage_val = normalize_stage_value(
             self.request.query_params.get('stage')
             or self.request.query_params.get('stage_id')
             or self.request.query_params.get('phase')
         )
         if stage_val is not None:
-            qs = qs.filter(class_subjects__class_track__level__stage=stage_val)
+            cs_filter['class_subjects__class_track__level__stage'] = stage_val
 
         level_id = self.request.query_params.get('level') or self.request.query_params.get('level_id')
         if level_id:
-            qs = qs.filter(class_subjects__class_track__level_id=level_id)
+            cs_filter['class_subjects__class_track__level_id'] = level_id
 
         track_id = self.request.query_params.get('track') or self.request.query_params.get('track_id')
         if track_id:
-            qs = qs.filter(class_subjects__class_track__track_id=track_id)
+            cs_filter['class_subjects__class_track__track_id'] = track_id
 
         class_track_id = self.request.query_params.get('class_track') or self.request.query_params.get('class_track_id')
         if class_track_id:
-            qs = qs.filter(class_subjects__class_track_id=class_track_id)
+            cs_filter['class_subjects__class_track_id'] = class_track_id
+
+        if cs_filter:
+            include_inactive = _parse_bool_param(self.request.query_params.get('include_inactive'))
+            cs_filter['class_subjects__is_deleted'] = False
+            if not include_inactive:
+                cs_filter['class_subjects__is_active'] = True
+            qs = qs.filter(**cs_filter)
 
         code_val = self.request.query_params.get('subject_code') or self.request.query_params.get('code')
         if code_val is not None and str(code_val).strip():

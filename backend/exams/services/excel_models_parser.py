@@ -1642,6 +1642,7 @@ def parse_ministry_package_entries(
     total_maps = 0
     total_essays = 0
     total_unmatched = 0
+    skipped_bundles = []
 
     seq = start_sequence
     for bundle in bundles:
@@ -1701,6 +1702,7 @@ def parse_ministry_package_entries(
 
         # Case B: Image-Only model (no Excel file, e.g. Calculus & Algebra models 2..30)
         elif not bundle.positional_images and not bundle.essay_prompts:
+            skipped_bundles.append(bundle.pat_label)
             continue
 
         merged_qs, unmatched_imgs, asset_stats = merge_external_assets_into_questions(excel_qs, bundle)
@@ -1782,6 +1784,10 @@ def parse_ministry_package_entries(
         if extras:
             parts.append("مع " + " و".join(extras))
         notices.append(" — ".join(parts) + ".")
+    if skipped_bundles:
+        notices.append(
+            f"تم تجاهل ({len(skipped_bundles)}) مجلد لأنه لا يحتوي ملف Excel أو أسئلة مصوّرة مطابقة للنمط: {', '.join(skipped_bundles[:10])}."
+        )
 
     staged_shared_aux = []
     if shared_aux_assets:
