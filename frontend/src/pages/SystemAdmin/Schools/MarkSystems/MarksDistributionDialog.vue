@@ -108,6 +108,10 @@
           <template v-else-if="key === 'order'">
             <custom-text-field
               v-model="item.order"
+              type="text"
+              inputmode="numeric"
+              :max-length="4"
+              :rules="[$numeric, v => v === null || v === '' || (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 9999) || 'الترتيب يجب أن يكون رقماً صحيحاً بين 0 و 9999']"
               cols="12"
               hide-details="auto"
               style="min-width: 90px"

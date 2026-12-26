@@ -169,7 +169,7 @@
           <v-col cols="12" class="mb-2">
             <v-text-field
               v-model="committeeForm.name"
-              label="اسم اللجنة (مثال: لجنة 1) *" :maxlength="100" :counter="100" :rules="[$max_length(100)]"
+              label="اسم اللجنة (مثال: لجنة 1) *" :maxlength="100" :counter="100" :rules="[$required, $max_length(100)]"
               density="compact"
               variant="outlined"
               hide-details="auto"

@@ -399,8 +399,12 @@
             v-model.number="editForm.mcq_score"
             label="درجة أسئلة الخيارات (MCQ) *"
             type="number"
+            min="0"
+            max="1000"
+            :rules="[$required, v => (Number(v) >= 0 && Number(v) <= 1000) || 'الدرجة يجب أن تكون بين 0 و 1000']"
             variant="outlined"
             density="compact"
+            hide-details="auto"
           />
         </v-col>
         <v-col cols="12" md="6">
@@ -408,8 +412,12 @@
             v-model.number="editForm.essay_score"
             label="درجة الأسئلة المقالية (Essay) *"
             type="number"
+            min="0"
+            max="1000"
+            :rules="[$required, v => (Number(v) >= 0 && Number(v) <= 1000) || 'الدرجة يجب أن تكون بين 0 و 1000']"
             variant="outlined"
             density="compact"
+            hide-details="auto"
           />
         </v-col>
         <auto-list
@@ -424,6 +432,7 @@
           label="الحالة بعد الحفظ *"
           icon="check-circle-outline"
           :add="false"
+          :rules="[$required]"
         />
       </v-row>
 

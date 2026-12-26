@@ -1069,8 +1069,12 @@
             v-model="reprintForm.notes"
             label="ملاحظات وتفاصيل (رقم الجلوس إن كانت ورقة فردية)"
             rows="2"
+            :maxlength="1000"
+            :counter="1000"
+            :rules="[$max_length(1000)]"
             variant="outlined"
             density="compact"
+            hide-details="auto"
           />
         </v-col>
       </v-row>

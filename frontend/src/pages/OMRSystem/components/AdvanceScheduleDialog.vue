@@ -81,16 +81,19 @@
               cols="12"
               icon="shield-check-outline"
               :add="false"
+              :rules="[$required]"
             />
 
             <!-- رقم توجيه الإذن الاستثنائي / المذكرة الرسمية عبر CustomTextField الموحد -->
             <custom-text-field
               v-model="authDoc"
-              label="رقم توجيه الإذن الاستثنائي / المذكرة الرسمية *"
+              label="رقم توجيه الإذن الاستثنائي / المذكرة الرسمية"
               placeholder="مثال: إذن وزاري رقم ق/1446/78 بتاريخ اليوم"
               icon="file-certificate-outline"
               cols="12"
-              :isRequired="true"
+              :max-length="150"
+              :counter="150"
+              :rules="[$required, $max_length(150)]"
             />
           </v-row>
 

@@ -1166,8 +1166,10 @@
         <v-col cols="12">
           <custom-text-note
             v-model="quickObjectiveForm.description"
-            label="نص الهدف التربوي *"
+            label="نص الهدف التربوي"
             :rows="3"
+            :max-length="1000"
+            :rules="[$required, $max_length(1000)]"
           />
         </v-col>
         <v-col cols="12">

@@ -79,6 +79,7 @@ class SchoolClassSubject(BaseSyncModel):
     requires_double_entry = models.BooleanField(
         null=True,
         blank=True,
+        default=None,
         verbose_name=_("يتطلب إدخال مزدوج"),
         help_text=_("إذا تُرك فارغاً، يتم وراثة القيمة تلقائياً من نظام الدرجات المرتبط.")
     )

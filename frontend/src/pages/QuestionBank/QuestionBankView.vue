@@ -536,7 +536,7 @@
     <DeleteDialog v-model="deleteDialog" title="تأكيد الحذف"
       message="هل أنت متأكد من حذف هذا السؤال؟ سيتم نقله إلى سلة المحذوفات." @confirm-delete="executeDelete" />
     <CustomDialog v-model="versionDialog" title="إنشاء إصدار جديد للسؤال" width="520" height="auto">
-      <custom-text-note v-model="versionReason" label="سبب إنشاء الإصدار الجديد" placeholder="مثال: تصحيح صياغة السؤال أو تحديث الإجابة النموذجية..." :rows="3" />
+      <custom-text-note v-model="versionReason" label="سبب إنشاء الإصدار الجديد" placeholder="مثال: تصحيح صياغة السؤال أو تحديث الإجابة النموذجية..." :rows="3" :max-length="500" :rules="[$max_length(500)]" />
       <template #actions><custom-btn type="cancel" variant="text" label="إلغاء" :click="() => versionDialog = false" /><custom-btn type="save" color="primary" label="إنشاء الإصدار" :loading="versionSaving" :click="confirmCreateVersion" /></template>
     </CustomDialog>
 

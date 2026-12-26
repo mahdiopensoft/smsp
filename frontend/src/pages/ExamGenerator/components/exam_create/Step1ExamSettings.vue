@@ -715,6 +715,7 @@
                                   icon="city-variant-outline"
                                   :cols="exam.institution_type === 'school' ? '3' : '4'"
                                   :add="false"
+                                  :rules="[$required]"
                                   :hideDetails="'auto'"
                                   @update:model-value="onGroupFilterGovForSchool(group)"
                                 />
@@ -727,6 +728,7 @@
                                   icon="map-marker-radius"
                                   cols="3"
                                   :add="false"
+                                  :rules="[$required]"
                                   :disabled="!group.filter_governorate_id"
                                   :hideDetails="'auto'"
                                   @update:model-value="onGroupFilterDirForSchool(group)"

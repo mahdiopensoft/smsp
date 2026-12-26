@@ -14,7 +14,7 @@
       <!-- Top Bar: Title + Preset Molecules + Mode Toggle + Undo/Clear -->
       <v-row dense class="align-center mb-2">
         <v-col cols="12" sm="4">
-          <custom-text-field v-model="moleculeTitle" label="اسم المركب / التفاعل *" :max-length="100" :counter="100" :rules="[$max_length(100)]" />
+          <custom-text-field v-model="moleculeTitle" label="اسم المركب / التفاعل" :max-length="100" :counter="100" :rules="[$required, $max_length(100)]" />
         </v-col>
         <auto-list
           v-model="selectedPreset"

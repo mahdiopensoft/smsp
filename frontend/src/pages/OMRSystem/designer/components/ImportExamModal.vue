@@ -18,6 +18,7 @@
       placeholder="ابحث باسم الاختبار أو رمزه أو المادة..."
       cols="12"
       :add="false"
+      :rules="[$required]"
       :loading="loading"
       class="mb-3"
     />

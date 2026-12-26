@@ -267,7 +267,7 @@
           <custom-text-field v-model="editForm.tags" label="وسوم البحث" :max-length="500" :counter="500" :rules="[$max_length(500)]" />
         </v-col>
         <v-col cols="12">
-          <custom-text-note v-model="editForm.description" label="الوصف" :rows="2" />
+          <custom-text-note v-model="editForm.description" label="الوصف" :rows="2" :max-length="1000" :rules="[$max_length(1000)]" />
         </v-col>
       </v-row>
       <template #actions>

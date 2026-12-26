@@ -141,7 +141,7 @@
         <p class="text-body-2 mb-3">
           سيتم إصدار إيصال ترحيل رسمي برقم تسلسلي وبصمة SHA-256 لعدد <strong>{{ summary?.approved || 0 }}</strong> درجة معتمدة ومقفلة.
         </p>
-        <custom-text-note v-model="dispatchNotes" label="ملاحظات الترحيل (اختياري)" cols="12" />
+        <custom-text-note v-model="dispatchNotes" label="ملاحظات الترحيل (اختياري)" cols="12" :max-length="1000" :rules="[$max_length(1000)]" />
         <div class="d-flex justify-end gap-2 mt-4">
           <custom-btn label="إلغاء" color="grey" variant="tonal" :click="() => (dispatchDialog = false)" />
           <custom-btn label="إصدار إيصال الترحيل" icon="send-check-outline" color="primary" :loading="dispatching" :click="executeDispatch" />

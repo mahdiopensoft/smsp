@@ -763,6 +763,8 @@
                     label="توجيهات وملاحظات للكنترول المدرسي (اختياري)"
                     placeholder="اكتب أي تعليمات خاصة بتسليم النماذج أو لجان الامتحان..."
                     icon="note-text-outline"
+                    :max-length="1000"
+                    :rules="[$max_length(1000)]"
                   />
                 </v-row>
               </v-card>
@@ -933,18 +935,27 @@
                 v-model.number="simulatorForm.printed_booklets"
                 label="كراسات الأسئلة"
                 type="number"
+                min="0"
+                max="100000"
+                :rules="[v => v === null || v === '' || (Number(v) >= 0 && Number(v) <= 100000) || 'الكمية يجب أن تكون بين 0 و 100000']"
                 cols="3"
               />
               <custom-text-field
                 v-model.number="simulatorForm.printed_sheets"
                 label="أوراق OMR"
                 type="number"
+                min="0"
+                max="100000"
+                :rules="[v => v === null || v === '' || (Number(v) >= 0 && Number(v) <= 100000) || 'الكمية يجب أن تكون بين 0 و 100000']"
                 cols="3"
               />
               <custom-text-field
                 v-model.number="simulatorForm.attended_students"
                 label="الطلاب الحاضرين"
                 type="number"
+                min="0"
+                max="100000"
+                :rules="[v => v === null || v === '' || (Number(v) >= 0 && Number(v) <= 100000) || 'العدد يجب أن يكون بين 0 و 100000']"
                 cols="3"
               />
               <v-col cols="auto" class="d-flex align-center mb-6">
@@ -1186,6 +1197,10 @@
           variant="outlined"
           density="compact"
           rows="2"
+          :maxlength="500"
+          :counter="500"
+          :rules="[$max_length(500)]"
+          hide-details="auto"
           class="rounded-lg mb-2"
         />
       </div>

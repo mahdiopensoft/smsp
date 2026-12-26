@@ -7,7 +7,7 @@
           label="اسم البند (عربي)"
           icon="abjad-arabic"
           cols="12" :max-length="100" :counter="100"
-          :rules="[$required, $ar, $max_length(100)]"
+          :rules="[$required, $ar_text, $max_length(100)]"
         />
         <custom-text-field
           v-model="data.name_en"
@@ -32,13 +32,20 @@
         <custom-text-field
           v-model="data.order"
           label="ترتيب البند"
+          type="text"
+          inputmode="numeric"
           icon="sort-numeric-ascending"
           cols="6"
+          :max-length="4"
+          :counter="4"
+          :rules="[$numeric, v => v === null || v === '' || (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 9999) || 'الترتيب يجب أن يكون رقماً صحيحاً بين 0 و 9999']"
         />
         <custom-text-note
           v-model="data.description"
           label="الوصف"
           cols="12"
+          :max-length="500"
+          :rules="[$max_length(500)]"
         />
         <custom-check-box
           v-model="data.is_active"

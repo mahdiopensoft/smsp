@@ -576,6 +576,7 @@
           auto-grow
           variant="outlined"
           rows="10"
+          :rules="[jsonRule]"
           hide-details="auto"
           class="font-monospace"
           dir="ltr"

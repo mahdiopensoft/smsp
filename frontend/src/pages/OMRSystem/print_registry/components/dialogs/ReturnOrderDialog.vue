@@ -43,7 +43,9 @@
         label="ملاحظات وتوجيهات التعديل المطلوبة"
         placeholder="يرجى كتابة التعديلات المطلوبة بدقة ليتمكن المُنشئ من معالجتها..."
         cols="12"
-        :hideDetails="true"
+        :max-length="1000"
+        :rules="[$max_length(1000)]"
+        :hideDetails="'auto'"
       />
     </div>
 

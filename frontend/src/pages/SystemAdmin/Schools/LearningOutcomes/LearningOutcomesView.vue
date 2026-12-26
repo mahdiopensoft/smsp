@@ -60,6 +60,7 @@
           label="الوحدة الدراسية *"
           cols="6"
           :add="false"
+          :rules="[$required]"
           :disabled="!form.school_subject"
           @update:model-value="form.lesson = null"
         />
@@ -71,6 +72,7 @@
           label="الدرس المدرسي *"
           cols="12"
           :add="false"
+          :rules="[$required]"
           :disabled="!form.unit"
         />
 
@@ -84,6 +86,9 @@
           <custom-text-field
             v-model.number="form.order"
             type="number"
+            min="0"
+            max="9999"
+            :rules="[v => v === null || v === '' || (Number(v) >= 0 && Number(v) <= 9999) || 'الترتيب يجب أن يكون بين 0 و 9999']"
             label="الترتيب"
           />
         </v-col>
@@ -92,6 +97,8 @@
             v-model="form.description"
             label="نص الهدف التربوي (مثال: أن يميّز الطالب بين أركان الجملة الاسمية...)"
             :rows="3"
+            :max-length="1000"
+            :rules="[$required, $max_length(1000)]"
           />
         </v-col>
         <v-col cols="12">

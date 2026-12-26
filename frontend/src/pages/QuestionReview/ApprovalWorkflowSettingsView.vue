@@ -102,7 +102,7 @@
               <v-col cols="12" md="6">
                 <v-text-field
                   v-model="form.name"
-                  label="اسم مسار الاعتماد *" :maxlength="200" :counter="200" :rules="[$max_length(200)]"
+                  label="اسم مسار الاعتماد *" :maxlength="200" :counter="200" :rules="[$required, $max_length(200)]"
                   placeholder="مثال: مسار اعتماد أسئلة الكيمياء (3 محكّمين)"
                   variant="outlined"
                   density="compact"
@@ -292,7 +292,7 @@
                   <v-col cols="12" md="4">
                     <v-text-field
                       v-model="st.name"
-                      label="مسمى المرحلة / المحكّم *" :maxlength="150" :counter="150" :rules="[$max_length(150)]"
+                      label="مسمى المرحلة / المحكّم *" :maxlength="150" :counter="150" :rules="[$required, $max_length(150)]"
                       placeholder="مثال: المحكّم العلمي"
                       variant="outlined"
                       density="compact"
@@ -312,6 +312,7 @@
                         density="compact"
                         hide-details="auto"
                         class="flex-grow-1"
+                        :rules="[$required]"
                         :loading="loadingReviewers"
                       />
                       <custom-btn
@@ -413,7 +414,7 @@
           <v-col cols="12" sm="6">
             <v-text-field
               v-model="newUserForm.first_name"
-              label="الاسم الأول *" :maxlength="150" :counter="150" :rules="[$max_length(150)]"
+              label="الاسم الأول *" :maxlength="150" :counter="150" :rules="[$required, $max_length(150)]"
               variant="outlined"
               density="compact"
               hide-details="auto"
@@ -433,7 +434,7 @@
           <v-col cols="12" sm="6">
             <v-text-field
               v-model="newUserForm.username"
-              label="اسم المستخدم للدخول *" :maxlength="150" :counter="150" :rules="[$max_length(150)]"
+              label="اسم المستخدم للدخول *" :maxlength="150" :counter="150" :rules="[$required, $max_length(150)]"
               placeholder="reviewer_chem1"
               variant="outlined"
               density="compact"
@@ -446,6 +447,7 @@
               v-model="newUserForm.password"
               label="كلمة المرور * (4 أحرف على الأقل)"
               type="password"
+              :rules="[$required, $min_length(4)]"
               variant="outlined"
               density="compact"
               hide-details="auto"

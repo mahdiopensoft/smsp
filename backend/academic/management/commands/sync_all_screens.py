@@ -521,7 +521,7 @@ UNIVERSITY_SCREENS = [
         "name_en": "Exam Periods",
         "icon": "clock-outline",
         "view": "ExamPeriodMVS",
-        "main_model": "ExamPeriod",
+        "main_model": "UniversityExamPeriod",
         "order": 9,
         "fields": [
             {"icon": "calendar-range", "name": "fk_semester", "index": 1, "label": "الفصل الدراسي الجامعي", "name_list": "UniversitySemester", "required": True},

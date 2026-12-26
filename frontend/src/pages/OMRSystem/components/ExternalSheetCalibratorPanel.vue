@@ -87,7 +87,7 @@
           <v-row dense>
             <custom-text-field
               v-model="form.name"
-              label="اسم القالب المعاير *" :max-length="255" :counter="255" :rules="[$max_length(255)]"
+              label="اسم القالب المعاير" :max-length="255" :counter="255" :rules="[$required, $max_length(255)]"
               placeholder="مثال: ورقة إجابة الصف التاسع — اللغة الإنجليزية (50 سؤال)"
               icon="file-certificate-outline"
               cols="12"
@@ -118,7 +118,9 @@
               icon="text-box-outline"
               cols="12"
               :rows="2"
-              :hideDetails="true"
+              :max-length="1000"
+              :rules="[$max_length(1000)]"
+              :hideDetails="'auto'"
             />
           </v-row>
 
@@ -156,6 +158,9 @@
               <custom-text-field
                 v-model.number="form.paper_width_mm"
                 type="number"
+                min="50"
+                max="600"
+                :rules="[v => v === null || v === '' || (Number(v) >= 50 && Number(v) <= 600) || 'العرض يجب أن يكون بين 50 و 600 مم']"
                 label="العرض (مم)"
                 icon="arrow-left-right"
                 cols="4"
@@ -163,6 +168,9 @@
               <custom-text-field
                 v-model.number="form.paper_height_mm"
                 type="number"
+                min="50"
+                max="600"
+                :rules="[v => v === null || v === '' || (Number(v) >= 50 && Number(v) <= 600) || 'الارتفاع يجب أن يكون بين 50 و 600 مم']"
                 label="الارتفاع (مم)"
                 icon="arrow-up-down"
                 cols="4"
@@ -182,7 +190,9 @@
                       label="grid_blocks JSON"
                       cols="12"
                       :rows="6"
-                      :hideDetails="true"
+                      :max-length="50000"
+                      :rules="[$max_length(50000)]"
+                      :hideDetails="'auto'"
                       dir="ltr"
                       class="font-mono"
                     />
@@ -202,7 +212,9 @@
                       label="fiducial_marks JSON"
                       cols="12"
                       :rows="5"
-                      :hideDetails="true"
+                      :max-length="50000"
+                      :rules="[$max_length(50000)]"
+                      :hideDetails="'auto'"
                       dir="ltr"
                       class="font-mono"
                     />
@@ -222,7 +234,9 @@
                       label="admin_status_bubbles JSON"
                       cols="12"
                       :rows="5"
-                      :hideDetails="true"
+                      :max-length="50000"
+                      :rules="[$max_length(50000)]"
+                      :hideDetails="'auto'"
                       dir="ltr"
                       class="font-mono"
                     />

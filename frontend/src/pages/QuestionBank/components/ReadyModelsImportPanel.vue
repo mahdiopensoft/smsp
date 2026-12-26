@@ -88,6 +88,7 @@
                 label="العام الدراسي *"
                 cols="12"
                 :add="false"
+                :rules="[$required]"
               />
 
               <!-- School Hierarchy -->
@@ -119,6 +120,7 @@
                   label="المادة الدراسية *"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                 />
               </template>
 
@@ -159,6 +161,7 @@
                   label="المقرر الدراسي *"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                 />
               </template>
 
@@ -206,6 +209,7 @@
                   label="المادة التدريبية *"
                   cols="12"
                   :add="false"
+                  :rules="[$required]"
                   :disabled="!meta.institute_curriculum"
                 />
               </template>
@@ -228,6 +232,9 @@
                 <v-text-field
                   v-model.number="meta.total_marks"
                   type="number"
+                  min="1"
+                  max="1000"
+                  :rules="[v => v === null || v === '' || (Number(v) >= 1 && Number(v) <= 1000) || 'الدرجة الكلية يجب أن تكون بين 1 و 1000']"
                   label="الدرجة الكلية (تُحسب تلقائياً)"
                   placeholder="تُحسب من الملفات..."
                   variant="outlined"

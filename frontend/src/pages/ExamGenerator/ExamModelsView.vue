@@ -3,14 +3,14 @@
 
       <!-- Exam Selector & Filters Card -->
       <filter-fields label="اختيار وتصفية الاختبار لعرض وإدارة نماذجه" class="main-card border-0 pa-5 rounded-2xl mb-6">
-        <v-row dense class="align-center">
+        <v-form ref="filterForm" class="w-100"><v-row dense class="align-center">
           <!-- Institution Type Selector (مدارس / جامعات / معاهد) -->
           <auto-list
             v-model="filterInstitutionType"
             name="LocalTextOption"
             :objects="institutionTypeOptions"
             cols="3"
-            label="نوع المؤسسة التعليمية"
+            label="نوع المؤسسة التعليمية" :rules="[$required]"
             icon="domain"
             :add="false"
             @update:model-value="onInstitutionTypeChange"
@@ -147,7 +147,7 @@
               v-model="selectedExamId"
               name="Exam"
               :param="examFilterParam"
-              placeholder="اختر الاختبار لعرض وإدارة نماذجه"
+              placeholder="اختر الاختبار لعرض وإدارة نماذجه" :rules="[$required]"
               cols="3"
               :add="false"
             />
@@ -171,7 +171,7 @@
               :click="resetFilters"
             />
           </v-col>
-        </v-row>
+        </v-row></v-form>
       </filter-fields>
 
       <!-- Linear Progress Indicator during fetch (Clean & Non-disruptive) -->
@@ -1816,6 +1816,7 @@ export default {
       this.error = null
       this.versionSearch = ''
       this.versionsPage = 1
+      this.$refs.filterForm?.resetValidation()
       if (this.$route.query.examId || this.$route.query.id) {
         const q = { ...this.$route.query }
         delete q.examId
@@ -2005,13 +2006,9 @@ export default {
     },
 
     // ── HELPERS ──────────────────────────────────────
-    applyExamFilter() {
-      if (!this.selectedExamId) {
-        if (this.$alert) {
-          this.$alert('warning', { message: 'يرجى اختيار اختبار أولاً قبل الضغط على فلترة.' })
-        }
-        return
-      }
+    async applyExamFilter() {
+      const res = await this.$refs.filterForm?.validate()
+      if ((res && !res.valid) || !this.selectedExamId) return
       this.onExamSelected(this.selectedExamId)
     },
 

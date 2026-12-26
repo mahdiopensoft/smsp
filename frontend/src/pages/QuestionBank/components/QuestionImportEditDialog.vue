@@ -74,21 +74,24 @@
         auto-grow
         density="compact"
         variant="outlined"
-        hide-details
+        :maxlength="5000"
+        :counter="5000"
+        :rules="[$required, $max_length(5000)]"
+        hide-details="auto"
       />
 
       <v-row v-if="needsOptions" dense>
         <v-col cols="12" sm="6">
-          <v-text-field v-model="draft.opt1" label="الخيار 1 *" density="compact" variant="outlined" hide-details />
+          <v-text-field v-model="draft.opt1" label="الخيار 1 *" density="compact" variant="outlined" :maxlength="1000" :rules="[$required, $max_length(1000)]" hide-details="auto" />
         </v-col>
         <v-col cols="12" sm="6">
-          <v-text-field v-model="draft.opt2" label="الخيار 2 *" density="compact" variant="outlined" hide-details />
+          <v-text-field v-model="draft.opt2" label="الخيار 2 *" density="compact" variant="outlined" :maxlength="1000" :rules="[$required, $max_length(1000)]" hide-details="auto" />
         </v-col>
         <v-col cols="12" sm="6">
-          <v-text-field v-model="draft.opt3" label="الخيار 3" density="compact" variant="outlined" hide-details />
+          <v-text-field v-model="draft.opt3" label="الخيار 3" density="compact" variant="outlined" :maxlength="1000" :rules="[$max_length(1000)]" hide-details="auto" />
         </v-col>
         <v-col cols="12" sm="6">
-          <v-text-field v-model="draft.opt4" label="الخيار 4" density="compact" variant="outlined" hide-details />
+          <v-text-field v-model="draft.opt4" label="الخيار 4" density="compact" variant="outlined" :maxlength="1000" :rules="[$max_length(1000)]" hide-details="auto" />
         </v-col>
       </v-row>
 
@@ -102,7 +105,8 @@
           label="الإجابة الصحيحة *"
           density="compact"
           variant="outlined"
-          hide-details
+          :rules="[$required]"
+          hide-details="auto"
         />
         <v-select
           v-else-if="draft.type === 'Multiple Choice'"
@@ -116,7 +120,8 @@
           closable-chips
           density="compact"
           variant="outlined"
-          hide-details
+          :rules="[$required]"
+          hide-details="auto"
         />
         <v-select
           v-else-if="draft.type === 'True/False'"
@@ -125,7 +130,8 @@
           label="الإجابة الصحيحة *"
           density="compact"
           variant="outlined"
-          hide-details
+          :rules="[$required]"
+          hide-details="auto"
         />
         <v-textarea
           v-else
@@ -135,7 +141,10 @@
           auto-grow
           density="compact"
           variant="outlined"
-          hide-details
+          :maxlength="5000"
+          :counter="5000"
+          :rules="[$required, $max_length(5000)]"
+          hide-details="auto"
         />
       </div>
 

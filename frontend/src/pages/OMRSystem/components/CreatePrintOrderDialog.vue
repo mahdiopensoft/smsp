@@ -238,6 +238,7 @@
               cols="4"
               icon="printer"
               :add="false"
+              :rules="[$required]"
             />
           </v-row>
 
@@ -386,6 +387,7 @@
                   cols="6"
                   icon="shield-check-outline"
                   :add="false"
+                  :rules="[$required]"
                 />
 
                 <custom-text-field
@@ -394,7 +396,9 @@
                   placeholder="مثال: قرار وزاري رقم 1446/12 بتاريخ 10/28"
                   icon="file-certificate-outline"
                   cols="6"
-                  :isRequired="true"
+                  :max-length="150"
+                  :counter="150"
+                  :rules="[$required, $max_length(150)]"
                 />
 
                 <custom-file
@@ -413,7 +417,9 @@
                   icon="comment-text-outline"
                   cols="12"
                   :rows="2"
-                  :hideDetails="true"
+                  :max-length="1000"
+                  :rules="[$max_length(1000)]"
+                  :hideDetails="'auto'"
                 />
               </v-row>
             </div>

@@ -236,21 +236,17 @@ def apply_hierarchy_filters(qs, qp, *, prefix=''):
     """Apply school, university, and institute hierarchy filters safely with optional relation prefix."""
     stage_val = normalize_stage_value(qp.get('stage') or qp.get('stage_id'))
     if stage_val is not None:
-        qs = qs.filter(
-            Q(**{f'{prefix}class_track__level__stage': stage_val})
-            | (Q(**{f'{prefix}class_track__isnull': True}) & Q(**{f'{prefix}subject__class_subjects__class_track__level__stage': stage_val}))
-        )
-    for params, direct_lookup, fallback_lookup in (
-        (('class_track', 'class_track_id'), f'{prefix}class_track_id', f'{prefix}subject__class_subjects__class_track_id'),
-        (('level', 'level_id'), f'{prefix}class_track__level_id', f'{prefix}subject__class_subjects__class_track__level_id'),
-        (('track', 'track_id'), f'{prefix}class_track__track_id', f'{prefix}subject__class_subjects__class_track__track_id'),
+        qs = qs.filter(**{f'{prefix}class_track__level__stage': stage_val})
+    for params, direct_lookup in (
+        (('class_track', 'class_track_id'), f'{prefix}class_track_id'),
+        (('level', 'level_id'), f'{prefix}class_track__level_id'),
+        (('track', 'track_id'), f'{prefix}class_track__track_id'),
     ):
         raw = qp.get(params[0]) or qp.get(params[1])
         if raw and str(raw).strip() != 'all':
             if not str(raw).strip().isdigit():
                 return qs.none()
-            val = int(str(raw).strip())
-            qs = qs.filter(Q(**{direct_lookup: val}) | (Q(**{f'{prefix}class_track__isnull': True}) & Q(**{fallback_lookup: val})))
+            qs = qs.filter(**{direct_lookup: int(str(raw).strip())})
 
     for params, lookup in (
         (('college', 'fk_college'), f'{prefix}subject__semester_subjects__fk_specialization__fk_college_id'),

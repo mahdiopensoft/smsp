@@ -56,7 +56,7 @@
           <v-col v-if="compareMode === 'exam'" cols="12" md="3">
             <v-text-field
               v-model="examIdInput"
-              type="text" inputmode="numeric" :maxlength="12" :counter="12" :rules="[$numeric, $max_length(12)]"
+              type="text" inputmode="numeric" :maxlength="12" :counter="12" :rules="[$required, $numeric, $max_length(12)]"
               label="رقم الاختبار في النظام (Exam ID) *"
               placeholder="مثال: 29"
               variant="outlined"
@@ -333,7 +333,7 @@
           <v-col cols="12" sm="4">
             <v-text-field
               v-model="hfConfig.default_exam_id"
-              type="text" inputmode="numeric" :maxlength="12" :counter="12" :rules="[$numeric, $max_length(12)]"
+              type="text" inputmode="numeric" :maxlength="12" :counter="12" :rules="[$required, $numeric, $max_length(12)]"
               label="رقم الاختبار الافتراضي (اختياري)"
               variant="outlined"
               density="comfortable"
@@ -355,11 +355,14 @@
             <v-text-field
               v-model.number="hfConfig.dpi"
               type="number"
+              min="72"
+              max="600"
+              :rules="[v => v === null || v === '' || (Number(v) >= 72 && Number(v) <= 600) || 'الدقة يجب أن تكون بين 72 و 600 DPI']"
               label="الدقة DPI"
               variant="outlined"
               density="comfortable"
               rounded="lg"
-              hide-details
+              hide-details="auto"
             />
           </v-col>
           <v-col cols="12" sm="2">

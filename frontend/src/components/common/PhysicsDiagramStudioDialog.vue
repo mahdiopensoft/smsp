@@ -12,7 +12,7 @@
         <v-col cols="12" sm="4">
           <custom-text-field
             v-model="diagramTitle"
-            label="عنوان المخطط *" :max-length="100" :counter="100" :rules="[$max_length(100)]"
+            label="عنوان المخطط" :max-length="100" :counter="100" :rules="[$required, $max_length(100)]"
             @update:model-value="userEditedTitle = true"
           />
         </v-col>

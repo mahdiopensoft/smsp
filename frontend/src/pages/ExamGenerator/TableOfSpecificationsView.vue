@@ -286,7 +286,7 @@
         <v-col cols="12" md="6">
           <v-text-field
             v-model="formData.name"
-            label="عنوان جدول المواصفات *" :maxlength="255" :counter="255" :rules="[$max_length(255)]"
+            label="عنوان جدول المواصفات *" :maxlength="255" :counter="255" :rules="[$required, $max_length(255)]"
             variant="outlined"
             density="compact"
             hide-details="auto"
@@ -446,6 +446,9 @@
           <v-text-field
             v-model.number="formData.total_questions_count"
             type="number"
+            min="1"
+            max="500"
+            :rules="[$required, v => (Number(v) >= 1 && Number(v) <= 500) || 'عدد الأسئلة يجب أن يكون بين 1 و 500']"
             label="إجمالي عدد الأسئلة المستهدف *"
             variant="outlined"
             density="compact"
@@ -456,6 +459,9 @@
           <v-text-field
             v-model.number="formData.total_marks"
             type="number"
+            min="1"
+            max="1000"
+            :rules="[$required, v => (Number(v) >= 1 && Number(v) <= 1000) || 'الدرجة الكلية يجب أن تكون بين 1 و 1000']"
             label="الدرجة الكلية للاختبار *"
             variant="outlined"
             density="compact"
@@ -493,12 +499,12 @@
           <tbody>
             <tr v-for="row in matrixRows" :key="row.unit_id">
               <td class="pa-3 font-weight-bold">{{ row.unit_name }}</td>
-              <td class="pa-1"><v-text-field v-model.number="row.weights.remember" type="number" density="compact" variant="outlined" hide-details class="text-center" /></td>
-              <td class="pa-1"><v-text-field v-model.number="row.weights.understand" type="number" density="compact" variant="outlined" hide-details class="text-center" /></td>
-              <td class="pa-1"><v-text-field v-model.number="row.weights.apply" type="number" density="compact" variant="outlined" hide-details class="text-center" /></td>
-              <td class="pa-1"><v-text-field v-model.number="row.weights.analyze" type="number" density="compact" variant="outlined" hide-details class="text-center" /></td>
-              <td class="pa-1"><v-text-field v-model.number="row.weights.evaluate" type="number" density="compact" variant="outlined" hide-details class="text-center" /></td>
-              <td class="pa-1"><v-text-field v-model.number="row.weights.create" type="number" density="compact" variant="outlined" hide-details class="text-center" /></td>
+              <td class="pa-1"><v-text-field v-model.number="row.weights.remember" type="number" min="0" max="100" density="compact" variant="outlined" hide-details class="text-center" /></td>
+              <td class="pa-1"><v-text-field v-model.number="row.weights.understand" type="number" min="0" max="100" density="compact" variant="outlined" hide-details class="text-center" /></td>
+              <td class="pa-1"><v-text-field v-model.number="row.weights.apply" type="number" min="0" max="100" density="compact" variant="outlined" hide-details class="text-center" /></td>
+              <td class="pa-1"><v-text-field v-model.number="row.weights.analyze" type="number" min="0" max="100" density="compact" variant="outlined" hide-details class="text-center" /></td>
+              <td class="pa-1"><v-text-field v-model.number="row.weights.evaluate" type="number" min="0" max="100" density="compact" variant="outlined" hide-details class="text-center" /></td>
+              <td class="pa-1"><v-text-field v-model.number="row.weights.create" type="number" min="0" max="100" density="compact" variant="outlined" hide-details class="text-center" /></td>
               <td class="pa-3 text-center font-weight-bold bg-slate-100">
                 {{ calculateRowTotal(row) }}%
               </td>

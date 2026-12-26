@@ -7,13 +7,15 @@ import setting from "@/../settings";
 import shared from "external-components";
 import { state } from "@/store/state";
 import { sanitizeHtml } from "@/utils/sanitizeHtml";
-import { installScreenFieldLimitsInterceptor } from "@/utils/screenFieldLimits";
+import { installScreenFieldLimitsInterceptor, arPersonNameRule, arTextRule } from "@/utils/screenFieldLimits";
 
 //variables
 import { globals } from "@/utils/variable";
 
 export function makeGlobals(app) {
   installScreenFieldLimitsInterceptor(shared.api);
+  app.config.globalProperties.$ar_person_name = arPersonNameRule;
+  app.config.globalProperties.$ar_text = arTextRule;
   app.config.globalProperties.$sanitizeHtml = sanitizeHtml;
   app.config.globalProperties.$moment = moment;
 

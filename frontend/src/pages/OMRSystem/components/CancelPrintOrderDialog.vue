@@ -73,6 +73,7 @@
               cols="12"
               icon="alert-octagon-outline"
               :add="false"
+              :rules="[$required]"
             />
 
             <!-- ملاحظات أو رقم قرار اللجنة (اختياري) باستخدام CustomTextField الموحد -->

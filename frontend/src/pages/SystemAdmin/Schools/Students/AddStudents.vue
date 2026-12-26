@@ -52,7 +52,7 @@
             </div>
             <div class="flex-grow-1 min-w-0 d-flex flex-column gap-2">
               <v-row dense>
-                <custom-text-field v-model="data.name_ar" label="اسم الطالب كاملاً (عربي)" placeholder="الاسم الرباعي (4 كلمات على الأقل)" icon="format-title" cols="6" hideDetails="auto" :max-length="150" :counter="150" :rules="[$required, $wordCount(4), $max_length(150)]" />
+                <custom-text-field v-model="data.name_ar" label="اسم الطالب كاملاً (عربي)" placeholder="الاسم الرباعي (4 كلمات على الأقل)" icon="format-title" cols="6" hideDetails="auto" :max-length="150" :counter="150" :rules="[$required, $ar_person_name, $wordCount(4), $max_length(150)]" />
                 <custom-text-field v-model="data.name_en" label="اسم الطالب (إنجليزي)" placeholder="Full Name in English" icon="alphabetical" cols="6" dir="ltr" hideDetails="auto" :max-length="150" :counter="150" :rules="[$en, $max_length(150)]" />
               </v-row>
               <v-row dense>
@@ -62,8 +62,8 @@
               </v-row>
               <v-row dense>
                 <custom-date v-model="data.birthdate" label="تاريخ الميلاد" cols="4" hideDetails="auto" />
-                <custom-text-field v-model="data.birth_place" label="مكان الميلاد" placeholder="المدينة / المحافظة" icon="map-marker-outline" cols="4" hideDetails="auto" :max-length="100" :counter="100" :rules="[$max_length(100)]" />
-                <custom-text-field v-model="data.religion" label="الديانة" placeholder="الديانة (اختياري)" icon="book-open-variant" cols="4" hideDetails="auto" :max-length="50" :counter="50" :rules="[$max_length(50)]" />
+                <custom-text-field v-model="data.birth_place" label="مكان الميلاد" placeholder="المدينة / المحافظة" icon="map-marker-outline" cols="4" hideDetails="auto" :max-length="100" :counter="100" :rules="[$ar_text, $max_length(100)]" />
+                <custom-text-field v-model="data.religion" label="الديانة" placeholder="الديانة (اختياري)" icon="book-open-variant" cols="4" hideDetails="auto" :max-length="50" :counter="50" :rules="[$ar_person_name, $max_length(50)]" />
               </v-row>
               <v-row dense>
                 <auto-list v-model="data.nationality" name="Country" placeholder="اختر الجنسية" label="الجنسية" cols="6" :add="false" hideDetails="auto" />
@@ -78,8 +78,8 @@
           <div class="panel-title"><v-icon size="16" color="primary">mdi-account-tie-outline</v-icon><span>بيانات ولي الأمر وأرقام التواصل</span><span class="optional-tag">(إضافي / اختياري)</span></div>
           <v-row dense>
             <auto-list v-model="data.guardian" name="Guardian" placeholder="اختر ولي أمر مسجل (اختياري)" label="ولي الأمر المسجل (مرجعي)" cols="4" :add="false" hideDetails="auto" />
-            <custom-text-field v-model="data.parent_name" label="اسم ولي الأمر" placeholder="الاسم الكامل لولي الأمر" icon="account-tie-outline" cols="4" hideDetails="auto" :max-length="150" :counter="150" :rules="[$max_length(150)]" />
-            <custom-text-field v-model="data.parent_relation" label="صلة القرابة" placeholder="أب / أم / أخ / عم..." icon="account-switch-outline" cols="4" hideDetails="auto" :max-length="100" :counter="100" :rules="[$max_length(100)]" />
+            <custom-text-field v-model="data.parent_name" label="اسم ولي الأمر" placeholder="الاسم الكامل لولي الأمر" icon="account-tie-outline" cols="4" hideDetails="auto" :max-length="150" :counter="150" :rules="[$ar_person_name, $max_length(150)]" />
+            <custom-text-field v-model="data.parent_relation" label="صلة القرابة" placeholder="أب / أم / أخ / عم..." icon="account-switch-outline" cols="4" hideDetails="auto" :max-length="100" :counter="100" :rules="[$ar_person_name, $max_length(100)]" />
           </v-row>
           <v-row dense class="mt-1">
             <custom-text-field v-model="data.phone_number" label="رقم الهاتف / الجوال" placeholder="05XXXXXXXX" icon="phone-outline" cols="4" dir="ltr" hideDetails="auto" :max-length="20" :counter="20" :rules="[$numeric, $max_length(20)]" />

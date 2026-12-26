@@ -438,6 +438,7 @@
                 label="المادة الدراسية *"
                 cols="12"
                 :add="false"
+                :rules="[$required]"
                 :disabled="!batchForm.classTrackId && !batchForm.stageId"
                 @update:model-value="onBatchSubjectChange"
               />
@@ -483,6 +484,7 @@
                 label="مقرر الفصل الجامعي *"
                 cols="12"
                 :add="false"
+                :rules="[$required]"
                 @update:model-value="onBatchSemesterSubjectChange"
               />
             </template>
@@ -527,6 +529,7 @@
                 label="المادة التدريبية *"
                 cols="12"
                 :add="false"
+                :rules="[$required]"
                 @update:model-value="onBatchInstituteSubjectChange"
               />
             </template>
@@ -540,6 +543,7 @@
               :label="batchForm.institution_type === 'university' ? 'مفردة / موضوع المقرر *' : (batchForm.institution_type === 'institute' ? 'الوحدة التدريبية *' : 'الوحدة الدراسية *')"
               cols="12"
               :add="false"
+              :rules="[$required]"
               :disabled="batchForm.institution_type === 'university' ? !batchForm.semesterSubjectId : (batchForm.institution_type === 'institute' ? !batchForm.instituteSubjectId : !batchForm.subjectId)"
               @update:model-value="batchForm.lessonId = null"
             />
@@ -551,6 +555,7 @@
               :label="batchForm.institution_type === 'university' ? 'المحاضرة / الدرس الأكاديمي *' : (batchForm.institution_type === 'institute' ? 'الدرس / التمرين العملي *' : 'الدرس المدرسي *')"
               cols="12"
               :add="false"
+              :rules="[$required]"
               :disabled="!batchForm.unitId"
             />
           </v-row>
@@ -566,6 +571,7 @@
             label="مستوى بلوم المعرفي *"
             icon="brain"
             :add="false"
+            :rules="[$required]"
           />
         </div>
 
@@ -579,6 +585,7 @@
             label="مستوى الصعوبة التقديرية *"
             icon="speedometer"
             :add="false"
+            :rules="[$required]"
           />
         </div>
 

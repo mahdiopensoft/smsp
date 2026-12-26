@@ -60,8 +60,12 @@
             v-model="form.content"
             label="نص السؤال *"
             rows="3"
+            :maxlength="5000"
+            :counter="5000"
+            :rules="[$required, $max_length(5000)]"
             density="compact"
             variant="outlined"
+            hide-details="auto"
             placeholder="اكتب صياغة السؤال هنا بدقة..."
           />
         </v-col>

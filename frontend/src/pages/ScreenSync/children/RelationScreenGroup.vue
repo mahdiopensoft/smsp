@@ -9,6 +9,9 @@
     <custom-text-field
       :model-value="modelValue?.order ?? null"
       type="number"
+      min="0"
+      max="9999"
+      :rules="[v => v === null || v === '' || (Number(v) >= 0 && Number(v) <= 9999) || 'الترتيب يجب أن يكون بين 0 و 9999']"
       :label="$t('order')"
       @update:model-value="updateField('order', $event)"
     />
