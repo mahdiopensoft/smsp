@@ -29,7 +29,7 @@ from academic.models import (
     UniversitySemester,
 )
 from academic.services.schools.full_seed_service import seed_academic_setup
-from academic.services.schools.student_seed_service import seed_students_and_related
+from academic.services.schools.student_seed_service import seed_grade_students
 from exams.models.ExamSchedule import ExamSchedule
 
 
@@ -37,7 +37,7 @@ class Command(BaseCommand):
     help = "Seed full school academic configurations, curriculum, exam centers/committees, and students."
 
     def add_arguments(self, parser):
-        parser.add_argument("--students", type=int, default=60, help="Number of students to seed (default: 60).")
+        parser.add_argument("--students", type=int, default=60, help="Number of students to seed per grade (default: 60 total split across G9 and G12).")
         parser.add_argument(
             "--with-hierarchy",
             action="store_true",
@@ -50,7 +50,12 @@ class Command(BaseCommand):
 
         with transaction.atomic():
             ctx = seed_academic_setup()
-            st_counts = seed_students_and_related(ctx, total_students=max(1, int(options["students"])))
+
+        total_students = max(2, int(options["students"]))
+        g9_count = total_students // 2
+        g12_count = total_students - g9_count
+        seed_grade_students(grade_code="g9", total=g9_count, stdout=self.stdout, style=self.style)
+        seed_grade_students(grade_code="g12", total=g12_count, stdout=self.stdout, style=self.style)
 
         touched_models = [
             AcademicYear, UniversitySemester, SchoolTypeOfGrade, SchoolMarksSystem,
@@ -74,5 +79,5 @@ class Command(BaseCommand):
             f"units={ctx['units_count']}, lessons={ctx['lessons_count']}, outcomes={ctx['outcomes_count']}, "
             f"marks_systems={len(ctx['marks_systems'])}, plans={ctx['plans_count']}, "
             f"committees={len(ctx['committees'])}, schedules={len(ctx['schedules'])}, "
-            + ", ".join(f"{k}={v}" for k, v in st_counts.items())
+            f"g9_students={g9_count}, g12_students={g12_count}"
         ))

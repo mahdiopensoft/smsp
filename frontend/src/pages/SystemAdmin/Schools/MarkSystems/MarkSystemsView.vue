@@ -45,8 +45,7 @@
             size="small"
             :color="item.is_distribution_complete ? 'success' : 'warning'"
             variant="tonal"
-            class="font-weight-medium cursor-pointer"
-            @click="openDistribution(item)"
+            class="font-weight-medium"
           >
             <v-icon start size="13">{{ item.is_distribution_complete ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' }}</v-icon>
             {{ item.plans_count || 0 }} / {{ item.num_number }}

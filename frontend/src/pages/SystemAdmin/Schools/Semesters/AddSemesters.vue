@@ -26,7 +26,7 @@
               :rules="orderRules"
             />
             <field
-              v-else
+              v-else-if="field && field.name"
               v-model="data[field.name]"
               :field="field"
               :attr="fieldsAttr[field.name] || {}"

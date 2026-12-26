@@ -26,6 +26,7 @@ class SchoolLessonSerializer(DynamicFieldsModelSerializer):
     stage = serializers.SerializerMethodField(read_only=True)
     class_track = serializers.SerializerMethodField(read_only=True)
     semester = serializers.SerializerMethodField(read_only=True)
+    semester_name = serializers.SerializerMethodField(read_only=True)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -39,6 +40,8 @@ class SchoolLessonSerializer(DynamicFieldsModelSerializer):
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)
+        if not ret.get('school_subject') and ret.get('subject'):
+            ret['school_subject'] = ret['subject']
         if self._order_shift_notice:
             ret['order_shift_notice'] = self._order_shift_notice
         return ret
@@ -182,6 +185,11 @@ class SchoolLessonSerializer(DynamicFieldsModelSerializer):
     def get_semester(self, obj):
         if obj.unit and obj.unit.semester_id:
             return obj.unit.semester_id
+        return None
+
+    def get_semester_name(self, obj):
+        if obj.unit and getattr(obj.unit, 'semester', None):
+            return obj.unit.semester.name_ar
         return None
 
     def get_class_track(self, obj):

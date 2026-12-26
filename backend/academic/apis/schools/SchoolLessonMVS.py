@@ -17,7 +17,7 @@ class SchoolLessonMVS(AllMVS):
         'unit__class_subject__class_track__track',
     ).all()
     serializer_class = SchoolLessonSerializer
-    fields_4_search = ['name_ar', 'name_en', 'unit__name_ar', 'school_subject__name_ar']
+    fields_4_search = ['name_ar', 'name_en', 'unit__name_ar', 'unit__semester__name_ar', 'school_subject__name_ar']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
         'create', 'update', 'destroy', 'retrieve', 'partial_update'

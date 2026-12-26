@@ -117,6 +117,12 @@
           <span v-else class="text-medium-emphasis">-</span>
         </template>
 
+        <!-- Semester Name -->
+        <template v-else-if="key === 'semester_name'">
+          <span v-if="item.semester_name">{{ item.semester_name }}</span>
+          <span v-else class="text-medium-emphasis">-</span>
+        </template>
+
         <!-- Unit Name -->
         <template v-else-if="key === 'unit_name'">
           <span v-if="item.unit_name">{{ item.unit_name }}</span>
@@ -191,6 +197,7 @@ export default {
         { title: "الاسم (إنجليزي)", key: "name_en" },
         { title: "الصف والمسار", key: "class_track_name" },
         { title: "المادة الدراسية", key: "subject_name" },
+        { title: "الفصل الدراسي", key: "semester_name" },
         { title: "الوحدة الدراسية", key: "unit_name" },
         { title: "الترتيب", key: "order" },
         { title: "الحالة", key: "is_active" },

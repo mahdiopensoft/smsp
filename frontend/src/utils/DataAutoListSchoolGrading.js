@@ -6,8 +6,32 @@ const DEFAULT_GRADE_CATEGORIES = [
   { id: 3, name: "أنشطة / أخرى", name_ar: "أنشطة / أخرى" },
 ];
 
+const DEFAULT_EXAM_PERIODS = [
+  { id: 1, name: "الفترة الأولى", name_ar: "الفترة الأولى" },
+  { id: 2, name: "الفترة الثانية", name_ar: "الفترة الثانية" },
+  { id: 3, name: "الفترة الثالثة", name_ar: "الفترة الثالثة" },
+  { id: 4, name: "الفترة الرابعة", name_ar: "الفترة الرابعة" },
+  { id: 5, name: "الفترة الخامسة", name_ar: "الفترة الخامسة" },
+  { id: 6, name: "الفترة السادسة", name_ar: "الفترة السادسة" },
+  { id: 7, name: "الفترة السابعة", name_ar: "الفترة السابعة" },
+  { id: 8, name: "الفترة الثامنة", name_ar: "الفترة الثامنة" },
+];
+
 export default function DataAutoListSchoolGrading() {
   return {
+    ExamPeriodChoice: {
+      label: "الفترة",
+      icon: "format-list-numbered",
+      add: false,
+      method: () =>
+        shared
+          .getData({ path: "choices/ExamPeriodChoice/" })
+          .then((res) => (Array.isArray(res) && res.length ? res : DEFAULT_EXAM_PERIODS))
+          .catch(() => DEFAULT_EXAM_PERIODS),
+      title: "name_ar",
+      value: "id",
+    },
+
     GradeCategoryChoice: {
       label: "تصنيف البند",
       icon: "tag-outline",

@@ -1,4 +1,5 @@
 import shared from "external-components";
+import { withAcademicHydration } from "./academicAutoListHydration";
 
 const DEFAULT_CLASS_PHASES = [
   { id: 1, name: "أساسي", name_ar: "أساسي", name_en: "Primary" },
@@ -105,7 +106,7 @@ function fetchCoreBranches(raw) {
 }
 
 export default function DataAutoListAcademic(param) {
-  return {
+  return withAcademicHydration({
     // ═══════════════════════════════════════════════════════════════════════════════
     // 🏛️ نوع المؤسسة التعليمية الموحد (مدارس / جامعات / معاهد)
     // ═══════════════════════════════════════════════════════════════════════════════
@@ -1593,5 +1594,5 @@ export default function DataAutoListAcademic(param) {
       title: "name",
       value: "id",
     },
-  };
+  });
 }

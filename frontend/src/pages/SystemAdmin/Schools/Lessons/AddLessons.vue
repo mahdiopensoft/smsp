@@ -8,7 +8,8 @@
     :re_open="false"
   >
     <template v-slot>
-      <v-row>
+      <v-row :key="cascadeFormKey">
+        <!-- حقول تصفية هرمية مساعدة (غير موجودة كأعمدة مباشرة في SchoolLesson) -->
         <auto-list
           v-model="data.stage"
           name="Stage"
@@ -30,20 +31,8 @@
           :add="false"
           :disabled="!data.stage"
           :rules="[$required]"
+          :selected-label="data.class_track_name || ''"
           @update:model-value="onClassTrackChange"
-        />
-
-        <auto-list
-          v-model="data.subject"
-          name="SubjectByClassTrack"
-          :param="data.class_track"
-          :placeholder="data.class_track ? 'اختر المادة الدراسية' : 'اختر الصف والمسار أولاً'"
-          label="المادة الدراسية"
-          cols="12"
-          :add="false"
-          :disabled="!data.class_track"
-          :rules="[$required]"
-          @update:model-value="onSubjectChange"
         />
 
         <auto-list
@@ -53,46 +42,16 @@
           label="الفصل الدراسي"
           cols="12"
           :add="false"
+          :selected-label="data.semester_name || ''"
           @update:model-value="onSemesterChange"
         />
 
-        <auto-list
-          v-model="data.unit"
-          name="SchoolUnit"
-          :param="unitParam"
-          :placeholder="data.subject ? 'اختر الوحدة الدراسية' : 'اختر المادة الدراسية أولاً'"
-          label="الوحدة الدراسية"
-          cols="12"
-          :add="false"
-          :disabled="!data.subject"
-          :rules="[$required]"
-          @update:model-value="onUnitChange"
-        />
-
+        <!-- بقية حقول الشاشة المعيارية مباشرة من Screen (lessons) -->
         <fields
           :data="data"
           url="lessons"
           :attr="fieldsAttr"
-        >
-          <template #default="{ field }">
-            <custom-text-field
-              v-if="field.name === 'order'"
-              v-model="data.order"
-              label="الترتيب"
-              type="number"
-              icon="sort-numeric-ascending"
-              cols="12"
-              placeholder="تلقائي (آخر رقم متاح)"
-              :rules="orderRules"
-            />
-            <field
-              v-else
-              v-model="data[field.name]"
-              :field="field"
-              :attr="fieldsAttr[field.name] || {}"
-            />
-          </template>
-        </fields>
+        />
       </v-row>
       <div class="text-caption text-medium-emphasis px-3 pt-1">
         يُملأ ترتيب الدرس تلقائياً بآخر رقم متاح داخل الوحدة المختارة، ويمكنك تغييره لأي رقم ليُزاح السابق وما بعده داخل نفس الوحدة تلقائياً مع إظهار تنبيه باسمه.
@@ -102,10 +61,16 @@
 </template>
 
 <script>
-import shared from "external-components";
+import { createCascadeMixin } from '@/utils/cascadingForm';
 
 export default {
   name: 'AddLessons',
+  mixins: [
+    createCascadeMixin({
+      prefix: 'lesson-form',
+      fields: ['stage', 'class_track', 'school_subject', 'semester'],
+    }),
+  ],
   props: {
     data: Object,
     items: [Array, Object],
@@ -114,18 +79,10 @@ export default {
   computed: {
     unitParam() {
       const p = {};
-      if (this.data?.subject) p.school_subject = this.data.subject;
+      if (this.data?.school_subject) p.school_subject = this.data.school_subject;
       if (this.data?.class_track) p.class_track = this.data.class_track;
       if (this.data?.semester) p.semester = this.data.semester;
       return Object.keys(p).length ? p : null;
-    },
-    fieldsAttr() {
-      return {
-        subject: { depend: false },
-        unit: { depend: false },
-        order: { depend: false },
-        is_active: { default: true },
-      };
     },
     orderRules() {
       return [
@@ -137,6 +94,38 @@ export default {
           'ترتيب الدرس يجب أن يكون بين 1 و 1000.',
       ];
     },
+    fieldsAttr() {
+      return {
+        school_subject: {
+          name_list: 'SubjectByClassTrack',
+          param: this.data?.class_track,
+          disabled: !this.data?.class_track,
+          placeholder: this.data?.class_track ? 'اختر المادة الدراسية' : 'اختر الصف والمسار أولاً',
+          add: false,
+          null: false,
+          selectedLabel: this.data?.subject_name || '',
+          update: (val) => this.onSubjectChange(val),
+        },
+        unit: {
+          name_list: 'SchoolUnit',
+          param: this.unitParam,
+          disabled: !this.data?.school_subject,
+          placeholder: this.data?.school_subject ? 'اختر الوحدة الدراسية' : 'اختر المادة الدراسية أولاً',
+          add: false,
+          null: false,
+          selectedLabel: this.data?.unit_name || '',
+          update: (val) => this.onUnitChange(val),
+        },
+        order: {
+          null: true,
+          placeholder: 'تلقائي (آخر رقم متاح)',
+          rules: this.orderRules,
+        },
+        is_active: {
+          default: true,
+        },
+      };
+    },
   },
   watch: {
     data: {
@@ -146,51 +135,36 @@ export default {
         if (val.is_active === undefined || val.is_active === null) {
           val.is_active = true;
         }
-        if (val.subject && !val.school_subject) {
+        if (!val.school_subject && val.subject) {
           val.school_subject = val.subject;
         }
-
-        // عند التعديل: إذا كانت الوحدة محددة ولكن الفلاتر الأبوية فارغة
-        if (val.unit && (!val.stage || !val.class_track || !val.subject)) {
-          this.resolveUnitHierarchy(val.unit);
-        }
+        this.beginCascadeHydration(val);
       },
     },
   },
   methods: {
-    onStageChange() {
-      if (this.data) {
-        this.data.class_track = null;
-        this.data.subject = null;
-        this.data.school_subject = null;
-        this.data.unit = null;
+    onStageChange(val) {
+      this.handleCascadeChange('stage', val, ['class_track', 'school_subject', 'unit'], () => {
         if (!this.data.id) this.data.order = null;
-      }
+      });
     },
-    onClassTrackChange() {
-      if (this.data) {
-        this.data.subject = null;
-        this.data.school_subject = null;
-        this.data.unit = null;
+    onClassTrackChange(val) {
+      this.handleCascadeChange('class_track', val, ['school_subject', 'unit'], () => {
         if (!this.data.id) this.data.order = null;
-      }
+      });
     },
     onSubjectChange(val) {
-      if (this.data) {
-        this.data.subject = val;
-        this.data.school_subject = val;
-        this.data.unit = null;
+      this.handleCascadeChange('school_subject', val, ['unit'], () => {
         if (!this.data.id) this.data.order = null;
-      }
+      });
     },
-    onSemesterChange() {
-      if (this.data) {
-        this.data.unit = null;
+    onSemesterChange(val) {
+      this.handleCascadeChange('semester', val, ['unit'], () => {
         if (!this.data.id) this.data.order = null;
-      }
+      });
     },
     async onUnitChange(unitId) {
-      if (!this.data || this.data.id) return;
+      if (this.isHydrating || !this.data || this.data.id) return;
       if (!unitId) {
         this.data.order = null;
         return;
@@ -247,32 +221,6 @@ export default {
           });
         }
         throw err;
-      }
-    },
-    async resolveUnitHierarchy(unitId) {
-      if (!unitId || !this.data) return;
-      try {
-        const res = await shared.getData({
-          path: `api/academic/school-units/${unitId}/`,
-        });
-        const unit = res?.data || res;
-        if (unit && this.data) {
-          if (!this.data.semester && unit.semester) {
-            this.data.semester = unit.semester;
-          }
-          if (!this.data.subject) {
-            this.data.subject = unit.school_subject || unit.class_subject?.school_subject || null;
-            this.data.school_subject = this.data.subject;
-          }
-          if (!this.data.class_track && unit.class_subject?.class_track) {
-            this.data.class_track = unit.class_subject.class_track;
-          }
-          if (!this.data.stage && unit.class_subject?.class_track_details?.stage) {
-            this.data.stage = unit.class_subject.class_track_details.stage;
-          }
-        }
-      } catch (e) {
-        console.error('Failed to resolve unit hierarchy:', e);
       }
     },
   },

@@ -6,10 +6,10 @@ from config.imports.viewmodel_core import DynamicFieldsModelSerializer
 
 
 class ExamCenterSerializer(DynamicFieldsModelSerializer):
-    organization_name = serializers.CharField(source='organization.name_ar', read_only=True)
+    organization_name = serializers.SerializerMethodField(read_only=True)
     year_name = serializers.SerializerMethodField(read_only=True)
-    governorate_name = serializers.CharField(source='governorate.name_ar', read_only=True)
-    directorate_name = serializers.CharField(source='directorate.name_ar', read_only=True)
+    governorate_name = serializers.SerializerMethodField(read_only=True)
+    directorate_name = serializers.SerializerMethodField(read_only=True)
     name = serializers.CharField(source='name_ar', read_only=True)
 
     class Meta:
@@ -17,10 +17,44 @@ class ExamCenterSerializer(DynamicFieldsModelSerializer):
         fields = '__all__'
         read_only_fields = ['id', 'created_at', 'updated_at', 'deleted_at', 'is_deleted']
 
+    def get_organization_name(self, obj):
+        return obj.organization.name_ar if obj.organization_id and obj.organization else None
+
+    def get_governorate_name(self, obj):
+        return obj.governorate.name_ar if obj.governorate_id and obj.governorate else None
+
+    def get_directorate_name(self, obj):
+        return obj.directorate.name_ar if obj.directorate_id and obj.directorate else None
+
     def get_year_name(self, obj):
         if obj.academic_year_id and obj.academic_year:
             return str(obj.academic_year)
         return ""
+
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        if instance.organization and (not ret.get('governorate') or not ret.get('directorate')):
+            from academic.utils.organization_helpers import resolve_core_org_geo_ids
+            gov_id, dir_id = resolve_core_org_geo_ids(instance.organization)
+            if not ret.get('governorate') and gov_id:
+                ret['governorate'] = gov_id
+                if not ret.get('governorate_name'):
+                    if getattr(instance.organization, 'fk_governorate', None):
+                        ret['governorate_name'] = instance.organization.fk_governorate.name_ar
+                    else:
+                        from OpenSoftCoreV41.common.models.Governorate import Governorate
+                        gov = Governorate.objects.filter(id=gov_id).first()
+                        ret['governorate_name'] = gov.name_ar if gov else None
+            if not ret.get('directorate') and dir_id:
+                ret['directorate'] = dir_id
+                if not ret.get('directorate_name'):
+                    if getattr(instance.organization, 'fk_directorate', None):
+                        ret['directorate_name'] = instance.organization.fk_directorate.name_ar
+                    else:
+                        from OpenSoftCoreV41.common.models.Directorate import Directorate
+                        d = Directorate.objects.filter(id=dir_id).first()
+                        ret['directorate_name'] = d.name_ar if d else None
+        return ret
 
     def to_internal_value(self, data):
         mutable = data.copy() if hasattr(data, 'copy') else dict(data)

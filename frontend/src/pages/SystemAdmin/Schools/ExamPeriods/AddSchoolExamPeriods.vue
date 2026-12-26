@@ -9,35 +9,38 @@
   >
     <template v-slot>
       <v-row dense :key="'period-form-' + (data?.id || 'new')">
-        <auto-list
-          v-model="data.period"
-          name="LocalTextOption"
-          :objects="periodChoices"
-          label="الفترة"
-          placeholder="اختر الفترة"
-          icon="format-list-numbered"
-          cols="12"
-          :add="false"
-          :rules="[$required]"
-        />
-
-        <custom-time-picker
-          v-model="data.start_at"
-          label="وقت البداية"
-          icon="mdi-clock-start"
-          cols="12"
-          :is-required="true"
-          :rules="startAtRules"
-        />
-
-        <custom-time-picker
-          v-model="data.end_at"
-          label="وقت النهاية"
-          icon="mdi-clock-end"
-          cols="12"
-          :is-required="true"
-          :rules="endAtRules"
-        />
+        <fields
+          :data="data"
+          url="school-exam-periods"
+          :attr="fieldsAttr"
+        >
+          <template #default="{ field }">
+            <custom-time-picker
+              v-if="field && field.name === 'start_at'"
+              v-model="data.start_at"
+              label="وقت البداية"
+              icon="mdi-clock-start"
+              cols="12"
+              :is-required="true"
+              :rules="startAtRules"
+            />
+            <custom-time-picker
+              v-else-if="field && field.name === 'end_at'"
+              v-model="data.end_at"
+              label="وقت النهاية"
+              icon="mdi-clock-end"
+              cols="12"
+              :is-required="true"
+              :rules="endAtRules"
+            />
+            <field
+              v-else-if="field && field.name"
+              v-model="data[field.name]"
+              :field="field"
+              :attr="fieldsAttr[field.name] || {}"
+            />
+          </template>
+        </fields>
       </v-row>
     </template>
   </drawer>
@@ -46,17 +49,6 @@
 <script>
 import CustomTimePicker from '@/components/CustomTimePicker.vue';
 
-const PERIOD_CHOICES = [
-  { text: 'الفترة الأولى', value: 1 },
-  { text: 'الفترة الثانية', value: 2 },
-  { text: 'الفترة الثالثة', value: 3 },
-  { text: 'الفترة الرابعة', value: 4 },
-  { text: 'الفترة الخامسة', value: 5 },
-  { text: 'الفترة السادسة', value: 6 },
-  { text: 'الفترة السابعة', value: 7 },
-  { text: 'الفترة الثامنة', value: 8 },
-];
-
 export default {
   name: 'AddSchoolExamPeriods',
   components: { CustomTimePicker },
@@ -64,11 +56,6 @@ export default {
     data: Object,
     items: [Array, Object],
     getData: Function,
-  },
-  data() {
-    return {
-      periodChoices: PERIOD_CHOICES,
-    };
   },
   computed: {
     startAtRules() {
@@ -86,6 +73,16 @@ export default {
           return String(s).slice(0, 5) < String(e).slice(0, 5) || 'يجب أن يكون وقت النهاية بعد وقت البداية.';
         },
       ];
+    },
+    fieldsAttr() {
+      return {
+        period: {
+          name_list: 'ExamPeriodChoice',
+          add: false,
+          placeholder: 'اختر الفترة',
+          selectedLabel: this.data?.period_display || '',
+        },
+      };
     },
   },
   methods: {

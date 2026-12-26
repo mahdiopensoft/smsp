@@ -5,7 +5,7 @@
     width="980"
     height="auto"
   >
-    <v-form ref="form" @submit.prevent="handleSubmit">
+    <v-form ref="form" :key="cascadeFormKey" @submit.prevent="handleSubmit">
       <div class="add-student-form">
         <!-- ── نوع المؤسسة التعليمية ── -->
         <div class="form-panel">
@@ -92,9 +92,9 @@
         <div class="form-panel">
           <div class="panel-title"><v-icon size="16" color="primary">mdi-domain</v-icon><span>المؤسسة التعليمية والهيكل الإداري</span></div>
           <v-row dense>
-            <auto-list v-model="selectedGovernorate" name="Governorate" placeholder="اختر المحافظة" label="المحافظة" :cols="studentType === 'school' ? '4' : '6'" :add="false" hideDetails="auto" :rules="[$required]" @update:model-value="onGovernorateChange" />
-            <auto-list v-if="studentType === 'school'" v-model="data.directorate" name="Directorate" :param="selectedGovernorate" :placeholder="selectedGovernorate ? 'اختر المديرية التابعة' : 'اختر المحافظة أولاً'" label="المديرية" cols="4" :add="false" :disabled="!selectedGovernorate" hideDetails="auto" :rules="[$required]" @update:model-value="onDirectorateChange" />
-            <auto-list v-model="data.organization" name="Organization" :param="organizationParam" :placeholder="orgPlaceholder" :label="orgFieldLabel" :cols="studentType === 'school' ? '4' : '6'" :add="false" :disabled="isOrgDisabled" hideDetails="auto" :rules="[$required]" />
+            <auto-list v-model="selectedGovernorate" name="Governorate" placeholder="اختر المحافظة" label="المحافظة" :cols="studentType === 'school' ? '4' : '6'" :add="false" hideDetails="auto" :rules="[$required]" :selected-label="data.governorate_name || ''" @update:model-value="onGovernorateChange" />
+            <auto-list v-if="studentType === 'school'" v-model="data.directorate" name="Directorate" :param="selectedGovernorate" :placeholder="selectedGovernorate ? 'اختر المديرية التابعة' : 'اختر المحافظة أولاً'" label="المديرية" cols="4" :add="false" :disabled="!selectedGovernorate" hideDetails="auto" :rules="[$required]" :selected-label="data.directorate_name || ''" @update:model-value="onDirectorateChange" />
+            <auto-list v-model="data.organization" name="Organization" :param="organizationParam" :placeholder="orgPlaceholder" :label="orgFieldLabel" :cols="studentType === 'school' ? '4' : '6'" :add="false" :disabled="isOrgDisabled" hideDetails="auto" :rules="[$required]" :selected-label="data.organization_name || ''" />
           </v-row>
         </div>
 
@@ -102,29 +102,29 @@
         <div v-if="studentType === 'school'" class="form-panel">
           <div class="panel-title"><v-icon size="16" color="primary">mdi-school-outline</v-icon><span>القيد والتصنيف الأكاديمي (مدرسي)</span></div>
           <v-row dense>
-            <auto-list v-model="selectedStage" name="Stage" placeholder="اختر المرحلة الدراسية" label="المرحلة الدراسية" cols="4" :add="false" hideDetails="auto" :rules="[$required]" @update:model-value="onStageChange" />
-            <auto-list v-model="data.class_track" name="ClassTrackByStage" :param="selectedStage" :placeholder="selectedStage ? 'اختر الصف والمسار' : 'اختر المرحلة أولاً'" label="الصف والمسار الدراسي" cols="4" :add="false" :disabled="!selectedStage" hideDetails="auto" :rules="[$required]" />
-            <auto-list v-model="data.exam_center" name="ExamCenter" :param="examCenterParam" placeholder="المركز الامتحاني (اختياري)" label="المركز الامتحاني" cols="4" :add="false" hideDetails="auto" />
+            <auto-list v-model="selectedStage" name="Stage" placeholder="اختر المرحلة الدراسية" label="المرحلة الدراسية" cols="4" :add="false" hideDetails="auto" :rules="[$required]" :selected-label="data.stage_name || ''" @update:model-value="onStageChange" />
+            <auto-list v-model="data.class_track" name="ClassTrackByStage" :param="selectedStage" :placeholder="selectedStage ? 'اختر الصف والمسار' : 'اختر المرحلة أولاً'" label="الصف والمسار الدراسي" cols="4" :add="false" :disabled="!selectedStage" hideDetails="auto" :rules="[$required]" :selected-label="data.class_track_name || ''" />
+            <auto-list v-model="data.exam_center" name="ExamCenter" :param="examCenterParam" placeholder="المركز الامتحاني (اختياري)" label="المركز الامتحاني" cols="4" :add="false" hideDetails="auto" :selected-label="data.exam_center_name || ''" />
           </v-row>
         </div>
 
         <div v-if="studentType === 'university'" class="form-panel">
           <div class="panel-title"><v-icon size="16" color="primary">mdi-town-hall</v-icon><span>القيد والتصنيف الأكاديمي (جامعي)</span></div>
           <v-row dense>
-            <auto-list v-model="data.university_college" name="College" placeholder="اختر الكلية الجامعية" label="الكلية الجامعية" cols="3" :add="false" hideDetails="auto" :rules="[$required]" @update:model-value="onCollegeChange" />
-            <auto-list v-model="data.university_department" name="DepartmentByCollege" :param="data.university_college" :placeholder="data.university_college ? 'اختر القسم الأكاديمي' : 'اختر الكلية أولاً'" label="القسم الأكاديمي" cols="3" :add="false" :disabled="!data.university_college" hideDetails="auto" :rules="[$required]" @update:model-value="data.university_specialization = null" />
-            <auto-list v-model="data.university_specialization" name="Specialization" :param="data.university_department || data.university_college" :placeholder="data.university_department ? 'اختر التخصص والبرنامج' : 'اختر القسم أو الكلية أولاً'" label="التخصص والبرنامج الجامعي" cols="3" :add="false" :disabled="!data.university_department && !data.university_college" hideDetails="auto" :rules="[$required]" />
-            <auto-list v-model="data.university_level" name="EducationalLevels" placeholder="اختر المستوى الدراسي" label="المستوى والدرجة الجامعية" cols="3" :add="false" hideDetails="auto" :rules="[$required]" />
+            <auto-list v-model="data.university_college" name="College" placeholder="اختر الكلية الجامعية" label="الكلية الجامعية" cols="3" :add="false" hideDetails="auto" :rules="[$required]" :selected-label="data.university_college_name || ''" @update:model-value="onCollegeChange" />
+            <auto-list v-model="data.university_department" name="DepartmentByCollege" :param="data.university_college" :placeholder="data.university_college ? 'اختر القسم الأكاديمي' : 'اختر الكلية أولاً'" label="القسم الأكاديمي" cols="3" :add="false" :disabled="!data.university_college" hideDetails="auto" :rules="[$required]" :selected-label="data.university_department_name || ''" @update:model-value="onDepartmentChange" />
+            <auto-list v-model="data.university_specialization" name="Specialization" :param="data.university_department || data.university_college" :placeholder="data.university_department ? 'اختر التخصص والبرنامج' : 'اختر القسم أو الكلية أولاً'" label="التخصص والبرنامج الجامعي" cols="3" :add="false" :disabled="!data.university_department && !data.university_college" hideDetails="auto" :rules="[$required]" :selected-label="data.university_specialization_name || ''" />
+            <auto-list v-model="data.university_level" name="EducationalLevels" placeholder="اختر المستوى الدراسي" label="المستوى والدرجة الجامعية" cols="3" :add="false" hideDetails="auto" :rules="[$required]" :selected-label="data.university_level_name || ''" />
           </v-row>
         </div>
 
         <div v-if="studentType === 'institute'" class="form-panel">
           <div class="panel-title"><v-icon size="16" color="primary">mdi-certificate-outline</v-icon><span>القيد والتصنيف الأكاديمي (معاهد وتدريب)</span></div>
           <v-row dense>
-            <auto-list v-model="data.institute_field" name="InstituteField" placeholder="اختر المجال المهني / التقني" label="المجال المهني / التقني" cols="3" :add="false" hideDetails="auto" :rules="[$required]" @update:model-value="onInstituteFieldChange" />
-            <auto-list v-model="data.institute_education_system" name="InstituteEducationSystem" :param="data.institute_field" :placeholder="data.institute_field ? 'اختر نظام التعليم' : 'اختر المجال أولاً'" label="نظام التعليم والتدريب" cols="3" :add="false" :disabled="!data.institute_field" hideDetails="auto" :rules="[$required]" />
-            <auto-list v-model="data.institute_specialization" name="InstituteSpecialization" :param="data.institute_education_system || data.institute_field" :placeholder="data.institute_field ? 'اختر التخصص المهني' : 'اختر المجال أولاً'" label="التخصص المهني / التقني" cols="3" :add="false" :disabled="!data.institute_field" hideDetails="auto" :rules="[$required]" />
-            <auto-list v-model="data.institute_level" name="InstituteLevel" placeholder="اختر المستوى التدريبي" label="المستوى التدريبي للمعهد" cols="3" :add="false" hideDetails="auto" :rules="[$required]" />
+            <auto-list v-model="data.institute_field" name="InstituteField" placeholder="اختر المجال المهني / التقني" label="المجال المهني / التقني" cols="3" :add="false" hideDetails="auto" :rules="[$required]" :selected-label="data.institute_field_name || ''" @update:model-value="onInstituteFieldChange" />
+            <auto-list v-model="data.institute_education_system" name="InstituteEducationSystem" :param="data.institute_field" :placeholder="data.institute_field ? 'اختر نظام التعليم' : 'اختر المجال أولاً'" label="نظام التعليم والتدريب" cols="3" :add="false" :disabled="!data.institute_field" hideDetails="auto" :rules="[$required]" :selected-label="data.institute_education_system_name || ''" @update:model-value="onInstituteEducationSystemChange" />
+            <auto-list v-model="data.institute_specialization" name="InstituteSpecialization" :param="data.institute_education_system || data.institute_field" :placeholder="data.institute_field ? 'اختر التخصص المهني' : 'اختر المجال أولاً'" label="التخصص المهني / التقني" cols="3" :add="false" :disabled="!data.institute_field" hideDetails="auto" :rules="[$required]" :selected-label="data.institute_specialization_name || ''" />
+            <auto-list v-model="data.institute_level" name="InstituteLevel" placeholder="اختر المستوى التدريبي" label="المستوى التدريبي للمعهد" cols="3" :add="false" hideDetails="auto" :rules="[$required]" :selected-label="data.institute_level_name || ''" />
           </v-row>
         </div>
 
@@ -172,8 +172,24 @@
 </template>
 
 <script>
+import { createCascadeMixin } from '@/utils/cascadingForm';
+
 export default {
   name: 'AddStudents',
+  mixins: [
+    createCascadeMixin({
+      prefix: 'student-form',
+      fields: [
+        'selectedGovernorate',
+        'directorate',
+        'selectedStage',
+        'university_college',
+        'university_department',
+        'institute_field',
+        'institute_education_system',
+      ],
+    }),
+  ],
   props: {
     modelValue: {
       type: Boolean,
@@ -195,10 +211,6 @@ export default {
       studentType: 'school',
       selectedGovernorate: null,
       selectedStage: null,
-      isInitializing: false,
-      prevGovernorate: null,
-      prevDirectorate: null,
-      prevStage: null,
       genderChoices: [
         { id: 1, name: 'ذكر', text: 'ذكر', value: 1 },
         { id: 2, name: 'أنثى', text: 'أنثى', value: 2 },
@@ -276,7 +288,6 @@ export default {
           this.selectedStage = null;
           return;
         }
-        this.isInitializing = true;
         if (val.is_active === undefined || val.is_active === null) val.is_active = true;
         if (val.gender === undefined || val.gender === null) val.gender = 1;
         if (!val.id && (val.country === undefined || val.country === null)) val.country = 1;
@@ -287,15 +298,12 @@ export default {
         else if (val.class_track || val.stage_id) this.studentType = 'school';
         else if (val.institution_type) this.studentType = val.institution_type;
 
-        if (val.stage_id) this.selectedStage = val.stage_id;
-        if (val.governorate_id) this.selectedGovernorate = val.governorate_id;
+        this.selectedStage = val.stage_id || null;
+        this.selectedGovernorate = val.governorate_id || val.governorate || null;
 
-        this.prevGovernorate = val.governorate_id || null;
-        this.prevDirectorate = val.directorate || null;
-        this.prevStage = val.stage_id || null;
-
-        this.$nextTick(() => {
-          this.isInitializing = false;
+        this.beginCascadeHydration(val, {
+          selectedGovernorate: this.selectedGovernorate,
+          selectedStage: this.selectedStage,
         });
       },
     },
@@ -308,7 +316,7 @@ export default {
       this.$nextTick(() => this.$refs.form?.resetValidation());
     },
     onStudentTypeChange(newType) {
-      if (this.isInitializing) return;
+      if (this.isHydrating) return;
       this.data.organization = null;
       if (newType !== 'school') this.data.directorate = null;
       if (newType !== 'school') {
@@ -330,32 +338,29 @@ export default {
       }
     },
     onGovernorateChange(val) {
-      if (this.isInitializing || this.prevGovernorate === val) return;
-      this.prevGovernorate = val;
-      this.selectedGovernorate = val;
-      this.data.directorate = null;
-      this.data.organization = null;
+      this.handleCascadeChange('selectedGovernorate', val, ['directorate', 'organization'], (v) => {
+        this.selectedGovernorate = v;
+      });
     },
     onDirectorateChange(val) {
-      if (this.isInitializing || this.prevDirectorate === val) return;
-      this.prevDirectorate = val;
-      this.data.organization = null;
+      this.handleCascadeChange('directorate', val, ['organization']);
     },
     onStageChange(stageVal) {
-      if (this.isInitializing || this.prevStage === stageVal) return;
-      this.prevStage = stageVal;
-      this.selectedStage = stageVal;
-      this.data.class_track = null;
+      this.handleCascadeChange('selectedStage', stageVal, ['class_track'], (v) => {
+        this.selectedStage = v;
+      });
     },
-    onCollegeChange() {
-      if (this.isInitializing) return;
-      this.data.university_department = null;
-      this.data.university_specialization = null;
+    onCollegeChange(val) {
+      this.handleCascadeChange('university_college', val, ['university_department', 'university_specialization']);
     },
-    onInstituteFieldChange() {
-      if (this.isInitializing) return;
-      this.data.institute_education_system = null;
-      this.data.institute_specialization = null;
+    onDepartmentChange(val) {
+      this.handleCascadeChange('university_department', val, ['university_specialization']);
+    },
+    onInstituteFieldChange(val) {
+      this.handleCascadeChange('institute_field', val, ['institute_education_system', 'institute_specialization']);
+    },
+    onInstituteEducationSystemChange(val) {
+      this.handleCascadeChange('institute_education_system', val, ['institute_specialization']);
     },
     handleCancel() {
       if (this.$refs.form) {
