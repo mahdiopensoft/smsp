@@ -20,7 +20,7 @@
       <div v-if="activeTab === 'annotator'">
         <v-row dense class="align-center mb-2">
           <v-col cols="12" sm="4">
-            <custom-text-field v-model="diagramTitle" label="عنوان الرسم *" />
+            <custom-text-field v-model="diagramTitle" label="عنوان الرسم *" :max-length="100" :counter="100" :rules="[$max_length(100)]" />
           </v-col>
           <auto-list
             v-model="selectedBioTemplate"
@@ -130,8 +130,8 @@
           <div v-if="selectedPin || selectedMask || annotations.length" class="d-flex align-center flex-wrap ga-2 mt-2 pa-2 rounded-lg border bg-surface-soft">
             <template v-if="selectedPin">
               <span class="text-caption font-weight-bold text-success">تعديل السهم:</span>
-              <v-text-field v-model="selectedPin.label" density="compact" variant="outlined" hide-details label="الرمز" style="max-width: 72px;" />
-              <v-text-field v-model="selectedPin.name" density="compact" variant="outlined" hide-details label="اسم الجزء (يظهر في الدليل)" style="max-width: 240px;" />
+              <v-text-field v-model="selectedPin.label" density="compact" variant="outlined" hide-details="auto" label="الرمز" :maxlength="100" :counter="100" style="max-width: 72px;" />
+              <v-text-field v-model="selectedPin.name" density="compact" variant="outlined" hide-details="auto" label="اسم الجزء (يظهر في الدليل)" :maxlength="100" :counter="100" style="max-width: 240px;" />
               <v-btn size="small" color="error" variant="tonal" rounded="lg" prepend-icon="mdi-delete-outline" @click="deleteSelected">حذف</v-btn>
             </template>
             <template v-else-if="selectedMask">

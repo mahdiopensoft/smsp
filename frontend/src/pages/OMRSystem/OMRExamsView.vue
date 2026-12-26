@@ -45,18 +45,10 @@
           />
         </v-col>
 
-        <!-- 4. المركز الامتحاني / المدرسة -->
+        <!-- 4. المركز الامتحاني (مدارس/الكل) أو المؤسسة (جامعات/معاهد) -->
         <v-col cols="12" sm="6" md="3">
-          <auto-list
-            v-model="filterOrganization"
-            name="Organization"
-            :param="orgParam"
-            :placeholder="orgPlaceholder"
-            :label="orgFieldLabel"
-            cols="12"
-            :add="false"
-            :disabled="isOrgDisabled"
-          />
+          <auto-list v-if="isSchoolFilter" v-model="filterExamCenter" name="ExamCenter" :param="centerFilterParam" :placeholder="filterDirectorate ? 'المركز الامتحاني' : (filterGovernorate ? 'المركز الامتحاني (المحافظة)' : 'المركز الامتحاني')" label="المركز الامتحاني" cols="12" :add="false" />
+          <auto-list v-else v-model="filterOrganization" name="Organization" :param="orgParam" :placeholder="orgPlaceholder" :label="orgFieldLabel" cols="12" :add="false" :disabled="isOrgDisabled" />
         </v-col>
 
         <!-- 🏫 School Filters (المرحلة، الصف والمسار، المادة) -->
@@ -91,9 +83,10 @@
               name="Subject"
               :param="subjectFilterParam"
               label="المادة الدراسية"
-              placeholder="المادة الدراسية"
+              :placeholder="filterClassTrack ? 'المادة الدراسية' : 'اختر الصف والمسار أولاً'"
               cols="12"
               :add="false"
+              :disabled="!filterClassTrack"
             />
           </v-col>
         </template>
@@ -138,15 +131,7 @@
             />
           </v-col>
           <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterSemesterSubject"
-              name="SemesterSubject"
-              :param="filterSpecialization"
-              label="مقرر الفصل الجامعي"
-              placeholder="مقرر الفصل الجامعي"
-              cols="12"
-              :add="false"
-            />
+            <auto-list v-model="filterSemesterSubject" name="SemesterSubject" :param="filterSpecialization" label="مقرر الفصل الجامعي" :placeholder="filterSpecialization ? 'مقرر الفصل الجامعي' : 'اختر التخصص أولاً'" cols="12" :add="false" :disabled="!filterSpecialization" />
           </v-col>
         </template>
 
@@ -189,15 +174,7 @@
             />
           </v-col>
           <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterInstituteSubject"
-              name="InstituteSubject"
-              :param="instituteSubjectParam"
-              label="المادة الدراسية للمعهد"
-              placeholder="المادة الدراسية للمعهد"
-              cols="12"
-              :add="false"
-            />
+            <auto-list v-model="filterInstituteSubject" name="InstituteSubject" :param="instituteSubjectParam" label="المادة الدراسية للمعهد" :placeholder="filterInstituteSpecialization ? 'المادة الدراسية للمعهد' : 'اختر التخصص المهني أولاً'" cols="12" :add="false" :disabled="!filterInstituteSpecialization" />
           </v-col>
         </template>
 
@@ -662,7 +639,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, nextTick, getCurrentInstance } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import api from '@/services/omr/client.js'
 import CreatePrintOrderDialog from './components/CreatePrintOrderDialog.vue'
@@ -670,9 +647,8 @@ import ExamBookletTab from './exam_hub/ExamBookletTab.vue'
 import ExamStudentsRosterTab from './exam_hub/ExamStudentsRosterTab.vue'
 import ExamBubbleSheetTab from './exam_hub/ExamBubbleSheetTab.vue'
 import ExamAnswerKeysTab from './exam_hub/ExamAnswerKeysTab.vue'
-
-const router = useRouter()
-const route = useRoute()
+const router = useRouter(), route = useRoute(), instance = getCurrentInstance()
+const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
 
 const loading = ref(false)
 // Track visited tabs for lazy mounting — tabs only mount when first visited
@@ -724,6 +700,13 @@ const debouncedFetchExams = () => {
 const filterGovernorate = ref(null)
 const filterDirectorate = ref(null)
 const filterOrganization = ref(null)
+const filterExamCenter = ref(null)
+const centerFilterParam = computed(() => {
+  const p = {}
+  if (filterGovernorate.value) p.governorate = filterGovernorate.value
+  if (filterDirectorate.value) p.directorate = filterDirectorate.value
+  return Object.keys(p).length > 0 ? p : null
+})
 
 const isSchoolFilter = computed(() => {
   return !filterInstitutionType.value || filterInstitutionType.value === 'all' || filterInstitutionType.value === 'school'
@@ -770,16 +753,17 @@ const orgParam = computed(() => {
 const onGovernorateChange = () => {
   filterDirectorate.value = null
   filterOrganization.value = null
+  filterExamCenter.value = null
 }
-
 const onDirectorateChange = () => {
   filterOrganization.value = null
+  filterExamCenter.value = null
 }
-
 const onInstitutionTypeChange = () => {
   filterGovernorate.value = null
   filterDirectorate.value = null
   filterOrganization.value = null
+  filterExamCenter.value = null
   filterStage.value = null
   filterClassTrack.value = null
   filterSubject.value = null
@@ -1020,6 +1004,7 @@ const resetFilters = () => {
   filterGovernorate.value = null
   filterDirectorate.value = null
   filterOrganization.value = null
+  filterExamCenter.value = null
   filterInstitutionType.value = 'all'
   filterStage.value = null
   filterClassTrack.value = null
@@ -1045,7 +1030,9 @@ const fetchExams = async () => {
     if (filterDirectorate.value) {
       params.directorate = filterDirectorate.value
     }
-    if (filterOrganization.value) {
+    if (isSchoolFilter.value && filterExamCenter.value) {
+      params.center_id = filterExamCenter.value
+    } else if (!isSchoolFilter.value && filterOrganization.value) {
       params.school = filterOrganization.value
     }
     if (filterInstitutionType.value && filterInstitutionType.value !== 'all') {
@@ -1077,7 +1064,7 @@ const fetchExams = async () => {
       exams.value = resp.data.results
     }
   } catch (err) {
-    console.error('Error fetching linking exams:', err)
+    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب الاختبارات وفق الفلاتر المحددة' })
   } finally {
     loading.value = false
   }

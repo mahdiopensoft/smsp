@@ -44,7 +44,12 @@ class StudentExamRegistration(SoftDeleteModel):
     )
     seatNumber = models.CharField(max_length=50, verbose_name=_("رقم الجلوس في هذا الاختبار"))
     secretNumber = models.CharField(max_length=50, null=True, blank=True, verbose_name=_("الرقم السري"))
-    isPresent = models.BooleanField(default=False, verbose_name=_("حاضر؟"))
+    isPresent = models.BooleanField(
+        null=True,
+        blank=True,
+        default=None,
+        verbose_name=_("حالة الحضور (فارغ=لم يُرصد، صح=حاضر، خطأ=غائب)"),
+    )
     
     # ── Print Registry & Envelope Tracking (سجل الطباعة والمظاريف) ──
     envelope = models.ForeignKey(

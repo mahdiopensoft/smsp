@@ -58,25 +58,25 @@
         <!-- حقول بيانات الطالب -->
         <div class="form-panel">
           <v-row dense>
-            <custom-text-field :model-value="formState.name_ar" cols="6" label="اسم الطالب (عربي)" icon="account-outline" clearable hideDetails="auto" @update:model-value="onNameArInput" />
-            <custom-text-field v-model="formState.name_en" cols="6" label="اسم الطالب (إنجليزي)" icon="translate" dir="ltr" clearable hideDetails="auto" />
+            <custom-text-field :model-value="formState.name_ar" cols="6" label="اسم الطالب (عربي)" icon="account-outline" clearable hideDetails="auto" :max-length="150" :counter="150" :rules="[$max_length(150)]" @update:model-value="onNameArInput" />
+            <custom-text-field v-model="formState.name_en" cols="6" label="اسم الطالب (إنجليزي)" icon="translate" dir="ltr" clearable hideDetails="auto" :max-length="150" :counter="150" :rules="[$max_length(150)]" />
           </v-row>
           <v-row dense>
             <auto-list v-model="formState.gender" name="LocalTextOption" :objects="genderChoices" cols="3" label="الجنس" clearable :add="false" hide-details="auto" />
             <custom-date v-model="formState.birthdate" cols="3" label="تاريخ الميلاد" :language="$i18n.locale" hideDetails="auto" />
             <auto-list v-model="formState.nationality" name="Country" cols="3" label="الجنسية" clearable :add="false" hide-details="auto" />
-            <custom-text-field v-model="formState.religion" cols="3" label="الديانة" icon="book-open-variant" clearable hideDetails="auto" />
+            <custom-text-field v-model="formState.religion" cols="3" label="الديانة" icon="book-open-variant" clearable hideDetails="auto" :max-length="50" :counter="50" :rules="[$max_length(50)]" />
           </v-row>
           <v-row dense>
             <auto-list :model-value="formState.fk_country" name="Country" cols="3" label="الدولة" clearable :add="false" hide-details="auto" @update:model-value="onCountryChanged" />
             <auto-list :model-value="birthGovernorateId" name="GovernorateByCountry" :param="formState.fk_country" :depend="true" cols="3" label="المحافظة" clearable :add="false" hide-details="auto" @update:model-value="onGovernorateChanged" />
             <auto-list v-model="formState.fk_directorate" name="Directorate" :param="birthGovernorateId" :depend="true" cols="3" label="مديرية الميلاد" clearable :add="false" hide-details="auto" />
-            <custom-text-field v-model="formState.birth_place" cols="3" label="مكان الميلاد" icon="map-marker-outline" clearable hideDetails="auto" />
+            <custom-text-field v-model="formState.birth_place" cols="3" label="مكان الميلاد" icon="map-marker-outline" clearable hideDetails="auto" :max-length="100" :counter="100" :rules="[$max_length(100)]" />
           </v-row>
           <v-row dense>
-            <custom-text-field v-model="formState.phone_number" cols="4" label="رقم الهاتف" icon="phone-outline" dir="ltr" clearable hideDetails="auto" />
-            <custom-text-field v-model="formState.home_number" cols="4" label="رقم المنزل" icon="phone-classic" dir="ltr" clearable hideDetails="auto" />
-            <custom-text-field v-model="formState.address" cols="4" label="العنوان" icon="home-outline" clearable hideDetails="auto" />
+            <custom-text-field v-model="formState.phone_number" cols="4" label="رقم الهاتف" icon="phone-outline" dir="ltr" clearable hideDetails="auto" :max-length="20" :counter="20" :rules="[$max_length(20)]" />
+            <custom-text-field v-model="formState.home_number" cols="4" label="رقم المنزل" icon="phone-classic" dir="ltr" clearable hideDetails="auto" :max-length="20" :counter="20" :rules="[$max_length(20)]" />
+            <custom-text-field v-model="formState.address" cols="4" label="العنوان" icon="home-outline" clearable hideDetails="auto" :max-length="255" :counter="255" :rules="[$max_length(255)]" />
           </v-row>
         </div>
 
@@ -92,7 +92,7 @@
             </v-col>
             <template v-if="selectedDoc">
               <custom-check-box v-model="docForm.document_acquired" cols="2" label="مستلمة" hide-details />
-              <custom-text-field v-model="docForm.document_issuer" cols="3" label="جهة الإصدار" icon="domain" clearable hideDetails="auto" />
+              <custom-text-field v-model="docForm.document_issuer" cols="3" label="جهة الإصدار" icon="domain" clearable hideDetails="auto" :max-length="150" :counter="150" :rules="[$max_length(150)]" />
               <custom-date v-model="docForm.document_released_date" cols="2" label="تاريخ الإصدار" :language="$i18n.locale" hideDetails="auto" />
             </template>
           </v-row>

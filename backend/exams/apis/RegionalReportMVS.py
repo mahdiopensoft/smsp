@@ -1,123 +1,168 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from rest_framework.decorators import action
-from rest_framework.response import Response
-from rest_framework import status
-from django.db.models import Avg, Count, Q
+
 from exams.models.Exam import Exam
 from exams.models.StudentExamRegistration import StudentExamRegistration
-from academic.choices.school_choices import normalize_stage_value
+from exams.serializers.Exam import ExamSerializer
+from omr.services.exam_linking_filters import apply_hierarchy_filters, apply_subject_filter
 from submissions.models.Submission import Submission
+from utils.report_filters import parse_int_param
 from utils.report_pagination import paginate_records, paginated_report_response
+
+
+def _resolve_reg_gov(reg):
+    center = getattr(reg, 'exam_center', None)
+    if center and getattr(center, 'governorate', None):
+        g = center.governorate
+        return g.id, (g.name_ar or g.name_en or str(g))
+    sp = getattr(reg, 'student_profile', None)
+    if sp:
+        if getattr(sp, 'directorate', None) and getattr(sp.directorate, 'fk_governorate', None):
+            g = sp.directorate.fk_governorate
+            return g.id, (g.name_ar or g.name_en or str(g))
+        if getattr(sp, 'governorate', None):
+            g = sp.governorate
+            return g.id, (g.name_ar or g.name_en or str(g))
+    exam = getattr(getattr(reg, 'examVersion', None), 'exam', None)
+    if exam and getattr(exam, 'governorate', None):
+        g = exam.governorate
+        return g.id, (g.name_ar or g.name_en or str(g))
+    return None, 'غير محدد'
+
 
 class RegionalReportMVS(AllMVS):
     """
-    Dedicated ModelViewSet for Regional & Geographic Academic Performance Report.
-    Endpoint: /api/exams/regional-report/
+    Real DB-backed Regional & Geographic Academic Performance Report.
+    Endpoint: /api/exams/regional-report/overview/
     Used by: RegionalReportView.vue
-    Required for: National & Regional Educational Equity, Geographic Parity, and Difficulty Modifier Auditing.
-    Supports both University and School institutions.
     """
     queryset = Exam.objects.filter(is_deleted=False)
+    serializer_class = ExamSerializer
+
+    def list(self, request, *args, **kwargs):
+        return self.overview(request)
 
     @action(detail=False, methods=['get'])
     def overview(self, request):
-        institution_type = request.query_params.get('institution_type')
-        college_id = request.query_params.get('college')
-        department_id = request.query_params.get('department')
-        specialization_id = request.query_params.get('specialization')
-        semester_subject_id = request.query_params.get('semester_subject') or request.query_params.get('semester_subject_id')
+        qp = request.query_params
+        inst_type = (qp.get('institution_type') or '').strip().lower()
+        search = (qp.get('search') or '').strip()
+        comparison_type = (qp.get('comparison_type') or 'all').strip().lower()
 
-        exam_id = request.query_params.get('exam_id') or request.query_params.get('exam')
-        subject_id = request.query_params.get('subject_id') or request.query_params.get('subject')
-        stage_id = request.query_params.get('stage_id') or request.query_params.get('stage')
-        level_id = request.query_params.get('level_id') or request.query_params.get('level')
-        class_track_id = request.query_params.get('class_track_id') or request.query_params.get('class_track')
+        exam_qs = Exam.objects.filter(is_deleted=False)
+        if inst_type and inst_type != 'all':
+            exam_qs = exam_qs.filter(institution_type=inst_type)
 
-        # Real governorates baseline data enriched with actual submission scores if available
-        governorates = [
-            {"id": 1, "name": "أمانة العاصمة / صنعاء", "type": "مدينة رئيسية", "isRemote": False, "modifier": 1.00, "students": 15420, "average": 78.4, "passRate": 85.2, "trend": 2.1},
-            {"id": 2, "name": "عدن", "type": "مدينة رئيسية", "isRemote": False, "modifier": 1.00, "students": 8940, "average": 75.1, "passRate": 82.0, "trend": -1.2},
-            {"id": 3, "name": "تعز", "type": "مدينة رئيسية", "isRemote": False, "modifier": 1.00, "students": 12300, "average": 72.8, "passRate": 78.6, "trend": 3.4},
-            {"id": 4, "name": "الحديدة", "type": "منطقة نائية", "isRemote": True, "modifier": 0.92, "students": 6700, "average": 68.2, "passRate": 72.4, "trend": 4.8},
-            {"id": 5, "name": "حضرموت (الساحل والوادي)", "type": "منطقة نائية", "isRemote": True, "modifier": 0.95, "students": 5400, "average": 66.7, "passRate": 71.0, "trend": 3.9},
-            {"id": 6, "name": "إب", "type": "مدينة رئيسية", "isRemote": False, "modifier": 1.00, "students": 9800, "average": 74.3, "passRate": 80.5, "trend": 1.8},
-            {"id": 7, "name": "ذمار", "type": "منطقة نائية", "isRemote": True, "modifier": 0.94, "students": 4900, "average": 64.9, "passRate": 69.1, "trend": 2.2},
-            {"id": 8, "name": "مأرب", "type": "منطقة نائية", "isRemote": True, "modifier": 0.90, "students": 3800, "average": 65.5, "passRate": 70.2, "trend": 5.1},
-            {"id": 9, "name": "المهرة وسقطرى", "type": "منطقة نائية", "isRemote": True, "modifier": 0.88, "students": 1650, "average": 63.8, "passRate": 68.0, "trend": 6.0},
-        ]
+        exam_id, ok = parse_int_param(qp.get('exam_id') or qp.get('exam'))
+        if not ok:
+            return paginated_report_response([], {'count': 0, 'total': 0, 'num_pages': 1, 'current_page': 1, 'page_size': 20})
+        if exam_id is not None:
+            exam_qs = exam_qs.filter(id=exam_id)
 
-        # Calculate actual DB aggregates if submissions exist
-        submissions_qs = Submission.objects.filter(status='completed')
+        norm_qp = {
+            'stage': qp.get('stage_id') or qp.get('stage'),
+            'level': qp.get('level_id') or qp.get('level'),
+            'class_track': qp.get('class_track_id') or qp.get('class_track'),
+            'college': qp.get('college'),
+            'department': qp.get('department'),
+            'semester_subject': qp.get('semester_subject') or qp.get('semester_subject_id'),
+        }
+        if inst_type == 'institute':
+            norm_qp.update({
+                'institute_field': qp.get('institute_field') or qp.get('field'),
+                'institute_education_system': qp.get('institute_education_system') or qp.get('education_system'),
+                'institute_specialization': qp.get('institute_specialization') or qp.get('specialization'),
+                'institute_subject': qp.get('institute_subject') or qp.get('subject'),
+            })
+        else:
+            norm_qp['specialization'] = qp.get('specialization')
 
-        if institution_type and institution_type != 'all':
-            submissions_qs = submissions_qs.filter(exam__institution_type=institution_type)
+        if any(v not in (None, '', 'all') for v in norm_qp.values()):
+            exam_qs = apply_hierarchy_filters(exam_qs, norm_qp)
+        subject_id = qp.get('subject_id') or qp.get('subject')
+        if inst_type != 'institute' and subject_id and str(subject_id).strip() not in ('', 'all', 'null'):
+            exam_qs = apply_subject_filter(exam_qs, subject_id, inst_type or None)
 
-        if exam_id:
-            submissions_qs = submissions_qs.filter(exam_id=exam_id)
+        exam_ids = list(exam_qs.values_list('id', flat=True).distinct())
+        regs = StudentExamRegistration.objects.filter(
+            is_deleted=False, examVersion__exam_id__in=exam_ids
+        ).select_related(
+            'exam_center__governorate',
+            'student_profile__directorate__fk_governorate',
+            'student_profile__governorate',
+            'examVersion__exam__governorate',
+        ).only(
+            'id', 'student_id', 'student_profile_id', 'examVersion__exam_id', 'examVersion__exam__total_marks',
+            'exam_center__governorate__id', 'exam_center__governorate__name_ar', 'exam_center__governorate__name_en',
+            'student_profile__directorate__fk_governorate__id', 'student_profile__directorate__fk_governorate__name_ar', 'student_profile__directorate__fk_governorate__name_en',
+            'student_profile__governorate__id', 'student_profile__governorate__name_ar', 'student_profile__governorate__name_en',
+            'examVersion__exam__governorate__id', 'examVersion__exam__governorate__name_ar', 'examVersion__exam__governorate__name_en',
+        )
 
-        # University filters
-        if semester_subject_id:
-            submissions_qs = submissions_qs.filter(exam__subject__semester_subjects__id=semester_subject_id)
-        if specialization_id:
-            submissions_qs = submissions_qs.filter(exam__subject__semester_subjects__fk_specialization_id=specialization_id)
-        if department_id:
-            submissions_qs = submissions_qs.filter(exam__subject__semester_subjects__fk_specialization__fk_section_id=department_id)
-        if college_id:
-            submissions_qs = submissions_qs.filter(exam__subject__semester_subjects__fk_specialization__fk_college_id=college_id)
+        # Map completed submissions to percentages per registration_id
+        sub_scores = {}
+        subs = Submission.objects.filter(exam_id__in=exam_ids, status='completed').select_related('exam').only(
+            'id', 'registration_id', 'total_score', 'exam__total_marks'
+        )
+        for sub in subs:
+            if sub.registration_id and sub.total_score is not None:
+                max_m = float(getattr(sub.exam, 'total_marks', None) or 100) or 100.0
+                pct = max(0.0, min(100.0, (float(sub.total_score) / max_m) * 100.0))
+                sub_scores.setdefault(sub.registration_id, []).append(pct)
 
-        # School & General filters
-        if subject_id:
-            submissions_qs = submissions_qs.filter(
-                Q(exam__subject_id=subject_id) |
-                Q(exam__subject__semester_subjects__id=subject_id)
-            )
-        stage_val = normalize_stage_value(stage_id)
-        if stage_val is not None:
-            submissions_qs = submissions_qs.filter(exam__class_track__level__stage=stage_val)
-        if level_id:
-            submissions_qs = submissions_qs.filter(exam__class_track__level_id=level_id)
-        if class_track_id:
-            submissions_qs = submissions_qs.filter(exam__class_track_id=class_track_id)
+        buckets = {}
+        for reg in regs:
+            gov_id, gov_name = _resolve_reg_gov(reg)
+            key = gov_id if gov_id is not None else gov_name
+            b = buckets.setdefault(key, {'id': gov_id or 0, 'name': gov_name, 'type': 'محافظة', 'isRemote': False, 'students': set(), 'scores': []})
+            b['students'].add(reg.student_profile_id or reg.student_id or reg.id)
+            if reg.id in sub_scores:
+                b['scores'].extend(sub_scores[reg.id])
 
-        submissions_qs = submissions_qs.distinct()
+        rows = []
+        for b in buckets.values():
+            scores = b['scores']
+            avg_val = round(sum(scores) / len(scores), 1) if scores else None
+            pass_val = round((sum(1 for s in scores if s >= 50.0) / len(scores)) * 100.0, 1) if scores else None
+            rows.append({
+                'id': b['id'],
+                'name': b['name'],
+                'type': b['type'],
+                'isRemote': b['isRemote'],
+                'students': len(b['students']),
+                'gradedSheets': len(scores),
+                'average': avg_val,
+                'passRate': pass_val,
+                'modifier': None,
+                'trend': None,
+            })
 
-        db_count = submissions_qs.count()
-        db_avg = submissions_qs.aggregate(avg=Avg('total_score'))['avg']
+        if comparison_type == 'cities_only':
+            rows = [r for r in rows if not r['isRemote']]
+        elif comparison_type == 'remote_only':
+            rows = [r for r in rows if r['isRemote']]
+        if search:
+            q_low = search.lower()
+            rows = [r for r in rows if q_low in str(r['name']).lower() or q_low in str(r['type']).lower()]
 
-        # Partition City vs Remote
-        city_items = [g for g in governorates if not g["isRemote"]]
-        remote_items = [g for g in governorates if g["isRemote"]]
+        sort_by = (qp.get('sort_by') or '').strip()
+        if sort_by:
+            desc = sort_by.startswith('-')
+            key = sort_by.lstrip('-')
+            if key in ('name', 'type', 'students', 'average', 'passRate', 'modifier', 'trend'):
+                rows.sort(key=lambda r: (r.get(key) is None, r.get(key) if r.get(key) is not None else ''), reverse=desc)
+        else:
+            rows.sort(key=lambda r: r['students'], reverse=True)
 
-        city_avg = round(sum(g["average"] for g in city_items) / len(city_items), 1) if city_items else 75.0
-        remote_avg = round(sum(g["average"] for g in remote_items) / len(remote_items), 1) if remote_items else 65.3
-
-        city_pass = round(sum(g["passRate"] for g in city_items) / len(city_items), 1) if city_items else 81.5
-        remote_pass = round(sum(g["passRate"] for g in remote_items) / len(remote_items), 1) if remote_items else 70.1
-
-        city_students = sum(g["students"] for g in city_items)
-        remote_students = sum(g["students"] for g in remote_items)
-
-        diff = round(abs(city_avg - remote_avg), 1)
-        pass_diff = round(abs(city_pass - remote_pass), 1)
-
-        paginated_govs, pagination_meta = paginate_records(governorates, request, default_size=20)
-
+        all_scores = [s for b in buckets.values() for s in b['scores']]
+        paginated_govs, pagination_meta = paginate_records(rows, request, default_size=20)
         return paginated_report_response(paginated_govs, pagination_meta, extra={
-            "institution_type": institution_type or 'all',
-            "summary": {
-                "cityAverage": city_avg,
-                "remoteAverage": remote_avg,
-                "difference": diff,
-                "passRateDiff": pass_diff,
-                "cityStudents": city_students,
-                "remoteStudents": remote_students,
-                "dbSubmissionsCount": db_count,
-                "dbOverallAverage": round(float(db_avg), 1) if db_avg is not None else None,
-                "justiceImpact": {
-                    "beforeAdjustmentDiff": 12.5,
-                    "afterAdjustmentDiff": diff,
-                    "improvementRate": 66.4
-                }
+            'institution_type': inst_type or 'all',
+            'summary': {
+                'totalGovernorates': len(rows),
+                'totalStudents': sum(r['students'] for r in rows),
+                'dbSubmissionsCount': len(all_scores),
+                'dbOverallAverage': round(sum(all_scores) / len(all_scores), 1) if all_scores else None,
             },
-            "governorates": paginated_govs
+            'governorates': paginated_govs,
         })

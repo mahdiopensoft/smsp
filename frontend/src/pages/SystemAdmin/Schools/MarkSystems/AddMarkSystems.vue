@@ -6,8 +6,8 @@
           v-model="data.name"
           label="اسم نظام الدرجات"
           icon="chart-box-outline"
-          cols="12"
-          :rules="[$required]"
+          cols="12" :max-length="250" :counter="250"
+          :rules="[$required, $max_length(250)]"
         />
         <custom-text-field
           v-model.number="data.num_number"

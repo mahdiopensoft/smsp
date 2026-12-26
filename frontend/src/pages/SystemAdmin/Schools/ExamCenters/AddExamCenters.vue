@@ -14,8 +14,8 @@
           label="رمز المركز"
           placeholder="مثال: CTR-001"
           icon="identifier"
-          cols="12"
-          :rules="[$required]"
+          cols="12" :max-length="50" :counter="50"
+          :rules="[$required, $max_length(50)]"
         />
 
         <custom-text-field
@@ -23,7 +23,7 @@
           label="اسم المركز الامتحاني"
           placeholder="يُشتق من المدرسة المستضيفة إذا تُرك فارغاً"
           icon="office-building-marker-outline"
-          cols="12"
+          cols="12" :max-length="150" :counter="150" :rules="[$max_length(150)]"
         />
 
         <auto-list
@@ -78,7 +78,7 @@
           label="اسم مدير المركز"
           placeholder="الاسم الكامل لمدير المركز"
           icon="account-tie-outline"
-          cols="12"
+          cols="12" :max-length="150" :counter="150" :rules="[$max_length(150)]"
         />
 
         <custom-text-field

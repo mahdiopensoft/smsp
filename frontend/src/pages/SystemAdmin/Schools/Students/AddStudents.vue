@@ -52,18 +52,18 @@
             </div>
             <div class="flex-grow-1 min-w-0 d-flex flex-column gap-2">
               <v-row dense>
-                <custom-text-field v-model="data.name_ar" label="اسم الطالب كاملاً (عربي)" placeholder="الاسم الرباعي (4 كلمات على الأقل)" icon="format-title" cols="6" hideDetails="auto" :rules="[$required, $wordCount(4)]" />
-                <custom-text-field v-model="data.name_en" label="اسم الطالب (إنجليزي)" placeholder="Full Name in English" icon="alphabetical" cols="6" dir="ltr" hideDetails="auto" :rules="[$en]" />
+                <custom-text-field v-model="data.name_ar" label="اسم الطالب كاملاً (عربي)" placeholder="الاسم الرباعي (4 كلمات على الأقل)" icon="format-title" cols="6" hideDetails="auto" :max-length="150" :counter="150" :rules="[$required, $wordCount(4), $max_length(150)]" />
+                <custom-text-field v-model="data.name_en" label="اسم الطالب (إنجليزي)" placeholder="Full Name in English" icon="alphabetical" cols="6" dir="ltr" hideDetails="auto" :max-length="150" :counter="150" :rules="[$en, $max_length(150)]" />
               </v-row>
               <v-row dense>
-                <custom-text-field v-model="data.academic_number" label="الرقم الأكاديمي / رقم القيد" placeholder="مثال: 20261001" icon="card-account-details-outline" type="number" cols="4" hideDetails="auto" />
-                <custom-text-field v-model="data.student_id" label="معرف الطالب / الرقم الوطني" placeholder="مثال: 0101002345" icon="identifier" cols="4" hideDetails="auto" />
+                <custom-text-field v-model="data.academic_number" label="الرقم الأكاديمي / رقم القيد" placeholder="مثال: 20261001" icon="card-account-details-outline" type="text" inputmode="numeric" cols="4" hideDetails="auto" :max-length="18" :counter="18" :rules="[$numeric, $max_length(18)]" />
+                <custom-text-field v-model="data.student_id" label="معرف الطالب / الرقم الوطني" placeholder="مثال: 0101002345" icon="identifier" cols="4" hideDetails="auto" :max-length="50" :counter="50" :rules="[$max_length(50)]" />
                 <auto-list v-model="data.gender" name="LocalTextOption" :objects="genderChoices" label="الجنس" placeholder="اختر الجنس" cols="4" :add="false" :clearable="false" hideDetails="auto" :rules="[$required]" />
               </v-row>
               <v-row dense>
                 <custom-date v-model="data.birthdate" label="تاريخ الميلاد" cols="4" hideDetails="auto" />
-                <custom-text-field v-model="data.birth_place" label="مكان الميلاد" placeholder="المدينة / المحافظة" icon="map-marker-outline" cols="4" hideDetails="auto" />
-                <custom-text-field v-model="data.religion" label="الديانة" placeholder="الديانة (اختياري)" icon="book-open-variant" cols="4" hideDetails="auto" />
+                <custom-text-field v-model="data.birth_place" label="مكان الميلاد" placeholder="المدينة / المحافظة" icon="map-marker-outline" cols="4" hideDetails="auto" :max-length="100" :counter="100" :rules="[$max_length(100)]" />
+                <custom-text-field v-model="data.religion" label="الديانة" placeholder="الديانة (اختياري)" icon="book-open-variant" cols="4" hideDetails="auto" :max-length="50" :counter="50" :rules="[$max_length(50)]" />
               </v-row>
               <v-row dense>
                 <auto-list v-model="data.nationality" name="Country" placeholder="اختر الجنسية" label="الجنسية" cols="6" :add="false" hideDetails="auto" />
@@ -78,13 +78,13 @@
           <div class="panel-title"><v-icon size="16" color="primary">mdi-account-tie-outline</v-icon><span>بيانات ولي الأمر وأرقام التواصل</span><span class="optional-tag">(إضافي / اختياري)</span></div>
           <v-row dense>
             <auto-list v-model="data.guardian" name="Guardian" placeholder="اختر ولي أمر مسجل (اختياري)" label="ولي الأمر المسجل (مرجعي)" cols="4" :add="false" hideDetails="auto" />
-            <custom-text-field v-model="data.parent_name" label="اسم ولي الأمر" placeholder="الاسم الكامل لولي الأمر" icon="account-tie-outline" cols="4" hideDetails="auto" />
-            <custom-text-field v-model="data.parent_relation" label="صلة القرابة" placeholder="أب / أم / أخ / عم..." icon="account-switch-outline" cols="4" hideDetails="auto" />
+            <custom-text-field v-model="data.parent_name" label="اسم ولي الأمر" placeholder="الاسم الكامل لولي الأمر" icon="account-tie-outline" cols="4" hideDetails="auto" :max-length="150" :counter="150" :rules="[$max_length(150)]" />
+            <custom-text-field v-model="data.parent_relation" label="صلة القرابة" placeholder="أب / أم / أخ / عم..." icon="account-switch-outline" cols="4" hideDetails="auto" :max-length="100" :counter="100" :rules="[$max_length(100)]" />
           </v-row>
           <v-row dense class="mt-1">
-            <custom-text-field v-model="data.phone_number" label="رقم الهاتف / الجوال" placeholder="05XXXXXXXX" icon="phone-outline" cols="4" dir="ltr" hideDetails="auto" :rules="[$numeric]" />
-            <custom-text-field v-model="data.home_number" label="هاتف المنزل / الثابت" placeholder="01XXXXXX" icon="deskphone" cols="4" dir="ltr" hideDetails="auto" :rules="[$numeric]" />
-            <custom-text-field v-model="data.address" label="العنوان ومحل السكن" placeholder="المدينة - الحي - الشارع" icon="home-outline" cols="4" hideDetails="auto" />
+            <custom-text-field v-model="data.phone_number" label="رقم الهاتف / الجوال" placeholder="05XXXXXXXX" icon="phone-outline" cols="4" dir="ltr" hideDetails="auto" :max-length="20" :counter="20" :rules="[$numeric, $max_length(20)]" />
+            <custom-text-field v-model="data.home_number" label="هاتف المنزل / الثابت" placeholder="01XXXXXX" icon="deskphone" cols="4" dir="ltr" hideDetails="auto" :max-length="20" :counter="20" :rules="[$numeric, $max_length(20)]" />
+            <custom-text-field v-model="data.address" label="العنوان ومحل السكن" placeholder="المدينة - الحي - الشارع" icon="home-outline" cols="4" hideDetails="auto" :max-length="255" :counter="255" :rules="[$max_length(255)]" />
           </v-row>
         </div>
 
@@ -459,9 +459,6 @@ export default {
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
 }
 .add-student-form {
-  max-height: calc(100vh - 210px);
-  overflow-y: auto;
-  overflow-x: hidden;
   padding: 4px 6px;
   display: flex;
   flex-direction: column;

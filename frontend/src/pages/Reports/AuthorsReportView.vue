@@ -44,6 +44,7 @@
               placeholder="المادة الدراسية"
               cols="3"
               :add="false"
+              :disabled="!filterClassTrack"
               @update:model-value="onSubjectChange"
             />
           </template>
@@ -177,9 +178,15 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, getCurrentInstance } from 'vue'
 import { reportsService } from '@/services/reportsService'
 import { useReportPagination } from '@/composables/useReportPagination'
+
+const instance = getCurrentInstance()
+const coreAlert = (type, payload = {}) => {
+  const fn = instance?.appContext?.config?.globalProperties?.$alert
+  if (typeof fn === 'function') fn(type, payload)
+}
 
 const {
   loading,
@@ -210,14 +217,12 @@ const filterInstituteSubject = ref(null)
 
 // فلاتر عامة
 const filterSubject = ref(null)
-const filterSearch = ref('')
 
+// Return undefined when empty so DataAutoListAcademic.js loads all school subjects
 const subjectFilterParam = computed(() => {
-  const p = {}
-  if (filterInstitutionType.value && filterInstitutionType.value !== 'all') p.institution_type = filterInstitutionType.value
-  if (filterClassTrack.value) p.class_track = filterClassTrack.value
-  else if (filterStage.value) p.stage = filterStage.value
-  return Object.keys(p).length ? p : null
+  if (filterClassTrack.value) return { class_track: filterClassTrack.value }
+  if (filterStage.value) return { stage: filterStage.value }
+  return undefined
 })
 
 const instituteSpecParam = computed(() => {
@@ -228,8 +233,11 @@ const instituteSpecParam = computed(() => {
 })
 
 const instituteSubjectParam = computed(() => {
-  if (filterInstituteField.value) return { field: filterInstituteField.value }
-  return null
+  const p = {}
+  if (filterInstituteField.value) p.field = filterInstituteField.value
+  if (filterInstituteEducationSystem.value) p.education_system = filterInstituteEducationSystem.value
+  if (filterInstituteSpecialization.value) p.specialization = filterInstituteSpecialization.value
+  return Object.keys(p).length ? p : null
 })
 
 const onInstitutionTypeChange = () => {
@@ -324,13 +332,12 @@ const buildParams = () => {
     if (filterSpecialization.value) p.specialization = filterSpecialization.value
     if (filterSemesterSubject.value) p.semester_subject = filterSemesterSubject.value
   } else if (filterInstitutionType.value === 'institute') {
-    if (filterInstituteField.value) p.field = filterInstituteField.value
-    if (filterInstituteEducationSystem.value) p.education_system = filterInstituteEducationSystem.value
-    if (filterInstituteSpecialization.value) p.specialization = filterInstituteSpecialization.value
+    if (filterInstituteField.value) p.institute_field = filterInstituteField.value
+    if (filterInstituteEducationSystem.value) p.institute_education_system = filterInstituteEducationSystem.value
+    if (filterInstituteSpecialization.value) p.institute_specialization = filterInstituteSpecialization.value
     if (filterInstituteSubject.value) p.institute_subject = filterInstituteSubject.value
   }
 
-  if (filterSearch.value) p.search = filterSearch.value
   return p
 }
 
@@ -349,8 +356,8 @@ const applyFilters = async (tableParams = {}) => {
     const res = await reportsService.getAuthorsReport(query)
     setResponse(res)
   } catch (e) {
-    console.error(e)
     setResponse({ results: [], count: 0 })
+    coreAlert('errorData', { message: e?.response?.data?.message || e?.response?.data?.detail || 'تعذر تحميل تقرير أداء المؤلفين' })
   } finally {
     loading.value = false
   }
@@ -369,7 +376,6 @@ const resetFilters = () => {
   filterInstituteSpecialization.value = null
   filterInstituteSubject.value = null
   filterSubject.value = null
-  filterSearch.value = ''
   resetPagination()
   applyFilters()
 }

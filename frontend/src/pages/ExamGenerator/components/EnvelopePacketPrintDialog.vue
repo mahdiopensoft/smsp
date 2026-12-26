@@ -147,7 +147,7 @@
             <div class="toolbar-cluster">
               <custom-btn
                 type="show"
-                :label="exportingBatchPdf ? `تجهيز PDF (${pdfProgressText})...` : `تنزيل PDF (${effectivePdfCount})`"
+                :label="exportingBatchPdf ? (printPhaseText || `تجهيز PDF (${pdfProgressText})...`) : `تنزيل PDF (${effectivePdfCount})`"
                 icon="mdi-file-pdf-box"
                 color="secondary"
                 variant="outlined"
@@ -158,7 +158,7 @@
               />
               <custom-btn
                 type="add"
-                :label="printingAll ? 'جاري التجهيز...' : `طباعة الحزمة (${students.length} ورقة)`"
+                :label="printingAll ? (printPhaseText || 'جاري التجهيز...') : `طباعة الحزمة (${students.length} ورقة)`"
                 icon="mdi-printer-outline"
                 color="primary"
                 class="font-weight-bold"
@@ -166,6 +166,16 @@
                 :disabled="loading || !students.length || exportingBatchPdf"
                 :click="printEntireEnvelopePacket"
               />
+              <v-chip
+                v-if="(printingAll || exportingBatchPdf) && printPhaseText"
+                size="small"
+                color="primary"
+                variant="tonal"
+                class="font-weight-medium"
+                prepend-icon="mdi-progress-clock"
+              >
+                {{ printPhaseText }}
+              </v-chip>
             </div>
 
             <div class="toolbar-divider"></div>
@@ -603,6 +613,11 @@ import YemeniMinistrySheet from '@/components/omr_templates/YemeniMinistrySheet.
 import YemeniOfficialQuestionPaper from '@/components/omr_templates/YemeniOfficialQuestionPaper.vue'
 import { saveAs } from 'file-saver'
 import { buildOfficialQuestionPaperPrintCss } from '@/components/omr_templates/questionPaperPrintStyles'
+import { nextAnimationFrames, waitForPrintReady } from '@/utils/waitForPrintReady'
+import {
+  buildStudentRosterPayload,
+  buildUniqueVersionTemplatesPayload,
+} from '@/utils/envelopeTemplateExport'
 import { exportBatchQuestionPapersPdf, exportBatchSvgSheetsPdf } from '@/components/omr_templates/questionPaperExporter'
 import { printElementInIframe } from '../utils/dialogPrintHelper'
 
@@ -631,10 +646,10 @@ const reportPlacementOptions = [
 ]
 
 const showReportAtStart = computed(() =>
-  reportPlacement.value === 'start' && (renderingAllForPrint.value || currentPage.value === 1)
+  reportPlacement.value === 'start' && (renderingUniqueTemplates.value || renderingAllForPrint.value || currentPage.value === 1)
 )
 const showReportAtEnd = computed(() =>
-  reportPlacement.value === 'end' && (renderingAllForPrint.value || currentPage.value === totalPages.value)
+  reportPlacement.value === 'end' && (renderingUniqueTemplates.value || renderingAllForPrint.value || currentPage.value === totalPages.value)
 )
 const printTimestamp = computed(() => {
   const d = new Date()
@@ -650,6 +665,8 @@ const envelopeModelsSummaryText = computed(() => {
 const pdfExportSliceLimit = ref(null)
 const confirmingTrack = ref(false)
 const renderingAllForPrint = ref(false)
+const renderingUniqueTemplates = ref(false)
+const printPhaseText = ref('')
 const awaitingConfirmation = ref(false)
 const optionsMenuOpen = ref(false)
 const versionsLoadProgress = ref('')
@@ -686,7 +703,22 @@ const effectivePdfCount = computed(() => {
   return Math.min(total, pdfBatchCount.value)
 })
 
+const uniqueVersionStudents = computed(() => {
+  const seen = new Set()
+  const out = []
+  for (const st of students.value) {
+    const vid = String(st.versionId || '')
+    if (!vid || seen.has(vid)) continue
+    seen.add(vid)
+    out.push(st)
+  }
+  return out
+})
+
 const renderedStudents = computed(() => {
+  if (renderingUniqueTemplates.value) {
+    return uniqueVersionStudents.value
+  }
   if (pdfExportSliceLimit.value !== null) {
     return students.value.slice(0, pdfExportSliceLimit.value)
   }
@@ -971,27 +1003,80 @@ const buildPacketExtraCss = (isOmr, isA3) => {
   `
 }
 
+const tryRenderUniqueQuestionPacketPdf = async (targetStudents, title, filename, isA3) => {
+  const targetVersionIds = new Set(targetStudents.map((st) => String(st.versionId || '')))
+  const neededUnique = uniqueVersionStudents.value.filter((st) => targetVersionIds.has(String(st.versionId || '')))
+  printPhaseText.value = `تجهيز ${neededUnique.length} نموذج فريد...`
+  // Yield one paint frame so the button spinner & live phase chip render IMMEDIATELY before mounting templates.
+  await nextAnimationFrames(1)
+  renderingUniqueTemplates.value = true
+  await nextTick()
+  await waitForPrintReady(printContainerRef.value)
+
+  if (!printContainerRef.value) return null
+  const extraCss = buildPacketExtraCss(false, isA3)
+  const tplPayload = buildUniqueVersionTemplatesPayload(
+    printContainerRef.value,
+    uniqueVersionStudents.value,
+    targetStudents,
+    { exam: props.exam, isA3, extraCss }
+  )
+  printPhaseText.value = `تجهيز بيانات ${targetStudents.length} طالب...`
+  const roster = await buildStudentRosterPayload(targetStudents)
+  printPhaseText.value = `توليد PDF (${targetStudents.length} ورقة)...`
+  const blob = await examsService.renderEnvelopeVectorPdf(props.envelope.id, {
+    templates: tplPayload.templates,
+    roster,
+    report_start_html: tplPayload.report_start_html,
+    report_end_html: tplPayload.report_end_html,
+    extra_css: tplPayload.extra_css,
+    width_mm: tplPayload.width_mm,
+    height_mm: tplPayload.height_mm,
+    title,
+    filename,
+  })
+  return blob
+}
+
 const exportEnvelopeBatchPdf = async () => {
   const count = effectivePdfCount.value
   if (!count || exportingBatchPdf.value) return
   exportingBatchPdf.value = true
   pdfProgressText.value = `PDF...`
-  pdfExportSliceLimit.value = count
 
   try {
-    await nextTick()
     const isOmr = activePacketType.value === 'omr_sheets'
     const isA3 = questionLayout.value === 'a3'
-    const waitMs = isOmr ? Math.min(1200, 350 + count * 15) : Math.min(1600, 450 + count * 20)
-    await new Promise((resolve) => setTimeout(resolve, waitMs))
-
-    if (!printContainerRef.value) return
     const envCode = props.envelope?.envelope_code || 'مظروف'
     const filename = `${isOmr ? 'أوراق_الإجابة' : 'أوراق_الأسئلة'}_${subjectName.value}_${envCode}_${count}.pdf`
     const extraCss = buildPacketExtraCss(isOmr, isA3)
 
-    // Fast path: true Vector PDF rendered on server via Playwright/Chromium
+    // Fast path for Questions: mount UNIQUE models only + stamp roster server-side (ZERO freeze, ZERO fake wait!)
+    if (!isOmr) {
+      try {
+        const targetStudents = students.value.slice(0, count)
+        const blob = await tryRenderUniqueQuestionPacketPdf(targetStudents, filename, filename, isA3)
+        if (blob) {
+          saveAs(blob, filename)
+          return
+        }
+      } catch (vecErr) {
+        console.warn('Unique-template vector PDF unavailable, falling back:', vecErr)
+      } finally {
+        renderingUniqueTemplates.value = false
+      }
+    }
+
+    pdfExportSliceLimit.value = count
+    printPhaseText.value = `تجهيز ${count} ورقة...`
+    await nextTick()
+    await waitForPrintReady(printContainerRef.value)
+
+    if (!printContainerRef.value) return
+
+    // Fast path for OMR (and fallback for Questions): full HTML -> server Vector PDF
     try {
+      printPhaseText.value = `توليد PDF (${count} ورقة)...`
       const payload = buildVectorPdfPayload(printContainerRef.value, isOmr, extraCss)
       const blob = await examsService.renderEnvelopeVectorPdf(props.envelope.id, {
         ...payload,
@@ -1032,50 +1117,71 @@ const exportEnvelopeBatchPdf = async () => {
   } catch (err) {
     console.error('Envelope batch PDF export failed:', err)
   } finally {
+    renderingUniqueTemplates.value = false
     pdfExportSliceLimit.value = null
     exportingBatchPdf.value = false
     pdfProgressText.value = ''
+    printPhaseText.value = ''
   }
+}
+
+const openPdfBlobForPrint = (blob, filename) => {
+  const pdfUrl = URL.createObjectURL(blob)
+  const opened = window.open(pdfUrl, '_blank', 'noopener')
+  if (!opened) {
+    saveAs(blob, filename)
+  }
+  setTimeout(() => URL.revokeObjectURL(pdfUrl), 120000)
 }
 
 const printEntireEnvelopePacket = async () => {
   if (!students.value.length || printingAll.value) return
   printingAll.value = true
-  renderingAllForPrint.value = true
+  const isOmr = activePacketType.value === 'omr_sheets'
+  const isA3 = questionLayout.value === 'a3'
+  const title = `${isOmr ? 'حزمة_OMR' : 'حزمة_الأسئلة'}_${props.envelope.envelope_code}`
 
   try {
+    // Fast path for Questions: mount UNIQUE models only + server-side roster stamping (ZERO freeze, ZERO fake wait!)
+    if (!isOmr) {
+      try {
+        const blob = await tryRenderUniqueQuestionPacketPdf(students.value, title, `${title}.pdf`, isA3)
+        if (blob) {
+          openPdfBlobForPrint(blob, `${title}.pdf`)
+          awaitingConfirmation.value = true
+          return
+        }
+      } catch (vecErr) {
+        console.warn('Unique-template vector PDF print unavailable, falling back:', vecErr)
+      } finally {
+        renderingUniqueTemplates.value = false
+      }
+    }
+
+    // Fast path for OMR (lightweight SVGs) + fallback for Questions
+    renderingAllForPrint.value = true
+    printPhaseText.value = `تجهيز ${students.value.length} ورقة...`
     await nextTick()
-    const isOmr = activePacketType.value === 'omr_sheets'
-    const isA3 = questionLayout.value === 'a3'
-    const waitMs = isOmr
-      ? Math.min(1800, 350 + students.value.length * 10)
-      : Math.min(2400, 500 + students.value.length * 14)
-    await new Promise(resolve => setTimeout(resolve, waitMs))
+    await waitForPrintReady(printContainerRef.value)
 
     if (printContainerRef.value) {
       const extraCss = buildPacketExtraCss(isOmr, isA3)
-      const title = `${isOmr ? 'حزمة_OMR' : 'حزمة_الأسئلة'}_${props.envelope.envelope_code}`
-
-      // Fast path: render true Vector PDF server-side and open in browser's native instant PDF viewer
       try {
+        printPhaseText.value = `توليد PDF (${students.value.length} ورقة)...`
         const payload = buildVectorPdfPayload(printContainerRef.value, isOmr, extraCss)
         const blob = await examsService.renderEnvelopeVectorPdf(props.envelope.id, {
           ...payload,
           title,
           filename: `${title}.pdf`,
         })
-        const pdfUrl = URL.createObjectURL(blob)
-        const opened = window.open(pdfUrl, '_blank', 'noopener')
-        if (!opened) {
-          saveAs(blob, `${title}.pdf`)
-        }
-        setTimeout(() => URL.revokeObjectURL(pdfUrl), 120000)
+        openPdfBlobForPrint(blob, `${title}.pdf`)
         awaitingConfirmation.value = true
         return
       } catch (vecErr) {
         console.warn('Server vector PDF print unavailable, falling back to iframe print:', vecErr)
       }
 
+      printPhaseText.value = 'فتح معاينة الطباعة...'
       await printElementInIframe(printContainerRef.value, {
         title,
         includeHostStyles: false,
@@ -1084,8 +1190,10 @@ const printEntireEnvelopePacket = async () => {
       awaitingConfirmation.value = true
     }
   } finally {
+    renderingUniqueTemplates.value = false
     renderingAllForPrint.value = false
     printingAll.value = false
+    printPhaseText.value = ''
   }
 }
 

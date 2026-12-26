@@ -12,7 +12,7 @@
         <v-col cols="12" sm="4">
           <custom-text-field
             v-model="diagramTitle"
-            label="عنوان المخطط *"
+            label="عنوان المخطط *" :max-length="100" :counter="100" :rules="[$max_length(100)]"
             @update:model-value="userEditedTitle = true"
           />
         </v-col>
@@ -62,7 +62,7 @@
       <div v-if="selectedItem" class="d-flex align-center flex-wrap gap-2 mb-2 pa-2 px-3 rounded-lg bg-primary-soft border">
         <span class="text-caption font-weight-bold text-primary">تعديل المحدد:</span>
         <div style="min-width: 220px;">
-          <custom-text-field v-model="selectedItem.label" label="التسمية (مثال: R₁ = 4 Ω أو +q أو F = 20 N)" />
+          <custom-text-field v-model="selectedItem.label" label="التسمية (مثال: R₁ = 4 Ω أو +q أو F = 20 N)" :max-length="100" :counter="100" :rules="[$max_length(100)]" />
         </div>
         <v-btn size="x-small" variant="tonal" color="primary" @click="selectedItem.scale = Math.min(2.2, +(selectedItem.scale + 0.15).toFixed(2))">تكبير +</v-btn>
         <v-btn size="x-small" variant="tonal" color="primary" @click="selectedItem.scale = Math.max(0.45, +(selectedItem.scale - 0.15).toFixed(2))">تصغير -</v-btn>

@@ -44,6 +44,7 @@
               placeholder="المادة الدراسية"
               cols="3"
               :add="false"
+              :disabled="!filterClassTrack"
               @update:model-value="onSubjectChange"
             />
             <auto-list
@@ -272,9 +273,15 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, getCurrentInstance } from 'vue'
 import { reportsService } from '@/services/reportsService'
 import { useReportPagination } from '@/composables/useReportPagination'
+
+const instance = getCurrentInstance()
+const coreAlert = (type, payload = {}) => {
+  const fn = instance?.appContext?.config?.globalProperties?.$alert
+  if (typeof fn === 'function') fn(type, payload)
+}
 
 const {
   loading,
@@ -353,18 +360,11 @@ const filterUnit = ref(null)
 const filterDateFrom = ref(null)
 const filterDateTo = ref(null)
 
-// Computed Params for AutoLists
+// Computed Params for AutoLists (undefined loads all school subjects)
 const subjectFilterParam = computed(() => {
-  const p = {}
-  if (filterInstitutionType.value && filterInstitutionType.value !== 'all') {
-    p.institution_type = filterInstitutionType.value
-  }
-  if (filterClassTrack.value) {
-    p.class_track = filterClassTrack.value
-  } else if (filterStage.value) {
-    p.stage = filterStage.value
-  }
-  return Object.keys(p).length > 0 ? p : null
+  if (filterClassTrack.value) return { class_track: filterClassTrack.value }
+  if (filterStage.value) return { stage: filterStage.value }
+  return undefined
 })
 
 const instituteSpecParam = computed(() => {
@@ -375,8 +375,11 @@ const instituteSpecParam = computed(() => {
 })
 
 const instituteSubjectParam = computed(() => {
-  if (filterInstituteField.value) return { field: filterInstituteField.value }
-  return null
+  const p = {}
+  if (filterInstituteField.value) p.field = filterInstituteField.value
+  if (filterInstituteEducationSystem.value) p.education_system = filterInstituteEducationSystem.value
+  if (filterInstituteSpecialization.value) p.specialization = filterInstituteSpecialization.value
+  return Object.keys(p).length ? p : null
 })
 
 const unitFilterParam = computed(() => {
@@ -384,7 +387,7 @@ const unitFilterParam = computed(() => {
     return filterSemesterSubject.value ? { semester_subject: filterSemesterSubject.value } : null
   }
   if (filterInstitutionType.value === 'institute') {
-    return filterInstituteSubject.value ? { subject: filterInstituteSubject.value } : null
+    return filterInstituteSubject.value ? { institution_type: 'institute', institute_subject: filterInstituteSubject.value } : null
   }
   return filterSubject.value || null
 })
@@ -405,64 +408,17 @@ const onInstitutionTypeChange = () => {
   filterUnit.value = null
 }
 
-const onStageChange = () => {
-  filterClassTrack.value = null
-  filterSubject.value = null
-  filterUnit.value = null
-}
-
-const onClassTrackChange = () => {
-  filterSubject.value = null
-  filterUnit.value = null
-}
-
-const onSubjectChange = () => {
-  filterUnit.value = null
-}
-
-const onCollegeChange = () => {
-  filterDepartment.value = null
-  filterSpecialization.value = null
-  filterSemesterSubject.value = null
-  filterUnit.value = null
-}
-
-const onDepartmentChange = () => {
-  filterSpecialization.value = null
-  filterSemesterSubject.value = null
-  filterUnit.value = null
-}
-
-const onSpecializationChange = () => {
-  filterSemesterSubject.value = null
-  filterUnit.value = null
-}
-
-const onSemesterSubjectChange = () => {
-  filterUnit.value = null
-}
-
-const onInstituteFieldChange = () => {
-  filterInstituteEducationSystem.value = null
-  filterInstituteSpecialization.value = null
-  filterInstituteSubject.value = null
-  filterUnit.value = null
-}
-
-const onInstituteEducationSystemChange = () => {
-  filterInstituteSpecialization.value = null
-  filterInstituteSubject.value = null
-  filterUnit.value = null
-}
-
-const onInstituteSpecializationChange = () => {
-  filterInstituteSubject.value = null
-  filterUnit.value = null
-}
-
-const onInstituteSubjectChange = () => {
-  filterUnit.value = null
-}
+const onStageChange = () => { filterClassTrack.value = null; filterSubject.value = null; filterUnit.value = null }
+const onClassTrackChange = () => { filterSubject.value = null; filterUnit.value = null }
+const onSubjectChange = () => { filterUnit.value = null }
+const onCollegeChange = () => { filterDepartment.value = null; filterSpecialization.value = null; filterSemesterSubject.value = null; filterUnit.value = null }
+const onDepartmentChange = () => { filterSpecialization.value = null; filterSemesterSubject.value = null; filterUnit.value = null }
+const onSpecializationChange = () => { filterSemesterSubject.value = null; filterUnit.value = null }
+const onSemesterSubjectChange = () => { filterUnit.value = null }
+const onInstituteFieldChange = () => { filterInstituteEducationSystem.value = null; filterInstituteSpecialization.value = null; filterInstituteSubject.value = null; filterUnit.value = null }
+const onInstituteEducationSystemChange = () => { filterInstituteSpecialization.value = null; filterInstituteSubject.value = null; filterUnit.value = null }
+const onInstituteSpecializationChange = () => { filterInstituteSubject.value = null; filterUnit.value = null }
+const onInstituteSubjectChange = () => { filterUnit.value = null }
 
 // ألوان الحالة
 const getStatusColor = (status) => {
@@ -506,9 +462,9 @@ const buildParams = () => {
     if (filterSemesterSubject.value) p.semester_subject = filterSemesterSubject.value
     if (filterUnit.value) p.unit = filterUnit.value
   } else if (filterInstitutionType.value === 'institute') {
-    if (filterInstituteField.value) p.field = filterInstituteField.value
-    if (filterInstituteEducationSystem.value) p.education_system = filterInstituteEducationSystem.value
-    if (filterInstituteSpecialization.value) p.specialization = filterInstituteSpecialization.value
+    if (filterInstituteField.value) p.institute_field = filterInstituteField.value
+    if (filterInstituteEducationSystem.value) p.institute_education_system = filterInstituteEducationSystem.value
+    if (filterInstituteSpecialization.value) p.institute_specialization = filterInstituteSpecialization.value
     if (filterInstituteSubject.value) p.institute_subject = filterInstituteSubject.value
     if (filterUnit.value) p.unit = filterUnit.value
   }
@@ -537,8 +493,8 @@ const applyFilters = async (tableParams = {}) => {
     const res = await reportsService.getQuestionsDetailReport(query)
     setResponse(res)
   } catch (e) {
-    console.error(e)
     setResponse({ results: [], count: 0 })
+    coreAlert('errorData', { message: e?.response?.data?.message || e?.response?.data?.detail || 'تعذر تحميل تقرير الأسئلة التفصيلي' })
   } finally {
     loading.value = false
   }

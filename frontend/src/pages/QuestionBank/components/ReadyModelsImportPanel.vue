@@ -213,7 +213,7 @@
               <v-col cols="12" class="pt-2">
                 <v-text-field
                   v-model="meta.title"
-                  label="عنوان الاختبار (اختياري)"
+                  label="عنوان الاختبار (اختياري)" :maxlength="255" :counter="255" :rules="[$max_length(255)]"
                   placeholder="يُولَّد تلقائياً عند تركه فارغاً"
                   variant="outlined"
                   density="compact"
@@ -300,12 +300,25 @@
 
           <!-- Model Code Prefix Preference (M01 vs PAT01) -->
           <div class="mt-4 pt-3 border-t">
-            <div class="text-caption font-weight-bold text-medium-emphasis mb-2">
-              نمط ترميز النماذج:
+            <div class="d-flex align-center justify-space-between mb-2">
+              <div class="text-caption font-weight-bold text-medium-emphasis">
+                نمط ترميز النماذج:
+              </div>
+              <v-chip
+                v-if="isCodePrefixLocked"
+                size="x-small"
+                color="info"
+                variant="tonal"
+                class="font-weight-medium"
+                prepend-icon="mdi-lock-outline"
+              >
+                مطابق للاختبار ({{ codePrefix }})
+              </v-chip>
             </div>
             <v-btn-toggle
               v-model="codePrefix"
               mandatory
+              :disabled="isCodePrefixLocked"
               color="primary"
               variant="outlined"
               density="compact"
@@ -320,6 +333,9 @@
                 PAT01, PAT02
               </v-btn>
             </v-btn-toggle>
+            <div v-if="isCodePrefixLocked" class="text-caption text-medium-emphasis mt-1">
+              مقفول تلقائياً لمطابقة ترميز النماذج الموجودة في الاختبار المستهدف.
+            </div>
           </div>
         </v-card>
       </v-col>
@@ -1124,7 +1140,7 @@
         <v-col cols="12">
           <v-text-field
             v-model="editModelForm.version_code"
-            label="رمز النموذج (مثال: M01)"
+            label="رمز النموذج (مثال: M01)" :maxlength="50" :counter="50" :rules="[$max_length(50)]"
             variant="outlined"
             density="compact"
             rounded="lg"
@@ -1133,7 +1149,7 @@
         <v-col cols="12">
           <v-text-field
             v-model="editModelForm.display_label"
-            label="الاسم المعروض (مثال: نموذج 01)"
+            label="الاسم المعروض (مثال: نموذج 01)" :maxlength="120" :counter="120" :rules="[$max_length(120)]"
             variant="outlined"
             density="compact"
             rounded="lg"
@@ -1204,6 +1220,7 @@
 
 <script>
 import { examsService } from '@/services/examsService'
+import { pickDirectoryFiles, triggerWebkitDirectoryInput } from '@/utils/directoryPicker'
 import settings from '../../../../settings'
 
 export default {
@@ -1526,6 +1543,10 @@ export default {
       )
     },
 
+    isCodePrefixLocked() {
+      return Boolean(this.activeAppendExamId && this.existingDbVersions.length > 0)
+    },
+
     previewModel() {
       if (!this.stagedModels.length) return null
       return this.stagedModels[this.previewModelIndex] || this.stagedModels[0]
@@ -1800,12 +1821,28 @@ export default {
       this.triggerExcelPicker()
     },
 
-    triggerFolderPicker() {
+    async triggerFolderPicker() {
       if (this.parsing) return
-      if (this.$refs.folderInput) {
-        this.$refs.folderInput.value = ''
-        this.$refs.folderInput.click()
+      const picked = await pickDirectoryFiles()
+      if (picked === null) {
+        triggerWebkitDirectoryInput(this.$refs.folderInput)
+        return
       }
+      if (!picked.length) return
+      const allowedExt = /\.(xls|xlsx|xlsm|png|jpg|jpeg|gif|bmp|webp|zip)$/i
+      const filtered = picked.filter(({ file }) => {
+        const name = file.name || ''
+        if (name.startsWith('~$') || name.startsWith('.')) return false
+        return allowedExt.test(name)
+      })
+      if (!filtered.length) {
+        this.notify('لم يتم العثور على ملفات Excel أو صور داخل المجلد المختار.', 'warning')
+        return
+      }
+      this.importMode = 'ministry_package'
+      const files = filtered.map(item => item.file)
+      const relPaths = filtered.map(item => item.relativePath)
+      await this.processFiles(files, null, true, relPaths)
     },
 
     triggerExcelPicker() {
@@ -1848,15 +1885,16 @@ export default {
       if (files.length) this.processFiles(files)
     },
 
-    async processFiles(files, selectedSheetsOverride = null, isFolderUpload = false) {
+    async processFiles(files, selectedSheetsOverride = null, isFolderUpload = false, customRelPaths = null) {
       this.parsing = true
       try {
         const fd = new FormData()
         const relPaths = []
-        files.forEach(f => {
+        files.forEach((f, idx) => {
           fd.append('files', f)
-          if (isFolderUpload || f.webkitRelativePath) {
-            relPaths.push(f.webkitRelativePath || f.name)
+          const rp = Array.isArray(customRelPaths) ? customRelPaths[idx] : f.webkitRelativePath
+          if (isFolderUpload || rp) {
+            relPaths.push(rp || f.name)
           }
         })
         if (relPaths.length === files.length && relPaths.length > 0) {
@@ -1866,7 +1904,10 @@ export default {
         if (this.meta.total_marks) fd.append('expected_total_marks', String(this.meta.total_marks))
         if (this.activeAppendExamId) fd.append('exam_id', String(this.activeAppendExamId))
 
-        if (this.importMode === 'separate_files' && !isFolderUpload && (this.stagedModels.length > 0 || this.activeAppendExamId)) {
+        if (
+          !selectedSheetsOverride
+          && (this.stagedModels.length > 0 || this.activeAppendExamId)
+        ) {
           const baseSeq = this.activeAppendExamId ? this.nextAppendSequence : 1
           fd.append('start_sequence', String(baseSeq + this.stagedModels.length))
           const existingList = [
@@ -1889,32 +1930,29 @@ export default {
         this.rejectedFiles = res.rejected_files || []
 
         const effectiveMode = res.effective_import_mode || this.importMode
-        if (effectiveMode === 'ministry_package') {
-          this.importMode = 'ministry_package'
-          this.availableSheets = []
-          this.stagedModels = incoming
-        } else if (this.importMode === 'multi_sheet') {
-          this.lastMultiSheetFile = files[0]
-          this.availableSheets = res.available_sheets || []
+        if (selectedSheetsOverride && this.lastMultiSheetFile) {
+          const targetFileName = this.lastMultiSheetFile.name
+          const others = this.stagedModels.filter(m => m.source_file_name !== targetFileName)
+          this.stagedModels = [...others, ...incoming]
+          this.availableSheets = res.available_sheets || this.availableSheets
           this.sheetsSelectionDirty = false
-          this.stagedModels = incoming
-        } else if (this.importMode === 'single_sheet_column') {
-          this.availableSheets = []
-          this.stagedModels = incoming
         } else {
-          // Incremental queue: keep existing models & append newly uploaded files
-          if (selectedSheetsOverride && this.lastMultiSheetFile) {
-            const targetFileName = this.lastMultiSheetFile.name
-            const others = this.stagedModels.filter(m => m.source_file_name !== targetFileName)
-            this.stagedModels = [...others, ...incoming]
-          } else {
-            this.stagedModels = [...this.stagedModels, ...incoming]
-          }
-          if (res.available_sheets && res.available_sheets.length > 1) {
+          if (effectiveMode === 'ministry_package') {
+            this.importMode = 'ministry_package'
+            this.availableSheets = []
+          } else if (this.importMode === 'multi_sheet') {
+            this.lastMultiSheetFile = files[0]
+            this.availableSheets = res.available_sheets || []
+            this.sheetsSelectionDirty = false
+          } else if (this.importMode === 'single_sheet_column') {
+            this.availableSheets = []
+          } else if (res.available_sheets && res.available_sheets.length > 1) {
             this.lastMultiSheetFile = files[files.length - 1]
             this.availableSheets = res.available_sheets
             this.sheetsSelectionDirty = false
           }
+          // Always append newly uploaded models so previous basket items are NEVER wiped.
+          this.stagedModels = [...this.stagedModels, ...incoming]
         }
 
         if (Array.isArray(res.shared_auxiliary_assets) && res.shared_auxiliary_assets.length) {
@@ -1990,6 +2028,11 @@ export default {
     },
 
     applyCodePrefixToAllStaged() {
+      if (this.isCodePrefixLocked) {
+        const firstCode = String(this.existingDbVersions?.[0]?.versionCode || '')
+        if (/^PAT\d+/i.test(firstCode)) this.codePrefix = 'PAT'
+        else if (/^M\d+/i.test(firstCode)) this.codePrefix = 'M'
+      }
       this.stagedModels.forEach((m, idx) => {
         m.version_code = this.formatModelCode(m.version_code, m.sequence_order || idx + 1)
       })

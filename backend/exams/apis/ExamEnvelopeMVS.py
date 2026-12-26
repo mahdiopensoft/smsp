@@ -665,6 +665,8 @@ class ExamEnvelopeMVS(AllMVS):
             return Response({'success': False, 'message': 'المظروف غير موجود'}, status=status.HTTP_404_NOT_FOUND)
 
         body_html = request.data.get('html') or ''
+        templates = request.data.get('templates')
+        roster = request.data.get('roster')
         extra_css = request.data.get('extra_css') or ''
         title = request.data.get('title') or f'envelope_{pk}'
         filename = (request.data.get('filename') or f'envelope_{pk}.pdf').strip()
@@ -679,6 +681,14 @@ class ExamEnvelopeMVS(AllMVS):
             w_val = h_val = None
 
         try:
+            if templates and roster:
+                from exams.services.envelope_template_stamper import assemble_envelope_html_from_templates
+                body_html = assemble_envelope_html_from_templates(
+                    templates=templates,
+                    roster=roster,
+                    report_start_html=request.data.get('report_start_html') or '',
+                    report_end_html=request.data.get('report_end_html') or '',
+                )
             pdf_bytes = render_html_to_vector_pdf(
                 body_html=body_html,
                 extra_css=extra_css,

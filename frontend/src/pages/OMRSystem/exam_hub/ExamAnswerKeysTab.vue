@@ -61,8 +61,9 @@
       <filter-fields label="خيارات تصفية والبحث في أسئلة النموذج" class="main-card border-0 pa-4 rounded-2xl mb-4">
         <template #fields>
 
-          <!-- Bloom Level -->
+          <!-- Bloom Level (only for bank-generated exams that carry real Bloom levels) -->
           <auto-list
+            v-if="showBloomLevel"
             v-model="filterBloomLevel"
             name="ExamHubBloomLevel"
             :objects="bloomLevelOptions"
@@ -187,6 +188,17 @@ const questionSearchQuery = ref('')
 const filterBloomLevel = ref(null)
 const filterQuestionType = ref(null)
 
+const showBloomLevel = computed(() => {
+  const mode = props.examDetails?.creation_mode || props.activeExam?.creation_mode
+  return mode !== 'imported_models'
+})
+
+const isTrueFalseQuestion = (q) => {
+  const typeStr = String(q.questionType || q.question_type || q.type || '').toLowerCase()
+  if (typeStr.includes('true') || typeStr.includes('tf') || typeStr.includes('صح') || typeStr.includes('صواب')) return true
+  return q.isTrue !== null && q.isTrue !== undefined
+}
+
 const currentVersionObj = computed(() => {
   if (!props.examDetails?.versions?.length) return null
   return props.examDetails.versions[props.activeVersionTab] || props.examDetails.versions[0]
@@ -229,36 +241,39 @@ const applyQuestionFilters = () => {
 
 const filteredQuestions = computed(() => {
   let list = currentVersionObj.value?.questions || []
-  if (appliedBloomLevel.value) {
+  if (showBloomLevel.value && appliedBloomLevel.value) {
     list = list.filter(q => q.bloomLevel === appliedBloomLevel.value)
   }
   if (appliedQuestionType.value) {
-    list = list.filter(q => {
-      const typeStr = (q.question_type || q.type || '').toLowerCase()
-      if (appliedQuestionType.value === 'true_false') {
-        return typeStr.includes('true') || typeStr.includes('tf') || typeStr.includes('صح')
-      }
-      return !typeStr.includes('true') && !typeStr.includes('tf') && !typeStr.includes('صح')
-    })
+    list = list.filter(q =>
+      appliedQuestionType.value === 'true_false' ? isTrueFalseQuestion(q) : !isTrueFalseQuestion(q)
+    )
   }
   if (appliedQuestionSearch.value && appliedQuestionSearch.value.trim()) {
     const s = appliedQuestionSearch.value.trim().toLowerCase()
     list = list.filter(q => {
-      const contentMatch = (q.content || q.text || '').toLowerCase().includes(s)
-      const optionsMatch = (q.options || []).some(o => (o.text || '').toLowerCase().includes(s))
+      const contentMatch = String(q.content || q.text || '').toLowerCase().includes(s)
+      const optionsMatch = (q.options || []).some(o => String(o.text || '').toLowerCase().includes(s))
       return contentMatch || optionsMatch
     })
   }
   return list
 })
 
-const questionsHeaders = ref([
-  { title: '#', key: 'orderIndex', sortable: false, width: '70px' },
-  { title: 'نص السؤال والخيارات', key: 'question_content', sortable: false },
-  { title: 'المستوى المعرفي', key: 'bloom_level', sortable: false, width: '130px' },
-  { title: 'الإجابة الصحيحة', key: 'correct_answer', sortable: false, width: '130px' },
-  { title: 'الدرجة', key: 'assigned_mark', sortable: false, width: '80px' },
-])
+const questionsHeaders = computed(() => {
+  const cols = [
+    { title: '#', key: 'orderIndex', sortable: false, width: '70px' },
+    { title: 'نص السؤال والخيارات', key: 'question_content', sortable: false },
+  ]
+  if (showBloomLevel.value) {
+    cols.push({ title: 'المستوى المعرفي', key: 'bloom_level', sortable: false, width: '130px' })
+  }
+  cols.push(
+    { title: 'الإجابة الصحيحة', key: 'correct_answer', sortable: false, width: '130px' },
+    { title: 'الدرجة', key: 'assigned_mark', sortable: false, width: '80px' },
+  )
+  return cols
+})
 
 const qPage = ref(1)
 const qPageSize = ref(10)
@@ -275,6 +290,13 @@ const qTableItems = ref({
 
 const getQuestionsData = async (params = {}) => {
   const p = params?.params || params || {}
+  if (p.search !== undefined) {
+    const nextSearch = String(p.search || '').trim()
+    if (nextSearch !== appliedQuestionSearch.value) {
+      questionSearchQuery.value = nextSearch
+      appliedQuestionSearch.value = nextSearch
+    }
+  }
   const page = Number(p.page) || qPage.value || 1
   const pageSize = Number(p.page_size) || qPageSize.value || 10
   qPage.value = page
@@ -298,6 +320,11 @@ const getQuestionsData = async (params = {}) => {
   }
   return qTableItems.value
 }
+
+watch(() => props.activeVersionTab, () => {
+  filterBloomLevel.value = null
+  appliedBloomLevel.value = null
+})
 
 watch(filteredQuestions, () => {
   qPage.value = 1

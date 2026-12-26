@@ -9,7 +9,7 @@
     <v-row dense class="mb-2">
       <custom-text-field
         v-model="form.name"
-        label="اسم القالب المعياري *"
+        label="اسم القالب المعياري *" :max-length="255" :counter="255" :rules="[$max_length(255)]"
         placeholder="مثال: نموذج اختبار الشهادة الثانوية العامة (50 سؤال)"
         icon="file-document-outline"
         cols="12"
@@ -18,7 +18,7 @@
       />
       <custom-text-field
         v-model="form.subject_name"
-        label="المادة الدراسية / التخصص *"
+        label="المادة الدراسية / التخصص *" :max-length="100" :counter="100" :rules="[$max_length(100)]"
         placeholder="مثال: القرآن الكريم والتربية الإسلامية"
         icon="book-open-outline"
         cols="12"
@@ -27,7 +27,7 @@
       />
       <custom-text-field
         v-model="form.version"
-        label="رقم الإصدار"
+        label="رقم الإصدار" :max-length="20" :counter="20" :rules="[$max_length(20)]"
         placeholder="1.0"
         icon="tag-outline"
         cols="6"

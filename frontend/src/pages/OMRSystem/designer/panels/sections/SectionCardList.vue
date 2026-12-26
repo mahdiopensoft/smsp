@@ -90,7 +90,7 @@
         <v-row dense class="align-center">
           <custom-text-field
             v-model="sec.title"
-            label="عنوان القسم"
+            label="عنوان القسم" :max-length="100" :counter="100" :rules="[$max_length(100)]"
             icon="format-title"
             cols="12"
             sm="5"

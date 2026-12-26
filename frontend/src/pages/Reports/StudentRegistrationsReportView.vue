@@ -39,9 +39,12 @@
           v-model="filterIsPresent"
           name="LocalTextOption"
           :objects="[
-            { text: 'الكل (حضور/غياب)', value: '' },
-            { text: 'حاضر', value: 'true' },
-            { text: 'غائب', value: 'false' }
+            { text: 'الكل (كل الحالات)', value: '' },
+            { text: 'حاضر', value: 'present' },
+            { text: 'حاضر (تم مسح الورقة)', value: 'scanned' },
+            { text: 'مُسكَّن (بانتظار الاختبار/الرصد)', value: 'pending' },
+            { text: 'مُسكَّن (لم تُطبع ورقته)', value: 'not_printed' },
+            { text: 'غائب', value: 'absent' }
           ]"
           cols="3"
           label="حالة الحضور"
@@ -99,11 +102,11 @@
           </template>
           <template v-else-if="key === 'isPresent'">
             <v-chip
-              :color="item.isPresent ? 'success' : 'error'"
+              :color="item.attendanceColor || (item.isPresent === true ? 'success' : (item.isPresent === false ? 'error' : 'secondary'))"
               size="small"
               variant="tonal"
             >
-              {{ item.isPresent ? 'حاضر' : 'غائب' }}
+              {{ item.attendanceLabel || (item.isPresent === true ? 'حاضر' : (item.isPresent === false ? 'غائب' : 'مُسكَّن (لم تُطبع ورقته)')) }}
             </v-chip>
           </template>
           <template v-else-if="key === 'isPrinted'">
@@ -122,9 +125,15 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, getCurrentInstance } from 'vue'
 import { reportsService } from '@/services/reportsService'
 import { useReportPagination } from '@/composables/useReportPagination'
+
+const instance = getCurrentInstance()
+const coreAlert = (type, payload = {}) => {
+  const fn = instance?.appContext?.config?.globalProperties?.$alert
+  if (typeof fn === 'function') fn(type, payload)
+}
 
 const {
   loading,
@@ -141,7 +150,6 @@ const filterExam = ref(null)
 const filterVersion = ref(null)
 const filterIsPresent = ref('')
 const filterIsPrinted = ref('')
-const filterSearch = ref('')
 
 const examParam = computed(() => {
   if (filterInstitutionType.value && filterInstitutionType.value !== 'all') return { institution_type: filterInstitutionType.value }
@@ -173,9 +181,8 @@ const buildParams = () => {
   }
   if (filterExam.value) p.exam = filterExam.value
   if (filterVersion.value) p.version = filterVersion.value
-  if (filterIsPresent.value !== '') p.is_present = filterIsPresent.value
-  if (filterIsPrinted.value !== '') p.is_printed = filterIsPrinted.value
-  if (filterSearch.value) p.search = filterSearch.value
+  if (filterIsPresent.value && filterIsPresent.value !== 'all') p.is_present = filterIsPresent.value
+  if (filterIsPrinted.value === 'true' || filterIsPrinted.value === 'false') p.is_printed = filterIsPrinted.value
   return p
 }
 
@@ -194,8 +201,8 @@ const applyFilters = async (tableParams = {}) => {
     const res = await reportsService.getStudentRegistrationsReport(query)
     setResponse(res)
   } catch (e) {
-    console.error(e)
     setResponse({ results: [], count: 0 })
+    coreAlert('errorData', { message: e?.response?.data?.message || e?.response?.data?.detail || 'تعذر تحميل تقرير تسجيلات الطلاب' })
   } finally {
     loading.value = false
   }
@@ -207,7 +214,6 @@ const resetFilters = () => {
   filterVersion.value = null
   filterIsPresent.value = ''
   filterIsPrinted.value = ''
-  filterSearch.value = ''
   resetPagination()
   applyFilters()
 }

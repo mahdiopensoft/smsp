@@ -1,9 +1,23 @@
+from django.db.models import Q
 from OpenSoftCoreV41.utils.helpers.exceptions import ValidationException
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
-from django.db.models import Q
+
 from omr.models.OMRSheetResult import OMRSheetResult
 from omr.serializers.OMRSheetResult import OMRSheetResultSerializer
+from utils.report_filters import apply_safe_sort, parse_int_param
 from utils.report_pagination import paginate_records, paginated_report_response
+
+_SORT_MAP = {
+    'studentName': 'submission__registration__student_profile__name_ar',
+    'examTitle': 'submission__exam__title',
+    'versionCode': 'submission__exam_version__versionCode',
+    'totalQuestions': 'total_questions',
+    'correctAnswers': 'correct_answers',
+    'wrongAnswers': 'wrong_answers',
+    'mcqScore': 'mcq_score',
+    'confidence': 'confidence',
+    'status': 'status',
+}
 
 
 class OMRResultsReportMVS(AllMVS):
@@ -24,32 +38,56 @@ class OMRResultsReportMVS(AllMVS):
     enable_actions = ['all', 'select', 'list', 'second_list', 'retrieve', 'filter', 'filter_paginate']
 
     def list(self, request, *args, **kwargs):
-        qs = self.get_queryset()
+        # Bypass Core AllMVS.get_queryset() so DTO sort_by/search work accurately
+        qs = self.queryset.all()
+        qp = request.query_params
 
-        exam_id = request.query_params.get('exam')
-        version_id = request.query_params.get('version')
-        status_filter = request.query_params.get('status')
-        confidence_min = request.query_params.get('confidence_min')
-        search = request.query_params.get('search')
+        inst_type = (qp.get('institution_type') or '').strip().lower()
+        if inst_type and inst_type != 'all':
+            qs = qs.filter(submission__exam__institution_type=inst_type)
 
-        if exam_id:
+        exam_id, ok = parse_int_param(qp.get('exam'))
+        if not ok:
+            return paginated_report_response([], {'count': 0, 'total': 0, 'num_pages': 1, 'current_page': 1, 'page_size': 20})
+        if exam_id is not None:
             qs = qs.filter(submission__exam_id=exam_id)
-        if version_id:
+
+        version_id, ok = parse_int_param(qp.get('version'))
+        if not ok:
+            return paginated_report_response([], {'count': 0, 'total': 0, 'num_pages': 1, 'current_page': 1, 'page_size': 20})
+        if version_id is not None:
             qs = qs.filter(submission__exam_version_id=version_id)
-        if status_filter:
+
+        status_filter = (qp.get('status') or '').strip()
+        if status_filter and status_filter not in ('all', 'null'):
             qs = qs.filter(status=status_filter)
-        if confidence_min:
+
+        confidence_min = qp.get('confidence_min')
+        if confidence_min not in (None, '', 'null'):
             try:
                 qs = qs.filter(confidence__gte=float(confidence_min))
             except (ValueError, TypeError):
                 raise ValidationException(message="قيمة الحد الأدنى للثقة (confidence_min) يجب أن تكون رقماً.")
+
+        confidence_max = qp.get('confidence_max')
+        if confidence_max not in (None, '', 'null'):
+            try:
+                qs = qs.filter(confidence__lt=float(confidence_max))
+            except (ValueError, TypeError):
+                raise ValidationException(message="قيمة الحد الأقصى للثقة (confidence_max) يجب أن تكون رقماً.")
+
+        search = (qp.get('search') or '').strip()
         if search:
             qs = qs.filter(
-                Q(submission__registration__student_profile__name_ar__icontains=search) |
-                Q(submission__registration__student_profile__name_en__icontains=search) |
-                Q(submission__exam__title__icontains=search)
+                Q(submission__registration__student_profile__name_ar__icontains=search)
+                | Q(submission__registration__student_profile__name_en__icontains=search)
+                | Q(submission__registration__student__first_name__icontains=search)
+                | Q(submission__registration__student__last_name__icontains=search)
+                | Q(submission__registration__student__username__icontains=search)
+                | Q(submission__exam__title__icontains=search)
             )
 
+        qs = apply_safe_sort(qs, request, _SORT_MAP)
         paginated_qs, pagination_meta = paginate_records(qs, request, default_size=20)
 
         results = []

@@ -380,8 +380,14 @@ async function fetchAll() {
     const [mRes, tRes] = await Promise.all([omrTelemetryAPI.getAiMetrics(), omrTelemetryAPI.getTelemetry()])
     metricsData.value = mRes.data || {}
     telemetryData.value = tRes.data || {}
+    const hwErr = metricsData.value?.hardware?.error || telemetryData.value?.yolo_runtime?.error
+    if (hwErr) {
+      errorMsg.value = `تعذر قراءة بعض تفاصيل العتاد/الذكاء الاصطناعي (يعمل بوضع CPU/محدود): ${hwErr}`
+    }
   } catch (err: any) {
-    errorMsg.value = err?.response?.data?.detail || err?.message || 'تعذر الاتصال بخادم المراقبة'
+    const data = err?.response?.data
+    const details = data?.details ? ` (${typeof data.details === 'string' ? data.details : JSON.stringify(data.details)})` : ''
+    errorMsg.value = `${data?.message || data?.detail || err?.message || 'تعذر الاتصال بخادم المراقبة'}${details}`
   } finally {
     isLoading.value = false
   }

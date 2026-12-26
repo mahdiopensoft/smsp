@@ -1,8 +1,16 @@
 from django.db.models import Q
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from rest_framework.response import Response
 
 from submissions.models.StudentGradeAdjustmentLog import StudentGradeAdjustmentLog
 from submissions.serializers.StudentExamGrade import StudentGradeAdjustmentLogSerializer
+from utils.report_filters import apply_safe_sort, parse_int_param
+
+_ADJ_SORT_MAP = {
+    'decree_reference': 'decree_reference',
+    'seat_number': 'student_grade__seat_number',
+    'created_at': 'created_at',
+}
 
 
 class StudentGradeAdjustmentMVS(AllMVS):
@@ -19,14 +27,15 @@ class StudentGradeAdjustmentMVS(AllMVS):
         'needs_redispatch': ['exact'],
     }
 
-    def get_queryset(self):
-        qs = super().get_queryset()
+    def _apply_filters(self, qs):
         params = self.request.query_params
-        exam_id = params.get('exam') or params.get('exam_id')
-        if exam_id and str(exam_id).isdigit():
-            qs = qs.filter(student_grade__exam_id=int(exam_id))
-        adj_type = params.get('adjustment_type')
-        if adj_type and adj_type != 'all':
+        exam_id, ok = parse_int_param(params.get('exam') or params.get('exam_id'))
+        if not ok:
+            return qs.none()
+        if exam_id is not None:
+            qs = qs.filter(student_grade__exam_id=exam_id)
+        adj_type = (params.get('adjustment_type') or '').strip()
+        if adj_type and adj_type not in ('all', 'null'):
             qs = qs.filter(adjustment_type=adj_type)
         needs_re = params.get('needs_redispatch')
         if needs_re in ('true', 'false', '1', '0'):
@@ -41,3 +50,14 @@ class StudentGradeAdjustmentMVS(AllMVS):
                 | Q(student_grade__exam__title__icontains=search)
             )
         return qs
+
+    def get_queryset(self):
+        return self._apply_filters(super().get_queryset())
+
+    def list(self, request, *args, **kwargs):
+        # Bypass Core AllMVS.get_queryset() so sort_by=seat_number maps cleanly
+        qs = apply_safe_sort(self._apply_filters(self.queryset.all()), request, _ADJ_SORT_MAP, tie_breaker='-id')
+        page = self.paginate_queryset(qs)
+        if page is not None:
+            return self.get_paginated_response(self.get_serializer(page, many=True).data)
+        return Response(self.get_serializer(qs, many=True).data)

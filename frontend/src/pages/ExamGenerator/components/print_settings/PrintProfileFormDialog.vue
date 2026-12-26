@@ -13,13 +13,13 @@
           <custom-text-field
             v-model="form.name"
             cols="6"
-            label="اسم ملف الإعدادات"
+            label="اسم ملف الإعدادات" :max-length="160" :counter="160"
             placeholder="مثال: إعداد الثانوية العامة (110 ورقة)"
             icon="tag-text-outline"
             :readonly="readonly"
             :clearable="!readonly"
             hide-details="auto"
-            :rules="readonly ? [] : [requiredRule]"
+            :rules="readonly ? [] : [requiredRule, $max_length(160)]"
           />
           <auto-list
             v-model="form.scope_mode"

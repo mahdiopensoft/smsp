@@ -17,7 +17,7 @@
 
       <v-row dense class="align-center mb-2">
         <v-col cols="12" sm="4">
-          <custom-text-field v-model="snapshotTitle" label="عنوان اللقطة 3D *" />
+          <custom-text-field v-model="snapshotTitle" label="عنوان اللقطة 3D *" :max-length="100" :counter="100" :rules="[$max_length(100)]" />
         </v-col>
         <auto-list
           v-model="selectedModelKey"

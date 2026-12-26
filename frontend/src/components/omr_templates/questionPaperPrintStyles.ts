@@ -79,6 +79,8 @@ export function buildOfficialQuestionPaperSharedCss(): string {
 
     .yemeni-official-question-paper {
       font-family: 'MinistryArabic', 'Arial', 'Simplified Arabic', 'Noto Naskh Arabic', sans-serif !important;
+      font-size: 16px !important;
+      line-height: 1.25 !important;
       color: #000000 !important;
       background-color: #ffffff !important;
       position: relative !important;
@@ -160,6 +162,7 @@ export function buildOfficialQuestionPaperSharedCss(): string {
       background-color: #ffffff !important;
       color: #000000 !important;
       font-family: 'MinistryArabic', 'Arial', 'Simplified Arabic', 'Noto Naskh Arabic', sans-serif !important;
+      line-height: 1.2 !important;
     }
     .yemeni-official-question-paper .hdr-top-grid {
       display: grid !important;
@@ -415,6 +418,7 @@ export function buildOfficialQuestionPaperSharedCss(): string {
       border-inline-end: none !important;
       font-family: Arial, sans-serif !important;
       font-size: 9.2pt !important;
+      line-height: 1.2 !important;
       font-weight: 700 !important;
       text-align: center !important;
       vertical-align: middle !important;
@@ -488,6 +492,7 @@ export function buildOfficialQuestionPaperSharedCss(): string {
       font-family: Arial, sans-serif !important;
       font-weight: 600 !important;
       font-size: 8.7pt !important;
+      line-height: 1.2 !important;
       text-align: center !important;
       vertical-align: middle !important;
       padding: 1px 0 !important;
@@ -540,6 +545,7 @@ export function buildOfficialQuestionPaperSharedCss(): string {
       font-family: Arial, sans-serif !important;
       font-weight: 600 !important;
       font-size: 8.6pt !important;
+      line-height: 1.2 !important;
       text-align: center !important;
       vertical-align: middle !important;
       padding: 1px 0 !important;

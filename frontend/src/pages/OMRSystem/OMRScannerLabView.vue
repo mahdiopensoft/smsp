@@ -753,13 +753,13 @@
               <v-col cols="12" md="6">
                 <v-text-field
                   v-model="batchName"
-                  label="اسم الدفعة المعالجة (اختياري)"
+                  label="اسم الدفعة المعالجة (اختياري)" :maxlength="100" :counter="100" :rules="[$max_length(100)]"
                   placeholder="مثال: دفعة اختبار الكيمياء - القاعة الأولى"
                   prepend-inner-icon="mdi-tag-outline"
                   density="comfortable"
                   variant="outlined"
                   rounded="lg"
-                  hide-details
+                  hide-details="auto"
                 />
               </v-col>
               <v-col cols="12" md="6" class="d-flex align-center gap-2 justify-md-end flex-wrap">

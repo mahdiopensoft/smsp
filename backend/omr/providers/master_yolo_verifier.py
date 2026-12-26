@@ -198,26 +198,26 @@ def get_ai_hardware_status() -> Dict[str, Any]:
 
 
 def set_ai_device(mode: str) -> Dict[str, Any]:
-    """
-    Live-switch BOTH MasterYOLOVerifier and BubbleClassifierCNN between GPU (cuda:0) and CPU.
-    Verifies CUDA availability, moves actual PyTorch weights in-memory under thread locks,
-    and releases GPU cache when moving to CPU.
-    """
+    """Live-switch BOTH MasterYOLOVerifier and BubbleClassifierCNN between GPU (cuda:0) and CPU."""
     global _RUNTIME_AI_DEVICE_OVERRIDE
     normalized = (mode or "auto").strip().lower()
     if normalized not in ("auto", "cpu", "gpu", "cuda", "cuda:0"):
         raise ValueError(f"وضع المعالجة غير مدعوم: {mode}. القيم المسموحة: auto, gpu, cpu")
 
-    import torch
-
+    try:
+        import torch
+    except Exception as torch_err:
+        logger.warning("PyTorch unavailable in set_ai_device(%s): %s", normalized, torch_err)
+        if normalized in ("gpu", "cuda", "cuda:0"):
+            raise RuntimeError(f"PyTorch/CUDA غير متوفر حالياً ({type(torch_err).__name__}: {torch_err}).")
+        _RUNTIME_AI_DEVICE_OVERRIDE = "cpu"
+        return {**get_ai_hardware_status(), "torch_available": False, "error": f"{type(torch_err).__name__}: {torch_err}"}
     if normalized in ("gpu", "cuda", "cuda:0"):
         if not (torch.cuda.is_available() and torch.cuda.device_count() > 0):
             raise RuntimeError("كرت الشاشة (CUDA GPU) غير متوفر حالياً على هذا الخادم.")
         target_override = "cuda:0"
-    elif normalized == "cpu":
-        target_override = "cpu"
     else:
-        target_override = "auto"
+        target_override = "cpu" if normalized == "cpu" else "auto"
 
     _RUNTIME_AI_DEVICE_OVERRIDE = target_override
     target_device = resolve_ai_device()

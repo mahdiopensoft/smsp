@@ -32,6 +32,13 @@ from submissions.services.grade_posting_service import (
     post_exam_grades,
     resolve_exam_class_subject,
 )
+from utils.report_filters import apply_safe_sort, parse_int_param
+
+_GRADE_SORT_MAP = {
+    'seat_number': 'seat_number', 'student_name': 'student__name_ar',
+    'exam_title': 'exam__title', 'final_grade': 'final_grade',
+    'secret_number': 'secret_number', 'is_pass': 'is_pass', 'created_at': 'created_at',
+}
 
 
 def _error_response(exc: GradeLedgerError, http_status=status.HTTP_400_BAD_REQUEST):
@@ -69,38 +76,36 @@ class StudentExamGradeMVS(AllMVS):
         'dispatch_batch': ['exact'],
     }
 
-    def get_queryset(self):
-        qs = super().get_queryset()
+    def _apply_filters(self, qs):
         params = self.request.query_params
-        exam_id = params.get('exam') or params.get('exam_id')
-        if exam_id and str(exam_id).isdigit():
-            qs = qs.filter(exam_id=int(exam_id))
-        year_id = params.get('academic_year') or params.get('year_id')
-        if year_id and str(year_id).isdigit():
-            qs = qs.filter(academic_year_id=int(year_id))
-        center_id = params.get('exam_center') or params.get('exam_center_id')
-        if center_id and str(center_id).isdigit():
-            qs = qs.filter(exam_center_id=int(center_id))
-        lc = params.get('lifecycle_status')
-        if lc and lc != 'all':
+        for raw, field in ((params.get('exam') or params.get('exam_id'), 'exam_id'), (params.get('academic_year') or params.get('year_id'), 'academic_year_id'), (params.get('exam_center') or params.get('exam_center_id'), 'exam_center_id')):
+            val, ok = parse_int_param(raw)
+            if not ok:
+                return qs.none()
+            if val is not None:
+                qs = qs.filter(**{field: val})
+        lc, st, is_pass = params.get('lifecycle_status'), params.get('subject_status'), params.get('is_pass')
+        if lc and lc not in ('all', 'null'):
             qs = qs.filter(lifecycle_status=lc)
-        st = params.get('subject_status')
-        if st and st != 'all':
+        if st and st not in ('all', 'null'):
             qs = qs.filter(subject_status=st)
-        is_pass = params.get('is_pass')
         if is_pass in ('true', 'false', '1', '0'):
             qs = qs.filter(is_pass=is_pass in ('true', '1'))
         search = (params.get('search') or params.get('txt_search') or '').strip()
         if search:
-            qs = qs.filter(
-                Q(seat_number__icontains=search)
-                | Q(secret_number__icontains=search)
-                | Q(student__name_ar__icontains=search)
-                | Q(student__academic_number__icontains=search)
-                | Q(exam__title__icontains=search)
-                | Q(dispatch_batch__receipt_code__icontains=search)
-            )
+            qs = qs.filter(Q(seat_number__icontains=search) | Q(secret_number__icontains=search) | Q(student__name_ar__icontains=search) | Q(student__academic_number__icontains=search) | Q(exam__title__icontains=search) | Q(dispatch_batch__receipt_code__icontains=search))
         return qs
+
+    def get_queryset(self):
+        return self._apply_filters(super().get_queryset())
+
+    def list(self, request, *args, **kwargs):
+        # Bypass Core AllMVS.get_queryset() so DTO sort_by (student_name/exam_title) works cleanly
+        qs = apply_safe_sort(self._apply_filters(self.queryset.all()), request, _GRADE_SORT_MAP, tie_breaker='-id')
+        page = self.paginate_queryset(qs)
+        if page is not None:
+            return self.get_paginated_response(self.get_serializer(page, many=True).data)
+        return Response(self.get_serializer(qs, many=True).data)
 
     @action(detail=False, methods=['get'], url_path='eligible-exams')
     def eligible_exams(self, request):

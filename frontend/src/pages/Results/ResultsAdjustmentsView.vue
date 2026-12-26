@@ -27,6 +27,15 @@
           />
         </v-col>
       </v-row>
+      <v-alert
+        v-if="appliedExamId && !filtering && gradesCount === 0"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mt-3 text-caption"
+      >
+        لا توجد درجات مرصودة لهذا الاختبار بعد. يرجى إتمام الرصد أولاً من شاشة «رصد الدرجات» لتظهر هنا الدرجات القابلة للتظلم والتعديل.
+      </v-alert>
     </div>
 
     <div class="results-card pa-3">
@@ -116,7 +125,7 @@
 </template>
 
 <script>
-import { resultsService } from '@/services/resultsService'
+import { extractApiError, resultsService } from '@/services/resultsService'
 import GradeAdjustmentDialog from './GradeAdjustmentDialog.vue'
 
 export default {
@@ -216,15 +225,27 @@ export default {
         this.gradeItems = resultsService.emptyPage()
         return { data: this.gradeItems }
       }
-      const res = await resultsService.listPaged('student-grades/', params, { exam: this.appliedExamId })
-      this.gradeItems = res?.data || resultsService.emptyPage()
-      return res
+      try {
+        const res = await resultsService.listPaged('student-grades/', params, { exam: this.appliedExamId })
+        this.gradeItems = res?.data || resultsService.emptyPage()
+        return res
+      } catch (err) {
+        this.gradeItems = resultsService.emptyPage()
+        this.$alert('error', { title: 'تعذر تحميل الدرجات', message: extractApiError(err) })
+        return { data: this.gradeItems }
+      }
     },
     async getLogs(params = this.$params) {
       const extra = this.appliedExamId ? { exam: this.appliedExamId } : {}
-      const res = await resultsService.listPaged('adjustments/', params, extra)
-      this.logItems = res?.data || resultsService.emptyPage()
-      return res
+      try {
+        const res = await resultsService.listPaged('adjustments/', params, extra)
+        this.logItems = res?.data || resultsService.emptyPage()
+        return res
+      } catch (err) {
+        this.logItems = resultsService.emptyPage()
+        this.$alert('error', { title: 'تعذر تحميل سجل التظلمات', message: extractApiError(err) })
+        return { data: this.logItems }
+      }
     },
     onAdjustmentSaved() {
       this.getGrades()

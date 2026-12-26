@@ -18,7 +18,7 @@
         <v-row dense>
           <custom-text-field
             v-model="config.barcode.value"
-            label="قيمة الباركود المشفرة"
+            label="قيمة الباركود المشفرة" :max-length="100" :counter="100" :rules="[$max_length(100)]"
             icon="barcode"
             cols="12"
             :clearable="false"
@@ -94,7 +94,7 @@
 
         <custom-text-field
           v-model="config.instructions.correct_label"
-          label="كلمة توضيح النموذج الصحيح (Correct Label)"
+          label="كلمة توضيح النموذج الصحيح (Correct Label)" :max-length="100" :counter="100" :rules="[$max_length(100)]"
           placeholder="المعتمدة"
           icon="check-circle-outline"
           cols="12"

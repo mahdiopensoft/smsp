@@ -1,11 +1,16 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
-from academic.choices.school_choices import normalize_stage_value
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import status
 from django.db import transaction
 from django.db.models import Q
-
+from omr.services.exam_linking_filters import (
+    apply_hierarchy_filters,
+    apply_subject_filter,
+    get_geo_params,
+    resolve_directorate_scope,
+    resolve_governorate_scope,
+)
 from omr.models.OMRSheetResult import OMRSheetResult
 from omr.models.OMRQuestionResult import OMRQuestionResult
 from omr.serializers.OMRSheetResult import OMRSheetResultSerializer
@@ -32,110 +37,17 @@ class OMRHumanReviewMVS(AllMVS):
         if inst_type and inst_type != 'all':
             qs = qs.filter(submission__exam__institution_type=inst_type)
 
-        # School Filters
-        stage_val = normalize_stage_value(self.request.query_params.get('stage') or self.request.query_params.get('stage_id'))
-        if stage_val is not None:
-            qs = qs.filter(
-                Q(submission__exam__class_track__level__stage=stage_val) |
-                Q(submission__exam__subject__class_subjects__class_track__level__stage=stage_val)
-            ).distinct()
+        qp = self.request.query_params
+        qs = apply_hierarchy_filters(qs, qp, prefix='submission__exam__')
+        subject_id = qp.get('subject') or qp.get('subject_id')
+        if subject_id and str(subject_id).strip() != 'all':
+            qs = apply_subject_filter(qs, subject_id, inst_type, prefix='submission__exam__')
 
-        class_track_id = self.request.query_params.get('class_track') or self.request.query_params.get('class_track_id')
-        if class_track_id:
-            qs = qs.filter(
-                Q(submission__exam__subject__class_subjects__class_track_id=class_track_id) |
-                Q(submission__exam__class_track_id=class_track_id)
-            ).distinct()
-
-        level_id = self.request.query_params.get('level') or self.request.query_params.get('level_id')
-        if level_id:
-            qs = qs.filter(
-                Q(submission__exam__class_track__level_id=level_id) |
-                Q(submission__exam__subject__class_subjects__class_track__level_id=level_id)
-            ).distinct()
-
-        track_id = self.request.query_params.get('track') or self.request.query_params.get('track_id')
-        if track_id:
-            qs = qs.filter(
-                Q(submission__exam__class_track__track_id=track_id) |
-                Q(submission__exam__subject__class_subjects__class_track__track_id=track_id)
-            ).distinct()
-
-        # University Filters
-        college_id = self.request.query_params.get('college') or self.request.query_params.get('fk_college')
-        if college_id:
-            qs = qs.filter(
-                Q(submission__exam__versions__question_orders__question__lesson__unit__semester_subject__fk_specialization__fk_college_id=college_id) |
-                Q(submission__exam__subject__semester_subjects__fk_specialization__fk_college_id=college_id)
-            )
-
-        dept_id = self.request.query_params.get('department') or self.request.query_params.get('fk_department') or self.request.query_params.get('section')
-        if dept_id:
-            qs = qs.filter(
-                Q(submission__exam__versions__question_orders__question__lesson__unit__semester_subject__fk_specialization__fk_section_id=dept_id) |
-                Q(submission__exam__subject__semester_subjects__fk_specialization__fk_section_id=dept_id)
-            )
-
-        spec_id = self.request.query_params.get('specialization') or self.request.query_params.get('fk_specialization')
-        if spec_id:
-            qs = qs.filter(
-                Q(submission__exam__versions__question_orders__question__lesson__unit__semester_subject__fk_specialization_id=spec_id) |
-                Q(submission__exam__subject__semester_subjects__fk_specialization_id=spec_id)
-            )
-
-        sem_sub_id = self.request.query_params.get('semester_subject') or self.request.query_params.get('fk_semester_subject')
-        if sem_sub_id:
-            qs = qs.filter(
-                Q(submission__exam__versions__question_orders__question__lesson__unit__semester_subject_id=sem_sub_id) |
-                Q(submission__exam__subject__semester_subjects__id=sem_sub_id)
-            )
-
-        # Institute Filters
-        inst_field_id = self.request.query_params.get('institute_field')
-        if inst_field_id:
-            qs = qs.filter(
-                Q(submission__exam__versions__question_orders__question__lesson__unit__institute_subject__field_id=inst_field_id) |
-                Q(submission__exam__subject__institute_subjects__field_id=inst_field_id)
-            )
-
-        inst_system_id = self.request.query_params.get('institute_education_system')
-        if inst_system_id:
-            qs = qs.filter(
-                Q(submission__exam__versions__question_orders__question__lesson__unit__institute_subject__specialization__education_system_id=inst_system_id) |
-                Q(submission__exam__subject__institute_subjects__specialization__education_system_id=inst_system_id)
-            )
-
-        inst_spec_id = self.request.query_params.get('institute_specialization')
-        if inst_spec_id:
-            qs = qs.filter(
-                Q(submission__exam__versions__question_orders__question__lesson__unit__institute_subject__specialization_id=inst_spec_id) |
-                Q(submission__exam__subject__institute_subjects__specialization_id=inst_spec_id)
-            )
-
-        inst_sub_id = self.request.query_params.get('institute_subject')
-        if inst_sub_id:
-            qs = qs.filter(
-                Q(submission__exam__versions__question_orders__question__lesson__unit__institute_subject_id=inst_sub_id) |
-                Q(submission__exam__subject__institute_subjects__id=inst_sub_id)
-            )
-
-        subject_id = self.request.query_params.get('subject') or self.request.query_params.get('subject_id')
-        if subject_id:
-            qs = qs.filter(
-                Q(submission__exam__subject_id=subject_id) |
-                Q(submission__exam__versions__question_orders__question__lesson__unit__class_subject__subject_id=subject_id) |
-                Q(submission__exam__versions__question_orders__question__lesson__unit__semester_subject__fk_subject_id=subject_id)
-            )
-
-        exam_id = self.request.query_params.get('exam') or self.request.query_params.get('exam_id')
+        exam_id = qp.get('exam') or qp.get('exam_id')
         if exam_id:
             qs = qs.filter(submission__exam_id=exam_id)
 
-        # ── Hierarchy Filters (Office / Directorate / School) ──
-        office_id = self.request.query_params.get('office_id') or self.request.query_params.get('office')
-        directorate_id = self.request.query_params.get('directorate_id') or self.request.query_params.get('directorate')
-        school_id = self.request.query_params.get('school_id') or self.request.query_params.get('school')
-
+        school_id, directorate_id, dir_is_org, office_id, gov_is_org = get_geo_params(self.request)
         if school_id and school_id != 'all':
             sch_ids = [int(x) for x in str(school_id).split(',') if x.strip().isdigit()]
             sch_names = [x.strip() for x in str(school_id).split(',') if not x.strip().isdigit() and x.strip()]
@@ -148,40 +60,27 @@ class OMRHumanReviewMVS(AllMVS):
             if sch_names:
                 q_sch |= Q(submission__registration__student_profile__organization__name_ar__in=sch_names)
             qs = qs.filter(q_sch)
-
         elif directorate_id and directorate_id != 'all':
-            dir_ids = [int(x) for x in str(directorate_id).split(',') if x.strip().isdigit()]
-            dir_names = [x.strip() for x in str(directorate_id).split(',') if not x.strip().isdigit() and x.strip()]
-            child_school_names = []
-            if dir_ids:
-                core_dirs = CoreOrg.objects.filter(id__in=dir_ids, company_level=40)
-                for cd in core_dirs:
-                    clean = cd.name_ar.replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip()
-                    dir_names.extend([cd.name_ar, clean])
-                child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization__in=dir_ids, is_deleted=False)
-                child_school_names = list(child_schools.values_list('name_ar', flat=True))
-            qs = qs.filter(
-                Q(submission__registration__student_profile__directorate_id__in=dir_ids) |
-                Q(submission__registration__student_profile__directorate__name_ar__in=dir_names) |
-                Q(submission__registration__student_profile__organization__name_ar__in=child_school_names)
-            )
-
+            dir_names, child_schools, fk_dir_ids, _ = resolve_directorate_scope(directorate_id, is_org_id=dir_is_org)
+            reg_q = Q()
+            if dir_names:
+                reg_q |= Q(submission__registration__student_profile__directorate__name_ar__in=dir_names)
+            if child_schools:
+                reg_q |= Q(submission__registration__student_profile__organization__name_ar__in=child_schools)
+            if fk_dir_ids:
+                reg_q |= Q(submission__registration__student_profile__directorate_id__in=fk_dir_ids) | Q(submission__registration__student_profile__organization__fk_directorate_id__in=fk_dir_ids)
+            qs = qs.filter(reg_q if reg_q.children else Q(pk__in=[]))
         elif office_id and office_id != 'all':
-            off_ids = [int(x) for x in str(office_id).split(',') if x.strip().isdigit()]
-            gov_names = [x.strip() for x in str(office_id).split(',') if not x.strip().isdigit() and x.strip()]
-            child_school_names = []
-            if off_ids:
-                core_offs = CoreOrg.objects.filter(id__in=off_ids, company_level=30)
-                for co in core_offs:
-                    clean_gov = co.name_ar.replace('مكتب التربية والتعليم - ', '').strip()
-                    gov_names.extend([co.name_ar, clean_gov])
-                dir_ids = list(CoreOrg.objects.filter(company_level=40, fk_parent_organization__in=off_ids).values_list('id', flat=True))
-                child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization__in=dir_ids, is_deleted=False)
-                child_school_names = list(child_schools.values_list('name_ar', flat=True))
-            qs = qs.filter(
-                Q(submission__registration__student_profile__directorate__fk_governorate__name_ar__in=gov_names) |
-                Q(submission__registration__student_profile__organization__name_ar__in=child_school_names)
-            )
+            gov_names, child_schools, gov_ids = resolve_governorate_scope(office_id, is_org_id=gov_is_org)
+            reg_q = Q()
+            if gov_names:
+                reg_q |= Q(submission__registration__student_profile__directorate__fk_governorate__name_ar__in=gov_names)
+            if child_schools:
+                reg_q |= Q(submission__registration__student_profile__organization__name_ar__in=child_schools)
+            if gov_ids:
+                reg_q |= Q(submission__registration__student_profile__directorate__fk_governorate_id__in=gov_ids) | Q(submission__registration__student_profile__organization__fk_governorate_id__in=gov_ids)
+            qs = qs.filter(reg_q if reg_q.children else Q(pk__in=[]))
+        qs = qs.distinct()
 
         # ── Status and Metric Filters ──
         review_status = self.request.query_params.get('status')

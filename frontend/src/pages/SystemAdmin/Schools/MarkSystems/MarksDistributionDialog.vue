@@ -98,7 +98,7 @@
 
           <template v-else-if="key === 'code'">
             <custom-text-field
-              v-model="item.code"
+              v-model="item.code" :max-length="20" :counter="20" :rules="[$max_length(20)]"
               cols="12"
               hide-details="auto"
               style="min-width: 130px"

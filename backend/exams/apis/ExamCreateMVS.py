@@ -64,8 +64,10 @@ class ExamCreateMVS(AllMVS):
                         Q(school_lesson__unit__class_subject__school_subject_id=subject_id)
                     )
                 ) | (
-                    Q(lesson__unit__class_subject__class_track_id=class_track_id) &
-                    Q(lesson__unit__class_subject__subject_id=subject_id)
+                    Q(lesson__unit__class_subject__class_track_id=class_track_id) & (
+                        Q(lesson__unit__class_subject__subject_id=subject_id) |
+                        Q(lesson__unit__class_subject__school_subject_id=subject_id)
+                    )
                 )
             return (
                 Q(school_lesson__unit__class_subject__subject_id=subject_id) |
@@ -73,6 +75,8 @@ class ExamCreateMVS(AllMVS):
                 Q(school_lesson__unit__school_subject_id=subject_id) |
                 Q(school_lesson__school_subject_id=subject_id) |
                 Q(lesson__unit__class_subject__subject_id=subject_id) |
+                Q(lesson__unit__class_subject__school_subject_id=subject_id) |
+                Q(lesson__unit__school_subject_id=subject_id) |
                 Q(lesson__subject_id=subject_id)
             )
         if inst_type == 'university':
@@ -92,6 +96,8 @@ class ExamCreateMVS(AllMVS):
             Q(school_lesson__unit__school_subject_id=subject_id) |
             Q(school_lesson__school_subject_id=subject_id) |
             Q(lesson__unit__class_subject__subject_id=subject_id) |
+            Q(lesson__unit__class_subject__school_subject_id=subject_id) |
+            Q(lesson__unit__school_subject_id=subject_id) |
             Q(lesson__unit__semester_subject__fk_subject_id=subject_id) |
             Q(institute_lesson__subject_id=subject_id) |
             Q(lesson__subject_id=subject_id)

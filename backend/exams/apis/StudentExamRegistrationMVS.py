@@ -120,12 +120,10 @@ class StudentExamRegistrationMVS(AllMVS):
                 Q(student_profile__exam_center_id=center_id)
             )
 
+        from exams.utils.attendance import apply_attendance_filter
         is_present = self.request.query_params.get('is_present') or self.request.query_params.get('isPresent')
-        if is_present is not None and is_present != '':
-            if is_present in [True, 'true', 'True', 1, '1']:
-                qs = qs.filter(isPresent=True)
-            elif is_present in [False, 'false', 'False', 0, '0']:
-                qs = qs.filter(isPresent=False)
+        if is_present not in (None, '', 'all'):
+            qs = apply_attendance_filter(qs, is_present)
 
         search = self.request.query_params.get('search')
         if search:
@@ -151,27 +149,44 @@ class StudentExamRegistrationMVS(AllMVS):
         aggregates = qs.aggregate(
             total=Count('id'),
             present=Count('id', filter=Q(isPresent=True)),
-            absent=Count('id', filter=Q(isPresent=False))
+            absent=Count('id', filter=Q(isPresent=False)),
+            pending=Count('id', filter=Q(isPresent__isnull=True, is_printed=True)),
+            not_printed=Count('id', filter=Q(isPresent__isnull=True, is_printed=False)),
         )
         return Response({
             "total_students": aggregates['total'] or 0,
             "present_count": aggregates['present'] or 0,
-            "absent_count": aggregates['absent'] or 0
+            "absent_count": aggregates['absent'] or 0,
+            "pending_count": aggregates['pending'] or 0,
+            "not_printed_count": aggregates['not_printed'] or 0,
         })
 
     @action(detail=True, methods=['post'])
     def toggle_attendance(self, request, pk=None):
-        """Toggle or update presence status of a student for an exam."""
+        """Update presence status of a student: True (حاضر), False (غائب), or None (قيد الانتظار)."""
+        from exams.utils.attendance import resolve_attendance_meta
         registration = self.get_object()
-        new_status = request.data.get('is_present', not registration.isPresent)
-        registration.isPresent = bool(new_status)
+        if 'is_present' in request.data:
+            raw = request.data.get('is_present')
+            if raw is None or str(raw).strip().lower() in ('', 'null', 'none', 'pending', 'not_printed'):
+                registration.isPresent = None
+            elif str(raw).strip().lower() in ('true', '1', 'yes', 'present') or raw is True:
+                registration.isPresent = True
+            else:
+                registration.isPresent = False
+        else:
+            # Cycle: None -> True -> False -> None
+            registration.isPresent = True if registration.isPresent is None else (False if registration.isPresent is True else None)
         registration.save(update_fields=['isPresent'])
-
+        status_code, label, color = resolve_attendance_meta(registration.isPresent, is_printed=registration.is_printed)
         return Response({
             "success": True,
             "id": registration.id,
             "isPresent": registration.isPresent,
-            "message": f"تم تحديث حالة حضور الطالب إلى: {'حاضر' if registration.isPresent else 'غائب'}"
+            "attendanceStatus": status_code,
+            "attendanceLabel": label,
+            "attendanceColor": color,
+            "message": f"تم تحديث حالة حضور الطالب إلى: {label}"
         })
 
     @action(detail=False, methods=['post'])

@@ -38,6 +38,10 @@ from exams.services.excel_models_parser import (
     parse_uploaded_excel_models,
     validate_and_audit_models,
 )
+from exams.services.subject_guard import (
+    annotate_models_subject_mismatch,
+    get_exam_subject_name,
+)
 from exams.services.ministry_package import (
     EXCEL_EXTENSIONS,
     IMAGE_EXTENSIONS,
@@ -275,17 +279,36 @@ def _persist_single_model(exam: Exam, model_payload: dict, batch: ExamModelImpor
     seq_order = int(model_payload.get("sequence_order") or 1)
     display_label = str(model_payload.get("display_label") or v_code).strip()
 
-    version = ExamVersion.objects.create(
-        exam=exam,
-        versionCode=v_code,
-        sequence_order=seq_order,
-        display_label=display_label,
-        source_file_name=model_payload.get("source_file_name") or None,
-        source_sheet_name=model_payload.get("source_sheet_name") or None,
-        import_batch=batch,
-        difficulty_profile="mixed",
-        key_status=ExamVersion.KeyStatus.DRAFT,
+    soft_deleted = (
+        ExamVersion._base_manager.filter(
+            exam=exam, versionCode__iexact=v_code, is_deleted=True
+        ).first()
     )
+    if soft_deleted:
+        ExamQuestionOrder.objects.filter(examVersion=soft_deleted, is_deleted=False).update(is_deleted=True)
+        soft_deleted.is_deleted = False
+        soft_deleted.versionCode = v_code
+        soft_deleted.sequence_order = soft_deleted.sequence_order or seq_order
+        soft_deleted.display_label = display_label
+        soft_deleted.source_file_name = model_payload.get("source_file_name") or None
+        soft_deleted.source_sheet_name = model_payload.get("source_sheet_name") or None
+        soft_deleted.import_batch = batch
+        soft_deleted.difficulty_profile = "mixed"
+        soft_deleted.key_status = ExamVersion.KeyStatus.DRAFT
+        soft_deleted.save()
+        version = soft_deleted
+    else:
+        version = ExamVersion.objects.create(
+            exam=exam,
+            versionCode=v_code,
+            sequence_order=seq_order,
+            display_label=display_label,
+            source_file_name=model_payload.get("source_file_name") or None,
+            source_sheet_name=model_payload.get("source_sheet_name") or None,
+            import_batch=batch,
+            difficulty_profile="mixed",
+            key_status=ExamVersion.KeyStatus.DRAFT,
+        )
 
     questions = model_payload.get("questions", [])
     created_q_count = _bulk_create_version_questions(exam, version, questions, user)
@@ -460,9 +483,11 @@ class ImportedExamModelsMVS(AllMVS):
 
         exam_id = request.data.get("exam_id")
         existing_fps = {}
+        target_subject_name = ""
         if exam_id:
-            target_exam = Exam.objects.filter(pk=exam_id, is_deleted=False).first()
+            target_exam = Exam.objects.select_related("school_subject", "subject").filter(pk=exam_id, is_deleted=False).first()
             if target_exam:
+                target_subject_name = get_exam_subject_name(target_exam)
                 if expected_marks is None and target_exam.total_marks:
                     expected_marks = float(target_exam.total_marks)
             db_versions = ExamVersion.objects.filter(exam_id=exam_id, is_deleted=False)
@@ -471,6 +496,8 @@ class ImportedExamModelsMVS(AllMVS):
             max_seq = db_versions.order_by("-sequence_order").values_list("sequence_order", flat=True).first() or 0
             if start_seq <= max_seq:
                 start_seq = max_seq + 1
+        elif request.data.get("expected_subject_name"):
+            target_subject_name = str(request.data.get("expected_subject_name")).strip()
 
         # Optional relative paths sent by browser Folder Upload (`webkitdirectory`)
         raw_rel_paths = request.POST.getlist("relative_paths")
@@ -511,6 +538,7 @@ class ImportedExamModelsMVS(AllMVS):
                     existing_content_fingerprints=existing_fps,
                     start_sequence=start_seq,
                 )
+                annotate_models_subject_mismatch(result.get("models") or [], result.get("validation_report"), target_subject_name)
                 return Response({"success": True, "effective_import_mode": "ministry_package", **result})
 
             file_pairs = []
@@ -534,6 +562,7 @@ class ImportedExamModelsMVS(AllMVS):
                 existing_content_fingerprints=existing_fps,
                 start_sequence=start_seq,
             )
+            annotate_models_subject_mismatch(result.get("models") or [], result.get("validation_report"), target_subject_name)
             return Response({"success": True, "effective_import_mode": import_mode, **result})
         except Exception as exc:
             return Response({"success": False, "message": f"تعذر قراءة الملفات المرفوعة: {exc}"}, status=status.HTTP_400_BAD_REQUEST)
@@ -756,6 +785,7 @@ class ImportedExamModelsMVS(AllMVS):
             existing_content_fingerprints=existing_fps,
             strict_media_check=True,
         )
+        annotate_models_subject_mismatch(models_list, report, get_exam_subject_name(exam))
         if not report["can_commit"]:
             return Response(
                 {
@@ -848,10 +878,12 @@ class ImportedExamModelsMVS(AllMVS):
 
     @action(detail=True, methods=["post"], url_path=r"replace-version/(?P<version_id>\d+)")
     def replace_version(self, request, pk=None, version_id=None):
-        """
-        Replaces ONE specific draft ready-made model with a newly uploaded single-model Excel file
-        without touching any other models in the exam.
-        """
+        """Replaces ONE draft ready-made model from Excel, ZIP, or unpacked folder with images."""
+        from exams.services.replace_model_service import (
+            apply_model_replacement,
+            parse_and_validate_replacement,
+        )
+
         try:
             exam = Exam.objects.get(pk=pk, is_deleted=False)
             version = ExamVersion.objects.get(pk=version_id, exam=exam, is_deleted=False)
@@ -861,73 +893,31 @@ class ImportedExamModelsMVS(AllMVS):
         if exam.is_approved or version.key_status == ExamVersion.KeyStatus.FROZEN:
             return Response({"success": False, "message": "لا يمكن استبدال نموذج بعد اعتماد الاختبار وتجميد المفاتيح."}, status=status.HTTP_400_BAD_REQUEST)
 
-        up_file = request.FILES.get("file") or (request.FILES.getlist("files")[0] if request.FILES.getlist("files") else None)
-        if not up_file:
-            return Response({"success": False, "message": "يرجى إرفاق ملف Excel (.xls/.xlsx) أو أرشيف (.zip) البديل لهذا النموذج."}, status=status.HTTP_400_BAD_REQUEST)
+        files = request.FILES.getlist("files") or ([request.FILES["file"]] if "file" in request.FILES else [])
+        raw_rel_paths = request.POST.getlist("relative_paths")
+        error_payload, new_model, source_file_name = parse_and_validate_replacement(
+            exam=exam,
+            version=version,
+            files=files,
+            raw_rel_paths=raw_rel_paths,
+        )
+        if error_payload:
+            return Response(error_payload, status=status.HTTP_400_BAD_REQUEST)
 
-        if up_file.name.lower().endswith(".zip"):
-            parsed = parse_ministry_package_entries(
-                entries=unpack_zip_to_entries(up_file.read()),
-                expected_total_marks=exam.total_marks,
-                start_sequence=version.sequence_order,
-            )
-        else:
-            parsed = parse_uploaded_excel_models(
-                uploaded_files=[(up_file.name, up_file.read())],
-                import_mode="separate_files",
-                expected_total_marks=exam.total_marks,
-                start_sequence=version.sequence_order,
-            )
-        if not parsed["models"] or not parsed["validation_report"]["can_commit"]:
-            return Response(
-                {
-                    "success": False,
-                    "message": "الملف البديل يحتوي على أخطاء تمنع الاستبدال.",
-                    "validation_report": parsed["validation_report"],
-                    "models": parsed["models"],
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        new_model = parsed["models"][0]
         user = request.user if request.user.is_authenticated else None
-
-        with transaction.atomic():
-            # Soft-delete old question orders and their dedicated imported_model questions
-            old_q_ids = list(
-                ExamQuestionOrder.objects.filter(examVersion=version, is_deleted=False).values_list("question_id", flat=True)
-            )
-            ExamQuestionOrder.objects.filter(examVersion=version, is_deleted=False).update(is_deleted=True)
-            Question.objects.filter(
-                id__in=old_q_ids,
-                source_origin=Question.SourceOriginChoices.IMPORTED_MODEL,
-            ).update(is_deleted=True)
-
-            # Re-populate questions under the exact same ExamVersion (keeping versionCode & sequence_order intact)
-            questions = new_model.get("questions", [])
-            _bulk_create_version_questions(exam, version, questions, user)
-
-            version.source_file_name = up_file.name
-            version.source_sheet_name = new_model.get("source_sheet_name") or version.source_sheet_name
-            version.content_hash = version.compute_content_hash()
-            version.save(update_fields=["source_file_name", "source_sheet_name", "content_hash"])
-
-            from exams.services.excel_reader import cleanup_staged_images_from_models
-            transaction.on_commit(lambda _models=[new_model]: cleanup_staged_images_from_models(_models))
-
-            AuditLog.objects.create(
-                user=user,
-                action=AuditLog.ActionChoices.UPDATE,
-                resource_type="ExamVersion",
-                resource_id=str(version.id),
-                description=f"استبدال ملف النموذج '{version.versionCode}' في الاختبار '{exam.title}' بالملف '{up_file.name}' ({len(questions)} سؤال).",
-            )
-
+        q_count = apply_model_replacement(
+            exam=exam,
+            version=version,
+            new_model=new_model,
+            source_file_name=source_file_name,
+            user=user,
+            bulk_create_fn=_bulk_create_version_questions,
+        )
         return Response({
             "success": True,
             "version_id": version.id,
             "version_code": version.versionCode,
-            "questions_count": len(questions),
+            "questions_count": q_count,
             "content_hash": version.content_hash,
             "message": f"تم استبدال النموذج ({version.versionCode}) بنجاح وتحديث بصمته التشفيرية.",
         })

@@ -52,6 +52,7 @@
               placeholder="المادة الدراسية"
               cols="3"
               :add="false"
+              :disabled="!filterClassTrack"
               @update:model-value="onSubjectChange"
             />
           </template>
@@ -216,121 +217,73 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, getCurrentInstance } from 'vue'
 import { reportsService } from '@/services/reportsService'
 import { useReportPagination } from '@/composables/useReportPagination'
 
-const {
-  loading,
-  items,
-  extractParams,
-  setResponse,
-  resetPagination
-} = useReportPagination(20)
+const instance = getCurrentInstance()
+const coreAlert = (type, payload = {}) => {
+  const fn = instance?.appContext?.config?.globalProperties?.$alert
+  if (typeof fn === 'function') fn(type, payload)
+}
+const { loading, items, extractParams, setResponse, resetPagination } = useReportPagination(20)
 
-// خيارات نوع المؤسسة بدون "الكل"
 const filterInstitutionType = ref('school')
-
-// فلاتر المدارس
 const filterStage = ref(null)
 const filterClassTrack = ref(null)
-
-// فلاتر الجامعات
 const filterCollege = ref(null)
 const filterDepartment = ref(null)
 const filterSpecialization = ref(null)
 const filterSemesterSubject = ref(null)
-
-// فلاتر المعاهد
 const filterInstituteField = ref(null)
 const filterInstituteEducationSystem = ref(null)
 const filterInstituteSpecialization = ref(null)
 const filterInstituteSubject = ref(null)
-
-// فلاتر عامة
 const filterYear = ref(null)
 const filterSubject = ref(null)
 const filterIsApproved = ref('')
 const filterDateFrom = ref(null)
 const filterDateTo = ref(null)
 
+// Return undefined when empty so DataAutoListAcademic.js loads all school subjects
 const subjectFilterParam = computed(() => {
-  const p = {}
-  if (filterInstitutionType.value && filterInstitutionType.value !== 'all') p.institution_type = filterInstitutionType.value
-  if (filterClassTrack.value) p.class_track = filterClassTrack.value
-  else if (filterStage.value) p.stage = filterStage.value
-  return Object.keys(p).length ? p : null
+  if (filterClassTrack.value) return { class_track: filterClassTrack.value }
+  if (filterStage.value) return { stage: filterStage.value }
+  return undefined
 })
-
 const instituteSpecParam = computed(() => {
   const p = {}
   if (filterInstituteField.value) p.field = filterInstituteField.value
   if (filterInstituteEducationSystem.value) p.education_system = filterInstituteEducationSystem.value
   return Object.keys(p).length ? p : null
 })
-
 const instituteSubjectParam = computed(() => {
-  if (filterInstituteField.value) return { field: filterInstituteField.value }
-  return null
+  const p = {}
+  if (filterInstituteField.value) p.field = filterInstituteField.value
+  if (filterInstituteEducationSystem.value) p.education_system = filterInstituteEducationSystem.value
+  if (filterInstituteSpecialization.value) p.specialization = filterInstituteSpecialization.value
+  return Object.keys(p).length ? p : null
 })
 
-const onInstitutionTypeChange = () => {
-  filterStage.value = null
-  filterClassTrack.value = null
-  filterCollege.value = null
-  filterDepartment.value = null
-  filterSpecialization.value = null
-  filterSemesterSubject.value = null
-  filterInstituteField.value = null
-  filterInstituteEducationSystem.value = null
-  filterInstituteSpecialization.value = null
-  filterInstituteSubject.value = null
+const clearAcademicFilters = () => {
+  filterStage.value = null; filterClassTrack.value = null
+  filterCollege.value = null; filterDepartment.value = null
+  filterSpecialization.value = null; filterSemesterSubject.value = null
+  filterInstituteField.value = null; filterInstituteEducationSystem.value = null
+  filterInstituteSpecialization.value = null; filterInstituteSubject.value = null
   filterSubject.value = null
 }
-
-const onStageChange = () => {
-  filterClassTrack.value = null
-  filterSubject.value = null
-}
-
-const onClassTrackChange = () => {
-  filterSubject.value = null
-}
-
+const onInstitutionTypeChange = clearAcademicFilters
+const onStageChange = () => { filterClassTrack.value = null; filterSubject.value = null }
+const onClassTrackChange = () => { filterSubject.value = null }
 const onSubjectChange = () => {}
-
-const onCollegeChange = () => {
-  filterDepartment.value = null
-  filterSpecialization.value = null
-  filterSemesterSubject.value = null
-}
-
-const onDepartmentChange = () => {
-  filterSpecialization.value = null
-  filterSemesterSubject.value = null
-}
-
-const onSpecializationChange = () => {
-  filterSemesterSubject.value = null
-}
-
+const onCollegeChange = () => { filterDepartment.value = null; filterSpecialization.value = null; filterSemesterSubject.value = null }
+const onDepartmentChange = () => { filterSpecialization.value = null; filterSemesterSubject.value = null }
+const onSpecializationChange = () => { filterSemesterSubject.value = null }
 const onSemesterSubjectChange = () => {}
-
-const onInstituteFieldChange = () => {
-  filterInstituteEducationSystem.value = null
-  filterInstituteSpecialization.value = null
-  filterInstituteSubject.value = null
-}
-
-const onInstituteEducationSystemChange = () => {
-  filterInstituteSpecialization.value = null
-  filterInstituteSubject.value = null
-}
-
-const onInstituteSpecializationChange = () => {
-  filterInstituteSubject.value = null
-}
-
+const onInstituteFieldChange = () => { filterInstituteEducationSystem.value = null; filterInstituteSpecialization.value = null; filterInstituteSubject.value = null }
+const onInstituteEducationSystemChange = () => { filterInstituteSpecialization.value = null; filterInstituteSubject.value = null }
+const onInstituteSpecializationChange = () => { filterInstituteSubject.value = null }
 const onInstituteSubjectChange = () => {}
 
 const headers = [
@@ -349,29 +302,24 @@ const headers = [
 
 const buildParams = () => {
   const p = {}
-  if (filterInstitutionType.value && filterInstitutionType.value !== 'all') {
-    p.institution_type = filterInstitutionType.value
-  }
-
+  if (filterInstitutionType.value && filterInstitutionType.value !== 'all') p.institution_type = filterInstitutionType.value
   if (filterYear.value) p.year = filterYear.value
-
-  if (filterInstitutionType.value === 'school' || !filterInstitutionType.value || filterInstitutionType.value === 'all') {
-    if (filterStage.value) p.stage = filterStage.value
-    if (filterClassTrack.value) p.class_track = filterClassTrack.value
-    if (filterSubject.value) p.subject = filterSubject.value
-  } else if (filterInstitutionType.value === 'university') {
+  if (filterInstitutionType.value === 'university') {
     if (filterCollege.value) p.college = filterCollege.value
     if (filterDepartment.value) p.department = filterDepartment.value
     if (filterSpecialization.value) p.specialization = filterSpecialization.value
     if (filterSemesterSubject.value) p.semester_subject = filterSemesterSubject.value
   } else if (filterInstitutionType.value === 'institute') {
-    if (filterInstituteField.value) p.field = filterInstituteField.value
-    if (filterInstituteEducationSystem.value) p.education_system = filterInstituteEducationSystem.value
-    if (filterInstituteSpecialization.value) p.specialization = filterInstituteSpecialization.value
-    if (filterInstituteSubject.value) p.subject = filterInstituteSubject.value
+    if (filterInstituteField.value) p.institute_field = filterInstituteField.value
+    if (filterInstituteEducationSystem.value) p.institute_education_system = filterInstituteEducationSystem.value
+    if (filterInstituteSpecialization.value) p.institute_specialization = filterInstituteSpecialization.value
+    if (filterInstituteSubject.value) p.institute_subject = filterInstituteSubject.value
+  } else {
+    if (filterStage.value) p.stage = filterStage.value
+    if (filterClassTrack.value) p.class_track = filterClassTrack.value
+    if (filterSubject.value) p.subject = filterSubject.value
   }
-
-  if (filterIsApproved.value !== '') p.is_approved = filterIsApproved.value
+  if (filterIsApproved.value === 'true' || filterIsApproved.value === 'false') p.is_approved = filterIsApproved.value
   if (filterDateFrom.value) p.date_from = filterDateFrom.value
   if (filterDateTo.value) p.date_to = filterDateTo.value
   return p
@@ -381,19 +329,14 @@ const applyFilters = async (tableParams = {}) => {
   const p = extractParams(tableParams)
   loading.value = true
   try {
-    const query = {
-      ...buildParams(),
-      page: p.page,
-      page_size: p.page_size,
-    }
+    const query = { ...buildParams(), page: p.page, page_size: p.page_size }
     if (p.search) query.search = p.search
     if (p.sort_by) query.sort_by = p.sort_by
-
     const res = await reportsService.getExamsGeneratedReport(query)
     setResponse(res)
   } catch (e) {
-    console.error(e)
     setResponse({ results: [], count: 0 })
+    coreAlert('errorData', { message: e?.response?.data?.message || e?.response?.data?.detail || 'تعذر تحميل تقرير الاختبارات المولدة' })
   } finally {
     loading.value = false
   }
@@ -402,17 +345,7 @@ const applyFilters = async (tableParams = {}) => {
 const resetFilters = () => {
   filterInstitutionType.value = 'school'
   filterYear.value = null
-  filterStage.value = null
-  filterClassTrack.value = null
-  filterCollege.value = null
-  filterDepartment.value = null
-  filterSpecialization.value = null
-  filterSemesterSubject.value = null
-  filterInstituteField.value = null
-  filterInstituteEducationSystem.value = null
-  filterInstituteSpecialization.value = null
-  filterInstituteSubject.value = null
-  filterSubject.value = null
+  clearAcademicFilters()
   filterIsApproved.value = ''
   filterDateFrom.value = null
   filterDateTo.value = null
