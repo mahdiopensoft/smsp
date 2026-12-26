@@ -9,9 +9,23 @@
           v-model="filterModelCode"
           name="ExamHubModel"
           :objects="modelFilterOptions"
+          label="النموذج الامتحاني"
           cols="3"
           :add="false"
           :clearable="false"
+        />
+
+        <!-- Exam Center -->
+        <auto-list
+          v-if="!activeExam?.institution_type || activeExam.institution_type === 'school'"
+          v-model="filterCenterId"
+          name="ExamHubCenter"
+          :objects="centerFilterOptions"
+          label="المركز الامتحاني"
+          cols="3"
+          :add="false"
+          :clearable="false"
+          @update:model-value="onCenterFilterChange"
         />
 
         <!-- School Name -->
@@ -20,7 +34,7 @@
           name="ExamHubSchool"
           :objects="schoolFilterOptions"
           cols="3"
-          :label="institutionLabel"
+          :label="schoolFieldLabel"
           :add="false"
           :clearable="false"
         />
@@ -104,8 +118,8 @@
 
           <!-- Attendance -->
           <template v-else-if="key === 'is_present'">
-            <v-chip label size="x-small" :color="item.is_present ? 'success' : 'secondary'" variant="tonal">
-              {{ item.is_present ? 'حاضر' : 'غائب' }}
+            <v-chip label size="x-small" :color="item.attendance_color || (item.is_present === true ? 'success' : (item.is_present === false ? 'error' : 'secondary'))" variant="tonal">
+              {{ item.attendance_label || (item.is_present === true ? 'حاضر' : (item.is_present === false ? 'غائب' : 'مُسكَّن (لم تُطبع)')) }}
             </v-chip>
           </template>
 
@@ -136,18 +150,46 @@ const emit = defineEmits([
 const loadingStudents = ref(false)
 const totalStudentsCount = ref(0)
 const availableSchools = ref([])
+const availableCenters = ref([])
+const schoolsByCenter = ref({})
 const studentTableData = ref({ results: [], pagination: {} })
 
 const studentSearchQuery = ref('')
 const filterModelCode = ref('all')
+const filterCenterId = ref('all')
 const filterSchoolName = ref('all')
+
+const schoolFieldLabel = computed(() => {
+  const t = props.activeExam?.institution_type
+  if (t === 'university') return 'الكلية / القسم'
+  if (t === 'institute') return 'المعهد / التخصص'
+  return 'المدرسة'
+})
 
 const institutionLabel = computed(() => {
   const t = props.activeExam?.institution_type
   if (t === 'university') return 'الكلية / القسم'
   if (t === 'institute') return 'المعهد / التخصص'
-  return 'المدرسة / المركز'
+  return 'المركز الامتحاني / المدرسة'
 })
+
+const centerFilterOptions = computed(() => {
+  const opts = [{ title: 'كافة المراكز الامتحانية', value: 'all' }]
+  availableCenters.value.forEach(c => {
+    const label = c.code ? `${c.name} (${c.code})` : c.name
+    opts.push({ title: label, value: String(c.id) })
+  })
+  return opts
+})
+
+const onCenterFilterChange = () => {
+  if (filterCenterId.value && filterCenterId.value !== 'all') {
+    const allowed = schoolsByCenter.value[String(filterCenterId.value)] || []
+    if (filterSchoolName.value !== 'all' && !allowed.includes(filterSchoolName.value)) {
+      filterSchoolName.value = 'all'
+    }
+  }
+}
 
 const modelFilterOptions = computed(() => {
   const opts = [{ title: 'كافة النماذج', value: 'all' }]
@@ -160,11 +202,14 @@ const modelFilterOptions = computed(() => {
 })
 
 const schoolFilterOptions = computed(() => {
-  const opts = [{ title: 'كافة المراكز / المدارس', value: 'all' }]
+  const opts = [{ title: 'كافة المدارس', value: 'all' }]
+  if (filterCenterId.value && filterCenterId.value !== 'all') {
+    const scoped = schoolsByCenter.value[String(filterCenterId.value)] || []
+    scoped.forEach(s => opts.push({ title: s, value: s }))
+    return opts
+  }
   if (availableSchools.value && availableSchools.value.length) {
-    availableSchools.value.forEach(s => {
-      opts.push({ title: s, value: s })
-    })
+    availableSchools.value.forEach(s => opts.push({ title: s, value: s }))
   } else if (props.examDetails?.registered_students && Array.isArray(props.examDetails.registered_students)) {
     const set = new Set()
     props.examDetails.registered_students.forEach(st => {
@@ -223,6 +268,7 @@ const applyStudentFilters = () => {
 const resetStudentFilters = () => {
   studentSearchQuery.value = ''
   filterModelCode.value = 'all'
+  filterCenterId.value = 'all'
   filterSchoolName.value = 'all'
   fetchExamStudents({ page: 1 })
 }
@@ -245,6 +291,9 @@ const fetchExamStudents = async (tableParams = null) => {
     }
     if (filterModelCode.value && filterModelCode.value !== 'all') {
       queryParams.version = filterModelCode.value
+    }
+    if (filterCenterId.value && filterCenterId.value !== 'all') {
+      queryParams.center_id = filterCenterId.value
     }
     if (filterSchoolName.value && filterSchoolName.value !== 'all') {
       queryParams.school = filterSchoolName.value
@@ -270,6 +319,12 @@ const fetchExamStudents = async (tableParams = null) => {
 
     if (data.schools && Array.isArray(data.schools) && data.schools.length) {
       availableSchools.value = data.schools
+    }
+    if (data.centers && Array.isArray(data.centers)) {
+      availableCenters.value = data.centers
+    }
+    if (data.schools_by_center && typeof data.schools_by_center === 'object') {
+      schoolsByCenter.value = data.schools_by_center
     }
     return studentTableData.value
   } catch (err) {

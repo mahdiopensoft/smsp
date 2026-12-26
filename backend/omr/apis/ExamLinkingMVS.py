@@ -5,12 +5,20 @@ from rest_framework import status
 from django.db.models import Count, Avg, Q
 from exams.serializers.Exam import ExamSerializer
 
-from academic.choices.school_choices import normalize_stage_value
 from exams.models.Exam import Exam
 from exams.models.ExamVersion import ExamVersion
 from exams.models.ExamQuestionOrder import ExamQuestionOrder
 from exams.models.StudentExamRegistration import StudentExamRegistration
+from exams.utils.attendance import resolve_attendance_meta
 from submissions.models.Submission import Submission
+from omr.services.exam_linking_filters import (
+    apply_exam_linking_filters,
+    build_registration_directorate_q,
+    build_registration_governorate_q,
+    resolve_directorate_scope,
+    resolve_governorate_scope,
+    resolve_subject_filter,
+)
 from omr.utils.center_helpers import (
     build_registration_center_q,
     extract_reg_center_info,
@@ -24,53 +32,15 @@ class ExamLinkingMVS(AllMVS):
     serializer_class = ExamSerializer
 
     @staticmethod
-    def _resolve_subject_filter(subj_val):
-        matched_subj_ids = []
-        matched_subj_names = []
-        if not subj_val or subj_val == 'all':
-            return matched_subj_ids, matched_subj_names
-        if str(subj_val).isdigit():
-            sid = int(subj_val)
-            matched_subj_ids.append(sid)
-            try:
-                from academic.models.schools.SchoolSubject import SchoolSubject
-                ss = SchoolSubject.objects.filter(id=sid).first()
-                if ss and ss.name_ar:
-                    matched_subj_names.append(ss.name_ar)
-            except Exception:
-                pass
-            try:
-                from academic.models.universities.UniversitySubject import UniversitySubject
-                us = UniversitySubject.objects.filter(id=sid).first()
-                if us and us.name_ar:
-                    matched_subj_names.append(us.name_ar)
-            except Exception:
-                pass
-        else:
-            matched_subj_names.append(str(subj_val).strip())
-
-        if matched_subj_names:
-            try:
-                from academic.models.schools.SchoolSubject import SchoolSubject
-                matched_subj_ids.extend(list(SchoolSubject.objects.filter(name_ar__in=matched_subj_names).values_list('id', flat=True)))
-            except Exception:
-                pass
-            try:
-                from academic.models.universities.UniversitySubject import UniversitySubject
-                matched_subj_ids.extend(list(UniversitySubject.objects.filter(name_ar__in=matched_subj_names).values_list('id', flat=True)))
-            except Exception:
-                pass
-        return list(set(matched_subj_ids)), list(set(matched_subj_names))
+    def _resolve_subject_filter(subj_val, institution_type=None):
+        univ_ids, school_ids, exact_names, text_names = resolve_subject_filter(subj_val, institution_type)
+        return list(set(univ_ids + school_ids)), list(set(exact_names + text_names))
 
     def list(self, request):
         """
         List all generated exams with OMR statistics, versions, and grading status.
         Optimized: batch annotations to avoid N+1 queries.
         """
-        search = request.query_params.get('search', '').strip()
-        institution_type = request.query_params.get('institution_type')
-        subject_id = request.query_params.get('subject')
-
         # بوابة الحوكمة:
         # 1) النماذج الجاهزة (imported_models): تصل مباشرةً بعد الاعتماد دون الحاجة للتوزيع الرقمي
         # 2) الاختبارات المولّدة من بنك الأسئلة (bank_generated): تصل بعد الاعتماد + التوزيع من شاشة «توزيع وتصدير الاختبارات»
@@ -87,168 +57,10 @@ class ExamLinkingMVS(AllMVS):
         ).filter(
             Q(creation_mode='imported_models') | Q(id__in=distributed_exam_ids)
         ).select_related(
-            'subject', 'year', 'governorate', 'directorate'
+            'subject', 'school_subject', 'year', 'governorate', 'directorate'
         ).order_by('-created_at')
 
-        if search:
-            qs = qs.filter(Q(title__icontains=search) | Q(uniqueCode__icontains=search))
-        if institution_type and institution_type != 'all':
-            qs = qs.filter(institution_type=institution_type)
-        if subject_id and subject_id != 'all':
-            s_ids, s_names = self._resolve_subject_filter(subject_id)
-            subj_q = Q(subject_id__in=s_ids)
-            for sn in s_names:
-                subj_q |= Q(subject__name_ar__icontains=sn) | Q(subject__name_en__icontains=sn)
-            qs = qs.filter(subj_q)
-
-        # فلترة الاختبارات حسب المركز الامتحاني / المدرسة والمحافظة والمديرية والمادة
-        school_id = request.query_params.get('school_id') or request.query_params.get('school') or request.query_params.get('organization')
-        directorate_id = request.query_params.get('directorate_id') or request.query_params.get('directorate')
-        office_id = request.query_params.get('office_id') or request.query_params.get('office') or request.query_params.get('governorate') or request.query_params.get('governorate_id')
-
-        filtered_dir_name = None
-        filtered_sch_name = None
-
-        center_ids, center_tokens = parse_center_filters(request)
-        if center_ids or center_tokens:
-            exam_ids_for_center = StudentExamRegistration.objects.filter(
-                is_deleted=False
-            ).filter(
-                build_registration_center_q(center_ids, center_tokens)
-            ).values_list('examVersion__exam_id', flat=True).distinct()
-            qs = qs.filter(id__in=exam_ids_for_center)
-
-        if school_id and school_id != 'all':
-            sch_ids = [int(x) for x in str(school_id).split(',') if x.strip().isdigit()]
-            matched_school_names = []
-            if sch_ids:
-                core_schs = CoreOrg.objects.filter(id__in=sch_ids, is_deleted=False)
-                matched_school_names.extend(list(core_schs.values_list('name_ar', flat=True)))
-            else:
-                matched_school_names.append(str(school_id).strip())
-
-            if matched_school_names:
-                filtered_sch_name = matched_school_names[0]
-
-            exam_ids_for_school = StudentExamRegistration.objects.filter(
-                is_deleted=False
-            ).filter(
-                Q(student_profile__organization_id__in=sch_ids) |
-                Q(student_profile__organization__name_ar__in=matched_school_names)
-            ).values_list('examVersion__exam_id', flat=True).distinct()
-
-            qs = qs.filter(Q(id__in=exam_ids_for_school) | Q(target_scopes__organization_id__in=sch_ids))
-
-        elif directorate_id and directorate_id != 'all':
-            dir_ids = [int(x) for x in str(directorate_id).split(',') if x.strip().isdigit()]
-            dir_names = []
-            child_school_names = []
-            fk_dir_ids = []
-            if dir_ids:
-                core_dirs = CoreOrg.objects.filter(Q(id__in=dir_ids) | Q(fk_directorate_id__in=dir_ids), company_level=40)
-                for cd in core_dirs:
-                    clean_name = cd.name_ar.replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip()
-                    dir_names.extend([cd.name_ar, clean_name])
-                    if cd.fk_directorate_id:
-                        fk_dir_ids.append(cd.fk_directorate_id)
-                child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization__in=core_dirs.values_list('id', flat=True), is_deleted=False)
-                child_school_names = list(child_schools.values_list('name_ar', flat=True))
-                if dir_names:
-                    filtered_dir_name = dir_names[0]
-            else:
-                filtered_dir_name = str(directorate_id).replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip()
-                dir_names.append(filtered_dir_name)
-
-            dir_exam_ids = StudentExamRegistration.objects.filter(is_deleted=False).filter(
-                Q(student_profile__directorate__name_ar__in=dir_names) |
-                Q(student_profile__organization__name_ar__in=child_school_names) |
-                Q(student_profile__directorate_id__in=dir_ids + fk_dir_ids)
-            ).values_list('examVersion__exam_id', flat=True).distinct()
-
-            dir_q = Q(id__in=dir_exam_ids)
-            if dir_ids:
-                dir_q |= Q(directorate_id__in=dir_ids + fk_dir_ids)
-            for d_name in dir_names:
-                dir_q |= Q(directorate__name_ar__icontains=d_name)
-
-            qs = qs.filter(dir_q)
-
-        elif office_id and office_id != 'all':
-            off_ids = [int(x) for x in str(office_id).split(',') if x.strip().isdigit()]
-            gov_names = []
-            child_school_names = []
-            gov_ids = []
-            if off_ids:
-                core_offs = CoreOrg.objects.filter(Q(id__in=off_ids) | Q(fk_governorate_id__in=off_ids), company_level=30)
-                for core_off in core_offs:
-                    clean_gov = core_off.name_ar.replace('مكتب التربية والتعليم - ', '').strip()
-                    gov_names.extend([core_off.name_ar, clean_gov])
-                    if core_off.fk_governorate_id:
-                        gov_ids.append(core_off.fk_governorate_id)
-                core_off_ids = list(core_offs.values_list('id', flat=True))
-                child_dirs = CoreOrg.objects.filter(company_level=40, fk_parent_organization__in=core_off_ids, is_deleted=False)
-                child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization__in=child_dirs.values_list('id', flat=True), is_deleted=False)
-                child_school_names = list(child_schools.values_list('name_ar', flat=True))
-            else:
-                gov_names.append(str(office_id).strip())
-
-            off_exam_ids = StudentExamRegistration.objects.filter(is_deleted=False).filter(
-                Q(student_profile__directorate__fk_governorate__name_ar__in=gov_names) |
-                Q(student_profile__organization__name_ar__in=child_school_names) |
-                Q(student_profile__directorate__fk_governorate_id__in=gov_ids + off_ids)
-            ).values_list('examVersion__exam_id', flat=True).distinct()
-
-            off_q = Q(id__in=off_exam_ids)
-            if gov_ids or off_ids:
-                off_q |= Q(governorate_id__in=gov_ids + off_ids)
-            for g_name in gov_names:
-                off_q |= Q(governorate__name_ar__icontains=g_name)
-
-            qs = qs.filter(off_q)
-
-        # School Filters
-        stage_val = normalize_stage_value(request.query_params.get('stage') or request.query_params.get('stage_id'))
-        if stage_val is not None:
-            qs = qs.filter(
-                Q(class_track__level__stage=stage_val) |
-                Q(subject__class_subjects__class_track__level__stage=stage_val)
-            )
-        class_track_id = request.query_params.get('class_track')
-        if class_track_id:
-            qs = qs.filter(
-                Q(class_track_id=class_track_id) |
-                Q(subject__class_subjects__class_track_id=class_track_id)
-            )
-
-        # University Filters
-        college_id = request.query_params.get('college')
-        if college_id:
-            qs = qs.filter(subject__semester_subjects__fk_specialization__fk_college_id=college_id)
-        dept_id = request.query_params.get('department')
-        if dept_id:
-            qs = qs.filter(subject__semester_subjects__fk_specialization__fk_section_id=dept_id)
-        spec_id = request.query_params.get('specialization')
-        if spec_id:
-            qs = qs.filter(subject__semester_subjects__fk_specialization_id=spec_id)
-        sem_sub_id = request.query_params.get('semester_subject')
-        if sem_sub_id:
-            qs = qs.filter(subject__semester_subjects__id=sem_sub_id)
-
-        # Institute Filters
-        inst_field_id = request.query_params.get('institute_field')
-        if inst_field_id:
-            qs = qs.filter(subject__institute_subjects__field_id=inst_field_id)
-        inst_system_id = request.query_params.get('institute_education_system')
-        if inst_system_id:
-            qs = qs.filter(subject__institute_subjects__specialization__education_system_id=inst_system_id)
-        inst_spec_id = request.query_params.get('institute_specialization')
-        if inst_spec_id:
-            qs = qs.filter(subject__institute_subjects__specialization_id=inst_spec_id)
-        inst_sub_id = request.query_params.get('institute_subject')
-        if inst_sub_id:
-            qs = qs.filter(subject__institute_subjects__id=inst_sub_id)
-
-        qs = qs.distinct()
+        qs, filtered_dir_name, filtered_sch_name = apply_exam_linking_filters(qs, request)
         exams = list(qs[:100])
         exam_ids = [e.id for e in exams]
 
@@ -836,7 +648,6 @@ class ExamLinkingMVS(AllMVS):
             })
 
         # Registered Students for this exam (filtered by school, directorate, or office if specified)
-        from exams.models.StudentExamRegistration import StudentExamRegistration
         st_qs = StudentExamRegistration.objects.filter(
             examVersion__exam=exam, is_deleted=False
         ).select_related(
@@ -865,52 +676,18 @@ class ExamLinkingMVS(AllMVS):
                 Q(student_profile__organization__name_ar__in=matched_sch_names)
             )
         elif req_directorate and req_directorate != 'all':
-            dir_ids = [int(x) for x in str(req_directorate).split(',') if x.strip().isdigit()]
-            dir_names = []
-            child_school_names = []
-            fk_dir_ids = []
-            if dir_ids:
-                core_dirs = CoreOrg.objects.filter(Q(id__in=dir_ids) | Q(fk_directorate_id__in=dir_ids), company_level=40)
-                for cd in core_dirs:
-                    clean_name = cd.name_ar.replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip()
-                    dir_names.extend([cd.name_ar, clean_name])
-                    if cd.fk_directorate_id:
-                        fk_dir_ids.append(cd.fk_directorate_id)
-                child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization__in=core_dirs.values_list('id', flat=True), is_deleted=False)
-                child_school_names = list(child_schools.values_list('name_ar', flat=True))
-            else:
-                clean_name = str(req_directorate).replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip()
-                dir_names.extend([str(req_directorate), clean_name])
-
+            dir_names, child_school_names, fk_dir_ids, _ = resolve_directorate_scope(
+                req_directorate, is_org_id=False
+            )
             st_qs = st_qs.filter(
-                Q(student_profile__directorate__name_ar__in=dir_names) |
-                Q(student_profile__organization__name_ar__in=child_school_names) |
-                Q(student_profile__directorate_id__in=dir_ids + fk_dir_ids)
+                build_registration_directorate_q(dir_names, child_school_names, fk_dir_ids)
             )
         elif req_office and req_office != 'all':
-            off_ids = [int(x) for x in str(req_office).split(',') if x.strip().isdigit()]
-            gov_names = []
-            child_school_names = []
-            gov_ids = []
-            if off_ids:
-                core_offs = CoreOrg.objects.filter(Q(id__in=off_ids) | Q(fk_governorate_id__in=off_ids), company_level=30)
-                for core_off in core_offs:
-                    clean_gov = core_off.name_ar.replace('مكتب التربية والتعليم - ', '').strip()
-                    gov_names.extend([core_off.name_ar, clean_gov])
-                    if core_off.fk_governorate_id:
-                        gov_ids.append(core_off.fk_governorate_id)
-                core_off_ids = list(core_offs.values_list('id', flat=True))
-                child_dirs = CoreOrg.objects.filter(company_level=40, fk_parent_organization__in=core_off_ids, is_deleted=False)
-                child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization__in=child_dirs.values_list('id', flat=True), is_deleted=False)
-                child_school_names = list(child_schools.values_list('name_ar', flat=True))
-            else:
-                clean_gov = str(req_office).replace('مكتب التربية والتعليم - ', '').strip()
-                gov_names.extend([str(req_office), clean_gov])
-
+            gov_names, child_school_names, gov_ids = resolve_governorate_scope(
+                req_office, is_org_id=True
+            )
             st_qs = st_qs.filter(
-                Q(student_profile__directorate__fk_governorate__name_ar__in=gov_names) |
-                Q(student_profile__organization__name_ar__in=child_school_names) |
-                Q(student_profile__directorate__fk_governorate_id__in=gov_ids + off_ids)
+                build_registration_governorate_q(gov_names, child_school_names, gov_ids)
             )
 
         st_qs = st_qs.only(
@@ -960,6 +737,9 @@ class ExamLinkingMVS(AllMVS):
                 "governorate": gov_name,
                 "directorate": st_dir,
                 "is_present": reg.isPresent,
+                "attendance_status": resolve_attendance_meta(reg.isPresent, is_printed=reg.is_printed)[0],
+                "attendance_label": resolve_attendance_meta(reg.isPresent, is_printed=reg.is_printed)[1],
+                "attendance_color": resolve_attendance_meta(reg.isPresent, is_printed=reg.is_printed)[2],
                 "is_printed": reg.is_printed,
                 "printed_at": reg.printed_at.strftime("%Y-%m-%d %H:%M:%S") if reg.printed_at else None,
                 "print_batch": reg.print_batch,
@@ -1083,52 +863,29 @@ class ExamLinkingMVS(AllMVS):
         req_office = request.query_params.get('office_id') or request.query_params.get('office')
 
         if req_school and req_school != 'all':
-            matched_sch_names = []
+            sch_q = Q()
             if str(req_school).isdigit():
-                core_sch = CoreOrg.objects.filter(id=int(req_school), is_deleted=False).first()
-                if core_sch:
-                    matched_sch_names.append(core_sch.name_ar)
+                sch_id = int(req_school)
+                sch_q |= Q(student_profile__organization_id=sch_id)
+                core_sch = CoreOrg.objects.filter(id=sch_id, is_deleted=False).first()
+                if core_sch and core_sch.name_ar:
+                    sch_q |= Q(student_profile__organization__name_ar=core_sch.name_ar)
             else:
-                matched_sch_names.append(str(req_school).strip())
-
-            registrations = registrations.filter(
-                Q(student_profile__organization_id=req_school) |
-                Q(student_profile__organization__name_ar__in=matched_sch_names)
-            )
+                sch_q |= Q(student_profile__organization__name_ar=str(req_school).strip())
+            registrations = registrations.filter(sch_q)
         elif req_directorate and req_directorate != 'all':
-            dir_names = []
-            child_school_names = []
-            if str(req_directorate).isdigit():
-                core_dir = CoreOrg.objects.filter(id=int(req_directorate), company_level=40).first()
-                if core_dir:
-                    clean_name = core_dir.name_ar.replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip()
-                    dir_names.extend([core_dir.name_ar, clean_name])
-                    child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization=core_dir.id, is_deleted=False)
-                    child_school_names = list(child_schools.values_list('name_ar', flat=True))
-            else:
-                dir_names.append(str(req_directorate).strip())
-
+            dir_names, child_school_names, fk_dir_ids, _ = resolve_directorate_scope(
+                req_directorate, is_org_id=False
+            )
             registrations = registrations.filter(
-                Q(student_profile__directorate__name_ar__in=dir_names) |
-                Q(student_profile__organization__name_ar__in=child_school_names)
+                build_registration_directorate_q(dir_names, child_school_names, fk_dir_ids)
             )
         elif req_office and req_office != 'all':
-            gov_names = []
-            child_school_names = []
-            if str(req_office).isdigit():
-                core_off = CoreOrg.objects.filter(id=int(req_office), company_level=30).first()
-                if core_off:
-                    clean_gov = core_off.name_ar.replace('مكتب التربية والتعليم - ', '').strip()
-                    gov_names.extend([core_off.name_ar, clean_gov])
-                    child_dirs = CoreOrg.objects.filter(company_level=40, fk_parent_organization=core_off.id, is_deleted=False)
-                    child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization__in=child_dirs.values_list('id', flat=True), is_deleted=False)
-                    child_school_names = list(child_schools.values_list('name_ar', flat=True))
-            else:
-                gov_names.append(str(req_office).strip())
-
+            gov_names, child_school_names, gov_ids = resolve_governorate_scope(
+                req_office, is_org_id=True
+            )
             registrations = registrations.filter(
-                Q(student_profile__directorate__fk_governorate__name_ar__in=gov_names) |
-                Q(student_profile__organization__name_ar__in=child_school_names)
+                build_registration_governorate_q(gov_names, child_school_names, gov_ids)
             )
 
         # 3. Search query
@@ -1163,17 +920,34 @@ class ExamLinkingMVS(AllMVS):
         page_size = max(1, min(page_size, 100))
         page_num = max(1, page_num)
 
-        # Extract available schools only on initial page load (page 1) to eliminate heavy scans during pagination
+        # Extract available schools and centers only on initial page load (page 1)
         schools_list = []
+        centers_list = []
+        schools_by_center = {}
         if page_num == 1:
-            schools_list = list(
-                StudentExamRegistration.objects.filter(examVersion__exam=exam, is_deleted=False)
-                .order_by()
-                .values_list('student_profile__organization__name_ar', flat=True)
-                .exclude(student_profile__organization__name_ar__isnull=True)
-                .exclude(student_profile__organization__name_ar__exact='')
-                .distinct()
-            )
+            base_meta_qs = StudentExamRegistration.objects.filter(
+                examVersion__exam=exam, is_deleted=False
+            ).order_by()
+            seen_centers = {}
+            school_set = set()
+            for r_ec_id, r_ec_name, r_ec_code, p_ec_id, p_ec_name, p_ec_code, s_name in base_meta_qs.values_list(
+                'exam_center_id', 'exam_center__name_ar', 'exam_center__code',
+                'student_profile__exam_center_id', 'student_profile__exam_center__name_ar', 'student_profile__exam_center__code',
+                'student_profile__organization__name_ar',
+            ).distinct():
+                cid = r_ec_id or p_ec_id
+                cname = r_ec_name or p_ec_name
+                ccode = r_ec_code or p_ec_code or ''
+                if cid and cname and cid not in seen_centers:
+                    seen_centers[cid] = {"id": cid, "name": cname, "code": ccode}
+                if s_name:
+                    clean_s = s_name.strip()
+                    school_set.add(clean_s)
+                    if cid:
+                        schools_by_center.setdefault(str(cid), set()).add(clean_s)
+            schools_list = sorted(school_set)
+            centers_list = sorted(seen_centers.values(), key=lambda x: (str(x["code"]), x["name"]))
+            schools_by_center = {k: sorted(v) for k, v in schools_by_center.items()}
 
         start = (page_num - 1) * page_size
         end = start + page_size
@@ -1215,6 +989,9 @@ class ExamLinkingMVS(AllMVS):
                 "governorate": gov_name or None,
                 "directorate": dir_name,
                 "is_present": reg.isPresent,
+                "attendance_status": resolve_attendance_meta(reg.isPresent, is_printed=reg.is_printed)[0],
+                "attendance_label": resolve_attendance_meta(reg.isPresent, is_printed=reg.is_printed)[1],
+                "attendance_color": resolve_attendance_meta(reg.isPresent, is_printed=reg.is_printed)[2],
                 "is_printed": reg.is_printed,
                 "printed_at": reg.printed_at.strftime("%Y-%m-%d %H:%M:%S") if reg.printed_at else None,
                 "print_batch": reg.print_batch,
@@ -1230,6 +1007,8 @@ class ExamLinkingMVS(AllMVS):
             "students": students_data,
             "count": total_students_count,
             "schools": schools_list,
+            "centers": centers_list,
+            "schools_by_center": schools_by_center,
             "pagination": {
                 "count": total_students_count,
                 "num_pages": num_pages,
@@ -1336,7 +1115,6 @@ class ExamLinkingMVS(AllMVS):
             return Response({"success": False, "message": "يجب توليد نماذج للاختبار أولاً"}, status=status.HTTP_400_BAD_REQUEST)
 
         from academic.models.common.Student import Student
-        from exams.models.StudentExamRegistration import StudentExamRegistration
         from django.contrib.auth import get_user_model
         User = get_user_model()
 

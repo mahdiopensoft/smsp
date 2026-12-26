@@ -191,7 +191,7 @@
               <custom-text-field
                 :model-value="customCenterName"
                 @update:model-value="$emit('update:customCenterName', $event)"
-                label="اسم المركز الامتحاني / المدرسة"
+                label="اسم المركز الامتحاني / المدرسة" :max-length="100" :counter="100" :rules="[$max_length(100)]"
                 cols="12"
                 :placeholder="selectedExam?.directorate || 'المركز الامتحاني الرئيسي'"
               />
@@ -218,7 +218,7 @@
               <custom-text-field
                 :model-value="customStageTitle"
                 @update:model-value="$emit('update:customStageTitle', $event)"
-                label="عنوان الاختبار والمرحلة"
+                label="عنوان الاختبار والمرحلة" :max-length="100" :counter="100" :rules="[$max_length(100)]"
                 cols="12"
                 :placeholder="selectedExam?.title || 'اختبار الشهادة العامة'"
               />

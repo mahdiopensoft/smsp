@@ -74,28 +74,28 @@
         <v-row dense>
           <custom-text-field
             v-model="config.header.institution_name"
-            :label="activeProfile.labels.institution"
+            :label="activeProfile.labels.institution" :max-length="100" :counter="100" :rules="[$max_length(100)]"
             cols="12"
             icon="domain"
             :clearable="false"
           />
           <custom-text-field
             v-model="config.header.sub_title"
-            :label="activeProfile.labels.subTitle"
+            :label="activeProfile.labels.subTitle" :max-length="100" :counter="100" :rules="[$max_length(100)]"
             cols="12"
             icon="text"
             :clearable="false"
           />
           <custom-text-field
             v-model="config.header.exam_stage_title"
-            :label="activeProfile.labels.examStage"
+            :label="activeProfile.labels.examStage" :max-length="100" :counter="100" :rules="[$max_length(100)]"
             cols="6"
             icon="school-outline"
             :clearable="false"
           />
           <custom-text-field
             v-model="config.metadata.academic_year"
-            :label="activeProfile.labels.academicYear"
+            :label="activeProfile.labels.academicYear" :max-length="100" :counter="100" :rules="[$max_length(100)]"
             cols="6"
             icon="calendar-clock"
             :clearable="false"
@@ -109,35 +109,35 @@
         <v-row dense>
           <custom-text-field
             v-model="config.header.exam_name"
-            :label="activeProfile.labels.examSubject"
+            :label="activeProfile.labels.examSubject" :max-length="100" :counter="100" :rules="[$max_length(100)]"
             cols="12"
             icon="book-open-outline"
             :clearable="false"
           />
           <custom-text-field
             v-model="config.header.governorate"
-            :label="activeProfile.labels.area1"
+            :label="activeProfile.labels.area1" :max-length="100" :counter="100" :rules="[$max_length(100)]"
             cols="6"
             icon="map-marker-outline"
             :clearable="false"
           />
           <custom-text-field
             v-model="config.header.directorate"
-            :label="activeProfile.labels.area2"
+            :label="activeProfile.labels.area2" :max-length="100" :counter="100" :rules="[$max_length(100)]"
             cols="6"
             icon="city-variant-outline"
             :clearable="false"
           />
           <custom-text-field
             v-model="config.header.center_name"
-            :label="activeProfile.labels.centerName"
+            :label="activeProfile.labels.centerName" :max-length="100" :counter="100" :rules="[$max_length(100)]"
             cols="6"
             icon="domain"
             :clearable="false"
           />
           <custom-text-field
             v-model="config.header.center_code"
-            :label="activeProfile.labels.centerCode"
+            :label="activeProfile.labels.centerCode" :max-length="100" :counter="100" :rules="[$max_length(100)]"
             cols="6"
             icon="pound"
             :clearable="false"
@@ -153,14 +153,14 @@
         <v-row dense>
           <custom-text-field
             v-model="config.header.seat_number"
-            :label="activeProfile.labels.seatNumber"
+            :label="activeProfile.labels.seatNumber" :max-length="100" :counter="100" :rules="[$max_length(100)]"
             cols="7"
             icon="card-account-details-outline"
             :clearable="false"
           />
           <custom-text-field
             v-model="config.header.serial_number"
-            :label="activeProfile.labels.serialNumber"
+            :label="activeProfile.labels.serialNumber" :max-length="100" :counter="100" :rules="[$max_length(100)]"
             cols="5"
             icon="numeric"
             :clearable="false"

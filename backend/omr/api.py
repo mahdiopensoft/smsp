@@ -3268,17 +3268,12 @@ def get_telemetry_api(request):
     وتحدد تلقائياً المرحلة الأبطأ (Bottleneck) ومعدل الإنتاج (ورقة/ثانية).
     """
     from omr.telemetry import get_telemetry_store
-    from omr.providers.master_yolo_verifier import get_master_yolo_verifier, _GLOBAL_MASTER_YOLO
+    from omr.services.telemetry_helpers import get_safe_yolo_runtime
 
-    runtime_info = (
-        _GLOBAL_MASTER_YOLO.get_runtime_info()
-        if _GLOBAL_MASTER_YOLO is not None
-        else {"loaded": False, "note": "lazy_not_loaded_yet"}
-    )
     return Response({
         "status": "success",
         "timestamp": time.time(),
-        "yolo_runtime": runtime_info,
+        "yolo_runtime": get_safe_yolo_runtime(),
         "telemetry": get_telemetry_store().snapshot(),
     })
 
@@ -3299,52 +3294,22 @@ def get_ai_metrics_api(request):
     إرجاع كافة المقاييس الهندسية والمواصفات الرسمية للنموذجين (YOLOv8 و ResNet-CNN)
     وبيانات عتاد كرت الشاشة والمراقبة الزمنية الحية لتوفير شفافية كاملة للمدققين والخبراء.
     """
-    import json, os, torch
+    import os
     from omr.telemetry import get_telemetry_store
-    from omr.providers.master_yolo_verifier import _GLOBAL_MASTER_YOLO, resolve_ai_device
+    from omr.services.telemetry_helpers import (
+        build_ai_metrics_cards,
+        get_safe_hardware_info,
+        get_safe_yolo_runtime,
+    )
 
     providers_dir = os.path.join(os.path.dirname(__file__), "providers")
-    yolo_card_path = os.path.join(providers_dir, "master_omr_yolo.pt.card.json")
-    cnn_card_path = os.path.join(providers_dir, "omr_bubble_cnn_v2.pt.card.json")
-
-    yolo_card = {}
-    if os.path.exists(yolo_card_path):
-        try:
-            with open(yolo_card_path, "r", encoding="utf-8") as f:
-                yolo_card = json.load(f)
-        except Exception:
-            pass
-
-    cnn_card = {}
-    if os.path.exists(cnn_card_path):
-        try:
-            with open(cnn_card_path, "r", encoding="utf-8") as f:
-                cnn_card = json.load(f)
-        except Exception:
-            pass
-
-    active_dev = resolve_ai_device()
-    has_gpu = active_dev.startswith("cuda")
-    gpu_info = {
-        "cuda_available": has_gpu,
-        "active_device": active_dev,
-        "device_name": torch.cuda.get_device_name(0) if has_gpu else "CPU",
-        "cuda_version": torch.version.cuda if has_gpu else None,
-        "total_vram_mb": round(torch.cuda.get_device_properties(0).total_memory / (1024 * 1024), 1) if has_gpu else 0,
-        "allocated_vram_mb": round(torch.cuda.memory_allocated(0) / (1024 * 1024), 1) if has_gpu else 0,
-        "reserved_vram_mb": round(torch.cuda.memory_reserved(0) / (1024 * 1024), 1) if has_gpu else 0,
-    }
-
     return Response({
         "status": "success",
         "timestamp": time.time(),
-        "hardware": gpu_info,
-        "yolo_runtime": _GLOBAL_MASTER_YOLO.get_runtime_info() if _GLOBAL_MASTER_YOLO is not None else {"loaded": False},
+        "hardware": get_safe_hardware_info(),
+        "yolo_runtime": get_safe_yolo_runtime(),
         "telemetry": get_telemetry_store().snapshot(),
-        "models": {
-            "primary_yolo": yolo_card,
-            "auxiliary_cnn": cnn_card,
-        },
+        "models": build_ai_metrics_cards(providers_dir),
         "pipeline_architecture": {
             "engine": "Dual-Model Hybrid Cascade with Sheet-Wide Batch Inference & Mathematical Decision Matrix",
             "version": "4.3",
@@ -3772,7 +3737,23 @@ def ai_device_api(request):
     GET  /api/omr/ai-device/  -> Return real verified GPU/CPU status & live PyTorch model devices.
     POST /api/omr/ai-device/  -> Live-switch YOLOv8 + ResNet CNN between GPU (cuda:0) and CPU.
     """
-    from omr.providers.master_yolo_verifier import get_ai_hardware_status, set_ai_device
+    try:
+        from omr.providers.master_yolo_verifier import get_ai_hardware_status, set_ai_device
+    except Exception as imp_err:
+        logger.warning("ai_device_api could not import master_yolo_verifier: %s", imp_err)
+        fallback_hw = {
+            "active_device": "cpu", "requested_mode": "cpu", "is_gpu": False,
+            "cuda_available": False, "torch_available": False, "gpu_name": "",
+            "gpu_vram_used_mb": 0, "gpu_vram_total_mb": 0, "yolo_device": "unavailable",
+            "cnn_device": "unavailable", "cpu_threads": os.cpu_count() or 1,
+            "error": f"{type(imp_err).__name__}: {imp_err}",
+        }
+        if request.method == "GET":
+            return Response({"status": "success", "hardware": fallback_hw})
+        requested = (request.data.get("device") or request.data.get("mode") or "auto").strip().lower()
+        if requested in ("gpu", "cuda", "cuda:0"):
+            return Response({"status": "error", "error": f"تعذر تفعيل GPU: {fallback_hw['error']}"}, status=400)
+        return Response({"status": "success", "hardware": fallback_hw, "message": f"يعمل النظام على المعالج المركزي (CPU) — تنبيه: {fallback_hw['error']}"})
 
     if request.method == "GET":
         return Response({

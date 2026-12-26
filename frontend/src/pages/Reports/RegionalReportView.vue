@@ -64,12 +64,14 @@
             </div>
           </template>
           <template v-else-if="key === 'average'">
-            <span :class="getScoreClass(item.average)" class="font-weight-bold">
-              {{ item.average }}%
-            </span>
+            <span v-if="item.average != null" :class="getScoreClass(item.average)" class="font-weight-bold">{{ item.average }}%</span>
+            <span v-else class="text-medium-emphasis">—</span>
           </template>
           <template v-else-if="key === 'passRate'">
-            <span>{{ item.passRate }}%</span>
+            <span>{{ item.passRate != null ? `${item.passRate}%` : '—' }}</span>
+          </template>
+          <template v-else-if="key === 'modifier' || key === 'trend'">
+            <span>{{ item[key] != null ? item[key] : '—' }}</span>
           </template>
         </template>
       </custom-data-table>
@@ -78,9 +80,15 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, getCurrentInstance } from 'vue'
 import { reportsService } from '@/services/reportsService'
 import { useReportPagination } from '@/composables/useReportPagination'
+
+const instance = getCurrentInstance()
+const coreAlert = (type, payload = {}) => {
+  const fn = instance?.appContext?.config?.globalProperties?.$alert
+  if (typeof fn === 'function') fn(type, payload)
+}
 
 const {
   loading,
@@ -124,23 +132,17 @@ const applyFilters = async (tableParams = {}) => {
     if (filterInstitutionType.value && filterInstitutionType.value !== 'all') {
       query.institution_type = filterInstitutionType.value
     }
+    if (filterComparisonType.value && filterComparisonType.value !== 'all') {
+      query.comparison_type = filterComparisonType.value
+    }
     if (p.search) query.search = p.search
     if (p.sort_by) query.sort_by = p.sort_by
 
     const res = await reportsService.getRegionalReport(query)
-    let results = res?.results || res?.governorates || (Array.isArray(res) ? res : [])
-    if (filterComparisonType.value === 'cities_only') {
-      results = results.filter(g => !g.isRemote)
-    } else if (filterComparisonType.value === 'remote_only') {
-      results = results.filter(g => g.isRemote)
-    }
-    setResponse({
-      ...res,
-      results
-    })
+    setResponse(res)
   } catch (e) {
-    console.error(e)
     setResponse({ results: [], count: 0 })
+    coreAlert('errorData', { message: e?.response?.data?.message || e?.response?.data?.detail || 'تعذر تحميل التقرير الإقليمي' })
   } finally {
     loading.value = false
   }

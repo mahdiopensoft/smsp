@@ -1,176 +1,179 @@
+from django.db.models import Count, Q
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from rest_framework.decorators import action
-from rest_framework.response import Response
-from rest_framework import status
-from django.db.models import Count, Q
+
+from academic.choices.school_choices import normalize_stage_value
 from academic.models.common.LearningOutcome import LearningOutcome
-from academic.models.universities.UniversitySubject import UniversitySubject as Subject
+from academic.models.schools.SchoolLearningOutcome import SchoolLearningOutcome
 from academic.models.universities.UniversitySemesterSubject import UniversitySemesterSubject as SemesterSubject
-from academic.models.universities.UniversityUnit import UniversityUnit as Unit
+from academic.models.universities.UniversitySubject import UniversitySubject as Subject
 from bank.models.Question import Question
+from utils.report_filters import parse_int_param
 from utils.report_pagination import paginate_records, paginated_report_response
+
+_BLOOM_KEY = {'تذكر': 'remember', 'فهم': 'understand', 'تطبيق': 'apply', 'تحليل': 'analyze', 'تقييم': 'evaluate', 'ابتكار': 'create'}
+_DIFF_KEY = {1: 'easy', 2: 'medium', 3: 'hard'}
+
+
+def _empty_matrix():
+    return paginated_report_response([], {'count': 0, 'total': 0, 'num_pages': 1, 'current_page': 1, 'page_size': 20}, extra={
+        'subject_id': None, 'subject_name': '', 'total_clos': 0, 'uncovered_clos': 0,
+        'coverage_rate_percentage': 0, 'total_approved_questions': 0, 'clos': [],
+    })
+
+
+def _status_meta(q_count):
+    if q_count == 0:
+        return 'فجوة - لا توجد أسئلة', 'error'
+    if q_count < 3:
+        return 'تغطية منخفضة', 'warning'
+    return 'تغطية كافية', 'success'
 
 
 class AlignmentMatrixReportMVS(AllMVS):
     """
-    Dedicated ModelViewSet for Course Learning Outcomes (CLO) Alignment Matrix Report.
-    Endpoint: /api/academic/alignment-matrix-report/
+    Course/School Learning Outcomes (CLO) Alignment Matrix Report.
+    Endpoint: /api/academic/alignment-matrix-report/matrix/
     Used by: AlignmentMatrixReportView.vue
-    Required for: ABET / NCAAA Academic Quality & Accreditation Audits.
-    Supports University (SemesterSubject/Specialization) learning outcomes.
     """
     queryset = LearningOutcome.objects.select_related('unit').all()
 
     @action(detail=False, methods=['get'])
     def matrix(self, request):
-        """
-        Calculates CLO alignment matrix for a specific subject, semester subject, or unit.
-        """
-        institution_type = request.query_params.get('institution_type')
-        college_id = request.query_params.get('college')
-        department_id = request.query_params.get('department')
-        specialization_id = request.query_params.get('specialization')
-        semester_subject_id = request.query_params.get('semester_subject') or request.query_params.get('semester_subject_id')
+        qp = request.query_params
+        inst_type = (qp.get('institution_type') or 'all').strip().lower()
+        search = (qp.get('search') or '').strip()
 
-        subject_id = request.query_params.get('subject_id') or request.query_params.get('subject')
-        unit_id = request.query_params.get('unit_id') or request.query_params.get('unit')
-        search = request.query_params.get('search')
+        parsed = {}
+        for key, raw in (
+            ('college', qp.get('college')), ('department', qp.get('department')),
+            ('specialization', qp.get('specialization')),
+            ('semester_subject', qp.get('semester_subject') or qp.get('semester_subject_id')),
+            ('class_track', qp.get('class_track') or qp.get('class_track_id')),
+            ('subject', qp.get('subject_id') or qp.get('subject')),
+            ('unit', qp.get('unit_id') or qp.get('unit')),
+        ):
+            val, ok = parse_int_param(raw)
+            if not ok:
+                return _empty_matrix()
+            parsed[key] = val
 
-        # If no subject specified, pick first subject / semester_subject
-        if not subject_id and not semester_subject_id and not college_id:
-            first_sem = SemesterSubject.objects.filter(is_deleted=False).select_related('course', 'fk_subject', 'fk_specialization').first()
-            if first_sem:
-                semester_subject_id = first_sem.id
+        if inst_type == 'institute':
+            return _empty_matrix()
 
-        # Determine subject / course display name
-        subject_name = "مادة / مقرر عام"
-        if semester_subject_id:
-            try:
-                ss = SemesterSubject.objects.select_related('course', 'fk_subject', 'fk_specialization').get(id=semester_subject_id)
-                course_title = ss.course.name_ar if ss.course else (ss.fk_subject.name_ar if ss.fk_subject else f"مقرر #{ss.id}")
-                subject_name = course_title
-                if ss.fk_specialization:
-                    subject_name += f" ({ss.fk_specialization.name_ar or ss.fk_specialization.name_en})"
-            except SemesterSubject.DoesNotExist:
-                subject_name = f"مقرر #{semester_subject_id}"
-        elif subject_id:
-            try:
-                subj = Subject.objects.get(id=subject_id)
-                subject_name = getattr(subj, 'name_ar', None) or getattr(subj, 'name_en', None) or str(subj)
-            except Subject.DoesNotExist:
-                try:
-                    ss = SemesterSubject.objects.select_related('course', 'fk_subject', 'fk_specialization').get(id=subject_id)
-                    course_title = ss.course.name_ar if ss.course else (ss.fk_subject.name_ar if ss.fk_subject else f"مقرر #{ss.id}")
-                    subject_name = course_title
-                    if ss.fk_specialization:
-                        subject_name += f" ({ss.fk_specialization.name_ar or ss.fk_specialization.name_en})"
-                except SemesterSubject.DoesNotExist:
-                    subject_name = f"مادة #{subject_id}"
-
-        # Filter learning outcomes
-        los_qs = LearningOutcome.objects.all().select_related(
-            'unit',
-            'unit__semester_subject',
-            'unit__semester_subject__fk_subject',
-            'unit__semester_subject__course',
-            'unit__semester_subject__fk_specialization__fk_college',
-            'subject'
-        )
-
-        # University filters
-        if semester_subject_id:
-            los_qs = los_qs.filter(
-                Q(unit__semester_subject_id=semester_subject_id) |
-                Q(subject_id=semester_subject_id)
-            )
-        if specialization_id:
-            los_qs = los_qs.filter(unit__semester_subject__fk_specialization_id=specialization_id)
-        if department_id:
-            los_qs = los_qs.filter(unit__semester_subject__fk_specialization__fk_section_id=department_id)
-        if college_id:
-            los_qs = los_qs.filter(unit__semester_subject__fk_specialization__fk_college_id=college_id)
-
-        if subject_id and not semester_subject_id:
-            los_qs = los_qs.filter(
-                Q(subject_id=subject_id) |
-                Q(unit__semester_subject__fk_subject_id=subject_id) |
-                Q(unit__semester_subject_id=subject_id)
-            )
-
-        if unit_id:
-            los_qs = los_qs.filter(unit_id=unit_id)
-
-        if search:
-            los_qs = los_qs.filter(
-                Q(code__icontains=search) |
-                Q(description__icontains=search)
-            )
-
+        subject_name = 'جميع المقررات / المواد'
         clo_data = []
-        total_questions = 0
-        uncovered_clos = 0
 
-        for lo in los_qs[:150]:
-            questions = Question.objects.filter(
-                learningOutcome=lo,
-                status=Question.StatusChoices.APPROVED
+        if inst_type in ('school', 'all'):
+            sl_qs = SchoolLearningOutcome.objects.filter(is_deleted=False).select_related(
+                'unit', 'lesson', 'school_subject', 'unit__class_subject__class_track__level',
             )
-            q_count = questions.count()
-            total_questions += q_count
+            stage_val = normalize_stage_value(qp.get('stage') or qp.get('stage_id'))
+            if stage_val is not None:
+                sl_qs = sl_qs.filter(Q(unit__class_subject__class_track__level__stage=stage_val) | Q(lesson__unit__class_subject__class_track__level__stage=stage_val))
+            if parsed['class_track'] is not None:
+                sl_qs = sl_qs.filter(Q(unit__class_subject__class_track_id=parsed['class_track']) | Q(lesson__unit__class_subject__class_track_id=parsed['class_track']))
+            if parsed['subject'] is not None and inst_type == 'school':
+                sid = parsed['subject']
+                sl_qs = sl_qs.filter(Q(school_subject_id=sid) | Q(unit__school_subject_id=sid) | Q(unit__class_subject__school_subject_id=sid) | Q(lesson__school_subject_id=sid))
+            if parsed['unit'] is not None and inst_type == 'school':
+                sl_qs = sl_qs.filter(unit_id=parsed['unit'])
+            if search:
+                sl_qs = sl_qs.filter(Q(code__icontains=search) | Q(description__icontains=search))
 
-            if q_count == 0:
-                uncovered_clos += 1
-                coverage_status = 'فجوة - لا توجد أسئلة'
-                coverage_color = 'error'
-            elif q_count < 3:
-                coverage_status = 'تغطية منخفضة'
-                coverage_color = 'warning'
-            else:
-                coverage_status = 'تغطية كافية'
-                coverage_color = 'success'
+            sl_list = list(sl_qs)
+            sl_ids = [o.id for o in sl_list]
+            s_agg = {}
+            if sl_ids:
+                for r in Question.objects.filter(is_deleted=False, status=Question.StatusChoices.APPROVED, school_objectives__id__in=sl_ids).values('school_objectives__id', 'bloomLevel', 'difficulty').annotate(cnt=Count('id')):
+                    b = s_agg.setdefault(r['school_objectives__id'], {'total': 0, 'bloom': {}, 'diff': {}})
+                    b['total'] += r['cnt']
+                    bk = _BLOOM_KEY.get(r['bloomLevel'])
+                    dk = _DIFF_KEY.get(r['difficulty'])
+                    if bk:
+                        b['bloom'][bk] = b['bloom'].get(bk, 0) + r['cnt']
+                    if dk:
+                        b['diff'][dk] = b['diff'].get(dk, 0) + r['cnt']
+            for lo in sl_list:
+                a = s_agg.get(lo.id, {'total': 0, 'bloom': {}, 'diff': {}})
+                st_label, st_color = _status_meta(a['total'])
+                clo_data.append({
+                    'id': f's_{lo.id}', 'code': lo.code or f'SLO-{lo.id}', 'name_ar': lo.description or '',
+                    'unit_id': lo.unit_id, 'unit_name': getattr(lo.unit, 'name_ar', '') if lo.unit else '',
+                    'institutionType': 'school', 'questions_count': a['total'],
+                    'coverage_status': st_label, 'coverage_color': st_color,
+                    'bloom_breakdown': {k: a['bloom'].get(k, 0) for k in _BLOOM_KEY.values()},
+                    'difficulty_breakdown': {k: a['diff'].get(k, 0) for k in _DIFF_KEY.values()},
+                })
 
-            bloom_counts = {
-                'remember': questions.filter(bloomLevel='تذكر').count(),
-                'understand': questions.filter(bloomLevel='فهم').count(),
-                'apply': questions.filter(bloomLevel='تطبيق').count(),
-                'analyze': questions.filter(bloomLevel='تحليل').count(),
-                'evaluate': questions.filter(bloomLevel='تقييم').count(),
-                'create': questions.filter(bloomLevel='ابتكار').count(),
-            }
+        if inst_type in ('university', 'all'):
+            lo_qs = LearningOutcome.objects.all().select_related('unit', 'unit__semester_subject__fk_subject', 'unit__semester_subject__course', 'subject')
+            if parsed['semester_subject'] is not None:
+                lo_qs = lo_qs.filter(unit__semester_subject_id=parsed['semester_subject'])
+                ss = SemesterSubject.objects.select_related('course', 'fk_subject').filter(id=parsed['semester_subject']).first()
+                if ss:
+                    subject_name = (ss.course.name_ar if ss.course else (ss.fk_subject.name_ar if ss.fk_subject else f'مقرر #{ss.id}'))
+            if parsed['specialization'] is not None:
+                lo_qs = lo_qs.filter(unit__semester_subject__fk_specialization_id=parsed['specialization'])
+            if parsed['department'] is not None:
+                lo_qs = lo_qs.filter(unit__semester_subject__fk_specialization__fk_section_id=parsed['department'])
+            if parsed['college'] is not None:
+                lo_qs = lo_qs.filter(unit__semester_subject__fk_specialization__fk_college_id=parsed['college'])
+            if parsed['subject'] is not None and inst_type == 'university':
+                sid = parsed['subject']
+                lo_qs = lo_qs.filter(Q(subject_id=sid) | Q(unit__semester_subject__fk_subject_id=sid))
+                subj = Subject.objects.filter(id=sid).first()
+                if subj:
+                    subject_name = subj.name_ar or subj.name_en or subject_name
+            if parsed['unit'] is not None and inst_type == 'university':
+                lo_qs = lo_qs.filter(unit_id=parsed['unit'])
+            if search:
+                lo_qs = lo_qs.filter(Q(code__icontains=search) | Q(description__icontains=search))
 
-            difficulty_counts = {
-                'easy': questions.filter(difficulty=1).count(),
-                'medium': questions.filter(difficulty=2).count(),
-                'hard': questions.filter(difficulty=3).count(),
-            }
+            u_list = list(lo_qs)
+            u_ids = [o.id for o in u_list]
+            u_agg = {}
+            if u_ids:
+                for r in Question.objects.filter(is_deleted=False, status=Question.StatusChoices.APPROVED, learningOutcome_id__in=u_ids).values('learningOutcome_id', 'bloomLevel', 'difficulty').annotate(cnt=Count('id')):
+                    b = u_agg.setdefault(r['learningOutcome_id'], {'total': 0, 'bloom': {}, 'diff': {}})
+                    b['total'] += r['cnt']
+                    bk = _BLOOM_KEY.get(r['bloomLevel'])
+                    dk = _DIFF_KEY.get(r['difficulty'])
+                    if bk:
+                        b['bloom'][bk] = b['bloom'].get(bk, 0) + r['cnt']
+                    if dk:
+                        b['diff'][dk] = b['diff'].get(dk, 0) + r['cnt']
+            for lo in u_list:
+                a = u_agg.get(lo.id, {'total': 0, 'bloom': {}, 'diff': {}})
+                st_label, st_color = _status_meta(a['total'])
+                clo_data.append({
+                    'id': f'u_{lo.id}', 'code': getattr(lo, 'code', None) or f'CLO-{lo.id}',
+                    'name_ar': getattr(lo, 'description', None) or str(lo),
+                    'unit_id': lo.unit_id, 'unit_name': getattr(lo.unit, 'name_ar', '') if lo.unit else '',
+                    'institutionType': 'university', 'questions_count': a['total'],
+                    'coverage_status': st_label, 'coverage_color': st_color,
+                    'bloom_breakdown': {k: a['bloom'].get(k, 0) for k in _BLOOM_KEY.values()},
+                    'difficulty_breakdown': {k: a['diff'].get(k, 0) for k in _DIFF_KEY.values()},
+                })
 
-            is_univ = bool(hasattr(lo, 'unit') and lo.unit and getattr(lo.unit, 'semester_subject_id', None))
-
-            clo_data.append({
-                'id': lo.id,
-                'code': getattr(lo, 'code', None) or f"CLO-{lo.id}",
-                'name_ar': getattr(lo, 'description', None) or getattr(lo, 'name_ar', '') or str(lo),
-                'unit_id': lo.unit_id if hasattr(lo, 'unit_id') else None,
-                'unit_name': getattr(lo.unit, 'name_ar', '') if hasattr(lo, 'unit') and lo.unit else '',
-                'institutionType': 'university' if is_univ else 'school',
-                'questions_count': q_count,
-                'coverage_status': coverage_status,
-                'coverage_color': coverage_color,
-                'bloom_breakdown': bloom_counts,
-                'difficulty_breakdown': difficulty_counts,
-            })
+        sort_by = (qp.get('sort_by') or '').strip()
+        if sort_by:
+            desc = sort_by.startswith('-')
+            key = sort_by.lstrip('-')
+            if key in ('institutionType', 'code', 'name_ar', 'unit_name', 'questions_count', 'coverage_status'):
+                clo_data.sort(key=lambda r: r.get(key) if r.get(key) is not None else '', reverse=desc)
 
         total_clos = len(clo_data)
+        uncovered_clos = sum(1 for r in clo_data if r['questions_count'] == 0)
+        total_questions = sum(r['questions_count'] for r in clo_data)
         coverage_rate = round(((total_clos - uncovered_clos) / total_clos * 100), 1) if total_clos > 0 else 0
-
         paginated_clos, pagination_meta = paginate_records(clo_data, request, default_size=20)
-
         return paginated_report_response(paginated_clos, pagination_meta, extra={
-            "subject_id": semester_subject_id or subject_id,
-            "subject_name": subject_name,
-            "total_clos": total_clos,
-            "uncovered_clos": uncovered_clos,
-            "coverage_rate_percentage": coverage_rate,
-            "total_approved_questions": total_questions,
-            "clos": paginated_clos
+            'subject_id': parsed['semester_subject'] or parsed['subject'],
+            'subject_name': subject_name,
+            'total_clos': total_clos,
+            'uncovered_clos': uncovered_clos,
+            'coverage_rate_percentage': coverage_rate,
+            'total_approved_questions': total_questions,
+            'clos': paginated_clos,
         })

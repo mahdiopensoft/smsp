@@ -47,7 +47,7 @@
               <v-col cols="12" sm="3">
                 <custom-text-field
                   v-model="uploadForm.title"
-                  label="عنوان الصورة (مثال: مقطع الدماغ)"
+                  label="عنوان الصورة (مثال: مقطع الدماغ)" :max-length="255" :counter="255" :rules="[$max_length(255)]"
                 />
               </v-col>
               <auto-list
@@ -261,10 +261,10 @@
     <custom-dialog v-model="editMetaOpen" title="تعديل بيانات الصورة في الأرشيف" width="520" height="auto">
       <v-row dense>
         <v-col cols="12">
-          <custom-text-field v-model="editForm.title" label="العنوان" />
+          <custom-text-field v-model="editForm.title" label="العنوان" :max-length="255" :counter="255" :rules="[$max_length(255)]" />
         </v-col>
         <v-col cols="12">
-          <custom-text-field v-model="editForm.tags" label="وسوم البحث" />
+          <custom-text-field v-model="editForm.tags" label="وسوم البحث" :max-length="500" :counter="500" :rules="[$max_length(500)]" />
         </v-col>
         <v-col cols="12">
           <custom-text-note v-model="editForm.description" label="الوصف" :rows="2" />

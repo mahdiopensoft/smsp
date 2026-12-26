@@ -6,14 +6,14 @@
           v-model="data.name_ar"
           label="اسم البند (عربي)"
           icon="abjad-arabic"
-          cols="12"
-          :rules="[$required, $ar]"
+          cols="12" :max-length="100" :counter="100"
+          :rules="[$required, $ar, $max_length(100)]"
         />
         <custom-text-field
           v-model="data.name_en"
           label="اسم البند (إنجليزي)"
           icon="alpha-e"
-          cols="12"
+          cols="12" :max-length="100" :counter="100" :rules="[$max_length(100)]"
         />
         <auto-list
           v-model="data.category"
@@ -27,7 +27,7 @@
           v-model="data.code"
           label="رمز البند"
           icon="barcode"
-          cols="6"
+          cols="6" :max-length="20" :counter="20" :rules="[$max_length(20)]"
         />
         <custom-text-field
           v-model="data.order"

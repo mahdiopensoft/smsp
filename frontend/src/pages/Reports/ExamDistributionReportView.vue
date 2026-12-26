@@ -18,6 +18,7 @@
         <auto-list
           v-model="filterExam"
           name="Exam"
+          :param="examParam"
           placeholder="الاختبار"
           cols="3"
           :add="false"
@@ -28,8 +29,11 @@
           name="LocalTextOption"
           :objects="[
             { text: 'جميع الحالات', value: '' },
+            { text: 'مسودة', value: 'draft' },
             { text: 'مجدول', value: 'scheduled' },
             { text: 'تم الإرسال', value: 'dispatched' },
+            { text: 'متاح للطباعة', value: 'accessible' },
+            { text: 'جاري حالياً', value: 'in_progress' },
             { text: 'مكتمل', value: 'completed' },
             { text: 'ملغي', value: 'cancelled' }
           ]"
@@ -44,8 +48,8 @@
           name="LocalTextOption"
           :objects="[
             { text: 'جميع الطرق', value: '' },
-            { text: 'إلكتروني', value: 'online' },
-            { text: 'ورقي (مطبوع)', value: 'paper' },
+            { text: 'إلكتروني', value: 'cbt_online' },
+            { text: 'ورقي (مطبوع OMR)', value: 'printed_omr' },
             { text: 'مدمج', value: 'hybrid' }
           ]"
           cols="3"
@@ -119,9 +123,15 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted, getCurrentInstance } from 'vue'
 import { reportsService } from '@/services/reportsService'
 import { useReportPagination } from '@/composables/useReportPagination'
+
+const instance = getCurrentInstance()
+const coreAlert = (type, payload = {}) => {
+  const fn = instance?.appContext?.config?.globalProperties?.$alert
+  if (typeof fn === 'function') fn(type, payload)
+}
 
 const {
   loading,
@@ -152,32 +162,20 @@ const headers = [
   { title: 'نهاية الاختبار', key: 'examEndAt', sortable: true, align: 'center' },
 ]
 
+const examParam = computed(() => (filterInstitutionType.value && filterInstitutionType.value !== 'all') ? { institution_type: filterInstitutionType.value } : undefined)
+
 const getStatusColor = (status) => {
-  const map = {
-    scheduled: 'info',
-    dispatched: 'primary',
-    completed: 'success',
-    cancelled: 'error',
-  }
+  const map = { draft: 'grey', scheduled: 'info', dispatched: 'primary', accessible: 'info', in_progress: 'warning', completed: 'success', cancelled: 'error' }
   return map[status] || 'default'
 }
 
 const getStatusLabel = (status) => {
-  const map = {
-    scheduled: 'مجدول',
-    dispatched: 'تم الإرسال',
-    completed: 'مكتمل',
-    cancelled: 'ملغي',
-  }
+  const map = { draft: 'مسودة', scheduled: 'مجدول', dispatched: 'تم الإرسال', accessible: 'متاح للطباعة', in_progress: 'جاري حالياً', completed: 'مكتمل', cancelled: 'ملغي' }
   return map[status] || status
 }
 
 const getDeliveryLabel = (mode) => {
-  const map = {
-    online: 'إلكتروني',
-    paper: 'ورقي',
-    hybrid: 'مدمج',
-  }
+  const map = { cbt_online: 'إلكتروني', printed_omr: 'ورقي (مطبوع OMR)', online: 'إلكتروني', paper: 'ورقي', hybrid: 'مدمج' }
   return map[mode] || mode
 }
 
@@ -213,8 +211,8 @@ const applyFilters = async (tableParams = {}) => {
     const res = await reportsService.getExamDistributionReport(query)
     setResponse(res)
   } catch (e) {
-    console.error(e)
     setResponse({ results: [], count: 0 })
+    coreAlert('errorData', { message: e?.response?.data?.message || e?.response?.data?.detail || 'تعذر تحميل تقرير توزيع الاختبارات' })
   } finally {
     loading.value = false
   }

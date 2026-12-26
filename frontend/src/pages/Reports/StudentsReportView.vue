@@ -28,7 +28,7 @@
         <template v-else-if="filterInstitutionType === 'university'">
           <auto-list
             v-model="filterCollege"
-            name="UniversityCollege"
+            name="College"
             placeholder="الكلية"
             cols="3"
             :add="false"
@@ -108,9 +108,15 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, getCurrentInstance } from 'vue'
 import { reportsService } from '@/services/reportsService'
 import { useReportPagination } from '@/composables/useReportPagination'
+
+const instance = getCurrentInstance()
+const coreAlert = (type, payload = {}) => {
+  const fn = instance?.appContext?.config?.globalProperties?.$alert
+  if (typeof fn === 'function') fn(type, payload)
+}
 
 const {
   loading,
@@ -128,7 +134,6 @@ const filterCollege = ref(null)
 const filterInstituteField = ref(null)
 const filterGovernorate = ref(null)
 const filterDirectorate = ref(null)
-const filterSearch = ref('')
 
 const onInstitutionTypeChange = () => {
   filterStage.value = null
@@ -157,7 +162,6 @@ const buildParams = () => {
   if (filterInstituteField.value) p.field = filterInstituteField.value
   if (filterGovernorate.value) p.governorate = filterGovernorate.value
   if (filterDirectorate.value) p.directorate = filterDirectorate.value
-  if (filterSearch.value) p.search = filterSearch.value
   return p
 }
 
@@ -176,8 +180,8 @@ const applyFilters = async (tableParams = {}) => {
     const res = await reportsService.getStudentsReport(query)
     setResponse(res)
   } catch (e) {
-    console.error(e)
     setResponse({ results: [], count: 0 })
+    coreAlert('errorData', { message: e?.response?.data?.message || e?.response?.data?.detail || 'تعذر تحميل تقرير الطلاب' })
   } finally {
     loading.value = false
   }
@@ -190,7 +194,6 @@ const resetFilters = () => {
   filterInstituteField.value = null
   filterGovernorate.value = null
   filterDirectorate.value = null
-  filterSearch.value = ''
   resetPagination()
   applyFilters()
 }

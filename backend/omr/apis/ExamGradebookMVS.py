@@ -16,10 +16,10 @@ from django.utils import timezone
 from django.db import transaction
 import uuid, hashlib
 
-from academic.choices.school_choices import normalize_stage_value
 from exams.models.Exam import Exam
 from exams.models.ExamVersion import ExamVersion
 from exams.models.StudentExamRegistration import StudentExamRegistration
+from omr.services.exam_linking_filters import apply_exam_linking_filters, resolve_subject_filter
 from omr.utils.center_helpers import (
     build_registration_center_q,
     extract_reg_center_info,
@@ -60,238 +60,18 @@ class ExamGradebookMVS(AllMVS):
     serializer_class = ExamSerializer
 
     @staticmethod
-    def _resolve_subject_filter(subj_val):
-        matched_subj_ids = []
-        matched_subj_names = []
-        if not subj_val or subj_val == 'all':
-            return matched_subj_ids, matched_subj_names
-        if str(subj_val).isdigit():
-            sid = int(subj_val)
-            matched_subj_ids.append(sid)
-            try:
-                from academic.models.schools.SchoolSubject import SchoolSubject
-                ss = SchoolSubject.objects.filter(id=sid).first()
-                if ss and ss.name_ar:
-                    matched_subj_names.append(ss.name_ar)
-            except Exception:
-                pass
-            try:
-                from academic.models.universities.UniversitySubject import UniversitySubject
-                us = UniversitySubject.objects.filter(id=sid).first()
-                if us and us.name_ar:
-                    matched_subj_names.append(us.name_ar)
-            except Exception:
-                pass
-        else:
-            matched_subj_names.append(str(subj_val).strip())
-
-        if matched_subj_names:
-            try:
-                from academic.models.schools.SchoolSubject import SchoolSubject
-                matched_subj_ids.extend(list(SchoolSubject.objects.filter(name_ar__in=matched_subj_names).values_list('id', flat=True)))
-            except Exception:
-                pass
-            try:
-                from academic.models.universities.UniversitySubject import UniversitySubject
-                matched_subj_ids.extend(list(UniversitySubject.objects.filter(name_ar__in=matched_subj_names).values_list('id', flat=True)))
-            except Exception:
-                pass
-        return list(set(matched_subj_ids)), list(set(matched_subj_names))
+    def _resolve_subject_filter(subj_val, institution_type=None):
+        univ_ids, school_ids, exact_names, text_names = resolve_subject_filter(subj_val, institution_type)
+        return list(set(univ_ids + school_ids)), list(set(exact_names + text_names))
 
     def list(self, request):
         """
         قائمة الاختبارات مع ملخص إحصائيات التصحيح والترحيل للكنترول.
         """
-        search = request.query_params.get('search', '').strip()
-        institution_type = request.query_params.get('institution_type')
-        subject_id = request.query_params.get('subject')
-
         qs = Exam.objects.filter(is_deleted=False).select_related(
-            'subject', 'year', 'governorate', 'directorate', 'examSchedule'
+            'subject', 'school_subject', 'year', 'governorate', 'directorate', 'examSchedule'
         ).prefetch_related('versions').order_by('-created_at')
-
-        if search:
-            qs = qs.filter(Q(title__icontains=search) | Q(uniqueCode__icontains=search))
-        if institution_type and institution_type != 'all':
-            qs = qs.filter(institution_type=institution_type)
-        if subject_id and subject_id != 'all':
-            s_ids, s_names = self._resolve_subject_filter(subject_id)
-            subj_q = Q(subject_id__in=s_ids)
-            for sn in s_names:
-                subj_q |= Q(subject__name_ar__icontains=sn) | Q(subject__name_en__icontains=sn)
-            qs = qs.filter(subj_q)
-
-        office_id = request.query_params.get('office_id') or request.query_params.get('office') or request.query_params.get('governorate') or request.query_params.get('governorate_id')
-        directorate_id = request.query_params.get('directorate_id') or request.query_params.get('directorate')
-        school_id = request.query_params.get('school_id') or request.query_params.get('school')
-
-        center_ids, center_tokens = parse_center_filters(request)
-        if center_ids or center_tokens:
-            exam_ids_for_center = StudentExamRegistration.objects.filter(
-                is_deleted=False
-            ).filter(
-                build_registration_center_q(center_ids, center_tokens)
-            ).values_list('examVersion__exam_id', flat=True).distinct()
-            qs = qs.filter(id__in=exam_ids_for_center)
-
-        # فلترة الاختبارات حسب المدرسة / المركز المحدد
-        if school_id and school_id != 'all':
-            sch_ids = [int(x) for x in str(school_id).split(',') if x.strip().isdigit()]
-            matched_school_names = []
-            if sch_ids:
-                core_schs = CoreOrg.objects.filter(id__in=sch_ids, is_deleted=False)
-                matched_school_names.extend(list(core_schs.values_list('name_ar', flat=True)))
-            else:
-                matched_school_names.append(str(school_id).strip())
-
-            exam_ids_for_school = StudentExamRegistration.objects.filter(
-                is_deleted=False
-            ).filter(
-                Q(student_profile__organization_id__in=sch_ids) |
-                Q(student_profile__organization__name_ar__in=matched_school_names)
-            ).values_list('examVersion__exam_id', flat=True).distinct()
-
-            qs = qs.filter(Q(id__in=exam_ids_for_school) | Q(target_scopes__organization_id__in=sch_ids))
-
-        # فلترة الاختبارات حسب إدارة التربية بالمديرية
-        elif directorate_id and directorate_id != 'all':
-            dir_ids = [int(x) for x in str(directorate_id).split(',') if x.strip().isdigit()]
-            dir_names = []
-            child_school_names = []
-            fk_dir_ids = []
-            if dir_ids:
-                core_dirs = CoreOrg.objects.filter(Q(id__in=dir_ids) | Q(fk_directorate_id__in=dir_ids), company_level=40)
-                for cd in core_dirs:
-                    clean_name = cd.name_ar.replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip()
-                    dir_names.extend([cd.name_ar, clean_name])
-                    if cd.fk_directorate_id:
-                        fk_dir_ids.append(cd.fk_directorate_id)
-                child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization__in=core_dirs.values_list('id', flat=True), is_deleted=False)
-                child_school_names = list(child_schools.values_list('name_ar', flat=True))
-            else:
-                dir_names.append(str(directorate_id).strip())
-
-            dir_exam_ids = StudentExamRegistration.objects.filter(is_deleted=False).filter(
-                Q(student_profile__directorate__name_ar__in=dir_names) |
-                Q(student_profile__organization__name_ar__in=child_school_names) |
-                Q(student_profile__directorate_id__in=dir_ids + fk_dir_ids)
-            ).values_list('examVersion__exam_id', flat=True).distinct()
-
-            dir_q = Q(id__in=dir_exam_ids)
-            if dir_ids:
-                dir_q |= Q(directorate_id__in=dir_ids + fk_dir_ids)
-            for d_name in dir_names:
-                dir_q |= Q(directorate__name_ar__icontains=d_name)
-
-            qs = qs.filter(dir_q)
-
-        # فلترة الاختبارات حسب مكتب التربية والتعليم بالمحافظة
-        elif office_id and office_id != 'all':
-            off_ids = [int(x) for x in str(office_id).split(',') if x.strip().isdigit()] if (office_id and office_id != 'all') else []
-            gov_names = []
-            child_school_names = []
-            gov_ids = []
-            if off_ids:
-                core_offs = CoreOrg.objects.filter(Q(id__in=off_ids) | Q(fk_governorate_id__in=off_ids), company_level=30)
-                for core_off in core_offs:
-                    clean_gov = core_off.name_ar.replace('مكتب التربية والتعليم - ', '').strip()
-                    gov_names.extend([core_off.name_ar, clean_gov])
-                    if core_off.fk_governorate_id:
-                        gov_ids.append(core_off.fk_governorate_id)
-                core_off_ids = list(core_offs.values_list('id', flat=True))
-                child_dirs = CoreOrg.objects.filter(company_level=40, fk_parent_organization__in=core_off_ids, is_deleted=False)
-                child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization__in=child_dirs.values_list('id', flat=True), is_deleted=False)
-                child_school_names = list(child_schools.values_list('name_ar', flat=True))
-            else:
-                gov_names.append(str(office_id).strip())
-
-            off_exam_ids = StudentExamRegistration.objects.filter(is_deleted=False).filter(
-                Q(student_profile__directorate__fk_governorate__name_ar__in=gov_names) |
-                Q(student_profile__organization__name_ar__in=child_school_names) |
-                Q(student_profile__directorate__fk_governorate_id__in=gov_ids + off_ids)
-            ).values_list('examVersion__exam_id', flat=True).distinct()
-
-            off_q = Q(id__in=off_exam_ids)
-            if gov_ids or off_ids:
-                off_q |= Q(governorate_id__in=gov_ids + off_ids)
-            for g_name in gov_names:
-                off_q |= Q(governorate__name_ar__icontains=g_name)
-
-            qs = qs.filter(off_q)
-
-        # School Filters
-        stage_val = normalize_stage_value(request.query_params.get('stage') or request.query_params.get('stage_id'))
-        if stage_val is not None:
-            qs = qs.filter(
-                Q(class_track__level__stage=stage_val) |
-                Q(subject__class_subjects__class_track__level__stage=stage_val)
-            ).distinct()
-
-        class_track_id = request.query_params.get('class_track')
-        if class_track_id:
-            qs = qs.filter(
-                Q(subject__class_subjects__class_track_id=class_track_id) |
-                Q(class_track_id=class_track_id)
-            ).distinct()
-
-        # University Filters
-        college_id = request.query_params.get('college')
-        if college_id:
-            qs = qs.filter(
-                Q(versions__question_orders__question__lesson__unit__semester_subject__fk_specialization__fk_college_id=college_id) |
-                Q(subject__semester_subjects__fk_specialization__fk_college_id=college_id)
-            )
-
-        dept_id = request.query_params.get('department')
-        if dept_id:
-            qs = qs.filter(
-                Q(versions__question_orders__question__lesson__unit__semester_subject__fk_specialization__fk_section_id=dept_id) |
-                Q(subject__semester_subjects__fk_specialization__fk_section_id=dept_id)
-            )
-
-        spec_id = request.query_params.get('specialization')
-        if spec_id:
-            qs = qs.filter(
-                Q(versions__question_orders__question__lesson__unit__semester_subject__fk_specialization_id=spec_id) |
-                Q(subject__semester_subjects__fk_specialization_id=spec_id)
-            )
-
-        sem_sub_id = request.query_params.get('semester_subject')
-        if sem_sub_id:
-            qs = qs.filter(
-                Q(versions__question_orders__question__lesson__unit__semester_subject_id=sem_sub_id) |
-                Q(subject__semester_subjects__id=sem_sub_id)
-            )
-
-        # Institute Filters
-        inst_field_id = request.query_params.get('institute_field')
-        if inst_field_id:
-            qs = qs.filter(
-                Q(versions__question_orders__question__lesson__unit__institute_subject__field_id=inst_field_id) |
-                Q(subject__institute_subjects__field_id=inst_field_id)
-            )
-
-        inst_system_id = request.query_params.get('institute_education_system')
-        if inst_system_id:
-            qs = qs.filter(
-                Q(versions__question_orders__question__lesson__unit__institute_subject__specialization__education_system_id=inst_system_id) |
-                Q(subject__institute_subjects__specialization__education_system_id=inst_system_id)
-            )
-
-        inst_spec_id = request.query_params.get('institute_specialization')
-        if inst_spec_id:
-            qs = qs.filter(
-                Q(versions__question_orders__question__lesson__unit__institute_subject__specialization_id=inst_spec_id) |
-                Q(subject__institute_subjects__specialization_id=inst_spec_id)
-            )
-
-        inst_sub_id = request.query_params.get('institute_subject')
-        if inst_sub_id:
-            qs = qs.filter(
-                Q(versions__question_orders__question__lesson__unit__institute_subject_id=inst_sub_id) |
-                Q(subject__institute_subjects__id=inst_sub_id)
-            )
-
+        qs, _, _ = apply_exam_linking_filters(qs, request)
         exams = list(qs[:100])
         exam_ids = [e.id for e in exams]
 

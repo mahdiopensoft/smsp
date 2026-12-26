@@ -77,7 +77,7 @@
         <v-col cols="12" sm="6">
           <custom-text-field
             v-model="form.code"
-            label="رمز الهدف (اختياري — يُولّد تلقائياً)"
+            label="رمز الهدف (اختياري — يُولّد تلقائياً)" :max-length="50" :counter="50" :rules="[$max_length(50)]"
           />
         </v-col>
         <v-col cols="12" sm="6">

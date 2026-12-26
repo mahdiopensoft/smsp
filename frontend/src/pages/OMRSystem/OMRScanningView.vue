@@ -17,7 +17,7 @@
     >
       <v-row dense class="align-center">
         <!-- 1. الاختبار والمادة -->
-        <v-col cols="12" sm="6" lg="4">
+        <v-col cols="12" md="6" lg="4">
           <auto-list
             v-model="selectedExamId"
             name="Exam"
@@ -30,8 +30,25 @@
           />
         </v-col>
 
-        <!-- 2. المظروف الامتحاني الحقيقي للاختبار -->
-        <v-col cols="12" sm="6" lg="4">
+        <!-- 2. المركز الامتحاني (لتضييق قائمة المظاريف) -->
+        <v-col cols="12" md="6" lg="4">
+          <auto-list
+            v-model="selectedEnvelopeCenterId"
+            name="LocalTextOption"
+            :objects="envelopeCenterOptions"
+            placeholder="الكل (جميع المراكز)"
+            label="المركز الامتحاني"
+            icon="domain"
+            cols="12"
+            :add="false"
+            :clearable="true"
+            :disabled="!selectedExamId || loadingEnvelopes || envelopeCenterOptions.length <= 1"
+            @update:model-value="onEnvelopeCenterChange"
+          />
+        </v-col>
+
+        <!-- 3. المظروف الامتحاني الحقيقي للاختبار -->
+        <v-col cols="12" md="6" lg="4">
           <auto-list
             v-model="selectedRealEnvelopeId"
             name="LocalTextOption"
@@ -46,8 +63,8 @@
           />
         </v-col>
 
-        <!-- 3. قراءة / بحث سريع بباركود المظروف -->
-        <v-col cols="12" sm="6" lg="2">
+        <!-- 4. قراءة / بحث سريع بباركود المظروف -->
+        <v-col cols="12" sm="6" md="4" lg="3">
           <custom-text-field
             v-model="envelopeBarcodeSearch"
             label="باركود المظروف"
@@ -60,8 +77,8 @@
           />
         </v-col>
 
-        <!-- 4. عدد الغائبين (وفق الحافظة - اختياري) -->
-        <v-col cols="12" sm="6" lg="2">
+        <!-- 5. عدد الغائبين (وفق الحافظة - اختياري) -->
+        <v-col cols="12" sm="6" md="2" lg="2">
           <custom-text-field
             v-model.number="currentEnvelope.absentCount"
             type="number"
@@ -102,7 +119,7 @@
             class="font-weight-regular"
           >
             <v-icon start size="15">mdi-qrcode-scan</v-icon>
-            مسح حر (تحديد تلقائي من QR الورقة)
+            {{ selectedEnvelopeCenterId !== 'all' ? `مركز: ${currentEnvelope.examCenter || 'محدد'}` : 'مسح حر (تحديد تلقائي من QR الورقة)' }}
           </v-chip>
 
           <div v-if="selectedRealEnvelope" class="audit-cell">
@@ -126,7 +143,7 @@
           </div>
 
           <span v-if="realEnvelopes.length > 0" class="text-caption text-medium-emphasis font-mono">
-            ({{ realEnvelopes.length }} مظروف)
+            ({{ filteredRealEnvelopes.length }}<template v-if="selectedEnvelopeCenterId !== 'all'"> / {{ realEnvelopes.length }}</template> مظروف)
           </span>
         </div>
 
@@ -143,7 +160,7 @@
           />
 
           <custom-btn
-            v-if="realEnvelopes.length > 1"
+            v-if="filteredRealEnvelopes.length > 1"
             type="show"
             label="المظروف التالي"
             icon="mdi-arrow-left"
@@ -1196,7 +1213,7 @@ import api from '@/services/omr/client.js'
 import { submissionsAPI, gradebookAPI } from '@/services/omr/endpoints'
 import { examsService } from '@/services/examsService'
 import OMRTelemetryMonitor from './components/OMRTelemetryMonitor.vue'
-import { SCAN_STATUS_LABELS, mapSubmissionToSheet, filterSubmissionsByEnvelope, mergeDisplaySheets, formatFailureLabel } from './utils/omrScanningHydration'
+import { SCAN_STATUS_LABELS, mapSubmissionToSheet, getEnvelopeCenterKey, buildEnvelopeCenterOptions, filterStudentsByCenter, filterSubmissionsByCenterSeats, filterSubmissionsByEnvelope, mergeDisplaySheets, formatFailureLabel } from './utils/omrScanningHydration'
 
 export default {
   name: 'OMRScanningView',
@@ -1224,30 +1241,26 @@ export default {
     // Real Exam Envelopes (PrintEnvelope linkage)
     const loadingEnvelopes = ref(false)
     const realEnvelopes = ref([])
+    const selectedEnvelopeCenterId = ref('all')
     const selectedRealEnvelopeId = ref('__free__')
     const envelopeBarcodeSearch = ref('')
     const allExamRegisteredStudents = ref([])
-
+    const envelopeCenterOptions = computed(() => buildEnvelopeCenterOptions(realEnvelopes.value))
+    const filteredRealEnvelopes = computed(() => {
+      if (!selectedEnvelopeCenterId.value || selectedEnvelopeCenterId.value === 'all') return realEnvelopes.value
+      return realEnvelopes.value.filter((env) => getEnvelopeCenterKey(env) === String(selectedEnvelopeCenterId.value))
+    })
     const selectedRealEnvelope = computed(() => {
       if (!selectedRealEnvelopeId.value || selectedRealEnvelopeId.value === '__free__') return null
       return realEnvelopes.value.find((e) => String(e.id) === String(selectedRealEnvelopeId.value)) || null
     })
-
-    const realEnvelopeOptions = computed(() => {
-      const opts = [
-        { value: '__free__', text: 'مسح حر (تلقائي من QR)' },
-      ]
-      realEnvelopes.value.forEach((env, idx) => {
-        const centerLabel = env.examCenterName || env.exam_center_name || 'مركز'
-        const envCode = env.envelope_code ? ` [${env.envelope_code}]` : ''
-        const seqLabel = env.global_sequence || (idx + 1)
-        opts.push({
-          value: env.id,
-          text: `مظروف ${seqLabel} — ${centerLabel}${envCode} (${env.students_count} طالب)`,
-        })
-      })
-      return opts
-    })
+    const realEnvelopeOptions = computed(() => [
+      { value: '__free__', text: 'مسح حر (تلقائي من QR)' },
+      ...filteredRealEnvelopes.value.map((env, idx) => ({
+        value: env.id,
+        text: `مظروف ${env.global_sequence || (idx + 1)} — ${env.examCenterName || env.exam_center_name || 'مركز'}${env.envelope_code ? ` [${env.envelope_code}]` : ''} (${env.students_count} طالب)`,
+      })),
+    ])
 
     const uploadModalStep = computed(() => {
       if (isGrading.value) return 2
@@ -1795,7 +1808,13 @@ export default {
         savedSubmissions.value = []
       }
     }
-    const scopedSavedSubmissions = computed(() => filterSubmissionsByEnvelope(savedSubmissions.value, selectedRealEnvelope.value))
+    const scopedSavedSubmissions = computed(() => {
+      if (selectedRealEnvelope.value) return filterSubmissionsByEnvelope(savedSubmissions.value, selectedRealEnvelope.value)
+      if (selectedEnvelopeCenterId.value && selectedEnvelopeCenterId.value !== 'all') {
+        return filterSubmissionsByCenterSeats(savedSubmissions.value, registeredStudents.value)
+      }
+      return savedSubmissions.value
+    })
     const displaySheets = computed(() => mergeDisplaySheets(batchResult.value?.sheets, scopedSavedSubmissions.value))
     const actualScannedCount = computed(() => displaySheets.value.length)
     const reconciliationCalculated = computed(() => actualScannedCount.value > 0)
@@ -1958,12 +1977,21 @@ export default {
       scannedSheetsPage.value = page
       scannedSheetsPageSize.value = pageSize
 
+      const q = String(p.search || '').trim().toLowerCase()
       const regSeats = new Set((registeredStudents.value || []).map((s) => String(s.seat_number || '').trim()))
-      const all = (displaySheets.value || []).map((s, idx) => ({
+      let all = (displaySheets.value || []).map((s, idx) => ({
         id: s.id || s.seat_number || s.filename || `scan_${idx}`,
         ...s,
         roster_match: !String(s.error_message || '').includes('MISMATCHED_EXAM') && !String(s.student_name || '').includes('ورقة تابعة لاختبار آخر') && Boolean(s.seat_number && regSeats.has(String(s.seat_number).trim())),
       }))
+      if (q) {
+        all = all.filter((s) =>
+          String(s.seat_number || '').toLowerCase().includes(q)
+          || String(s.student_name || '').toLowerCase().includes(q)
+          || String(s.model_code || '').toLowerCase().includes(q)
+          || String(s.error_message || '').toLowerCase().includes(q)
+        )
+      }
 
       const total = all.length
       const numPages = Math.ceil(total / pageSize) || 1
@@ -2067,13 +2095,26 @@ export default {
         } else {
           registeredStudents.value = [...allExamRegisteredStudents.value]
         }
+      } else if (selectedEnvelopeCenterId.value && selectedEnvelopeCenterId.value !== 'all') {
+        const envs = filteredRealEnvelopes.value
+        registeredStudents.value = filterStudentsByCenter(allExamRegisteredStudents.value, selectedEnvelopeCenterId.value, envs)
+        const e0 = envs[0] || {}
+        Object.assign(currentEnvelope, { examCenter: e0.examCenterName || e0.exam_center_name || '', governorate: e0.governorateName || e0.governorate_name || currentEnvelope.governorate, directorate: e0.directorateName || e0.directorate_name || currentEnvelope.directorate, expectedCount: registeredStudents.value.length, absentCount: 0, hallNumber: `جميع مظاريف المركز (${envs.length})` })
+        generateEnvelopeBarcode()
       } else {
         registeredStudents.value = [...allExamRegisteredStudents.value]
-        currentEnvelope.expectedCount = registeredStudents.value.length
-        currentEnvelope.absentCount = 0
-        currentEnvelope.hallNumber = 'مسح حر'
+        Object.assign(currentEnvelope, { expectedCount: registeredStudents.value.length, absentCount: 0, hallNumber: 'مسح حر' })
         generateEnvelopeBarcode()
       }
+    }
+
+    const onEnvelopeCenterChange = (val) => {
+      selectedEnvelopeCenterId.value = val || 'all'
+      batchResult.value = null
+      if (selectedRealEnvelopeId.value !== '__free__' && !filteredRealEnvelopes.value.some((e) => String(e.id) === String(selectedRealEnvelopeId.value))) {
+        selectedRealEnvelopeId.value = '__free__'
+      }
+      applySelectedRealEnvelope()
     }
 
     const onRealEnvelopeSelect = (val) => {
@@ -2094,8 +2135,10 @@ export default {
           String(e.envelope_code || '').toLowerCase().includes(q) ||
           String(e.examCenterCode || '').toLowerCase() === q
       )
-      if (found && String(selectedRealEnvelopeId.value) !== String(found.id)) {
-        onRealEnvelopeSelect(found.id)
+      if (found) {
+        const cKey = getEnvelopeCenterKey(found)
+        if (selectedEnvelopeCenterId.value !== 'all' && cKey && cKey !== String(selectedEnvelopeCenterId.value)) selectedEnvelopeCenterId.value = cKey
+        if (String(selectedRealEnvelopeId.value) !== String(found.id)) onRealEnvelopeSelect(found.id)
       }
     }
 
@@ -2106,6 +2149,7 @@ export default {
         allExamRegisteredStudents.value = []
         registeredStudents.value = []
         realEnvelopes.value = []
+        selectedEnvelopeCenterId.value = 'all'
         selectedRealEnvelopeId.value = '__free__'
         currentEnvelope.expectedCount = 0
         currentEnvelope.absentCount = 0
@@ -2114,39 +2158,41 @@ export default {
       }
       loadingEnvelopes.value = true
       try {
+        let linkingErrMsg = ''
         const [resp, envRes] = await Promise.all([
-          api.get(`/api/omr/exam-linking/${selectedExamId.value}/`),
+          api.get(`/api/omr/exam-linking/${selectedExamId.value}/`).catch((err) => {
+            linkingErrMsg = err?.response?.data?.message || err?.response?.data?.detail || ''
+            return null
+          }),
           examsService.getExamEnvelopes(selectedExamId.value, { page: 1, page_size: 500, hasPagination: true }).catch(() => ({ results: [] })),
           fetchSavedSubmissions(),
         ])
-        const data = resp.data || {}
-        examDetails.value = data
+        const data = resp?.data || {}
+        examDetails.value = resp ? data : null
         allExamRegisteredStudents.value = data.registered_students || []
         realEnvelopes.value = envRes?.results || []
+        selectedEnvelopeCenterId.value = 'all'
+        if (linkingErrMsg) {
+          coreAlert('warning', { message: linkingErrMsg })
+        }
 
         if (data.exam) {
           if (data.exam.governorate) currentEnvelope.governorate = data.exam.governorate
           if (data.exam.directorate) currentEnvelope.directorate = data.exam.directorate
-          if (data.exam.governorate_id && !filterGovernorate.value) filterGovernorate.value = data.exam.governorate_id
-          if (data.exam.directorate_id && !filterDirectorate.value) filterDirectorate.value = data.exam.directorate_id
         }
         if (allExamRegisteredStudents.value.length > 0) {
           const first = allExamRegisteredStudents.value[0]
           if (first.school_name) currentEnvelope.examCenter = first.school_name
-          if (first.school_id && !filterOrganization.value) filterOrganization.value = first.school_id
           if (first.governorate && !currentEnvelope.governorate) currentEnvelope.governorate = first.governorate
           if (first.directorate && !currentEnvelope.directorate) currentEnvelope.directorate = first.directorate
         }
 
-        // Auto-select first real envelope if available, otherwise free scan
-        if (realEnvelopes.value.length > 0) {
-          selectedRealEnvelopeId.value = realEnvelopes.value[0].id
-        } else {
-          selectedRealEnvelopeId.value = '__free__'
-        }
+        // Default to showing all sheets for the exam instead of hiding sheets outside env[0]
+        selectedRealEnvelopeId.value = '__free__'
         applySelectedRealEnvelope()
+        activeConsoleTab.value = displaySheets.value.length > 0 ? 'scanned' : 'roster'
       } catch (err) {
-        console.error('Failed to load real exam details:', err)
+        coreAlert('errorData', { message: err?.response?.data?.message || 'تعذر تحميل بيانات الاختبار والأوراق المصححة' })
       } finally {
         loadingEnvelopes.value = false
       }
@@ -2179,6 +2225,7 @@ export default {
       batchFiles.value = []
       gradingError.value = null
       isCommitted.value = false
+      selectedEnvelopeCenterId.value = 'all'
       activeConsoleTab.value = 'roster'
       await fetchExamDetails()
     }
@@ -2439,10 +2486,10 @@ export default {
 
     // Next Envelope Transition (advances to next REAL PrintEnvelope in the exam!)
     const prepareNextEnvelope = () => {
-      if (realEnvelopes.value.length > 0) {
-        const idx = realEnvelopes.value.findIndex((e) => String(e.id) === String(selectedRealEnvelopeId.value))
-        const nextIdx = idx >= 0 && idx + 1 < realEnvelopes.value.length ? idx + 1 : 0
-        onRealEnvelopeSelect(realEnvelopes.value[nextIdx].id)
+      if (filteredRealEnvelopes.value.length > 0) {
+        const idx = filteredRealEnvelopes.value.findIndex((e) => String(e.id) === String(selectedRealEnvelopeId.value))
+        const nextIdx = idx >= 0 && idx + 1 < filteredRealEnvelopes.value.length ? idx + 1 : 0
+        onRealEnvelopeSelect(filteredRealEnvelopes.value[nextIdx].id)
         return
       }
       const match = currentEnvelope.hallNumber.match(/\d+/)
@@ -2728,6 +2775,10 @@ export default {
       uploadModalStep,
       loadingEnvelopes,
       realEnvelopes,
+      selectedEnvelopeCenterId,
+      envelopeCenterOptions,
+      filteredRealEnvelopes,
+      onEnvelopeCenterChange,
       selectedRealEnvelopeId,
       selectedRealEnvelope,
       realEnvelopeOptions,

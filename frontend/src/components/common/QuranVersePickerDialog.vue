@@ -130,11 +130,11 @@
                 v-model.number="mushafPage"
                 type="number"
                 min="1"
-                max="604"
+                max="604" :rules="[(v) => !v || (Number(v) >= 1 && Number(v) <= 604) || '1–604']"
                 label="رقم صفحة المصحف (1–604)"
                 variant="outlined"
                 density="compact"
-                hide-details
+                hide-details="auto"
               />
             </v-col>
             <v-col cols="4" sm="4" class="d-flex gap-1">

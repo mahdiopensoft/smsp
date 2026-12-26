@@ -102,7 +102,7 @@
               <v-col cols="12" md="6">
                 <v-text-field
                   v-model="form.name"
-                  label="اسم مسار الاعتماد *"
+                  label="اسم مسار الاعتماد *" :maxlength="200" :counter="200" :rules="[$max_length(200)]"
                   placeholder="مثال: مسار اعتماد أسئلة الكيمياء (3 محكّمين)"
                   variant="outlined"
                   density="compact"
@@ -292,7 +292,7 @@
                   <v-col cols="12" md="4">
                     <v-text-field
                       v-model="st.name"
-                      label="مسمى المرحلة / المحكّم *"
+                      label="مسمى المرحلة / المحكّم *" :maxlength="150" :counter="150" :rules="[$max_length(150)]"
                       placeholder="مثال: المحكّم العلمي"
                       variant="outlined"
                       density="compact"
@@ -413,7 +413,7 @@
           <v-col cols="12" sm="6">
             <v-text-field
               v-model="newUserForm.first_name"
-              label="الاسم الأول *"
+              label="الاسم الأول *" :maxlength="150" :counter="150" :rules="[$max_length(150)]"
               variant="outlined"
               density="compact"
               hide-details="auto"
@@ -423,7 +423,7 @@
           <v-col cols="12" sm="6">
             <v-text-field
               v-model="newUserForm.last_name"
-              label="اللقب / الاسم الأخير"
+              label="اللقب / الاسم الأخير" :maxlength="150" :counter="150" :rules="[$max_length(150)]"
               variant="outlined"
               density="compact"
               hide-details="auto"
@@ -433,7 +433,7 @@
           <v-col cols="12" sm="6">
             <v-text-field
               v-model="newUserForm.username"
-              label="اسم المستخدم للدخول *"
+              label="اسم المستخدم للدخول *" :maxlength="150" :counter="150" :rules="[$max_length(150)]"
               placeholder="reviewer_chem1"
               variant="outlined"
               density="compact"

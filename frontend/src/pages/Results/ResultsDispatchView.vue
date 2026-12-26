@@ -48,6 +48,16 @@
           <span class="cell-value font-mono">{{ summary.avg_grade || 0 }}</span>
         </div>
       </div>
+
+      <v-alert
+        v-if="appliedExamId && summary && !summary.total"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mt-3 text-caption"
+      >
+        لا توجد درجات مرصودة لهذا الاختبار بعد. يرجى إتمام الرصد أولاً من شاشة «رصد الدرجات» لتظهر هنا بيانات الاعتماد والترحيل.
+      </v-alert>
     </div>
 
     <div class="results-card pa-3">
@@ -311,9 +321,15 @@ export default {
     },
     async getData(params = this.$params) {
       const extra = this.appliedExamId ? { exam: this.appliedExamId } : {}
-      const res = await resultsService.listPaged('dispatch-batches/', params, extra)
-      this.items = res?.data || resultsService.emptyPage()
-      return res
+      try {
+        const res = await resultsService.listPaged('dispatch-batches/', params, extra)
+        this.items = res?.data || resultsService.emptyPage()
+        return res
+      } catch (err) {
+        this.items = resultsService.emptyPage()
+        this.$alert('error', { title: 'تعذر تحميل الدفعات', message: extractApiError(err) })
+        return { data: this.items }
+      }
     },
   },
 }

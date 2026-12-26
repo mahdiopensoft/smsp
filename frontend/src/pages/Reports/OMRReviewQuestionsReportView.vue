@@ -150,9 +150,15 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, getCurrentInstance } from 'vue'
 import { reportsService } from '@/services/reportsService'
 import { useReportPagination } from '@/composables/useReportPagination'
+
+const instance = getCurrentInstance()
+const coreAlert = (type, payload = {}) => {
+  const fn = instance?.appContext?.config?.globalProperties?.$alert
+  if (typeof fn === 'function') fn(type, payload)
+}
 
 const {
   loading,
@@ -223,7 +229,7 @@ const buildParams = () => {
   if (filterVersion.value) p.version = filterVersion.value
   if (filterReviewPriority.value) p.review_priority = filterReviewPriority.value
   if (filterBubbleState.value) p.bubble_state = filterBubbleState.value
-  if (filterIsManuallyOverridden.value !== '') {
+  if (filterIsManuallyOverridden.value === 'true' || filterIsManuallyOverridden.value === 'false') {
     p.is_manually_overridden = filterIsManuallyOverridden.value
   }
   return p
@@ -244,7 +250,8 @@ const applyFilters = async (tableParams = {}) => {
     const res = await reportsService.getOMRReviewQuestionsReport(query)
     setResponse(res)
   } catch (e) {
-    console.error(e)
+    setResponse({ results: [], count: 0 })
+    coreAlert('errorData', { message: e?.response?.data?.message || e?.response?.data?.detail || 'تعذر تحميل تقرير الأسئلة التي تحتاج مراجعة' })
   } finally {
     loading.value = false
   }

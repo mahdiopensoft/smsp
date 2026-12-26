@@ -160,7 +160,7 @@
               label="فلترة"
               color="primary"
               class="font-weight-bold px-6 mb-6"
-              :click="() => onExamSelected(selectedExamId)"
+              :click="applyExamFilter"
             />
             <custom-btn
               icon="filter-off"
@@ -318,6 +318,16 @@
           style="display: none"
           @change="onReplaceFileSelected"
         />
+        <!-- Hidden Replace Full Model Folder Input (Excel + Companion Images) -->
+        <input
+          ref="replaceFolderInput"
+          type="file"
+          webkitdirectory
+          directory
+          multiple
+          style="display: none"
+          @change="onReplaceFolderSelected"
+        />
 
         <!-- Unified Models Table (Scales cleanly from 2 to 100+ models) -->
         <div class="main-card rounded-2xl overflow-hidden mb-6">
@@ -360,8 +370,13 @@
                 />
               </div>
             </template>
-            <template v-slot:item-slot="{ item, key }">
-              <template v-if="key === 'versionCode'">
+            <template v-slot:item-slot="{ item, key, index }">
+              <template v-if="key === 'numbering'">
+                <span class="font-mono text-caption text-medium-emphasis">
+                  {{ ((versionsPage - 1) * versionsPerPage) + index + 1 }}
+                </span>
+              </template>
+              <template v-else-if="key === 'versionCode'">
                 <span
                   class="font-weight-black font-mono text-primary cursor-pointer"
                   @click="openPreviewModal(item)"
@@ -485,31 +500,17 @@
               </template>
               <template v-else-if="key === 'actions'">
                 <div class="d-flex align-center justify-center">
-                  <div
+                  <custom-btn
                     v-if="!exam.is_approved && item.status === 'committed'"
-                    class="d-inline-flex align-center gap-1 pa-1 rounded-lg border border-slate-200 bg-slate-50"
-                  >
-                    <custom-btn
-                      type="show"
-                      label="قبول"
-                      icon=""
-                      color="success"
-                      variant="flat"
-                      class="font-weight-bold px-3"
-                      :loading="approvingExam"
-                      :click="() => { approveConfirmDialog = true }"
-                    />
-                    <custom-btn
-                      type="show"
-                      label="تراجع"
-                      icon="mdi-close"
-                      color="error"
-                      variant="outlined"
-                      class="font-weight-bold px-3"
-                      :loading="rollbackLoading"
-                      :click="() => { openRollbackBatchDialog(item) }"
-                    />
-                  </div>
+                    type="show"
+                    label="تراجع"
+                    icon="mdi-close"
+                    color="error"
+                    variant="outlined"
+                    class="font-weight-bold px-3"
+                    :loading="rollbackLoading"
+                    :click="() => { openRollbackBatchDialog(item) }"
+                  />
                   <span v-else class="text-caption text-medium-emphasis">—</span>
                 </div>
               </template>
@@ -1077,6 +1078,7 @@
 
 <script>
 import { examsService } from '@/services/examsService'
+import { pickDirectoryFiles, triggerWebkitDirectoryInput } from '@/utils/directoryPicker'
 import { parseScientificMarkup, ensureKaTeXLoaded } from '@/utils/scientificRenderer'
 import settings from '../../../settings'
 import ExamPrintQuestionsView from './ExamPrintQuestionsView.vue'
@@ -1208,7 +1210,16 @@ export default {
     },
 
     filteredVersions() {
-      const versions = (this.exam?.versions || []).map((v, idx) => ({ ...v, _index: idx }))
+      const naturalSort = (a, b) => {
+        const ca = String(a?.versionCode || '')
+        const cb = String(b?.versionCode || '')
+        const cmp = ca.localeCompare(cb, undefined, { numeric: true, sensitivity: 'base' })
+        if (cmp !== 0) return cmp
+        return Number(a?.sequence_order || 0) - Number(b?.sequence_order || 0)
+      }
+      const versions = [...(this.exam?.versions || [])]
+        .sort(naturalSort)
+        .map((v, idx) => ({ ...v, _index: idx }))
       const q = (this.versionSearch || '').trim().toLowerCase()
       if (!q) return versions
       return versions.filter(v => {
@@ -1482,9 +1493,14 @@ export default {
       if (!this.exam?.is_approved) {
         if (this.isImportedModels) {
           actions.push({
-            title_ar: 'استبدال ملف النموذج (Excel)',
-            title_en: 'Replace Model Excel',
+            title_ar: 'استبدال النموذج (ملف Excel / ZIP)',
+            title_en: 'Replace Model Excel or ZIP',
             click: () => this.triggerReplaceModel(item),
+          })
+          actions.push({
+            title_ar: 'استبدال النموذج (مجلد كامل مع الصور)',
+            title_en: 'Replace Model Folder',
+            click: () => this.triggerReplaceModelFolder(item),
           })
         } else {
           actions.push({
@@ -1635,7 +1651,7 @@ export default {
       })
     },
 
-    // ── REPLACE SINGLE MODEL EXCEL ───────────────────
+    // ── REPLACE SINGLE MODEL (EXCEL / ZIP / FOLDER) ──
     triggerReplaceModel(version) {
       this.targetReplaceVersion = version
       if (this.$refs.replaceFileInput) {
@@ -1644,21 +1660,35 @@ export default {
       }
     },
 
-    async onReplaceFileSelected(event) {
-      const file = event.target?.files?.[0]
-      if (!file || !this.targetReplaceVersion || !this.exam?.id) return
+    async triggerReplaceModelFolder(version) {
+      this.targetReplaceVersion = version
+      const picked = await pickDirectoryFiles()
+      if (picked === null) {
+        triggerWebkitDirectoryInput(this.$refs.replaceFolderInput)
+        return
+      }
+      if (!picked.length) {
+        this.targetReplaceVersion = null
+        return
+      }
+      const fd = new FormData()
+      picked.forEach(({ file, relativePath }) => {
+        fd.append('files', file)
+        fd.append('relative_paths', relativePath || file.name)
+      })
+      await this.submitReplaceFormData(fd, version)
+    },
 
-      this.replacingVersionId = this.targetReplaceVersion.id
+    async submitReplaceFormData(fd, version) {
+      this.replacingVersionId = version.id
       try {
-        const fd = new FormData()
-        fd.append('file', file)
-        await examsService.replaceReadyModelVersion(this.exam.id, this.targetReplaceVersion.id, fd)
+        const res = await examsService.replaceReadyModelVersion(this.exam.id, version.id, fd)
         await this.refreshExamDetails()
         if (this.$alert) {
-          this.$alert('success', { message: `تم استبدال ملف نموذج ${this.targetReplaceVersion.versionCode} بنجاح` })
+          this.$alert('success', { message: res?.message || `تم استبدال ملف نموذج ${version.versionCode} بنجاح` })
         }
       } catch (err) {
-        const msg = err?.response?.data?.message || err?.response?.data?.error || err?.response?.data?.detail || 'فشل استبدال ملف النموذج. تأكد من سلامة بيانات ملف Excel.'
+        const msg = err?.response?.data?.message || err?.response?.data?.error || err?.response?.data?.detail || 'فشل استبدال ملف النموذج. تأكد من سلامة بيانات الملف.'
         if (this.$alert) {
           this.$alert('errorData', { message: msg })
         }
@@ -1666,6 +1696,25 @@ export default {
         this.replacingVersionId = null
         this.targetReplaceVersion = null
       }
+    },
+
+    async onReplaceFileSelected(event) {
+      const file = event.target?.files?.[0]
+      if (!file || !this.targetReplaceVersion || !this.exam?.id) return
+      const fd = new FormData()
+      fd.append('file', file)
+      await this.submitReplaceFormData(fd, this.targetReplaceVersion)
+    },
+
+    async onReplaceFolderSelected(event) {
+      const fileList = Array.from(event.target?.files || [])
+      if (!fileList.length || !this.targetReplaceVersion || !this.exam?.id) return
+      const fd = new FormData()
+      fileList.forEach(file => {
+        fd.append('files', file)
+        fd.append('relative_paths', file.webkitRelativePath || file.name)
+      })
+      await this.submitReplaceFormData(fd, this.targetReplaceVersion)
     },
 
     // ── APPROVE & FREEZE SHA-256 ─────────────────────
@@ -1956,6 +2005,16 @@ export default {
     },
 
     // ── HELPERS ──────────────────────────────────────
+    applyExamFilter() {
+      if (!this.selectedExamId) {
+        if (this.$alert) {
+          this.$alert('warning', { message: 'يرجى اختيار اختبار أولاً قبل الضغط على فلترة.' })
+        }
+        return
+      }
+      this.onExamSelected(this.selectedExamId)
+    },
+
     onExamSelected(val) {
       if (val) {
         const id = typeof val === 'object' ? (val.id || val.value) : val

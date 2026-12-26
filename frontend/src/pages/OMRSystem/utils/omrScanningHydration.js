@@ -70,6 +70,52 @@ export function mapSubmissionToSheet(sub) {
   }
 }
 
+export function getEnvelopeCenterKey(env) {
+  return String(env?.exam_center_id || env?.examCenterCode || env?.examCenterName || env?.exam_center_name || '')
+}
+
+export function buildEnvelopeCenterOptions(envelopes) {
+  const map = new Map()
+  ;(Array.isArray(envelopes) ? envelopes : []).forEach((env) => {
+    const key = getEnvelopeCenterKey(env)
+    if (!key || map.has(key)) return
+    const name = env.examCenterName || env.exam_center_name || 'مركز غير محدد'
+    const code = env.examCenterCode || env.exam_center_code || ''
+    map.set(key, { value: key, code, text: code ? `${name} (${code})` : name })
+  })
+  const sorted = [...map.values()].sort((a, b) => (a.code || a.text).localeCompare(b.code || b.text, 'ar'))
+  return [{ value: 'all', text: 'الكل (جميع المراكز)' }, ...sorted.map(({ value, text }) => ({ value, text }))]
+}
+
+export function filterStudentsByCenter(students, centerKey, centerEnvelopes = []) {
+  const all = Array.isArray(students) ? students : []
+  if (!centerKey || centerKey === 'all') return all
+  const key = String(centerKey)
+  const envNames = new Set(
+    (Array.isArray(centerEnvelopes) ? centerEnvelopes : [])
+      .map((e) => String(e.examCenterName || e.exam_center_name || '').trim())
+      .filter(Boolean)
+  )
+  return all.filter((st) => {
+    if (st?.exam_center_id != null && st.exam_center_id !== '') {
+      return String(st.exam_center_id) === key
+    }
+    const stCode = String(st?.center_code || '').trim()
+    const stName = String(st?.center_name || st?.school_name || '').trim()
+    return Boolean((stCode && stCode === key) || (stName && (stName === key || envNames.has(stName))))
+  })
+}
+
+export function filterSubmissionsByCenterSeats(submissions, centerStudents) {
+  const all = Array.isArray(submissions) ? submissions : []
+  const seatSet = new Set(
+    (Array.isArray(centerStudents) ? centerStudents : [])
+      .map((s) => String(s?.seat_number || '').trim())
+      .filter(Boolean)
+  )
+  return seatSet.size > 0 ? all.filter((s) => seatSet.has(String(s?.seat_number || '').trim())) : []
+}
+
 export function filterSubmissionsByEnvelope(submissions, env) {
   const all = Array.isArray(submissions) ? submissions : []
   if (!env) return all

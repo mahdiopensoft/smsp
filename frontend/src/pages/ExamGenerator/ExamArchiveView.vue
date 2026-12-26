@@ -1470,28 +1470,9 @@ export default {
     },
 
     subjectFilterParam() {
-      const p = {}
-      if (this.filterInstitutionType && this.filterInstitutionType !== 'all') {
-        p.institution_type = this.filterInstitutionType
-      }
-      if (this.filterInstitutionType === 'school') {
-        if (this.filterClassTrack) {
-          p.class_track = this.filterClassTrack
-        } else if (this.filterStage) {
-          p.stage = this.filterStage
-        }
-      } else if (this.filterInstitutionType === 'university') {
-        if (this.filterSemesterSubject) {
-          p.semester_subject = this.filterSemesterSubject
-        } else if (this.filterSpecialization) {
-          p.specialization = this.filterSpecialization
-        } else if (this.filterDepartment) {
-          p.department = this.filterDepartment
-        } else if (this.filterCollege) {
-          p.college = this.filterCollege
-        }
-      }
-      return Object.keys(p).length > 0 ? p : null
+      if (this.filterClassTrack) return { class_track: this.filterClassTrack }
+      if (this.filterStage) return { stage: this.filterStage }
+      return undefined
     },
 
     modelSelectorItems() {

@@ -183,8 +183,15 @@ export default function dataList(param) {
       value: "value",
       title: "title",
     },
+    ExamHubCenter: {
+      label: "المركز الامتحاني",
+      icon: "office-building-marker-outline",
+      method: () => [],
+      value: "value",
+      title: "title",
+    },
     ExamHubSchool: {
-      label: "المدرسة / المركز",
+      label: "المدرسة",
       icon: "school-outline",
       method: () => [],
       value: "value",

@@ -123,7 +123,7 @@ def serialize_student_approval_detail(student, request=None):
             'birth_governorate_id': birth_gov_id,
             'fk_directorate': student.directorate_id,
             'nationality_id': student.nationality_id,
-            'fk_religion': student.religion_fk_id,
+            'religion': student.religion or '',
             'phone_number': student.phone_number or '',
             'home_number': student.home_number or '',
             'address': student.address or '',

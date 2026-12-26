@@ -87,7 +87,7 @@
           <v-row dense>
             <custom-text-field
               v-model="form.name"
-              label="اسم القالب المعاير *"
+              label="اسم القالب المعاير *" :max-length="255" :counter="255" :rules="[$max_length(255)]"
               placeholder="مثال: ورقة إجابة الصف التاسع — اللغة الإنجليزية (50 سؤال)"
               icon="file-certificate-outline"
               cols="12"
@@ -95,7 +95,7 @@
 
             <custom-text-field
               v-model="form.version"
-              label="الإصدار"
+              label="الإصدار" :max-length="20" :counter="20" :rules="[$max_length(20)]"
               placeholder="1.0"
               icon="tag-outline"
               cols="4"

@@ -213,8 +213,8 @@
                     </div>
 
                     <v-row dense class="mb-3">
-                      <custom-text-field v-model="exam.title" cols="12" label="عنوان الاختبار الرسمي" icon="text"
-                        :rules="[rules.required]" />
+                      <custom-text-field v-model="exam.title" cols="12" label="عنوان الاختبار الرسمي" icon="text" :max-length="255" :counter="255"
+                        :rules="[rules.required, $max_length(255)]" />
 
                       <v-col cols="12" md="6">
                         <v-text-field
@@ -411,7 +411,7 @@
                             <v-col cols="12" md="4">
                               <v-text-field
                                 v-model="group.name"
-                                label="اسم / مسمى المجموعة"
+                                label="اسم / مسمى المجموعة" :maxlength="100" :counter="100" :rules="[$max_length(100)]"
                                 :placeholder="'المجموعة ' + (gIdx + 1)"
                                 variant="outlined"
                                 density="compact"

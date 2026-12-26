@@ -62,7 +62,7 @@
             { text: 'أي دقة', value: '' },
             { text: 'أعلى من 90%', value: '0.90' },
             { text: 'أعلى من 80%', value: '0.80' },
-            { text: 'أقل من 80%', value: '0.79' }
+            { text: 'أقل من 80%', value: 'lt_0.80' }
           ]"
           cols="3"
           label="الحد الأدنى للثقة"
@@ -128,9 +128,15 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, getCurrentInstance } from 'vue'
 import { reportsService } from '@/services/reportsService'
 import { useReportPagination } from '@/composables/useReportPagination'
+
+const instance = getCurrentInstance()
+const coreAlert = (type, payload = {}) => {
+  const fn = instance?.appContext?.config?.globalProperties?.$alert
+  if (typeof fn === 'function') fn(type, payload)
+}
 
 const {
   loading,
@@ -178,7 +184,8 @@ const buildParams = () => {
   if (filterExam.value) p.exam = filterExam.value
   if (filterVersion.value) p.version = filterVersion.value
   if (filterStatus.value) p.status = filterStatus.value
-  if (filterConfidenceMin.value) p.confidence_min = filterConfidenceMin.value
+  if (filterConfidenceMin.value === 'lt_0.80') p.confidence_max = '0.80'
+  else if (filterConfidenceMin.value) p.confidence_min = filterConfidenceMin.value
   return p
 }
 
@@ -197,7 +204,8 @@ const applyFilters = async (tableParams = {}) => {
     const res = await reportsService.getOMRResultsReport(query)
     setResponse(res)
   } catch (e) {
-    console.error(e)
+    setResponse({ results: [], count: 0 })
+    coreAlert('errorData', { message: e?.response?.data?.message || e?.response?.data?.detail || 'تعذر تحميل تقرير نتائج التصحيح الآلي' })
   } finally {
     loading.value = false
   }

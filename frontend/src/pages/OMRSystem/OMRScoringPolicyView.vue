@@ -388,11 +388,17 @@ const switchAiDevice = async (mode: 'gpu' | 'cpu' | 'auto') => {
   try {
     const { data } = await api.post('/api/omr/ai-device/', { device: mode })
     if (data?.hardware) Object.assign(aiHardware, data.hardware)
-    feedback.type = 'success'
-    feedback.text = data?.message || 'تم تبديل معالج الذكاء الاصطناعي بنجاح.'
+    if (data?.hardware?.error) {
+      feedback.type = 'info'
+      feedback.text = `${data?.message || 'تم التحويل إلى المعالج المركزي (CPU).'} — ${data.hardware.error}`
+    } else {
+      feedback.type = 'success'
+      feedback.text = data?.message || 'تم تبديل معالج الذكاء الاصطناعي بنجاح.'
+    }
   } catch (err: any) {
+    const respData = err?.response?.data
     feedback.type = 'error'
-    feedback.text = err?.response?.data?.error || 'تعذر تبديل معالج الذكاء الاصطناعي.'
+    feedback.text = respData?.error || respData?.message || respData?.detail || err?.message || 'تعذر تبديل معالج الذكاء الاصطناعي.'
   } finally {
     switchingDevice.value = false
     pendingDevice.value = ''

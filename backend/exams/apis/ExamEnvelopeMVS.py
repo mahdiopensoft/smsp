@@ -651,6 +651,62 @@ class ExamEnvelopeMVS(AllMVS):
             'pagination': pagination,
         })
 
+    @action(detail=True, methods=['post'], url_path='vector-pdf')
+    def vector_pdf(self, request, pk=None):
+        """
+        Render envelope HTML/CSS into a fast, crisp Vector PDF via server-side Playwright/Chromium.
+        Returns application/pdf bytes directly (cached by SHA-256 hash).
+        """
+        from urllib.parse import quote
+        from django.http import HttpResponse
+        from exams.services.envelope_vector_pdf import render_html_to_vector_pdf
+
+        if not ExamPrintEnvelope.objects.filter(pk=pk, is_deleted=False).exists():
+            return Response({'success': False, 'message': 'المظروف غير موجود'}, status=status.HTTP_404_NOT_FOUND)
+
+        body_html = request.data.get('html') or ''
+        templates = request.data.get('templates')
+        roster = request.data.get('roster')
+        extra_css = request.data.get('extra_css') or ''
+        title = request.data.get('title') or f'envelope_{pk}'
+        filename = (request.data.get('filename') or f'envelope_{pk}.pdf').strip()
+        if not filename.lower().endswith('.pdf'):
+            filename += '.pdf'
+        width_mm = request.data.get('width_mm')
+        height_mm = request.data.get('height_mm')
+        try:
+            w_val = float(width_mm) if width_mm else None
+            h_val = float(height_mm) if height_mm else None
+        except (ValueError, TypeError):
+            w_val = h_val = None
+
+        try:
+            if templates and roster:
+                from exams.services.envelope_template_stamper import assemble_envelope_html_from_templates
+                body_html = assemble_envelope_html_from_templates(
+                    templates=templates,
+                    roster=roster,
+                    report_start_html=request.data.get('report_start_html') or '',
+                    report_end_html=request.data.get('report_end_html') or '',
+                )
+            pdf_bytes = render_html_to_vector_pdf(
+                body_html=body_html,
+                extra_css=extra_css,
+                title=title,
+                width_mm=w_val,
+                height_mm=h_val,
+            )
+        except ValueError as exc:
+            return Response({'success': False, 'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except RuntimeError as exc:
+            return Response({'success': False, 'message': str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+        resp = HttpResponse(pdf_bytes, content_type='application/pdf')
+        encoded_name = quote(filename)
+        resp['Content-Disposition'] = f"inline; filename=\"envelope_{pk}.pdf\"; filename*=UTF-8''{encoded_name}"
+        resp['X-PDF-Engine'] = 'playwright-vector'
+        return resp
+
     @action(detail=True, methods=['post'], url_path='mark-printed')
     def mark_printed(self, request, pk=None):
         """

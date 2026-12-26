@@ -286,7 +286,7 @@
         <v-col cols="12" md="6">
           <v-text-field
             v-model="formData.name"
-            label="عنوان جدول المواصفات *"
+            label="عنوان جدول المواصفات *" :maxlength="255" :counter="255" :rules="[$max_length(255)]"
             variant="outlined"
             density="compact"
             hide-details="auto"

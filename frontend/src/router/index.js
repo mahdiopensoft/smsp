@@ -3,6 +3,7 @@
 import { createRouter, createWebHistory } from "vue-router/auto";
 
 import shared from "external-components";
+import { state } from "../store/state";
 import LogIn from "@/pages/UserManagment/LogIn/LogIn.vue";
 import index from "../pages/index.vue";
 import DashBoard from "../pages/DashBoard/DashBoard.vue";
@@ -190,5 +191,16 @@ const router = createRouter({
 });
 
 shared.routers(router);
+
+// Workaround without modifying Core (shared-project-v4/src/router/index.js:17):
+// Core only sets `state.current_system` when it is falsy, so cross-system
+// redirects (e.g. question-bank-import [sys 1] -> exams-models [sys 3]) leave
+// SideBar stuck on the previous system.
+router.afterEach((to) => {
+  const targetSys = to?.meta?.system;
+  if (targetSys && state.current_system !== targetSys) {
+    state.current_system = targetSys;
+  }
+});
 
 export default router;

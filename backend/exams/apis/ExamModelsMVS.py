@@ -271,6 +271,52 @@ class ExamModelsMVS(AllMVS):
             "questions": questions_data,
         })
 
+    @action(detail=True, methods=['post'], url_path='versions-questions-bulk')
+    def versions_questions_bulk(self, request, pk=None):
+        """
+        Load ordered questions and options for multiple ExamVersions in ONE request
+        (avoids 25+ parallel HTTP calls when opening an envelope packet dialog).
+        """
+        raw_ids = request.data.get('version_ids') or request.data.get('versionIds') or []
+        if not isinstance(raw_ids, list) or not raw_ids:
+            return Response({"success": False, "message": "يجب تحديد قائمة النماذج"}, status=status.HTTP_400_BAD_REQUEST)
+
+        version_ids = [int(v) for v in raw_ids if str(v).isdigit()]
+        if not version_ids:
+            return Response({"success": False, "message": "معرفات النماذج غير صالحة"}, status=status.HTTP_400_BAD_REQUEST)
+
+        valid_ids = set(
+            ExamVersion.objects.filter(id__in=version_ids, exam_id=pk, is_deleted=False).values_list('id', flat=True)
+        )
+        if not valid_ids:
+            return Response({"success": True, "versions": {}})
+
+        active_options_prefetch = Prefetch(
+            'question__options',
+            queryset=Answer.objects.filter(is_deleted=False).order_by('order_index', 'id'),
+        )
+        all_orders = (
+            ExamQuestionOrder.objects.filter(examVersion_id__in=valid_ids, is_deleted=False)
+            .select_related('question', 'question__lesson__unit', 'question__school_lesson__unit')
+            .prefetch_related(active_options_prefetch)
+            .order_by('examVersion_id', 'orderIndex', 'id')
+        )
+        grouped = {vid: [] for vid in valid_ids}
+        for qo in all_orders:
+            grouped[qo.examVersion_id].append(qo)
+
+        versions_map = {}
+        for vid, q_orders in grouped.items():
+            questions_data, total_marks = self._serialize_version_questions(q_orders)
+            versions_map[str(vid)] = {
+                "version_id": vid,
+                "questions_count": len(questions_data),
+                "total_marks": total_marks,
+                "questions": questions_data,
+            }
+
+        return Response({"success": True, "versions": versions_map})
+
     @action(detail=False, methods=['post'], url_path='shuffle')
     def shuffle_version(self, request):
         """

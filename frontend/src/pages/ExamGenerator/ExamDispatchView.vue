@@ -610,7 +610,7 @@
             <custom-text-field
               v-model="dispatchForm.title"
               cols="12"
-              label="مسمى مهمة التصدير والجدولة"
+              label="مسمى مهمة التصدير والجدولة" :max-length="255" :counter="255" :rules="[$max_length(255)]"
               placeholder="مثال: تصدير الاختبار النصفي الموحد - الرياضيات"
               icon="format-title"
             />

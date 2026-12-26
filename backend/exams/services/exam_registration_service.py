@@ -421,7 +421,7 @@ def register_students_for_exam(exam, user=None):
             committee_id=committee_id,
             seatNumber=seat_number,
             secretNumber=secret_number,
-            isPresent=False,
+            isPresent=None,
         ))
 
     if registrations_to_create:

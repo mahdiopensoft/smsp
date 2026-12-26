@@ -52,18 +52,18 @@
               <v-col cols="12">
                 <v-text-field
                   v-model="formData.name"
-                  label="الاسم الكامل"
+                  label="الاسم الكامل" :maxlength="150" :counter="150"
                   prepend-inner-icon="mdi-account"
-                  :rules="[rules.required]"
+                  :rules="[rules.required, $max_length(150)]"
                   variant="outlined"
                 />
               </v-col>
               <v-col cols="12">
                 <v-text-field
                   v-model="formData.email"
-                  label="البريد الإلكتروني"
+                  label="البريد الإلكتروني" :maxlength="254" :counter="254"
                   prepend-inner-icon="mdi-email"
-                  :rules="[rules.required, rules.email]"
+                  :rules="[rules.required, rules.email, $max_length(254)]"
                   variant="outlined"
                   type="email"
                 />

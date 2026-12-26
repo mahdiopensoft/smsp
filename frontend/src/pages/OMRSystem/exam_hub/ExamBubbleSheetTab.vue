@@ -120,7 +120,7 @@
               <custom-text-field
                 v-model="customCenterName"
                 cols="4"
-                label="اسم المركز الامتحاني / المدرسة"
+                label="اسم المركز الامتحاني / المدرسة" :max-length="100" :counter="100" :rules="[$max_length(100)]"
                 icon="school-outline"
                 :placeholder="activeExam?.directorate || 'المركز الامتحاني الرئيسي'"
               />
@@ -141,7 +141,7 @@
               <custom-text-field
                 v-model="customStageTitle"
                 cols="6"
-                label="عنوان الاختبار والمرحلة"
+                label="عنوان الاختبار والمرحلة" :max-length="100" :counter="100" :rules="[$max_length(100)]"
                 icon="text-box-outline"
                 :placeholder="activeExam?.title || 'اختبار الشهادة العامة'"
               />

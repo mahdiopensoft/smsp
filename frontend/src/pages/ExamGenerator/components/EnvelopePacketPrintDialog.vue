@@ -147,7 +147,7 @@
             <div class="toolbar-cluster">
               <custom-btn
                 type="show"
-                :label="exportingBatchPdf ? `تجهيز PDF (${pdfProgressText})...` : `تنزيل PDF (${effectivePdfCount})`"
+                :label="exportingBatchPdf ? (printPhaseText || `تجهيز PDF (${pdfProgressText})...`) : `تنزيل PDF (${effectivePdfCount})`"
                 icon="mdi-file-pdf-box"
                 color="secondary"
                 variant="outlined"
@@ -158,7 +158,7 @@
               />
               <custom-btn
                 type="add"
-                :label="printingAll ? 'جاري التجهيز...' : `طباعة الحزمة (${students.length} ورقة)`"
+                :label="printingAll ? (printPhaseText || 'جاري التجهيز...') : `طباعة الحزمة (${students.length} ورقة)`"
                 icon="mdi-printer-outline"
                 color="primary"
                 class="font-weight-bold"
@@ -166,6 +166,16 @@
                 :disabled="loading || !students.length || exportingBatchPdf"
                 :click="printEntireEnvelopePacket"
               />
+              <v-chip
+                v-if="(printingAll || exportingBatchPdf) && printPhaseText"
+                size="small"
+                color="primary"
+                variant="tonal"
+                class="font-weight-medium"
+                prepend-icon="mdi-progress-clock"
+              >
+                {{ printPhaseText }}
+              </v-chip>
             </div>
 
             <div class="toolbar-divider"></div>
@@ -601,7 +611,13 @@ import { ref, computed, watch, nextTick } from 'vue'
 import { examsService } from '@/services/examsService'
 import YemeniMinistrySheet from '@/components/omr_templates/YemeniMinistrySheet.vue'
 import YemeniOfficialQuestionPaper from '@/components/omr_templates/YemeniOfficialQuestionPaper.vue'
+import { saveAs } from 'file-saver'
 import { buildOfficialQuestionPaperPrintCss } from '@/components/omr_templates/questionPaperPrintStyles'
+import { nextAnimationFrames, waitForPrintReady } from '@/utils/waitForPrintReady'
+import {
+  buildStudentRosterPayload,
+  buildUniqueVersionTemplatesPayload,
+} from '@/utils/envelopeTemplateExport'
 import { exportBatchQuestionPapersPdf, exportBatchSvgSheetsPdf } from '@/components/omr_templates/questionPaperExporter'
 import { printElementInIframe } from '../utils/dialogPrintHelper'
 
@@ -630,10 +646,10 @@ const reportPlacementOptions = [
 ]
 
 const showReportAtStart = computed(() =>
-  reportPlacement.value === 'start' && (renderingAllForPrint.value || currentPage.value === 1)
+  reportPlacement.value === 'start' && (renderingUniqueTemplates.value || renderingAllForPrint.value || currentPage.value === 1)
 )
 const showReportAtEnd = computed(() =>
-  reportPlacement.value === 'end' && (renderingAllForPrint.value || currentPage.value === totalPages.value)
+  reportPlacement.value === 'end' && (renderingUniqueTemplates.value || renderingAllForPrint.value || currentPage.value === totalPages.value)
 )
 const printTimestamp = computed(() => {
   const d = new Date()
@@ -649,6 +665,8 @@ const envelopeModelsSummaryText = computed(() => {
 const pdfExportSliceLimit = ref(null)
 const confirmingTrack = ref(false)
 const renderingAllForPrint = ref(false)
+const renderingUniqueTemplates = ref(false)
+const printPhaseText = ref('')
 const awaitingConfirmation = ref(false)
 const optionsMenuOpen = ref(false)
 const versionsLoadProgress = ref('')
@@ -685,7 +703,22 @@ const effectivePdfCount = computed(() => {
   return Math.min(total, pdfBatchCount.value)
 })
 
+const uniqueVersionStudents = computed(() => {
+  const seen = new Set()
+  const out = []
+  for (const st of students.value) {
+    const vid = String(st.versionId || '')
+    if (!vid || seen.has(vid)) continue
+    seen.add(vid)
+    out.push(st)
+  }
+  return out
+})
+
 const renderedStudents = computed(() => {
+  if (renderingUniqueTemplates.value) {
+    return uniqueVersionStudents.value
+  }
   if (pdfExportSliceLimit.value !== null) {
     return students.value.slice(0, pdfExportSliceLimit.value)
   }
@@ -842,25 +875,38 @@ const loadPacketData = async () => {
     const missingIds = uniqueVersionIds.filter(vid => !versionQuestionsMap.value[vid])
 
     if (missingIds.length > 0) {
-      let loadedCount = 0
-      const batchSize = 6
-      for (let i = 0; i < missingIds.length; i += batchSize) {
-        const slice = missingIds.slice(i, i + batchSize)
-        versionsLoadProgress.value = `جاري تجهيز النماذج (${loadedCount} / ${missingIds.length})...`
-        await Promise.all(
-          slice.map(async (vid) => {
-            try {
-              const vRes = await examsService.getExamVersionQuestions(props.exam.id, vid)
-              const qs = vRes?.questions || []
-              versionQuestionsMap.value[vid] = qs
-              versionMarksMap.value[vid] = vRes?.total_marks ?? qs.reduce((s, q) => s + (Number(q.assignedMark) || 1), 0)
-            } catch (err) {
-              console.warn(`Failed loading version ${vid} questions:`, err)
-              versionQuestionsMap.value[vid] = []
-            }
-          })
-        )
-        loadedCount += slice.length
+      versionsLoadProgress.value = `جاري تجهيز النماذج (${missingIds.length} نموذج)...`
+      try {
+        const bulkRes = await examsService.getExamVersionsQuestionsBulk(props.exam.id, missingIds)
+        const versionsMap = bulkRes?.versions || {}
+        missingIds.forEach((vid) => {
+          const entry = versionsMap[String(vid)] || versionsMap[vid]
+          const qs = entry?.questions || []
+          versionQuestionsMap.value[vid] = qs
+          versionMarksMap.value[vid] = entry?.total_marks ?? qs.reduce((s, q) => s + (Number(q.assignedMark) || 1), 0)
+        })
+      } catch (bulkErr) {
+        console.warn('Bulk version-questions failed, falling back to batched calls:', bulkErr)
+        let loadedCount = 0
+        const batchSize = 6
+        for (let i = 0; i < missingIds.length; i += batchSize) {
+          const slice = missingIds.slice(i, i + batchSize)
+          versionsLoadProgress.value = `جاري تجهيز النماذج (${loadedCount} / ${missingIds.length})...`
+          await Promise.all(
+            slice.map(async (vid) => {
+              try {
+                const vRes = await examsService.getExamVersionQuestions(props.exam.id, vid)
+                const qs = vRes?.questions || []
+                versionQuestionsMap.value[vid] = qs
+                versionMarksMap.value[vid] = vRes?.total_marks ?? qs.reduce((s, q) => s + (Number(q.assignedMark) || 1), 0)
+              } catch (err) {
+                console.warn(`Failed loading version ${vid} questions:`, err)
+                versionQuestionsMap.value[vid] = []
+              }
+            })
+          )
+          loadedCount += slice.length
+        }
       }
     }
   } catch (err) {
@@ -878,22 +924,173 @@ const switchPacketType = (type) => {
   awaitingConfirmation.value = false
 }
 
+const buildVectorPdfPayload = (containerEl, isOmr, extraCss) => {
+  const cloned = containerEl.cloneNode(true)
+  cloned.querySelectorAll('.d-print-none, .measure-sandbox-hidden, .student-preview-strip').forEach((n) => n.remove())
+  const isOmrA4 = omrLayout.value === 'full_a4'
+  const isA3 = questionLayout.value === 'a3'
+  const widthMm = isOmr ? (isOmrA4 ? 297 : 210) : (isA3 ? 420 : 210)
+  const heightMm = isOmr ? (isOmrA4 ? 210 : 148.5) : 297
+  return {
+    html: `<div id="print-root">${cloned.outerHTML}</div>`,
+    extra_css: extraCss,
+    width_mm: widthMm,
+    height_mm: heightMm,
+  }
+}
+
+const buildPacketExtraCss = (isOmr, isA3) => {
+  if (isOmr) {
+    const isOmrA4 = omrLayout.value === 'full_a4'
+    const omrW = isOmrA4 ? '297mm' : '210mm'
+    const omrH = isOmrA4 ? '210mm' : '148.5mm'
+    const omrInnerW = isOmrA4 ? '296.4mm' : '209.6mm'
+    const omrInnerH = isOmrA4 ? '209.4mm' : '148.1mm'
+    return `
+      @font-face { font-family: 'MinistryArabic'; src: url('/fonts/MinistryArabic-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; }
+      @font-face { font-family: 'MinistryArabic'; src: url('/fonts/MinistryArabic-Bold.ttf') format('truetype'); font-weight: 700 900; font-style: normal; }
+      @page { size: ${omrW} ${omrH}; margin: 0; }
+      *, *::before, *::after { box-sizing: border-box !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      html, body, #print-root, .packet-print-inner { margin: 0 !important; padding: 0 !important; width: ${omrW} !important; height: auto !important; overflow: visible !important; background: #fff !important; }
+      .d-print-none, .student-preview-strip { display: none !important; }
+      .packet-sheet-page { page-break-after: always !important; break-after: page !important; page-break-inside: avoid !important; break-inside: avoid !important; margin: 0 !important; padding: 0 !important; width: ${omrW} !important; height: ${omrInnerH} !important; overflow: hidden !important; display: flex !important; align-items: center !important; justify-content: center !important; }
+      .packet-sheet-page:last-child { page-break-after: auto !important; break-after: auto !important; }
+      .omr-sheet-frame { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; max-width: none !important; width: ${omrW} !important; height: ${omrInnerH} !important; overflow: hidden !important; display: flex !important; align-items: center !important; justify-content: center !important; }
+      .omr-sheet-frame svg { width: ${omrInnerW} !important; height: ${omrInnerH} !important; max-width: 100% !important; max-height: 100% !important; display: block !important; margin: 0 !important; }
+      .packet-report-sheet { width: 100% !important; max-width: none !important; height: ${isOmrA4 ? '202mm' : '140mm'} !important; margin: 0 !important; padding: 4mm !important; }
+      .env-rep-card { width: 100% !important; height: 100% !important; border: 2.2px solid #000 !important; padding: 6mm 8mm !important; display: flex !important; flex-direction: column !important; justify-content: space-between !important; background: #fff !important; font-family: 'MinistryArabic', 'Traditional Arabic', 'Arial', serif !important; }
+      .env-rep-hdr-grid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; border-bottom: 2px solid #000; padding-bottom: 6px; }
+      .env-rep-hdr-right { text-align: center; } .env-rep-calligraphy { height: 28px; display: block; margin: 0 auto 2px; }
+      .env-rep-gov { font-size: 15px; font-weight: 700; } .env-rep-sub { font-size: 12.5px; font-weight: 700; color: #1e293b; }
+      .env-rep-eagle { height: 68px; width: auto; display: block; margin: 0 auto; } .env-rep-hdr-left { text-align: left; }
+      .env-rep-badge { display: inline-block; background: #1e3a5f; color: #fff; padding: 5px 12px; font-size: 14px; font-weight: 700; border-radius: 4px; margin-bottom: 4px; }
+      .env-rep-meta { font-size: 12.5px; font-weight: 700; } .env-rep-stage-bar { text-align: center; font-size: 20px; font-weight: 900; padding: 6px 8px; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; }
+      .env-rep-tbl, .env-rep-sign-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+      .env-rep-tbl th, .env-rep-tbl td, .env-rep-sign-tbl th, .env-rep-sign-tbl td { border: 1.3px solid #000; padding: 6px 8px; text-align: center; vertical-align: middle; }
+      .env-rep-tbl th, .env-rep-sign-tbl th { background: #f1f5f9; font-weight: 700; color: #0f2942; }
+      .env-rep-big { font-size: 20px; font-weight: 900; } .env-rep-huge { font-size: 24px; font-weight: 900; color: #b91c1c; } .env-rep-bold { font-size: 15.5px; font-weight: 700; }
+      .env-rep-sign-cell { text-align: right !important; vertical-align: top !important; height: 54px; font-weight: 700; } .env-rep-stamp-cell { height: 54px; }
+    `
+  }
+  const isLtr = (props.exam?.subjectName || '').toLowerCase().includes('english')
+    || (props.exam?.subject_name || '').toLowerCase().includes('english')
+  const officialPaperCss = buildOfficialQuestionPaperPrintCss({ isA3, isLtr })
+  return `
+    ${officialPaperCss}
+    @page { size: ${isA3 ? 'A3 landscape' : 'A4 portrait'}; margin: 1.5mm 2mm !important; }
+    #print-root, .packet-print-inner { margin: 0 !important; padding: 0 !important; width: 100% !important; height: auto !important; overflow: visible !important; background: #fff !important; }
+    .d-print-none, .student-preview-strip, .measure-sandbox-hidden { display: none !important; }
+    .packet-sheet-page { page-break-after: always !important; break-after: page !important; margin: 0 !important; padding: 0 !important; width: 100% !important; overflow: visible !important; }
+    .packet-sheet-page:last-child { page-break-after: auto !important; break-after: auto !important; }
+    .question-paper-frame { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; max-width: none !important; width: 100% !important; overflow: visible !important; }
+    .a3-spread-mode { width: 100% !important; min-height: auto !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; }
+    .a3-spread-mode .exam-sheet-frame.columns-two { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 2.5mm !important; width: 100% !important; height: 294mm !important; max-height: 294mm !important; align-items: stretch !important; }
+    @font-face { font-family: 'MinistryArabic'; src: url('/fonts/MinistryArabic-Bold.ttf') format('truetype'); font-weight: 700 900; font-style: normal; }
+    .packet-report-sheet { width: 100% !important; max-width: none !important; height: ${isA3 ? '290mm' : '288mm'} !important; margin: 0 !important; padding: 6mm !important; }
+    .env-rep-card { width: 100% !important; height: 100% !important; border: 2.4px solid #000 !important; padding: 8mm 10mm !important; display: flex !important; flex-direction: column !important; justify-content: space-between !important; background: #fff !important; font-family: 'MinistryArabic', 'Traditional Arabic', 'Arial', serif !important; }
+    .env-rep-hdr-grid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; border-bottom: 2.2px solid #000; padding-bottom: 10px; }
+    .env-rep-hdr-right { text-align: center; } .env-rep-calligraphy { height: 38px; display: block; margin: 0 auto 4px; }
+    .env-rep-gov { font-size: 19px; font-weight: 700; } .env-rep-sub { font-size: 16px; font-weight: 700; color: #1e293b; }
+    .env-rep-eagle { height: 96px; width: auto; display: block; margin: 0 auto; } .env-rep-hdr-left { text-align: left; }
+    .env-rep-badge { display: inline-block; background: #1e3a5f; color: #fff; padding: 7px 16px; font-size: 18px; font-weight: 700; border-radius: 4px; margin-bottom: 6px; }
+    .env-rep-meta { font-size: 15px; font-weight: 700; margin-top: 2px; } .env-rep-stage-bar { text-align: center; font-size: 28px; font-weight: 900; padding: 10px 12px; border-top: 2px solid #000; border-bottom: 2px solid #000; }
+    .env-rep-tbl, .env-rep-sign-tbl { width: 100%; border-collapse: collapse; font-size: 17px; }
+    .env-rep-tbl th, .env-rep-tbl td, .env-rep-sign-tbl th, .env-rep-sign-tbl td { border: 1.5px solid #000; padding: 10px 12px; text-align: center; vertical-align: middle; }
+    .env-rep-tbl th, .env-rep-sign-tbl th { background: #f1f5f9; font-weight: 700; color: #0f2942; }
+    .env-rep-big { font-size: 25px; font-weight: 900; } .env-rep-huge { font-size: 32px; font-weight: 900; color: #b91c1c; } .env-rep-bold { font-size: 19px; font-weight: 700; }
+    .env-rep-models { text-align: right !important; font-size: 15px; line-height: 1.7; }
+    .env-rep-sign-cell { text-align: right !important; vertical-align: top !important; height: 95px; font-size: 16px; font-weight: 700; } .env-rep-stamp-cell { height: 95px; }
+  `
+}
+
+const tryRenderUniqueQuestionPacketPdf = async (targetStudents, title, filename, isA3) => {
+  const targetVersionIds = new Set(targetStudents.map((st) => String(st.versionId || '')))
+  const neededUnique = uniqueVersionStudents.value.filter((st) => targetVersionIds.has(String(st.versionId || '')))
+  printPhaseText.value = `تجهيز ${neededUnique.length} نموذج فريد...`
+  // Yield one paint frame so the button spinner & live phase chip render IMMEDIATELY before mounting templates.
+  await nextAnimationFrames(1)
+  renderingUniqueTemplates.value = true
+  await nextTick()
+  await waitForPrintReady(printContainerRef.value)
+
+  if (!printContainerRef.value) return null
+  const extraCss = buildPacketExtraCss(false, isA3)
+  const tplPayload = buildUniqueVersionTemplatesPayload(
+    printContainerRef.value,
+    uniqueVersionStudents.value,
+    targetStudents,
+    { exam: props.exam, isA3, extraCss }
+  )
+  printPhaseText.value = `تجهيز بيانات ${targetStudents.length} طالب...`
+  const roster = await buildStudentRosterPayload(targetStudents)
+  printPhaseText.value = `توليد PDF (${targetStudents.length} ورقة)...`
+  const blob = await examsService.renderEnvelopeVectorPdf(props.envelope.id, {
+    templates: tplPayload.templates,
+    roster,
+    report_start_html: tplPayload.report_start_html,
+    report_end_html: tplPayload.report_end_html,
+    extra_css: tplPayload.extra_css,
+    width_mm: tplPayload.width_mm,
+    height_mm: tplPayload.height_mm,
+    title,
+    filename,
+  })
+  return blob
+}
+
 const exportEnvelopeBatchPdf = async () => {
   const count = effectivePdfCount.value
   if (!count || exportingBatchPdf.value) return
   exportingBatchPdf.value = true
-  pdfProgressText.value = `0/${count}`
-  pdfExportSliceLimit.value = count
+  pdfProgressText.value = `PDF...`
 
   try {
-    await nextTick()
     const isOmr = activePacketType.value === 'omr_sheets'
-    const waitMs = isOmr ? Math.min(1800, 450 + count * 40) : Math.min(2600, 750 + count * 80)
-    await new Promise((resolve) => setTimeout(resolve, waitMs))
+    const isA3 = questionLayout.value === 'a3'
+    const envCode = props.envelope?.envelope_code || 'مظروف'
+    const filename = `${isOmr ? 'أوراق_الإجابة' : 'أوراق_الأسئلة'}_${subjectName.value}_${envCode}_${count}.pdf`
+    const extraCss = buildPacketExtraCss(isOmr, isA3)
+
+    // Fast path for Questions: mount UNIQUE models only + stamp roster server-side (ZERO freeze, ZERO fake wait!)
+    if (!isOmr) {
+      try {
+        const targetStudents = students.value.slice(0, count)
+        const blob = await tryRenderUniqueQuestionPacketPdf(targetStudents, filename, filename, isA3)
+        if (blob) {
+          saveAs(blob, filename)
+          return
+        }
+      } catch (vecErr) {
+        console.warn('Unique-template vector PDF unavailable, falling back:', vecErr)
+      } finally {
+        renderingUniqueTemplates.value = false
+      }
+    }
+
+    pdfExportSliceLimit.value = count
+    printPhaseText.value = `تجهيز ${count} ورقة...`
+    await nextTick()
+    await waitForPrintReady(printContainerRef.value)
 
     if (!printContainerRef.value) return
-    const envCode = props.envelope?.envelope_code || 'مظروف'
 
+    // Fast path for OMR (and fallback for Questions): full HTML -> server Vector PDF
+    try {
+      printPhaseText.value = `توليد PDF (${count} ورقة)...`
+      const payload = buildVectorPdfPayload(printContainerRef.value, isOmr, extraCss)
+      const blob = await examsService.renderEnvelopeVectorPdf(props.envelope.id, {
+        ...payload,
+        title: filename,
+        filename,
+      })
+      saveAs(blob, filename)
+      return
+    } catch (vecErr) {
+      console.warn('Server vector PDF unavailable, falling back to browser raster PDF:', vecErr)
+    }
+
+    // Fallback: client-side raster export
+    pdfProgressText.value = `0/${count}`
     if (isOmr) {
       const svgs = Array.from(printContainerRef.value.querySelectorAll('.omr-sheet-frame svg')).slice(0, count)
       const isA4 = omrLayout.value === 'full_a4'
@@ -908,7 +1105,6 @@ const exportEnvelopeBatchPdf = async () => {
       })
     } else {
       const papers = Array.from(printContainerRef.value.querySelectorAll('.yemeni-official-question-paper')).slice(0, count)
-      const isA3 = questionLayout.value === 'a3'
       await exportBatchQuestionPapersPdf(papers, {
         filenameBase: `أوراق_الأسئلة_${subjectName.value}_${envCode}`,
         isA3,
@@ -921,273 +1117,83 @@ const exportEnvelopeBatchPdf = async () => {
   } catch (err) {
     console.error('Envelope batch PDF export failed:', err)
   } finally {
+    renderingUniqueTemplates.value = false
     pdfExportSliceLimit.value = null
     exportingBatchPdf.value = false
     pdfProgressText.value = ''
+    printPhaseText.value = ''
   }
+}
+
+const openPdfBlobForPrint = (blob, filename) => {
+  const pdfUrl = URL.createObjectURL(blob)
+  const opened = window.open(pdfUrl, '_blank', 'noopener')
+  if (!opened) {
+    saveAs(blob, filename)
+  }
+  setTimeout(() => URL.revokeObjectURL(pdfUrl), 120000)
 }
 
 const printEntireEnvelopePacket = async () => {
   if (!students.value.length || printingAll.value) return
   printingAll.value = true
-  renderingAllForPrint.value = true
+  const isOmr = activePacketType.value === 'omr_sheets'
+  const isA3 = questionLayout.value === 'a3'
+  const title = `${isOmr ? 'حزمة_OMR' : 'حزمة_الأسئلة'}_${props.envelope.envelope_code}`
 
   try {
+    // Fast path for Questions: mount UNIQUE models only + server-side roster stamping (ZERO freeze, ZERO fake wait!)
+    if (!isOmr) {
+      try {
+        const blob = await tryRenderUniqueQuestionPacketPdf(students.value, title, `${title}.pdf`, isA3)
+        if (blob) {
+          openPdfBlobForPrint(blob, `${title}.pdf`)
+          awaitingConfirmation.value = true
+          return
+        }
+      } catch (vecErr) {
+        console.warn('Unique-template vector PDF print unavailable, falling back:', vecErr)
+      } finally {
+        renderingUniqueTemplates.value = false
+      }
+    }
+
+    // Fast path for OMR (lightweight SVGs) + fallback for Questions
+    renderingAllForPrint.value = true
+    printPhaseText.value = `تجهيز ${students.value.length} ورقة...`
     await nextTick()
-    // Give SVG barcodes, QR codes, and question layout measurement enough time to settle
-    const waitMs = activePacketType.value === 'omr_sheets'
-      ? Math.min(2500, 450 + students.value.length * 18)
-      : Math.min(3500, 750 + students.value.length * 35)
-    await new Promise(resolve => setTimeout(resolve, waitMs))
+    await waitForPrintReady(printContainerRef.value)
 
     if (printContainerRef.value) {
-      const isOmr = activePacketType.value === 'omr_sheets'
-      const isA3 = questionLayout.value === 'a3'
-
-      let extraCss = ''
-      if (isOmr) {
-        const isOmrA4 = omrLayout.value === 'full_a4'
-        const omrW = isOmrA4 ? '297mm' : '210mm'
-        const omrH = isOmrA4 ? '210mm' : '148.5mm'
-        const omrInnerW = isOmrA4 ? '296.4mm' : '209.6mm'
-        const omrInnerH = isOmrA4 ? '209.4mm' : '148.1mm'
-        extraCss = `
-          @font-face {
-            font-family: 'MinistryArabic';
-            src: url('/fonts/MinistryArabic-Regular.ttf') format('truetype');
-            font-weight: 400;
-            font-style: normal;
-          }
-          @font-face {
-            font-family: 'MinistryArabic';
-            src: url('/fonts/MinistryArabic-Bold.ttf') format('truetype');
-            font-weight: 700;
-            font-style: normal;
-          }
-          @page {
-            size: ${omrW} ${omrH};
-            margin: 0;
-          }
-          *, *::before, *::after {
-            box-sizing: border-box !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          html, body, #print-root, .packet-print-inner {
-            margin: 0 !important;
-            padding: 0 !important;
-            width: ${omrW} !important;
-            height: auto !important;
-            max-height: none !important;
-            overflow: visible !important;
-            background: #ffffff !important;
-          }
-          .d-print-none, .student-preview-strip { display: none !important; }
-          .packet-sheet-page {
-            page-break-after: always !important;
-            break-after: page !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            width: ${omrW} !important;
-            height: ${omrInnerH} !important;
-            overflow: hidden !important;
-            display: flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-          }
-          .packet-sheet-page:last-child {
-            page-break-after: auto !important;
-            break-after: auto !important;
-          }
-          .omr-sheet-frame {
-            box-shadow: none !important;
-            border: none !important;
-            border-radius: 0 !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            max-width: none !important;
-            width: ${omrW} !important;
-            height: ${omrInnerH} !important;
-            overflow: hidden !important;
-            display: flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-          }
-          .omr-sheet-frame svg {
-            width: ${omrInnerW} !important;
-            height: ${omrInnerH} !important;
-            max-width: 100% !important;
-            max-height: 100% !important;
-            display: block !important;
-            margin: 0 !important;
-          }
-        @font-face {
-          font-family: 'MinistryArabic';
-          src: url('/fonts/MinistryArabic-Bold.ttf') format('truetype');
-          font-weight: 700 900;
-          font-style: normal;
-        }
-        .packet-report-sheet {
-          width: 100% !important;
-          max-width: none !important;
-          height: ${omrLayout.value === 'full_a4' ? '202mm' : '140mm'} !important;
-          margin: 0 !important;
-          padding: 4mm !important;
-          box-sizing: border-box !important;
-        }
-        .env-rep-card {
-          width: 100% !important;
-          height: 100% !important;
-          border: 2.2px solid #000 !important;
-          padding: 6mm 8mm !important;
-          display: flex !important;
-          flex-direction: column !important;
-          justify-content: space-between !important;
-          background: #fff !important;
-          font-family: 'MinistryArabic', 'Traditional Arabic', 'Arial', serif !important;
-          box-sizing: border-box !important;
-          -webkit-print-color-adjust: exact !important;
-          print-color-adjust: exact !important;
-        }
-        .env-rep-hdr-grid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; border-bottom: 2px solid #000; padding-bottom: 6px; }
-        .env-rep-hdr-right { text-align: center; }
-        .env-rep-calligraphy { height: 28px; display: block; margin: 0 auto 2px auto; }
-        .env-rep-gov { font-size: 15px; font-weight: 700; color: #000; }
-        .env-rep-sub { font-size: 12.5px; font-weight: 700; color: #1e293b; }
-        .env-rep-eagle { height: 68px; width: auto; display: block; margin: 0 auto; }
-        .env-rep-hdr-left { text-align: left; }
-        .env-rep-badge { display: inline-block; background: #1e3a5f; color: #fff; padding: 5px 12px; font-size: 14px; font-weight: 700; border-radius: 4px; margin-bottom: 4px; }
-        .env-rep-meta { font-size: 12.5px; font-weight: 700; color: #000; }
-        .env-rep-stage-bar { text-align: center; font-size: 20px; font-weight: 900; padding: 6px 8px; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; color: #000; }
-        .env-rep-tbl, .env-rep-sign-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
-        .env-rep-tbl th, .env-rep-tbl td, .env-rep-sign-tbl th, .env-rep-sign-tbl td { border: 1.3px solid #000; padding: 6px 8px; text-align: center; vertical-align: middle; }
-        .env-rep-tbl th, .env-rep-sign-tbl th { background: #f1f5f9; font-weight: 700; color: #0f2942; }
-        .env-rep-big { font-size: 20px; font-weight: 900; font-family: 'Arial', sans-serif; }
-        .env-rep-huge { font-size: 24px; font-weight: 900; color: #b91c1c; font-family: 'Arial', sans-serif; }
-        .env-rep-bold { font-size: 15.5px; font-weight: 700; }
-        .env-rep-sign-cell { text-align: right !important; vertical-align: top !important; height: 54px; font-weight: 700; }
-        .env-rep-stamp-cell { height: 54px; }
-        `
-      } else {
-        const isLtr = (props.exam?.subjectName || '').toLowerCase().includes('english')
-          || (props.exam?.subject_name || '').toLowerCase().includes('english')
-        const officialPaperCss = buildOfficialQuestionPaperPrintCss({ isA3, isLtr })
-        extraCss = `
-          ${officialPaperCss}
-          @page {
-            size: ${isA3 ? 'A3 landscape' : 'A4 portrait'};
-            margin: 1.5mm 2mm !important;
-          }
-          #print-root, .packet-print-inner {
-            margin: 0 !important;
-            padding: 0 !important;
-            width: 100% !important;
-            height: auto !important;
-            max-height: none !important;
-            overflow: visible !important;
-            background: #ffffff !important;
-          }
-          .d-print-none, .student-preview-strip, .measure-sandbox-hidden { display: none !important; }
-          .packet-sheet-page {
-            page-break-after: always !important;
-            break-after: page !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            width: 100% !important;
-            overflow: visible !important;
-          }
-          .packet-sheet-page:last-child {
-            page-break-after: auto !important;
-            break-after: auto !important;
-          }
-          .question-paper-frame {
-            box-shadow: none !important;
-            border: none !important;
-            border-radius: 0 !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            max-width: none !important;
-            width: 100% !important;
-            overflow: visible !important;
-          }
-          .a3-spread-mode {
-            width: 100% !important;
-            min-height: auto !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            box-shadow: none !important;
-          }
-          .a3-spread-mode .exam-sheet-frame.columns-two {
-            display: grid !important;
-            grid-template-columns: 1fr 1fr !important;
-            gap: 2.5mm !important;
-            width: 100% !important;
-            height: 294mm !important;
-            max-height: 294mm !important;
-            align-items: stretch !important;
-          }
-        @font-face {
-          font-family: 'MinistryArabic';
-          src: url('/fonts/MinistryArabic-Bold.ttf') format('truetype');
-          font-weight: 700 900;
-          font-style: normal;
-        }
-        .packet-report-sheet {
-          width: 100% !important;
-          max-width: none !important;
-          height: ${isA3 ? '290mm' : '288mm'} !important;
-          margin: 0 !important;
-          padding: 6mm !important;
-          box-sizing: border-box !important;
-        }
-        .env-rep-card {
-          width: 100% !important;
-          height: 100% !important;
-          border: 2.4px solid #000 !important;
-          padding: 8mm 10mm !important;
-          display: flex !important;
-          flex-direction: column !important;
-          justify-content: space-between !important;
-          background: #fff !important;
-          font-family: 'MinistryArabic', 'Traditional Arabic', 'Arial', serif !important;
-          box-sizing: border-box !important;
-          -webkit-print-color-adjust: exact !important;
-          print-color-adjust: exact !important;
-        }
-        .env-rep-hdr-grid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; border-bottom: 2.2px solid #000; padding-bottom: 10px; }
-        .env-rep-hdr-right { text-align: center; }
-        .env-rep-calligraphy { height: 38px; display: block; margin: 0 auto 4px auto; }
-        .env-rep-gov { font-size: 19px; font-weight: 700; color: #000; }
-        .env-rep-sub { font-size: 16px; font-weight: 700; color: #1e293b; }
-        .env-rep-eagle { height: 96px; width: auto; display: block; margin: 0 auto; }
-        .env-rep-hdr-left { text-align: left; }
-        .env-rep-badge { display: inline-block; background: #1e3a5f; color: #fff; padding: 7px 16px; font-size: 18px; font-weight: 700; border-radius: 4px; margin-bottom: 6px; }
-        .env-rep-meta { font-size: 15px; font-weight: 700; color: #000; margin-top: 2px; }
-        .env-rep-stage-bar { text-align: center; font-size: 28px; font-weight: 900; padding: 10px 12px; border-top: 2px solid #000; border-bottom: 2px solid #000; color: #000; }
-        .env-rep-tbl, .env-rep-sign-tbl { width: 100%; border-collapse: collapse; font-size: 17px; }
-        .env-rep-tbl th, .env-rep-tbl td, .env-rep-sign-tbl th, .env-rep-sign-tbl td { border: 1.5px solid #000; padding: 10px 12px; text-align: center; vertical-align: middle; }
-        .env-rep-tbl th, .env-rep-sign-tbl th { background: #f1f5f9; font-weight: 700; color: #0f2942; }
-        .env-rep-big { font-size: 25px; font-weight: 900; font-family: 'Arial', sans-serif; }
-        .env-rep-huge { font-size: 32px; font-weight: 900; color: #b91c1c; font-family: 'Arial', sans-serif; }
-        .env-rep-bold { font-size: 19px; font-weight: 700; }
-        .env-rep-models { text-align: right !important; font-size: 15px; line-height: 1.7; }
-        .env-rep-sign-cell { text-align: right !important; vertical-align: top !important; height: 95px; font-size: 16px; font-weight: 700; }
-        .env-rep-stamp-cell { height: 95px; }
-        `
+      const extraCss = buildPacketExtraCss(isOmr, isA3)
+      try {
+        printPhaseText.value = `توليد PDF (${students.value.length} ورقة)...`
+        const payload = buildVectorPdfPayload(printContainerRef.value, isOmr, extraCss)
+        const blob = await examsService.renderEnvelopeVectorPdf(props.envelope.id, {
+          ...payload,
+          title,
+          filename: `${title}.pdf`,
+        })
+        openPdfBlobForPrint(blob, `${title}.pdf`)
+        awaitingConfirmation.value = true
+        return
+      } catch (vecErr) {
+        console.warn('Server vector PDF print unavailable, falling back to iframe print:', vecErr)
       }
 
+      printPhaseText.value = 'فتح معاينة الطباعة...'
       await printElementInIframe(printContainerRef.value, {
-        title: `${isOmr ? 'حزمة_OMR' : 'حزمة_الأسئلة'}_${props.envelope.envelope_code}`,
+        title,
         includeHostStyles: false,
         extraCss,
       })
       awaitingConfirmation.value = true
     }
   } finally {
+    renderingUniqueTemplates.value = false
     renderingAllForPrint.value = false
     printingAll.value = false
+    printPhaseText.value = ''
   }
 }
 

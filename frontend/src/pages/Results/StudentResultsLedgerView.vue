@@ -48,6 +48,15 @@
           />
         </v-col>
       </v-row>
+      <v-alert
+        v-if="!filtering && totalCount === 0"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mt-3 text-caption"
+      >
+        لا توجد درجات مرصودة مطابقة حالياً. لعرض كشوف الدرجات، يرجى إتمام الرصد أولاً من شاشة «رصد الدرجات».
+      </v-alert>
     </div>
 
     <div class="results-card pa-3">
@@ -131,6 +140,9 @@ export default {
     }
   },
   computed: {
+    totalCount() {
+      return this.items?.pagination?.count ?? this.items?.count ?? (Array.isArray(this.items?.results) ? this.items.results.length : 0)
+    },
     headers() {
       return [
         { title: 'رقم الجلوس', key: 'seat_number', sortable: true, width: '110px' },
@@ -174,9 +186,15 @@ export default {
       }
     },
     async getData(params = this.$params) {
-      const res = await resultsService.listPaged('student-grades/', params, this.activeParams())
-      this.items = res?.data || resultsService.emptyPage()
-      return res
+      try {
+        const res = await resultsService.listPaged('student-grades/', params, this.activeParams())
+        this.items = res?.data || resultsService.emptyPage()
+        return res
+      } catch (err) {
+        this.items = resultsService.emptyPage()
+        this.$alert('error', { title: 'تعذر تحميل كشف الدرجات', message: extractApiError(err) })
+        return { data: this.items }
+      }
     },
     async exportCsv() {
       this.exporting = true

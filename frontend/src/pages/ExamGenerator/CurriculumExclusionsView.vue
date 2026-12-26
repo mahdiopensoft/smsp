@@ -205,7 +205,7 @@
               <v-col cols="12" sm="4">
                 <auto-list
                   v-model="selectedClassTrackId"
-                  name="SchoolClassTrack"
+                  name="ClassTrackByStage"
                   :param="selectedStageId"
                   placeholder="الصف والمسار الدراسي"
                   label="الصف والمسار"
