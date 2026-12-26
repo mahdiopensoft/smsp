@@ -23,6 +23,7 @@ from academic.models.schools.SchoolLesson import SchoolLesson
 from academic.models.schools.SchoolSubject import SchoolSubject
 from academic.models.schools.SchoolUnit import SchoolUnit
 from academic.models.universities.UniversitySemester import UniversitySemester
+from academic.utils.ordering import get_next_order
 from bank.models.AdvancedQuestionStructures import (
     BlankAnswer,
     CaseStudySubQuestion,
@@ -131,28 +132,47 @@ class Command(BaseCommand):
         subj_cfg = data["subject"]
         sem = self._resolve_semester(data["semester"])
 
-        class_track = SchoolClassTrack.objects.filter(id=grade_cfg["class_track_id"], is_deleted=False).first()
-        if not class_track:
-            class_track = SchoolClassTrack.objects.filter(
+        # Resolve Grade 9 SchoolClassTrack by semantic match first (never blindly trust hardcoded DB PKs)
+        class_track = (
+            SchoolClassTrack.objects.filter(
                 level__name_ar=grade_cfg["level_name_ar"],
                 track__name_ar=grade_cfg["track_name_ar"],
                 is_deleted=False,
             ).first()
+            or SchoolClassTrack.objects.filter(
+                level__order=9,
+                is_deleted=False,
+            ).order_by("-is_default", "id").first()
+            or SchoolClassTrack.objects.filter(
+                level__name_ar__icontains="التاسع",
+                is_deleted=False,
+            ).order_by("-is_default", "id").first()
+            or SchoolClassTrack.objects.filter(
+                id=grade_cfg["class_track_id"],
+                is_deleted=False,
+            ).first()
+        )
         if not class_track:
             raise ValueError(f"SchoolClassTrack not found for {grade_cfg}")
 
-        school_subject, _ = SchoolSubject.objects.get_or_create(
-            name_ar=subj_cfg["name_ar"],
-            defaults={
-                "name_en": subj_cfg.get("name_en", ""),
-                "subject_code": subj_cfg.get("subject_code") or None,
-                "is_ministerial": bool(subj_cfg.get("is_ministerial", False)),
-                "is_detailed": bool(subj_cfg.get("is_detailed", True)),
-                "is_active": True,
-            },
+        subj_code = subj_cfg.get("subject_code") or None
+        school_subject = (
+            SchoolSubject.objects.filter(name_ar=subj_cfg["name_ar"], is_deleted=False).first()
+            or (SchoolSubject.objects.filter(subject_code=subj_code, is_deleted=False).first() if subj_code else None)
         )
-        if not school_subject.subject_code and subj_cfg.get("subject_code"):
-            school_subject.subject_code = subj_cfg["subject_code"]
+        if not school_subject:
+            next_subj_order = get_next_order(SchoolSubject, "subject_order")
+            school_subject = SchoolSubject.objects.create(
+                name_ar=subj_cfg["name_ar"],
+                name_en=subj_cfg.get("name_en", ""),
+                subject_code=subj_code,
+                subject_order=next_subj_order,
+                is_ministerial=bool(subj_cfg.get("is_ministerial", False)),
+                is_detailed=bool(subj_cfg.get("is_detailed", True)),
+                is_active=True,
+            )
+        elif not school_subject.subject_code and subj_code:
+            school_subject.subject_code = subj_code
             school_subject.save(update_fields=["subject_code"])
 
         class_subject = SchoolClassSubject._base_manager.filter(
@@ -190,16 +210,25 @@ class Command(BaseCommand):
                 unit.save(update_fields=["school_subject"])
 
             for l_cfg in u_cfg.get("lessons", []):
-                lesson, l_created = SchoolLesson.objects.get_or_create(
+                desired_order = int(l_cfg.get("order", 1))
+                lesson = SchoolLesson.objects.filter(
                     unit=unit,
                     name_ar=l_cfg["name_ar"],
-                    defaults={
-                        "school_subject": school_subject,
-                        "name_en": l_cfg.get("name_en", ""),
-                        "order": int(l_cfg.get("order", 1)),
-                        "is_active": True,
-                    },
-                )
+                    is_deleted=False,
+                ).first()
+                l_created = False
+                if not lesson:
+                    if SchoolLesson.objects.filter(unit=unit, order=desired_order, is_deleted=False).exists():
+                        desired_order = get_next_order(SchoolLesson, "order", scope={"unit_id": unit.id})
+                    lesson = SchoolLesson.objects.create(
+                        unit=unit,
+                        name_ar=l_cfg["name_ar"],
+                        school_subject=school_subject,
+                        name_en=l_cfg.get("name_en", ""),
+                        order=desired_order,
+                        is_active=True,
+                    )
+                    l_created = True
                 if l_created:
                     stats["lessons_created"] += 1
 

@@ -1063,7 +1063,7 @@
 
 <script>
 import { examsService } from '@/services/examsService'
-import { pickDirectoryFiles, triggerWebkitDirectoryInput } from '@/utils/directoryPicker'
+import { cleanRelativePath, triggerWebkitDirectoryInput } from '@/utils/directoryPicker'
 import { parseScientificMarkup, ensureKaTeXLoaded } from '@/utils/scientificRenderer'
 import settings from '../../../settings'
 import ExamPrintQuestionsView from './ExamPrintQuestionsView.vue'
@@ -1645,23 +1645,9 @@ export default {
       }
     },
 
-    async triggerReplaceModelFolder(version) {
+    triggerReplaceModelFolder(version) {
       this.targetReplaceVersion = version
-      const picked = await pickDirectoryFiles()
-      if (picked === null) {
-        triggerWebkitDirectoryInput(this.$refs.replaceFolderInput)
-        return
-      }
-      if (!picked.length) {
-        this.targetReplaceVersion = null
-        return
-      }
-      const fd = new FormData()
-      picked.forEach(({ file, relativePath }) => {
-        fd.append('files', file)
-        fd.append('relative_paths', relativePath || file.name)
-      })
-      await this.submitReplaceFormData(fd, version)
+      triggerWebkitDirectoryInput(this.$refs.replaceFolderInput)
     },
 
     async submitReplaceFormData(fd, version) {
@@ -1692,12 +1678,16 @@ export default {
     },
 
     async onReplaceFolderSelected(event) {
-      const fileList = Array.from(event.target?.files || [])
+      const fileList = Array.from(event.target?.files || []).filter((f) => {
+        const name = f.name || ''
+        return !name.startsWith('~$') && !name.startsWith('.')
+      })
+      if (event.target) event.target.value = ''
       if (!fileList.length || !this.targetReplaceVersion || !this.exam?.id) return
       const fd = new FormData()
       fileList.forEach(file => {
         fd.append('files', file)
-        fd.append('relative_paths', file.webkitRelativePath || file.name)
+        fd.append('relative_paths', cleanRelativePath(file.webkitRelativePath || file.name))
       })
       await this.submitReplaceFormData(fd, this.targetReplaceVersion)
     },

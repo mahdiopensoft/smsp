@@ -72,13 +72,11 @@
     "frontend/src/components/common/BiologyStudioDialog.vue": 764,
     "frontend/src/pages/SystemAdmin/Schools/Students/AddStudents.vue": 763,
     "backend/exams/services/ministry_package.py": 744,
-    "backend/scripts/maintenance/folders_commit.py": 740,
     "frontend/src/pages/ExamGenerator/ExamPrintQuestionsView.vue": 724,
     "frontend/src/components/dashboard/DashboardOperationsSection.vue": 711,
     "backend/bank/apis/QuestionReviewMVS.py": 709,
     "frontend/src/pages/OMRSystem/OMRScoringPolicyView.vue": 685,
     "frontend/src/components/common/ChemistryStructureStudioDialog.vue": 678,
-    "backend/scripts/setup/create_grade9_sanaa_history_exam.py": 677,
     "backend/bank/apis/QuestionMVS.py": 674,
     "frontend/src/pages/OMRSystem/print_registry/utils/omrDirectPrintGenerators.ts": 665,
     "backend/omr/providers/master_yolo_verifier.py": 642,
@@ -94,7 +92,6 @@
     "frontend/src/components/common/QuranVersePickerDialog.vue": 587,
     "frontend/src/pages/Reports/QuestionsDetailReportView.vue": 578,
     "backend/exams/services/envelope_packing_service.py": 577,
-    "backend/scripts/setup/organize_frontend_academic_screens.py": 568,
     "frontend/src/pages/OMRSystem/components/DirectPrintOrderDialog.vue": 562,
     "frontend/src/pages/OMRSystem/print_registry/composables/usePrintOrdersWorkflow.ts": 562,
     "frontend/src/pages/SystemAdmin/Schools/ClassSubjects/ClassSubjectsView.vue": 560,
@@ -123,8 +120,8 @@
     "frontend/src/pages/Reports/CurriculumExclusionsReportView.vue": 430,
     "frontend/src/pages/Reports/ExamsGeneratedReportView.vue": 430,
     "frontend/src/pages/Reports/CurriculumReportView.vue": 416,
-    "backend/scripts/seeds/seed_yemen_educational_hierarchy.py": 410,
     "backend/omr/management/commands/benchmark_omr_pipeline.py": 409,
-    "frontend/src/pages/Reports/BankStatusReportView.vue": 407
+    "frontend/src/pages/Reports/BankStatusReportView.vue": 407,
+    "backend/scripts/seeds/create_grade9_sanaa_history_exam.py": 677
   }
 }

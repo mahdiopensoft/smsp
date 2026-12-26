@@ -426,6 +426,25 @@
               </v-btn-toggle>
             </div>
 
+            <!-- Hidden File & Directory Inputs (placed outside dropzone so programmatic .click() never bubbles to onDropzoneClick) -->
+            <input
+              ref="excelInput"
+              type="file"
+              accept=".zip,.xlsx,.xlsm,.xls"
+              :multiple="importMode === 'separate_files' || importMode === 'ministry_package'"
+              class="d-none"
+              @change="onFilesSelected"
+            />
+            <input
+              ref="folderInput"
+              type="file"
+              webkitdirectory
+              directory
+              multiple
+              class="d-none"
+              @change="onFolderSelected"
+            />
+
             <!-- Persistent Dropzone + Direct Folder Picker -->
             <div
               class="ready-dropzone pa-5 rounded-xl text-center mb-4 cursor-pointer"
@@ -435,23 +454,6 @@
               @dragleave.prevent="isDragOver = false"
               @drop.prevent="onFilesDropped"
             >
-              <input
-                ref="excelInput"
-                type="file"
-                accept=".zip,.xlsx,.xlsm,.xls"
-                :multiple="importMode === 'separate_files' || importMode === 'ministry_package'"
-                class="d-none"
-                @change="onFilesSelected"
-              />
-              <input
-                ref="folderInput"
-                type="file"
-                webkitdirectory
-                directory
-                multiple
-                class="d-none"
-                @change="onFolderSelected"
-              />
 
               <v-progress-circular v-if="parsing" indeterminate color="primary" size="36" class="mb-2" />
               <v-icon v-else size="38" color="primary" class="mb-2">
@@ -1227,7 +1229,7 @@
 
 <script>
 import { examsService } from '@/services/examsService'
-import { pickDirectoryFiles, readDroppedEntries, triggerWebkitDirectoryInput } from '@/utils/directoryPicker'
+import { cleanRelativePath, readDroppedEntries, triggerWebkitDirectoryInput } from '@/utils/directoryPicker'
 import settings from '../../../../settings'
 
 export default {
@@ -1828,32 +1830,12 @@ export default {
       this.triggerExcelPicker()
     },
 
-    async triggerFolderPicker() {
+    triggerFolderPicker() {
       if (this.parsing) return
-      let skippedDirs = []
-      const picked = await pickDirectoryFiles((list) => { skippedDirs = list })
-      if (picked === null) {
-        triggerWebkitDirectoryInput(this.$refs.folderInput)
-        return
-      }
-      if (skippedDirs.length) {
-        this.notify(`تخطّى المتصفح (${skippedDirs.length}) مجلداً/ملفاً بسبب علامات اتجاه خفية (\\u200f) أو صلاحيات القراءة. يُنصح بضغط المجلد كملف ZIP ورفعه.`, 'warning')
-      }
-      if (!picked.length) return
-      const allowedExt = /\.(xls|xlsx|xlsm|png|jpg|jpeg|gif|bmp|webp|zip)$/i
-      const filtered = picked.filter(({ file }) => {
-        const name = file.name || ''
-        if (name.startsWith('~$') || name.startsWith('.')) return false
-        return allowedExt.test(name)
-      })
-      if (!filtered.length) {
-        this.notify('لم يتم العثور على ملفات Excel أو صور داخل المجلد المختار.', 'warning')
-        return
-      }
-      this.importMode = 'ministry_package'
-      const files = filtered.map(item => item.file)
-      const relPaths = filtered.map(item => item.relativePath)
-      await this.processFiles(files, null, true, relPaths)
+      // Use native <input type="file" webkitdirectory> directly: Chromium's
+      // window.showDirectoryPicker() silently hides Windows folders whose names
+      // begin with invisible BiDi marks (\u200f), such as Arabic-locale PAT folders.
+      triggerWebkitDirectoryInput(this.$refs.folderInput)
     },
 
     triggerExcelPicker() {
@@ -1890,9 +1872,10 @@ export default {
         this.notify(`المجلد يحتوي على (${filtered.length}) ملفاً وهو يتجاوز الحد الأقصى للدفعة الواحدة (2000). يرجى تقسيم المجلد أو ضغطه في ملف ZIP.`, 'warning')
         return
       }
+      const relPaths = filtered.map(f => cleanRelativePath(f.webkitRelativePath || f.name))
       const foldersSeen = new Set()
-      filtered.forEach(f => {
-        const parts = String(f.webkitRelativePath || '').split('/').filter(Boolean)
+      relPaths.forEach(rp => {
+        const parts = rp.split('/').filter(Boolean)
         if (parts.length >= 2) foldersSeen.add(parts.slice(0, 2).join('/'))
       })
       const skippedCount = allFiles.length - filtered.length
@@ -1900,7 +1883,7 @@ export default {
         this.notify(`تم تجاهل (${skippedCount}) ملفاً غير مدعوم أو مؤقت داخل المجلد؛ سيتم فحص (${filtered.length}) ملفاً من (${foldersSeen.size || 1}) مجلد.`, 'info')
       }
       this.importMode = 'ministry_package'
-      this.processFiles(filtered, null, true)
+      this.processFiles(filtered, null, true, relPaths)
     },
 
     async onFilesDropped(e) {
@@ -1917,7 +1900,7 @@ export default {
           return !name.startsWith('~$') && !name.startsWith('.') && allowedExt.test(name)
         })
         if (!filtered.length) {
-          this.notify('لم يتم العثور على ملفات Excel أو صور داخل المجلد المسحوب.', 'warning')
+          this.notify('لم يتم العثور على ملفات Excel أو صور داخل المجلد المسحوب. إذا كان المجلد يحتوي على علامات اتجاه خفية، استخدم زر «اختيار مجلد المادة (PATs)».', 'warning')
           return
         }
         this.importMode = 'ministry_package'
@@ -2012,6 +1995,8 @@ export default {
 
         if (incoming.length === 0 && this.rejectedFiles.length > 0) {
           this.notify('تم رفض الملف لأنه لا يطابق هيكل نماذج الاختبار المعتمد في النظام.', 'error')
+        } else if (incoming.length === 0) {
+          this.notify('لم يتم استخراج أي نماذج صالحة من الملفات المختارة.', 'warning')
         } else if (incoming.length > 0) {
           this.notify(
             `تم فحص وإضافة (${incoming.length}) نموذجاً إلى سلة الرفع.`,

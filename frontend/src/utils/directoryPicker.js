@@ -14,6 +14,15 @@ function cleanSegment(seg) {
   return String(seg || '').replace(BIDI_CONTROL_RE, '').trim()
 }
 
+export function cleanRelativePath(relPath) {
+  return String(relPath || '')
+    .replace(/\\/g, '/')
+    .split('/')
+    .map(cleanSegment)
+    .filter(Boolean)
+    .join('/')
+}
+
 async function collectDirectoryEntries(dirHandle, prefix, out, skipped) {
   for await (const [name, handle] of dirHandle.entries()) {
     const cleanName = cleanSegment(name)
@@ -44,9 +53,12 @@ export async function pickDirectoryFiles(onSkipped = null) {
     if (skipped.length && typeof onSkipped === 'function') {
       onSkipped(skipped)
     }
-    return out
+    // Chromium's File System Access API silently omits subdirectories whose names
+    // contain invisible BiDi marks (\u200f) common on Windows Arabic Explorer.
+    // Signal callers to fall back if nothing was readable.
+    return out.length ? out : null
   } catch (err) {
-    if (err && (err.name === 'AbortError' || err.name === 'SecurityError')) {
+    if (err && err.name === 'AbortError') {
       return []
     }
     return null

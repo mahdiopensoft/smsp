@@ -28,14 +28,40 @@ from sync.factories.extended_serializers import (
 BASE_FACTORY = 'sync.factories.default.BaseInboundFactory'
 
 
+def _fallback_deep_merge_settings(existing, incoming, respect_user_override: bool = True):
+    """Fallback deep-merge for older OpenSoftCoreV41 versions without deep_merge_settings."""
+    if not isinstance(existing, dict):
+        return dict(incoming) if isinstance(incoming, dict) else incoming
+    if not isinstance(incoming, dict):
+        return dict(existing)
+    merged = dict(existing)
+    for key, incoming_val in incoming.items():
+        existing_val = merged.get(key)
+        if isinstance(existing_val, dict) and isinstance(incoming_val, dict):
+            if respect_user_override and existing_val.get('user_overridden') is True:
+                preserved = dict(incoming_val)
+                preserved.update(existing_val)
+                if 'available_file_fields' in incoming_val:
+                    preserved['available_file_fields'] = incoming_val['available_file_fields']
+                merged[key] = preserved
+            else:
+                merged[key] = _fallback_deep_merge_settings(existing_val, incoming_val, respect_user_override)
+        else:
+            merged[key] = incoming_val
+    return merged
+
+
 def fast_ensure_sync_screen_registered(factory_obj):
     """Bulk-optimized equivalent of GenericModelFactory.ensure_sync_screen_registered."""
     from OpenSoftCoreV41.gate_sync.lib.screen_adapter import ScreenAdapter
     from OpenSoftCoreV41.gate_sync.lib.utils import (
         configure_screen_adapter,
-        deep_merge_settings,
         get_import_path,
     )
+    try:
+        from OpenSoftCoreV41.gate_sync.lib.utils import deep_merge_settings
+    except ImportError:
+        deep_merge_settings = _fallback_deep_merge_settings
     from OpenSoftCoreV41.gate_sync.models import SyncScreen, SyncScreenGroup, SyncScreenOrg
 
     if not ScreenAdapter._screen_model:
