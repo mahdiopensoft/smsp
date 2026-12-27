@@ -169,30 +169,6 @@
             class="font-weight-bold"
             :click="prepareNextEnvelope"
           />
-
-          <custom-btn
-            type="show"
-            label="سياسات التصحيح"
-            title="سياسات التصحيح واحتساب الدرجات"
-            icon="mdi-scale-balance"
-            color="secondary"
-            variant="outlined"
-            density="comfortable"
-            class="font-weight-bold"
-            :click="() => $router.push('/omr-scoring-policy')"
-          />
-
-          <custom-btn
-            type="show"
-            label="مراقبة الأداء"
-            title="مراقبة الأداء والذكاء الاصطناعي"
-            icon="mdi-speedometer"
-            color="info"
-            variant="outlined"
-            density="comfortable"
-            class="font-weight-bold"
-            :click="() => (showTelemetryDialog = true)"
-          />
         </div>
       </div>
     </filter-fields>
@@ -1182,30 +1158,6 @@
         </div>
       </v-card>
     </v-dialog>
-
-    <!-- ── نافذة المراقبة الزمنية الحية والعتاد ونماذج الذكاء الاصطناعي ── -->
-    <v-dialog v-model="showTelemetryDialog" max-width="1240" scrollable>
-      <v-card rounded="xl" class="pa-3 pa-md-5">
-        <div class="d-flex align-center justify-space-between pb-3 mb-3 border-b">
-          <div class="d-flex align-center gap-2">
-            <v-icon color="indigo" size="24">mdi-speedometer</v-icon>
-            <span class="text-subtitle-1 font-weight-black">
-              لوحة المراقبة الحية للأداء والعتاد ونماذج الذكاء الاصطناعي
-            </span>
-          </div>
-          <custom-btn
-            type="show"
-            :isIcon="true"
-            icon="mdi-close"
-            variant="text"
-            :click="() => { showTelemetryDialog = false }"
-          />
-        </div>
-        <v-card-text class="pa-0">
-          <OMRTelemetryMonitor v-if="showTelemetryDialog" />
-        </v-card-text>
-      </v-card>
-    </v-dialog>
   </div>
 </template>
 
@@ -1216,14 +1168,10 @@ import settings from '../../../settings'
 import api from '@/services/omr/client.js'
 import { submissionsAPI, gradebookAPI } from '@/services/omr/endpoints'
 import { examsService } from '@/services/examsService'
-import OMRTelemetryMonitor from './components/OMRTelemetryMonitor.vue'
 import { SCAN_STATUS_LABELS, mapSubmissionToSheet, getEnvelopeCenterKey, buildEnvelopeCenterOptions, filterStudentsByCenter, filterStudentsByEnvelope, filterSubmissionsByCenterSeats, filterSubmissionsByEnvelope, mergeDisplaySheets, formatFailureLabel } from './utils/omrScanningHydration'
 
 export default {
   name: 'OMRScanningView',
-  components: {
-    OMRTelemetryMonitor,
-  },
 
   setup() {
     const route = useRoute()
@@ -1239,7 +1187,6 @@ export default {
       }
     }
     const stationNumber = ref('04')
-    const showTelemetryDialog = ref(false)
     const showUploadDialog = ref(false)
 
     // Real Exam Envelopes (PrintEnvelope linkage)
@@ -2765,7 +2712,6 @@ export default {
       // Hot-Folder & Telemetry & Core Import Dialog & Real Envelopes
       hotFolderActive,
       toggleHotFolder,
-      showTelemetryDialog,
       showUploadDialog,
       openUploadModal,
       uploadModalStep,

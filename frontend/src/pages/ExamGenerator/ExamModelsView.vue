@@ -205,13 +205,34 @@
       </div>
 
       <!-- State 1: No Exam Selected Yet -->
-      <div v-else-if="!hasSelectedExam" class="main-card rounded-2xl border-subtle py-6">
-        <v-empty-state
-          icon="mdi-card-search-outline"
-          title="حدد الاختبار لعرض وإدارة نماذجه"
-          text="اختر الاختبار من القائمة أعلاه ثم اضغط «فلترة»."
-          color="primary"
-        />
+      <div v-else-if="!hasSelectedExam">
+        <v-alert
+          type="info"
+          variant="tonal"
+          density="compact"
+          border="start"
+          icon="mdi-information-outline"
+          class="mb-4 rounded-xl text-body-2"
+        >
+          حدّد <strong>نوع المؤسسة التعليمية</strong> واختر <strong>الاختبار</strong> ثم اضغط <strong>«فلترة»</strong> لعرض وإدارة نماذجه.
+        </v-alert>
+        <div class="main-card rounded-2xl overflow-hidden">
+          <custom-data-table
+            :headers="[
+              { title: 'رمز النموذج', key: 'versionCode', align: 'center', width: '130px' },
+              { title: 'عنوان النموذج', key: 'title' },
+              { title: 'عدد الأسئلة', key: 'questions_count', align: 'center', width: '130px' },
+              { title: 'الحالة', key: 'status', align: 'center', width: '130px' },
+            ]"
+            :items="{ count: 0, results: [], pagination: {} }"
+            :hasFilter="false"
+            :log="false"
+            :restore="false"
+            :showSelect="false"
+            :actions="false"
+            class="bg-transparent"
+          />
+        </div>
       </div>
 
       <!-- State 2: Exam Selected but Has No Versions -->

@@ -172,17 +172,22 @@
         </v-row></v-form>
       </filter-fields>
 
-      <!-- Table -->
-      <div v-if="!hasAppliedFilter" class="main-card rounded-2xl border-subtle py-6 mb-8">
-        <v-empty-state icon="mdi-card-search-outline" :title="isReadyModelsArchive ? 'حدد نوع المؤسسة التعليمية لعرض النماذج الجاهزة' : 'حدد نوع المؤسسة التعليمية لعرض أرشيف الاختبارات'" text="اختر نوع المؤسسة التعليمية من القائمة أعلاه ثم اضغط «فلترة»." color="primary">
-          <template #actions>
-            <custom-btn v-if="!isReadyModelsArchive" type="add" label="توليد اختبار جديد" icon="mdi-plus-circle-outline" color="primary" class="font-weight-bold" :click="() => $router.push('/exams-create')" />
-            <custom-btn v-else type="add" label="رفع نماذج جاهزة جديدة" icon="mdi-file-excel-box" color="primary" class="font-weight-bold" :click="() => $router.push({ path: '/question-bank-import', query: { mode: 'ready-models' } })" />
-          </template>
-        </v-empty-state>
-      </div>
-      <div v-else class="main-card rounded-2xl overflow-hidden mb-8">
-        <custom-data-table :headers="headers" :items="items" :getData="getData" :customLoading="loading"
+      <!-- Subtle Guidance Strip (before filtering) -->
+      <v-alert
+        v-if="!hasAppliedFilter"
+        type="info"
+        variant="tonal"
+        density="compact"
+        border="start"
+        icon="mdi-information-outline"
+        class="mb-4 rounded-xl text-body-2"
+      >
+        {{ isReadyModelsArchive ? 'حدّد نوع المؤسسة التعليمية ثم اضغط «فلترة» لعرض النماذج الجاهزة.' : 'حدّد نوع المؤسسة التعليمية ثم اضغط «فلترة» لعرض أرشيف الاختبارات.' }}
+      </v-alert>
+
+      <!-- Table (Always visible in normal layout) -->
+      <div class="main-card rounded-2xl overflow-hidden mb-8">
+        <custom-data-table :headers="headers" :items="displayedItems" :getData="getData" :customLoading="loading"
           class="bg-transparent exam-archive-table" :hasFilter="false" :log="false" :restore="false" :showSelect="false"
           :actionList="(item) => [
             { title_ar: 'استعراض وإدارة النماذج', title_en: 'View Exam Models', click: () => $router.push({ path: '/exams-models', query: { examId: item.id } }) },
@@ -1466,6 +1471,9 @@ export default {
   },
 
   computed: {
+    displayedItems() {
+      return this.hasAppliedFilter ? this.items : { count: 0, results: [], pagination: {} };
+    },
     isReadyModelsArchive() {
       return this.mode === 'imported_models'
     },

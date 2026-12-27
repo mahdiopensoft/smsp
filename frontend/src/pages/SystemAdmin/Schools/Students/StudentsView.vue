@@ -45,12 +45,14 @@
         <v-col cols="12" sm="6" md="3">
           <auto-list
             v-model="filterGovernorate"
-            name="Governorate"
+            name="LocalTextOption"
+            :objects="governorateOptions"
             placeholder="المحافظة"
             label="المحافظة"
+            icon="map-marker-outline"
             cols="12"
             :add="false"
-            :rules="governorateFilterRules"
+            :rules="[$required]"
             hide-details="auto"
             @update:model-value="onGovernorateChange"
           />
@@ -61,12 +63,12 @@
           <auto-list
             v-model="filterDirectorate"
             name="Directorate"
-            :param="filterGovernorate"
-            :placeholder="filterGovernorate ? 'اختر المديرية التابعة' : 'اختر المحافظة أولاً'"
+            :param="isRealGovernorate ? filterGovernorate : undefined"
+            :placeholder="isRealGovernorate ? 'اختر المديرية التابعة' : 'اختر محافظة محددة أولاً'"
             label="المديرية"
             cols="12"
             :add="false"
-            :disabled="!filterGovernorate"
+            :disabled="!isRealGovernorate"
             @update:model-value="onDirectorateChange"
           />
         </v-col>
@@ -116,7 +118,7 @@
             <auto-list
               v-model="filterExamCenter"
               name="ExamCenter"
-              :param="{ governorate: filterGovernorate || undefined, directorate: filterDirectorate || undefined }"
+              :param="{ governorate: isRealGovernorate ? filterGovernorate : undefined, directorate: filterDirectorate || undefined }"
               placeholder="المركز الامتحاني"
               label="المركز الامتحاني"
               cols="12"
@@ -276,11 +278,24 @@
     </filter-fields>
     </v-form>
 
+    <!-- Subtle Guidance Strip (before filtering) -->
+    <v-alert
+      v-if="!hasAppliedFilter"
+      type="info"
+      variant="tonal"
+      density="compact"
+      border="start"
+      icon="mdi-information-outline"
+      class="mb-4 rounded-xl text-body-2"
+    >
+      حدّد <strong>المحافظة</strong> (أو اختر <strong>«الكل»</strong>) ثم اضغط <strong>«فلترة»</strong> لعرض سجلات الطلاب.
+    </v-alert>
+
     <!-- ── Data Table (الجدول الرئيسي - الحقول الأساسية والمهمة) ── -->
     <custom-data-table
       ref="table"
       v-bind="{
-        items,
+        items: displayedItems,
         getData,
         headers,
         delItem: url,
@@ -1155,6 +1170,8 @@ export default {
       },
 
       // ── فلاتر الهيكلية والمؤسسة ──
+      hasAppliedFilter: false,
+      governorateOptions: [{ id: 'all', name_ar: 'الكل', text: 'الكل', value: 'all' }],
       filterInstitutionType: 'school',
       filterGovernorate: null,
       filterDirectorate: null,
@@ -1192,27 +1209,20 @@ export default {
     };
   },
   computed: {
+    displayedItems() {
+      return this.hasAppliedFilter ? this.items : { count: 0, results: [], pagination: {} };
+    },
+    isRealGovernorate() {
+      return Boolean(this.filterGovernorate && this.filterGovernorate !== 'all');
+    },
     isSchoolFilter() {
       return this.filterInstitutionType === 'school';
     },
-    hasAnyFilter() {
-      return Boolean(
-        this.filterGovernorate || this.filterDirectorate || this.filterOrganization ||
-        this.filterStage || this.filterClassTrack || this.filterExamCenter ||
-        this.filterCollege || this.filterDepartment || this.filterSpecialization ||
-        this.filterEducationalLevel || this.filterInstituteField ||
-        this.filterInstituteEducationSystem || this.filterInstituteSpecialization ||
-        this.filterInstituteLevel || this.filterGender != null || this.filterActive != null
-      );
-    },
-    governorateFilterRules() {
-      return [() => this.hasAnyFilter || 'يرجى تحديد المحافظة أو معيار تصفية واحد على الأقل'];
-    },
     isOrgDisabled() {
       if (this.isSchoolFilter) {
-        return !this.filterGovernorate || !this.filterDirectorate;
+        return !this.isRealGovernorate || !this.filterDirectorate;
       }
-      return !this.filterGovernorate;
+      return !this.isRealGovernorate;
     },
     orgFieldLabel() {
       if (this.filterInstitutionType === 'university') return 'الكلية / الجامعة';
@@ -1233,7 +1243,7 @@ export default {
     orgParam() {
       return {
         institution_type: this.filterInstitutionType || 'school',
-        governorate: this.filterGovernorate || undefined,
+        governorate: this.isRealGovernorate ? this.filterGovernorate : undefined,
         directorate: this.filterDirectorate || undefined,
       };
     },
@@ -1327,7 +1337,28 @@ export default {
       }
     },
   },
+  mounted() {
+    this.loadGovernorateOptions();
+  },
   methods: {
+    async loadGovernorateOptions() {
+      try {
+        const res = await this.$axios.get('api/common/governorate/all/', {
+          params: { paginate: true, hasPagination: true, page: 1, page_size: 100 },
+        });
+        const list = Array.isArray(res?.data) ? res.data : (res?.data?.results || res?.data?.data || []);
+        this.governorateOptions = [
+          { id: 'all', name_ar: 'الكل', text: 'الكل', value: 'all' },
+          ...list.map(g => ({
+            ...g,
+            text: g.name_ar || g.name_en || g.name || String(g.id),
+            value: g.id,
+          })),
+        ];
+      } catch (err) {
+        console.error('Failed to load governorates:', err);
+      }
+    },
     async fetchSummaryStats() {
       try {
         const res = await this.$axios.get(this.url, { params: { page_size: 100 } });
@@ -1343,13 +1374,17 @@ export default {
     },
 
     async getData(params = this.$params) {
+      if (!this.hasAppliedFilter || !this.filterGovernorate) {
+        this.items = { count: 0, results: [], pagination: {} };
+        return this.items;
+      }
       this.loading = true;
       const queryParams = {
         ...(params?.params || params || {}),
       };
 
       queryParams.institution_type = this.filterInstitutionType || 'school';
-      if (this.filterGovernorate) queryParams.governorate = this.filterGovernorate;
+      if (this.isRealGovernorate) queryParams.governorate = this.filterGovernorate;
       if (this.filterDirectorate) queryParams.directorate = this.filterDirectorate;
       if (this.filterOrganization) queryParams.organization = this.filterOrganization;
       if (this.filterGender) queryParams.gender = this.filterGender;
@@ -1406,6 +1441,7 @@ export default {
       this.filterInstituteSpecialization = null;
       this.filterInstituteLevel = null;
       this.$refs.filterForm?.resetValidation?.();
+      if (!this.hasAppliedFilter) return;
       if (this.$refs.table) {
         this.$refs.table.params.page = 1;
         this.$refs.table.fetchData();
@@ -1452,14 +1488,15 @@ export default {
       if (this.$refs.filterForm?.validate) {
         const { valid } = await this.$refs.filterForm.validate();
         if (!valid) return;
-      } else if (!this.hasAnyFilter) {
-        return;
       }
+      if (!this.filterGovernorate) return;
+      this.hasAppliedFilter = true;
+      await this.$nextTick();
       if (this.$refs.table) {
         this.$refs.table.params.page = 1;
         this.$refs.table.fetchData();
       } else {
-        this.getData();
+        await this.getData();
       }
     },
 
@@ -1484,13 +1521,12 @@ export default {
       this.filterInstituteEducationSystem = null;
       this.filterInstituteSpecialization = null;
       this.filterInstituteLevel = null;
+      this.hasAppliedFilter = false;
+      this.items = { count: 0, results: [], pagination: {} };
 
       if (this.$refs.table) {
         this.$refs.table.params.search = "";
         this.$refs.table.params.page = 1;
-        this.$refs.table.fetchData();
-      } else {
-        this.getData();
       }
       this.$refs.filterForm?.resetValidation?.();
     },
