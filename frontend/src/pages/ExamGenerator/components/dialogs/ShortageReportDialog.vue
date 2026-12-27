@@ -70,7 +70,7 @@
               تفاصيل العجز حسب معايير المصفوفة
             </span>
           </div>
-          <v-chip size="x-small" color="error" variant="tonal" class="font-weight-bold">
+          <v-chip size="x-small" color="error" variant="tonal" label class="font-weight-medium">
             {{ deficitCriteriaCount }} {{ deficitCriteriaCount === 1 ? 'معيار بعجز' : 'معايير بعجز' }}
           </v-chip>
         </div>
@@ -112,13 +112,13 @@
               </template>
 
               <template v-else-if="key === 'available'">
-                <v-chip size="x-small" color="success" variant="tonal" class="font-mono font-weight-bold px-2">
+                <v-chip size="x-small" color="success" variant="tonal" label class="font-mono font-weight-medium px-2">
                   {{ item.available }}
                 </v-chip>
               </template>
 
               <template v-else-if="key === 'missing'">
-                <v-chip size="x-small" color="error" :variant="item.isTotal ? 'flat' : 'tonal'" class="font-mono font-weight-black px-2">
+                <v-chip size="x-small" color="error" variant="tonal" label class="font-mono font-weight-medium px-2">
                   -{{ item.missing }}
                 </v-chip>
               </template>
@@ -142,7 +142,22 @@
         </div>
       </div>
 
-      <!-- 3. Official Governance Notice -->
+      <!-- 3. Multi-dimensional Feasibility Conflicts (Unit x Difficulty x Type x Bloom) -->
+      <v-alert
+        v-if="feasibilityConflicts.length"
+        type="warning"
+        variant="tonal"
+        density="compact"
+        rounded="lg"
+        class="mb-4 text-caption"
+      >
+        <div class="font-weight-bold mb-1">تعارض في تقاطع الشروط (الوحدة × الصعوبة × النوع):</div>
+        <ul class="ps-4 mb-0">
+          <li v-for="(msg, cIdx) in feasibilityConflicts" :key="cIdx">{{ msg }}</li>
+        </ul>
+      </v-alert>
+
+      <!-- 4. Official Governance Notice -->
       <div class="shortage-governance-note">
         <v-avatar size="34" color="error" variant="tonal" class="rounded-lg flex-shrink-0">
           <v-icon size="18">mdi-shield-alert-outline</v-icon>
@@ -231,8 +246,26 @@ const calcCoverage = (req, avail) => {
 
 const totalRequired = computed(() => Number(props.shortageReport?.totalRequired) || 0)
 const totalAvailable = computed(() => Number(props.shortageReport?.totalAvailable) || 0)
-const totalMissing = computed(() => Number(props.shortageReport?.totalMissing) || 0)
-const coveragePercent = computed(() => calcCoverage(totalRequired.value, totalAvailable.value))
+const criteriaMissingMax = computed(() => {
+  const r = props.shortageReport || {}
+  const tSum = Object.values(r.typesBreakdown || {}).reduce((s, t) => s + (Number(t?.missing) || 0), 0)
+  const dSum = ['easy', 'medium', 'hard'].reduce((s, k) => s + (Number(r[k]?.missing) || 0), 0)
+  const gMax = (Array.isArray(r.groupsShortage) ? r.groupsShortage : []).reduce((mx, g) => {
+    const gm = ['easy', 'medium', 'hard'].reduce((s, k) => s + (Number(g?.[k]?.missing) || 0), 0)
+    return Math.max(mx, gm)
+  }, 0)
+  return Math.max(tSum, dSum, gMax)
+})
+const totalMissing = computed(() => Math.max(Number(props.shortageReport?.totalMissing) || 0, criteriaMissingMax.value))
+const coveragePercent = computed(() => {
+  const r = props.shortageReport || {}
+  if (typeof r.coveragePercent === 'number' && Number.isFinite(r.coveragePercent)) {
+    return Math.max(0, Math.min(100, Math.round(r.coveragePercent)))
+  }
+  const req = totalRequired.value
+  if (req <= 0) return 100
+  return Math.max(0, Math.min(100, Math.round((Math.max(0, req - totalMissing.value) / req) * 100)))
+})
 const coverageColor = computed(() => (coveragePercent.value >= 90 ? 'success' : coveragePercent.value >= 50 ? 'warning' : 'error'))
 
 const buildRow = (id, criterion, category, icon, iconColor, entry, isTotal = false) => ({
@@ -289,6 +322,11 @@ const shortageRows = computed(() => {
 })
 
 const deficitCriteriaCount = computed(() => shortageRows.value.filter(row => !row.isTotal).length)
+const feasibilityConflicts = computed(() => {
+  const f = props.shortageReport?.feasibility
+  if (!f || f.feasible !== false || !Array.isArray(f.conflicts)) return []
+  return f.conflicts
+})
 const getRowClass = (item) => (item?.isTotal ? 'shortage-total-row' : '')
 </script>
 

@@ -22,7 +22,7 @@
                         <h4 class="text-subtitle-1 font-weight-black mb-0 text-high-emphasis">
                           {{ exam.institution_type === 'university' ? 'توزيع الأسئلة على المفردات والموضوعات' : 'توزيع الأسئلة على الوحدات الدراسية' }}
                         </h4>
-                        <v-chip v-if="modelsMode === 'advanced'" size="x-small" color="primary" variant="tonal" class="font-weight-bold">
+                        <v-chip v-if="modelsMode === 'advanced'" size="x-small" color="primary" variant="tonal" label class="font-weight-medium">
                           تخصيص حسب المجموعات
                         </v-chip>
                       </div>
@@ -70,7 +70,7 @@
                       <div class="d-flex align-center gap-2">
                         <div class="hub-bullet-dot"></div>
                         <span class="font-weight-black text-subtitle-2 text-high-emphasis">اختر مجموعة النماذج لتخصيص وحداتها:</span>
-                        <v-chip size="x-small" color="primary" variant="flat" class="font-weight-bold">
+                        <v-chip size="x-small" color="primary" variant="tonal" label class="font-weight-medium">
                           {{ modelGroups.length }} مجموعات
                         </v-chip>
                       </div>
@@ -101,7 +101,8 @@
                             size="x-small"
                             :color="difficultyColor(grp.difficulty_profile)"
                             variant="tonal"
-                            class="font-weight-bold"
+                            label
+                            class="font-weight-medium"
                           >
                             {{ difficultyLabel(grp.difficulty_profile) }}
                           </v-chip>
@@ -136,10 +137,10 @@
                             <h4 class="text-subtitle-1 font-weight-black mb-0 text-primary">
                               أوزان: {{ currentUnitGroup ? (currentUnitGroup.name || ('المجموعة ' + (activeUnitGroupIndex + 1))) : '' }}
                             </h4>
-                            <v-chip size="small" color="primary" variant="flat" class="font-weight-bold">
+                            <v-chip size="small" color="primary" variant="tonal" label class="font-weight-medium">
                               {{ getGroupVersionCodes(activeUnitGroupIndex) }} ({{ currentUnitGroup ? currentUnitGroup.count : 1 }} نماذج)
                             </v-chip>
-                            <v-chip size="small" :color="difficultyColor(currentUnitGroup?.difficulty_profile)" variant="tonal" class="font-weight-bold">
+                            <v-chip size="small" :color="difficultyColor(currentUnitGroup?.difficulty_profile)" variant="tonal" label class="font-weight-medium">
                               {{ difficultyLabel(currentUnitGroup?.difficulty_profile) }}
                             </v-chip>
                           </div>
@@ -150,7 +151,7 @@
                       </div>
 
                       <div class="d-flex align-center gap-3 flex-wrap">
-                        <div class="hero-total-badge d-flex align-center gap-2 px-3 py-2 rounded-xl"
+                        <div class="hero-total-badge d-flex align-center gap-2 px-3 py-2 rounded-lg"
                           :class="currentGroupUnitsTotal === 100 ? 'badge-success' : 'badge-warning'">
                           <div>
                             <div class="text-caption font-weight-bold opacity-80">إجمالي النسبة</div>
@@ -218,60 +219,67 @@
                                 <div class="flex-grow-1">
                                   <div class="d-flex align-center gap-2 flex-wrap mb-1">
                                     <span class="unit-title font-weight-black text-subtitle-2">{{ unit.name }}</span>
-                                    <v-chip v-if="unit.isExcluded" size="x-small" color="error" variant="flat" class="font-weight-bold">
+                                    <v-chip v-if="unit.isExcluded" size="x-small" color="error" variant="tonal" label class="font-weight-medium">
                                       <v-icon start size="12">mdi-cancel</v-icon>
                                       مستبعد من الاختبار
                                     </v-chip>
                                   </div>
                                   
                                   <div class="d-flex align-center gap-2 flex-wrap">
-                                    <v-chip size="x-small" variant="tonal" color="primary" class="font-weight-bold">
-                                      <v-icon start size="12">mdi-book-open-page-variant</v-icon>
+                                    <v-chip size="x-small" variant="tonal" label color="primary" class="font-weight-medium">
                                       {{ unit.lessonsCount ?? getUnitLessonsCount(unit.id) }} {{ exam.institution_type === 'university' ? 'محاضرة' : 'درس' }}
                                     </v-chip>
                                     <v-chip
                                       size="x-small"
                                       variant="tonal"
-                                      :color="(unit.approvedQuestionsCount ?? getUnitApprovedQuestionsCount(unit.id)) > 0 ? 'success' : 'warning'"
-                                      class="font-weight-bold"
+                                      label
+                                      :color="getUnitAvailable(unit) > 0 ? 'success' : 'secondary'"
+                                      class="font-weight-medium font-mono"
                                     >
-                                      <v-icon start size="12">{{ (unit.approvedQuestionsCount ?? getUnitApprovedQuestionsCount(unit.id)) > 0 ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' }}</v-icon>
-                                      {{ unit.approvedQuestionsCount ?? getUnitApprovedQuestionsCount(unit.id) }} سؤال معتمد
+                                      المتاح: {{ getUnitAvailable(unit) }} سؤال
                                     </v-chip>
                                     <custom-btn
                                       type="show"
                                       :label="exam.institution_type === 'university' ? 'محتوى المفردة' : 'محتوى الوحدة'"
                                       icon="mdi-eye-outline"
-                                      color="info"
+                                      color="primary"
                                       variant="text"
-                                      class="font-weight-bold px-1 text-none"
+                                      class="px-1 text-none"
                                       :click="() => { openUnitDetails(unit.id, unit.name) }"
                                     />
                                   </div>
-                                  <div v-if="Number(exam.questionsCount) > 0" class="d-flex align-center gap-2 flex-wrap text-caption mt-1">
-                                    <span class="text-medium-emphasis">المطلوب: <strong class="text-primary">{{ getUnitRequiredQuestions(unit) }}</strong></span>
+                                  <div v-if="Number(exam.questionsCount) > 0" class="d-flex align-center gap-2 flex-wrap text-caption mt-1 text-medium-emphasis">
+                                    <span>المحدد: <strong class="text-primary font-mono">{{ unit.count ?? getUnitRequiredQuestions(unit) }}</strong> سؤال</span>
+                                    <span>({{ unit.percentage || 0 }}%)</span>
                                     <span>•</span>
-                                    <span :class="getUnitRemainingQuestions(unit) >= 0 ? 'text-medium-emphasis' : 'text-error font-weight-bold'">
-                                      المتبقي غير المختار: <strong :class="getUnitRemainingQuestions(unit) > 0 ? 'text-success' : (getUnitRemainingQuestions(unit) === 0 ? 'text-medium-emphasis' : 'text-error')">{{ Math.max(0, getUnitRemainingQuestions(unit)) }}</strong>
-                                    </span>
+                                    <span>المتبقي: <strong class="font-mono">{{ Math.max(0, getUnitAvailable(unit) - (unit.count ?? getUnitRequiredQuestions(unit))) }}</strong></span>
                                   </div>
                                 </div>
 
-                                <!-- Stepper & Direct Percentage Display -->
+                                <!-- Exact Count Stepper (capped by real available balance) -->
                                 <div class="d-flex align-center gap-1 unit-stepper-box">
+                                  <v-btn
+                                    :icon="unit.locked ? 'mdi-lock' : 'mdi-lock-open-variant-outline'"
+                                    size="x-small"
+                                    :color="unit.locked ? 'warning' : 'secondary'"
+                                    variant="text"
+                                    :title="unit.locked ? 'إلغاء تثبيت العدد' : 'تثبيت هذا العدد عند التوزيع المتساوي'"
+                                    :disabled="unit.isExcluded || getUnitAvailable(unit) <= 0"
+                                    @click="unit.locked = !unit.locked"
+                                  />
                                   <v-btn
                                     icon="mdi-minus"
                                     size="x-small"
                                     color="primary"
                                     variant="tonal"
                                     class="rounded-lg"
-                                    title="إنقاص 5%"
-                                    aria-label="إنقاص 5%"
-                                    :disabled="unit.isExcluded || (unit.percentage || 0) <= 0"
-                                    @click="adjustUnitPercentage(unit.id, -5)"
+                                    title="إنقاص سؤال واحد"
+                                    aria-label="إنقاص سؤال واحد"
+                                    :disabled="unit.isExcluded || unit.locked || (unit.count || 0) <= 0"
+                                    @click="adjustUnitCount(unit.id, -1)"
                                   />
-                                  <div class="unit-percentage-display font-mono" :class="{ 'is-zero': !unit.percentage, 'is-excluded': unit.isExcluded }">
-                                    {{ unit.percentage || 0 }}%
+                                  <div class="unit-percentage-display font-mono" :class="{ 'is-zero': !(unit.count || 0), 'is-excluded': unit.isExcluded }">
+                                    {{ unit.count ?? 0 }}
                                   </div>
                                   <v-btn
                                     icon="mdi-plus"
@@ -279,29 +287,32 @@
                                     color="primary"
                                     variant="tonal"
                                     class="rounded-lg"
-                                    title="زيادة 5%"
-                                    aria-label="زيادة 5%"
-                                    :disabled="unit.isExcluded || currentGroupUnitsTotal >= 100"
-                                    @click="adjustUnitPercentage(unit.id, 5)"
+                                    title="زيادة سؤال واحد"
+                                    aria-label="زيادة سؤال واحد"
+                                    :disabled="unit.isExcluded || unit.locked || getUnitAvailable(unit) <= 0 || (unit.count || 0) >= getUnitAvailable(unit) || totalUnitsAssignedCount >= Number(exam.questionsCount)"
+                                    @click="adjustUnitCount(unit.id, 1)"
                                   />
                                 </div>
                               </div>
 
-                              <!-- Custom Slider -->
+                              <!-- Exact Count Slider (step=1, capped at available) -->
                               <v-slider
-                                :model-value="unit.percentage"
-                                :disabled="unit.isExcluded"
-                                @update:model-value="(val) => updateUnitPercentage(unit.id, val)"
+                                :model-value="unit.count ?? 0"
+                                :disabled="unit.isExcluded || unit.locked || getUnitAvailable(unit) <= 0"
+                                @update:model-value="(val) => updateUnitCount(unit.id, val)"
                                 :min="0"
-                                :max="100"
-                                :step="5"
+                                :max="Math.max(0, Math.min(getUnitAvailable(unit), Number(exam.questionsCount) || 0))"
+                                :step="1"
                                 :color="unit.isExcluded ? 'error' : 'primary'"
-                                track-color="rgba(var(--v-theme-primary), 0.15)"
+                                track-color="rgba(var(--v-theme-primary), 0.14)"
                                 hide-details
-                                thumb-size="16"
-                                track-size="6"
+                                thumb-size="14"
+                                track-size="5"
                                 class="mt-1"
                               />
+                              <div v-if="!unit.isExcluded && getUnitAvailable(unit) === 0" class="text-caption text-medium-emphasis mt-1">
+                                لا توجد أسئلة معتمدة في هذه الوحدة حالياً
+                              </div>
                             </div>
                           </v-col>
                         </v-row>
@@ -321,60 +332,67 @@
                             <div class="flex-grow-1">
                               <div class="d-flex align-center gap-2 flex-wrap mb-1">
                                 <span class="unit-title font-weight-black text-subtitle-2">{{ unit.name }}</span>
-                                <v-chip v-if="unit.isExcluded" size="x-small" color="error" variant="flat" class="font-weight-bold">
+                                <v-chip v-if="unit.isExcluded" size="x-small" color="error" variant="tonal" label class="font-weight-medium">
                                   <v-icon start size="12">mdi-cancel</v-icon>
                                   مستبعد من الاختبار
                                 </v-chip>
                               </div>
                               
                               <div class="d-flex align-center gap-2 flex-wrap">
-                                <v-chip size="x-small" variant="tonal" color="primary" class="font-weight-bold">
-                                  <v-icon start size="12">mdi-book-open-page-variant</v-icon>
+                                <v-chip size="x-small" variant="tonal" label color="primary" class="font-weight-medium">
                                   {{ unit.lessonsCount ?? getUnitLessonsCount(unit.id) }} {{ exam.institution_type === 'university' ? 'محاضرة' : 'درس' }}
                                 </v-chip>
                                 <v-chip
                                   size="x-small"
                                   variant="tonal"
-                                  :color="(unit.approvedQuestionsCount ?? getUnitApprovedQuestionsCount(unit.id)) > 0 ? 'success' : 'warning'"
-                                  class="font-weight-bold"
+                                  label
+                                  :color="getUnitAvailable(unit) > 0 ? 'success' : 'secondary'"
+                                  class="font-weight-medium font-mono"
                                 >
-                                  <v-icon start size="12">{{ (unit.approvedQuestionsCount ?? getUnitApprovedQuestionsCount(unit.id)) > 0 ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' }}</v-icon>
-                                  {{ unit.approvedQuestionsCount ?? getUnitApprovedQuestionsCount(unit.id) }} سؤال معتمد
+                                  المتاح: {{ getUnitAvailable(unit) }} سؤال
                                 </v-chip>
                                 <custom-btn
                                   type="show"
                                   :label="exam.institution_type === 'university' ? 'محتوى المفردة' : 'محتوى الوحدة'"
                                   icon="mdi-eye-outline"
-                                  color="info"
+                                  color="primary"
                                   variant="text"
-                                  class="font-weight-bold px-1 text-none"
+                                  class="px-1 text-none"
                                   :click="() => { openUnitDetails(unit.id, unit.name) }"
                                 />
                               </div>
-                              <div v-if="Number(exam.questionsCount) > 0" class="d-flex align-center gap-2 flex-wrap text-caption mt-1">
-                                <span class="text-medium-emphasis">المطلوب: <strong class="text-primary">{{ getUnitRequiredQuestions(unit) }}</strong></span>
+                              <div v-if="Number(exam.questionsCount) > 0" class="d-flex align-center gap-2 flex-wrap text-caption mt-1 text-medium-emphasis">
+                                <span>المحدد: <strong class="text-primary font-mono">{{ unit.count ?? getUnitRequiredQuestions(unit) }}</strong> سؤال</span>
+                                <span>({{ unit.percentage || 0 }}%)</span>
                                 <span>•</span>
-                                <span :class="getUnitRemainingQuestions(unit) >= 0 ? 'text-medium-emphasis' : 'text-error font-weight-bold'">
-                                  المتبقي غير المختار: <strong :class="getUnitRemainingQuestions(unit) > 0 ? 'text-success' : (getUnitRemainingQuestions(unit) === 0 ? 'text-medium-emphasis' : 'text-error')">{{ Math.max(0, getUnitRemainingQuestions(unit)) }}</strong>
-                                </span>
+                                <span>المتبقي: <strong class="font-mono">{{ Math.max(0, getUnitAvailable(unit) - (unit.count ?? getUnitRequiredQuestions(unit))) }}</strong></span>
                               </div>
                             </div>
 
-                            <!-- Stepper & Direct Percentage Display -->
+                            <!-- Exact Count Stepper -->
                             <div class="d-flex align-center gap-1 unit-stepper-box">
+                              <v-btn
+                                :icon="unit.locked ? 'mdi-lock' : 'mdi-lock-open-variant-outline'"
+                                size="x-small"
+                                :color="unit.locked ? 'warning' : 'secondary'"
+                                variant="text"
+                                :title="unit.locked ? 'إلغاء تثبيت العدد' : 'تثبيت هذا العدد عند التوزيع المتساوي'"
+                                :disabled="unit.isExcluded || getUnitAvailable(unit) <= 0"
+                                @click="unit.locked = !unit.locked"
+                              />
                               <v-btn
                                 icon="mdi-minus"
                                 size="x-small"
                                 color="primary"
                                 variant="tonal"
                                 class="rounded-lg"
-                                title="إنقاص 5%"
-                                aria-label="إنقاص 5%"
-                                :disabled="unit.isExcluded || (unit.percentage || 0) <= 0"
-                                @click="adjustUnitPercentage(unit.id, -5)"
+                                title="إنقاص سؤال واحد"
+                                aria-label="إنقاص سؤال واحد"
+                                :disabled="unit.isExcluded || unit.locked || (unit.count || 0) <= 0"
+                                @click="adjustUnitCount(unit.id, -1)"
                               />
-                              <div class="unit-percentage-display font-mono" :class="{ 'is-zero': !unit.percentage, 'is-excluded': unit.isExcluded }">
-                                {{ unit.percentage || 0 }}%
+                              <div class="unit-percentage-display font-mono" :class="{ 'is-zero': !(unit.count || 0), 'is-excluded': unit.isExcluded }">
+                                {{ unit.count ?? 0 }}
                               </div>
                               <v-btn
                                 icon="mdi-plus"
@@ -382,54 +400,52 @@
                                 color="primary"
                                 variant="tonal"
                                 class="rounded-lg"
-                                title="زيادة 5%"
-                                aria-label="زيادة 5%"
-                                :disabled="unit.isExcluded || currentGroupUnitsTotal >= 100"
-                                @click="adjustUnitPercentage(unit.id, 5)"
+                                title="زيادة سؤال واحد"
+                                aria-label="زيادة سؤال واحد"
+                                :disabled="unit.isExcluded || unit.locked || getUnitAvailable(unit) <= 0 || (unit.count || 0) >= getUnitAvailable(unit) || totalUnitsAssignedCount >= Number(exam.questionsCount)"
+                                @click="adjustUnitCount(unit.id, 1)"
                               />
                             </div>
                           </div>
 
-                          <!-- Custom Slider -->
+                          <!-- Exact Count Slider -->
                           <v-slider
-                            :model-value="unit.percentage"
-                            :disabled="unit.isExcluded"
-                            @update:model-value="(val) => updateUnitPercentage(unit.id, val)"
+                            :model-value="unit.count ?? 0"
+                            :disabled="unit.isExcluded || unit.locked || getUnitAvailable(unit) <= 0"
+                            @update:model-value="(val) => updateUnitCount(unit.id, val)"
                             :min="0"
-                            :max="100"
-                            :step="5"
+                            :max="Math.max(0, Math.min(getUnitAvailable(unit), Number(exam.questionsCount) || 0))"
+                            :step="1"
                             :color="unit.isExcluded ? 'error' : 'primary'"
-                            track-color="rgba(var(--v-theme-primary), 0.15)"
+                            track-color="rgba(var(--v-theme-primary), 0.14)"
                             hide-details
-                            thumb-size="16"
-                            track-size="6"
+                            thumb-size="14"
+                            track-size="5"
                             class="mt-1"
                           />
+                          <div v-if="!unit.isExcluded && getUnitAvailable(unit) === 0" class="text-caption text-medium-emphasis mt-1">
+                            لا توجد أسئلة معتمدة في هذه الوحدة حالياً
+                          </div>
                         </div>
                       </v-col>
                     </v-row>
                   </template>
 
-                  <!-- Bottom Balance Status Card (Modern and Zero Gray) -->
-                  <div v-if="currentGroupUnitsTotal !== 100" class="unit-balance-alert-card is-warning mt-4">
+                  <!-- Bottom Balance Status Card (Exact Count) -->
+                  <div v-if="totalUnitsAssignedCount !== Number(exam.questionsCount)" class="unit-balance-alert-card is-warning mt-4">
                     <div class="d-flex align-center justify-space-between flex-wrap gap-3">
                       <div class="d-flex align-center gap-3">
-                        <v-icon size="26" color="warning">mdi-alert-circle</v-icon>
+                        <v-icon size="24" color="warning">mdi-alert-circle-outline</v-icon>
                         <div>
-                          <div class="font-weight-black text-subtitle-2 mb-0.5">
-                            <span v-if="modelsMode === 'advanced'">
-                              توزيع أوزان الوحدات لـ ({{ currentUnitGroup ? (currentUnitGroup.name || ('المجموعة ' + (activeUnitGroupIndex + 1))) : '' }}) غير مكتمل
-                            </span>
-                            <span v-else>
-                              توزيع أوزان الوحدات غير مكتمل
-                            </span>
+                          <div class="font-weight-bold text-subtitle-2 mb-0.5">
+                            توزيع أسئلة الوحدات غير مكتمل ({{ totalUnitsAssignedCount }} / {{ exam.questionsCount }} سؤال)
                           </div>
                           <span class="text-caption text-medium-emphasis">
-                            <template v-if="currentGroupUnitsTotal < 100">
-                              المجموع الحالي <strong>{{ currentGroupUnitsTotal }}%</strong>. يتبقى <strong>{{ 100 - currentGroupUnitsTotal }}%</strong> للوصول إلى 100% تماماً.
+                            <template v-if="totalUnitsAssignedCount < Number(exam.questionsCount)">
+                              يتبقى <strong>{{ Number(exam.questionsCount) - totalUnitsAssignedCount }}</strong> سؤال لتكتمل ورقة الاختبار.
                             </template>
                             <template v-else>
-                              المجموع الحالي <strong>{{ currentGroupUnitsTotal }}%</strong>. تم تجاوز 100% بمقدار <strong>{{ currentGroupUnitsTotal - 100 }}%</strong>، يرجى تخفيض بعض الوحدات.
+                              تم تجاوز العدد المطلوب بمقدار <strong>{{ totalUnitsAssignedCount - Number(exam.questionsCount) }}</strong> سؤال.
                             </template>
                           </span>
                         </div>
@@ -437,34 +453,24 @@
 
                       <custom-btn
                         type="show"
-                        label="إعادة توزيع متساوٍ لهذه المجموعة"
+                        label="توزيع تلقائي حسب المتاح"
                         icon="mdi-scale-balance"
-                        color="warning"
+                        color="primary"
                         variant="tonal"
-                        v-if="currentGroupUnitsTotal < 100"
-                        class="font-weight-bold rounded-xl text-none px-4"
+                        class="font-weight-medium rounded-xl text-none px-4"
                         :click="autoDistributeCurrentGroupUnits"
                       />
                     </div>
                   </div>
 
                   <div v-else class="unit-balance-alert-card is-success mt-4">
-                    <div class="d-flex align-center justify-space-between flex-wrap gap-3">
-                      <div class="d-flex align-center gap-3">
-                        <v-icon size="26" color="success">mdi-check-decagram</v-icon>
-                        <div>
-                          <div class="font-weight-black text-subtitle-2 mb-0.5 text-success">
-                            توزيع أوزان الوحدات مكتمل تماماً ومثالي (100%)
-                          </div>
-                          <span class="text-caption text-medium-emphasis">
-                            <template v-if="modelsMode === 'advanced'">
-                              أوزان الوحدات لـ ({{ currentUnitGroup ? (currentUnitGroup.name || ('المجموعة ' + (activeUnitGroupIndex + 1))) : '' }}) جاهزة ومعتمدة لتوليد نماذج هذه المجموعة.
-                            </template>
-                            <template v-else>
-                              تم ضبط نسب جميع الوحدات بنجاح وجاهزة لتوليد أسئلة الاختبار.
-                            </template>
-                          </span>
+                    <div class="d-flex align-center gap-3">
+                      <v-icon size="24" color="success">mdi-check-circle-outline</v-icon>
+                      <div>
+                        <div class="font-weight-bold text-subtitle-2 mb-0.5 text-success">
+                          توزيع أسئلة الوحدات مكتمل ({{ totalUnitsAssignedCount }} / {{ exam.questionsCount }} سؤال — 100%)
                         </div>
+                        <span class="text-caption text-medium-emphasis">جميع الوحدات المختارة ضمن الرصيد المعتمد الفعلي.</span>
                       </div>
                     </div>
                   </div>
@@ -520,12 +526,12 @@
                           <tr v-for="(group, gIdx) in modelGroups" :key="gIdx">
                             <td class="font-weight-bold">{{ group.name || ('المجموعة ' + (gIdx + 1)) }}</td>
                             <td>
-                              <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold font-mono">
+                              <v-chip size="x-small" color="primary" variant="tonal" label class="font-weight-medium font-mono">
                                 {{ getGroupVersionCodes(gIdx) }} ({{ group.count }} نماذج)
                               </v-chip>
                             </td>
                             <td>
-                              <v-chip size="x-small" :color="difficultyColor(group.difficulty_profile)" variant="tonal" class="font-weight-bold">
+                              <v-chip size="x-small" :color="difficultyColor(group.difficulty_profile)" variant="tonal" label class="font-weight-medium">
                                 {{ difficultyLabel(group.difficulty_profile) }}
                               </v-chip>
                             </td>
@@ -573,25 +579,66 @@
 
                     <v-row dense>
                       <v-col v-for="(level, index) in blueprint.difficulty" :key="index" cols="12" md="4">
-                        <div class="matrix-level-card pa-4 rounded-xl border-subtle mb-2">
-                          <div class="d-flex justify-space-between align-center mb-1">
-                            <span class="font-weight-bold">{{ level.name }}</span>
-                            <v-chip size="small" :color="level.color" variant="tonal"
-                              class="font-weight-bold">{{
-                                level.percentage }}%</v-chip>
+                        <div class="matrix-level-card pa-4 rounded-xl border-subtle mb-2" :class="{ 'opacity-60': getDifficultyAvailable(level) === 0 }">
+                          <div class="d-flex justify-space-between align-center gap-2 mb-2">
+                            <div>
+                              <span class="font-weight-bold d-block">{{ level.name }}</span>
+                              <v-chip size="x-small" :color="getDifficultyAvailable(level) > 0 ? 'primary' : 'secondary'" variant="tonal" label class="font-weight-medium font-mono mt-1">
+                                المتاح: {{ getDifficultyAvailable(level) }} سؤال
+                              </v-chip>
+                            </div>
+                            <div class="d-flex align-center gap-1 unit-stepper-box">
+                              <v-btn
+                                :icon="level.locked ? 'mdi-lock' : 'mdi-lock-open-variant-outline'"
+                                size="x-small"
+                                :color="level.locked ? 'warning' : 'secondary'"
+                                variant="text"
+                                :title="level.locked ? 'إلغاء تثبيت العدد' : 'تثبيت هذا العدد عند التوزيع المتساوي'"
+                                :disabled="getDifficultyAvailable(level) <= 0"
+                                @click="level.locked = !level.locked"
+                              />
+                              <v-btn icon="mdi-minus" size="x-small" color="primary" variant="tonal" class="rounded-lg"
+                                :disabled="level.locked || (level.count || 0) <= 0"
+                                @click="updateDifficultyCount(index, (level.count || 0) - 1)" />
+                              <div class="unit-percentage-display font-mono" :class="{ 'is-zero': !(level.count || 0) }">
+                                {{ level.count ?? 0 }}
+                              </div>
+                              <v-btn icon="mdi-plus" size="x-small" color="primary" variant="tonal" class="rounded-lg"
+                                :disabled="level.locked || getDifficultyAvailable(level) <= 0 || (level.count || 0) >= getDifficultyAvailable(level) || totalDifficultyAssignedCount >= Number(exam.questionsCount)"
+                                @click="updateDifficultyCount(index, (level.count || 0) + 1)" />
+                            </div>
                           </div>
-                          <v-slider :model-value="level.percentage"
-                            @update:model-value="(val) => updateDistribution(blueprint.difficulty, index, val)" :min="0"
-                            :max="100" :step="5" :color="level.color" hide-details thumb-size="14" track-size="6"
-                            class="mt-2" />
+                          <v-slider
+                            :model-value="level.count ?? 0"
+                            :disabled="level.locked || getDifficultyAvailable(level) <= 0"
+                            @update:model-value="(val) => updateDifficultyCount(index, val)"
+                            :min="0"
+                            :max="Math.max(0, Math.min(getDifficultyAvailable(level), Number(exam.questionsCount) || 0))"
+                            :step="1"
+                            color="primary"
+                            hide-details
+                            thumb-size="14"
+                            track-size="5"
+                            class="mt-1"
+                          />
+                          <div class="text-caption text-medium-emphasis mt-1">
+                            <span v-if="getDifficultyAvailable(level) === 0">لا توجد أسئلة معتمدة في هذا المستوى داخل الوحدات المختارة</span>
+                            <span v-else>النسبة المحسوبة تلقائياً: <strong class="font-mono">{{ level.percentage || 0 }}%</strong></span>
+                          </div>
                         </div>
                       </v-col>
                     </v-row>
 
-                    <v-alert v-if="totalDifficultyPercentage !== 100"
-                      :type="totalDifficultyPercentage === 100 ? 'success' : 'warning'" density="compact" variant="tonal"
-                      class="mt-4 rounded-xl">
-                      إجمالي النسبة الحالية: {{ totalDifficultyPercentage }}% (يجب أن يعادل 100% تماماً)
+                    <v-alert
+                      :type="totalDifficultyAssignedCount === Number(exam.questionsCount) ? 'success' : 'warning'"
+                      density="compact"
+                      variant="tonal"
+                      class="mt-4 rounded-xl text-caption"
+                    >
+                      الموزّع حالياً: <strong>{{ totalDifficultyAssignedCount }}</strong> من أصل <strong>{{ exam.questionsCount }}</strong> سؤال
+                      <span v-if="totalDifficultyAssignedCount !== Number(exam.questionsCount)">
+                        — يجب أن يتطابق المجموع تماماً مع عدد أسئلة الاختبار.
+                      </span>
                     </v-alert>
                   </template>
                 </div>
@@ -634,24 +681,59 @@
 
                   <v-row v-if="bloomEnabled" dense>
                     <v-col v-for="(level, index) in blueprint.bloom" :key="index" cols="12" sm="6" md="4">
-                      <div class="matrix-level-card pa-4 rounded-xl border-subtle mb-2">
-                        <div class="d-flex justify-space-between align-center mb-1">
-                          <span class="font-weight-bold">{{ level.name }}</span>
-                          <v-chip size="small" :color="level.color" variant="tonal"
-                            class="font-weight-bold">{{
-                              level.percentage }}%</v-chip>
+                      <div class="matrix-level-card pa-4 rounded-xl border-subtle mb-2" :class="{ 'opacity-60': getBloomAvailable(level) === 0 }">
+                        <div class="d-flex justify-space-between align-center gap-2 mb-2">
+                          <div>
+                            <span class="font-weight-bold d-block">{{ level.name }}</span>
+                            <v-chip size="x-small" :color="getBloomAvailable(level) > 0 ? 'primary' : 'secondary'" variant="tonal" label class="font-weight-medium font-mono mt-1">
+                              المتاح: {{ getBloomAvailable(level) }} سؤال
+                            </v-chip>
+                          </div>
+                          <div class="d-flex align-center gap-1 unit-stepper-box">
+                            <v-btn
+                              :icon="level.locked ? 'mdi-lock' : 'mdi-lock-open-variant-outline'"
+                              size="x-small"
+                              :color="level.locked ? 'warning' : 'secondary'"
+                              variant="text"
+                              :title="level.locked ? 'إلغاء تثبيت العدد' : 'تثبيت هذا العدد عند التوزيع المتساوي'"
+                              :disabled="getBloomAvailable(level) <= 0"
+                              @click="level.locked = !level.locked"
+                            />
+                            <v-btn icon="mdi-minus" size="x-small" color="primary" variant="tonal" class="rounded-lg"
+                              :disabled="level.locked || (level.count || 0) <= 0"
+                              @click="updateBloomCount(index, (level.count || 0) - 1)" />
+                            <div class="unit-percentage-display font-mono" :class="{ 'is-zero': !(level.count || 0) }">
+                              {{ level.count ?? 0 }}
+                            </div>
+                            <v-btn icon="mdi-plus" size="x-small" color="primary" variant="tonal" class="rounded-lg"
+                              :disabled="level.locked || getBloomAvailable(level) <= 0 || (level.count || 0) >= getBloomAvailable(level) || totalBloomAssignedCount >= Number(exam.questionsCount)"
+                              @click="updateBloomCount(index, (level.count || 0) + 1)" />
+                          </div>
                         </div>
-                        <v-slider :model-value="level.percentage"
-                          @update:model-value="(val) => updateDistribution(blueprint.bloom, index, val)" :min="0"
-                          :max="100" :step="5" :color="level.color" hide-details thumb-size="14" track-size="6"
-                          class="mt-2" />
+                        <v-slider
+                          :model-value="level.count ?? 0"
+                          :disabled="level.locked || getBloomAvailable(level) <= 0"
+                          @update:model-value="(val) => updateBloomCount(index, val)"
+                          :min="0"
+                          :max="Math.max(0, Math.min(getBloomAvailable(level), Number(exam.questionsCount) || 0))"
+                          :step="1"
+                          color="primary"
+                          hide-details
+                          thumb-size="14"
+                          track-size="5"
+                          class="mt-1"
+                        />
+                        <div class="text-caption text-medium-emphasis mt-1">
+                          <span v-if="getBloomAvailable(level) === 0">لا توجد أسئلة معتمدة لهذا المستوى</span>
+                          <span v-else>النسبة: <strong class="font-mono">{{ level.percentage || 0 }}%</strong></span>
+                        </div>
                       </div>
                     </v-col>
                   </v-row>
-                  <v-alert v-if="bloomEnabled && totalBloomPercentage !== 100"
-                    :type="totalBloomPercentage === 100 ? 'success' : 'warning'" density="compact" variant="tonal"
-                    class="mt-4 rounded-xl">
-                    إجمالي النسبة: {{ totalBloomPercentage }}% (يجب أن يعادل 100%)
+                  <v-alert v-if="bloomEnabled && totalBloomAssignedCount !== Number(exam.questionsCount)"
+                    type="warning" density="compact" variant="tonal"
+                    class="mt-4 rounded-xl text-caption">
+                    الموزّع في بلوم: <strong>{{ totalBloomAssignedCount }}</strong> من أصل <strong>{{ exam.questionsCount }}</strong> سؤال
                   </v-alert>
                 </div>
 
@@ -663,7 +745,7 @@
                       <div>
                         <div class="d-flex align-center gap-2 flex-wrap">
                           <h4 class="text-subtitle-1 font-weight-black mb-0 text-high-emphasis">الدرجة النهائية وتوزيع أنواع الأسئلة</h4>
-                          <v-chip v-if="modelsMode === 'advanced'" size="x-small" color="primary" variant="tonal" class="font-weight-bold">
+                          <v-chip v-if="modelsMode === 'advanced'" size="x-small" color="primary" variant="tonal" label class="font-weight-medium">
                             تخصيص حسب المجموعات
                           </v-chip>
                         </div>
@@ -692,7 +774,7 @@
 
                     <div class="d-flex align-center gap-2 flex-wrap">
                       <div
-                        class="hero-total-badge d-flex align-center gap-2 px-3 py-1.5 rounded-xl"
+                        class="hero-total-badge d-flex align-center gap-2 px-3 py-1.5 rounded-lg"
                         :class="currentGroupDistributedMarks === exam.totalMarks ? 'badge-success' : 'badge-warning'"
                       >
                         <div>
@@ -754,7 +836,7 @@
                       <div class="d-flex align-center gap-2">
                         <div class="hub-bullet-dot"></div>
                         <span class="font-weight-black text-subtitle-2 text-high-emphasis">اختر مجموعة النماذج لتخصيص أنواع أسئلتها ودرجاتها:</span>
-                        <v-chip size="x-small" color="primary" variant="flat" class="font-weight-bold">
+                        <v-chip size="x-small" color="primary" variant="tonal" label class="font-weight-medium">
                           {{ modelGroups.length }} مجموعات
                         </v-chip>
                       </div>
@@ -785,7 +867,8 @@
                             size="x-small"
                             :color="difficultyColor(grp.difficulty_profile)"
                             variant="tonal"
-                            class="font-weight-bold"
+                            label
+                            class="font-weight-medium"
                           >
                             {{ difficultyLabel(grp.difficulty_profile) }}
                           </v-chip>
@@ -820,10 +903,10 @@
                             <h4 class="text-subtitle-1 font-weight-black mb-0 text-primary">
                               أنواع أسئلة ودرجات: {{ currentTypeGroup ? (currentTypeGroup.name || ('المجموعة ' + (activeTypeGroupIndex + 1))) : '' }}
                             </h4>
-                            <v-chip size="small" color="primary" variant="flat" class="font-weight-bold">
+                            <v-chip size="small" color="primary" variant="tonal" label class="font-weight-medium">
                               {{ getGroupVersionCodes(activeTypeGroupIndex) }} ({{ currentTypeGroup ? currentTypeGroup.count : 1 }} نماذج)
                             </v-chip>
-                            <v-chip size="small" :color="difficultyColor(currentTypeGroup?.difficulty_profile)" variant="tonal" class="font-weight-bold">
+                            <v-chip size="small" :color="difficultyColor(currentTypeGroup?.difficulty_profile)" variant="tonal" label class="font-weight-medium">
                               {{ difficultyLabel(currentTypeGroup?.difficulty_profile) }}
                             </v-chip>
                           </div>
@@ -834,7 +917,7 @@
                       </div>
 
                       <div class="d-flex align-center gap-3 flex-wrap">
-                        <div class="hero-total-badge d-flex align-center gap-2 px-3 py-2 rounded-xl"
+                        <div class="hero-total-badge d-flex align-center gap-2 px-3 py-2 rounded-lg"
                           :class="currentGroupTypesTotal === 100 ? 'badge-success' : 'badge-warning'">
                           <div>
                             <div class="text-caption font-weight-bold opacity-80">نسبة الأسئلة</div>
@@ -869,45 +952,58 @@
                       <div class="modern-type-card mb-3" :class="`border-accent-${qType.color || 'primary'}`">
                         <div class="d-flex justify-space-between align-start mb-3 gap-2">
                           <div class="d-flex align-center gap-3 flex-grow-1">
-                            <v-avatar size="44" :color="qType.color || 'primary'" variant="tonal" class="rounded-xl flex-shrink-0">
-                              <v-icon size="24" :color="qType.color || 'primary'">{{ qType.icon || 'mdi-help-circle-outline' }}</v-icon>
+                            <v-avatar size="40" :color="getTypeAvailable(qType) > 0 ? 'primary' : 'secondary'" variant="tonal" class="rounded-lg flex-shrink-0">
+                              <v-icon size="22">{{ qType.icon || 'mdi-help-circle-outline' }}</v-icon>
                             </v-avatar>
                             <div>
                               <div class="d-flex align-center gap-2 flex-wrap mb-0.5">
-                                <span class="font-weight-black text-subtitle-2 text-high-emphasis">{{ qType.name }}</span>
+                                <span class="font-weight-bold text-subtitle-2 text-high-emphasis">{{ qType.name }}</span>
+                                <v-chip size="x-small" :color="getTypeAvailable(qType) > 0 ? 'success' : 'secondary'" variant="tonal" label class="font-weight-medium font-mono">
+                                  المتاح: {{ getTypeAvailable(qType) }} سؤال
+                                </v-chip>
                               </div>
                               <span class="text-caption text-medium-emphasis d-block">
-                                {{ qType.subtitle || '' }}
+                                <template v-if="getTypeAvailable(qType) === 0">لا توجد أسئلة معتمدة من هذا النوع داخل الوحدات المختارة</template>
+                                <template v-else>{{ qType.subtitle || '' }} ({{ qType.percentage || 0 }}%)</template>
                               </span>
                             </div>
                           </div>
 
-                          <!-- Question Count % Stepper -->
+                          <!-- Exact Count Stepper (capped by real available balance) -->
                           <div class="d-flex align-center gap-1 unit-stepper-box flex-shrink-0">
+                            <v-btn
+                              :icon="qType.locked ? 'mdi-lock' : 'mdi-lock-open-variant-outline'"
+                              size="x-small"
+                              :color="qType.locked ? 'warning' : 'secondary'"
+                              variant="text"
+                              :title="qType.locked ? 'إلغاء تثبيت العدد' : 'تثبيت هذا العدد عند التوزيع المتساوي'"
+                              :disabled="getTypeAvailable(qType) <= 0"
+                              @click="qType.locked = !qType.locked"
+                            />
                             <v-btn
                               icon="mdi-minus"
                               size="x-small"
-                              :color="qType.color || 'primary'"
+                              color="primary"
                               variant="tonal"
                               class="rounded-lg"
-                              title="إنقاص نسبة النوع 5%"
-                              aria-label="إنقاص نسبة النوع 5%"
-                              :disabled="(qType.percentage || 0) <= 0"
-                              @click="adjustTypePercentage(qType.id || qType.value, -5)"
+                              title="إنقاص سؤال واحد"
+                              aria-label="إنقاص سؤال واحد"
+                              :disabled="qType.locked || (qType.count || 0) <= 0"
+                              @click="adjustTypeCount(qType.id || qType.value, -1)"
                             />
-                            <div class="unit-percentage-display font-mono" :class="{ 'is-zero': !qType.percentage }">
-                              {{ qType.percentage || 0 }}%
+                            <div class="unit-percentage-display font-mono" :class="{ 'is-zero': !(qType.count || 0) }">
+                              {{ qType.count ?? 0 }}
                             </div>
                             <v-btn
                               icon="mdi-plus"
                               size="x-small"
-                              :color="qType.color || 'primary'"
+                              color="primary"
                               variant="tonal"
                               class="rounded-lg"
-                              title="زيادة نسبة النوع 5%"
-                              aria-label="زيادة نسبة النوع 5%"
-                              :disabled="currentGroupTypesTotal >= 100"
-                              @click="adjustTypePercentage(qType.id || qType.value, 5)"
+                              title="زيادة سؤال واحد"
+                              aria-label="زيادة سؤال واحد"
+                              :disabled="qType.locked || getTypeAvailable(qType) <= 0 || (qType.count || 0) >= getTypeAvailable(qType) || totalTypesAssignedCount >= Number(exam.questionsCount)"
+                              @click="adjustTypeCount(qType.id || qType.value, 1)"
                             />
                           </div>
                         </div>
@@ -964,53 +1060,51 @@
                           </div>
                         </div>
 
-                        <!-- Custom Slider for percentage -->
+                        <!-- Exact Count Slider (step=1, capped at available) -->
                         <v-slider
-                          :model-value="qType.percentage"
-                          @update:model-value="(val) => updateTypePercentage(qType.id || qType.value, val)"
+                          :model-value="qType.count ?? 0"
+                          :disabled="getTypeAvailable(qType) <= 0"
+                          @update:model-value="(val) => updateTypeCount(qType.id || qType.value, val)"
                           :min="0"
-                          :max="100"
-                          :step="5"
-                          :color="qType.color || 'primary'"
+                          :max="Math.max(0, Math.min(getTypeAvailable(qType), Number(exam.questionsCount) || 0))"
+                          :step="1"
+                          color="primary"
                           track-color="rgba(var(--v-theme-primary), 0.12)"
                           hide-details
-                          thumb-size="16"
-                          track-size="6"
+                          thumb-size="14"
+                          track-size="5"
                           class="mt-1"
                         />
                       </div>
                     </v-col>
                   </v-row>
 
-                  <!-- Bottom Combined Status Card (Questions % & Marks Balance) -->
+                  <!-- Bottom Combined Status Card (Exact Questions Count & Marks Balance) -->
                   <div
                     class="unit-balance-alert-card mt-4"
-                    :class="(currentGroupTypesTotal === 100 && currentGroupDistributedMarks === exam.totalMarks) ? 'is-success' : 'is-warning'"
+                    :class="(totalTypesAssignedCount === Number(exam.questionsCount) && currentGroupDistributedMarks === exam.totalMarks) ? 'is-success' : 'is-warning'"
                   >
                     <div class="d-flex align-center justify-space-between flex-wrap gap-3">
                       <div class="d-flex align-center gap-3">
-                        <v-icon size="26" :color="(currentGroupTypesTotal === 100 && currentGroupDistributedMarks === exam.totalMarks) ? 'success' : 'warning'">
-                          {{ (currentGroupTypesTotal === 100 && currentGroupDistributedMarks === exam.totalMarks) ? 'mdi-check-decagram' : 'mdi-alert-circle' }}
+                        <v-icon size="24" :color="(totalTypesAssignedCount === Number(exam.questionsCount) && currentGroupDistributedMarks === exam.totalMarks) ? 'success' : 'warning'">
+                          {{ (totalTypesAssignedCount === Number(exam.questionsCount) && currentGroupDistributedMarks === exam.totalMarks) ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' }}
                         </v-icon>
                         <div>
-                          <div class="font-weight-black text-subtitle-2 mb-0.5">
-                            <template v-if="currentGroupTypesTotal === 100 && currentGroupDistributedMarks === exam.totalMarks">
-                              توزيع الأسئلة والدرجات مكتمل تماماً ومطابق للمواصفات
+                          <div class="font-weight-bold text-subtitle-2 mb-0.5">
+                            <template v-if="totalTypesAssignedCount === Number(exam.questionsCount) && currentGroupDistributedMarks === exam.totalMarks">
+                              توزيع الأسئلة والدرجات مكتمل ({{ totalTypesAssignedCount }} سؤال / {{ exam.totalMarks }} درجة)
                             </template>
                             <template v-else>
                               توزيع الأسئلة أو الدرجات يحتاج إلى موازنة
                             </template>
                           </div>
                           <span class="text-caption text-medium-emphasis">
-                            <template v-if="currentGroupTypesTotal !== 100">
-                              نسبة الأسئلة الحالية: <strong>{{ currentGroupTypesTotal }}%</strong> (يجب أن تعادل 100%).
+                            <template v-if="totalTypesAssignedCount !== Number(exam.questionsCount)">
+                              الأسئلة الموزعة: <strong>{{ totalTypesAssignedCount }}</strong> من أصل <strong>{{ exam.questionsCount }}</strong> سؤال.
                             </template>
                             <template v-if="currentGroupDistributedMarks !== exam.totalMarks">
-                              مجموع الدرجات الموزعة: <strong>{{ currentGroupDistributedMarks }}</strong> من أصل <strong>{{ exam.totalMarks }}</strong> درجة
-                              (الفارق: {{ Math.abs(exam.totalMarks - currentGroupDistributedMarks) }} درجة).
-                            </template>
-                            <template v-if="currentGroupTypesTotal === 100 && currentGroupDistributedMarks === exam.totalMarks">
-                              تم توزيع 100% من الأسئلة و{{ exam.totalMarks }} درجة بنجاح ومطابقة للمواصفات الوزارية.
+                              الدرجات الموزعة: <strong>{{ currentGroupDistributedMarks }}</strong> من أصل <strong>{{ exam.totalMarks }}</strong> درجة
+                              (الفارق: {{ Math.abs(exam.totalMarks - currentGroupDistributedMarks) }}).
                             </template>
                           </span>
                         </div>
@@ -1019,12 +1113,12 @@
                       <div class="d-flex align-center gap-2 flex-wrap">
                         <custom-btn
                           type="show"
-                          label="موازنة نسبة الأسئلة"
+                          label="توزيع تلقائي حسب المتاح"
                           icon="mdi-scale-balance"
-                          color="warning"
+                          color="primary"
                           variant="tonal"
-                          v-if="currentGroupTypesTotal !== 100"
-                          class="font-weight-bold rounded-xl text-none px-4"
+                          v-if="totalTypesAssignedCount !== Number(exam.questionsCount)"
+                          class="font-weight-medium rounded-xl text-none px-4"
                           :click="autoDistributeCurrentGroupTypes"
                         />
                         <custom-btn
@@ -1034,7 +1128,7 @@
                           color="primary"
                           variant="tonal"
                           v-if="currentGroupDistributedMarks !== exam.totalMarks"
-                          class="font-weight-bold rounded-xl text-none px-4"
+                          class="font-weight-medium rounded-xl text-none px-4"
                           :click="autoBalanceMarks"
                         />
                       </div>
@@ -1248,8 +1342,65 @@ const props = defineProps({
   openUnitDetails: {
     type: Function,
     required: true
+  },
+  bankAvailability: {
+    type: Object,
+    default: null
+  },
+  getUnitAvailable: {
+    type: Function,
+    required: true
+  },
+  getDifficultyAvailable: {
+    type: Function,
+    required: true
+  },
+  getBloomAvailable: {
+    type: Function,
+    required: true
+  },
+  getTypeAvailable: {
+    type: Function,
+    required: true
+  },
+  updateUnitCount: {
+    type: Function,
+    required: true
+  },
+  adjustUnitCount: {
+    type: Function,
+    required: true
+  },
+  updateDifficultyCount: {
+    type: Function,
+    required: true
+  },
+  updateBloomCount: {
+    type: Function,
+    required: true
+  },
+  updateTypeCount: {
+    type: Function,
+    required: true
+  },
+  adjustTypeCount: {
+    type: Function,
+    required: true
   }
 })
+
+const totalUnitsAssignedCount = computed(() =>
+  (props.currentActiveUnitsList || []).reduce((s, u) => s + Math.max(0, Math.round(Number(u?.count) || 0)), 0)
+)
+const totalDifficultyAssignedCount = computed(() =>
+  (props.blueprint?.difficulty || []).reduce((s, d) => s + Math.max(0, Math.round(Number(d?.count) || 0)), 0)
+)
+const totalBloomAssignedCount = computed(() =>
+  (props.blueprint?.bloom || []).reduce((s, b) => s + Math.max(0, Math.round(Number(b?.count) || 0)), 0)
+)
+const totalTypesAssignedCount = computed(() =>
+  (props.currentActiveTypesList || []).reduce((s, t) => s + Math.max(0, Math.round(Number(t?.count) || 0)), 0)
+)
 
 defineEmits([
   'update:activeTab',

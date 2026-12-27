@@ -8,6 +8,11 @@ export const examsService = {
     // 1. شاشة توليد اختبار (Exam Create Wizard Screen)
     // Endpoint: api/exams/exam-create/
     // ========================================================
+    async getBankAvailability(payload) {
+        const { data } = await api.post(`${BASE}exam-create/bank-availability/`, payload)
+        return data
+    },
+
     async checkShortage(payload) {
         const { data } = await api.post(`${BASE}exam-create/check-shortage/`, payload)
         return data

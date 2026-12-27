@@ -36,10 +36,10 @@
                 <h2 class="text-subtitle-1 font-weight-black mb-0 text-high-emphasis">
                   استعراض وضبط أسئلة نماذج الاختبار
                 </h2>
-                <v-chip size="x-small" color="primary" variant="tonal" rounded="sm" class="staged-tag font-weight-bold">
+                <v-chip size="x-small" color="primary" variant="tonal" label class="staged-tag font-weight-medium">
                   مسودة تفاعلية ذكية
                 </v-chip>
-                <v-chip size="x-small" color="warning" variant="tonal" rounded="sm" class="staged-tag font-weight-bold">
+                <v-chip size="x-small" color="warning" variant="tonal" label class="staged-tag font-weight-medium">
                   لم يتم الحفظ في القاعدة بعد
                 </v-chip>
               </div>
@@ -129,11 +129,11 @@
               <span class="q-number-badge">
                 #{{ q.orderIndex || (qIdx + 1) }}
               </span>
-              <v-chip size="x-small" color="primary" variant="tonal" rounded="sm" class="staged-tag font-weight-bold px-2">
+              <v-chip size="x-small" color="primary" variant="tonal" label class="staged-tag font-weight-medium px-2">
                 <v-icon start size="12">{{ questionTypeIcon(q.questionType) }}</v-icon>
                 {{ questionTypeLabel(q.questionType) }}
               </v-chip>
-              <v-chip size="x-small" :color="difficultyColor(q.difficulty)" variant="tonal" rounded="sm" class="staged-tag font-weight-bold px-2">
+              <v-chip size="x-small" :color="difficultyColor(q.difficulty)" variant="tonal" label class="staged-tag font-weight-medium px-2">
                 {{ difficultyLabel(q.difficulty) }}
               </v-chip>
               <span v-if="q.unitName" class="text-caption text-medium-emphasis d-none d-sm-inline">

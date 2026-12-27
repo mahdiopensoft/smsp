@@ -43,11 +43,12 @@ from exams.services.subject_guard import (
     annotate_models_subject_mismatch,
     get_exam_subject_name,
 )
+from exams.services.archive_unpacker import is_archive_filename, unpack_archive_to_entries
 from exams.services.ministry_package import (
     EXCEL_EXTENSIONS,
     IMAGE_EXTENSIONS,
+    _decode_zip_filename,
     is_ignored_system_file,
-    unpack_zip_to_entries,
 )
 
 
@@ -508,18 +509,18 @@ class ImportedExamModelsMVS(AllMVS):
             except Exception:
                 pass
 
-        has_zip = any(f.name.lower().endswith(".zip") for f in files)
+        has_archive = any(is_archive_filename(f.name) for f in files)
         has_folder_paths = bool(raw_rel_paths) and any("/" in str(p).replace("\\", "/") for p in raw_rel_paths)
         has_images = any(f.name.lower().endswith(IMAGE_EXTENSIONS) for f in files)
-        use_package_pipeline = (import_mode == "ministry_package") or has_zip or has_folder_paths or has_images
+        use_package_pipeline = (import_mode == "ministry_package") or has_archive or has_folder_paths or has_images
 
         try:
             if use_package_pipeline:
                 entries = []
                 for idx, f in enumerate(files):
                     low = f.name.lower()
-                    if low.endswith(".zip"):
-                        entries.extend(unpack_zip_to_entries(f.read()))
+                    if is_archive_filename(f.name):
+                        entries.extend(unpack_archive_to_entries(f.name, f.read(), _decode_zip_filename, is_ignored_system_file))
                     else:
                         rel_path = (
                             str(raw_rel_paths[idx])

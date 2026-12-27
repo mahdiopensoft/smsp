@@ -42,7 +42,7 @@
             <h3 class="text-subtitle-1 font-weight-black mb-0 text-warning">
               تعديل مسودة الاختبار: {{ exam.title || editingExamCode }}
             </h3>
-            <v-chip size="x-small" color="warning" variant="flat" class="font-weight-black text-white">
+            <v-chip size="x-small" color="warning" variant="tonal" label class="font-weight-medium">
               مسودة غير معتمدة
             </v-chip>
             <span class="text-caption font-mono font-weight-bold opacity-80">({{ editingExamCode }})</span>
@@ -122,6 +122,9 @@
               :get-directorates-for-group="getDirectoratesForGroup"
               :get-directorates-for-filter-gov="getDirectoratesForFilterGov"
               :is-group-school-disabled="isGroupSchoolDisabled"
+              :bank-availability="bankAvailability"
+              :availability-loading="availabilityLoading"
+              :subject-units-count="subjectUnitsCount"
             />
           </v-window-item>
 
@@ -178,6 +181,17 @@
               :update-distribution="updateDistribution"
               :auto-distribute="autoDistribute"
               :open-unit-details="openUnitDetails"
+              :bank-availability="bankAvailability"
+              :get-unit-available="getUnitAvailable"
+              :get-difficulty-available="getDifficultyAvailable"
+              :get-bloom-available="getBloomAvailable"
+              :get-type-available="getTypeAvailable"
+              :update-unit-count="updateUnitCount"
+              :adjust-unit-count="adjustUnitCount"
+              :update-difficulty-count="updateDifficultyCount"
+              :update-bloom-count="updateBloomCount"
+              :update-type-count="updateTypeCount"
+              :adjust-type-count="adjustTypeCount"
             />
           </v-window-item>
 
@@ -342,6 +356,7 @@ import { useDataStore } from '@/stores/dataStore'
 import { useTheme } from 'vuetify'
 import { rules } from '@/utils/validations'
 import { createDefaultBloomBlueprint, normalizeBloomBlueprintList } from '@/utils/bloomConstants'
+import { useExactBankAvailability } from './composables/useExactBankAvailability'
 import { examsService } from '@/services/examsService'
 import { academicService } from '@/services/academicService'
 import api from '@/services/api'
@@ -1018,7 +1033,7 @@ const difficultyColor = (profile) => {
     easy: 'success', 1: 'success', '1': 'success', 'سهل': 'success',
     medium: 'warning', 2: 'warning', '2': 'warning', 'متوسط': 'warning',
     hard: 'error', 3: 'error', '3': 'error', 'صعب': 'error',
-    mixed: 'info', custom: 'deep-purple' 
+    mixed: 'info', custom: 'secondary' 
   }
   return map[profile] || 'info'
 }
@@ -1275,7 +1290,7 @@ const step1NavItems = computed(() => {
     {
       id: 3,
       title: '3. إعدادات النماذج والتوزيع المناطقي',
-      desc: modelsMode.value === 'uniform' ? `${exam.value.modelsCount} نماذج موحدة` : `${totalModelsCount.value} نماذج (${modelGroups.value.length} مجموعات)`,
+      desc: modelsMode.value === 'uniform' ? `${Number(exam.value.modelsCount) || 1} نماذج موحدة` : `${totalModelsCount.value} نماذج (${modelGroups.value.length} مجموعات)`,
       icon: 'mdi-file-multiple-outline',
       color: 'warning',
       missingFields: getSectionMissingFields(3),
@@ -1641,7 +1656,7 @@ const blueprint = ref({
       subtitle: 'سؤال كتابة أو إدراج الكلمات الناقصة في الجمل',
       percentage: 0,
       mark: 2.0,
-      color: 'deep-purple',
+      color: 'secondary',
       icon: 'mdi-form-textbox'
     },
     {
@@ -1652,7 +1667,7 @@ const blueprint = ref({
       subtitle: 'المقابلة والتوصيل بين مفردات القائمتين (أ) و (ب)',
       percentage: 0,
       mark: 2.0,
-      color: 'teal',
+      color: 'info',
       icon: 'mdi-swap-horizontal-bold'
     },
     {
@@ -1663,7 +1678,7 @@ const blueprint = ref({
       subtitle: 'إعادة ترتيب العناصر والخطوات بالترتيب الصحيح',
       percentage: 0,
       mark: 2.0,
-      color: 'cyan',
+      color: 'secondary',
       icon: 'mdi-sort-ascending'
     },
   ]
@@ -1715,6 +1730,9 @@ const getUnitApprovedQuestionsCount = (unitId) => {
 
 const getUnitRequiredQuestions = (unit) => {
   if (!unit || unit.isExcluded) return 0
+  if (typeof unit.count === 'number' && Number.isFinite(unit.count)) {
+    return Math.max(0, Math.round(unit.count))
+  }
   const totalExamQuestions = (exam.value?.use_question_groups && currentUnitGroup?.value)
     ? (Number(currentUnitGroup.value.questions_count) || 0)
     : (Number(exam.value?.questionsCount) || 0)
@@ -2118,6 +2136,7 @@ const loadBlueprintUnits = async () => {
   }
 
   syncModelGroupsUnits()
+  await fetchBankAvailability({ selectedUnitIds: null, autoBalance: true })
 }
 
 watch([
@@ -2129,10 +2148,19 @@ watch([
   () => exam.value.examPeriodId, 
   () => exam.value.semesterSubjectId,
   () => exam.value.instituteSubjectId,
-  () => exam.value.institution_type
+  () => exam.value.institution_type,
+  () => exam.value.yearId,
+  () => exam.value.exclude_previously_used
 ], async () => {
   if (isLoadingForEdit.value) return
   await loadBlueprintUnits()
+})
+
+watch(() => exam.value.questionsCount, () => {
+  if (isLoadingForEdit.value) return
+  if (bankAvailability.value) {
+    syncAllCountsToTarget(false)
+  }
 })
 
 const totalUnitsPercentage = computed(() =>
@@ -2272,18 +2300,8 @@ const currentGroupUnitsTotal = computed(() => {
 
 const distributeUnitsListEqually = (unitsList) => {
   if (!unitsList || unitsList.length === 0) return
-  const activeItems = unitsList.filter(u => !u.isExcluded)
-  if (activeItems.length === 0) return
-  const perItem = Math.floor(100 / activeItems.length)
-  let idx = 0
-  unitsList.forEach(item => {
-    if (item.isExcluded) {
-      item.percentage = 0
-    } else {
-      item.percentage = idx === activeItems.length - 1 ? 100 - (perItem * (activeItems.length - 1)) : perItem
-      idx++
-    }
-  })
+  distributeEquallyByCapacity(unitsList, getUnitAvailable, 'الوحدات')
+  scheduleScopedAvailabilityRefresh(unitsList)
 }
 
 const autoDistributeCurrentGroupUnits = async () => {
@@ -2317,6 +2335,81 @@ const currentTypeGroup = computed(() => {
   const idx = Math.min(Math.max(0, activeTypeGroupIndex.value), modelGroups.value.length - 1)
   return modelGroups.value[idx]
 })
+
+const {
+  bankAvailability,
+  availabilityLoading,
+  subjectUnitsCount,
+  getUnitAvailable,
+  getDifficultyAvailable,
+  getBloomAvailable,
+  getTypeAvailable,
+  fetchBankAvailability,
+  scheduleScopedAvailabilityRefresh,
+  syncAllCountsToTarget,
+  setExactCountInList,
+  distributeEquallyByCapacity,
+  getActiveUnitsList,
+  getActiveTypesList,
+  getStep2ValidationError,
+} = useExactBankAvailability({
+  exam,
+  blueprint,
+  modelsMode,
+  modelGroups,
+  currentUnitGroup,
+  currentTypeGroup,
+  bloomEnabled,
+  getUnitApprovedQuestionsCountFallback: getUnitApprovedQuestionsCount,
+  notify: (message, type = 'info') => {
+    if (proxy && proxy.$alert) {
+      proxy.$alert(type === 'warning' ? 'warning' : (type === 'error' ? 'errorData' : 'info'), {
+        title: type === 'warning' ? 'تنبيه الرصيد' : 'معلومة',
+        message,
+      })
+    }
+  },
+})
+
+const updateUnitCount = (unitId, newCount) => {
+  const list = getActiveUnitsList()
+  const idx = list.findIndex(u => u.id === unitId)
+  if (idx === -1) return
+  setExactCountInList(list, idx, newCount, getUnitAvailable)
+  scheduleScopedAvailabilityRefresh(list)
+}
+
+const adjustUnitCount = (unitId, delta) => {
+  const list = getActiveUnitsList()
+  const idx = list.findIndex(u => u.id === unitId)
+  if (idx === -1) return
+  const cur = Number(list[idx].count) || 0
+  setExactCountInList(list, idx, cur + delta, getUnitAvailable)
+  scheduleScopedAvailabilityRefresh(list)
+}
+
+const updateDifficultyCount = (index, newCount) => {
+  setExactCountInList(blueprint.value.difficulty, index, newCount, getDifficultyAvailable)
+}
+
+const updateBloomCount = (index, newCount) => {
+  setExactCountInList(blueprint.value.bloom, index, newCount, getBloomAvailable)
+}
+
+const updateTypeCount = (typeId, newCount) => {
+  const list = getActiveTypesList()
+  const idx = list.findIndex(t => (t.id === typeId || t.value === typeId))
+  if (idx === -1) return
+  setExactCountInList(list, idx, newCount, getTypeAvailable)
+}
+
+const adjustTypeCount = (typeId, delta) => {
+  const list = getActiveTypesList()
+  const idx = list.findIndex(t => (t.id === typeId || t.value === typeId))
+  if (idx === -1) return
+  const cur = Number(list[idx].count) || 0
+  setExactCountInList(list, idx, cur + delta, getTypeAvailable)
+}
 
 const selectTypeGroup = (gIdx) => {
   activeTypeGroupIndex.value = gIdx
@@ -2374,6 +2467,9 @@ const currentGroupTypesTotal = computed(() => {
 })
 
 const getTypeQuestionsCount = (qType) => {
+  if (typeof qType?.count === 'number' && Number.isFinite(qType.count)) {
+    return Math.max(0, Math.round(qType.count))
+  }
   const pct = Number(qType.percentage) || 0
   const totalQ = Number(exam.value.questionsCount) || 40
   return Math.round(totalQ * pct / 100)
@@ -2521,21 +2617,7 @@ const adjustTypePercentage = (typeId, delta) => {
 
 const autoDistributeTypesList = (typesList) => {
   if (!typesList || typesList.length === 0) return
-  let activeTypes = typesList.filter(t => (t.percentage || 0) > 0)
-  if (activeTypes.length < 2) {
-    activeTypes = typesList.slice(0, 2)
-  }
-  const perType = Math.floor(100 / activeTypes.length)
-  let idx = 0
-  typesList.forEach(t => {
-    const isAct = activeTypes.some(at => (at.id || at.value) === (t.id || t.value))
-    if (!isAct) {
-      t.percentage = 0
-    } else {
-      t.percentage = idx === activeTypes.length - 1 ? 100 - (perType * (activeTypes.length - 1)) : perType
-      idx++
-    }
-  })
+  distributeEquallyByCapacity(typesList, getTypeAvailable, 'أنواع الأسئلة')
 }
 
 const autoDistributeCurrentGroupTypes = () => {
@@ -2653,23 +2735,14 @@ const autoDistribute = (category) => {
   if (!list || list.length === 0) return
 
   if (category === 'units') {
-    const activeItems = list.filter(u => !u.isExcluded)
-    if (activeItems.length === 0) return
-    const perItem = Math.floor(100 / activeItems.length)
-    let idx = 0
-    list.forEach(item => {
-      if (item.isExcluded) {
-        item.percentage = 0
-      } else {
-        item.percentage = idx === activeItems.length - 1 ? 100 - (perItem * (activeItems.length - 1)) : perItem
-        idx++
-      }
-    })
-  } else {
-    const perItem = Math.floor(100 / list.length)
-    list.forEach((item, idx) => {
-      item.percentage = idx === list.length - 1 ? 100 - (perItem * (list.length - 1)) : perItem
-    })
+    distributeEquallyByCapacity(list, getUnitAvailable, 'الوحدات')
+    scheduleScopedAvailabilityRefresh(list)
+  } else if (category === 'difficulty') {
+    distributeEquallyByCapacity(list, getDifficultyAvailable, 'مستويات الصعوبة')
+  } else if (category === 'bloom') {
+    distributeEquallyByCapacity(list, getBloomAvailable, 'مستويات بلوم')
+  } else if (category === 'types') {
+    distributeEquallyByCapacity(list, getTypeAvailable, 'أنواع الأسئلة')
   }
 }
 
@@ -3269,6 +3342,32 @@ const nextStep = async () => {
     if (!blueprint.value.units || blueprint.value.units.length === 0) {
       await loadBlueprintUnits()
     }
+    if (subjectUnitsCount.value === 0) {
+      if (proxy && proxy.$alert) {
+        proxy.$alert("warning", {
+          title: "لا توجد وحدات للمادة",
+          message: "لا توجد وحدات دراسية مسجلة لهذه المادة في الصف المحدد. أضف الوحدات أولاً أو اختر مادة أخرى.",
+        })
+      }
+      activeStep1Section.value = 1
+      return
+    }
+    const availTotal = Number(bankAvailability.value?.totalApproved)
+    if (Number.isFinite(availTotal) && availTotal === 0) {
+      if (proxy && proxy.$alert) {
+        proxy.$alert("warning", {
+          title: "لا توجد أسئلة معتمدة",
+          message: "لا توجد أسئلة معتمدة في بنك الأسئلة لهذه المادة حالياً. أضف واعتمد أسئلة أولاً قبل إنشاء الاختبار.",
+        })
+      }
+      activeStep1Section.value = 1
+      return
+    }
+    if (Number.isFinite(availTotal) && Number(exam.value.questionsCount) > availTotal) {
+      activeStep1Section.value = 2
+      if (step1ComponentRef.value?.validate) await step1ComponentRef.value.validate()
+      return
+    }
     syncModelGroupsUnits()
     syncModelGroupsQuestionTypes()
     step.value = 2
@@ -3277,46 +3376,13 @@ const nextStep = async () => {
 
   if (step.value === 2) {
     validatedStep2Once.value = true
-    if (modelsMode.value === 'advanced') {
-      const invalidGrp = modelGroups.value.find(g => getGroupUnitsTotal(g) !== 100)
-      if (invalidGrp) {
-        if (proxy && proxy.$alert) {
-          proxy.$alert("errorData", {
-            message: `مجموع نسب توزيع الوحدات في (${invalidGrp.name || 'إحدى المجموعات'}) هو ${getGroupUnitsTotal(invalidGrp)}% ويجب أن يعادل 100% تماماً قبل المتابعة.`,
-            title: "تنبيه توزيع الوحدات"
-          })
-        }
-        return
+    const step2Err = getStep2ValidationError()
+    if (step2Err) {
+      if (proxy && proxy.$alert) {
+        proxy.$alert("errorData", { message: step2Err.message, title: step2Err.title })
       }
-      const invalidTypeGrp = modelGroups.value.find(g => getGroupTypesTotal(g) !== 100)
-      if (invalidTypeGrp) {
-        if (proxy && proxy.$alert) {
-          proxy.$alert("errorData", {
-            message: `مجموع نسب توزيع أنواع الأسئلة في (${invalidTypeGrp.name || 'إحدى المجموعات'}) هو ${getGroupTypesTotal(invalidTypeGrp)}% ويجب أن يعادل 100% تماماً قبل المتابعة.`,
-            title: "تنبيه أنواع الأسئلة"
-          })
-        }
-        return
-      }
-    } else {
-      if (totalUnitsPercentage.value !== 100) {
-        if (proxy && proxy.$alert) {
-          proxy.$alert("errorData", {
-            message: `مجموع نسب توزيع الوحدات الحالي هو ${totalUnitsPercentage.value}% ويجب أن يعادل 100% تماماً قبل المتابعة.`,
-            title: "تنبيه توزيع الوحدات"
-          })
-        }
-        return
-      }
-      if (totalTypesPercentage.value !== 100) {
-        if (proxy && proxy.$alert) {
-          proxy.$alert("errorData", {
-            message: `مجموع نسب توزيع أنواع الأسئلة الحالي هو ${totalTypesPercentage.value}% ويجب أن يعادل 100% تماماً قبل المتابعة.`,
-            title: "تنبيه أنواع الأسئلة"
-          })
-        }
-        return
-      }
+      activeTab.value = step2Err.tab
+      return
     }
     if (Number(currentGroupDistributedMarks.value) !== Number(exam.value.totalMarks)) {
       if (proxy && proxy.$alert) {
@@ -3360,7 +3426,12 @@ const nextStep = async () => {
       await prepareStagingAndProceed()
     } catch (e) {
       console.error("Shortage check error:", e)
-      await prepareStagingAndProceed()
+      if (proxy && proxy.$alert) {
+        proxy.$alert("errorData", {
+          title: "تعذر فحص رصيد البنك",
+          message: "فشل التحقق من توافر الأسئلة المعتمدة على الخادم. يرجى المحاولة مرة أخرى.",
+        })
+      }
     }
     return
   }

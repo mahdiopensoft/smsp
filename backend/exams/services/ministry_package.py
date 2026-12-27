@@ -24,7 +24,6 @@ Cleanly handles ALL real Ministry / Control exam delivery packages across every 
 
 from __future__ import annotations
 
-import io
 import os
 import re
 import zipfile
@@ -195,17 +194,8 @@ def _decode_zip_filename(info: zipfile.ZipInfo) -> str:
 
 
 def unpack_zip_to_entries(zip_bytes: bytes) -> List[Tuple[str, bytes]]:
-    """Extracts all non-system files from a ZIP archive into `(relative_path, raw_bytes)` tuples."""
-    entries: List[Tuple[str, bytes]] = []
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
-        for info in zf.infolist():
-            if info.is_dir():
-                continue
-            rel_path = _decode_zip_filename(info).replace("\\", "/")
-            if is_ignored_system_file(rel_path):
-                continue
-            entries.append((rel_path, zf.read(info)))
-    return entries
+    from exams.services.archive_unpacker import unpack_archive_to_entries
+    return unpack_archive_to_entries("upload.zip", zip_bytes, _decode_zip_filename, is_ignored_system_file)
 
 
 def _classify_external_image(rel_path: str, fname: str, raw_bytes: bytes):
@@ -355,6 +345,10 @@ def group_entries_into_pat_bundles(
         ]
 
     sorted_anchor_dirs = sorted(all_anchor_dirs, key=natural_pat_sort_key)
+    from exams.services.archive_unpacker import detect_multiple_subject_groups
+    multi_err = detect_multiple_subject_groups(sorted_anchor_dirs, clean_path_segment, extract_pat_number)
+    if multi_err:
+        return [], [], [multi_err]
     anchor_dirs_by_depth = sorted(all_anchor_dirs, key=lambda d: len(d), reverse=True)
 
     bundles_by_dir: Dict[str, PATModelBundle] = {}

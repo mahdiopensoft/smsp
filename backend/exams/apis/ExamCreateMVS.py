@@ -676,6 +676,39 @@ class ExamCreateMVS(AllMVS):
     # ═══════════════════════════════════════════════════════════
     # CHECK SHORTAGE
     # ═══════════════════════════════════════════════════════════
+    @action(detail=False, methods=['post'], url_path='bank-availability')
+    def bank_availability(self, request):
+        """Return exact approved question counts per unit, difficulty, type, and Bloom level."""
+        from exams.services.bank_availability_service import compute_bank_availability
+
+        data = request.data or {}
+        # Always build subject-wide queryset first (ignore units in blueprint so unit totals stay accurate).
+        subject_data = dict(data)
+        base_bp = dict(data.get('blueprint') or {})
+        base_bp['units'] = []
+        candidate_qs, _ = self._build_candidate_qs(subject_data, base_bp)
+        candidate_qs = candidate_qs.select_related('school_lesson', 'institute_lesson', 'lesson').only(
+            'id', 'questionType', 'difficulty', 'bloomLevel',
+            'school_lesson__unit_id', 'institute_lesson__unit_id', 'lesson__unit_id',
+        )
+        if 'selected_unit_ids' in data and data.get('selected_unit_ids') is not None:
+            selected_unit_ids = list(data.get('selected_unit_ids'))
+        else:
+            bp_units = (data.get('blueprint') or {}).get('units') or []
+            if bp_units:
+                selected_unit_ids = [
+                    u.get('id') for u in bp_units
+                    if (u.get('count') or 0) > 0 or (u.get('percentage') or 0) > 0
+                ]
+            else:
+                selected_unit_ids = None
+        availability = compute_bank_availability(
+            candidate_qs,
+            selected_unit_ids=selected_unit_ids,
+            institution_type=data.get('institution_type'),
+        )
+        return Response({'success': True, **availability})
+
     @action(detail=False, methods=['post'], url_path='check-shortage')
     def check_shortage(self, request):
         """
@@ -744,6 +777,33 @@ class ExamCreateMVS(AllMVS):
                 }
                 groups_shortage.append(g_shortage)
 
+        from exams.services.bank_availability_service import compute_honest_shortage_totals
+        from exams.services.feasibility_validator import check_blueprint_feasibility
+
+        overall_missing, estimate_missing, effective_coverage = compute_honest_shortage_totals(
+            questions_count=questions_count,
+            total_avail=total_avail,
+            types_breakdown=types_breakdown,
+            diff_entries=[
+                {"missing": max(0, easy_req - easy_avail)},
+                {"missing": max(0, med_req - med_avail)},
+                {"missing": max(0, hard_req - hard_avail)},
+            ],
+            groups_shortage=groups_shortage,
+        )
+
+        feasibility = check_blueprint_feasibility(
+            questions=candidate_questions,
+            questions_count=questions_count,
+            blueprint=blueprint,
+            bloom_enabled=bool(data.get('bloom_enabled', False)),
+            institution_type=data.get('institution_type'),
+        )
+        if not feasibility['feasible'] and feasibility['shortfall'] > estimate_missing:
+            estimate_missing = feasibility['shortfall']
+            if questions_count > 0:
+                effective_coverage = max(0, min(100, round(((questions_count - estimate_missing) / questions_count) * 100)))
+
         report = {
             "mcq": {"required": mcq_req, "available": mcq_avail, "missing": max(0, mcq_req - mcq_avail)},
             "tf": {"required": tf_req, "available": tf_avail, "missing": max(0, tf_req - tf_avail)},
@@ -751,17 +811,21 @@ class ExamCreateMVS(AllMVS):
             "easy": {"required": easy_req, "available": easy_avail, "missing": max(0, easy_req - easy_avail)},
             "medium": {"required": med_req, "available": med_avail, "missing": max(0, med_req - med_avail)},
             "hard": {"required": hard_req, "available": hard_avail, "missing": max(0, hard_req - hard_avail)},
-            "totalMissing": max(0, questions_count - total_avail),
+            "overallMissing": overall_missing,
+            "constraintShortageEstimate": estimate_missing,
+            "totalMissing": estimate_missing,
+            "coveragePercent": effective_coverage,
             "totalAvailable": total_avail,
             "totalRequired": questions_count,
             "groupsShortage": groups_shortage,
+            "feasibility": feasibility,
         }
 
         any_type_missing = any(t.get('missing', 0) > 0 for t in types_breakdown.values())
         diff_missing = (report["easy"]["missing"] > 0 or report["medium"]["missing"] > 0 or report["hard"]["missing"] > 0)
         group_missing = any((g.get('easy', {}).get('missing', 0) > 0 or g.get('medium', {}).get('missing', 0) > 0 or g.get('hard', {}).get('missing', 0) > 0) for g in groups_shortage)
 
-        has_shortage = bool(report["totalMissing"] > 0 or any_type_missing or diff_missing or group_missing)
+        has_shortage = bool(overall_missing > 0 or any_type_missing or diff_missing or group_missing or not feasibility['feasible'])
 
         return Response({
             "success": True,
