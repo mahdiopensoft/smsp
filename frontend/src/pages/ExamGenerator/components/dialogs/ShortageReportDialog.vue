@@ -1,7 +1,7 @@
 <template>
   <custom-dialog
     :model-value="modelValue"
-    width="820"
+    width="980"
     height="auto"
     title="تقرير عجز الأسئلة المعتمدة"
     subTitle="تحليل مطابقة رصيد بنك الأسئلة مع متطلبات مصفوفة المواصفات"
@@ -70,8 +70,20 @@
               تفاصيل العجز حسب معايير المصفوفة
             </span>
           </div>
-          <v-chip size="x-small" color="error" variant="tonal" label class="font-weight-medium">
-            {{ deficitCriteriaCount }} {{ deficitCriteriaCount === 1 ? 'معيار بعجز' : 'معايير بعجز' }}
+          <v-chip
+            size="x-small"
+            :color="deficitCriteriaCount > 0 ? 'error' : 'warning'"
+            variant="tonal"
+            label
+            class="font-weight-medium"
+          >
+            <template v-if="deficitCriteriaCount > 0">
+              {{ deficitCriteriaCount }} {{ deficitCriteriaCount === 1 ? 'معيار بعجز' : 'معايير بعجز' }}
+            </template>
+            <template v-else-if="feasibilityConflicts.length">
+              تعارض تقاطع الشروط
+            </template>
+            <template v-else>0 معايير بعجز</template>
           </v-chip>
         </div>
 
@@ -142,20 +154,18 @@
         </div>
       </div>
 
-      <!-- 3. Multi-dimensional Feasibility Conflicts (Unit x Difficulty x Type x Bloom) -->
-      <v-alert
-        v-if="feasibilityConflicts.length"
-        type="warning"
-        variant="tonal"
-        density="compact"
-        rounded="lg"
-        class="mb-4 text-caption"
-      >
-        <div class="font-weight-bold mb-1">تعارض في تقاطع الشروط (الوحدة × الصعوبة × النوع):</div>
-        <ul class="ps-4 mb-0">
-          <li v-for="(msg, cIdx) in feasibilityConflicts" :key="cIdx">{{ msg }}</li>
-        </ul>
-      </v-alert>
+      <!-- 3. Multi-dimensional Feasibility Conflicts + Exact Unit Matrix -->
+      <FeasibilityBreakdownPanel
+        v-if="feasibilityConflicts.length || feasibilityTrace"
+        :conflicts="feasibilityConflicts"
+        :trace="feasibilityTrace"
+        :total-required="totalRequired"
+        :relax-difficulty="relaxDifficulty"
+        :adjusting="adjusting"
+        class="mb-4"
+        @update:relax-difficulty="$emit('update:relaxDifficulty', $event)"
+        @auto-adjust="$emit('autoAdjust')"
+      />
 
       <!-- 4. Official Governance Notice -->
       <div class="shortage-governance-note">
@@ -207,13 +217,16 @@
 
 <script setup>
 import { computed } from 'vue'
+import FeasibilityBreakdownPanel from './FeasibilityBreakdownPanel.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   shortageReport: { type: Object, default: () => ({}) },
+  relaxDifficulty: { type: Boolean, default: false },
+  adjusting: { type: Boolean, default: false },
 })
 
-defineEmits(['update:modelValue', 'goToMatrix', 'goToAddQuestion'])
+defineEmits(['update:modelValue', 'goToMatrix', 'goToAddQuestion', 'update:relaxDifficulty', 'autoAdjust'])
 
 const tableHeaders = [
   { title: 'المعيار المطلوب', key: 'criterion', sortable: false },
@@ -315,7 +328,18 @@ const shortageRows = computed(() => {
   }
 
   if (totalMissing.value > 0) {
-    rows.push(buildRow('total-summary', 'إجمالي العجز العام للأسئلة', 'ملخص رصيد المادة المختارة', 'mdi-sigma', 'error', { required: totalRequired.value, available: totalAvailable.value, missing: totalMissing.value }, true))
+    const isCountShortage = totalAvailable.value < totalRequired.value
+    const summaryRow = buildRow(
+      'total-summary',
+      isCountShortage ? 'إجمالي العجز العام للأسئلة' : 'عجز ناتج عن تقاطع الشروط',
+      isCountShortage ? 'ملخص رصيد المادة المختارة' : `إجمالي المتاح (${totalAvailable.value}) كافٍ لكن القيود المطلوبة غير متوفرة معاً`,
+      'mdi-sigma',
+      isCountShortage ? 'error' : 'warning',
+      { required: totalRequired.value, available: totalAvailable.value, missing: totalMissing.value },
+      true
+    )
+    if (!isCountShortage) summaryRow.coverage = coveragePercent.value
+    rows.push(summaryRow)
   }
 
   return rows
@@ -326,6 +350,10 @@ const feasibilityConflicts = computed(() => {
   const f = props.shortageReport?.feasibility
   if (!f || f.feasible !== false || !Array.isArray(f.conflicts)) return []
   return f.conflicts
+})
+const feasibilityTrace = computed(() => {
+  const f = props.shortageReport?.feasibility
+  return f && f.feasible === false && f.trace ? f.trace : null
 })
 const getRowClass = (item) => (item?.isTotal ? 'shortage-total-row' : '')
 </script>

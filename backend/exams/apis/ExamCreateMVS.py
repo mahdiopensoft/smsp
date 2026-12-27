@@ -579,6 +579,45 @@ class ExamCreateMVS(AllMVS):
                             pass
         return float(getattr(q, 'defaultMark', None) or 1.0)
 
+    def _assign_exact_question_marks(self, ordered_questions, types_list, total_marks):
+        """Returns exact per-question marks (integer hundredths) summing to allocatedMarks/total_marks."""
+        marks = [self._resolve_question_mark(q, types_list) for q in ordered_questions]
+        if not ordered_questions or not types_list:
+            return marks
+        # Apply per-type exact allocatedMarks distribution (max 0.01 spread across questions)
+        matched_indices = set()
+        for t in types_list:
+            alloc = t.get('allocatedMarks')
+            if alloc is None:
+                continue
+            try:
+                type_cents = int(round(float(alloc) * 100))
+            except (ValueError, TypeError):
+                continue
+            t_val = t.get('value') or t.get('id')
+            idxs = [i for i, q in enumerate(ordered_questions) if i not in matched_indices and self._match_question_type(q, t_val)]
+            if not idxs:
+                continue
+            base_c = type_cents // len(idxs)
+            rem_c = type_cents - base_c * len(idxs)
+            for pos, i in enumerate(idxs):
+                marks[i] = (base_c + (1 if pos < rem_c else 0)) / 100.0
+                matched_indices.add(i)
+        # Safety pass: if caller requested total_marks and rounding drifted by cents, absorb fairly
+        try:
+            target_cents = int(round(float(total_marks) * 100))
+        except (ValueError, TypeError):
+            return marks
+        cur_cents = sum(int(round(m * 100)) for m in marks)
+        diff = target_cents - cur_cents
+        if 0 < abs(diff) <= len(marks) and not matched_indices:
+            step = 1 if diff > 0 else -1
+            for k in range(abs(diff)):
+                idx = k % len(marks)
+                if marks[idx] * 100 + step >= 1:
+                    marks[idx] = round((round(marks[idx] * 100) + step) / 100.0, 2)
+        return marks
+
     def _order_questions_by_section(self, questions):
         """
         Groups questions by ministerial academic sections:
@@ -798,6 +837,7 @@ class ExamCreateMVS(AllMVS):
             blueprint=blueprint,
             bloom_enabled=bool(data.get('bloom_enabled', False)),
             institution_type=data.get('institution_type'),
+            relax_difficulty=bool(data.get('relax_difficulty', False)),
         )
         if not feasibility['feasible'] and feasibility['shortfall'] > estimate_missing:
             estimate_missing = feasibility['shortfall']
@@ -825,13 +865,35 @@ class ExamCreateMVS(AllMVS):
         diff_missing = (report["easy"]["missing"] > 0 or report["medium"]["missing"] > 0 or report["hard"]["missing"] > 0)
         group_missing = any((g.get('easy', {}).get('missing', 0) > 0 or g.get('medium', {}).get('missing', 0) > 0 or g.get('hard', {}).get('missing', 0) > 0) for g in groups_shortage)
 
-        has_shortage = bool(overall_missing > 0 or any_type_missing or diff_missing or group_missing or not feasibility['feasible'])
+        has_shortage = bool(
+            overall_missing > 0
+            or any_type_missing
+            or (diff_missing and not (feasibility.get('difficultyRelaxed') and feasibility.get('feasible')))
+            or group_missing
+            or not feasibility['feasible']
+        )
 
         return Response({
             "success": True,
             "hasShortage": has_shortage,
             "report": report
         })
+
+    @action(detail=False, methods=['post'], url_path='auto-adjust-blueprint')
+    def auto_adjust_blueprint_action(self, request):
+        from exams.services.feasibility_auto_adjust import auto_adjust_blueprint
+        data = request.data
+        blueprint = data.get('blueprint', {})
+        questions_count = int(data.get('questionsCount', 0))
+        candidate_qs, _ = self._build_candidate_qs(data, blueprint)
+        result = auto_adjust_blueprint(
+            questions=list(candidate_qs),
+            questions_count=questions_count,
+            blueprint=blueprint,
+            bloom_enabled=bool(data.get('bloom_enabled', False)),
+            institution_type=data.get('institution_type'),
+        )
+        return Response({"success": True, **result})
 
     # ═══════════════════════════════════════════════════════════
     # INTERACTIVE STAGING: Preview & Draft Selection (Step 4)
@@ -1915,13 +1977,13 @@ class ExamCreateMVS(AllMVS):
                                 used_in_group_ids.update(q.id for q in model_questions)
                                 shuffled_questions = self._order_questions_by_section(model_questions)
 
+                                q_marks = self._assign_exact_question_marks(shuffled_questions, effective_types, total_marks)
                                 for idx, q in enumerate(shuffled_questions):
-                                    q_mark = self._resolve_question_mark(q, effective_types)
                                     all_orders_to_create.append(ExamQuestionOrder(
                                         examVersion=version,
                                         question=q,
                                         orderIndex=idx + 1,
-                                        assigned_mark=q_mark
+                                        assigned_mark=q_marks[idx]
                                     ))
                         else:
                             group_questions = self._select_questions_by_units_and_difficulty(
@@ -1945,13 +2007,13 @@ class ExamCreateMVS(AllMVS):
 
                                 shuffled_questions = self._order_questions_by_section(group_questions)
 
+                                q_marks = self._assign_exact_question_marks(shuffled_questions, effective_types, total_marks)
                                 for idx, q in enumerate(shuffled_questions):
-                                    q_mark = self._resolve_question_mark(q, effective_types)
                                     all_orders_to_create.append(ExamQuestionOrder(
                                         examVersion=version,
                                         question=q,
                                         orderIndex=idx + 1,
-                                        assigned_mark=q_mark
+                                        assigned_mark=q_marks[idx]
                                     ))
                 else:
                     # ═══ UNIFORM MODE: Same questions, different order ═══
@@ -1979,13 +2041,13 @@ class ExamCreateMVS(AllMVS):
                         # Order questions by section (True/False 1..N, MCQ N+1..total) with intra-section shuffle
                         shuffled_questions = self._order_questions_by_section(selected_questions)
 
+                        q_marks = self._assign_exact_question_marks(shuffled_questions, blueprint.get('types'), total_marks)
                         for idx, q in enumerate(shuffled_questions):
-                            q_mark = self._resolve_question_mark(q, blueprint.get('types'))
                             all_orders_to_create.append(ExamQuestionOrder(
                                 examVersion=version,
                                 question=q,
                                 orderIndex=idx + 1,
-                                assigned_mark=q_mark
+                                assigned_mark=q_marks[idx]
                             ))
 
                 if all_orders_to_create:

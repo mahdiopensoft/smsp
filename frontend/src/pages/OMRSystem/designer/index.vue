@@ -409,9 +409,6 @@ onMounted(() => {
     pageMode.value = 'designer'
   } else if (qMode === 'library') {
     pageMode.value = 'library'
-  } else if (route.path.includes('omr-template-builder') && !route.query.tab && !route.query.mode) {
-    // If navigating directly to the builder URL without specifying library tab, open designer
-    pageMode.value = 'designer'
   } else if (route.path.includes('omr-settings')) {
     pageMode.value = 'scoring_settings'
   }

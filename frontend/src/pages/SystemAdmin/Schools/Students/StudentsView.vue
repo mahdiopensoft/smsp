@@ -5,6 +5,7 @@
     <quick-edit-student-dialog v-model="editDialog" :student="editStudentData" :getData="getData" />
 
     <!-- ── Comprehensive Filters Bar ── -->
+    <v-form ref="filterForm" @submit.prevent="applyFilters">
     <filter-fields label="خيارات التصفية الأكاديمية والهرمية لسجلات الطلاب" class="main-card border-0 pa-5 rounded-2xl mb-6 elevation-1">
       <v-row dense class="align-start">
         <!-- 1. نوع المؤسسة التعليمية (مدارس / جامعات / معاهد) -->
@@ -49,6 +50,8 @@
             label="المحافظة"
             cols="12"
             :add="false"
+            :rules="governorateFilterRules"
+            hide-details="auto"
             @update:model-value="onGovernorateChange"
           />
         </v-col>
@@ -271,6 +274,7 @@
         </v-col>
       </v-row>
     </filter-fields>
+    </v-form>
 
     <!-- ── Data Table (الجدول الرئيسي - الحقول الأساسية والمهمة) ── -->
     <custom-data-table
@@ -1192,6 +1196,19 @@ export default {
     isSchoolFilter() {
       return this.filterInstitutionType === 'school';
     },
+    hasAnyFilter() {
+      return Boolean(
+        this.filterGovernorate || this.filterDirectorate || this.filterOrganization ||
+        this.filterStage || this.filterClassTrack || this.filterExamCenter ||
+        this.filterCollege || this.filterDepartment || this.filterSpecialization ||
+        this.filterEducationalLevel || this.filterInstituteField ||
+        this.filterInstituteEducationSystem || this.filterInstituteSpecialization ||
+        this.filterInstituteLevel || this.filterGender != null || this.filterActive != null
+      );
+    },
+    governorateFilterRules() {
+      return [() => this.hasAnyFilter || 'يرجى تحديد المحافظة أو معيار تصفية واحد على الأقل'];
+    },
     isOrgDisabled() {
       if (this.isSchoolFilter) {
         return !this.filterGovernorate || !this.filterDirectorate;
@@ -1389,13 +1406,20 @@ export default {
       this.filterInstituteEducationSystem = null;
       this.filterInstituteSpecialization = null;
       this.filterInstituteLevel = null;
-      this.applyFilters();
+      this.$refs.filterForm?.resetValidation?.();
+      if (this.$refs.table) {
+        this.$refs.table.params.page = 1;
+        this.$refs.table.fetchData();
+      } else {
+        this.getData();
+      }
     },
 
     onGovernorateChange(val) {
       this.filterGovernorate = val;
       this.filterDirectorate = null;
       this.filterOrganization = null;
+      this.$refs.filterForm?.resetValidation?.();
     },
 
     onDirectorateChange(val) {
@@ -1425,7 +1449,13 @@ export default {
       this.filterInstituteSpecialization = null;
     },
 
-    applyFilters() {
+    async applyFilters() {
+      if (this.$refs.filterForm?.validate) {
+        const { valid } = await this.$refs.filterForm.validate();
+        if (!valid) return;
+      } else if (!this.hasAnyFilter) {
+        return;
+      }
       if (this.$refs.table) {
         this.$refs.table.params.page = 1;
         this.$refs.table.fetchData();
@@ -1463,6 +1493,7 @@ export default {
       } else {
         this.getData();
       }
+      this.$refs.filterForm?.resetValidation?.();
     },
 
     createStudent() {

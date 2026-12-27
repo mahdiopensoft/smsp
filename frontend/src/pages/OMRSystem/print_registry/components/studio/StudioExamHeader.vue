@@ -44,7 +44,7 @@
           variant="tonal"
           class="font-weight-bold"
           title="تخصيص وضبط القالب الهندسي في المصمم"
-          :click="() => $router.push(`/omr-template-builder?examId=${selectedExam.id}&mode=designer`)"
+          :click="() => $router.push(`/omr-templates?examId=${selectedExam.id}&mode=designer`)"
         />
       </div>
     </div>

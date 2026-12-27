@@ -17,6 +17,10 @@ export const examsService = {
         const { data } = await api.post(`${BASE}exam-create/check-shortage/`, payload)
         return data
     },
+    async autoAdjustBlueprint(payload) {
+        const { data } = await api.post(`${BASE}exam-create/auto-adjust-blueprint/`, payload)
+        return data
+    },
 
     async previewStaging(payload) {
         const { data } = await api.post(`${BASE}exam-create/preview-staging/`, payload)
