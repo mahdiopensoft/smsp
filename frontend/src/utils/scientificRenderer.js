@@ -16,6 +16,15 @@ export function ensureKaTeXLoaded() {
   }
 }
 
+// Display-only safeguard for pasted external Tanzil verses so KFGQPC UthmanicHafs v0.18
+// never shows uni0600 dotted circles or double ayah medallions.
+const normalizeForUthmanicHafs = (text) =>
+  String(text || '')
+    .replace(/\u06DD(?=\s*[\u0660-\u0669])/g, '')
+    .replace(/\u06DF/g, '\u0652')
+    .replace(/\u06E3/g, '\u06DC')
+    .replace(/\u06EB/g, '\u06EC')
+
 export function parseScientificMarkup(raw) {
   if (!raw || typeof raw !== 'string') return ''
 
@@ -32,25 +41,25 @@ export function parseScientificMarkup(raw) {
   // Block Quran verse: [[quran-block:ref]]...[[/quran-block]] or [[quran-block]]...[[/quran-block]]
   html = html.replace(/\[\[quran-block(?::([^\]]*))?\]\]([\s\S]*?)\[\[\/quran-block\]\]/g, (_, refLabel, verseText) => {
     const cleanRef = refLabel && refLabel.trim() ? `<span class="quran-ref-badge">[${escapeHtml(refLabel.trim())}]</span>` : ''
-    return stashQuran(`<div class="quran-verse-block" dir="rtl"><span class="quran-uthmani-text">${escapeHtml(verseText.trim())}</span>${cleanRef}</div>`)
+    return stashQuran(`<div class="quran-verse-block" dir="rtl"><span class="quran-uthmani-text">${escapeHtml(normalizeForUthmanicHafs(verseText.trim()))}</span>${cleanRef}</div>`)
   })
 
   // Inline Quran verse: [[quran:ref]]...[[/quran]] or [[quran]]...[[/quran]]
   html = html.replace(/\[\[quran(?::([^\]]*))?\]\]([\s\S]*?)\[\[\/quran\]\]/g, (_, refLabel, verseText) => {
     const cleanRef = refLabel && refLabel.trim() ? `<span class="quran-ref-badge">[${escapeHtml(refLabel.trim())}]</span>` : ''
-    return stashQuran(`<span class="quran-verse-inline" dir="rtl"><span class="quran-uthmani-text">${escapeHtml(verseText.trim())}</span>${cleanRef}</span>`)
+    return stashQuran(`<span class="quran-verse-inline" dir="rtl"><span class="quran-uthmani-text">${escapeHtml(normalizeForUthmanicHafs(verseText.trim()))}</span>${cleanRef}</span>`)
   })
 
   // Standalone-line Uthmani verse (inserted in block mode: own line ﴿...﴾ [ref]) -> Majestic Mushaf block frame
   html = html.replace(/(?:^|\n)[ \t]*﴿([^﴾]+)﴾(?:[ \t]*\[([^\]]+)\])?[ \t]*(?=\n|$)/g, (match, verseInner, refText) => {
     const cleanRef = refText && refText.trim() ? `<span class="quran-ref-badge">[${escapeHtml(refText.trim())}]</span>` : ''
-    return stashQuran(`<div class="quran-verse-block" dir="rtl"><span class="quran-uthmani-text">﴿${escapeHtml(verseInner)}﴾</span>${cleanRef}</div>`)
+    return stashQuran(`<div class="quran-verse-block" dir="rtl"><span class="quran-uthmani-text">﴿${escapeHtml(normalizeForUthmanicHafs(verseInner))}﴾</span>${cleanRef}</div>`)
   })
 
   // Inline Uthmani verses wrapped in ornate Quranic parentheses ﴿...﴾ with optional [سورة: آية] reference
   html = html.replace(/﴿([^﴾]+)﴾(?:\s*\[([^\]]+)\])?/g, (_, verseInner, refText) => {
     const cleanRef = refText && refText.trim() ? `<span class="quran-ref-badge">[${escapeHtml(refText.trim())}]</span>` : ''
-    return stashQuran(`<span class="quran-verse-inline quran-uthmani-text" dir="rtl">﴿${escapeHtml(verseInner)}﴾</span>${cleanRef}`)
+    return stashQuran(`<span class="quran-verse-inline quran-uthmani-text" dir="rtl">﴿${escapeHtml(normalizeForUthmanicHafs(verseInner))}﴾</span>${cleanRef}`)
   })
 
   // Stash rendered HTML blocks (code, tables, math) so newline-to-<br> never corrupts SVG paths or <pre> blocks.
