@@ -53,7 +53,7 @@ def dynamic_choices_view(request, choice_name):
                         _CHOICES_CACHE[choice_name] = choices
                         return JsonResponse({"data": choices})
             except Exception:
-                pass
+                continue
     _CHOICES_CACHE[choice_name] = None
     return JsonResponse({"error": "Not found"}, status=404)
 
@@ -119,6 +119,12 @@ urlpatterns += [
     path('chat/generalizations/', safe_generalization_list_view, name='safe_generalization_list'),
 ]
 
+from config.views import protected_media_view
+
+urlpatterns += [
+    re_path(r'^media/(?P<path>.*)$', protected_media_view, name='protected_media'),
+]
+
 from .imports.viewmodel_core import urlpatterns_core
 urlpatterns += urlpatterns_core
 
@@ -135,11 +141,5 @@ urlpatterns += [
     path('api/templates-engine/', include('templates_engine.urls')),
     path('api/templates/', include('templates_engine.urls')),
     path('api/common/', include('OpenSoftCoreV41.common.urls')),
-]
-
-from config.views import protected_media_view
-
-urlpatterns += [
-    re_path(r'^media/(?P<path>.*)$', protected_media_view, name='protected_media'),
 ]
 

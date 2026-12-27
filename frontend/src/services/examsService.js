@@ -4,189 +4,141 @@ const BASE = 'api/exams/'
 const _inflightExamDetails = new Map()
 
 export const examsService = {
-    // ========================================================
-    // 1. شاشة توليد اختبار (Exam Create Wizard Screen)
-    // Endpoint: api/exams/exam-create/
-    // ========================================================
+    // 1. شاشة توليد اختبار (api/exams/exam-create/)
     async getBankAvailability(payload) {
         const { data } = await api.post(`${BASE}exam-create/bank-availability/`, payload)
         return data
     },
-
     async checkShortage(payload) {
         const { data } = await api.post(`${BASE}exam-create/check-shortage/`, payload)
         return data
     },
-
     async previewStaging(payload) {
         const { data } = await api.post(`${BASE}exam-create/preview-staging/`, payload)
         return data
     },
-
     async findReplacement(payload) {
         const { data } = await api.post(`${BASE}exam-create/find-replacement/`, payload)
         return data
     },
-
     async quickCreateQuestion(payload) {
         const { data } = await api.post(`${BASE}exam-create/quick-create-question/`, payload)
         return data
     },
-
     async getExamForEdit(id) {
         const { data } = await api.get(`${BASE}exam-create/${id}/load-for-edit/`)
         return data
     },
-
     async generateExam(payload) {
         const { data } = await api.post(`${BASE}exam-create/generate/`, payload)
         return data
     },
 
-    // ========================================================
-    // 2. شاشة إدارة النماذج (Exam Models Management Screen)
-    // Endpoint: api/exams/exam-models/
-    // ========================================================
+    // 2. شاشة إدارة النماذج (api/exams/exam-models/)
     async getExamModelsDetails(examId, params = {}) {
         const key = `${examId}:${JSON.stringify(params || {})}`
-        if (_inflightExamDetails.has(key)) {
-            return _inflightExamDetails.get(key)
-        }
-        const promise = api
-            .get(`${BASE}exam-models/${examId}/details/`, { params })
-            .then(({ data }) => data)
-            .finally(() => {
-                _inflightExamDetails.delete(key)
-            })
+        if (_inflightExamDetails.has(key)) return _inflightExamDetails.get(key)
+        const promise = api.get(`${BASE}exam-models/${examId}/details/`, { params }).then(({ data }) => data).finally(() => _inflightExamDetails.delete(key))
         _inflightExamDetails.set(key, promise)
         return promise
     },
-
     async getExamVersionQuestions(examId, versionId) {
-        const { data } = await api.get(`${BASE}exam-models/${examId}/version-questions/`, {
-            params: { version_id: versionId },
-        })
+        const { data } = await api.get(`${BASE}exam-models/${examId}/version-questions/`, { params: { version_id: versionId } })
         return data
     },
-
     async getExamVersionsQuestionsBulk(examId, versionIds = []) {
-        const { data } = await api.post(`${BASE}exam-models/${examId}/versions-questions-bulk/`, {
-            version_ids: versionIds,
-        })
+        const { data } = await api.post(`${BASE}exam-models/${examId}/versions-questions-bulk/`, { version_ids: versionIds })
         return data
     },
-
     async shuffleModelQuestions(payload) {
         const { data } = await api.post(`${BASE}exam-models/shuffle/`, payload)
         return data
     },
-
     async reorderModelQuestions(payload) {
         const { data } = await api.post(`${BASE}exam-models/reorder/`, payload)
         return data
     },
-
     async removeModelQuestion(payload) {
         const { data } = await api.post(`${BASE}exam-models/remove-question/`, payload)
         return data
     },
 
-    // ========================================================
-    // 3. شاشة أرشيف الاختبارات (Exam Archive Screen)
-    // Endpoint: api/exams/exam-archive/
-    // ========================================================
+    // 3. شاشة أرشيف الاختبارات (api/exams/exam-archive/)
     async getArchivedExams(params = {}) {
         const { data } = await api.get(`${BASE}exam-archive/`, { params })
         return data
     },
-
     async getArchiveStats() {
         const { data } = await api.get(`${BASE}exam-archive/stats/`)
         return data
     },
-
     async getArchivedExamDashboard(id) {
         const { data } = await api.get(`${BASE}exam-archive/${id}/dashboard/`)
         return data
     },
-
     async getExamRegisteredStudents(id, params = {}) {
         const { data } = await api.get(`${BASE}exam-archive/${id}/registered-students/`, { params })
         return data
     },
-
     async approveExam(id) {
         const { data } = await api.post(`${BASE}exam-archive/${id}/approve/`)
         return data
     },
-
     async unapproveExam(id, payload = {}) {
         const { data } = await api.post(`${BASE}exam-archive/${id}/unapprove/`, payload)
         return data
     },
-
     async safeDeleteExam(id) {
         const { data } = await api.delete(`${BASE}exam-archive/${id}/safe-delete/`)
         return data
     },
 
-    // ========================================================
-    // 4. جدول المواصفات (Table of Specifications Screen)
-    // Endpoint: api/exams/table-of-specifications/
-    // ========================================================
+    // 4. جدول المواصفات (api/exams/table-of-specifications/)
     async getTablesOfSpecifications(params = {}) {
         const { data } = await api.get(`${BASE}table-of-specifications/`, { params })
         return data
     },
-
     async getTableOfSpecificationsById(id) {
         const { data } = await api.get(`${BASE}table-of-specifications/${id}/`)
         return data
     },
-
     async createTableOfSpecifications(payload) {
         const { data } = await api.post(`${BASE}table-of-specifications/`, payload)
         return data
     },
-
     async updateTableOfSpecifications(id, payload) {
         const { data } = await api.patch(`${BASE}table-of-specifications/${id}/`, payload)
         return data
     },
-
     async deleteTableOfSpecifications(id) {
         await api.delete(`${BASE}table-of-specifications/${id}/`)
     },
-
     async getTOSBlueprint(id) {
         const { data } = await api.get(`${BASE}table-of-specifications/${id}/blueprint/`)
         return data
     },
 
-    // ========================================================
-    // 5. المحذوفات من المنهج والمقررات (Curriculum Exclusions)
-    // Endpoint: api/exams/curriculum-exclusions/
-    // ========================================================
+    // 5. المحذوفات من المنهج والمقررات (api/exams/curriculum-exclusions/)
     async getCurriculumExclusions(params = {}) {
         const { data } = await api.get(`${BASE}curriculum-exclusions/`, { params })
         return data
     },
-
     async getCurriculumTreeForSubject(params = {}) {
         const { data } = await api.get(`${BASE}curriculum-exclusions/tree-for-subject/`, { params })
         return data
     },
-
     async syncCurriculumExclusions(payload) {
         const { data } = await api.post(`${BASE}curriculum-exclusions/batch-sync/`, payload)
         return data
     },
-
     async getActiveExclusionIds(params = {}) {
         const { data } = await api.get(`${BASE}curriculum-exclusions/active-ids/`, { params })
         return data
     },
-
+    async toggleCurriculumExclusionActive(id, isActive) {
+        const { data } = await api.post(`${BASE}curriculum-exclusions/${id}/toggle-active/`, { is_active: isActive })
+        return data
+    },
     async deleteCurriculumExclusion(id) {
         await api.delete(`${BASE}curriculum-exclusions/${id}/`)
     },

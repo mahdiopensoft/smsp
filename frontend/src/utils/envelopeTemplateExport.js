@@ -74,6 +74,26 @@ function stripNonPrint(el) {
   return cloned.outerHTML
 }
 
+const _qrDataUrlCache = new Map()
+const _MAX_QR_CACHE_SIZE = 2000
+
+async function getCachedHeaderQrDataUrl(qrPayload) {
+  if (!qrPayload) return ''
+  const cached = _qrDataUrlCache.get(qrPayload)
+  if (cached !== undefined) return cached
+  let qrDataUrl = ''
+  try {
+    qrDataUrl = await generateHeaderQrDataUrl(qrPayload)
+  } catch {
+    qrDataUrl = ''
+  }
+  if (_qrDataUrlCache.size >= _MAX_QR_CACHE_SIZE) {
+    _qrDataUrlCache.clear()
+  }
+  _qrDataUrlCache.set(qrPayload, qrDataUrl || '')
+  return qrDataUrl || ''
+}
+
 export async function buildStudentRosterPayload(targetStudents) {
   const roster = await Promise.all(
     targetStudents.map(async (st) => {
@@ -85,12 +105,7 @@ export async function buildStudentRosterPayload(targetStudents) {
           .filter(Boolean)
           .join('|')
       )
-      let qrDataUrl = ''
-      try {
-        qrDataUrl = await generateHeaderQrDataUrl(qrPayload)
-      } catch {
-        qrDataUrl = ''
-      }
+      const qrDataUrl = await getCachedHeaderQrDataUrl(qrPayload)
       return {
         version_id: String(st.versionId),
         student_name: st.studentName || '',
@@ -98,7 +113,7 @@ export async function buildStudentRosterPayload(targetStudents) {
         secret_number: secret,
         watermark: seat || String(st.versionCode || ''),
         student_photo: resolvePaperMediaUrl(st.studentPhoto || ''),
-        qr_data_url: qrDataUrl || '',
+        qr_data_url: qrDataUrl,
       }
     })
   )

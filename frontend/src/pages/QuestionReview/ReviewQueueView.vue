@@ -266,7 +266,7 @@
 
           <!-- Status -->
           <div v-else-if="key === 'status'">
-            <v-chip size="small" :color="getStatusColor(item.status)" class="font-weight-bold" variant="tonal">
+            <v-chip size="small" :color="getStatusColor(item.status)" class="font-weight-medium" variant="tonal">
               {{ getStatusText(item.status) }}
             </v-chip>
           </div>
@@ -529,73 +529,73 @@
       </template>
 
       <template #actions>
-        <div class="d-flex align-center justify-space-between w-100 flex-wrap gap-3">
+        <div class="d-flex align-center justify-end w-100 flex-wrap gap-2">
+          <span
+            v-if="selectedQuestion && selectedQuestion.status === 'معتمد' && !canReviewItem(selectedQuestion)"
+            class="q-status-tag is-success px-3 py-1 me-auto"
+          >
+            السؤال معتمد نهائياً
+          </span>
+          <span
+            v-else-if="selectedQuestion && selectedQuestion.approval_summary?.self_review_blocked && !canReviewItem(selectedQuestion)"
+            class="q-status-tag px-3 py-1 me-auto"
+          >
+            أنت مُعدّ هذا السؤال — يُعتمد من محكّم آخر
+          </span>
+
           <custom-btn
             label="إغلاق"
-            variant="text"
+            variant="outlined"
             color="secondary"
-            class="font-weight-bold px-4"
+            class="font-weight-bold px-5"
             :click="() => viewDialog = false"
           />
 
-          <div class="d-flex align-center gap-2 flex-wrap">
-            <template v-if="selectedQuestion && canReviewItem(selectedQuestion)">
-              <custom-btn
-                type="del"
-                :label="getCompactReturnLabel(selectedQuestion)"
-                :title="getReturnActionLabel(selectedQuestion)"
-                icon="mdi-undo-variant"
-                color="secondary"
-                variant="tonal"
-                class="font-weight-bold px-4"
-                :click="() => { openRejectDialog(selectedQuestion); viewDialog = false; }"
-              />
+          <template v-if="selectedQuestion && canReviewItem(selectedQuestion)">
+            <custom-btn
+              type="del"
+              :label="getCompactReturnLabel(selectedQuestion)"
+              :title="getReturnActionLabel(selectedQuestion)"
+              icon="mdi-undo-variant"
+              color="secondary"
+              variant="tonal"
+              class="font-weight-bold px-4"
+              :click="() => { openRejectDialog(selectedQuestion); viewDialog = false; }"
+            />
 
-              <custom-btn
-                v-if="!selectedQuestion.approval_summary?.require_checklist"
-                label="تدقيق المعايير"
-                icon="checkbox-marked-circle-outline"
-                color="primary"
-                variant="tonal"
-                class="font-weight-bold px-4"
-                :click="() => { openChecklistDialog(selectedQuestion); viewDialog = false; }"
-              />
+            <custom-btn
+              v-if="!selectedQuestion.approval_summary?.require_checklist"
+              label="تدقيق المعايير"
+              icon="checkbox-marked-circle-outline"
+              color="primary"
+              variant="tonal"
+              class="font-weight-bold px-4"
+              :click="() => { openChecklistDialog(selectedQuestion); viewDialog = false; }"
+            />
 
-              <custom-btn
-                type="add"
-                :label="getCompactApproveLabel(selectedQuestion)"
-                :title="getApproveActionLabel(selectedQuestion)"
-                icon="mdi-check-decagram-outline"
-                color="primary"
-                variant="flat"
-                class="font-weight-bold px-6"
-                :loading="approvingDirectId === selectedQuestion.id"
-                :click="() => { approveQuestion(selectedQuestion); viewDialog = false; }"
-              />
-            </template>
+            <custom-btn
+              type="add"
+              :label="getCompactApproveLabel(selectedQuestion)"
+              :title="getApproveActionLabel(selectedQuestion)"
+              icon="mdi-check-decagram-outline"
+              color="primary"
+              variant="flat"
+              class="font-weight-bold px-6"
+              :loading="approvingDirectId === selectedQuestion.id"
+              :click="() => { approveQuestion(selectedQuestion); viewDialog = false; }"
+            />
+          </template>
 
-            <template v-else-if="selectedQuestion && selectedQuestion.status === 'معتمد'">
-              <custom-btn
-                v-if="selectedQuestion.approval_summary?.can_user_revoke_final"
-                type="del"
-                label="إلغاء الاعتماد النهائي"
-                icon="mdi-undo-variant"
-                color="secondary"
-                variant="tonal"
-                class="font-weight-bold px-4"
-                :click="() => { openRevokeDialog(selectedQuestion); viewDialog = false; }"
-              />
-              <span class="q-status-tag is-success px-3 py-1">
-                السؤال معتمد نهائياً
-              </span>
-            </template>
-
-            <template v-else-if="selectedQuestion && selectedQuestion.approval_summary?.self_review_blocked">
-              <span class="q-status-tag px-3 py-1">
-                أنت مُعدّ هذا السؤال — يُعتمد من محكّم آخر
-              </span>
-            </template>
-          </div>
+          <custom-btn
+            v-else-if="selectedQuestion && selectedQuestion.status === 'معتمد' && selectedQuestion.approval_summary?.can_user_revoke_final"
+            type="del"
+            label="إلغاء الاعتماد النهائي"
+            icon="mdi-undo-variant"
+            color="secondary"
+            variant="tonal"
+            class="font-weight-bold px-4"
+            :click="() => { openRevokeDialog(selectedQuestion); viewDialog = false; }"
+          />
         </div>
       </template>
     </CustomDialog>

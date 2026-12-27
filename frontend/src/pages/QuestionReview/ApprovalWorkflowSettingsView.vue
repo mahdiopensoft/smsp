@@ -88,6 +88,7 @@
       subTitle="حدّد نطاق المسار وأضف مراحل المحكّمين بالترتيب التسلسلي مع إسناد مستخدم لكل مرحلة"
       :showClose="true"
     >
+      <v-form ref="workflowForm" @submit.prevent="saveWorkflow">
       <div class="pa-2">
         <!-- Section 1: Basic Info & Scope -->
         <div class="wf-doc-card mb-4">
@@ -371,15 +372,10 @@
           :show-history="false"
         />
       </div>
+      </v-form>
 
       <template #actions>
-        <custom-btn
-          label="إلغاء"
-          variant="outlined"
-          color="secondary"
-          class="font-weight-bold px-5"
-          :click="() => formDialog = false"
-        />
+        <custom-btn type="cancel" :click="() => formDialog = false" elevation="0" />
         <custom-btn
           type="save"
           :label="editingId ? 'حفظ تعديلات المسار' : 'إنشاء المسار'"
@@ -410,71 +406,20 @@
           <v-btn icon="mdi-close" variant="text" size="small" @click="createUserDialog = false" />
         </div>
 
-        <v-row dense>
-          <v-col cols="12" sm="6">
-            <v-text-field
-              v-model="newUserForm.first_name"
-              label="الاسم الأول *" :maxlength="150" :counter="150" :rules="[$required, $max_length(150)]"
-              variant="outlined"
-              density="compact"
-              hide-details="auto"
-              class="mb-3"
-            />
-          </v-col>
-          <v-col cols="12" sm="6">
-            <v-text-field
-              v-model="newUserForm.last_name"
-              label="اللقب / الاسم الأخير" :maxlength="150" :counter="150" :rules="[$max_length(150)]"
-              variant="outlined"
-              density="compact"
-              hide-details="auto"
-              class="mb-3"
-            />
-          </v-col>
-          <v-col cols="12" sm="6">
-            <v-text-field
-              v-model="newUserForm.username"
-              label="اسم المستخدم للدخول *" :maxlength="150" :counter="150" :rules="[$required, $max_length(150)]"
-              placeholder="reviewer_chem1"
-              variant="outlined"
-              density="compact"
-              hide-details="auto"
-              class="mb-3"
-            />
-          </v-col>
-          <v-col cols="12" sm="6">
-            <v-text-field
-              v-model="newUserForm.password"
-              label="كلمة المرور * (4 أحرف على الأقل)"
-              type="password"
-              :rules="[$required, $min_length(4)]"
-              variant="outlined"
-              density="compact"
-              hide-details="auto"
-              class="mb-3"
-            />
-          </v-col>
-          <v-col cols="12">
-            <v-select
-              v-model="newUserForm.role_scope"
-              :items="userRoleScopeOptions"
-              item-title="title"
-              item-value="value"
-              label="نطاق صلاحية الحساب"
-              variant="outlined"
-              density="compact"
-              hide-details="auto"
-            />
-          </v-col>
-        </v-row>
+        <v-form ref="createUserForm" @submit.prevent="submitCreateUser">
+          <v-row dense>
+            <custom-text-field v-model="newUserForm.first_name" cols="6" label="الاسم الأول" :maxLength="150" :counter="150" :rules="[$required, $max_length(150)]" hideDetails="auto" />
+            <custom-text-field v-model="newUserForm.last_name" cols="6" label="اللقب / الاسم الأخير" :maxLength="150" :counter="150" :rules="[$max_length(150)]" hideDetails="auto" />
+            <custom-text-field v-model="newUserForm.username" cols="6" label="اسم المستخدم للدخول" placeholder="reviewer_chem1" :maxLength="150" :counter="150" :rules="[$required, $max_length(150)]" hideDetails="auto" />
+            <custom-text-field v-model="newUserForm.password" cols="6" label="كلمة المرور (4 أحرف على الأقل)" type="password" :rules="[$required, $min_length(4)]" hideDetails="auto" />
+            <v-col cols="12" class="py-2">
+              <v-select v-model="newUserForm.role_scope" :items="userRoleScopeOptions" item-title="title" item-value="value" label="نطاق صلاحية الحساب" variant="outlined" density="compact" hide-details="auto" />
+            </v-col>
+          </v-row>
+        </v-form>
 
         <div class="d-flex align-center justify-end gap-2 mt-5 pt-3 border-t">
-          <custom-btn
-            type="cancel"
-            label="إلغاء"
-            variant="text"
-            :click="() => createUserDialog = false"
-          />
+          <custom-btn type="cancel" :click="() => createUserDialog = false" elevation="0" />
           <custom-btn
             type="add"
             label="إنشاء الحساب وإسناده"
@@ -698,6 +643,7 @@ export default {
         ],
       }
       this.formDialog = true
+      this.$nextTick(() => this.$refs.workflowForm?.resetValidation?.())
     },
 
     openEditDialog(item) {
@@ -725,6 +671,7 @@ export default {
         })),
       }
       this.formDialog = true
+      this.$nextTick(() => this.$refs.workflowForm?.resetValidation?.())
     },
 
     addStage() {
@@ -763,20 +710,14 @@ export default {
     },
 
     async saveWorkflow() {
-      if (!String(this.form.name || '').trim()) {
-        this.$alert?.('warning', { message: 'يرجى إدخال اسم مسار الاعتماد.' })
-        return
+      const formRef = this.$refs.workflowForm
+      if (formRef) {
+        const { valid } = await formRef.validate()
+        if (!valid) return
       }
       if (!this.form.stages.length) {
         this.$alert?.('warning', { message: 'يجب إضافة مرحلة محكّم واحدة على الأقل.' })
         return
-      }
-      for (let i = 0; i < this.form.stages.length; i++) {
-        const st = this.form.stages[i]
-        if (!String(st.name || '').trim() || !st.assigned_user) {
-          this.$alert?.('warning', { message: `يرجى استكمال اسم المرحلة وتحديد المستخدم المحكّم في المرحلة رقم (${i + 1}).` })
-          return
-        }
       }
 
       const payload = {
@@ -837,16 +778,14 @@ export default {
         role_scope: 'reviewer',
       }
       this.createUserDialog = true
+      this.$nextTick(() => this.$refs.createUserForm?.resetValidation?.())
     },
 
     async submitCreateUser() {
-      if (!this.newUserForm.first_name.trim() || !this.newUserForm.username.trim() || !this.newUserForm.password.trim()) {
-        this.$alert?.('warning', { message: 'يرجى تعبئة الاسم واسم المستخدم وكلمة المرور.' })
-        return
-      }
-      if (this.newUserForm.password.trim().length < 4) {
-        this.$alert?.('warning', { message: 'كلمة المرور يجب أن تتكون من 4 أحرف على الأقل.' })
-        return
+      const formRef = this.$refs.createUserForm
+      if (formRef) {
+        const { valid } = await formRef.validate()
+        if (!valid) return
       }
       this.creatingUser = true
       try {

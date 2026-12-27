@@ -1,7 +1,10 @@
+import logging
 import os
 from django.conf import settings
 from django.http import HttpResponseForbidden, HttpResponseNotFound, Http404
 from django.views.static import serve
+
+logger = logging.getLogger(__name__)
 
 def protected_media_view(request, path):
     """
@@ -56,13 +59,16 @@ def protected_media_view(request, path):
                     rt = RefreshToken(rt_cookie)
                     if rt.get('user_id'):
                         is_authorized = True
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("Refresh token fallback check failed for media request: %s", exc)
 
         if not is_authorized:
             return HttpResponseForbidden("Authentication required to access student exam materials.")
 
     try:
-        return serve(request, path, document_root=settings.MEDIA_ROOT)
+        response = serve(request, path, document_root=settings.MEDIA_ROOT)
+        if not is_sensitive:
+            response['Cache-Control'] = 'private, max-age=86400'
+        return response
     except Http404:
         return HttpResponseNotFound("File not found.")

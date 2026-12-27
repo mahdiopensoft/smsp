@@ -51,10 +51,6 @@
               <h3 class="text-subtitle-1 font-weight-bold mb-0">التصنيف الأكاديمي</h3>
             </div>
 
-            <p class="text-caption text-medium-emphasis mb-4">
-              حدد المادة والوحدة والدرس لربط الأسئلة المستوردة بها في الشجرة الأكاديمية:
-            </p>
-
             <v-form ref="formRef">
               <!-- Institution Type Selector -->
               <div class="mb-4">
@@ -629,6 +625,7 @@ export default {
       // File & Preview
       isDragover: false,
       selectedFile: null,
+      selectedFileHandle: null,
       localFileError: "",
       parsedPreview: null,
       previewFilter: "all", // 'all' | 'valid' | 'error'
@@ -859,14 +856,48 @@ export default {
     },
 
     // === FILE HANDLING ===
-    triggerFileInput() {
+    async triggerFileInput() {
+      this.localFileError = "";
+      if (typeof window !== "undefined" && typeof window.showOpenFilePicker === "function") {
+        try {
+          const [handle] = await window.showOpenFilePicker({
+            multiple: false,
+            types: [
+              {
+                description: "Excel / CSV",
+                accept: {
+                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+                  "application/vnd.ms-excel": [".xls"],
+                  "text/csv": [".csv"],
+                },
+              },
+            ],
+          });
+          if (!handle) return;
+          const file = await handle.getFile();
+          const ext = (file.name || "").split(".").pop().toLowerCase();
+          if (!["xlsx", "xls", "csv"].includes(ext)) {
+            this.localFileError = "نوع الملف غير مدعوم في استيراد بنك الأسئلة. يرجى اختيار ملف إكسل (.xlsx / .xls) أو CSV.";
+            return;
+          }
+          this.selectedFileHandle = handle;
+          this.selectedFile = file;
+          await this.parsePreviewFile(file);
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          // Fall back cleanly to classic <input type="file"> when native picker is unavailable
+        }
+      }
       if (this.$refs.fileInput) {
+        this.$refs.fileInput.value = "";
         this.$refs.fileInput.click();
       }
     },
 
     onFileChange(event) {
       this.localFileError = "";
+      this.selectedFileHandle = null;
       const files = event.target.files;
       if (files && files.length > 0) {
         const file = files[0];
@@ -881,9 +912,30 @@ export default {
       }
     },
 
-    onDrop(event) {
+    async onDrop(event) {
       this.isDragover = false;
       this.localFileError = "";
+      this.selectedFileHandle = null;
+      const item = event.dataTransfer?.items?.[0];
+      if (item && typeof item.getAsFileSystemHandle === "function") {
+        try {
+          const handle = await item.getAsFileSystemHandle();
+          if (handle && handle.kind === "file") {
+            const file = await handle.getFile();
+            const ext = (file.name || "").split(".").pop().toLowerCase();
+            if (!["xlsx", "xls", "csv"].includes(ext)) {
+              this.localFileError = "نوع الملف غير مدعوم في استيراد بنك الأسئلة. يرجى اختيار ملف إكسل (.xlsx / .xls) أو CSV.";
+              return;
+            }
+            this.selectedFileHandle = handle;
+            this.selectedFile = file;
+            await this.parsePreviewFile(file);
+            return;
+          }
+        } catch (err) {
+          console.warn("getAsFileSystemHandle fallback:", err?.name || err);
+        }
+      }
       const files = event.dataTransfer.files;
       if (files && files.length > 0) {
         const file = files[0];
@@ -899,15 +951,33 @@ export default {
 
     removeFile() {
       this.selectedFile = null;
+      this.selectedFileHandle = null;
       this.localFileError = "";
       this.parsedPreview = null;
       this.editingUid = null;
       if (this.$refs.fileInput) this.$refs.fileInput.value = "";
     },
 
-    reparseFile() {
+    async reparseFile() {
+      if (this.selectedFileHandle) {
+        try {
+          const freshFile = await this.selectedFileHandle.getFile();
+          this.selectedFile = freshFile;
+          await this.parsePreviewFile(freshFile);
+          return;
+        } catch (err) {
+          console.error("Re-read handle error:", err);
+          if (err?.name === "NotReadableError" || err?.name === "NotAllowedError") {
+            this.$alert("warning", {
+              title: "تعذر إعادة قراءة الملف تلقائياً",
+              message: "تأكد من حفظ الملف وعدم وجود قفل عليه من Excel، أو أعد اختيار الملف المحدّث.",
+            });
+            return;
+          }
+        }
+      }
       if (this.selectedFile) {
-        this.parsePreviewFile(this.selectedFile);
+        await this.parsePreviewFile(this.selectedFile);
       }
     },
 
@@ -951,6 +1021,14 @@ export default {
         await this.validateCurriculumLive();
       } catch (err) {
         console.error("Parse excel error:", err);
+        if (err?.name === "NotReadableError") {
+          this.$alert("warning", {
+            title: "تم تعديل الملف على جهازك",
+            message: "يرجى إعادة اختيار ملف الإكسل المحدّث ليتمكن المتصفح من قراءة التعديلات الجديدة.",
+          });
+          this.triggerFileInput();
+          return;
+        }
         this.$alert("errorData", { message: "حدث خطأ أثناء قراءة ملف الإكسل. يرجى مراجعة محتوى الملف." });
       }
     },

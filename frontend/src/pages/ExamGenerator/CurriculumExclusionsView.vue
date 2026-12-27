@@ -79,7 +79,11 @@
       :restore="false"
       :customLoading="loadingList"
     
-        :actionList="(item) => ([ { label: 'إلغاء الحذف وتضمين', icon: 'delete-restore', color: 'error', onClick: () => deleteExclusionItem(item.id) }, ]).filter((a) => a && a.show !== false).map((a) => ({ title_ar: a.label, title_en: a.label, click: a.onClick }))">
+      :actionList="(item) => ([
+        item.is_active
+          ? { label: 'إلغاء الحذف وتضمين', onClick: () => toggleExclusionActive(item, false) }
+          : { label: 'إعادة تفعيل الاستبعاد', onClick: () => toggleExclusionActive(item, true) },
+      ]).map((a) => ({ title_ar: a.label, title_en: a.label, click: a.onClick }))">
       <template v-slot:item-slot="{ item, key }">
         <!-- 1. العام الدراسي -->
         <template v-if="key === 'academic_year_name'">
@@ -156,7 +160,7 @@
       height="auto"
       persistent
     >
-      <v-form ref="exclusionFormRef" @submit.prevent>
+      <v-form ref="exclusionFormRef" :key="dialogOpenSeq" @submit.prevent>
       <div class="pa-4 pa-md-5">
         <!-- ── Section 1: Hierarchy Context Selection Bar ── -->
         <v-card class="main-card pa-4 rounded-xl border-subtle mb-4" elevation="0">
@@ -628,7 +632,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, getCurrentInstance } from 'vue'
+import { ref, computed, nextTick, getCurrentInstance } from 'vue'
 import { examsService } from '@/services/examsService'
 
 const { proxy } = getCurrentInstance()
@@ -803,18 +807,18 @@ function getHierarchyDisplay(item) {
   return '-'
 }
 
-async function deleteExclusionItem(id) {
+async function toggleExclusionActive(item, nextActive) {
   try {
-    await examsService.deleteCurriculumExclusion(id)
-    if (proxy?.$alert) {
-      proxy.$alert('success', { message: 'تم إلغاء الحذف وإعادة تضمين المحتوى في المنهج بنجاح' })
-    }
+    await examsService.toggleCurriculumExclusionActive(item.id, nextActive)
+    item.is_active = nextActive
+    proxy?.$snack?.('update')
     await getData()
     if (exclusionDialog.value && isSubjectSelected.value) {
       await onYearOrSubjectChange()
     }
   } catch (err) {
-    console.error('فشل إلغاء الحذف:', err)
+    console.error('فشل تحديث حالة الاستبعاد:', err)
+    proxy?.$alert?.('errorData', { message: err?.response?.data?.message || 'فشل تحديث حالة الاستبعاد' })
   }
 }
 
@@ -822,12 +826,24 @@ async function deleteExclusionItem(id) {
 // Dialog Management & Hierarchy Handlers
 // ══════════════════════════════════════════════════════════════════════════
 const exclusionFormRef = ref(null)
+const dialogOpenSeq = ref(0)
+
+function resetExclusionDialogState() {
+  institutionType.value = 'school'
+  selectedYearId.value = null
+  decreeReason.value = ''
+  expandedUnits.value = {}
+  hadExistingExclusions.value = false
+  onInstitutionTypeChange()
+}
+
 function openExclusionDialog() {
+  resetExclusionDialogState()
+  dialogOpenSeq.value += 1
   exclusionDialog.value = true
-  exclusionFormRef.value?.resetValidation?.()
-  if (isSubjectSelected.value && treeData.value.length === 0) {
-    onYearOrSubjectChange()
-  }
+  nextTick(() => {
+    exclusionFormRef.value?.resetValidation?.()
+  })
 }
 
 function onInstitutionTypeChange() {
@@ -846,60 +862,15 @@ function onInstitutionTypeChange() {
   treeData.value = []
 }
 
-function onStageChange() {
-  selectedClassTrackId.value = null
-  selectedSubjectId.value = null
-  treeData.value = []
-}
-
-function onClassTrackChange() {
-  selectedSubjectId.value = null
-  treeData.value = []
-}
-
-function onCollegeChange() {
-  selectedDepartmentId.value = null
-  selectedSpecializationId.value = null
-  selectedSemesterSubjectId.value = null
-  treeData.value = []
-}
-
-function onDepartmentChange() {
-  selectedSpecializationId.value = null
-  selectedSemesterSubjectId.value = null
-  treeData.value = []
-}
-
-function onSpecializationChange() {
-  selectedSemesterSubjectId.value = null
-  treeData.value = []
-}
-
-function onInstituteFieldChange() {
-  selectedInstituteEducationSystemId.value = null
-  selectedInstituteSpecializationId.value = null
-  selectedInstituteCurriculumId.value = null
-  selectedInstituteSubjectId.value = null
-  treeData.value = []
-}
-
-function onInstituteEduSystemChange() {
-  selectedInstituteSpecializationId.value = null
-  selectedInstituteCurriculumId.value = null
-  selectedInstituteSubjectId.value = null
-  treeData.value = []
-}
-
-function onInstituteSpecChange() {
-  selectedInstituteCurriculumId.value = null
-  selectedInstituteSubjectId.value = null
-  treeData.value = []
-}
-
-function onInstituteCurriculumChange() {
-  selectedInstituteSubjectId.value = null
-  treeData.value = []
-}
+function onStageChange() { selectedClassTrackId.value = null; selectedSubjectId.value = null; treeData.value = [] }
+function onClassTrackChange() { selectedSubjectId.value = null; treeData.value = [] }
+function onCollegeChange() { selectedDepartmentId.value = null; selectedSpecializationId.value = null; selectedSemesterSubjectId.value = null; treeData.value = [] }
+function onDepartmentChange() { selectedSpecializationId.value = null; selectedSemesterSubjectId.value = null; treeData.value = [] }
+function onSpecializationChange() { selectedSemesterSubjectId.value = null; treeData.value = [] }
+function onInstituteFieldChange() { selectedInstituteEducationSystemId.value = null; selectedInstituteSpecializationId.value = null; selectedInstituteCurriculumId.value = null; selectedInstituteSubjectId.value = null; treeData.value = [] }
+function onInstituteEduSystemChange() { selectedInstituteSpecializationId.value = null; selectedInstituteCurriculumId.value = null; selectedInstituteSubjectId.value = null; treeData.value = [] }
+function onInstituteSpecChange() { selectedInstituteCurriculumId.value = null; selectedInstituteSubjectId.value = null; treeData.value = [] }
+function onInstituteCurriculumChange() { selectedInstituteSubjectId.value = null; treeData.value = [] }
 
 const expandedUnits = ref({})
 const hadExistingExclusions = ref(false)
@@ -1031,15 +1002,8 @@ async function saveExclusions() {
 
     const res = await examsService.syncCurriculumExclusions(payload)
     if (res && res.success) {
-      if (proxy?.$alert) {
-        const isClearedAll = excluded_unit_ids.length === 0 && excluded_lesson_ids.length === 0
-        proxy.$alert('success', {
-          title: 'تم الاعتماد بنجاح',
-          message: isClearedAll
-            ? (res.message || 'تم إلغاء جميع المحذوفات السابقة وتضمين كافة وحدات ودروس المادة بنجاح.')
-            : `تم حفظ المحذوفات بنجاح (${excluded_unit_ids.length} وحدات و ${excluded_lesson_ids.length} دروس). تم استبعادها من الاختبارات لهذا العام.`
-        })
-      }
+      const isClearedAll = excluded_unit_ids.length === 0 && excluded_lesson_ids.length === 0
+      proxy?.$snack?.(isClearedAll ? 'update' : 'add')
       exclusionDialog.value = false
       await getData()
     }

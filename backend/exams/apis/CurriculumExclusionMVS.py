@@ -332,159 +332,43 @@ class CurriculumExclusionMVS(AllMVS):
             'tree': tree
         })
 
+    @action(detail=True, methods=['post'], url_path='toggle-active')
+    def toggle_active(self, request, pk=None):
+        """Toggle or set `is_active` on an exclusion record while keeping it visible in the table."""
+        obj = CurriculumExclusion.objects.filter(pk=pk, is_deleted=False).first()
+        if not obj:
+            return Response({"success": False, "message": "السجل غير موجود"}, status=status.HTTP_404_NOT_FOUND)
+
+        if 'is_active' in request.data:
+            raw = request.data.get('is_active')
+            next_active = raw if isinstance(raw, bool) else str(raw).strip().lower() in ('1', 'true', 'yes')
+        else:
+            next_active = not bool(obj.is_active)
+
+        obj.is_active = next_active
+        obj.save(update_fields=['is_active'])
+        return Response({
+            "success": True,
+            "id": obj.id,
+            "is_active": obj.is_active,
+            "message": "تم إعادة تفعيل الاستبعاد بنجاح" if obj.is_active else "تم إلغاء الحذف وتضمين المحتوى في المنهج بنجاح",
+        })
+
     @action(detail=False, methods=['post'], url_path='batch-sync')
     def batch_sync(self, request):
-        """
-        Atomically saves and synchronizes curriculum exclusions for a given subject & year.
-        Deletes existing exclusions for the specified scope and creates new records.
-        """
-        data = request.data
-        year_id = data.get('academic_year_id') or data.get('year_id')
-        inst_type = data.get('institution_type') or 'school'
-
-        if not year_id:
-            return Response({"success": False, "message": "حقل العام الدراسي مطلوب"}, status=status.HTTP_400_BAD_REQUEST)
-
-        excluded_unit_ids = set(data.get('excluded_unit_ids', []))
-        excluded_lesson_ids = set(data.get('excluded_lesson_ids', []))
-        general_reason = data.get('reason', '').strip()
-
-        # Hierarchy Fields
-        stage_val = normalize_stage_value(data.get('stage_id') if 'stage_id' in data else data.get('stage'))
-        class_track_id = data.get('class_track_id')
-        subject_id = data.get('subject_id')
-        class_subject_id = data.get('class_subject_id')
-        college_id = data.get('college_id')
-        department_id = data.get('department_id')
-        specialization_id = data.get('specialization_id')
-        semester_subject_id = data.get('semester_subject_id')
-        institute_field_id = data.get('institute_field_id')
-        institute_education_system_id = data.get('institute_education_system_id')
-        institute_specialization_id = data.get('institute_specialization_id')
-        institute_curriculum_id = data.get('institute_curriculum_id')
-        institute_subject_id = data.get('institute_subject_id')
-
-        # Model & FK field resolution based on inst_type
-        school_subject_id = None
-        if inst_type == 'school':
-            LessonModel = SchoolLesson
-            unit_fk_field, lesson_fk_field = 'school_unit_id', 'school_lesson_id'
-            if not class_subject_id and class_track_id and subject_id:
-                from academic.models.schools.SchoolClassSubject import SchoolClassSubject
-                cs = SchoolClassSubject.objects.filter(class_track_id=class_track_id, is_deleted=False).filter(
-                    Q(school_subject_id=subject_id) | Q(subject_id=subject_id)
-                ).first()
-                if cs:
-                    class_subject_id = cs.id
-                    school_subject_id = cs.school_subject_id or subject_id
-            if not school_subject_id and subject_id:
-                school_subject_id = subject_id
-            elif not school_subject_id and class_subject_id:
-                from academic.models.schools.SchoolClassSubject import SchoolClassSubject
-                cs_obj = SchoolClassSubject.objects.filter(id=class_subject_id).first()
-                if cs_obj:
-                    school_subject_id = cs_obj.school_subject_id
-        elif inst_type == 'institute':
-            LessonModel = InstituteLesson
-            unit_fk_field, lesson_fk_field = 'institute_unit_id', 'institute_lesson_id'
-        else:
-            LessonModel = UniversityLesson
-            unit_fk_field, lesson_fk_field = 'unit_id', 'lesson_id'
-
-        # Scope Unit IDs for targeted cleanup
-        scope_unit_ids = data.get('scope_unit_ids', [])
-        if not scope_unit_ids and (excluded_unit_ids or excluded_lesson_ids):
-            scope_unit_ids = list(excluded_unit_ids)
-            if excluded_lesson_ids:
-                l_units = LessonModel.objects.filter(id__in=excluded_lesson_ids).values_list('unit_id', flat=True)
-                scope_unit_ids.extend(list(l_units))
-
-        user = request.user if request.user.is_authenticated else None
+        """Atomically synchronizes curriculum exclusions for a given subject & year."""
+        from exams.services.curriculum_exclusion_service import sync_curriculum_exclusions_batch
 
         try:
-            with transaction.atomic():
-                # 1. Clean up existing exclusions within this scope, sector & year
-                cleared_count = 0
-                if scope_unit_ids:
-                    scope_lessons = list(LessonModel.objects.filter(unit_id__in=scope_unit_ids).values_list('id', flat=True))
-                    cleared_count = CurriculumExclusion.objects.filter(
-                        academic_year_id=year_id,
-                        institution_type=inst_type,
-                        is_deleted=False,
-                    ).filter(
-                        Q(**{f'{unit_fk_field}__in': scope_unit_ids}) | Q(**{f'{lesson_fk_field}__in': scope_lessons})
-                    ).update(is_deleted=True, is_active=False)
-
-                if not excluded_unit_ids and not excluded_lesson_ids and cleared_count == 0:
-                    return Response(
-                        {"success": False, "message": "يرجى تحديد وحدة واحدة أو درس واحد على الأقل للاستبعاد قبل الحفظ."},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-
-                created_records = []
-                base_kwargs = {
-                    'academic_year_id': year_id,
-                    'institution_type': inst_type,
-                    'stage': stage_val,
-                    'class_track_id': class_track_id,
-                    'subject_id': None if inst_type in ('school', 'institute') else subject_id,
-                    'school_subject_id': school_subject_id if inst_type == 'school' else None,
-                    'class_subject_id': class_subject_id if inst_type == 'school' else None,
-                    'college_id': college_id if inst_type == 'university' else None,
-                    'department_id': department_id if inst_type == 'university' else None,
-                    'specialization_id': specialization_id if inst_type == 'university' else None,
-                    'semester_subject_id': semester_subject_id if inst_type == 'university' else None,
-                    'institute_field_id': institute_field_id if inst_type == 'institute' else None,
-                    'institute_education_system_id': institute_education_system_id if inst_type == 'institute' else None,
-                    'institute_specialization_id': institute_specialization_id if inst_type == 'institute' else None,
-                    'institute_curriculum_id': institute_curriculum_id if inst_type == 'institute' else None,
-                    'institute_subject_id': institute_subject_id if inst_type == 'institute' else None,
-                    'reason': general_reason,
-                    'is_active': True,
-                    'createdBy': user,
-                }
-
-                # 2. Create Unit Exclusions
-                for uid in excluded_unit_ids:
-                    rec_kwargs = {**base_kwargs, 'exclusion_type': 'unit', unit_fk_field: uid}
-                    created_records.append(CurriculumExclusion(**rec_kwargs))
-
-                # 3. Create Lesson Exclusions (only for lessons whose parent unit isn't already fully excluded)
-                lessons_in_excluded_units = set(LessonModel.objects.filter(unit_id__in=excluded_unit_ids).values_list('id', flat=True)) if excluded_unit_ids else set()
-
-                for lid in excluded_lesson_ids:
-                    if lid not in lessons_in_excluded_units:
-                        l_obj = LessonModel.objects.filter(id=lid).first()
-                        rec_kwargs = {
-                            **base_kwargs,
-                            'exclusion_type': 'lesson',
-                            unit_fk_field: l_obj.unit_id if l_obj else None,
-                            lesson_fk_field: lid,
-                        }
-                        created_records.append(CurriculumExclusion(**rec_kwargs))
-
-                if created_records:
-                    CurriculumExclusion.objects.bulk_create(created_records)
-
-                success_msg = (
-                    "تم إلغاء جميع المحذوفات السابقة وتضمين كافة وحدات ودروس المادة بنجاح."
-                    if not created_records and cleared_count > 0
-                    else "تم حفظ واعتماد المحذوفات لهذا العام الدراسي بنجاح"
-                )
-                return Response({
-                    "success": True,
-                    "message": success_msg,
-                    "excluded_units_count": len(excluded_unit_ids),
-                    "excluded_lessons_count": len(excluded_lesson_ids),
-                    "cleared_count": cleared_count,
-                    "total_saved": len(created_records)
-                })
-
-        except Exception as e:
-            return Response({
-                "success": False,
-                "message": f"حدث خطأ أثناء حفظ المحذوفات: {str(e)}"
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            result = sync_curriculum_exclusions_batch(request.data, request.user)
+            return Response(result)
+        except ValueError as exc:
+            return Response({"success": False, "message": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            return Response(
+                {"success": False, "message": f"حدث خطأ أثناء حفظ المحذوفات: {exc}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
     @action(detail=False, methods=['get'], url_path='active-ids')
     def active_ids(self, request):

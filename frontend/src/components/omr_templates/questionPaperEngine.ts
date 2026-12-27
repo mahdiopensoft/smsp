@@ -111,7 +111,8 @@ export function resolvePaperMediaUrl(rawPath?: string | null): string {
     cleanUrl = base ? `${base}${normalizedPath}` : normalizedPath
   }
 
-  if (typeof window !== 'undefined' && cleanUrl.includes('/media/') && !cleanUrl.includes('token=')) {
+  const isSensitiveMedia = /\/media\/(uploads|pages|original)\//i.test(cleanUrl)
+  if (typeof window !== 'undefined' && isSensitiveMedia && !cleanUrl.includes('token=')) {
     const token =
       localStorage.getItem('token') ||
       localStorage.getItem('access_token') ||

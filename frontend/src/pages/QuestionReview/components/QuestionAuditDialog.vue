@@ -242,15 +242,13 @@
     </template>
 
     <template #actions>
-      <div class="d-flex align-center justify-end w-100 gap-2 pa-1">
-        <custom-btn
-          type="cancel"
-          label="إغلاق"
-          variant="text"
-          class="font-weight-bold"
-          :click="() => $emit('update:modelValue', false)"
-        />
-      </div>
+      <custom-btn
+        label="إغلاق"
+        variant="outlined"
+        color="secondary"
+        class="font-weight-bold px-5"
+        :click="() => $emit('update:modelValue', false)"
+      />
     </template>
   </CustomDialog>
 </template>

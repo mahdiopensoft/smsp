@@ -2210,6 +2210,9 @@ export default {
       if (target) {
         target.version_code = (this.editModelForm.version_code || '').trim() || target.version_code
         target.display_label = (this.editModelForm.display_label || '').trim() || target.display_label
+        const msg = `تم تعديل رمز واسم النموذج (${target.version_code}) بنجاح.`
+        if (this.$alert) this.$alert('success', { message: msg })
+        else this.notify(msg, 'success')
       }
       this.editModelDialog = false
       this.editModelTargetUid = null

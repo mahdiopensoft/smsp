@@ -653,58 +653,24 @@ class ExamEnvelopeMVS(AllMVS):
 
     @action(detail=True, methods=['post'], url_path='vector-pdf')
     def vector_pdf(self, request, pk=None):
-        """
-        Render envelope HTML/CSS into a fast, crisp Vector PDF via server-side Playwright/Chromium.
-        Returns application/pdf bytes directly (cached by SHA-256 hash).
-        """
+        """Render envelope HTML/CSS or templates+roster into a Vector PDF via warm Chromium pool."""
         from urllib.parse import quote
         from django.http import HttpResponse
-        from exams.services.envelope_vector_pdf import render_html_to_vector_pdf
+        from exams.services.envelope_vector_pdf import render_envelope_request_to_vector_pdf
 
         if not ExamPrintEnvelope.objects.filter(pk=pk, is_deleted=False).exists():
             return Response({'success': False, 'message': 'المظروف غير موجود'}, status=status.HTTP_404_NOT_FOUND)
 
-        body_html = request.data.get('html') or ''
-        templates = request.data.get('templates')
-        roster = request.data.get('roster')
-        extra_css = request.data.get('extra_css') or ''
-        title = request.data.get('title') or f'envelope_{pk}'
-        filename = (request.data.get('filename') or f'envelope_{pk}.pdf').strip()
-        if not filename.lower().endswith('.pdf'):
-            filename += '.pdf'
-        width_mm = request.data.get('width_mm')
-        height_mm = request.data.get('height_mm')
         try:
-            w_val = float(width_mm) if width_mm else None
-            h_val = float(height_mm) if height_mm else None
-        except (ValueError, TypeError):
-            w_val = h_val = None
-
-        try:
-            if templates and roster:
-                from exams.services.envelope_template_stamper import assemble_envelope_html_from_templates
-                body_html = assemble_envelope_html_from_templates(
-                    templates=templates,
-                    roster=roster,
-                    report_start_html=request.data.get('report_start_html') or '',
-                    report_end_html=request.data.get('report_end_html') or '',
-                )
-            pdf_bytes = render_html_to_vector_pdf(
-                body_html=body_html,
-                extra_css=extra_css,
-                title=title,
-                width_mm=w_val,
-                height_mm=h_val,
-            )
+            pdf_bytes, filename = render_envelope_request_to_vector_pdf(pk, request.data)
         except ValueError as exc:
             return Response({'success': False, 'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except RuntimeError as exc:
             return Response({'success': False, 'message': str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         resp = HttpResponse(pdf_bytes, content_type='application/pdf')
-        encoded_name = quote(filename)
-        resp['Content-Disposition'] = f"inline; filename=\"envelope_{pk}.pdf\"; filename*=UTF-8''{encoded_name}"
-        resp['X-PDF-Engine'] = 'playwright-vector'
+        resp['Content-Disposition'] = f"inline; filename=\"envelope_{pk}.pdf\"; filename*=UTF-8''{quote(filename)}"
+        resp['X-PDF-Engine'] = 'playwright-vector-pool'
         return resp
 
     @action(detail=True, methods=['post'], url_path='mark-printed')
@@ -768,33 +734,21 @@ class ExamEnvelopeMVS(AllMVS):
 
     @action(detail=True, methods=['post'], url_path='mark-sealed')
     def mark_sealed(self, request, pk=None):
-        """
-        Marks an envelope as verified & sealed (ready for center dispatch).
-        Enforces 3-track verification (questions + OMR + label) unless force=True.
-        """
-        try:
-            env = ExamPrintEnvelope.objects.get(pk=pk, is_deleted=False)
-        except ExamPrintEnvelope.DoesNotExist:
+        """Marks an envelope as verified & sealed after 3-track confirmation."""
+        env = ExamPrintEnvelope.objects.filter(pk=pk, is_deleted=False).first()
+        if not env:
             return Response({'success': False, 'message': 'المظروف غير موجود'}, status=status.HTTP_404_NOT_FOUND)
 
-        force = bool(request.data.get('force', False))
-        missing = []
-        if not env.questions_printed:
-            missing.append('أوراق الأسئلة')
-        if not env.omr_printed:
-            missing.append('أوراق التظليل (OMR)')
-        if not env.label_printed:
-            missing.append('ملصق غلاف المظروف')
-
-        if missing and not force:
-            return Response(
-                {
-                    'success': False,
-                    'missingTracks': missing,
-                    'message': f"لا يمكن اعتماد التغليف والختم للمظروف {env.envelope_code} قبل تأكيد طباعة: {'، '.join(missing)}.",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        missing = [
+            lbl for flag, lbl in (
+                (env.questions_printed, 'أوراق الأسئلة'),
+                (env.omr_printed, 'أوراق التظليل (OMR)'),
+                (env.label_printed, 'ملصق غلاف المظروف'),
+            ) if not flag
+        ]
+        if missing and not bool(request.data.get('force', False)):
+            msg = f"لا يمكن اعتماد التغليف والختم للمظروف {env.envelope_code} قبل تأكيد طباعة: {'، '.join(missing)}."
+            return Response({'success': False, 'missingTracks': missing, 'message': msg}, status=status.HTTP_400_BAD_REQUEST)
 
         env.status = ExamPrintEnvelope.Status.VERIFIED_SEALED
         env.sealed_at = timezone.now()
@@ -809,44 +763,26 @@ class ExamEnvelopeMVS(AllMVS):
     @action(detail=False, methods=['post'], url_path='log-reprint')
     def log_reprint(self, request):
         """Logs an audited reprint for a damaged/missing sheet or envelope."""
-        exam_id = request.data.get('exam_id')
-        envelope_id = request.data.get('envelope_id')
-        registration_id = request.data.get('registration_id')
-        document_type = request.data.get('document_type', PrintReprintLog.DocumentType.OMR_SHEET)
-        reason = request.data.get('reason', PrintReprintLog.Reason.DAMAGED)
-        notes = (request.data.get('notes') or '').strip()
-        copies = max(1, int(request.data.get('copies_count') or 1))
-
-        exam = self._get_exam(exam_id)
+        d = request.data
+        exam = self._get_exam(d.get('exam_id'))
         if not exam:
             return Response({'success': False, 'message': 'الاختبار غير موجود'}, status=status.HTTP_404_NOT_FOUND)
 
-        effective_profile = resolve_effective_print_profile(exam)
-        if effective_profile.require_reprint_reason and reason == PrintReprintLog.Reason.OTHER and not notes:
-            return Response(
-                {'success': False, 'message': 'يرجى كتابة سبب وملاحظة إعادة الطباعة للتوثيق الأمني.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        reason = d.get('reason', PrintReprintLog.Reason.DAMAGED)
+        notes = (d.get('notes') or '').strip()
+        if resolve_effective_print_profile(exam).require_reprint_reason and reason == PrintReprintLog.Reason.OTHER and not notes:
+            return Response({'success': False, 'message': 'يرجى كتابة سبب وملاحظة إعادة الطباعة للتوثيق الأمني.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        envelope_id = d.get('envelope_id')
         log = PrintReprintLog.objects.create(
-            exam=exam,
-            envelope_id=envelope_id or None,
-            registration_id=registration_id or None,
-            document_type=document_type,
-            reason=reason,
-            notes=notes,
-            copies_count=copies,
+            exam=exam, envelope_id=envelope_id or None, registration_id=d.get('registration_id') or None,
+            document_type=d.get('document_type', PrintReprintLog.DocumentType.OMR_SHEET),
+            reason=reason, notes=notes, copies_count=max(1, int(d.get('copies_count') or 1)),
             reprinted_by=request.user if request.user.is_authenticated else None,
         )
-
         if envelope_id:
             env = ExamPrintEnvelope.objects.filter(pk=envelope_id, is_deleted=False).first()
             if env:
                 env.print_count = (env.print_count or 0) + 1
                 env.save(update_fields=['print_count'])
-
-        return Response({
-            'success': True,
-            'message': 'تم توثيق عملية إعادة الطباعة في سجل الرقابة بنجاح.',
-            'reprint_id': log.id,
-        })
+        return Response({'success': True, 'message': 'تم توثيق عملية إعادة الطباعة في سجل الرقابة بنجاح.', 'reprint_id': log.id})
