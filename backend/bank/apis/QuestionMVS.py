@@ -8,7 +8,6 @@ from bank.apis.mixins import QuestionAuditTrailMixin, RequestContextSerializerMi
 from bank.models.Question import Question
 from bank.models.QuestionMetrics import QuestionMetrics
 from bank.models.DistractorAnalysis import DistractorAnalysis
-from bank.models.QuestionVersion import QuestionVersion
 from bank.models.AuditLog import AuditLog
 from bank.serializers.Question import QuestionSerializer, QuestionListSerializer
 from bank.serializers.Answer import AnswerSerializer
@@ -595,61 +594,6 @@ class QuestionMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, AllMVS
         })
 
     @action(detail=True, methods=['post'])
-    def duplicate(self, request, pk=None):
-        """Duplicate a question as a new Draft within the same lesson."""
-        original = self.get_object()
-        with transaction.atomic():
-            new_q = Question.objects.create(
-                content=f"{original.content}",
-                description=original.description,
-                institution_type=original.institution_type,
-                lesson=original.lesson,
-                school_lesson=original.school_lesson,
-                institute_lesson=original.institute_lesson,
-                difficulty=original.difficulty,
-                bloomLevel=original.bloomLevel,
-                questionType=original.questionType,
-                isTrue=original.isTrue,
-                answerText=original.answerText,
-                status=Question.StatusChoices.DRAFT,
-                defaultMark=original.defaultMark,
-                expected_time_minutes=original.expected_time_minutes,
-                image=original.image,
-                version_number=1,
-                createdBy=request.user if request.user.is_authenticated else None
-            )
-            
-            # Duplicate options
-            from bank.models.Answer import Answer
-            for opt in original.options.all():
-                Answer.objects.create(
-                    question=new_q,
-                    text=opt.text,
-                    image=opt.image,
-                    latex=opt.latex,
-                    isTrue=opt.isTrue,
-                    order_index=opt.order_index
-                )
-            
-            # Create blank metrics
-            QuestionMetrics.objects.create(question=new_q)
-            
-            # Audit log
-            AuditLog.objects.create(
-                user=request.user if request.user.is_authenticated else None,
-                action=AuditLog.ActionChoices.DUPLICATE,
-                resource_type='Question',
-                resource_id=str(new_q.id),
-                description=f"استنساخ السؤال #{original.id} إلى سؤال مسودة جديد #{new_q.id}"
-            )
-            
-        return Response({
-            "success": True,
-            "message": "تم استنساخ السؤال بنجاح",
-            "new_question_id": new_q.id
-        }, status=status.HTTP_201_CREATED)
-
-    @action(detail=True, methods=['post'])
     def archive(self, request, pk=None):
         """Archive a question."""
         question = self.get_object()
@@ -680,81 +624,3 @@ class QuestionMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, AllMVS
             description=f"استعادة السؤال #{question.id} إلى مسودة"
         )
         return Response({"success": True, "message": "تمت استعادة السؤال إلى مسودة"})
-
-    @action(detail=True, methods=['post'])
-    def create_version(self, request, pk=None):
-        """Create a new version (v+1) for an approved question."""
-        original = self.get_object()
-        reason = request.data.get('reason', '')
-        
-        with transaction.atomic():
-            new_version_num = (original.version_number or 1) + 1
-            new_q = Question.objects.create(
-                content=original.content,
-                description=original.description,
-                institution_type=original.institution_type,
-                lesson=original.lesson,
-                school_lesson=original.school_lesson,
-                institute_lesson=original.institute_lesson,
-                difficulty=original.difficulty,
-                bloomLevel=original.bloomLevel,
-                questionType=original.questionType,
-                isTrue=original.isTrue,
-                answerText=original.answerText,
-                status=Question.StatusChoices.DRAFT,
-                defaultMark=original.defaultMark,
-                expected_time_minutes=original.expected_time_minutes,
-                image=original.image,
-                version_number=new_version_num,
-                parent_version=original,
-                createdBy=request.user if request.user.is_authenticated else None
-            )
-            
-            # Duplicate options
-            from bank.models.Answer import Answer
-            for opt in original.options.all():
-                Answer.objects.create(
-                    question=new_q,
-                    text=opt.text,
-                    image=opt.image,
-                    latex=opt.latex,
-                    isTrue=opt.isTrue,
-                    order_index=opt.order_index
-                )
-            
-            # Copy old metrics to new version as starting point
-            old_metrics = getattr(original, 'metrics', None)
-            QuestionMetrics.objects.create(
-                question=new_q,
-                usage_count=old_metrics.usage_count if old_metrics else 0,
-                actual_difficulty=old_metrics.actual_difficulty if old_metrics else None,
-                discrimination_index=old_metrics.discrimination_index if old_metrics else None,
-                point_biserial=old_metrics.point_biserial if old_metrics else None,
-                avg_answer_time=old_metrics.avg_answer_time if old_metrics else None,
-                total_correct_answers=old_metrics.total_correct_answers if old_metrics else 0,
-                total_respondents=old_metrics.total_respondents if old_metrics else 0,
-            )
-            
-            # Record QuestionVersion link
-            QuestionVersion.objects.create(
-                original_question=original,
-                version_question=new_q,
-                version_number=new_version_num,
-                change_reason=reason,
-                createdBy=request.user if request.user.is_authenticated else None
-            )
-            
-            # Audit log
-            AuditLog.objects.create(
-                user=request.user if request.user.is_authenticated else None,
-                action=AuditLog.ActionChoices.NEW_VERSION,
-                resource_type='Question',
-                resource_id=str(new_q.id),
-                description=f"إنشاء الإصدار {new_version_num} من السؤال #{original.id}"
-            )
-
-        return Response({
-            "success": True,
-            "message": f"تم إنشاء الإصدار {new_version_num} بنجاح",
-            "new_question_id": new_q.id
-        }, status=status.HTTP_201_CREATED)

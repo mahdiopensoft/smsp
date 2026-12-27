@@ -6,6 +6,7 @@
 
     <!-- Filters Control Bar (Theme Compatible) -->
     <filter-fields label="خيارات التصفية المتقدمة" class="main-card border-0 pa-5 rounded-2xl mb-8">
+      <v-form ref="filterForm" @submit.prevent="applyFilters">
       <v-row dense class="align-center">
         <!-- Institution Type Selector (مدارس / جامعات / معاهد) -->
         <auto-list
@@ -16,6 +17,7 @@
           label="نوع المؤسسة"
           icon="domain"
           :add="false"
+          :rules="[$required]"
           @update:model-value="onInstitutionTypeChange"
         />
 
@@ -112,10 +114,26 @@
             class="font-weight-bold mb-6" />
         </v-col>
       </v-row>
+      </v-form>
     </filter-fields>
 
-    <!-- Table View -->
-    <div class="main-card rounded-2xl overflow-hidden mb-8">
+    <!-- Empty Prompt Before Filtering -->
+    <v-card
+      v-if="!hasFiltered"
+      class="main-card border-0 pa-10 text-center rounded-2xl mb-8 d-flex flex-column align-center justify-center"
+      min-height="320"
+    >
+      <v-avatar size="64" color="primary" variant="tonal" class="rounded-2xl mb-4">
+        <v-icon size="34" color="primary">mdi-filter-outline</v-icon>
+      </v-avatar>
+      <h3 class="text-h6 font-weight-bold mb-2">يرجى تحديد معايير الفلترة لعرض الأسئلة</h3>
+      <p class="text-medium-emphasis text-body-2 mb-0" style="max-width: 480px;">
+        اختر نوع المؤسسة (مدرسي / جامعي / معاهد) وحدّد المرحلة أو الصف أو المادة، ثم اضغط على زر «فلترة» لعرض الأسئلة المطابقة فقط.
+      </p>
+    </v-card>
+
+    <!-- Table View (Loaded Only After Filtering) -->
+    <div v-else class="main-card rounded-2xl overflow-hidden mb-8">
       <custom-data-table :headers="headers" :items="items" :getData="getData" :customLoading="loading"
         class="bg-transparent qb-bank-table" :hasFilter="false" :log="false" :restore="false" :showSelect="false"
         :actionList="true">
@@ -134,15 +152,6 @@
               <v-btn value="mine" size="small" class="font-weight-bold">أسئلتي فقط</v-btn>
               <v-btn value="all" size="small" class="font-weight-bold">جميع أسئلة البنك</v-btn>
             </v-btn-toggle>
-
-            <custom-btn
-              type="add"
-              label="إضافة سؤال جديد"
-              icon="mdi-plus-circle-outline"
-              color="primary"
-              class="font-weight-bold"
-              :click="() => $navigateTo({ name: 'question-bank-new', blank: false })"
-            />
           </div>
         </template>
         <template v-slot:item-slot="{ item, key }">
@@ -200,9 +209,6 @@
                 <span class="text-h6 font-weight-bold" style="color: rgb(var(--v-theme-on-surface));">معاينة بطاقة السؤال</span>
                 <v-chip size="small" variant="tonal" color="primary" class="font-weight-black px-2">
                   #{{ selectedQuestion ? selectedQuestion.id : '' }}
-                </v-chip>
-                <v-chip v-if="selectedQuestion?.version_number" size="x-small" variant="tonal" color="secondary" class="font-weight-bold">
-                  v{{ selectedQuestion.version_number }}.0
                 </v-chip>
                 <v-chip v-if="selectedQuestion?.is_imported || selectedQuestion?.import_session" size="x-small" variant="tonal" color="teal" class="font-weight-bold">
                   <v-icon start size="12">mdi-file-excel</v-icon>
@@ -535,10 +541,6 @@
     <!-- Delete Confirmation Modal -->
     <DeleteDialog v-model="deleteDialog" title="تأكيد الحذف"
       message="هل أنت متأكد من حذف هذا السؤال؟ سيتم نقله إلى سلة المحذوفات." @confirm-delete="executeDelete" />
-    <CustomDialog v-model="versionDialog" title="إنشاء إصدار جديد للسؤال" width="520" height="auto">
-      <custom-text-note v-model="versionReason" label="سبب إنشاء الإصدار الجديد" placeholder="مثال: تصحيح صياغة السؤال أو تحديث الإجابة النموذجية..." :rows="3" :max-length="500" :rules="[$max_length(500)]" />
-      <template #actions><custom-btn type="cancel" variant="text" label="إلغاء" :click="() => versionDialog = false" /><custom-btn type="save" color="primary" label="إنشاء الإصدار" :loading="versionSaving" :click="confirmCreateVersion" /></template>
-    </CustomDialog>
 
     <!-- Dedicated Audit & History Dialog (Shared Clean Component Without Workflow Stepper) -->
     <QuestionAuditDialog
@@ -572,6 +574,7 @@ export default {
     return {
       // State
       loading: false,
+      hasFiltered: false,
       items: { results: [], pagination: {} },
       subjects: [],
       bankScope: "all",
@@ -630,7 +633,7 @@ export default {
 
       // Dialogs
       viewDialog: false,
-      deleteDialog: false, versionDialog: false, versionQuestion: null, versionReason: "", versionSaving: false,
+      deleteDialog: false,
       selectedQuestion: null,
       questionToDelete: null,
       deleteLoading: false,
@@ -723,8 +726,11 @@ export default {
       if (q.class_track) this.filterClassTrack = Number(q.class_track) || q.class_track;
       if (q.subject) this.filterSubject = Number(q.subject) || q.subject;
       if (q.unit) this.filterUnit = Number(q.unit) || q.unit;
+      if (q.institution_type || q.stage || q.class_track || q.subject || q.unit) {
+        this.hasFiltered = true;
+      }
     }
-    // Load reference subjects only; custom-data-table triggers initial getData() on mount.
+    // Load reference subjects only; questions load only after the user applies filters.
     this.loadSubjects();
   },
 
@@ -744,6 +750,11 @@ export default {
     },
 
     async getData(tableParams = null) {
+      if (!this.hasFiltered) {
+        this.items = { results: [], pagination: {} };
+        this.loading = false;
+        return;
+      }
       const reqId = ++this.requestSeq;
       this.loading = true;
       try {
@@ -827,7 +838,10 @@ export default {
       this.filterInstituteSubject = null;
       this.filterSubject = null;
       this.filterUnit = null;
-      this.applyFilters();
+      if (!this.filterInstitutionType) {
+        this.hasFiltered = false;
+        this.items = { results: [], pagination: {} };
+      }
     },
 
     onInstituteFieldChange() {
@@ -894,9 +908,15 @@ export default {
     },
 
     // === FILTERING ===
-    applyFilters() {
+    async applyFilters() {
+      const validation = await this.$refs.filterForm?.validate?.();
+      if ((validation && !validation.valid) || !this.filterInstitutionType) return;
+      const wasFiltered = this.hasFiltered;
       this.currentPage = 1;
-      this.getData();
+      this.hasFiltered = true;
+      if (wasFiltered) {
+        this.getData();
+      }
     },
 
     resetFilters() {
@@ -920,7 +940,9 @@ export default {
       this.filterType = null;
       this.filterBloom = null;
       this.currentPage = 1;
-      this.getData();
+      this.hasFiltered = false;
+      this.items = { results: [], pagination: {} };
+      this.$refs.filterForm?.resetValidation?.();
     },
 
     // === NAVIGATION ===
@@ -974,8 +996,6 @@ export default {
       ];
       if (this.canEditItem(item)) list.push({ title: 'تعديل السؤال', icon: 'mdi-square-edit-outline', color: 'primary', click: () => this.editQuestion(item) });
       if (this.canSubmitItem(item)) list.push({ title: item.status === 'مرفوض' ? 'إعادة الإرسال للمراجعة' : 'تقديم للمراجعة', icon: 'mdi-send-outline', color: 'info', click: () => this.submitForReview(item) });
-      list.push({ title: 'استنساخ السؤال', icon: 'mdi-content-copy', color: 'secondary', click: () => this.duplicateQuestion(item) });
-      if (item.status === 'معتمد') list.push({ title: `إنشاء إصدار جديد (v${(item.version_number || 1) + 1})`, icon: 'mdi-source-branch', color: 'primary', click: () => this.createQuestionVersion(item) });
       if (item.status !== 'قيد المراجعة') {
         list.push(item.status !== 'مؤرشف' ? { title: 'أرشفة السؤال', icon: 'mdi-archive-outline', color: 'warning', click: () => this.archiveQuestion(item) } : { title: 'استعادة من الأرشيف', icon: 'mdi-archive-arrow-up-outline', color: 'success', click: () => this.restoreQuestion(item) });
       }
@@ -1005,7 +1025,7 @@ export default {
           resData?.message ||
           resData?.detail ||
           (err?.response?.status === 409
-            ? "لا يمكن حذف السؤال لارتباطه باختبارات أو إصدارات نشطة"
+            ? "لا يمكن حذف السؤال لارتباطه باختبارات نشطة"
             : resData?.error) ||
           "حدث خطأ أثناء محاولة حذف السؤال";
         this.$alert("errorData", { message: msg });
@@ -1014,17 +1034,6 @@ export default {
         this.deleteDialog = false;
         this.questionToDelete = null;
         this.deleteLoading = false;
-      }
-    },
-
-    async duplicateQuestion(question) {
-      try {
-        const res = await bankService.duplicateQuestion(question.id);
-        this.$alert("success", { message: "تم استنساخ السؤال بنجاح كمسودة جديدة" });
-        await this.fetchData();
-      } catch (err) {
-        this.$alert("errorData", { message: "حدث خطأ أثناء محاولة استنساخ السؤال" });
-        console.error(err);
       }
     },
 
@@ -1048,15 +1057,6 @@ export default {
         this.$alert("errorData", { message: "حدث خطأ أثناء استعادة السؤال" });
         console.error(err);
       }
-    },
-
-    createQuestionVersion(question) { this.versionQuestion = question; this.versionReason = ""; this.versionDialog = true; },
-    async confirmCreateVersion() {
-      if (!this.versionQuestion) return;
-      this.versionSaving = true;
-      try { await bankService.createQuestionVersion(this.versionQuestion.id, { reason: this.versionReason.trim() }); this.versionDialog = false; this.$alert("success", { message: "تم إنشاء الإصدار الجديد بنجاح" }); await this.fetchData(); }
-      catch (err) { this.$alert("errorData", { message: "حدث خطأ أثناء إنشاء الإصدار الجديد" }); console.error(err); }
-      finally { this.versionSaving = false; }
     },
 
     canEditItem(item) {

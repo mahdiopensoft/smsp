@@ -10,10 +10,12 @@ Features:
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import os
 import re
 import shutil
+import sys
 import tempfile
 import threading
 import time
@@ -100,6 +102,57 @@ def _cleanup_old_cache(cache_dir: Path) -> None:
         return
 
 
+def _render_file_uri_to_pdf_bytes(file_uri: str, launch_kwargs: dict) -> bytes:
+    """Run Playwright in an isolated worker thread with ProactorEventLoop on Windows.
+
+    Daphne/Twisted configures a SelectorEventLoop policy on Windows, which raises
+    NotImplementedError on asyncio.create_subprocess_exec() inside Playwright.
+    Running async_playwright() on a dedicated ProactorEventLoop avoids touching
+    the process-wide event loop policy and works safely under both WSGI and ASGI.
+    """
+    from playwright.async_api import async_playwright
+
+    result: dict = {}
+
+    async def _run() -> bytes:
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(**launch_kwargs)
+            try:
+                context = await browser.new_context(java_script_enabled=False)
+                page = await context.new_page()
+                await page.goto(file_uri, wait_until="load", timeout=60000)
+                await page.emulate_media(media="print")
+                return await page.pdf(
+                    prefer_css_page_size=True,
+                    print_background=True,
+                    margin={"top": "0", "right": "0", "bottom": "0", "left": "0"},
+                )
+            finally:
+                await browser.close()
+
+    def _worker() -> None:
+        loop = asyncio.ProactorEventLoop() if sys.platform == "win32" else asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            result["pdf"] = loop.run_until_complete(_run())
+        except BaseException as exc:
+            result["error"] = exc
+        finally:
+            try:
+                loop.run_until_complete(loop.shutdown_asyncgens())
+            finally:
+                asyncio.set_event_loop(None)
+                loop.close()
+
+    worker = threading.Thread(target=_worker, name="playwright-vector-pdf", daemon=True)
+    worker.start()
+    worker.join()
+
+    if "error" in result:
+        raise result["error"]
+    return result["pdf"]
+
+
 def render_html_to_vector_pdf(
     body_html: str,
     extra_css: str = "",
@@ -129,7 +182,7 @@ def render_html_to_vector_pdf(
         return cache_file.read_bytes()
 
     try:
-        from playwright.sync_api import sync_playwright
+        import playwright  # noqa: F401
     except ImportError as exc:
         raise RuntimeError("مكتبة Playwright غير مثبّتة على الخادم.") from exc
 
@@ -177,20 +230,7 @@ def render_html_to_vector_pdf(
 
         file_uri = Path(tmp_html_path).resolve().as_uri()
         with _BROWSER_LOCK:
-            with sync_playwright() as p:
-                browser = p.chromium.launch(**launch_kwargs)
-                try:
-                    context = browser.new_context(java_script_enabled=False)
-                    page = context.new_page()
-                    page.goto(file_uri, wait_until="load", timeout=60000)
-                    page.emulate_media(media="print")
-                    pdf_bytes = page.pdf(
-                        prefer_css_page_size=True,
-                        print_background=True,
-                        margin={"top": "0", "right": "0", "bottom": "0", "left": "0"},
-                    )
-                finally:
-                    browser.close()
+            pdf_bytes = _render_file_uri_to_pdf_bytes(file_uri, launch_kwargs)
     except Exception as exc:
         raise RuntimeError(f"تعذر توليد ملف PDF عبر Chromium على الخادم: {exc}") from exc
     finally:

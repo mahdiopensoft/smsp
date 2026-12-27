@@ -37,8 +37,10 @@ backend/scripts/
 # عرض جميع المراحل والاعتماديات
 python scripts/manage_scripts.py list
 
-# 1. التأسيس الرسمي الكامل (migrate -> sync_all_screens -> seed_hierarchy -> seed_full_academic -> reset-seq)
+# 1. التأسيس الرسمي الكامل (migrate -> bootstrap_smsp -> reset-seq)
 python scripts/manage_scripts.py bootstrap
+# أو مع المنهج الرسمي وعدد طلاب محدد:
+python scripts/manage_scripts.py bootstrap --with-official-curriculum --g9-count 3200 --g12-count 3200
 
 # 2. البذر التكميلي (أنظمة الدراسة -> الجامعات -> المعاهد -> أسئلة الكيمياء)
 python scripts/manage_scripts.py seed-extra

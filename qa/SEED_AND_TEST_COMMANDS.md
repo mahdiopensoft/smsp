@@ -1,6 +1,6 @@
 # دليل أوامر تهيئة وتوليد بيانات الاختبار بالترتيب الصحيح (SMSP)
 
-> **ضمان الأمان:** جميع أوامر التهيئة وتوليد الطلاب (`sync_all_screens`, `seed_hierarchy_from_json`, `seed_full_academic_and_students`, `seed_grade9_students`, `seed_grade12_students`) **تراكمية وقابلة لإعادة التشغيل بأمان (Idempotent)** ولا تحذف أي سجل قائم:
+> **ضمان الأمان:** جميع أوامر التهيئة وتوليد الطلاب (`bootstrap_smsp`, `sync_all_screens`, `seed_hierarchy_from_json`, `seed_full_academic_and_students`, `seed_official_grade9_curriculum`, `seed_grade9_students`, `seed_grade12_students`) **تراكمية وقابلة لإعادة التشغيل بأمان (Idempotent)** ولا تحذف أي سجل قائم:
 > - تحتفظ بكل الطلاب السابقين وبنفس `academic_number` و`seat_number` و`exam_center` و`StudentExamRegistration`.
 > - تُضيف فقط الأرقام الناقصة إذا رفعت `--count` (مثلاً من `3200` إلى `5000`).
 > - لا تعدّل أسماء الطلاب الحاليين إلا عند تمرير `--refresh-names` صراحةً.
@@ -30,7 +30,29 @@ python manage.py shell -c "from django.db import connection; cur = connection.cu
 
 ---
 
-## 2. التسلسل الإلزامي للتهيئة (نفّذ بالترتيب من 1 إلى 5)
+## 2. التشغيل السريع الموحّد (الأمر الجامع الموصى به)
+
+بدلاً من تشغيل الأوامر يدوياً واحداً تلو الآخر، يمكنك بعد `migrate` استخدام الأمر الجامع **`bootstrap_smsp`** الذي ينفّذ كل المراحل بالترتيب الاعتمادي الصحيح تلقائياً:
+
+```powershell
+# 1. تطبيق الهجرات أولاً
+python manage.py migrate
+
+# 2. معاينة الترتيب بدون كتابة (Dry-Run)
+python manage.py bootstrap_smsp --with-official-curriculum --g9-count 3200 --g12-count 3200 --dry-run
+
+# 3. التشغيل القياسي السريع (الشاشات + الهيكلية + البنية الأكاديمية + 30 طالب تاسع + 30 ثالث ثانوي)
+python manage.py bootstrap_smsp
+
+# 4. أو التشغيل الكامل مع المنهج الرسمي للصف التاسع و 3200 طالب لكل صف
+python manage.py bootstrap_smsp --with-official-curriculum --g9-count 3200 --g12-count 3200
+```
+
+*(كما يمكنك تشغيل نفس خط التأسيس مع إعادة ضبط تسلسل PostgreSQL تلقائياً عبر: `python scripts/manage_scripts.py bootstrap --with-official-curriculum --g9-count 3200 --g12-count 3200`)*
+
+---
+
+## 3. التسلسل اليدوي خطوة بخطوة (عند الحاجة لتشغيل مرحلة واحدة فقط)
 
 ### الخطوة (1): تطبيق الهجرات وبناء الجداول
 ```powershell
@@ -55,14 +77,19 @@ python manage.py seed_hierarchy_from_json
 python manage.py seed_full_academic_and_students --with-hierarchy
 ```
 
-*(هذا الأمر يُنشئ كامل التهيئة الأكاديمية + 60 طالباً مبدئياً موزّعين بين الصف التاسع والثالث الثانوي. إذا أردت تشغيل التهيئة الأكاديمية فقط بدون طلاب مبدئيين، يمكنك تنفيذ:)*
+*(لتشغيل التهيئة الأكاديمية فقط بدون إنشاء الطلاب المبدئيين، مرّر `--academic-only`:)*
 ```powershell
-python manage.py shell -c "from academic.services.schools.full_seed_service import seed_academic_setup; seed_academic_setup(); print('ACADEMIC_SETUP_OK')"
+python manage.py seed_full_academic_and_students --with-hierarchy --academic-only
+```
+
+### الخطوة (4ب — اختيارية): بذر المنهج الرسمي وبنك أسئلة الصف التاسع من ملفات JSON المحلية
+```powershell
+python manage.py seed_official_grade9_curriculum
 ```
 
 ---
 
-## 3. الخطوة (5): توليد / توسيع طلاب الصف التاسع (`stage=2` إعدادي، `8` مواد)
+## 4. الخطوة (5): توليد / توسيع طلاب الصف التاسع (`stage=2` إعدادي، `8` مواد)
 
 ### معاينة آمنة بدون كتابة (Dry-Run)
 ```powershell
@@ -86,7 +113,7 @@ python manage.py seed_grade9_students --count 3200 --refresh-names
 
 ---
 
-## 4. الخطوة (6): توليد / توسيع طلاب الثالث الثانوي - علمي (`stage=3` ثانوي، `7` مواد)
+## 5. الخطوة (6): توليد / توسيع طلاب الثالث الثانوي - علمي (`stage=3` ثانوي، `7` مواد)
 
 ### معاينة آمنة بدون كتابة (Dry-Run)
 ```powershell
@@ -110,21 +137,33 @@ python manage.py seed_grade12_students --count 3200 --refresh-names
 
 ---
 
-## 5. اختصار النسخ واللصق السريع (إعداد كامل من الصفر في Windows PowerShell)
+## 6. اختصار النسخ واللصق السريع (إعداد كامل من الصفر في Windows PowerShell)
 
 ```powershell
 # من داخل مجلد backend بعد تفعيل البيئة الافتراضية
 python manage.py migrate
-python manage.py sync_all_screens
-python manage.py seed_hierarchy_from_json
-python manage.py seed_full_academic_and_students --with-hierarchy
-python manage.py seed_grade9_students --count 3200
-python manage.py seed_grade12_students --count 3200
+python manage.py bootstrap_smsp --with-official-curriculum --g9-count 3200 --g12-count 3200
 ```
 
 ---
 
-## 6. نطاقات الأرقام المنفصلة (صفر تصادم بين الصفين)
+## 7. خريطة أوامر `academic/management/commands/` وخدمات البذر
+
+| الترتيب | الأمر | الوظيفة | الاعتمادية |
+| :---: | :--- | :--- | :--- |
+| **جامع** | `bootstrap_smsp` | يشغّل المراحل (1 -> 5) تلقائياً بالترتيب الصحيح | بعد `migrate` |
+| **1** | `sync_all_screens` | مزامنة جميع الشاشات والصلاحيات (يستدعي `setup_control_gate_sync`) | بعد `migrate` |
+| **1ب** | `setup_control_gate_sync` | تسجيل مصانع مزامنة نظام الكنترول | يُستدعى تلقائياً من (1) |
+| **2** | `seed_hierarchy_from_json` | الأعوام، الهيكل الجغرافي، المدارس، المراكز الامتحانية | بعد (1) |
+| **3** | `seed_full_academic_and_students` | الصفوف، المسارات، المواد، الدرجات، الفترات، اللجان، الجداول (+ `--academic-only`) | بعد (2) |
+| **4** | `seed_official_grade9_curriculum` | وحدات ودروس ومخرجات وبنك أسئلة الصف التاسع الرسمي | بعد (3) |
+| **5أ** | `seed_grade9_students` | توليد/توسعة طلاب الصف التاسع (`G9-`) | بعد (3) |
+| **5ب** | `seed_grade12_students` | توليد/توسعة طلاب الثالث الثانوي علمي (`G12-`) | بعد (3) |
+| **صيانة** | `reset_smsp_data` | تصفير بيانات النظام وسجلات المزامنة لإعادة المزامنة من جديد | اختياري (للبيئات التجريبية) |
+
+---
+
+## 8. نطاقات الأرقام المنفصلة (صفر تصادم بين الصفين)
 
 | البند | الصف التاسع (`g9`) | الثالث الثانوي علمي (`g12`) |
 | :--- | :--- | :--- |
@@ -142,7 +181,7 @@ python manage.py seed_grade12_students --count 3200
 
 ---
 
-## 7. أمر التحقق السريع من سلامة البيانات وعدم وجود تكرار
+## 9. أمر التحقق السريع من سلامة البيانات وعدم وجود تكرار
 
 ### Windows (PowerShell — من داخل `backend/`)
 ```powershell
@@ -179,7 +218,7 @@ print('Dup seats:', StudentSeatAssignment.objects.filter(is_deleted=False).value
 
 ---
 
-## 8. حل المشاكل الشائعة بسرعة
+## 10. حل المشاكل الشائعة بسرعة
 
 | الخطأ | السبب | الحل |
 | :--- | :--- | :--- |
@@ -190,11 +229,18 @@ print('Dup seats:', StudentSeatAssignment.objects.filter(is_deleted=False).value
 
 ---
 
-## 9. الملفات المرجعية
-- تهيئة الشاشات: `backend/academic/management/commands/sync_all_screens.py`
+## 11. الملفات المرجعية
+- الأمر الجامع الموحّد: `backend/academic/management/commands/bootstrap_smsp.py`
+- تهيئة الشاشات: `backend/academic/management/commands/sync_all_screens.py` و `backend/academic/management/commands/setup_control_gate_sync.py`
 - تحميل الهيكلية JSON: `backend/academic/management/commands/seed_hierarchy_from_json.py`
-- التهيئة الأكاديمية الكاملة: `backend/academic/management/commands/seed_full_academic_and_students.py` و `backend/academic/services/schools/full_seed_service.py`
-- محرّك توليد الطلاب الموحّد: `backend/academic/services/schools/student_seed_service.py`
-- مولّد الأسماء الفريدة: `backend/academic/services/schools/grade9_seed_constants.py`
+- التهيئة الأكاديمية الكاملة: `backend/academic/management/commands/seed_full_academic_and_students.py`
+- المنهج الرسمي للصف التاسع: `backend/academic/management/commands/seed_official_grade9_curriculum.py`
+- حزمة خدمات البذر المفصولة (`backend/academic/services/seeding/`):
+  - `full_seed_service.py` — التهيئة الأكاديمية الكاملة والدرجات واللجان والجداول
+  - `curriculum_seed_service.py` — الصفوف والمسارات والمواد والوحدات والدروس
+  - `student_seed_service.py` — محرّك توليد الطلاب الموحّد (`G9` و`G12`)
+  - `grade9_seed_constants.py` — ثوابت المدارس ومولّد الأسماء الفريدة
 - أمر الصف التاسع: `backend/academic/management/commands/seed_grade9_students.py`
 - أمر الثالث الثانوي: `backend/academic/management/commands/seed_grade12_students.py`
+- تصفير البيانات: `backend/academic/management/commands/reset_smsp_data.py`
+- مشغّل السكربتات الموحّد: `backend/scripts/manage_scripts.py`

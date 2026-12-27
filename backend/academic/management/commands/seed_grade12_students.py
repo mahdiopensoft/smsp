@@ -1,7 +1,7 @@
 """Management command to seed unique Grade 12 (الثالث الثانوي - علمي) students."""
 from django.core.management import BaseCommand
 
-from academic.services.schools.student_seed_service import seed_grade_students
+from academic.services.seeding.student_seed_service import seed_grade_students
 
 
 class Command(BaseCommand):

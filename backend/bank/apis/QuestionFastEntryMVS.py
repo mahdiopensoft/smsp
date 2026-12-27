@@ -1,6 +1,5 @@
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from bank.models.Question import Question
-from bank.models.Answer import Answer
 from bank.serializers.Question import QuestionSerializer
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -43,7 +42,6 @@ class QuestionFastEntryMVS(AllMVS):
 
         created_by = request.user if request.user and request.user.is_authenticated else None
         created_count = 0
-        all_answers_to_create = []
         
         try:
             with transaction.atomic():
@@ -116,42 +114,12 @@ class QuestionFastEntryMVS(AllMVS):
                         from bank.services.approval_workflow_service import submit_question_for_review
                         submit_question_for_review(q, actor=created_by, allow_from_create=True)
                     
-                    # Prepare answers
+                    # Prepare answers (including optional images and media assets)
+                    from bank.services.answer_media_service import create_answers_for_question
                     answers_data = q_data.get('answers') or q_data.get('options', [])
-                    used_orders = set()
-                    for idx, a_data in enumerate(answers_data):
-                        if isinstance(a_data, dict):
-                            text = a_data.get('text') or a_data.get('content') or ''
-                            is_true = a_data.get('isTrue') if 'isTrue' in a_data else a_data.get('is_correct', False)
-                            order_idx = a_data.get('order_index') if a_data.get('order_index') is not None else a_data.get('order')
-                        else:
-                            text = str(a_data)
-                            is_true = False
-                            order_idx = idx
-
-                        try:
-                            order_val = int(order_idx) if order_idx is not None else idx
-                        except (ValueError, TypeError):
-                            order_val = idx
-
-                        if order_val < 0:
-                            order_val = idx
-                        while order_val in used_orders:
-                            order_val += 1
-                        used_orders.add(order_val)
-                            
-                        all_answers_to_create.append(Answer(
-                            question=q,
-                            text=text,
-                            isTrue=is_true,
-                            order_index=order_val
-                        ))
-                    
+                    create_answers_for_question(q, answers_data)
                     created_count += 1
-                
-                if all_answers_to_create:
-                    Answer.objects.bulk_create(all_answers_to_create)
-                    
+
             return Response({
                 "success": True,
                 "message": f"تم حفظ {created_count} أسئلة بنجاح",

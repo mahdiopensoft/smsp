@@ -5,6 +5,7 @@
     <!-- Top Header Bar -->
     <div class="d-flex align-center justify-space-between mb-5 flex-wrap gap-3">
       <div class="d-flex align-center gap-3">
+        <custom-btn v-if="isEditMode" type="show" label="رجوع" icon="mdi-arrow-right" color="secondary" variant="outlined" class="font-weight-bold px-3" :disabled="saving" :click="goBackToBank" />
         <v-avatar size="44" color="primary" variant="tonal" class="rounded-xl flex-shrink-0">
           <v-icon size="24">
             {{ isEditMode ? 'mdi-file-document-edit-outline' : (questions.length > 1 ? 'mdi-format-list-checks' : 'mdi-plus-box-outline') }}
@@ -26,17 +27,7 @@
           <v-icon start size="15">mdi-format-list-numbered</v-icon>
           إجمالي الأسئلة: {{ questions.length }}
         </v-chip>
-
-        <custom-btn
-          v-if="!isEditMode && questions.length > 1"
-          type="save"
-          :label="`حفظ جميع الأسئلة (${questions.length})`"
-          color="primary"
-          class="font-weight-bold px-4"
-          :disabled="questions.length === 0 || !isContextComplete"
-          :loading="saving"
-          :click="() => submitAllQuestions('قيد المراجعة')"
-        />
+        <custom-btn v-if="!isEditMode && questions.length > 1" type="save" :label="`حفظ جميع الأسئلة (${questions.length})`" color="primary" class="font-weight-bold px-4" :disabled="questions.length === 0 || !isContextComplete" :loading="saving" :click="() => submitAllQuestions('قيد المراجعة')" />
       </div>
     </div>
 
@@ -76,9 +67,9 @@
     <v-form ref="formRef" @submit.prevent>
       <v-row>
         <!-- ======================================================== -->
-        <!-- Left Column: Repeating Question Builder Cards            -->
+        <!-- Left Column (in RTL): Repeating Question Builder Cards   -->
         <!-- ======================================================== -->
-        <v-col cols="12" lg="8">
+        <v-col cols="12" lg="8" order="2">
           <div
             v-for="(q, qIndex) in questions"
             :key="q.id"
@@ -329,12 +320,12 @@
                 >
                   <template #extra-actions>
                     <v-menu location="bottom end">
-                      <template #activator="{ props: studioMenuProps }">
+                      <template #activator="{ props: studioMenuProps, isActive }">
                         <v-btn
                           v-bind="studioMenuProps"
                           size="small"
-                          color="secondary"
-                          variant="tonal"
+                          :color="(isActive || (mediaArchiveTargetOptionIndex === null && mediaArchiveTargetIndex === qIndex && (physicsStudioDialog || chemistryStudioDialog || biologyStudioDialog || studio3dDialog || periodicTableDialog))) ? 'primary' : 'secondary'"
+                          :variant="(isActive || (mediaArchiveTargetOptionIndex === null && mediaArchiveTargetIndex === qIndex && (physicsStudioDialog || chemistryStudioDialog || biologyStudioDialog || studio3dDialog || periodicTableDialog))) ? 'flat' : 'tonal'"
                           rounded="lg"
                           prepend-icon="mdi-palette-swatch-outline"
                           append-icon="mdi-menu-down"
@@ -352,12 +343,12 @@
                     </v-menu>
 
                     <v-menu location="bottom end">
-                      <template #activator="{ props: imgMenuProps }">
+                      <template #activator="{ props: imgMenuProps, isActive }">
                         <v-btn
                           v-bind="imgMenuProps"
                           size="small"
-                          color="secondary"
-                          variant="tonal"
+                          :color="(isActive || (mediaArchiveDialog && mediaArchiveTargetOptionIndex === null && mediaArchiveTargetIndex === qIndex)) ? 'primary' : 'secondary'"
+                          :variant="(isActive || (mediaArchiveDialog && mediaArchiveTargetOptionIndex === null && mediaArchiveTargetIndex === qIndex)) ? 'flat' : 'tonal'"
                           rounded="lg"
                           prepend-icon="mdi-image-multiple-outline"
                           append-icon="mdi-menu-down"
@@ -411,7 +402,7 @@
                 <div
                   v-for="(option, oIndex) in q.options"
                   :key="oIndex"
-                  class="d-flex align-center gap-2 mb-3 option-row-wrap"
+                  class="d-flex align-start gap-2 mb-3 option-row-wrap"
                   :class="{ 'option-row--targeted': q.activeTarget?.id === `q_${qIndex}_opt_${oIndex}` }"
                   @focusin="setActiveTarget(qIndex, oIndex)"
                   @click="setActiveTarget(qIndex, oIndex)"
@@ -419,7 +410,7 @@
                   @mouseup="saveCursorPosition(`q_${qIndex}_opt_${oIndex}`, $event)"
                 >
                   <!-- Selection Radio / Checkbox -->
-                  <div class="cursor-pointer" @click="toggleCorrectOption(q, oIndex)">
+                  <div class="option-side-slot cursor-pointer" @click="toggleCorrectOption(q, oIndex)">
                     <v-radio-group
                       v-if="q.type === 'single_choice'"
                       v-model="q.correctAnswerIndex"
@@ -440,27 +431,36 @@
                   </div>
 
                   <!-- Option Letter Badge (A, B, C, D) -->
-                  <div
-                    class="option-letter-badge font-weight-bold rounded-lg cursor-pointer"
-                    :class="isCorrectOption(q, oIndex) ? 'option-letter--correct' : 'option-letter--default'"
-                    title="انقر لتعيين هذا الخيار كإجابة صحيحة"
-                    @click="toggleCorrectOption(q, oIndex)"
-                  >
-                    {{ String.fromCharCode(65 + oIndex) }}
+                  <div class="option-side-slot">
+                    <div
+                      class="option-letter-badge font-weight-bold rounded-lg cursor-pointer"
+                      :class="isCorrectOption(q, oIndex) ? 'option-letter--correct' : 'option-letter--default'"
+                      title="انقر لتعيين هذا الخيار كإجابة صحيحة"
+                      @click="toggleCorrectOption(q, oIndex)"
+                    >
+                      {{ String.fromCharCode(65 + oIndex) }}
+                    </div>
                   </div>
 
                   <!-- Input Text Field -->
-                  <div class="flex-grow-1">
+                  <div class="flex-grow-1 option-field-col">
                     <custom-text-field
                       v-model="q.options[oIndex]"
                       :placeholder="'اكتب خيار الإجابة (' + String.fromCharCode(65 + oIndex) + ')'"
                       variant="outlined"
                       density="compact"
+                      :hideDetails="'auto'"
                       :color="q.activeTarget?.id === `q_${qIndex}_opt_${oIndex}` ? 'primary' : (isCorrectOption(q, oIndex) ? 'success' : undefined)"
-                      :rules="[rules.required]"
+                      :rules="[() => Boolean((q.options[oIndex] && q.options[oIndex].trim()) || q.optionImages?.[oIndex]) || 'هذا الحقل مطلوب']"
                       @focus="setActiveTarget(qIndex, oIndex)"
                       @click="setActiveTarget(qIndex, oIndex)"
                     />
+                    <!-- Attached Option Image / Diagram Preview -->
+                    <div v-if="q.optionImages?.[oIndex]" class="d-inline-flex align-center gap-2 mt-1 px-2 py-1 rounded-lg border bg-surface">
+                      <img :src="q.optionImages[oIndex]" alt="صورة الخيار" class="rounded cursor-pointer" style="width: 38px; height: 28px; object-fit: cover;" title="اضغط للمعاينة المكبرة" @click="openImagePreview(q.optionImages[oIndex])" />
+                      <span class="text-caption text-success font-weight-medium">صورة مرفقة</span>
+                      <v-btn icon="mdi-close" size="x-small" variant="text" color="error" density="compact" title="إزالة صورة الخيار" @click="removeOptionImage(qIndex, oIndex)" />
+                    </div>
                     <!-- Scientific Formula Live Preview -->
                     <div
                       v-if="hasScientificMarkup(q.options[oIndex])"
@@ -472,63 +472,25 @@
                     </div>
                   </div>
 
-                  <!-- Quick Visual Math (WYSIWYG) button for this option (REQ-13) -->
-                  <custom-btn
-                    type="show"
-                    :isIcon="true"
-                    label="فتح محرر المعادلات البصري لهذا الخيار"
-                    icon="mdi-math-integral-box"
-                    color="indigo-darken-1"
-                    variant="tonal"
-                    class="rounded-lg"
-                    title="فتح محرر المعادلات البصري لهذا الخيار"
-                    :click="() => { activateOptionVisualMath(qIndex, oIndex) }"
-                  />
-
-                  <!-- Quick Uthmani Quran button for this option (REQ-12) -->
-                  <custom-btn
-                    type="show"
-                    :isIcon="true"
-                    label="إدراج آية قرآنية بالرسم العثماني لهذا الخيار"
-                    icon="mdi-book-open-page-variant"
-                    color="teal-darken-1"
-                    variant="tonal"
-                    class="rounded-lg"
-                    title="إدراج آية قرآنية بالرسم العثماني لهذا الخيار"
-                    :click="() => { activateOptionQuran(qIndex, oIndex) }"
-                  />
-
-                  <!-- Correct Answer Badge -->
-                  <v-chip
-                    v-if="isCorrectOption(q, oIndex)"
-                    size="x-small"
-                    color="success"
-                    variant="tonal" label
-                    class="font-weight-regular d-none d-sm-inline-flex"
-                  >
-                    <v-icon start size="12">mdi-check</v-icon>
-                    إجابة صحيحة
-                  </v-chip>
-
-                  <!-- Remove Option Button -->
-                  <custom-btn
-                    v-if="q.options.length > 2"
-                    type="del"
-                    isIcon
-                    variant="text"
-                    density="compact"
-                    :click="() => removeOption(q, oIndex)"
-                    title="حذف الخيار"
-                  />
+                  <!-- Unified Compact Media & Scientific Tools Dropdown + Correct Icon + Delete -->
+                  <div class="option-side-slot gap-2">
+                    <OptionMediaMenu
+                      @visual-math="activateOptionVisualMath(qIndex, oIndex)"
+                      @quran="activateOptionQuran(qIndex, oIndex)"
+                      @studio="(type) => openScienceStudio(type, qIndex, oIndex)"
+                      @media-archive="openMediaArchive(qIndex, oIndex)"
+                      @upload-image="triggerImageUpload(qIndex, oIndex)"
+                    />
+                    <span class="option-check-slot">
+                      <v-icon v-if="isCorrectOption(q, oIndex)" color="success" size="20" title="إجابة صحيحة">mdi-check-circle</v-icon>
+                    </span>
+                    <custom-btn v-if="q.options.length > 2" type="del" isIcon variant="text" density="compact" :click="() => removeOption(q, oIndex)" title="حذف الخيار" />
+                  </div>
                 </div>
 
-                <custom-btn
-                  type="add"
-                  label="إضافة خيار إضافي"
-                  class="font-weight-bold mt-2"
-                  :disabled="q.options.length >= 6"
-                  :click="() => addOption(q)"
-                />
+                <div class="d-flex justify-end mt-2 px-2">
+                  <custom-btn type="add" isIcon label="إضافة خيار إضافي" :disabled="q.options.length >= 6" :click="() => addOption(q)" />
+                </div>
 
                 <v-alert
                   v-if="q.type === 'multiple_choice' && (!q.correctAnswerIndices || q.correctAnswerIndices.length === 0)"
@@ -623,30 +585,34 @@
                 <div
                   v-for="(option, bIndex) in q.options"
                   :key="bIndex"
-                  class="d-flex align-center gap-3 mb-3 option-row-wrap"
+                  class="d-flex align-start gap-3 mb-3 option-row-wrap"
                 >
-                  <div
-                    class="option-letter-badge font-weight-bold rounded-lg option-letter--default"
-                    style="width: 36px; height: 36px; min-width: 36px;"
-                  >
-                    {{ bIndex + 1 }}
+                  <div class="option-side-slot">
+                    <div
+                      class="option-letter-badge font-weight-bold rounded-lg option-letter--default"
+                      style="width: 36px; height: 36px; min-width: 36px;"
+                    >
+                      {{ bIndex + 1 }}
+                    </div>
                   </div>
-                  <div class="flex-grow-1">
+                  <div class="flex-grow-1 option-field-col">
                     <custom-text-field
                       v-model="q.options[bIndex]"
                       :placeholder="'الكلمة المفقودة للفراغ (' + (bIndex + 1) + ')'"
                       variant="outlined"
                       density="compact"
+                      :hideDetails="'auto'"
                       :rules="[rules.required]"
                     />
                   </div>
-                  <custom-btn
-                    v-if="q.options.length > 1"
-                    type="del"
-                    isIcon
-                    variant="text"
-                    :click="() => q.options.splice(bIndex, 1)"
-                  />
+                  <div v-if="q.options.length > 1" class="option-side-slot">
+                    <custom-btn
+                      type="del"
+                      isIcon
+                      variant="text"
+                      :click="() => q.options.splice(bIndex, 1)"
+                    />
+                  </div>
                 </div>
                 <custom-btn
                   type="add"
@@ -692,9 +658,9 @@
         </v-col>
 
         <!-- ======================================================== -->
-        <!-- Right Column: Academic Classification & Specs & Actions   -->
+        <!-- Right Column (in RTL): Academic Classification & Actions -->
         <!-- ======================================================== -->
-        <v-col cols="12" lg="4">
+        <v-col cols="12" lg="4" order="1">
           <!-- 1. Academic Classification Card (التصنيف والربط الأكاديمي) -->
           <div class="main-card pa-6 mb-6 rounded-2xl">
             <div class="d-flex align-center justify-space-between mb-4 flex-wrap gap-2">
@@ -941,10 +907,16 @@
                   <template #label>
                     <span class="text-caption font-weight-bold">
                       <v-icon size="15" color="teal-darken-1" class="me-1">mdi-ear-hearing-off</v-icon>
-                      مناسب ومعتمد لفئة الصم والبكم
+                      هذا السؤال مناسب ومعتمد لفئة الصم والبكم
                     </span>
                   </template>
                 </v-switch>
+                <div
+                  v-if="currentActiveQuestion.isSuitableForDeafMute && currentActiveQuestion.schoolObjectives?.length && !availableObjectives.some((o) => currentActiveQuestion.schoolObjectives.includes(o.id) && o.is_suitable_for_deaf_mute)"
+                  class="text-caption text-warning mt-1"
+                >
+                  الأهداف المختارة مصنّفة للتعليم العام فقط، لكن سيُدرج هذا السؤال لفئة الصم والبكم بناءً على تفعيلك أعلاه.
+                </div>
               </div>
             </div>
           </div>
@@ -1049,29 +1021,19 @@
           <div class="main-card pa-5 rounded-2xl sticky-action-card">
             <custom-btn
               type="add"
-              :label="isEditMode
-                ? (editingQuestionStatus === 'قيد المراجعة'
-                  ? 'حفظ التعديلات'
-                  : (editingQuestionStatus === 'مرفوض' ? 'حفظ التعديلات وإعادة الإرسال للمراجعة' : 'حفظ وإرسال للمراجعة'))
-                : (questions.length > 1 ? `حفظ وإرسال جميع الأسئلة (${questions.length})` : 'حفظ وإرسال للمراجعة')"
+              :label="isEditMode ? (editingQuestionStatus === 'قيد المراجعة' ? 'حفظ التعديلات' : (editingQuestionStatus === 'مرفوض' ? 'حفظ التعديلات وإعادة الإرسال للمراجعة' : 'حفظ وإرسال للمراجعة')) : (questions.length > 1 ? `حفظ وإرسال جميع الأسئلة (${questions.length})` : 'حفظ وإرسال للمراجعة')"
               :icon="isEditMode ? (editingQuestionStatus === 'قيد المراجعة' ? 'mdi-content-save-check-outline' : 'mdi-send-check') : 'mdi-send'"
-              color="primary"
-              class="font-weight-bold mb-3 w-100"
-              :disabled="saving || (isEditMode && !editingCanEdit)"
-              :loading="saving"
-              :click="() => submitAllQuestions('قيد المراجعة')"
+              color="primary" class="font-weight-bold mb-3 w-100" :disabled="saving || (isEditMode && !editingCanEdit)" :loading="saving" :click="() => submitAllQuestions('قيد المراجعة')"
             />
-
             <custom-btn
               v-if="!(isEditMode && editingQuestionStatus === 'قيد المراجعة')"
-              type="save"
-              :label="isEditMode ? 'حفظ التعديلات كمسودة' : 'حفظ كمسودة'"
-              icon="mdi-content-save-outline"
-              color="secondary"
-              variant="tonal"
-              class="font-weight-bold w-100"
-              :disabled="saving || (isEditMode && !editingCanEdit)"
-              :click="() => submitAllQuestions('مسودة')"
+              type="save" :label="isEditMode ? 'حفظ التعديلات كمسودة' : 'حفظ كمسودة'" icon="mdi-content-save-outline"
+              color="secondary" variant="tonal" class="font-weight-bold w-100" :disabled="saving || (isEditMode && !editingCanEdit)" :click="() => submitAllQuestions('مسودة')"
+            />
+            <custom-btn
+              v-if="isEditMode"
+              type="show" label="رجوع وإلغاء التعديل" icon="mdi-arrow-right"
+              color="secondary" variant="outlined" class="font-weight-bold mt-3 w-100" :disabled="saving" :click="goBackToBank"
             />
           </div>
         </v-col>
@@ -1172,15 +1134,6 @@
             :rules="[$required, $max_length(1000)]"
           />
         </v-col>
-        <v-col cols="12">
-          <v-switch
-            v-model="quickObjectiveForm.is_suitable_for_deaf_mute"
-            color="teal-darken-1"
-            inset
-            hide-details
-            label="معتمد ومناسب لفئة الصم والبكم"
-          />
-        </v-col>
       </v-row>
       <template #actions>
         <v-btn variant="text" color="secondary" class="font-weight-bold" @click="quickObjectiveDialog = false">
@@ -1212,6 +1165,8 @@ import ChemistryStructureStudioDialog from "@/components/common/ChemistryStructu
 import BiologyStudioDialog from "@/components/common/BiologyStudioDialog.vue";
 import Studio3DDialog from "@/components/common/Studio3DDialog.vue";
 import PeriodicTableDialog from "@/components/common/PeriodicTableDialog.vue";
+import OptionMediaMenu from "@/pages/QuestionBank/components/OptionMediaMenu.vue";
+import { ensureOptionMediaArrays, applyImageUploadResult, applyMediaAssetResult, applyStudioSnippetResult, mapChoiceOptionsPayload } from "@/pages/QuestionBank/utils/questionOptionMedia";
 import { parseScientificMarkup, ensureKaTeXLoaded } from "@/utils/scientificRenderer";
 import { BLOOM_SELECT_OPTIONS } from "@/utils/bloomConstants";
 
@@ -1227,6 +1182,7 @@ export default {
     BiologyStudioDialog,
     Studio3DDialog,
     PeriodicTableDialog,
+    OptionMediaMenu,
   },
 
   data() {
@@ -1250,8 +1206,10 @@ export default {
 
       activeQuestionIndex: 0,
       activeImageQuestionIndex: null,
+      activeImageOptionIndex: null,
       mediaArchiveDialog: false,
       mediaArchiveTargetIndex: 0,
+      mediaArchiveTargetOptionIndex: null,
       physicsStudioDialog: false,
       chemistryStudioDialog: false,
       biologyStudioDialog: false,
@@ -1266,7 +1224,6 @@ export default {
         scope_type: "lesson",
         target_group: "both",
         description: "",
-        is_suitable_for_deaf_mute: true,
       },
       previewImageDialog: false,
       previewImageSrc: "",
@@ -1359,6 +1316,8 @@ export default {
           text: "",
           image: "",
           options: ["", "", "", ""],
+          optionImages: ["", "", "", ""],
+          optionMediaAssetIds: [null, null, null, null],
           correctAnswerIndex: 0,
           correctAnswerIndices: [],
           tfCorrect: true,
@@ -1698,6 +1657,8 @@ export default {
         text: "",
         image: "",
         options: ["", "", "", ""],
+        optionImages: ["", "", "", ""],
+        optionMediaAssetIds: [null, null, null, null],
         correctAnswerIndex: 0,
         correctAnswerIndices: [],
         tfCorrect: true,
@@ -1798,11 +1759,14 @@ export default {
     addOption(q) {
       if (q.options.length < 6) {
         q.options.push("");
+        ensureOptionMediaArrays(q);
       }
     },
 
     removeOption(q, index) {
       q.options.splice(index, 1);
+      if (Array.isArray(q.optionImages)) q.optionImages.splice(index, 1);
+      if (Array.isArray(q.optionMediaAssetIds)) q.optionMediaAssetIds.splice(index, 1);
       if (q.type === "single_choice") {
         if (q.correctAnswerIndex >= index && q.correctAnswerIndex > 0) {
           q.correctAnswerIndex--;
@@ -1837,8 +1801,9 @@ export default {
     },
 
     // === HELPER IMAGE MANAGEMENT ===
-    triggerImageUpload(qIndex) {
+    triggerImageUpload(qIndex, oIndex = null) {
       this.activeImageQuestionIndex = qIndex;
+      this.activeImageOptionIndex = oIndex;
       if (this.$refs.imageFileInput) {
         this.$refs.imageFileInput.value = null;
         this.$refs.imageFileInput.click();
@@ -1847,64 +1812,53 @@ export default {
 
     onImageFileSelected(event) {
       const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      const targetQ = this.questions[this.activeImageQuestionIndex];
+      const targetQ = file ? this.questions[this.activeImageQuestionIndex] : null;
       if (!targetQ) return;
-
+      const optIdx = this.activeImageOptionIndex;
       const reader = new FileReader();
-      reader.onload = (e) => {
-        targetQ.image = e.target.result;
-        targetQ.mediaAssetId = null;
-        this.$alert("success", { message: "تم إرفاق الصورة المساعدة بنجاح" });
-      };
+      reader.onload = (e) => this.$alert("success", { message: applyImageUploadResult(targetQ, optIdx, e.target.result) });
       reader.readAsDataURL(file);
     },
 
-    removeImage(qIndex) {
-      if (this.questions[qIndex]) {
-        this.questions[qIndex].image = "";
-        this.questions[qIndex].mediaAssetId = null;
-      }
+    removeOptionImage(qIndex, oIndex) {
+      const targetQ = this.questions[qIndex];
+      if (!targetQ) return;
+      if (Array.isArray(targetQ.optionImages)) targetQ.optionImages[oIndex] = "";
+      if (Array.isArray(targetQ.optionMediaAssetIds)) targetQ.optionMediaAssetIds[oIndex] = null;
     },
 
-    openMediaArchive(qIndex) {
+    removeImage(qIndex) {
+      if (this.questions[qIndex]) { this.questions[qIndex].image = ""; this.questions[qIndex].mediaAssetId = null; }
+    },
+
+    openMediaArchive(qIndex, oIndex = null) {
       this.mediaArchiveTargetIndex = qIndex;
+      this.mediaArchiveTargetOptionIndex = oIndex;
       this.mediaArchiveDialog = true;
     },
 
-    openScienceStudio(studioType, qIndex) {
+    openScienceStudio(studioType, qIndex, oIndex = null) {
       this.mediaArchiveTargetIndex = qIndex;
+      this.mediaArchiveTargetOptionIndex = oIndex;
       if (studioType === "physics") this.physicsStudioDialog = true;
       else if (studioType === "chemistry") this.chemistryStudioDialog = true;
       else if (studioType === "biology") this.biologyStudioDialog = true;
       else if (studioType === "periodic") this.periodicTableDialog = true;
-      else if (studioType === "3d") {
-        this.studio3dCustomElement = null;
-        this.studio3dDialog = true;
-      }
+      else if (studioType === "3d") { this.studio3dCustomElement = null; this.studio3dDialog = true; }
     },
 
-    onOpenElementIn3D(el) {
-      this.studio3dCustomElement = el || null;
-      this.studio3dDialog = true;
-    },
+    onOpenElementIn3D(el) { this.studio3dCustomElement = el || null; this.studio3dDialog = true; },
 
     onStudioInsertText(snippet) {
       const targetQ = this.questions[this.mediaArchiveTargetIndex];
       if (!targetQ || !snippet) return;
-      const cur = targetQ.text || "";
-      const isBlock = snippet.trimStart().startsWith("$$");
-      const sep = !cur ? "" : isBlock ? (cur.endsWith("\n") ? "" : "\n") : /\s$/.test(cur) ? "" : " ";
-      targetQ.text = `${cur}${sep}${snippet}`;
-      this.$alert("success", { message: "تم إدراج المحتوى العلمي في نص السؤال بنجاح" });
+      this.$alert("success", { message: applyStudioSnippetResult(targetQ, this.mediaArchiveTargetOptionIndex, snippet) });
     },
 
     onMediaAssetSelected(asset) {
       const targetQ = this.questions[this.mediaArchiveTargetIndex];
       if (!targetQ || !asset) return;
-      targetQ.image = asset.file_url || "";
-      targetQ.mediaAssetId = asset.id || null;
-      this.$alert("success", { message: `تم إدراج الصورة «${asset.title}» من أرشيف الوسائط الأكاديمي` });
+      this.$alert("success", { message: applyMediaAssetResult(targetQ, this.mediaArchiveTargetOptionIndex, asset) });
     },
 
     openImagePreview(src) {
@@ -1918,11 +1872,11 @@ export default {
       if (!q || !q.text || !q.text.trim()) return false;
       if (q.type === "single_choice") {
         if (!q.options || q.options.length < 2) return false;
-        if (q.options.some((opt) => !opt || !opt.trim())) return false;
+        if (q.options.some((opt, idx) => (!opt || !opt.trim()) && !q.optionImages?.[idx])) return false;
         if (q.correctAnswerIndex === null || q.correctAnswerIndex === undefined || q.correctAnswerIndex < 0) return false;
       } else if (q.type === "multiple_choice") {
         if (!q.options || q.options.length < 2) return false;
-        if (q.options.some((opt) => !opt || !opt.trim())) return false;
+        if (q.options.some((opt, idx) => (!opt || !opt.trim()) && !q.optionImages?.[idx])) return false;
         if (!q.correctAnswerIndices || q.correctAnswerIndices.length === 0) return false;
       } else if (q.type === "true_false") {
         if (typeof q.tfCorrect !== "boolean") return false;
@@ -2224,7 +2178,6 @@ export default {
         scope_type: this.academicContext.lessonId ? "lesson" : "unit",
         target_group: "both",
         description: "",
-        is_suitable_for_deaf_mute: true,
       };
       this.quickObjectiveDialog = true;
     },
@@ -2233,13 +2186,14 @@ export default {
       if (!this.academicContext.unitId || !this.quickObjectiveForm.description.trim()) return;
       this.savingQuickObjective = true;
       try {
+        const isDeafMuteObjective = this.quickObjectiveForm.target_group !== "general";
         const payload = {
           school_subject: this.academicContext.subjectId || null,
           unit: this.academicContext.unitId,
           lesson: this.quickObjectiveForm.scope_type === "lesson" ? this.academicContext.lessonId : null,
           scope_type: this.quickObjectiveForm.scope_type,
           target_group: this.quickObjectiveForm.target_group,
-          is_suitable_for_deaf_mute: this.quickObjectiveForm.is_suitable_for_deaf_mute,
+          is_suitable_for_deaf_mute: isDeafMuteObjective,
           description: this.quickObjectiveForm.description.trim(),
         };
         const resp = await api.post("/api/academic/school-learning-outcomes/", payload);
@@ -2578,10 +2532,14 @@ export default {
         if (answers.length > 0) {
           if (firstQ.type === "single_choice") {
             firstQ.options = answers.map((a) => a.text || "");
+            firstQ.optionImages = answers.map((a) => a.image || "");
+            firstQ.optionMediaAssetIds = answers.map((a) => a.media_asset || null);
             const correctIdx = answers.findIndex((a) => a.isTrue);
             firstQ.correctAnswerIndex = correctIdx >= 0 ? correctIdx : 0;
           } else if (firstQ.type === "multiple_choice") {
             firstQ.options = answers.map((a) => a.text || "");
+            firstQ.optionImages = answers.map((a) => a.image || "");
+            firstQ.optionMediaAssetIds = answers.map((a) => a.media_asset || null);
             firstQ.correctAnswerIndices = answers
               .map((a, idx) => (a.isTrue ? idx : null))
               .filter((idx) => idx !== null);
@@ -2653,14 +2611,7 @@ export default {
           const q = this.questions[0];
           const optionsPayload = [];
           if (q.type === "single_choice" || q.type === "multiple_choice") {
-            q.options.forEach((text, i) => {
-              optionsPayload.push({
-                text: text,
-                isTrue: q.type === "single_choice" ? i === q.correctAnswerIndex : q.correctAnswerIndices.includes(i),
-                order: i + 1,
-                order_index: i,
-              });
-            });
+            optionsPayload.push(...mapChoiceOptionsPayload(q));
           } else if (q.type === "true_false") {
             optionsPayload.push({ text: "صواب", isTrue: q.tfCorrect === true, order: 1, order_index: 0 });
             optionsPayload.push({ text: "خطأ", isTrue: q.tfCorrect === false, order: 2, order_index: 1 });
@@ -2722,12 +2673,7 @@ export default {
           };
 
           if (q.type === "single_choice" || q.type === "multiple_choice") {
-            questionData.options = q.options.map((optText, i) => ({
-              text: optText,
-              isTrue: q.type === "single_choice" ? i === q.correctAnswerIndex : q.correctAnswerIndices.includes(i),
-              order: i + 1,
-              order_index: i,
-            }));
+            questionData.options = mapChoiceOptionsPayload(q);
           } else if (q.type === "true_false") {
             questionData.options = [
               { text: "صواب", isTrue: q.tfCorrect === true, order: 1, order_index: 0 },
@@ -2782,6 +2728,9 @@ export default {
       } finally {
         this.saving = false;
       }
+    },
+    goBackToBank() {
+      this.$navigateTo({ name: "question-bank", blank: false });
     },
   },
 };
@@ -3010,8 +2959,33 @@ export default {
 }
 .option-row-wrap {
   border-radius: 12px;
-  padding: 4px 6px;
+  padding: 6px 8px;
   transition: all 0.2s ease;
+}
+.option-side-slot {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.option-check-slot {
+  width: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.option-field-col :deep([class*="v-col"]),
+.option-field-col :deep(.v-col) {
+  padding: 0 !important;
+  margin: 0 !important;
+}
+.option-field-col :deep(.v-input) {
+  margin: 0 !important;
+}
+.option-field-col :deep(.v-input__details) {
+  padding-top: 3px;
+  min-height: auto;
 }
 .option-row--targeted {
   background: rgba(var(--v-theme-primary), 0.05);

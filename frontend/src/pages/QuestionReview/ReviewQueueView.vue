@@ -300,24 +300,11 @@
                 </span>
               </div>
               <div v-if="selectedQuestion" class="q-title-meta">
-                <span>الإصدار v{{ selectedQuestion.version_number || 1 }}</span>
-                <span class="q-meta-sep">•</span>
                 <span>{{ getInstitutionLabel(selectedQuestion.institution_type) }}</span>
                 <span class="q-meta-sep">•</span>
                 <span class="font-weight-bold text-primary">{{ selectedQuestion.subject_name || getSubjectName(selectedQuestion) }}</span>
               </div>
             </div>
-          </div>
-
-          <div v-if="selectedQuestion?.parent_version" class="d-flex align-center">
-            <custom-btn
-              text="مقارنة الإصدارات"
-              icon="mdi-source-branch"
-              variant="tonal"
-              color="primary"
-              class="font-weight-bold"
-              @click="openDiffDialog(selectedQuestion)"
-            />
           </div>
         </div>
       </template>
@@ -639,13 +626,6 @@
       :loading="approvingWithChecklist"
       @confirm="confirmApprovalWithChecklist"
     />
-
-    <!-- Question Diff Dialog -->
-    <QuestionDiffDialog
-      v-model="diffDialog"
-      :v1-id="diffV1Id"
-      :v2-id="diffV2Id"
-    />
   </div>
 </template>
 
@@ -655,7 +635,6 @@ import { bankService } from '@/services/bankService'
 import { academicService } from '@/services/academicService'
 import { getBloomLabel, getBloomHexColor } from '@/utils/bloomConstants'
 import { ensureKaTeXLoaded } from '@/utils/scientificRenderer'
-import QuestionDiffDialog from './QuestionDiffDialog.vue'
 import QuestionAuditDialog from './components/QuestionAuditDialog.vue'
 import QuestionApproveDialog from './components/QuestionApproveDialog.vue'
 import QuestionReturnDialog from './components/QuestionReturnDialog.vue'
@@ -780,10 +759,6 @@ const rejectDialog = ref(false)
 const checklistDialog = ref(false)
 const approvingWithChecklist = ref(false)
 const questionToApprove = ref(null)
-
-const diffDialog = ref(false)
-const diffV1Id = ref(null)
-const diffV2Id = ref(null)
 
 const selectedQuestion = ref(null)
 const questionToReject = ref(null)
@@ -1039,13 +1014,6 @@ const getRowActionList = (item) => {
     { title_ar: 'معاينة وفحص السؤال', title_en: 'Preview', click: () => viewQuestion(item) },
     { title_ar: 'سجل الاعتماد والتدقيق', title_en: 'Audit Log', click: () => openAuditDialog(item) },
   ]
-  if (item.parent_version || item.version_number > 1) {
-    actions.push({
-      title_ar: `مقارنة النسخ (Diff v${item.version_number})`,
-      title_en: 'Compare Versions',
-      click: () => openDiffDialog(item),
-    })
-  }
   if (canReviewItem(item)) {
     actions.push({
       title_ar: getApproveActionLabel(item),
@@ -1110,13 +1078,6 @@ const confirmApprovalWithChecklist = async (checklistPayload) => {
   } finally {
     approvingWithChecklist.value = false
   }
-}
-
-const openDiffDialog = (question) => {
-  if (!question) return
-  diffV1Id.value = question.parent_version || question.id
-  diffV2Id.value = question.id
-  diffDialog.value = true
 }
 
 const executeDirectApprove = async (question) => {
