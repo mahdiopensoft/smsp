@@ -133,8 +133,8 @@
 ---
 
 ## 4. ملفات الدعم المرافقة لفريق الاختبار
-- **جدول الفحص الزمني الجاهز للطباعة (PDF):** [`SCREEN_TEST_PLAN_SCHEDULE.pdf`](../SCREEN_TEST_PLAN_SCHEDULE.pdf)
-- **خطة الاختبار التفصيلية (118 حالة اختبار):** [`TEST_PLAN.md`](../TEST_PLAN.md)
+- **جدول الفحص الزمني (HTML / Markdown):** [`SCREEN_TEST_PLAN_SCHEDULE.html`](../testing/SCREEN_TEST_PLAN_SCHEDULE.html) · [`SCREEN_TEST_PLAN_SCHEDULE.md`](../testing/SCREEN_TEST_PLAN_SCHEDULE.md)
+- **خطة الاختبار التفصيلية (118 حالة اختبار):** [`TEST_PLAN.md`](../testing/TEST_PLAN.md)
 - **وثيقة متطلبات النظام الشاملة (SRS):** [`SYSTEM_REQUIREMENTS_SPECIFICATION.md`](../srs/SYSTEM_REQUIREMENTS_SPECIFICATION.md)
 
 </div>

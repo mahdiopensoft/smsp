@@ -33,7 +33,7 @@ from academic.models import (
     StudentSeatAssignment,
     StudentSubjectEnrollment,
 )
-from academic.services.schools.grade9_seed_constants import (
+from academic.services.seeding.grade9_seed_constants import (
     BOYS_SCHOOL_PKS,
     GIRLS_SCHOOL_PKS,
     GUARDIAN_JOBS,

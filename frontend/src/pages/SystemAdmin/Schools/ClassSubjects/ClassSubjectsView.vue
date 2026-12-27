@@ -278,12 +278,12 @@ export default {
           : { title: "إسناد", key: "is_assigned", width: "75", align: "center" },
         { title: "المادة", key: "subject_name", width: "170" },
         { title: "نظام الدرجات", key: "marks_system_id", width: "225" },
-        { title: "درجة الرسوب", key: "min_score", width: "110", align: "center" },
-        { title: "أعلى درجة", key: "max_score", width: "110", align: "center" },
+        { title: "درجة الرسوب", key: "min_score", width: "150", align: "center" },
+        { title: "أعلى درجة", key: "max_score", width: "140", align: "center" },
         { title: "تضاف للمجموع؟", key: "added_to_total", width: "115", align: "center" },
         { title: "اختياري", key: "optional", width: "85", align: "center" },
         { title: "رسوب كلي", key: "is_core_subject", width: "90", align: "center" },
-        { title: "وزن الرأفة", key: "priority_weight", width: "95", align: "center" },
+        { title: "وزن الرأفة", key: "priority_weight", width: "120", align: "center" },
         { title: "إدخال مزدوج", key: "requires_double_entry", width: "105", align: "center" },
         { title: "مفعل", key: "is_active", width: "85", align: "center" },
         { title: "ملاحظة", key: "note", width: "180" },
@@ -522,6 +522,28 @@ export default {
 .table-container :deep(thead th .v-checkbox .v-selection-control) { justify-content: center; min-height: auto; }
 .default-ms-select { min-width: 240px; max-width: 290px; }
 .matrix-select { min-width: 210px; }
-.matrix-num-input { min-width: 85px; max-width: 110px; }
+.matrix-num-input { min-width: 115px; max-width: 150px; width: 100%; margin-inline: auto; }
+.matrix-num-input :deep(.v-input__details) {
+  padding-inline: 2px;
+  padding-top: 4px;
+  min-height: auto;
+  overflow: visible !important;
+}
+.matrix-num-input :deep(.v-messages),
+.matrix-num-input :deep(.v-messages__message) {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+  word-break: break-word;
+  line-height: 1.35;
+  text-align: center;
+}
+.table-container :deep(tbody td:has(.matrix-num-input)) {
+  white-space: normal !important;
+  overflow: visible !important;
+  vertical-align: top;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
 .matrix-note-input { min-width: 150px; }
 </style>

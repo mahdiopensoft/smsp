@@ -27,11 +27,6 @@ export const bankService = {
         return data
     },
 
-    async duplicateQuestion(id) {
-        const { data } = await api.post(`${BASE}questions/${id}/duplicate/`)
-        return data
-    },
-
     async archiveQuestion(id) {
         const { data } = await api.post(`${BASE}questions/${id}/archive/`)
         return data
@@ -39,11 +34,6 @@ export const bankService = {
 
     async restoreQuestion(id) {
         const { data } = await api.post(`${BASE}questions/${id}/restore/`)
-        return data
-    },
-
-    async createQuestionVersion(id, payload = {}) {
-        const { data } = await api.post(`${BASE}questions/${id}/create_version/`, payload)
         return data
     },
 
@@ -149,20 +139,6 @@ export const bankService = {
 
     async deleteImportedQuestion(id) {
         const { data } = await api.delete(`${BASE}bulk-complete/${id}/`)
-        return data
-    },
-
-    // ===================================================
-    // 4.2 مقارنة النسخ (Question Diff View)
-    // Endpoint: api/bank/question-diff/
-    // ===================================================
-    async compareQuestionVersions(v1, v2) {
-        const { data } = await api.get(`${BASE}question-diff/compare/`, { params: { v1, v2 } })
-        return data
-    },
-
-    async getQuestionVersionHistory(questionId) {
-        const { data } = await api.get(`${BASE}question-diff/history/`, { params: { question_id: questionId } })
         return data
     },
 

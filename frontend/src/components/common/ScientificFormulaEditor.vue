@@ -9,8 +9,8 @@
         <!-- 1. WYSIWYG Visual Math Editor Button (REQ-13) -->
         <v-btn
           size="small"
-          color="primary"
-          variant="flat"
+          :color="visualMathDialog ? 'primary' : 'secondary'"
+          :variant="visualMathDialog ? 'flat' : 'tonal'"
           rounded="lg"
           prepend-icon="mdi-math-integral-box"
           @click="openVisualMathEditor()"
@@ -21,8 +21,8 @@
         <!-- 2. Offline Uthmani Quran Verse Picker Button (REQ-12) -->
         <v-btn
           size="small"
-          color="secondary"
-          variant="tonal"
+          :color="quranDialog ? 'primary' : 'secondary'"
+          :variant="quranDialog ? 'flat' : 'tonal'"
           rounded="lg"
           prepend-icon="mdi-book-open-page-variant"
           @click="quranDialog = true"

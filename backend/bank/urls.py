@@ -7,7 +7,6 @@ from bank.apis.QuestionNewMVS import QuestionNewMVS
 from bank.apis.QuestionFastEntryMVS import QuestionFastEntryMVS
 from bank.apis.QuestionImportMVS import QuestionImportMVS
 from bank.apis.QuestionBulkCompleteMVS import QuestionBulkCompleteMVS
-from bank.apis.QuestionDiffMVS import QuestionDiffMVS
 from bank.apis.QuestionReviewMVS import QuestionReviewMVS
 from bank.apis.DashboardMVS import DashboardMVS
 from bank.apis.AuthorsReportMVS import AuthorsReportMVS
@@ -37,10 +36,7 @@ router.register(r'question-fast-entry', QuestionFastEntryMVS, basename='question
 router.register(r'question-import', QuestionImportMVS, basename='question-import')
 router.register(r'bulk-complete', QuestionBulkCompleteMVS, basename='bulk-complete')
 
-# 6. شاشة مقارنة النسخ (Question Diff View)
-router.register(r'question-diff', QuestionDiffMVS, basename='question-diff')
-
-# 7. شاشة طابور المراجعة ومسارات الاعتماد والمحكّمين (Question Review & Dynamic Multi-Stage Approval)
+# 6. شاشة طابور المراجعة ومسارات الاعتماد والمحكّمين (Question Review & Dynamic Multi-Stage Approval)
 router.register(r'question-review', QuestionReviewMVS, basename='question-review')
 router.register(r'approval-workflows', ApprovalWorkflowMVS, basename='approval-workflow')
 

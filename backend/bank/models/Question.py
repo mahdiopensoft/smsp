@@ -148,16 +148,7 @@ class Question(SoftDeleteModel):
         related_name='questions',
         verbose_name=_("الصورة من أرشيف الوسائط الأكاديمي"),
     )
-    
-    version_number = models.PositiveIntegerField(default=1, verbose_name=_("رقم الإصدار"))
-    parent_version = models.ForeignKey(
-        'self', 
-        on_delete=models.SET_NULL, 
-        null=True, 
-        blank=True, 
-        related_name='versions', 
-        verbose_name=_("الإصدار الأب")
-    )
+
     approved_at = models.DateTimeField(null=True, blank=True, verbose_name=_("تاريخ الاعتماد"))
     institution_type = models.CharField(
         max_length=20, 

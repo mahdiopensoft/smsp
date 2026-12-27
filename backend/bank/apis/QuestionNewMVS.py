@@ -109,7 +109,7 @@ class QuestionNewMVS(RequestContextSerializerMixin, AllMVS):
 
         if not can_user_edit_question(instance, user):
             if instance.status == Question.StatusChoices.APPROVED or getattr(instance, 'is_locked', False):
-                raise PermissionDenied("لا يمكن تعديل سؤال معتمد نهائياً؛ يمكنك إنشاء إصدار جديد منه.")
+                raise PermissionDenied("لا يمكن تعديل سؤال معتمد نهائياً.")
             if instance.status == Question.StatusChoices.PENDING:
                 raise PermissionDenied("لا يمكن تعديل السؤال أثناء وجوده قيد المراجعة لدى المحكّمين.")
             raise PermissionDenied("لا تملك صلاحية تعديل هذا السؤال.")

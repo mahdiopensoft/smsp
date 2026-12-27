@@ -201,9 +201,6 @@
                 <v-chip size="small" variant="tonal" color="primary" class="font-weight-black px-2">
                   #{{ selectedQuestion ? selectedQuestion.id : '' }}
                 </v-chip>
-                <v-chip v-if="selectedQuestion?.version_number" size="x-small" variant="tonal" color="secondary" class="font-weight-bold">
-                  v{{ selectedQuestion.version_number }}.0
-                </v-chip>
                 <v-chip v-if="selectedQuestion?.is_imported || selectedQuestion?.import_session" size="x-small" variant="tonal" color="teal" class="font-weight-bold">
                   <v-icon start size="12">mdi-file-excel</v-icon>
                   مستورد من إكسل
@@ -535,10 +532,6 @@
     <!-- Delete Confirmation Modal -->
     <DeleteDialog v-model="deleteDialog" title="تأكيد الحذف"
       message="هل أنت متأكد من حذف هذا السؤال؟ سيتم نقله إلى سلة المحذوفات." @confirm-delete="executeDelete" />
-    <CustomDialog v-model="versionDialog" title="إنشاء إصدار جديد للسؤال" width="520" height="auto">
-      <custom-text-note v-model="versionReason" label="سبب إنشاء الإصدار الجديد" placeholder="مثال: تصحيح صياغة السؤال أو تحديث الإجابة النموذجية..." :rows="3" :max-length="500" :rules="[$max_length(500)]" />
-      <template #actions><custom-btn type="cancel" variant="text" label="إلغاء" :click="() => versionDialog = false" /><custom-btn type="save" color="primary" label="إنشاء الإصدار" :loading="versionSaving" :click="confirmCreateVersion" /></template>
-    </CustomDialog>
 
     <!-- Dedicated Audit & History Dialog (Shared Clean Component Without Workflow Stepper) -->
     <QuestionAuditDialog
@@ -630,7 +623,7 @@ export default {
 
       // Dialogs
       viewDialog: false,
-      deleteDialog: false, versionDialog: false, versionQuestion: null, versionReason: "", versionSaving: false,
+      deleteDialog: false,
       selectedQuestion: null,
       questionToDelete: null,
       deleteLoading: false,
@@ -974,8 +967,6 @@ export default {
       ];
       if (this.canEditItem(item)) list.push({ title: 'تعديل السؤال', icon: 'mdi-square-edit-outline', color: 'primary', click: () => this.editQuestion(item) });
       if (this.canSubmitItem(item)) list.push({ title: item.status === 'مرفوض' ? 'إعادة الإرسال للمراجعة' : 'تقديم للمراجعة', icon: 'mdi-send-outline', color: 'info', click: () => this.submitForReview(item) });
-      list.push({ title: 'استنساخ السؤال', icon: 'mdi-content-copy', color: 'secondary', click: () => this.duplicateQuestion(item) });
-      if (item.status === 'معتمد') list.push({ title: `إنشاء إصدار جديد (v${(item.version_number || 1) + 1})`, icon: 'mdi-source-branch', color: 'primary', click: () => this.createQuestionVersion(item) });
       if (item.status !== 'قيد المراجعة') {
         list.push(item.status !== 'مؤرشف' ? { title: 'أرشفة السؤال', icon: 'mdi-archive-outline', color: 'warning', click: () => this.archiveQuestion(item) } : { title: 'استعادة من الأرشيف', icon: 'mdi-archive-arrow-up-outline', color: 'success', click: () => this.restoreQuestion(item) });
       }
@@ -1005,7 +996,7 @@ export default {
           resData?.message ||
           resData?.detail ||
           (err?.response?.status === 409
-            ? "لا يمكن حذف السؤال لارتباطه باختبارات أو إصدارات نشطة"
+            ? "لا يمكن حذف السؤال لارتباطه باختبارات نشطة"
             : resData?.error) ||
           "حدث خطأ أثناء محاولة حذف السؤال";
         this.$alert("errorData", { message: msg });
@@ -1014,17 +1005,6 @@ export default {
         this.deleteDialog = false;
         this.questionToDelete = null;
         this.deleteLoading = false;
-      }
-    },
-
-    async duplicateQuestion(question) {
-      try {
-        const res = await bankService.duplicateQuestion(question.id);
-        this.$alert("success", { message: "تم استنساخ السؤال بنجاح كمسودة جديدة" });
-        await this.fetchData();
-      } catch (err) {
-        this.$alert("errorData", { message: "حدث خطأ أثناء محاولة استنساخ السؤال" });
-        console.error(err);
       }
     },
 
@@ -1048,15 +1028,6 @@ export default {
         this.$alert("errorData", { message: "حدث خطأ أثناء استعادة السؤال" });
         console.error(err);
       }
-    },
-
-    createQuestionVersion(question) { this.versionQuestion = question; this.versionReason = ""; this.versionDialog = true; },
-    async confirmCreateVersion() {
-      if (!this.versionQuestion) return;
-      this.versionSaving = true;
-      try { await bankService.createQuestionVersion(this.versionQuestion.id, { reason: this.versionReason.trim() }); this.versionDialog = false; this.$alert("success", { message: "تم إنشاء الإصدار الجديد بنجاح" }); await this.fetchData(); }
-      catch (err) { this.$alert("errorData", { message: "حدث خطأ أثناء إنشاء الإصدار الجديد" }); console.error(err); }
-      finally { this.versionSaving = false; }
     },
 
     canEditItem(item) {

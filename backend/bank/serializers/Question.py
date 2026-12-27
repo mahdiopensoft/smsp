@@ -49,7 +49,6 @@ class QuestionListSerializer(DynamicFieldsModelSerializer):
             'defaultMark',
             'expected_time_minutes',
             'status',
-            'version_number',
             'institution_type',
             'import_session',
             'is_imported',
@@ -86,7 +85,7 @@ class QuestionListSerializer(DynamicFieldsModelSerializer):
         logs = AuditLog.objects.filter(
             resource_type='Question',
             resource_id__in=ids,
-            action__in=['تعديل', 'اعتماد', 'رفض', 'إصدار جديد', 'أرشفة', 'استعادة']
+            action__in=['تعديل', 'اعتماد', 'رفض', 'أرشفة', 'استعادة']
         ).select_related('user').order_by('resource_id', '-created_at')
 
         log_map = {}
@@ -106,7 +105,7 @@ class QuestionListSerializer(DynamicFieldsModelSerializer):
                 obj._cached_last_update_log = AuditLog.objects.filter(
                     resource_type='Question',
                     resource_id=str(obj.id),
-                    action__in=['تعديل', 'اعتماد', 'رفض', 'إصدار جديد', 'أرشفة', 'استعادة']
+                    action__in=['تعديل', 'اعتماد', 'رفض', 'أرشفة', 'استعادة']
                 ).select_related('user').order_by('-created_at').first()
         return getattr(obj, '_cached_last_update_log', None)
 
@@ -339,109 +338,42 @@ class QuestionSerializer(DynamicFieldsModelSerializer):
         return ret
 
     def create(self, validated_data):
+        from bank.services.answer_media_service import create_answers_for_question
+
         options_data = validated_data.pop('options', None)
         if options_data is None:
             options_data = self.initial_data.get('options', [])
-        
+
         with transaction.atomic():
             question = Question.objects.create(**validated_data)
-            
-            answers_to_create = []
-            used_orders = set()
-            for idx, opt in enumerate(options_data):
-                if isinstance(opt, dict):
-                    text = opt.get('text', '')
-                    image = opt.get('image', None)
-                    latex = opt.get('latex', None)
-                    is_true = opt.get('isTrue', False)
-                    order_idx = opt.get('order_index')
-                    if order_idx is None:
-                        order_idx = opt.get('order')
-                else:
-                    text = getattr(opt, 'text', '')
-                    image = getattr(opt, 'image', None)
-                    latex = getattr(opt, 'latex', None)
-                    is_true = getattr(opt, 'isTrue', False)
-                    order_idx = getattr(opt, 'order_index', getattr(opt, 'order', None))
-
-                try:
-                    order_val = int(order_idx) if order_idx is not None else idx
-                except (ValueError, TypeError):
-                    order_val = idx
-
-                if order_val < 0:
-                    order_val = idx
-                while order_val in used_orders:
-                    order_val += 1
-                used_orders.add(order_val)
-
-                answers_to_create.append(Answer(
-                    question=question,
-                    text=text,
-                    image=image,
-                    latex=latex,
-                    isTrue=is_true,
-                    order_index=order_val
-                ))
-                
-            if answers_to_create:
-                Answer.objects.bulk_create(answers_to_create)
-                
+            create_answers_for_question(question, options_data)
             return question
 
     def update(self, instance, validated_data):
+        from bank.services.answer_media_service import create_answers_for_question
+
         options_data = validated_data.pop('options', None)
         if options_data is None:
             options_data = self.initial_data.get('options', None)
-        
+
         with transaction.atomic():
             for attr, value in validated_data.items():
                 setattr(instance, attr, value)
             instance.save()
-            
+
             if options_data is not None:
-                # Replace options with updated set
+                existing_images_by_order = {
+                    ans.order_index: ans.image.name
+                    for ans in instance.options.all()
+                    if ans.image and ans.image.name
+                }
                 instance.options.all().delete()
-                answers_to_create = []
-                used_orders = set()
-                for idx, opt in enumerate(options_data):
-                    if isinstance(opt, dict):
-                        text = opt.get('text', '')
-                        image = opt.get('image', None)
-                        latex = opt.get('latex', None)
-                        is_true = opt.get('isTrue', False)
-                        order_idx = opt.get('order_index')
-                        if order_idx is None:
-                            order_idx = opt.get('order')
-                    else:
-                        text = getattr(opt, 'text', '')
-                        image = getattr(opt, 'image', None)
-                        latex = getattr(opt, 'latex', None)
-                        is_true = getattr(opt, 'isTrue', False)
-                        order_idx = getattr(opt, 'order_index', getattr(opt, 'order', None))
+                create_answers_for_question(
+                    instance,
+                    options_data,
+                    existing_images_by_order=existing_images_by_order,
+                )
 
-                    try:
-                        order_val = int(order_idx) if order_idx is not None else idx
-                    except (ValueError, TypeError):
-                        order_val = idx
-
-                    if order_val < 0:
-                        order_val = idx
-                    while order_val in used_orders:
-                        order_val += 1
-                    used_orders.add(order_val)
-
-                    answers_to_create.append(Answer(
-                        question=instance,
-                        text=text,
-                        image=image,
-                        latex=latex,
-                        isTrue=is_true,
-                        order_index=order_val
-                    ))
-                if answers_to_create:
-                    Answer.objects.bulk_create(answers_to_create)
-                    
             return instance
 
     def get_subject_name(self, obj):
@@ -522,7 +454,7 @@ class QuestionSerializer(DynamicFieldsModelSerializer):
             obj._cached_last_update_log = AuditLog.objects.filter(
                 resource_type='Question',
                 resource_id=str(obj.id),
-                action__in=['تعديل', 'اعتماد', 'رفض', 'إصدار جديد', 'أرشفة', 'استعادة']
+                action__in=['تعديل', 'اعتماد', 'رفض', 'أرشفة', 'استعادة']
             ).select_related('user').order_by('-created_at').first()
         return obj._cached_last_update_log
 

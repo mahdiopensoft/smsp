@@ -16,7 +16,7 @@ from academic.models import (
     SchoolTypeOfGrade,
     UniversitySemester,
 )
-from academic.services.schools.curriculum_seed_service import seed_school_curriculum
+from academic.services.seeding.curriculum_seed_service import seed_school_curriculum
 from exams.models.ExamSchedule import ExamSchedule
 
 
