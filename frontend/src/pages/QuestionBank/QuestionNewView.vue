@@ -67,9 +67,9 @@
     <v-form ref="formRef" @submit.prevent>
       <v-row>
         <!-- ======================================================== -->
-        <!-- Left Column: Repeating Question Builder Cards            -->
+        <!-- Left Column (in RTL): Repeating Question Builder Cards   -->
         <!-- ======================================================== -->
-        <v-col cols="12" lg="8">
+        <v-col cols="12" lg="8" order="2">
           <div
             v-for="(q, qIndex) in questions"
             :key="q.id"
@@ -658,9 +658,9 @@
         </v-col>
 
         <!-- ======================================================== -->
-        <!-- Right Column: Academic Classification & Specs & Actions   -->
+        <!-- Right Column (in RTL): Academic Classification & Actions -->
         <!-- ======================================================== -->
-        <v-col cols="12" lg="4">
+        <v-col cols="12" lg="4" order="1">
           <!-- 1. Academic Classification Card (التصنيف والربط الأكاديمي) -->
           <div class="main-card pa-6 mb-6 rounded-2xl">
             <div class="d-flex align-center justify-space-between mb-4 flex-wrap gap-2">
