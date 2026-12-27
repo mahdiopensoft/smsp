@@ -7,7 +7,7 @@ export const difficultyColor = (profile) => {
     easy: 'success', 1: 'success', '1': 'success', 'سهل': 'success',
     medium: 'warning', 2: 'warning', '2': 'warning', 'متوسط': 'warning',
     hard: 'error', 3: 'error', '3': 'error', 'صعب': 'error',
-    mixed: 'info', custom: 'deep-purple' 
+    mixed: 'info', custom: 'secondary' 
   }
   return map[profile] || 'info'
 }
@@ -51,9 +51,9 @@ export const questionTypeColor = (type) => {
   if (type.includes('True') || type.includes('tf')) return 'success'
   if (type.includes('Multiple')) return 'info'
   if (type.includes('Essay')) return 'warning'
-  if (type.includes('Fill')) return 'deep-purple'
-  if (type.includes('Matching')) return 'teal'
-  if (type.includes('Ordering')) return 'cyan'
+  if (type.includes('Fill')) return 'secondary'
+  if (type.includes('Matching')) return 'info'
+  if (type.includes('Ordering')) return 'secondary'
   return 'primary'
 }
 

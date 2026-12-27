@@ -14,11 +14,11 @@
             <span class="q-number-badge">
               #{{ targetSwapQuestion.orderIndex }}
             </span>
-            <v-chip size="x-small" color="primary" variant="tonal" rounded="sm" class="staged-tag font-weight-bold px-2.5">
+            <v-chip size="x-small" color="primary" variant="tonal" label class="staged-tag font-weight-medium px-2.5">
               <v-icon start size="12">{{ questionTypeIcon(targetSwapQuestion.questionType) }}</v-icon>
               {{ questionTypeLabel(targetSwapQuestion.questionType) }}
             </v-chip>
-            <v-chip size="x-small" :color="difficultyColor(targetSwapQuestion.difficulty)" variant="tonal" rounded="sm" class="staged-tag font-weight-bold px-2.5">
+            <v-chip size="x-small" :color="difficultyColor(targetSwapQuestion.difficulty)" variant="tonal" label class="staged-tag font-weight-medium px-2.5">
               {{ difficultyLabel(targetSwapQuestion.difficulty) }}
             </v-chip>
             <span class="staged-mark-badge font-weight-black">
@@ -161,14 +161,14 @@
           <!-- Candidate Card Header -->
           <div class="d-flex align-center justify-space-between flex-wrap gap-2 pb-2 border-b mb-2">
             <div class="d-flex align-center gap-2 flex-wrap">
-              <v-chip size="x-small" color="primary" variant="tonal" rounded="sm" class="staged-tag font-weight-bold px-2">
+              <v-chip size="x-small" color="primary" variant="tonal" label class="staged-tag font-weight-medium px-2">
                 <v-icon start size="12">{{ questionTypeIcon(cand.questionType) }}</v-icon>
                 {{ questionTypeLabel(cand.questionType) }}
               </v-chip>
-              <v-chip size="x-small" :color="difficultyColor(cand.difficulty)" variant="tonal" rounded="sm" class="staged-tag font-weight-bold px-2">
+              <v-chip size="x-small" :color="difficultyColor(cand.difficulty)" variant="tonal" label class="staged-tag font-weight-medium px-2">
                 {{ difficultyLabel(cand.difficulty) }}
               </v-chip>
-              <v-chip v-if="cand.lessonId === targetSwapQuestion.lessonId" size="x-small" color="success" variant="tonal" rounded="sm" class="staged-tag font-weight-bold px-2">
+              <v-chip v-if="cand.lessonId === targetSwapQuestion.lessonId" size="x-small" color="success" variant="tonal" label class="staged-tag font-weight-medium px-2">
                 نفس الدرس
               </v-chip>
               <span class="text-caption text-medium-emphasis ms-1 d-none d-sm-inline">

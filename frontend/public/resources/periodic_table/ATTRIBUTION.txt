@@ -1,0 +1,5 @@
+Source: The Periodic Table of the Elements, in Pictures and Words
+Author: Keith Enevoldsen (https://elements.wlonk.com/)
+License: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+License URL: https://creativecommons.org/licenses/by-sa/4.0/
+Note: Shared/adapted for offline educational use with attribution.

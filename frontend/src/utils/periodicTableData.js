@@ -106,12 +106,16 @@ function normalizeText(s) {
 export async function loadPeriodicTable() {
   if (_cacheData) return _cacheData
   if (!_cachePromise) {
-    _cachePromise = fetch('/data/periodic_table.json')
-      .then((res) => {
+    _cachePromise = Promise.all([
+      fetch('/data/periodic_table.json').then((res) => {
         if (!res.ok) throw new Error(`تعذر تحميل بيانات الجدول الدوري (${res.status})`)
         return res.json()
-      })
-      .then((json) => {
+      }),
+      fetch('/images/elements/manifest.json')
+        .then((res) => (res.ok ? res.json() : {}))
+        .catch(() => ({})),
+    ])
+      .then(([json, imgManifest]) => {
         const list = (json.elements || [])
           .filter((e) => e.number >= 1 && e.number <= 118)
           .map((e) => {
@@ -119,6 +123,13 @@ export async function loadPeriodicTable() {
             const meta = CATEGORY_META[catKey] || CATEGORY_META.unknown
             const mass = Number(e.atomic_mass || 0)
             const massRounded = Math.round(mass)
+            const mEntry = imgManifest?.[String(e.number)] || null
+            const rawImg = e.image || {}
+            const meltK = typeof e.melt === 'number' ? Number(e.melt.toFixed(1)) : null
+            const boilK = typeof e.boil === 'number' ? Number(e.boil.toFixed(1)) : null
+            const meltC = meltK !== null ? Number((meltK - 273.15).toFixed(1)) : null
+            const boilC = boilK !== null ? Number((boilK - 273.15).toFixed(1)) : null
+            const ionList = Array.isArray(e.ionization_energies) ? e.ionization_energies : []
             return {
               number: e.number,
               symbol: e.symbol,
@@ -129,6 +140,7 @@ export async function loadPeriodicTable() {
               neutrons: Math.max(0, massRounded - e.number),
               period: e.period,
               group: e.group,
+              block: e.block || '—',
               xpos: e.xpos,
               ypos: e.ypos,
               categoryKey: catKey,
@@ -141,6 +153,25 @@ export async function loadPeriodicTable() {
               electronConfig: e.electron_configuration || '—',
               electronConfigShort: e.electron_configuration_semantic || '—',
               electronegativity: e.electronegativity_pauling ?? '—',
+              appearance: e.appearance || '—',
+              density: typeof e.density === 'number' ? Number(e.density.toFixed(3)) : null,
+              densityUnit: e.density_unit || (e.phase === 'Gas' ? 'g/L' : 'g/cm³'),
+              meltK,
+              meltC,
+              boilK,
+              boilC,
+              molarHeat: typeof e.molar_heat === 'number' ? Number(e.molar_heat.toFixed(2)) : null,
+              discoveredBy: e.discovered_by || '—',
+              namedBy: e.named_by || '—',
+              electronAffinity: typeof e.electron_affinity === 'number' ? Number(e.electron_affinity.toFixed(2)) : null,
+              firstIonization: ionList.length ? Number(ionList[0].toFixed(1)) : null,
+              atomicRadius: e.atomic_radii ?? null,
+              summary: e.summary || '',
+              imagePath: mEntry?.file || null,
+              imageKind: mEntry?.kind || null,
+              imageTitle: mEntry?.title || rawImg.title || e.name,
+              imageAttribution: mEntry?.attribution || rawImg.attribution || '',
+              imageSourceUrl: mEntry?.sourceUrl || rawImg.url || '',
             }
           })
         _cacheData = list

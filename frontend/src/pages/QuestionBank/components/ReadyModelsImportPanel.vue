@@ -403,7 +403,7 @@
             <div class="mb-4">
               <div class="text-caption font-weight-bold text-medium-emphasis mb-2">طريقة تسليم النماذج:</div>
               <v-btn-toggle
-                v-model="importMode"
+                v-model="uploadTab"
                 mandatory
                 color="primary"
                 variant="outlined"
@@ -411,17 +411,11 @@
                 rounded="lg"
                 class="w-100 delivery-mode-toggle"
               >
-                <v-btn value="ministry_package" class="flex-grow-1 font-weight-bold text-caption" prepend-icon="mdi-folder-zip-outline">
-                  حزمة الوزارة (مجلد PATs أو ZIP)
+                <v-btn value="archive" class="flex-grow-1 font-weight-bold text-caption" prepend-icon="mdi-folder-zip-outline">
+                  ملفات أو أرشيف مضغوط (ZIP / RAR / 7z / Excel)
                 </v-btn>
-                <v-btn value="separate_files" class="flex-grow-1 font-weight-bold text-caption" prepend-icon="mdi-file-multiple-outline">
-                  ملفات منفصلة
-                </v-btn>
-                <v-btn value="multi_sheet" class="flex-grow-1 font-weight-bold text-caption" prepend-icon="mdi-table-multiple">
-                  ملف متعدد الشيتات
-                </v-btn>
-                <v-btn value="single_sheet_column" class="flex-grow-1 font-weight-bold text-caption" prepend-icon="mdi-table-column">
-                  شيت واحد بعمود النموذج
+                <v-btn value="folder" class="flex-grow-1 font-weight-bold text-caption" prepend-icon="mdi-folder-open-outline">
+                  مجلد مفتوح (مادة كاملة أو نموذج)
                 </v-btn>
               </v-btn-toggle>
             </div>
@@ -430,8 +424,8 @@
             <input
               ref="excelInput"
               type="file"
-              accept=".zip,.xlsx,.xlsm,.xls"
-              :multiple="importMode === 'separate_files' || importMode === 'ministry_package'"
+              accept=".zip,.rar,.7z,.tar,.gz,.tgz,.bz2,.xz,.xlsx,.xlsm,.xls"
+              multiple
               class="d-none"
               @change="onFilesSelected"
             />
@@ -445,7 +439,7 @@
               @change="onFolderSelected"
             />
 
-            <!-- Persistent Dropzone + Direct Folder Picker -->
+            <!-- Persistent Dropzone matching active tab -->
             <div
               class="ready-dropzone pa-5 rounded-xl text-center mb-4 cursor-pointer"
               :class="{ 'is-dragover': isDragOver }"
@@ -457,43 +451,49 @@
 
               <v-progress-circular v-if="parsing" indeterminate color="primary" size="36" class="mb-2" />
               <v-icon v-else size="38" color="primary" class="mb-2">
-                {{ importMode === 'ministry_package' ? 'mdi-folder-upload-outline' : (stagedModels.length ? 'mdi-file-plus-outline' : 'mdi-cloud-upload-outline') }}
+                {{ uploadTab === 'folder' ? 'mdi-folder-upload-outline' : (stagedModels.length ? 'mdi-file-plus-outline' : 'mdi-cloud-upload-outline') }}
               </v-icon>
 
               <div class="text-subtitle-2 font-weight-black">
                 {{
                   parsing
                     ? 'جاري قراءة الملفات واستخراج النصوص ودمج الصور وتدقيق النماذج...'
-                    : importMode === 'ministry_package'
-                      ? 'اختر مجلد المادة كاملاً (يحتوي PAT 1..25 مع الصور) أو اسحب ملف ZIP هنا'
+                    : uploadTab === 'folder'
+                      ? 'اختر مجلد المادة كاملاً (يحتوي PAT 1..30) أو مجلد نموذج واحد مع الصور'
                       : stagedModels.length
-                        ? (importMode === 'separate_files' ? 'انقر أو اسحب لإضافة نموذج آخر (تبقى النماذج السابقة محفوظة في السلة)' : 'انقر أو اسحب لاستبدال أو إضافة ملف Excel جديد')
-                        : 'اسحب ملفات النماذج (.xls / .xlsx / .zip) هنا أو انقر للاختيار'
+                        ? 'انقر أو اسحب لإضافة ملفات Excel أو أرشيف مضغوط (تبقى النماذج السابقة محفوظة في السلة)'
+                        : 'اسحب أرشيف مضغوط أو ملفات Excel هنا — يكتشف النوع تلقائياً'
                 }}
               </div>
 
               <div class="text-caption text-medium-emphasis mt-1">
-                يدعم صيغ <code>.xls</code> و<code>.xlsx</code> و<code>.zip</code> ومجلدات <code>PAT</code> الكاملة مع الدمج التلقائي لصور العلوم والخرائط والحفظ
+                {{
+                  uploadTab === 'folder'
+                    ? 'يدعم رفع مجلد مادة كاملة أو نموذج منفرد مع الدمج التلقائي لصور العلوم والخرائط والحفظ (مادة واحدة فقط لكل اختبار)'
+                    : 'يكتشف تلقائياً: ZIP / RAR / 7z / TAR، ملف منفرد أو عدة ملفات، متعدد الشيتات، أو شيت واحد بعمود النموذج (مادة واحدة فقط لكل اختبار)'
+                }}
               </div>
 
-              <!-- Quick Dual Picker Buttons inside Dropzone -->
+              <!-- Single Clear Primary Button matching active tab -->
               <div v-if="!parsing" class="d-flex justify-center align-center gap-2 mt-3 flex-wrap" @click.stop>
                 <custom-btn
+                  v-if="uploadTab === 'archive'"
                   type="show"
-                  label="اختيار ملف مضغوط ZIP / Excel"
-                  icon="mdi-file-excel-outline"
+                  label="اختيار ملف مضغوط أو Excel"
+                  icon="mdi-folder-zip-outline"
                   color="info"
                   variant="flat"
                   class="font-weight-bold ready-primary-btn"
                   :click="triggerExcelPicker"
                 />
                 <custom-btn
+                  v-else
                   type="show"
-                  label="اختيار مجلد المادة (PATs)"
+                  label="اختيار مجلد المادة أو النموذج"
                   icon="mdi-folder-open-outline"
-                  color="secondary"
-                  variant="outlined"
-                  class="font-weight-bold"
+                  color="primary"
+                  variant="flat"
+                  class="font-weight-bold ready-primary-btn"
                   :click="triggerFolderPicker"
                 />
               </div>
@@ -1247,6 +1247,7 @@ export default {
 
   data() {
     return {
+      uploadTab: 'archive',
       importMode: 'ministry_package',
       codePrefix: 'M',
       isDragOver: false,
@@ -1827,7 +1828,11 @@ export default {
 
     onDropzoneClick() {
       if (this.parsing) return
-      this.triggerExcelPicker()
+      if (this.uploadTab === 'folder') {
+        this.triggerFolderPicker()
+      } else {
+        this.triggerExcelPicker()
+      }
     },
 
     triggerFolderPicker() {
@@ -1857,8 +1862,8 @@ export default {
       e.target.value = ''
       if (!allFiles.length) return
 
-      // Filter client-side to only Excel + image + zip files (ignore ~$ lock files, .docx, OS junk)
-      const allowedExt = /\.(xls|xlsx|xlsm|png|jpg|jpeg|gif|bmp|webp|zip)$/i
+      // Filter client-side to only Excel + image + archive files (ignore ~$ lock files, .docx, OS junk)
+      const allowedExt = /\.(xls|xlsx|xlsm|png|jpg|jpeg|gif|bmp|webp|zip|rar|7z|tar|gz|tgz|bz2|xz)$/i
       const filtered = allFiles.filter(f => {
         const name = f.name || ''
         if (name.startsWith('~$') || name.startsWith('.')) return false
@@ -1894,7 +1899,7 @@ export default {
         if (skippedDirs.length) {
           this.notify(`تخطّى المتصفح (${skippedDirs.length}) مجلداً/ملفاً بسبب علامات اتجاه خفية (\\u200f) أو صلاحيات القراءة. يُنصح بضغط المجلد كملف ZIP.`, 'warning')
         }
-        const allowedExt = /\.(xls|xlsx|xlsm|png|jpg|jpeg|gif|bmp|webp|zip)$/i
+        const allowedExt = /\.(xls|xlsx|xlsm|png|jpg|jpeg|gif|bmp|webp|zip|rar|7z|tar|gz|tgz|bz2|xz)$/i
         const filtered = droppedEntries.filter(({ file }) => {
           const name = file.name || ''
           return !name.startsWith('~$') && !name.startsWith('.') && allowedExt.test(name)
@@ -1903,6 +1908,7 @@ export default {
           this.notify('لم يتم العثور على ملفات Excel أو صور داخل المجلد المسحوب. إذا كان المجلد يحتوي على علامات اتجاه خفية، استخدم زر «اختيار مجلد المادة (PATs)».', 'warning')
           return
         }
+        this.uploadTab = 'folder'
         this.importMode = 'ministry_package'
         await this.processFiles(filtered.map(i => i.file), null, true, filtered.map(i => i.relativePath))
         return

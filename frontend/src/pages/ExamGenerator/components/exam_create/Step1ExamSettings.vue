@@ -17,7 +17,8 @@
                         size="x-small"
                         color="error"
                         variant="tonal"
-                        class="font-weight-bold"
+                        label
+                        class="font-weight-medium"
                       >
                         {{ invalidSectionsCount }} غير مكتمل
                       </v-chip>
@@ -26,7 +27,8 @@
                         size="x-small"
                         color="primary"
                         variant="tonal"
-                        class="font-weight-bold"
+                        label
+                        class="font-weight-medium"
                       >
                         {{ activeStep1Section }} / 3
                       </v-chip>
@@ -73,7 +75,8 @@
                                 size="x-small"
                                 color="error"
                                 variant="tonal"
-                                class="font-weight-black flex-shrink-0"
+                                label
+                                class="font-weight-medium flex-shrink-0"
                               >
                                 مطلوب
                               </v-chip>
@@ -198,6 +201,46 @@
                         />
                       </template>
                     </v-row>
+
+                    <!-- Live Subject Bank Availability Summary (calm & honest before moving to Step 2) -->
+                    <v-alert
+                      v-if="hasSelectedSubject"
+                      :type="subjectStatusType"
+                      variant="tonal"
+                      density="compact"
+                      rounded="lg"
+                      class="mt-4 text-caption"
+                    >
+                      <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+                        <div class="d-flex align-center gap-2">
+                          <v-progress-circular v-if="availabilityLoading" indeterminate size="14" width="2" />
+                          <span v-if="availabilityLoading">جاري فحص وحدات ورصيد بنك الأسئلة لهذه المادة...</span>
+                          <span v-else-if="subjectUnitsCount === 0">
+                            لا توجد وحدات دراسية مسجّلة لهذه المادة في الصف المحدد — أضف الوحدات أولاً أو اختر مادة أخرى.
+                          </span>
+                          <span v-else-if="subjectTotalApproved === 0">
+                            توجد <strong>{{ subjectUnitsCount }}</strong> وحدات، لكن <strong>0 سؤال معتمد</strong> في بنك الأسئلة لهذه المادة حالياً.
+                          </span>
+                          <span v-else>
+                            الرصيد المتاح: <strong>{{ subjectUnitsCount }}</strong> وحدة • <strong>{{ subjectTotalApproved }}</strong> سؤال معتمد
+                            <template v-if="Number(exam.questionsCount) > subjectTotalApproved">
+                              — عدد الأسئلة المطلوب (<strong>{{ exam.questionsCount }}</strong>) يتجاوز المتاح في البنك.
+                            </template>
+                          </span>
+                        </div>
+                        <div v-if="!availabilityLoading && subjectTotalApproved > 0" class="d-flex align-center gap-1 flex-wrap">
+                          <v-chip size="x-small" variant="tonal" label color="success" class="font-weight-medium font-mono">
+                            سهل: {{ bankAvailability?.byDifficulty?.easy ?? 0 }}
+                          </v-chip>
+                          <v-chip size="x-small" variant="tonal" label color="warning" class="font-weight-medium font-mono">
+                            متوسط: {{ bankAvailability?.byDifficulty?.medium ?? 0 }}
+                          </v-chip>
+                          <v-chip size="x-small" variant="tonal" label color="error" class="font-weight-medium font-mono">
+                            صعب: {{ bankAvailability?.byDifficulty?.hard ?? 0 }}
+                          </v-chip>
+                        </div>
+                      </div>
+                    </v-alert>
                   </div>
 
                   <!-- Section 2: Technical Details & Capacity -->
@@ -226,8 +269,10 @@
                           rounded="lg"
                           hide-details="auto"
                           :min="5"
-                          :max="100"
-                          :rules="[v => (!!v && Number(v) >= 5 && Number(v) <= 100) || 'مطلوب (بين 5 و 100 سؤال)']"
+                          :max="effectiveMaxQuestions"
+                          :hint="hasSelectedSubject && subjectTotalApproved > 0 ? `المتاح المعتمد في البنك لهذه المادة: ${subjectTotalApproved} سؤال` : ''"
+                          persistent-hint
+                          :rules="questionsCountRules"
                           prepend-inner-icon="mdi-counter"
                         />
                       </v-col>
@@ -369,7 +414,7 @@
                                   <div>
                                     <div class="d-flex align-center gap-2">
                                       <span class="font-weight-black text-subtitle-1 text-high-emphasis">{{ group.name || ('المجموعة ' + (gIdx + 1)) }}</span>
-                                      <v-chip size="small" color="primary" variant="flat" class="font-weight-black">
+                                      <v-chip size="small" color="primary" variant="tonal" label class="font-weight-medium">
                                         {{ group.count }} {{ group.count === 1 ? 'نموذج' : group.count === 2 ? 'نموذجان' : 'نماذج' }}
                                       </v-chip>
                                     </div>
@@ -379,7 +424,7 @@
                               </div>
 
                               <div class="d-flex align-center gap-2 flex-wrap">
-                                <v-chip size="small" :color="difficultyColor(group.difficulty_profile)" variant="tonal" class="font-weight-bold">
+                                <v-chip size="small" :color="difficultyColor(group.difficulty_profile)" variant="tonal" label class="font-weight-medium">
                                   <v-icon start size="14">mdi-speedometer</v-icon>
                                   {{ difficultyLabel(group.difficulty_profile) }}
                                 </v-chip>
@@ -387,7 +432,8 @@
                                   size="small"
                                   :color="(group.questions_variation || 'same_scrambled') === 'different_questions' ? 'secondary' : 'primary'"
                                   variant="tonal"
-                                  class="font-weight-bold"
+                                  label
+                                  class="font-weight-medium"
                                 >
                                   <v-icon start size="14">
                                     {{ (group.questions_variation || 'same_scrambled') === 'different_questions' ? 'mdi-layers-triple' : 'mdi-shuffle-variant' }}
@@ -460,7 +506,8 @@
                                 size="x-small"
                                 :color="(group.questions_variation || 'same_scrambled') === 'different_questions' ? 'secondary' : 'primary'"
                                 variant="tonal"
-                                class="font-weight-bold"
+                                label
+                                class="font-weight-medium"
                               >
                                 {{ (group.questions_variation || 'same_scrambled') === 'different_questions' ? 'أسئلة مستقلة لكل نموذج' : 'نفس الأسئلة (خلط وترتيب)' }}
                               </v-chip>
@@ -551,7 +598,8 @@
                                   size="small"
                                   :color="groupDiffTotal(group) === 100 ? 'success' : 'warning'"
                                   variant="tonal"
-                                  class="font-weight-bold"
+                                  label
+                                  class="font-weight-medium"
                                 >
                                   الإجمالي: {{ groupDiffTotal(group) }}% / 100%
                                 </v-chip>
@@ -563,7 +611,7 @@
                                 <div class="pa-3 rounded-lg border-subtle h-100 d-flex flex-column justify-space-between">
                                   <div class="d-flex align-center justify-space-between mb-2">
                                     <span class="text-caption font-weight-bold">{{ diff.label }}</span>
-                                    <v-chip size="x-small" :color="diff.color" variant="flat" class="font-weight-black">
+                                    <v-chip size="x-small" :color="diff.color" variant="tonal" label class="font-weight-medium">
                                       {{ Math.round(group.difficulty_distribution[diff.key] || 0) }}%
                                     </v-chip>
                                   </div>
@@ -617,10 +665,10 @@
                           <div class="pa-4 rounded-xl mb-2 group-inner-section group-geo-container">
                             <div class="d-flex align-center justify-space-between mb-3 flex-wrap gap-2">
                               <span class="text-caption font-weight-bold text-medium-emphasis d-flex align-center">
-                                <v-icon size="16" class="me-1" color="deep-purple">mdi-map-marker-radius</v-icon>
+                                <v-icon size="16" class="me-1" color="secondary">mdi-map-marker-radius</v-icon>
                                 النطاق والمناطق المستهدفة حصرياً لـ {{ group.name || ('المجموعة ' + (gIdx + 1)) }}:
                               </span>
-                              <v-chip v-if="(group.scope_level || 'all') !== 'all' && group.target_ids?.length" size="x-small" color="deep-purple" variant="tonal" class="font-weight-bold">
+                              <v-chip v-if="(group.scope_level || 'all') !== 'all' && group.target_ids?.length" size="x-small" color="secondary" variant="tonal" label class="font-weight-medium">
                                 تم تحديد {{ group.target_ids.length }} منطقة
                               </v-chip>
                             </div>
@@ -755,7 +803,7 @@
                         <!-- Distinctive Visual Divider between consecutive groups -->
                         <div v-if="gIdx < modelGroups.length - 1" class="d-flex align-center justify-center my-6">
                           <div class="group-divider-line flex-grow-1"></div>
-                          <div class="group-divider-badge d-flex align-center gap-1.5 px-4 py-1.5 rounded-pill mx-3 text-caption font-weight-bold">
+                          <div class="group-divider-badge d-flex align-center gap-1.5 px-4 py-1.5 rounded-lg mx-3 text-caption font-weight-medium">
                             <v-icon size="16" color="primary">mdi-arrow-down-bold-circle-outline</v-icon>
                             <span>المجموعة التالية ({{ gIdx + 2 }})</span>
                           </div>
@@ -766,8 +814,8 @@
                         <div class="d-flex align-center justify-space-between mt-4 flex-wrap gap-2">
                           <custom-btn type="add" label="إضافة مجموعة نماذج جديدة" icon="mdi-plus" variant="tonal" color="primary"
                             class="font-weight-bold" :click="addModelGroup" />
-                          <v-chip color="info" variant="tonal" class="font-weight-bold">
-                            إجمالي عدد النماذج الإجمالي: {{ totalModelsCount }}
+                          <v-chip size="small" color="info" variant="tonal" label class="font-weight-medium">
+                            إجمالي عدد النماذج: {{ totalModelsCount }}
                           </v-chip>
                         </div>
                       </div>
@@ -780,7 +828,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { rules } from '@/utils/validations'
 import { difficultyColor, difficultyLabel } from '../../composables/examHelpers'
 
@@ -910,7 +958,55 @@ const props = defineProps({
   isGroupSchoolDisabled: {
     type: Function,
     required: true
+  },
+  bankAvailability: {
+    type: Object,
+    default: null
+  },
+  availabilityLoading: {
+    type: Boolean,
+    default: false
+  },
+  subjectUnitsCount: {
+    type: Number,
+    default: 0
   }
+})
+
+const hasSelectedSubject = computed(() => Boolean(
+  (props.exam.institution_type === 'school' && props.exam.subjectId)
+  || (props.exam.institution_type === 'university' && props.exam.semesterSubjectId)
+  || (props.exam.institution_type === 'institute' && props.exam.instituteSubjectId)
+))
+
+const subjectTotalApproved = computed(() => Number(props.bankAvailability?.totalApproved) || 0)
+const effectiveMaxQuestions = computed(() => {
+  if (hasSelectedSubject.value && !props.availabilityLoading && props.bankAvailability !== null && subjectTotalApproved.value > 0) {
+    return Math.min(100, subjectTotalApproved.value)
+  }
+  return 100
+})
+const questionsCountRules = computed(() => [
+  (v) => (!!v && Number(v) >= 5) || 'مطلوب (الحد الأدنى 5 أسئلة)',
+  (v) => {
+    const n = Number(v)
+    if (!Number.isFinite(n)) return 'أدخل رقماً صحيحاً'
+    if (n > 100) return 'الحد الأقصى للورقة الواحدة هو 100 سؤال'
+    if (hasSelectedSubject.value && !props.availabilityLoading && props.bankAvailability !== null) {
+      if (subjectTotalApproved.value === 0) return 'لا توجد أسئلة معتمدة لهذه المادة حالياً'
+      if (n > subjectTotalApproved.value) {
+        return `الحد الأقصى المتاح في بنك الأسئلة لهذه المادة هو ${subjectTotalApproved.value} سؤالاً`
+      }
+    }
+    return true
+  },
+])
+
+const subjectStatusType = computed(() => {
+  if (props.availabilityLoading) return 'info'
+  if (props.subjectUnitsCount === 0 || subjectTotalApproved.value === 0) return 'warning'
+  if (Number(props.exam.questionsCount) > subjectTotalApproved.value) return 'warning'
+  return 'success'
 })
 
 defineEmits(['update:activeStep1Section'])

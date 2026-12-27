@@ -20,6 +20,7 @@
         <v-tab value="table" prepend-icon="mdi-periodic-table">الجدول الدوري (118 عنصراً)</v-tab>
         <v-tab value="builder" prepend-icon="mdi-plus-box-outline">بناء المعادلة</v-tab>
         <v-tab value="reactions" prepend-icon="mdi-flask-outline">التفاعلات الكيميائية (76)</v-tab>
+        <v-tab value="resources" prepend-icon="mdi-book-open-variant-outline">استخدامات ومصادر (أوفلاين)</v-tab>
       </v-tabs>
 
       <!-- TAB 1: FULL 118-ELEMENT PERIODIC TABLE -->
@@ -94,6 +95,8 @@
                 : { gridColumn: el.xpos + 1, gridRow: el.ypos + 1, backgroundColor: el.bg, borderColor: selectedElement && selectedElement.number === el.number ? '#0f172a' : el.border }"
               :title="`${el.number} - ${el.nameAr} (${el.nameEn})`"
               @click="selectedElement = el"
+              @mouseenter="hoveredElement = el"
+              @mouseleave="hoveredElement = null"
             >
               <span class="pt-num">{{ el.number }}</span>
               <span class="pt-sym" :style="isBw ? {} : { color: el.color }">{{ el.symbol }}</span>
@@ -102,8 +105,8 @@
           </div>
         </div>
 
-        <!-- Selected Element Inspector + Live 2D Bohr Shell SVG -->
-        <div v-if="selectedElement" class="element-inspector rounded-xl border pa-3">
+        <!-- Selected / Hovered Element Inspector + Live 2D Bohr Shell SVG + Real Photo -->
+        <div v-if="displayElement" class="element-inspector rounded-xl border pa-3">
           <v-row dense class="align-stretch">
             <v-col cols="12" md="6" class="d-flex flex-column ga-3">
               <!-- Element Header -->
@@ -111,20 +114,20 @@
                 <div
                   class="el-hero-tile d-flex flex-column align-center justify-center rounded-xl border"
                   :class="{ 'is-bw': isBw }"
-                  :style="isBw ? {} : { backgroundColor: selectedElement.bg, borderColor: selectedElement.border, color: selectedElement.color }"
+                  :style="isBw ? {} : { backgroundColor: displayElement.bg, borderColor: displayElement.border, color: displayElement.color }"
                 >
-                  <span class="text-caption">{{ selectedElement.number }}</span>
-                  <span class="text-h5 font-weight-bold lh-1">{{ selectedElement.symbol }}</span>
-                  <span class="text-caption">{{ selectedElement.atomicMass.toFixed(2) }}</span>
+                  <span class="text-caption">{{ displayElement.number }}</span>
+                  <span class="text-h5 font-weight-bold lh-1">{{ displayElement.symbol }}</span>
+                  <span class="text-caption">{{ displayElement.atomicMass.toFixed(2) }}</span>
                 </div>
                 <div class="flex-grow-1">
                   <div class="text-subtitle-1 font-weight-bold mb-1">
-                    {{ selectedElement.nameAr }} <span class="text-medium-emphasis font-weight-regular">({{ selectedElement.nameEn }})</span>
+                    {{ displayElement.nameAr }} <span class="text-medium-emphasis font-weight-regular">({{ displayElement.nameEn }})</span>
                   </div>
                   <div class="d-flex align-center flex-wrap ga-1">
-                    <v-chip size="x-small" color="info" variant="tonal" label class="font-weight-regular">{{ selectedElement.categoryAr }}</v-chip>
-                    <v-chip size="x-small" color="secondary" variant="tonal" label class="font-weight-regular">{{ selectedElement.phaseAr }}</v-chip>
-                    <v-chip size="x-small" color="secondary" variant="tonal" label class="font-weight-regular">دورة {{ selectedElement.period }} • مجموعة {{ selectedElement.group ?? '—' }}</v-chip>
+                    <v-chip size="x-small" color="info" variant="tonal" label class="font-weight-regular">{{ displayElement.categoryAr }}</v-chip>
+                    <v-chip size="x-small" color="secondary" variant="tonal" label class="font-weight-regular">{{ displayElement.phaseAr }}</v-chip>
+                    <v-chip size="x-small" color="secondary" variant="tonal" label class="font-weight-regular">دورة {{ displayElement.period }} • مجموعة {{ displayElement.group ?? '—' }}</v-chip>
                   </div>
                 </div>
               </div>
@@ -133,19 +136,19 @@
               <div class="el-stats-grid">
                 <div class="el-stat-box">
                   <span class="el-stat-lbl">البروتونات (p⁺)</span>
-                  <strong class="el-stat-val">{{ selectedElement.number }}</strong>
+                  <strong class="el-stat-val">{{ displayElement.number }}</strong>
                 </div>
                 <div class="el-stat-box">
                   <span class="el-stat-lbl">النيوترونات (n⁰)</span>
-                  <strong class="el-stat-val">{{ selectedElement.neutrons }}</strong>
+                  <strong class="el-stat-val">{{ displayElement.neutrons }}</strong>
                 </div>
                 <div class="el-stat-box">
                   <span class="el-stat-lbl">الكتلة الذرية</span>
-                  <strong class="el-stat-val">{{ selectedElement.atomicMass }}</strong>
+                  <strong class="el-stat-val">{{ displayElement.atomicMass }}</strong>
                 </div>
                 <div class="el-stat-box">
                   <span class="el-stat-lbl">السالبية</span>
-                  <strong class="el-stat-val">{{ selectedElement.electronegativity }}</strong>
+                  <strong class="el-stat-val">{{ displayElement.electronegativity }}</strong>
                 </div>
               </div>
 
@@ -153,11 +156,11 @@
               <div class="el-detail-box rounded-lg border pa-2">
                 <div class="d-flex align-center justify-space-between mb-1">
                   <span class="text-caption font-weight-bold text-medium-emphasis">التوزيع الإلكتروني</span>
-                  <span v-if="selectedElement.electronConfigShort && selectedElement.electronConfigShort !== selectedElement.electronConfig" dir="ltr" class="text-caption font-mono text-primary">
-                    {{ selectedElement.electronConfigShort }}
+                  <span v-if="displayElement.electronConfigShort && displayElement.electronConfigShort !== displayElement.electronConfig" dir="ltr" class="text-caption font-mono text-primary">
+                    {{ displayElement.electronConfigShort }}
                   </span>
                 </div>
-                <div dir="ltr" class="el-config-code font-mono text-caption">{{ selectedElement.electronConfig }}</div>
+                <div dir="ltr" class="el-config-code font-mono text-caption">{{ displayElement.electronConfig }}</div>
               </div>
 
               <!-- Energy Shells Visual Pills -->
@@ -174,7 +177,7 @@
               <div class="el-actions-grid">
                 <custom-btn type="save" label="حفظ ذرة العنصر وإدراجها" icon="mdi-image-plus-outline" color="primary" variant="flat" class="w-100" :loading="savingAtom" :click="saveBohr2DToArchive" />
                 <v-btn size="small" color="secondary" variant="tonal" rounded="lg" prepend-icon="mdi-cube-scan" class="w-100" title="يفتح نفس الذرة داخل الاستوديو ثلاثي الأبعاد لتدويرها والتقاط صورة 300 DPI" @click="openIn3DStudio">فتح في استوديو 3D</v-btn>
-                <v-btn size="small" color="secondary" variant="outlined" rounded="lg" prepend-icon="mdi-code-tags" class="w-100" @click="insertSymbol(false)">إدراج الرمز ({{ selectedElement.symbol }})</v-btn>
+                <v-btn size="small" color="secondary" variant="outlined" rounded="lg" prepend-icon="mdi-code-tags" class="w-100" @click="insertSymbol(false)">إدراج الرمز ({{ displayElement.symbol }})</v-btn>
                 <v-btn size="small" color="secondary" variant="outlined" rounded="lg" class="w-100" @click="insertSymbol(true)">رمز بالعدد الذري والكتلي</v-btn>
               </div>
             </v-col>
@@ -207,18 +210,19 @@
                   </g>
                   <circle :cx="bohrLayout.cx" :cy="bohrLayout.cy" r="34" :fill="bohrLayout.nucleusFill" />
                   <text :x="bohrLayout.cx" :y="bohrLayout.cy - 4" text-anchor="middle" fill="#ffffff" font-family="Tajawal, Arial, sans-serif" font-size="22" font-weight="700">
-                    {{ selectedElement.symbol }}
+                    {{ displayElement.symbol }}
                   </text>
                   <text :x="bohrLayout.cx" :y="bohrLayout.cy + 16" text-anchor="middle" fill="#ffffff" font-family="Tajawal, Arial, sans-serif" font-size="11" font-weight="600">
-                    {{ selectedElement.number }}p⁺ {{ selectedElement.neutrons }}n⁰
+                    {{ displayElement.number }}p⁺ {{ displayElement.neutrons }}n⁰
                   </text>
                   <text data-export-title x="320" y="438" text-anchor="middle" :fill="isDark ? '#f1f5f9' : '#0f172a'" font-family="Tajawal, Arial, sans-serif" font-size="18" font-weight="700" direction="rtl">
-                    ذرة {{ selectedElement.nameAr }} ({{ selectedElement.symbol }}) — {{ bohrLayout.distributionText }}
+                    ذرة {{ displayElement.nameAr }} ({{ displayElement.symbol }}) — {{ bohrLayout.distributionText }}
                   </text>
                 </svg>
               </div>
             </v-col>
           </v-row>
+          <ElementPhotoPropertiesCard :element="displayElement" />
         </div>
       </div>
 
@@ -230,10 +234,9 @@
       />
 
       <!-- TAB 3: OFFLINE BALANCED REACTIONS LIBRARY -->
-      <ReactionExplorerTab
-        v-else
-        @insert-text="handleInsertText"
-      />
+      <ReactionExplorerTab v-else-if="activeTab === 'reactions'" @insert-text="handleInsertText" />
+      <!-- TAB 4: OFFLINE ELEMENT USES POSTERS & WORKSHEETS (CC BY-SA 4.0) -->
+      <PeriodicResourcesTab v-else />
     </div>
 
     <template #actions>
@@ -257,6 +260,8 @@ import {
 import { svgElementToPngBlob, uploadStudioImageToArchive } from '@/utils/mediaArchiveUpload'
 import ReactionExplorerTab from '@/components/common/ReactionExplorerTab.vue'
 import ChemistryEquationBuilderTab from '@/components/common/ChemistryEquationBuilderTab.vue'
+import ElementPhotoPropertiesCard from '@/components/common/ElementPhotoPropertiesCard.vue'
+import PeriodicResourcesTab from '@/components/common/PeriodicResourcesTab.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -269,6 +274,8 @@ const loading = ref(false)
 const loadError = ref('')
 const elements = ref([])
 const selectedElement = ref(null)
+const hoveredElement = ref(null)
+const displayElement = computed(() => hoveredElement.value || selectedElement.value)
 const searchQuery = ref('')
 const categoryFilter = ref('all')
 const bohrStyle = ref('color')
@@ -304,7 +311,7 @@ const matchedNumbers = computed(() =>
 const isBw = computed(() => bohrStyle.value === 'bw')
 const theme = useTheme()
 const isDark = computed(() => Boolean(theme.global.current.value.dark))
-const bohrLayout = computed(() => computeBohr2DLayout(selectedElement.value, { isBw: isBw.value }))
+const bohrLayout = computed(() => computeBohr2DLayout(displayElement.value, { isBw: isBw.value }))
 
 function insertSymbol(withIsotope) {
   const latex = buildElementLatex(selectedElement.value, { withIsotope })
@@ -352,10 +359,7 @@ async function saveBohr2DToArchive() {
   }
 }
 
-const handleInsertText = (snippet) => {
-  emit('insert-text', snippet)
-  closeDialog()
-}
+const handleInsertText = (snippet) => { emit('insert-text', snippet); closeDialog() }
 const closeDialog = () => emit('update:modelValue', false)
 </script>
 

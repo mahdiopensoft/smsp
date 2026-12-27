@@ -15,7 +15,7 @@
             {{ exam.title || 'اختبار بدون عنوان' }}
           </div>
           <div class="d-flex align-center gap-1 mb-2">
-            <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">
+            <v-chip size="x-small" color="primary" variant="tonal" label class="font-weight-medium">
               {{ exam.institution_type === 'school' ? 'تعليم مدرسي' : exam.institution_type === 'university' ? 'تعليم جامعي' : 'تعليم مهني' }}
             </v-chip>
           </div>
@@ -36,7 +36,7 @@
             {{ exam.questionsCount }} <span class="text-caption font-weight-bold text-medium-emphasis">سؤال مطلوب</span>
           </div>
           <div class="d-flex align-center gap-1 mb-2">
-            <v-chip size="x-small" :color="exam.exclude_previously_used ? 'warning' : 'primary'" variant="tonal" class="font-weight-bold">
+            <v-chip size="x-small" :color="exam.exclude_previously_used ? 'warning' : 'primary'" variant="tonal" label class="font-weight-medium">
               <v-icon start size="12">mdi-shield-check</v-icon>
               {{ exam.exclude_previously_used ? 'مكافحة التكرار نشطة' : 'السماح بالتكرار' }}
             </v-chip>
@@ -58,7 +58,7 @@
             {{ totalModelsCount }} <span class="text-caption font-weight-bold text-medium-emphasis">نماذج فرعية</span>
           </div>
           <div class="d-flex align-center gap-1 mb-2">
-            <v-chip size="x-small" :color="modelsMode === 'advanced' ? 'warning' : 'success'" variant="tonal" class="font-weight-bold">
+            <v-chip size="x-small" :color="modelsMode === 'advanced' ? 'warning' : 'success'" variant="tonal" label class="font-weight-medium">
               {{ modelsMode === 'advanced' ? 'نمط متقدم ومناطقي' : 'نمط موحد قياسي' }}
             </v-chip>
           </div>
@@ -73,16 +73,16 @@
         <div class="kpi-cert-card pa-4 rounded-2xl border-subtle h-100">
           <div class="d-flex align-center justify-space-between mb-3">
             <span class="text-caption font-weight-bold text-medium-emphasis">النطاق والانتشار الجغرافي</span>
-            <v-avatar size="34" color="deep-purple" variant="tonal" class="rounded-lg">
+            <v-avatar size="34" color="secondary" variant="tonal" class="rounded-lg">
               <v-icon size="18">mdi-map-marker-radius</v-icon>
             </v-avatar>
           </div>
-          <div class="kpi-metric font-weight-black text-deep-purple mb-1">
+          <div class="kpi-metric font-weight-black text-secondary mb-1">
             <span v-if="modelsMode === 'uniform' || isAllGroupsAllRegions">كافة المناطق</span>
             <span v-else>{{ totalUniqueAssignedTargetsCount }} <span class="text-caption font-weight-bold text-medium-emphasis">منطقة مخصصة</span></span>
           </div>
           <div class="d-flex align-center gap-1 mb-2">
-            <v-chip size="x-small" color="deep-purple" variant="tonal" class="font-weight-bold">
+            <v-chip size="x-small" color="secondary" variant="tonal" label class="font-weight-medium">
               {{ modelsMode === 'advanced' ? 'توزيع مناطقي بالمجموعات' : 'شامل عام' }}
             </v-chip>
           </div>
@@ -112,7 +112,7 @@
           <tr v-for="(group, gIdx) in modelGroups" :key="gIdx">
             <td class="font-weight-bold">{{ group.name || ('المجموعة ' + (gIdx + 1)) }}</td>
             <td>
-              <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold font-mono">
+              <v-chip size="x-small" color="primary" variant="tonal" label class="font-weight-medium font-mono">
                 {{ getGroupVersionCodes(gIdx) }} ({{ group.count }} نماذج)
               </v-chip>
             </td>
@@ -121,7 +121,8 @@
                 size="x-small"
                 :color="(group.questions_variation || 'same_scrambled') === 'different_questions' ? 'secondary' : 'primary'"
                 variant="tonal"
-                class="font-weight-bold"
+                label
+                class="font-weight-medium"
               >
                 <v-icon start size="14">
                   {{ (group.questions_variation || 'same_scrambled') === 'different_questions' ? 'mdi-layers-triple' : 'mdi-shuffle-variant' }}
@@ -130,7 +131,7 @@
               </v-chip>
             </td>
             <td>
-              <v-chip size="x-small" :color="difficultyColor(group.difficulty_profile)" variant="tonal" class="font-weight-bold">
+              <v-chip size="x-small" :color="difficultyColor(group.difficulty_profile)" variant="tonal" label class="font-weight-medium">
                 {{ difficultyLabel(group.difficulty_profile) }}
               </v-chip>
             </td>
@@ -162,7 +163,7 @@
               <v-icon size="18" color="primary">mdi-book-open-page-variant</v-icon>
               توزيع الوحدات المعتمدة
             </h4>
-            <v-chip size="x-small" :color="modelsMode === 'advanced' ? 'warning' : 'primary'" variant="tonal" class="font-weight-bold">
+            <v-chip size="x-small" :color="modelsMode === 'advanced' ? 'warning' : 'primary'" variant="tonal" label class="font-weight-medium">
               {{ modelsMode === 'advanced' ? 'حسب المجموعات' : 'موحد' }}
             </v-chip>
           </div>
@@ -174,14 +175,14 @@
               class="d-flex align-center justify-space-between py-1 border-b-subtle"
             >
               <span class="text-caption font-weight-bold text-truncate" style="max-width: 70%;">{{ unit.name }}</span>
-              <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">{{ unit.percentage }}%</v-chip>
+              <v-chip size="x-small" color="primary" variant="tonal" label class="font-weight-medium">{{ unit.percentage }}%</v-chip>
             </div>
           </template>
           <template v-else>
             <div v-for="(group, gIdx) in modelGroups" :key="gIdx" class="py-2 border-b-subtle">
               <div class="d-flex justify-space-between text-caption font-weight-bold mb-1">
                 <span class="text-primary">{{ group.name || ('المجموعة ' + (gIdx + 1)) }} ({{ group.count }} نماذج)</span>
-                <v-chip size="x-small" :color="getGroupUnitsTotal(group) === 100 ? 'success' : 'warning'" variant="tonal">
+                <v-chip size="x-small" :color="getGroupUnitsTotal(group) === 100 ? 'success' : 'warning'" variant="tonal" label class="font-weight-medium">
                   {{ getGroupUnitsTotal(group) }}%
                 </v-chip>
               </div>
@@ -205,7 +206,7 @@
               <v-icon size="18" color="warning">mdi-speedometer</v-icon>
               توزيع الصعوبة المعتمد
             </h4>
-            <v-chip size="x-small" :color="modelsMode === 'advanced' ? 'warning' : 'primary'" variant="tonal" class="font-weight-bold">
+            <v-chip size="x-small" :color="modelsMode === 'advanced' ? 'warning' : 'primary'" variant="tonal" label class="font-weight-medium">
               {{ modelsMode === 'advanced' ? 'متقدم' : 'موحد' }}
             </v-chip>
           </div>
@@ -216,7 +217,7 @@
               class="d-flex align-center justify-space-between py-1 border-b-subtle"
             >
               <span class="text-caption font-weight-bold">{{ level.name }}</span>
-              <v-chip size="x-small" :color="level.color" variant="tonal" class="font-weight-bold">
+              <v-chip size="x-small" :color="level.color" variant="tonal" label class="font-weight-medium">
                 {{ Math.round((Number(exam.questionsCount) || 0) * (level.percentage || 0) / 100) }} ({{ level.percentage }}%)
               </v-chip>
             </div>
@@ -225,12 +226,12 @@
             <div v-for="(group, gIdx) in modelGroups" :key="gIdx" class="py-2 border-b-subtle">
               <div class="d-flex justify-space-between text-caption font-weight-bold mb-1">
                 <span>{{ group.name || ('المجموعة ' + (gIdx + 1)) }} ({{ difficultyLabel(group.difficulty_profile) }})</span>
-                <v-chip size="x-small" color="primary" variant="tonal">{{ group.count }} نماذج</v-chip>
+                <v-chip size="x-small" color="primary" variant="tonal" label class="font-weight-medium">{{ group.count }} نماذج</v-chip>
               </div>
               <div class="d-flex gap-1">
-                <v-chip size="x-small" color="success" variant="tonal">سهل {{ group.difficulty_distribution?.easy }}%</v-chip>
-                <v-chip size="x-small" color="warning" variant="tonal">متوسط {{ group.difficulty_distribution?.medium }}%</v-chip>
-                <v-chip size="x-small" color="error" variant="tonal">صعب {{ group.difficulty_distribution?.hard }}%</v-chip>
+                <v-chip size="x-small" color="success" variant="tonal" label class="font-weight-medium">سهل {{ group.difficulty_distribution?.easy }}%</v-chip>
+                <v-chip size="x-small" color="warning" variant="tonal" label class="font-weight-medium">متوسط {{ group.difficulty_distribution?.medium }}%</v-chip>
+                <v-chip size="x-small" color="error" variant="tonal" label class="font-weight-medium">صعب {{ group.difficulty_distribution?.hard }}%</v-chip>
               </div>
             </div>
           </template>
@@ -252,7 +253,7 @@
                 class="d-flex align-center justify-space-between py-0.5 text-caption"
               >
                 <span class="text-caption">{{ type.shortName || type.name }}</span>
-                <v-chip size="x-small" :color="type.color" variant="tonal" class="font-weight-bold">
+                <v-chip size="x-small" :color="type.color" variant="tonal" label class="font-weight-medium">
                   {{ Math.round((Number(exam.questionsCount) || 0) * (type.percentage || 0) / 100) }} ({{ type.percentage }}%)
                 </v-chip>
               </div>
@@ -265,7 +266,7 @@
               class="d-flex align-center justify-space-between py-1 border-b-subtle"
             >
               <span class="text-caption font-weight-bold">{{ type.shortName || type.name }}</span>
-              <v-chip size="x-small" :color="type.color" variant="tonal" class="font-weight-bold">
+              <v-chip size="x-small" :color="type.color" variant="tonal" label class="font-weight-medium">
                 {{ Math.round((Number(exam.questionsCount) || 0) * (type.percentage || 0) / 100) }} ({{ type.percentage }}%)
               </v-chip>
             </div>
