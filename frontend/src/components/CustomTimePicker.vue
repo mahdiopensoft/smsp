@@ -39,7 +39,24 @@
         <v-card class="v-time-picker-card" border="0">
           <div class="v-time-picker-header">
             <div class="d-flex align-center justify-space-between w-100 flex-row-reverse">
-              <div class="header-sub-text">{{ periodLabel }}</div>
+              <div class="ampm-toggle" role="group" aria-label="صباحاً أو مساءً">
+                <button
+                  type="button"
+                  class="ampm-btn"
+                  :class="{ active: draftPeriod === 'AM' }"
+                  @click="setPeriod('AM')"
+                >
+                  صباحاً
+                </button>
+                <button
+                  type="button"
+                  class="ampm-btn"
+                  :class="{ active: draftPeriod === 'PM' }"
+                  @click="setPeriod('PM')"
+                >
+                  مساءً
+                </button>
+              </div>
               <div class="header-time-text header-text-active" dir="ltr">
                 {{ draftFormatted }}
               </div>
@@ -53,13 +70,13 @@
                   <div class="time-column-label">ساعة</div>
                   <div ref="hourScroller" class="modern-time-scroller" @scroll.passive="handleScroll($event, 'hour')">
                     <div
-                      v-for="h in 24"
+                      v-for="h in 12"
                       :key="h"
                       class="time-item"
-                      :class="{ active: draftHour === h - 1 }"
-                      @click="selectTimeItem('hour', h - 1)"
+                      :class="{ active: draftHour12 === h }"
+                      @click="selectTimeItem('hour', h)"
                     >
-                      {{ pad(h - 1) }}
+                      {{ pad(h) }}
                     </div>
                   </div>
                 </div>
@@ -120,11 +137,26 @@ const activatorRef = ref(null);
 const showPicker = ref(false);
 const hourScroller = ref(null);
 const minuteScroller = ref(null);
-const draftHour = ref(8);
+const draftHour12 = ref(8);
+const draftPeriod = ref("AM");
 const draftMinute = ref(0);
 let scrollTimer = null;
 
 const pad = (n) => String(n).padStart(2, "0");
+
+function toHour24(h12, period) {
+  const normalized = Math.min(12, Math.max(1, Number(h12) || 12));
+  if (period === "AM") return normalized === 12 ? 0 : normalized;
+  return normalized === 12 ? 12 : normalized + 12;
+}
+
+function fromHour24(h24) {
+  const h = Math.min(23, Math.max(0, Number(h24) || 0));
+  return {
+    hour12: h % 12 === 0 ? 12 : h % 12,
+    period: h < 12 ? "AM" : "PM",
+  };
+}
 
 function parseTime(val) {
   if (!val || typeof val !== "string") return null;
@@ -146,21 +178,24 @@ const displayValue = computed(() => {
   return parsed ? formatArabicTime(parsed.h, parsed.m) : "";
 });
 
-const draftFormatted = computed(() => `${pad(draftHour.value)}:${pad(draftMinute.value)}`);
-const periodLabel = computed(() => (draftHour.value < 12 ? "صباحاً" : "مساءً"));
+const draftFormatted = computed(() => `${pad(draftHour12.value)}:${pad(draftMinute.value)}`);
+
+function setPeriod(period) {
+  draftPeriod.value = period === "PM" ? "PM" : "AM";
+}
 
 function scrollToSelected() {
   const itemHeight = 48;
   nextTick(() => {
     setTimeout(() => {
-      if (hourScroller.value) hourScroller.value.scrollTop = draftHour.value * itemHeight;
+      if (hourScroller.value) hourScroller.value.scrollTop = (draftHour12.value - 1) * itemHeight;
       if (minuteScroller.value) minuteScroller.value.scrollTop = draftMinute.value * itemHeight;
     }, 40);
   });
 }
 
 function selectTimeItem(kind, val) {
-  if (kind === "hour") draftHour.value = val;
+  if (kind === "hour") draftHour12.value = val;
   else draftMinute.value = val;
   scrollToSelected();
 }
@@ -170,19 +205,22 @@ function handleScroll(event, kind) {
   clearTimeout(scrollTimer);
   scrollTimer = setTimeout(() => {
     const idx = Math.round(el.scrollTop / 48);
-    if (kind === "hour") draftHour.value = Math.min(23, Math.max(0, idx));
+    if (kind === "hour") draftHour12.value = Math.min(12, Math.max(1, idx + 1));
     else draftMinute.value = Math.min(59, Math.max(0, idx));
   }, 60);
 }
 
 function confirmSelection() {
-  emit("update:modelValue", `${pad(draftHour.value)}:${pad(draftMinute.value)}:00`);
+  const h24 = toHour24(draftHour12.value, draftPeriod.value);
+  emit("update:modelValue", `${pad(h24)}:${pad(draftMinute.value)}:00`);
   showPicker.value = false;
 }
 
 function selectNowAndConfirm() {
   const now = new Date();
-  draftHour.value = now.getHours();
+  const { hour12, period } = fromHour24(now.getHours());
+  draftHour12.value = hour12;
+  draftPeriod.value = period;
   draftMinute.value = now.getMinutes();
   confirmSelection();
 }
@@ -195,10 +233,13 @@ watch(showPicker, (open) => {
   if (!open) return;
   const parsed = parseTime(props.modelValue);
   if (parsed) {
-    draftHour.value = parsed.h;
+    const { hour12, period } = fromHour24(parsed.h);
+    draftHour12.value = hour12;
+    draftPeriod.value = period;
     draftMinute.value = parsed.m;
   } else {
-    draftHour.value = 8;
+    draftHour12.value = 8;
+    draftPeriod.value = "AM";
     draftMinute.value = 0;
   }
   scrollToSelected();
@@ -217,6 +258,9 @@ watch(showPicker, (open) => {
 .v-time-picker-header { position: relative; padding: 18px 22px; color: #fff; background: linear-gradient(135deg, rgb(var(--v-theme-primary)) 0%, var(--color-primary-darken, rgb(var(--v-theme-primary))) 100%) !important; }
 .v-time-picker-header::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at top right, rgba(255, 255, 255, 0.15) 0%, transparent 70%); pointer-events: none; }
 .header-sub-text { font-size: 0.85rem; font-weight: 700; opacity: 0.85; }
+.ampm-toggle { position: relative; z-index: 1; display: inline-flex; gap: 4px; background: rgba(255, 255, 255, 0.16); padding: 3px; border-radius: 10px; }
+.ampm-btn { border: none; background: transparent; color: rgba(255, 255, 255, 0.85); font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 7px; cursor: pointer; transition: all 0.15s ease; }
+.ampm-btn.active { background: #fff; color: rgb(var(--v-theme-primary)); }
 .header-time-text { font-size: 1.75rem; font-weight: 700; opacity: 1; letter-spacing: 1px; }
 .timepicker-container { padding: 16px; }
 .time-view { height: 240px; display: flex; align-items: center; justify-content: center; background: var(--color-surface, rgb(var(--v-theme-surface))); overflow: hidden; }

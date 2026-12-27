@@ -58,7 +58,7 @@
                 v-model="selectedSchoolId"
                 name="Organization"
                 :objects="schoolsObjects"
-                label="المدرسة / المركز الامتحاني"
+                label="المركز الامتحاني"
                 placeholder="اختر مركز أو أكثر..."
                 cols="12"
                 multiple
@@ -184,7 +184,7 @@
             </v-tab>
             <v-tab value="schools" class="font-weight-bold">
               <v-icon start size="18">{{ institutionType === 'university' ? 'mdi-domain' : (institutionType === 'institute' ? 'mdi-tools' : 'mdi-school-outline') }}</v-icon>
-              {{ institutionType === 'university' ? 'الجامعات والكليات' : (institutionType === 'institute' ? 'المعاهد والمراكز' : 'المراكز الامتحانية والمدارس') }} ({{ filteredSchoolsTable.length }})
+              {{ institutionType === 'university' ? 'الجامعات والكليات' : (institutionType === 'institute' ? 'المعاهد والمراكز' : 'المراكز الامتحانية') }} ({{ filteredSchoolsTable.length }})
             </v-tab>
             <v-tab value="exams" class="font-weight-bold">
               <v-icon start size="18">mdi-file-document-check-outline</v-icon>
@@ -1087,7 +1087,7 @@ export default {
       ],
 
       schoolMasterHeaders: [
-        { title: "المدرسة / المركز الامتحاني", key: "name", sortable: true, align: "start", width: "320px", minWidth: "280px" },
+        { title: "المركز الامتحاني", key: "name", sortable: true, align: "start", width: "320px", minWidth: "280px" },
         { title: "نوع المؤسسة", key: "institution_type", sortable: true, align: "center", width: "105px" },
         { title: "المحافظة والمديرية", key: "directorate_name", sortable: true, align: "center", width: "170px" },
         { title: "المادة الدراسية", key: "subject_name", sortable: true, align: "center", width: "160px" },
@@ -1658,15 +1658,27 @@ export default {
         if (dirIds.length > 0) schoolParams.directorate_id = dirIds.join(',')
         if (schoolIds.length > 0) schoolParams.school_id = schoolIds.join(',')
 
+        const loadErrors = []
+        const trackErr = (label, err) => {
+          console.error(`OMRSubmissions load failed (${label}):`, err)
+          loadErrors.push(label)
+          return { data: { results: [] } }
+        }
         const [allOfficesRes, officesRes, directoratesRes, schoolsRes, examsRes] = await Promise.all([
           (!this.allOfficesList || !this.allOfficesList.length)
-            ? gradebookAPI.getByOffice(baseParams).catch(() => ({ data: { results: [] } }))
+            ? gradebookAPI.getByOffice(baseParams).catch((e) => trackErr('مكاتب المحافظات', e))
             : Promise.resolve({ data: { results: this.allOfficesList } }),
-          gradebookAPI.getByOffice(officeParams).catch(() => ({ data: { results: [] } })),
-          gradebookAPI.getByDirectorate(dirParams).catch(() => ({ data: { results: [] } })),
-          gradebookAPI.getBySchool(schoolParams).catch(() => ({ data: { results: [] } })),
-          gradebookAPI.list(schoolParams).catch(() => ({ data: { results: [] } }))
+          gradebookAPI.getByOffice(officeParams).catch((e) => trackErr('المكاتب المفلترة', e)),
+          gradebookAPI.getByDirectorate(dirParams).catch((e) => trackErr('المديريات', e)),
+          gradebookAPI.getBySchool(schoolParams).catch((e) => trackErr('المراكز الامتحانية', e)),
+          gradebookAPI.list(schoolParams).catch((e) => trackErr('الاختبارات', e))
         ])
+        if (loadErrors.length && this.$alert) {
+          this.$alert('error', {
+            title: 'تعذر تحميل بعض بيانات سجل أوراق الإجابة',
+            message: `فشل جلب: ${loadErrors.join('، ')}. يرجى التحقق من الخادم وإعادة المحاولة.`,
+          })
+        }
         if (!this.allOfficesList || !this.allOfficesList.length) {
           this.allOfficesList = allOfficesRes.data?.results || []
         }
@@ -1945,7 +1957,10 @@ export default {
         this.selectedExamObj = null
       }
       this.currentView = 'detail'
-      await this.fetchSubmissionsRoster({ params: { page: 1, page_size: 15, school_id: item.id, school: item.name } })
+      const rosterParams = item.is_exam_center
+        ? { page: 1, page_size: 15, exam_center_id: item.exam_center_id || item.id, center: item.name }
+        : { page: 1, page_size: 15, school_id: item.id, school: item.name }
+      await this.fetchSubmissionsRoster({ params: rosterParams })
     },
 
     async openExamSubmissions(item) {

@@ -401,151 +401,24 @@ class OMRVerificationMVS(AllMVS):
 
     @action(detail=False, methods=['get'], url_path='by-school')
     def by_school(self, request):
-        """
-        تجميع إحصائيات المطابقة والتحقق حسب المدارس والمراكز الامتحانية (المستوى 50) والجامعات والمعاهد.
-        """
-        search = request.query_params.get('search', '').strip()
-        office_id = request.query_params.get('office_id') or request.query_params.get('office')
-        off_ids = [int(x) for x in str(office_id).split(',') if x.strip().isdigit()] if (office_id and office_id != 'all') else []
-        dir_id = request.query_params.get('directorate_id') or request.query_params.get('directorate')
-        dir_ids = [int(x) for x in str(dir_id).split(',') if x.strip().isdigit()] if (dir_id and dir_id != 'all') else []
-        school_id = request.query_params.get('school_id') or request.query_params.get('school')
-        sch_ids = [int(x) for x in str(school_id).split(',') if x.strip().isdigit()] if (school_id and school_id != 'all') else []
-        subj_filter = request.query_params.get('subject') or request.query_params.get('subject_id')
-        institution_type = request.query_params.get('institution_type')
-
-        regs_qs = StudentExamRegistration.objects.filter(
-            is_deleted=False, 
-            examVersion__exam__is_deleted=False,
-            student_profile__organization__isnull=False
+        """تجميع إحصائيات المطابقة والتحقق حسب المراكز الامتحانية الفعلية (ExamCenter)."""
+        from omr.services.center_aggregation_service import (
+            aggregate_verification_by_center,
+            filter_regs_by_hierarchy,
         )
-        if institution_type and institution_type != 'all':
-            regs_qs = regs_qs.filter(examVersion__exam__institution_type=institution_type)
-        if off_ids:
-            core_offs = CoreOrg.objects.filter(id__in=off_ids, company_level=30)
-            gov_names = [co.name_ar.replace('مكتب التربية والتعليم - ', '').strip() for co in core_offs]
-            child_dirs = CoreOrg.objects.filter(company_level=40, fk_parent_organization__in=off_ids, is_deleted=False)
-            child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization__in=child_dirs.values_list('id', flat=True), is_deleted=False)
-            sch_names = list(child_schools.values_list('name_ar', flat=True))
-            regs_qs = regs_qs.filter(
-                Q(student_profile__directorate__fk_governorate__name_ar__in=gov_names) |
-                Q(student_profile__organization__name_ar__in=sch_names)
-            )
-        if dir_ids:
-            core_dirs = CoreOrg.objects.filter(id__in=dir_ids, company_level=40)
-            clean_dirs = [cd.name_ar.replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip() for cd in core_dirs]
-            child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization__in=dir_ids, is_deleted=False)
-            sch_names = list(child_schools.values_list('name_ar', flat=True))
-            regs_qs = regs_qs.filter(
-                Q(student_profile__directorate__name_ar__in=clean_dirs) |
-                Q(student_profile__organization__name_ar__in=sch_names)
-            )
-        if sch_ids:
-            regs_qs = regs_qs.filter(student_profile__organization_id__in=sch_ids)
-        if search:
-            regs_qs = regs_qs.filter(student_profile__organization__name_ar__icontains=search)
-        if subj_filter and subj_filter != 'all':
-            if str(subj_filter).isdigit():
-                regs_qs = regs_qs.filter(examVersion__exam__subject_id=int(subj_filter))
-            else:
-                regs_qs = regs_qs.filter(Q(examVersion__exam__subject__name_ar__icontains=subj_filter) | Q(examVersion__exam__subject__name_en__icontains=subj_filter))
-
-        schools_agg = regs_qs.values(
-            'student_profile__organization_id',
-            'student_profile__organization__name_ar',
-            'student_profile__organization__type_of_main_system',
-            'student_profile__organization__company_level',
-        ).annotate(
-            total_students=Count('id', distinct=True),
-            exams_count=Count('examVersion__exam_id', distinct=True)
-        ).order_by('-total_students')[:100]
-
-        org_ids = [s['student_profile__organization_id'] for s in schools_agg]
-        subs_qs = Submission.objects.filter(
+        base_qs = StudentExamRegistration.objects.filter(
             is_deleted=False,
-            registration__in=regs_qs,
-            registration__student_profile__organization_id__in=org_ids
+            examVersion__exam__is_deleted=False,
         )
-        scanned_reg_ids = set(subs_qs.values_list('registration_id', flat=True).distinct())
-        subs_scanned = dict(
-            subs_qs.values('registration__student_profile__organization_id')
-            .annotate(cnt=Count('registration_id', distinct=True))
-            .values_list('registration__student_profile__organization_id', 'cnt')
+        regs_qs, inst_type = filter_regs_by_hierarchy(
+            base_qs,
+            request,
+            CoreOrg,
+            apply_institution_filter=False,
         )
-        subs_completed = dict(
-            subs_qs.filter(status=Submission.Status.COMPLETED)
-            .values('registration__student_profile__organization_id')
-            .annotate(cnt=Count('registration_id', distinct=True))
-            .values_list('registration__student_profile__organization_id', 'cnt')
-        )
-        subs_printed = dict(
-            regs_qs.filter(
-                student_profile__organization_id__in=org_ids,
-                is_printed=True
-            ).values('student_profile__organization_id')
-            .annotate(cnt=Count('id', distinct=True))
-            .values_list('student_profile__organization_id', 'cnt')
-        )
-        subs_missing = dict(
-            regs_qs.filter(
-                student_profile__organization_id__in=org_ids,
-                is_printed=True
-            ).exclude(id__in=scanned_reg_ids)
-            .values('student_profile__organization_id')
-            .annotate(cnt=Count('id', distinct=True))
-            .values_list('student_profile__organization_id', 'cnt')
-        )
-
-        # خريطة احتياطية للمديرية والمحافظة من CoreOrg عند غيابها في ملف الطالب
-        core_school_map = {}
-        for co in CoreOrg.objects.filter(company_level=50, is_deleted=False).select_related('fk_parent_organization__fk_parent_organization'):
-            dir_org = co.fk_parent_organization
-            off_org = dir_org.fk_parent_organization if dir_org else None
-            d_clean = dir_org.name_ar.replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip() if dir_org else "—"
-            g_clean = off_org.name_ar.replace('مكتب التربية والتعليم - ', '').strip() if off_org else "—"
-            core_school_map[co.name_ar] = (d_clean, g_clean)
-
-        results = []
-        for s in schools_agg:
-            oid = s['student_profile__organization_id']
-            sch_name = s['student_profile__organization__name_ar'] or "مؤسسة غير محددة"
-            tot = s['total_students']
-            scn = subs_scanned.get(oid, 0)
-            prn = subs_printed.get(oid, 0)
-            comp = subs_completed.get(oid, 0)
-            missing = subs_missing.get(oid, 0)
-            absent = max(0, tot - scn)
-
-            # استخراج المديرية والمحافظة (مع الاحتياطي من CoreOrg)
-            one_reg = regs_qs.filter(student_profile__organization_id=oid).select_related('student_profile__directorate__fk_governorate').first()
-            d_name = one_reg.student_profile.directorate.name_ar if (one_reg and one_reg.student_profile and one_reg.student_profile.directorate) else None
-            g_name = one_reg.student_profile.directorate.fk_governorate.name_ar if (one_reg and one_reg.student_profile and one_reg.student_profile.directorate and one_reg.student_profile.directorate.fk_governorate) else None
-            if not d_name or not g_name:
-                fb_d, fb_g = core_school_map.get(sch_name, ("—", "—"))
-                d_name = d_name or fb_d
-                g_name = g_name or fb_g
-
-            from academic.utils.organization_helpers import infer_institution_type
-            results.append({
-                "id": oid,
-                "name": s['student_profile__organization__name_ar'] or "مؤسسة غير محددة",
-                "school_name": s['student_profile__organization__name_ar'] or "مؤسسة غير محددة",
-                "institution_type": infer_institution_type(
-                    sys_type=s.get('student_profile__organization__type_of_main_system'),
-                    company_level=s.get('student_profile__organization__company_level'),
-                ),
-                "directorate_name": d_name,
-                "governorate_name": g_name,
-                "exams_count": s['exams_count'],
-                "total_students": tot,
-                "printed_count": prn,
-                "scanned_count": scn,
-                "completed_count": comp,
-                "missing_count": missing,
-                "absent_count": absent,
-                "completion_rate": round((scn / max(1, tot)) * 100, 1) if tot > 0 else 0.0,
-            })
-
+        if inst_type and inst_type != 'all':
+            regs_qs = regs_qs.filter(examVersion__exam__institution_type=inst_type)
+        results = aggregate_verification_by_center(regs_qs, CoreOrg, limit=100)
         return Response({"success": True, "count": len(results), "results": results})
 
     @action(detail=False, methods=['get'], url_path='subjects')

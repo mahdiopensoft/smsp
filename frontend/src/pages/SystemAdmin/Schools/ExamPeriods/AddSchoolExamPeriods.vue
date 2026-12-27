@@ -15,8 +15,20 @@
           :attr="fieldsAttr"
         >
           <template #default="{ field }">
+            <auto-list
+              v-if="field && field.name === 'period'"
+              v-model="data.period"
+              name="ExamPeriodChoice"
+              label="الفترة"
+              placeholder="اختر الفترة"
+              cols="12"
+              :add="false"
+              :clearable="false"
+              :selected-label="data?.period_display || ''"
+              :rules="periodRules"
+            />
             <custom-time-picker
-              v-if="field && field.name === 'start_at'"
+              v-else-if="field && field.name === 'start_at'"
               v-model="data.start_at"
               label="وقت البداية"
               icon="mdi-clock-start"
@@ -58,6 +70,11 @@ export default {
     getData: Function,
   },
   computed: {
+    periodRules() {
+      return [
+        (v) => (v !== null && v !== undefined && v !== '') || 'الفترة الامتحانية مطلوبة.',
+      ];
+    },
     startAtRules() {
       return [
         () => Boolean(this.data?.start_at) || 'وقت البداية مطلوب.',

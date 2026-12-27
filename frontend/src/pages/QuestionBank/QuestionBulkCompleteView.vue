@@ -2,6 +2,7 @@
   <div class="qb-bulk-complete-page-v4">
     <!-- Filters Control Bar (Consistent with QuestionBankView) -->
     <filter-fields label="خيارات التصفية والبحث المتقدم" class="main-card border-0 pa-5 rounded-2xl mb-5">
+      <v-form ref="filterForm" @submit.prevent="applyFilters">
       <v-row dense class="align-center">
         <!-- Institution Type Selector -->
         <auto-list
@@ -12,6 +13,7 @@
           label="نوع المؤسسة التعليمية"
           icon="domain"
           :add="false"
+          :rules="[$required]"
           @update:model-value="onInstitutionTypeChange"
         />
 
@@ -203,6 +205,7 @@
           />
         </v-col>
       </v-row>
+      </v-form>
     </filter-fields>
 
     <!-- Main Data Table (Uses native custom-data-table selection & general operations delete) -->
@@ -950,6 +953,8 @@ export default {
     },
 
     async applyFilters() {
+      const validation = await this.$refs.filterForm?.validate?.()
+      if (validation && !validation.valid) return
       this.currentPage = 1
       await this.getData()
     },
@@ -974,11 +979,14 @@ export default {
       this.filterReadiness = null
       this.lastTableSearch = ''
       this.filterSectorKey += 1
-      this.applyFilters()
+      this.$refs.filterForm?.resetValidation?.()
+      this.currentPage = 1
+      this.getData()
     },
 
     // === FILTER CASCADE HANDLERS ===
     onInstitutionTypeChange() {
+      this.$refs.filterForm?.resetValidation?.()
       this.filterStage = null
       this.filterClassTrack = null
       this.filterCollege = null

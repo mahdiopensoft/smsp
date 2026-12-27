@@ -238,15 +238,27 @@ export default {
         const schoolParams = { ...dirParams }
         if (schoolIds.length > 0) schoolParams.school_id = schoolIds.join(',')
 
+        const loadErrors = []
+        const trackErr = (label, err) => {
+          console.error(`OMRHumanReview load failed (${label}):`, err)
+          loadErrors.push(label)
+          return { data: { results: [] } }
+        }
         const [allOfficesRes, officesRes, directoratesRes, schoolsRes, examsRes] = await Promise.all([
           (!this.allOfficesList || !this.allOfficesList.length)
-            ? verificationAPI.getByOffice(baseParams).catch(() => ({ data: { results: [] } }))
+            ? verificationAPI.getByOffice(baseParams).catch((e) => trackErr('مكاتب المحافظات', e))
             : Promise.resolve({ data: { results: this.allOfficesList } }),
-          verificationAPI.getByOffice(officeParams).catch(() => ({ data: { results: [] } })),
-          verificationAPI.getByDirectorate(dirParams).catch(() => ({ data: { results: [] } })),
-          verificationAPI.getBySchool(schoolParams).catch(() => ({ data: { results: [] } })),
-          verificationAPI.list(schoolParams).catch(() => ({ data: { results: [] } }))
+          verificationAPI.getByOffice(officeParams).catch((e) => trackErr('المكاتب المفلترة', e)),
+          verificationAPI.getByDirectorate(dirParams).catch((e) => trackErr('المديريات', e)),
+          verificationAPI.getBySchool(schoolParams).catch((e) => trackErr('المراكز الامتحانية', e)),
+          verificationAPI.list(schoolParams).catch((e) => trackErr('الاختبارات', e))
         ])
+        if (loadErrors.length && this.$alert) {
+          this.$alert('error', {
+            title: 'تعذر تحميل بعض بيانات المراجعة والتدقيق',
+            message: `فشل جلب: ${loadErrors.join('، ')}. يرجى التحقق من الخادم وإعادة المحاولة.`,
+          })
+        }
         if (!this.allOfficesList || !this.allOfficesList.length) {
           this.allOfficesList = allOfficesRes.data?.results || []
         }
