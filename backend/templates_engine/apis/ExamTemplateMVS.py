@@ -15,7 +15,7 @@ from templates_engine.validator import TemplateValidatorService
 class ExamTemplateMVS(AllMVS):
     queryset = ExamTemplate.objects.filter(is_deleted=False).order_by('-id')
     serializer_class = ExamTemplateSerializer
-    enable_actions = ['all', 'select', 'list', 'second_list', 'filter', 'filter_paginate', 'retrieve', 'create', 'update', 'partial_update', 'destroy']
+    enable_actions = ['all', 'select', 'list', 'second_list', 'filter', 'filter_paginate', 'retrieve', 'create', 'update', 'partial_update', 'destroy', 'disactive', 'restore']
 
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())

@@ -5,14 +5,14 @@
     <div v-if="!selectedExam">
       <!-- Filters -->
       <filter-fields :label="isReadyModelsArchive ? 'خيارات تصفية والبحث في النماذج الجاهزة' : 'خيارات تصفية والبحث في أرشيف الاختبارات'" class="main-card border-0 pa-5 rounded-2xl mb-6">
-        <v-row dense class="align-center">
+        <v-form ref="filterForm" class="w-100"><v-row dense class="align-center">
           <!-- Institution Type Selector (مدارس / جامعات / معاهد) -->
           <auto-list
             v-model="filterInstitutionType"
             name="LocalTextOption"
             :objects="institutionTypeOptions"
             cols="3"
-            label="نوع المؤسسة التعليمية"
+            label="نوع المؤسسة التعليمية" :rules="[$required]"
             icon="domain"
             :add="false"
             @update:model-value="onInstitutionTypeChange"
@@ -169,11 +169,19 @@
               :click="resetFilters"
             />
           </v-col>
-        </v-row>
+        </v-row></v-form>
       </filter-fields>
 
       <!-- Table -->
-      <div class="main-card rounded-2xl overflow-hidden mb-8">
+      <div v-if="!hasAppliedFilter" class="main-card rounded-2xl border-subtle py-6 mb-8">
+        <v-empty-state icon="mdi-card-search-outline" :title="isReadyModelsArchive ? 'حدد نوع المؤسسة التعليمية لعرض النماذج الجاهزة' : 'حدد نوع المؤسسة التعليمية لعرض أرشيف الاختبارات'" text="اختر نوع المؤسسة التعليمية من القائمة أعلاه ثم اضغط «فلترة»." color="primary">
+          <template #actions>
+            <custom-btn v-if="!isReadyModelsArchive" type="add" label="توليد اختبار جديد" icon="mdi-plus-circle-outline" color="primary" class="font-weight-bold" :click="() => $router.push('/exams-create')" />
+            <custom-btn v-else type="add" label="رفع نماذج جاهزة جديدة" icon="mdi-file-excel-box" color="primary" class="font-weight-bold" :click="() => $router.push({ path: '/question-bank-import', query: { mode: 'ready-models' } })" />
+          </template>
+        </v-empty-state>
+      </div>
+      <div v-else class="main-card rounded-2xl overflow-hidden mb-8">
         <custom-data-table :headers="headers" :items="items" :getData="getData" :customLoading="loading"
           class="bg-transparent exam-archive-table" :hasFilter="false" :log="false" :restore="false" :showSelect="false"
           :actionList="(item) => [
@@ -1578,6 +1586,7 @@ export default {
       detailsDialog: false,
       inspectingExam: null,
       // Filters
+      hasAppliedFilter: false,
       filterInstitutionType: null,
       institutionTypeOptions: [
         { text: "تعليم مدرسي", value: "school", icon: "mdi-school" },
@@ -1673,6 +1682,10 @@ export default {
   methods: {
 
     async getData(tableParams = null) {
+      if (!this.hasAppliedFilter || !this.filterInstitutionType) {
+        this.items = { results: [], pagination: {} }
+        return this.items
+      }
       this.loading = true
       try {
         let queryParams = {}
@@ -1790,7 +1803,6 @@ export default {
       this.filterInstituteCurriculum = null
       this.filterInstituteSubject = null
       this.filterSubject = null
-      this.getData()
     },
 
     onCollegeChange() {
@@ -1803,9 +1815,16 @@ export default {
       this.filterClassTrack = null
     },
 
-    applyFilters() { this.getData() },
+    async applyFilters() {
+      const res = await this.$refs.filterForm?.validate()
+      if (res && !res.valid) return
+      const wasApplied = this.hasAppliedFilter
+      this.hasAppliedFilter = true
+      if (wasApplied) this.getData()
+    },
 
     resetFilters() {
+      this.hasAppliedFilter = false
       this.filterInstitutionType = null
       this.filterCollege = null
       this.filterDepartment = null
@@ -1822,7 +1841,8 @@ export default {
       this.filterPeriod = null
       this.filterCreationMode = null
       this.searchQuery = ''
-      this.getData()
+      this.items = { results: [], pagination: {} }
+      this.$refs.filterForm?.resetValidation()
     },
 
     editExam(item) {

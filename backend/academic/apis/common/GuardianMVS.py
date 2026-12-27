@@ -10,7 +10,7 @@ class GuardianMVS(AllMVS):
     select_serializer_fields = ['id', 'name', 'phone_number', 'identity_number']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull',
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull', 'disactive', 'restore'
     ]
     filterset_fields = {
         'identity_type': ['exact'],

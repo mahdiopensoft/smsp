@@ -17,7 +17,7 @@ class OMRTemplatesMVS(AllMVS):
     serializer_class = ExamTemplateSerializer
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'retrieve', 'filter', 'filter_paginate',
-        'create', 'update', 'partial_update', 'destroy',
+        'create', 'update', 'partial_update', 'destroy', 'disactive', 'restore'
     ]
 
     def get_queryset(self):

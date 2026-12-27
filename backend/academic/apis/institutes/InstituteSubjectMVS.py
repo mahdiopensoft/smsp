@@ -8,7 +8,7 @@ class InstituteSubjectMVS(AllMVS):
     select_serializer_fields = ['id', 'name_ar', 'subject_code', 'subject_type', 'subject_entity', 'academic_category']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update'
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'disactive', 'restore'
     ]
     filterset_fields = {
         'is_active': ['exact'],

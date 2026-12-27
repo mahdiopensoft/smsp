@@ -155,7 +155,7 @@ class ApprovalWorkflowMVS(AllMVS):
         'update',
         'destroy',
         'retrieve',
-        'partial_update',
+        'partial_update', 'disactive', 'restore'
     ]
 
     def get_queryset(self):

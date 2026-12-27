@@ -20,7 +20,7 @@ class SchoolClassTrackMVS(AllMVS):
     fields_4_search = ['level__name_ar', 'level__code', 'track__name_ar', 'track__code', 'level__stage']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull',
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull', 'disactive', 'restore'
     ]
     filterset_fields = {
         'is_active': ['exact'],

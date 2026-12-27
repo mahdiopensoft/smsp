@@ -94,7 +94,6 @@
       }"
       :hasFilter="false"
       :log="false"
-      :restore="false"
       :customLoading="loading"
     >
       <template v-slot:item-slot="{ item, key }">

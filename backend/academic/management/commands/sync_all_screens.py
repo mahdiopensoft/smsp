@@ -770,14 +770,13 @@ OMR_SCREENS = [
     {"route": "omr-submissions", "name_ar": "سجل أوراق الإجابة", "name_en": "Answer Sheets Registry", "icon": "file-document-check-outline", "order": 3, "component": "OMRSubmissionsView"},
     {"route": "omr-human-review", "name_ar": "المراجعة والتدقيق", "name_en": "Human Review & Exceptions", "icon": "account-search-outline", "order": 4, "component": "OMRHumanReviewView"},
     {"route": "omr-gradebook", "name_ar": "كشف الدرجات والرصد", "name_en": "Gradebook & Control Export", "icon": "book-education-outline", "order": 5, "component": "OMRGradebookView"},
-    {"route": "omr-template-builder", "name_ar": "مصمم قوالب التصحيح", "name_en": "OMR Template Designer", "icon": "draw-pen", "order": 6, "component": "OMRTemplateBuilderView"},
-    {"route": "omr-templates", "name_ar": "مكتبة القوالب المعيارية", "name_en": "OMR Templates Library", "icon": "card-text-outline", "order": 7, "component": "OMRTemplatesView"},
-    {"route": "omr-verification", "name_ar": "التحقق الهندسي والجودة", "name_en": "OMR Quality Verification", "icon": "shield-check-outline", "order": 8, "component": "OMRVerificationView"},
-    {"route": "omr-scanner-lab", "name_ar": "مختبر المسح التجريبي", "name_en": "OMR Scanner Lab Sandbox", "icon": "flask-outline", "order": 9, "component": "OMRScannerLabView"},
-    {"route": "omr-model-arena", "name_ar": "مختبر مقارنة نماذج الذكاء", "name_en": "OMR AI Model Arena", "icon": "scale-balance", "order": 10, "component": "OMRModelArenaView"},
-    {"route": "omr-external-calibrator", "name_ar": "معايرة أوراق الوزارة الخارجية", "name_en": "External Sheet Calibrator", "icon": "tune-variant", "order": 11, "component": "ExternalSheetCalibratorPanel", "view": "OMRTemplatesMVS"},
-    {"route": "omr-telemetry", "name_ar": "مراقبة الأداء والعتاد والذكاء", "name_en": "OMR Performance Telemetry", "icon": "speedometer", "order": 12, "component": "OMRTelemetryMonitor", "view": "OMRScannerLabMVS"},
-    {"route": "omr-full-extraction", "name_ar": "محرك الاستخراج والتكامل المباشر", "name_en": "OMR Full Extraction", "icon": "api", "order": 13, "component": "OMRFullExtractionView", "screen_type": 2},
+    {"route": "omr-templates", "name_ar": "مكتبة القوالب المعيارية", "name_en": "OMR Templates Library", "icon": "card-text-outline", "order": 6, "component": "OMRTemplatesView"},
+    {"route": "omr-verification", "name_ar": "التحقق الهندسي والجودة", "name_en": "OMR Quality Verification", "icon": "shield-check-outline", "order": 7, "component": "OMRVerificationView"},
+    {"route": "omr-scanner-lab", "name_ar": "مختبر المسح التجريبي", "name_en": "OMR Scanner Lab Sandbox", "icon": "flask-outline", "order": 8, "component": "OMRScannerLabView", "screen_type": 2},
+    {"route": "omr-model-arena", "name_ar": "مختبر مقارنة نماذج الذكاء", "name_en": "OMR AI Model Arena", "icon": "scale-balance", "order": 9, "component": "OMRModelArenaView", "screen_type": 2},
+    {"route": "omr-external-calibrator", "name_ar": "معايرة أوراق الوزارة الخارجية", "name_en": "External Sheet Calibrator", "icon": "tune-variant", "order": 10, "component": "ExternalSheetCalibratorPanel", "view": "OMRTemplatesMVS", "screen_type": 2},
+    {"route": "omr-telemetry", "name_ar": "مراقبة الأداء والعتاد والذكاء", "name_en": "OMR Performance Telemetry", "icon": "speedometer", "order": 11, "component": "OMRTelemetryMonitor", "view": "OMRScannerLabMVS", "screen_type": 2},
+    {"route": "omr-full-extraction", "name_ar": "محرك الاستخراج والتكامل المباشر", "name_en": "OMR Full Extraction", "icon": "api", "order": 12, "component": "OMRFullExtractionView", "screen_type": 2},
 ]
 
 REPORT_SCREENS = [

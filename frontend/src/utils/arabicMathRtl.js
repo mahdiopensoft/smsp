@@ -102,7 +102,11 @@ function postProcessArabicRtlContainer(container) {
 }
 
 export function renderKatexSmart(latex, { displayMode = false, forceRtl = null } = {}) {
-  const clean = (latex || '').trim()
+  // Replace MathLive internal `\placeholder` tokens with braced hollow boxes so KaTeX
+  // never renders `\placeholder` in red error text or breaks superscripts/subscripts.
+  const clean = (latex || '')
+    .replace(/\\placeholder(?:\[[^\]]*\])?(?:\{([^}]*)\})?/g, (_, inner) => (inner && inner.trim() ? inner.trim() : '{\\color{#94a3b8}{\\square}}'))
+    .trim()
   if (!clean) return ''
   const useRtl = forceRtl !== null ? Boolean(forceRtl) : isArabicRtlFormula(clean)
   // In Arabic RTL math, separate adjacent standalone single-letter variables (\mathrm{س}\mathrm{ص} → س ص)
@@ -114,12 +118,18 @@ export function renderKatexSmart(latex, { displayMode = false, forceRtl = null }
       )
       .replace(/\\mathrm\{([\u0621-\u064A])\}(?=\s*\\mathrm\{[\u0621-\u064A]\})/g, '\\mathrm{$1}\\,')
     : clean
-  const rawHtml = katex.renderToString(prepared, {
-    displayMode,
-    throwOnError: false,
-    strict: 'ignore',
-    trust: false,
-  })
+  let rawHtml = ''
+  try {
+    rawHtml = katex.renderToString(prepared, {
+      displayMode,
+      throwOnError: true,
+      strict: 'ignore',
+      trust: false,
+    })
+  } catch {
+    // Never dump raw internal LaTeX like `{\color{#94a3b8}{\square}}` on incomplete/invalid nesting
+    return '<span dir="rtl" class="katex-incomplete-hint" style="color:#b45309;font-size:13px;font-family:Tajawal,sans-serif;">المعادلة غير مكتملة أو تحتوي تداخلاً غير مدعوم — أكمل الخانات الفارغة أو اضغط «مسح».</span>'
+  }
   if (!useRtl) {
     return rawHtml
   }
@@ -169,6 +179,17 @@ export const ARABIC_KATEX_RTL_CSS = `
   .katex-arabic-rtl .katex-html .mord.text * {
     transform: none !important;
   }
+  .katex-arabic-rtl .katex-html .mord.sqrt .svg-align > .mord {
+    padding-left: 1.15em !important;
+    padding-right: 0.14em !important;
+  }
+  .katex-arabic-rtl .katex-html .mord.sqrt > .katex-root,
+  .katex-arabic-rtl .katex-html .mord.sqrt > .root {
+    margin-left: 0.48em !important;
+    margin-right: -0.36em !important;
+    position: relative;
+    top: -0.12em;
+  }
 `
 
 /**
@@ -178,8 +199,20 @@ export const ARABIC_KATEX_RTL_CSS = `
  *   and mirrored Arabic square roots / integrals!
  * - In Latin / International mode (isArabicRtl = false): classic clean Left-to-Right (LTR).
  */
+const mathFieldRtlState = new WeakMap()
+const mathFieldObservers = new WeakMap()
+
+export function disconnectMathFieldDirectionObserver(mf) {
+  const observer = mf && mathFieldObservers.get(mf)
+  if (observer) {
+    observer.disconnect()
+    mathFieldObservers.delete(mf)
+  }
+}
+
 export function syncMathFieldDirectionCss(mf, isArabicRtl = true) {
   if (!mf?.shadowRoot) return
+  mathFieldRtlState.set(mf, Boolean(isArabicRtl))
   let style = mf.shadowRoot.querySelector('style[data-arabic-bidi-fix]')
   if (!style) {
     style = document.createElement('style')
@@ -230,7 +263,9 @@ export function syncMathFieldDirectionCss(mf, isArabicRtl = true) {
     .ML__content {
       justify-content: flex-end !important;
     }
-    .ML__base {
+    /* Mirror ONLY the outermost .ML__base (just like KaTeX mirrors .katex-html once).
+       Mirroring nested .ML__base elements inside sqrt / frac / matrices double-flips them back to LTR! */
+    .ML__base:not(.ML__base .ML__base) {
       display: inline-flex !important;
       align-items: baseline;
       transform: scaleX(-1);
@@ -268,29 +303,58 @@ export function syncMathFieldDirectionCss(mf, isArabicRtl = true) {
     .ML__delim-size4,
     .ML__sqrt-sign,
     .ML__large-op,
-    .ML__small-op {
+    .ML__small-op,
+    .ML__cmr[data-rtl-mirror="1"],
+    .ML__mathit[data-rtl-mirror="1"],
+    .ML__text[data-rtl-mirror="1"] {
       transform: none !important;
+    }
+    /* Crisp breathing room around Arabic RTL parentheses & derivative prime marks */
+    .ML__open,
+    .ML__close {
+      padding: 0 0.06em !important;
+    }
+    .ML__supsub {
+      padding-inline: 0.06em !important;
     }
   `
     : ''
 
-  style.textContent = baseLtrCss + arabicRtlMirrorCss
+  const nextCss = baseLtrCss + arabicRtlMirrorCss
+  if (style.textContent !== nextCss) style.textContent = nextCss
+  if (!mathFieldObservers.has(mf) && typeof MutationObserver !== 'undefined') {
+    const observer = new MutationObserver(() => {
+      syncMathFieldDigitOrder(mf, mathFieldRtlState.get(mf) ?? false)
+    })
+    observer.observe(mf.shadowRoot, { childList: true, subtree: true, characterData: true })
+    mathFieldObservers.set(mf, observer)
+  }
   syncMathFieldDigitOrder(mf, isArabicRtl)
 }
 
 /**
- * Fixes multi-digit number reversal (e.g. "14" showing as "41") inside MathLive Arabic RTL mode
- * purely via CSS flex `order` — ZERO DOM node moves, so caret & selection stay 100% intact.
+ * Keeps directional glyphs mirrored (`.ML__cmr` parens/brackets/arrows) and fixes multi-digit
+ * number reversal (e.g. "14" showing as "41") via CSS attributes/flex `order` — zero DOM moves.
  */
 export function syncMathFieldDigitOrder(mf, isArabicRtl = true) {
   if (!mf?.shadowRoot) return
+  mf.shadowRoot.querySelectorAll('.ML__cmr, .ML__mathit, .ML__text').forEach((el) => {
+    if (el.children.length > 0) return
+    const txt = (el.textContent || '').trim()
+    const shouldMirror = isArabicRtl && Boolean(txt) && KEEP_MIRRORED_SYMBOLS.has(txt)
+    if (shouldMirror) {
+      if (el.getAttribute('data-rtl-mirror') !== '1') el.setAttribute('data-rtl-mirror', '1')
+    } else if (el.hasAttribute('data-rtl-mirror')) {
+      el.removeAttribute('data-rtl-mirror')
+    }
+  })
   mf.shadowRoot.querySelectorAll('.ML__base').forEach((base) => {
     const children = Array.from(base.children)
     if (!isArabicRtl) {
-      children.forEach((el) => { el.style.order = '' })
+      children.forEach((el) => { if (el.style.order !== '') el.style.order = '' })
       return
     }
-    children.forEach((el, idx) => { el.style.order = String(idx) })
+    const orders = children.map((_, idx) => String(idx))
     let i = 0
     while (i < children.length) {
       const isDigit = (el) => el.classList?.contains('ML__cmr') && el.children.length === 0 && /^[0-9\u0660-\u0669.]$/.test((el.textContent || '').trim())
@@ -298,12 +362,11 @@ export function syncMathFieldDigitOrder(mf, isArabicRtl = true) {
       let j = i
       while (j + 1 < children.length && isDigit(children[j + 1])) j++
       if (j > i) {
-        for (let k = 0; k <= j - i; k++) {
-          children[i + k].style.order = String(j - k)
-        }
+        for (let k = 0; k <= j - i; k++) orders[i + k] = String(j - k)
       }
       i = j + 1
     }
+    children.forEach((el, idx) => { if (el.style.order !== orders[idx]) el.style.order = orders[idx] })
   })
 }
 

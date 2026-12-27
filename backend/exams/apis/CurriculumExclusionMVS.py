@@ -55,7 +55,7 @@ class CurriculumExclusionMVS(AllMVS):
     serializer_class = CurriculumExclusionSerializer
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update'
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'disactive', 'restore'
     ]
 
     filterset_fields = {
@@ -325,12 +325,66 @@ class CurriculumExclusionMVS(AllMVS):
         return Response({
             'success': True,
             'academic_year_id': year_id,
+            'has_existing_exclusions': bool(excluded_units_map or excluded_lessons_map),
             'units_count': len(units),
             'excluded_units_count': excluded_units_count,
             'total_lessons_count': total_lessons_count,
             'excluded_lessons_count': excluded_lessons_count,
             'tree': tree
         })
+
+    def _extract_id_list(self, request, kwargs):
+        raw = request.data
+        if isinstance(raw, list):
+            return raw
+        if isinstance(raw, dict) and isinstance(raw.get('ids'), list):
+            return raw['ids']
+        if kwargs.get('pk') and str(kwargs['pk']).isdigit():
+            return [int(kwargs['pk'])]
+        return [raw] if str(raw).isdigit() else []
+
+    def destroy(self, request, *args, **kwargs):
+        """Delete a grouped exclusion row by expanding to all sibling records (preserving `is_active` for clean core restore)."""
+        from OpenSoftCoreV41.utils.helpers.exceptions import PermissionDeniedException, ErrorMessages
+        from OpenSoftCoreV41.utils.helpers.exceptions.response_handler import ResponseHandler
+        from OpenSoftCoreV41.utils.services.deletion_service_for_api import DeletionService
+        from exams.services.curriculum_exclusion_service import expand_exclusion_group_ids
+
+        if 'destroy' not in getattr(self, 'enable_actions', []):
+            raise PermissionDeniedException(message=str(ErrorMessages.OPERATION_NOT_ALLOWED))
+
+        expanded_ids = expand_exclusion_group_ids(self._extract_id_list(request, kwargs))
+        if not expanded_ids:
+            return super().destroy(request, *args, **kwargs)
+
+        with transaction.atomic():
+            mgr = self.__class__.queryset.model.objects
+            qs = mgr.all_objects() if hasattr(mgr, 'all_objects') else mgr.all()
+            result = DeletionService.delete_bulk_objects(queryset=qs, ids_to_delete=expanded_ids, force_delete=False)
+        return ResponseHandler._create_response(data=result["data"], status_code=result["status"])
+
+    @action(detail=False, methods=['get'], url_path='grouped')
+    def grouped(self, request):
+        """Return curriculum exclusions grouped into one summary row per subject & academic year."""
+        from exams.services.curriculum_exclusion_service import build_grouped_exclusions_response
+
+        qs = self.get_queryset()
+        page = request.query_params.get('page', 1)
+        page_size = request.query_params.get('page_size') or request.query_params.get('perPage') or 10
+        return Response(build_grouped_exclusions_response(qs, page=page, page_size=page_size))
+
+    @action(detail=False, methods=['post'], url_path='toggle-group-active')
+    def toggle_group_active(self, request):
+        """Toggle `is_active` for all exclusion rows of a grouped subject entry."""
+        from exams.services.curriculum_exclusion_service import toggle_grouped_exclusions_active
+
+        raw_active = request.data.get('is_active')
+        next_active = raw_active if isinstance(raw_active, bool) else str(raw_active).strip().lower() in ('1', 'true', 'yes')
+        try:
+            res = toggle_grouped_exclusions_active(request.data.get('exclusion_ids') or [], next_active)
+            return Response(res)
+        except ValueError as exc:
+            return Response({"success": False, "message": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
     @action(detail=True, methods=['post'], url_path='toggle-active')
     def toggle_active(self, request, pk=None):
@@ -357,11 +411,19 @@ class CurriculumExclusionMVS(AllMVS):
     @action(detail=False, methods=['post'], url_path='batch-sync')
     def batch_sync(self, request):
         """Atomically synchronizes curriculum exclusions for a given subject & year."""
-        from exams.services.curriculum_exclusion_service import sync_curriculum_exclusions_batch
+        from exams.services.curriculum_exclusion_service import (
+            DuplicateExclusionError,
+            sync_curriculum_exclusions_batch,
+        )
 
         try:
             result = sync_curriculum_exclusions_batch(request.data, request.user)
             return Response(result)
+        except DuplicateExclusionError as exc:
+            return Response(
+                {"success": False, "code": "DUPLICATE_NO_CHANGES", "message": str(exc)},
+                status=status.HTTP_409_CONFLICT,
+            )
         except ValueError as exc:
             return Response({"success": False, "message": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as exc:

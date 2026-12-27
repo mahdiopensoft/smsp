@@ -10,7 +10,7 @@ class InstituteCurriculumSubjectMVS(AllMVS):
     select_serializer_fields = ['id', 'curriculum_id', 'subject_id', 'level_id', 'semester_id', 'is_ministerial_exam']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update'
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'disactive', 'restore'
     ]
     filterset_fields = {
         'is_active': ['exact'],

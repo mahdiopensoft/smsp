@@ -499,6 +499,34 @@
               </div>
             </div>
 
+            <!-- Saved Batch Success Banner (stays on screen so user can upload next subject) -->
+            <v-alert
+              v-if="lastSavedExam"
+              type="success"
+              variant="tonal"
+              density="compact"
+              closable
+              rounded="lg"
+              class="mb-3 text-caption"
+              @click:close="lastSavedExam = null"
+            >
+              <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+                <span>
+                  تم حفظ <strong>({{ lastSavedExam.count }})</strong> نموذجاً بنجاح لـ <strong>«{{ lastSavedExam.title }}»</strong> — يمكنك الآن رفع مادة أخرى مباشرةً.
+                </span>
+                <v-btn
+                  size="x-small"
+                  color="success"
+                  variant="outlined"
+                  rounded="lg"
+                  prepend-icon="mdi-open-in-new"
+                  @click="$router.push({ path: '/exams-models', query: { examId: lastSavedExam.id } })"
+                >
+                  عرض النماذج
+                </v-btn>
+              </div>
+            </v-alert>
+
             <!-- Rejected Foreign / Invalid Files Alerts -->
             <v-alert
               v-for="(rf, idx) in rejectedFiles"
@@ -775,18 +803,29 @@
 
           <!-- Action Footer -->
           <div class="d-flex align-center justify-space-between flex-wrap gap-3 pt-4 border-t">
-            <custom-btn
-              type="show"
-              label="تفريغ السلة"
-              icon="mdi-delete-sweep-outline"
-              color="error"
-              variant="text"
-              v-if="stagedModels.length"
-              class="font-weight-bold"
-              :click="clearQueue"
-            />
-            <div v-else class="text-caption text-medium-emphasis">
-              بانتظار رفع ملف أو أكثر من نماذج الإكسل...
+            <div class="d-flex align-center gap-2 flex-wrap">
+              <custom-btn
+                type="show"
+                label="تفريغ السلة"
+                icon="mdi-delete-sweep-outline"
+                color="error"
+                variant="text"
+                v-if="stagedModels.length"
+                class="font-weight-medium"
+                :click="clearQueue"
+              />
+              <custom-btn
+                type="show"
+                label="تصفير الكل"
+                icon="mdi-restart"
+                color="secondary"
+                variant="outlined"
+                class="font-weight-medium"
+                :click="resetAll"
+              />
+              <span v-if="!stagedModels.length" class="text-caption text-medium-emphasis">
+                بانتظار رفع ملف أو مجلد نماذج...
+              </span>
             </div>
 
             <div class="d-flex align-center gap-3 ms-auto flex-wrap">
@@ -1276,6 +1315,7 @@ export default {
 
       stagedModels: [],
       stagedAuxiliaryAssets: [],
+      lastSavedExam: null,
       localAppendExamId: null,
       appendExamDetails: null,
       existingDraftMatches: [],
@@ -2249,6 +2289,36 @@ export default {
       }
     },
 
+    resetAll() {
+      this.clearQueue()
+      this.lastSavedExam = null
+      this.existingDraftMatches = []
+      this.existingDbVersions = []
+      this.autoFilledTitle = false
+      this.autoFilledTotalMarks = false
+      this.meta = {
+        institution_type: this.meta.institution_type || 'school',
+        year: null,
+        stage: null,
+        class_track: null,
+        subject: null,
+        college: null,
+        department: null,
+        specialization: null,
+        semester_subject: null,
+        institute_field: null,
+        institute_edu_system: null,
+        institute_spec: null,
+        institute_curriculum: null,
+        institute_subject: null,
+        title: '',
+        total_marks: null,
+      }
+      if (this.$refs.excelInput) this.$refs.excelInput.value = ''
+      if (this.$refs.folderInput) this.$refs.folderInput.value = ''
+      this.notify('تم تصفير الشاشة بالكامل وجاهزة لرفع اختبار جديد.', 'info')
+    },
+
     async commitModels(skipDuplicateCheck = false) {
       if (!this.canCommit) return
       if (!skipDuplicateCheck && !this.activeAppendExamId && this.existingDraftMatches.length > 0) {
@@ -2268,15 +2338,19 @@ export default {
 
         if (this.activeAppendExamId) {
           const targetId = this.activeAppendExamId
+          const savedTitle = this.meta.title || 'الاختبار'
+          const savedCount = cleanModels.length
           const res = await examsService.appendReadyModels(targetId, {
             import_mode: this.importMode,
             shared_auxiliary_assets: this.stagedAuxiliaryAssets,
             models: cleanModels,
           })
           this.notify(res.message || 'تمت إضافة النماذج بنجاح.', 'success')
+          this.lastSavedExam = { id: targetId, title: savedTitle, count: savedCount }
           this.clearQueue()
-          this.$router.push({ path: '/exams-models', query: { examId: targetId } })
         } else {
+          const savedTitle = this.meta.title || 'الاختبار'
+          const savedCount = cleanModels.length
           const res = await examsService.commitReadyModels({
             institution_type: this.meta.institution_type,
             year: this.meta.year,
@@ -2291,8 +2365,16 @@ export default {
             models: cleanModels,
           })
           this.notify(res.message || 'تم حفظ النماذج الجاهزة بنجاح.', 'success')
+          this.lastSavedExam = { id: res.exam_id, title: savedTitle, count: savedCount }
           this.clearQueue()
-          this.$router.push({ path: '/exams-models', query: { examId: res.exam_id } })
+          // Keep year/stage/class_track so user can immediately import the next subject for the same grade!
+          this.meta.subject = null
+          this.meta.semester_subject = null
+          this.meta.institute_subject = null
+          this.meta.title = ''
+          this.meta.total_marks = null
+          this.autoFilledTitle = false
+          this.autoFilledTotalMarks = false
         }
       } catch (err) {
         const msg = err?.response?.data?.message || 'تعذر حفظ النماذج، يرجى مراجعة الأخطاء.'

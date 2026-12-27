@@ -7,7 +7,7 @@ class UniversityGradeDistributionMVS(AllMVS):
     serializer_class = UniversityGradeDistributionSerializer
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update'
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'disactive', 'restore'
     ]
     filterset_fields = {
         'fk_grading_system': ['exact'],

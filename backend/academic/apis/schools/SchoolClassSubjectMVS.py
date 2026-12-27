@@ -57,7 +57,7 @@ class SchoolClassSubjectMVS(AllMVS):
     select_serializer_fields = ['id', 'subject_name', 'name_ar', 'school_subject_name', 'subject_code']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull',
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull', 'disactive', 'restore'
     ]
     filterset_fields = {
         'is_active': ['exact'],

@@ -50,7 +50,6 @@
       }"
       :hasFilter="false"
       :log="false"
-      :restore="false"
     >
       <template v-slot:item-slot="{ item, key }">
         <!-- College No -->

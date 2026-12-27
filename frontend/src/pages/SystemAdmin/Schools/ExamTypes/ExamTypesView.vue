@@ -14,7 +14,6 @@
       }"
       :hasFilter="false"
       :log="false"
-      :restore="false"
     >
       <template #header-actions>
         <custom-btn

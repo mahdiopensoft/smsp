@@ -58,7 +58,7 @@
                 v-model="selectedSchoolId"
                 name="Organization"
                 :objects="schoolsObjects"
-                label="المدرسة / المركز الامتحاني"
+                label="المركز الامتحاني"
                 placeholder="اختر مركز أو أكثر..."
                 cols="12"
                 multiple
@@ -213,7 +213,7 @@
             </v-tab>
             <v-tab value="schools" class="font-weight-bold">
               <v-icon start size="18">{{ institutionType === 'university' ? 'mdi-domain' : (institutionType === 'institute' ? 'mdi-tools' : 'mdi-school-outline') }}</v-icon>
-              {{ institutionType === 'university' ? 'الجامعات والكليات' : (institutionType === 'institute' ? 'المعاهد والمراكز' : 'المراكز الامتحانية والمدارس') }} ({{ filteredSchoolsTable.length }})
+              {{ institutionType === 'university' ? 'الجامعات والكليات' : (institutionType === 'institute' ? 'المعاهد والمراكز' : 'المراكز الامتحانية') }} ({{ filteredSchoolsTable.length }})
             </v-tab>
             <v-tab value="exams" class="font-weight-bold">
               <v-icon start size="18">mdi-file-document-check-outline</v-icon>
@@ -666,7 +666,7 @@
               v-model="detailFilterSchool"
               :name="institutionType === 'university' ? 'College' : (institutionType === 'institute' ? 'Institute' : 'Organization')"
               :objects="detailSchoolObjects"
-              :label="institutionType === 'university' ? 'الكلية / المركز' : (institutionType === 'institute' ? 'المعهد / المركز' : 'المدرسة / المركز الامتحاني')"
+              :label="institutionType === 'university' ? 'الكلية / المركز' : (institutionType === 'institute' ? 'المعهد / المركز' : 'المركز الامتحاني')"
               placeholder="كافة المراكز..."
               cols="12"
               :add="false"
@@ -937,7 +937,7 @@ export default {
       ],
 
       schoolMasterHeaders: [
-        { title: 'المدرسة / المركز الامتحاني', key: 'name', sortable: true },
+        { title: 'المركز الامتحاني', key: 'name', sortable: true },
         { title: 'إجمالي الطلاب', key: 'total_students', sortable: true, align: 'center', width: '130px' },
         { title: 'المطبوع', key: 'printed_count', sortable: true, align: 'center', width: '130px' },
         { title: 'الممسوح', key: 'scanned_count', sortable: true, align: 'center', width: '130px' },
@@ -1477,14 +1477,26 @@ export default {
         if (schoolIds.length) baseParams.school_id = schoolIds.join(',')
         if (this.selectedSubjectId) baseParams.subject_id = this.selectedSubjectId
 
+        const loadErrors = []
+        const trackErr = (label, err) => {
+          console.error(`OMRVerification load failed (${label}):`, err)
+          loadErrors.push(label)
+          return { data: { results: [], global_stats: {} } }
+        }
         // جلب البيانات الهرمية بالتوازي
         const [officesRes, dirsRes, schoolsRes, examsRes, subjectsRes] = await Promise.all([
-          verificationAPI.getByOffice(baseParams).catch(() => ({ data: { results: [] } })),
-          verificationAPI.getByDirectorate(baseParams).catch(() => ({ data: { results: [] } })),
-          verificationAPI.getBySchool(baseParams).catch(() => ({ data: { results: [] } })),
-          verificationAPI.list(baseParams).catch(() => ({ data: { results: [], global_stats: {} } })),
-          verificationAPI.getSubjects({ institution_type: this.institutionType }).catch(() => ({ data: { results: [] } })),
+          verificationAPI.getByOffice(baseParams).catch((e) => trackErr('مكاتب المحافظات', e)),
+          verificationAPI.getByDirectorate(baseParams).catch((e) => trackErr('المديريات', e)),
+          verificationAPI.getBySchool(baseParams).catch((e) => trackErr('المراكز الامتحانية', e)),
+          verificationAPI.list(baseParams).catch((e) => trackErr('الاختبارات', e)),
+          verificationAPI.getSubjects({ institution_type: this.institutionType }).catch((e) => trackErr('المواد', e)),
         ])
+        if (loadErrors.length && this.$alert) {
+          this.$alert('error', {
+            title: 'تعذر تحميل بعض بيانات التحقق والجودة',
+            message: `فشل جلب: ${loadErrors.join('، ')}. يرجى التحقق من الخادم وإعادة المحاولة.`,
+          })
+        }
 
         this.masterOfficesData = officesRes.data?.results || []
         if (!this.allOfficesList.length && this.masterOfficesData.length) {

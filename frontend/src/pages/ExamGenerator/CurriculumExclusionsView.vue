@@ -76,13 +76,13 @@
       }"
       :hasFilter="false"
       :log="false"
-      :restore="false"
       :customLoading="loadingList"
     
       :actionList="(item) => ([
+        { label: 'تعديل', onClick: () => openEditExclusionDialog(item) },
         item.is_active
-          ? { label: 'إلغاء الحذف وتضمين', onClick: () => toggleExclusionActive(item, false) }
-          : { label: 'إعادة تفعيل الاستبعاد', onClick: () => toggleExclusionActive(item, true) },
+          ? { label: 'إلغاء الحذف وتضمين الكل', onClick: () => toggleGroupExclusionActive(item, false) }
+          : { label: 'إعادة تفعيل استبعاد الكل', onClick: () => toggleGroupExclusionActive(item, true) },
       ]).map((a) => ({ title_ar: a.label, title_en: a.label, click: a.onClick }))">
       <template v-slot:item-slot="{ item, key }">
         <!-- 1. العام الدراسي -->
@@ -112,18 +112,18 @@
         <!-- 5. نطاق الحذف -->
         <template v-else-if="key === 'exclusion_type'">
           <span class="text-body-2 font-weight-medium">
-            {{ item.exclusion_type_display || (item.exclusion_type === 'unit' ? 'وحدة كاملة' : 'درس محدد') }}
+            {{ item.exclusion_type_display || '-' }}
           </span>
         </template>
 
-        <!-- 6. المحتوى المستبعد بدقة -->
+        <!-- 6. المحتوى المستبعد بدقة (مجمّع للمادة) -->
         <template v-else-if="key === 'target_name'">
-          <div>
-            <div class="font-weight-bold text-body-2 text-error">
-              {{ item.exclusion_type === 'unit' ? item.unit_name : item.lesson_name }}
+          <div :title="getGroupedTargetsTitle(item)">
+            <div v-if="item.unit_names?.length" class="font-weight-bold text-body-2" :class="item.is_active ? 'text-error' : 'text-medium-emphasis'">
+              {{ item.unit_names.slice(0, 2).join('، ') }}<span v-if="item.unit_names.length > 2"> (+{{ item.unit_names.length - 2 }} أخرى)</span>
             </div>
-            <div v-if="item.exclusion_type === 'lesson' && item.unit_name" class="text-caption text-medium-emphasis">
-              الوحدة الأصل: {{ item.unit_name }}
+            <div v-if="item.lesson_names?.length" class="text-caption text-medium-emphasis">
+              دروس: {{ item.lesson_names.slice(0, 2).join('، ') }}<span v-if="item.lesson_names.length > 2"> (+{{ item.lesson_names.length - 2 }})</span>
             </div>
           </div>
         </template>
@@ -155,231 +155,196 @@
     <!-- ══════════════════════════════════════════════════════════════════════════ -->
     <custom-dialog
       v-model="exclusionDialog"
-      title="تحديد واستبعاد موضوعات من المنهج والمقررات"
+      :title="isEditMode ? 'تعديل المحذوفات من المنهج والمقررات' : 'تحديد واستبعاد موضوعات من المنهج والمقررات'"
       width="1150px"
       height="auto"
       persistent
     >
       <v-form ref="exclusionFormRef" :key="dialogOpenSeq" @submit.prevent>
       <div class="pa-4 pa-md-5">
-        <!-- ── Section 1: Hierarchy Context Selection Bar ── -->
+        <!-- ── Section 1: Unified Equal-Sized Hierarchy Filter Fields (No Dividers) ── -->
         <v-card class="main-card pa-4 rounded-xl border-subtle mb-4" elevation="0">
-          <!-- Institution Type & Academic Year Row -->
-          <v-row dense class="align-center pb-2 mb-3 border-b-subtle">
+          <v-row dense class="align-start">
             <auto-list
               v-model="institutionType"
               name="LocalTextOption"
               :objects="institutionTypeOptions"
-              cols="6"
+              cols="4"
               label="نوع المؤسسة التعليمية"
               icon="domain"
               :add="false"
               :rules="[$required]"
               @update:model-value="onInstitutionTypeChange"
             />
-
             <auto-list
               v-model="selectedYearId"
               name="AcademicYear"
               placeholder="العام الدراسي المستهدف"
               label="العام الدراسي"
-              cols="6"
+              cols="4"
               :add="false"
               :rules="[$required]"
               @update:model-value="onYearOrSubjectChange"
             />
-          </v-row>
 
-          <!-- Cascading Filters for Chosen Institution -->
-          <v-row dense class="align-center">
             <!-- 🏫 SCHOOL SELECTORS -->
             <template v-if="institutionType === 'school'">
-              <v-col cols="12" sm="4">
-                <auto-list
-                  v-model="selectedStageId"
-                  name="EducationalStage"
-                  placeholder="المرحلة الدراسية"
-                  label="المرحلة الدراسية"
-                  cols="12"
-                  :add="false"
-                  :rules="[$required]"
-                  @update:model-value="onStageChange"
-                />
-              </v-col>
-              <v-col cols="12" sm="4">
-                <auto-list
-                  v-model="selectedClassTrackId"
-                  name="ClassTrackByStage"
-                  :param="selectedStageId"
-                  placeholder="الصف والمسار الدراسي"
-                  label="الصف والمسار"
-                  cols="12"
-                  :add="false"
-                  :rules="[$required]"
-                  :disabled="!selectedStageId"
-                  @update:model-value="onClassTrackChange"
-                />
-              </v-col>
-              <v-col cols="12" sm="4">
-                <auto-list
-                  v-model="selectedSubjectId"
-                  name="Subject"
-                  :param="selectedClassTrackId"
-                  placeholder="المادة الدراسية"
-                  label="المادة الدراسية"
-                  cols="12"
-                  :add="false"
-                  :rules="[$required]"
-                  :disabled="!selectedClassTrackId"
-                  @update:model-value="onYearOrSubjectChange"
-                />
-              </v-col>
+              <auto-list
+                v-model="selectedStageId"
+                name="EducationalStage"
+                placeholder="المرحلة الدراسية"
+                label="المرحلة الدراسية"
+                cols="4"
+                :add="false"
+                :rules="[$required]"
+                @update:model-value="onStageChange"
+              />
+              <auto-list
+                v-model="selectedClassTrackId"
+                name="ClassTrackByStage"
+                :param="selectedStageId"
+                placeholder="الصف والمسار الدراسي"
+                label="الصف والمسار"
+                cols="4"
+                :add="false"
+                :rules="[$required]"
+                :disabled="!selectedStageId"
+                @update:model-value="onClassTrackChange"
+              />
+              <auto-list
+                v-model="selectedSubjectId"
+                name="Subject"
+                :param="selectedClassTrackId"
+                placeholder="المادة الدراسية"
+                label="المادة الدراسية"
+                cols="4"
+                :add="false"
+                :rules="[$required]"
+                :disabled="!selectedClassTrackId"
+                @update:model-value="onYearOrSubjectChange"
+              />
             </template>
 
             <!-- 🎓 UNIVERSITY SELECTORS -->
             <template v-if="institutionType === 'university'">
-              <v-col cols="12" sm="3">
-                <auto-list
-                  v-model="selectedCollegeId"
-                  name="College"
-                  placeholder="الكلية الجامعية"
-                  label="الكلية"
-                  cols="12"
-                  :add="false"
-                  :rules="[$required]"
-                  @update:model-value="onCollegeChange"
-                />
-              </v-col>
-              <v-col cols="12" sm="3">
-                <auto-list
-                  v-model="selectedDepartmentId"
-                  name="DepartmentByCollege"
-                  :param="selectedCollegeId"
-                  placeholder="القسم الأكاديمي"
-                  label="القسم"
-                  cols="12"
-                  :add="false"
-                  :rules="[$required]"
-                  :disabled="!selectedCollegeId"
-                  @update:model-value="onDepartmentChange"
-                />
-              </v-col>
-              <v-col cols="12" sm="3">
-                <auto-list
-                  v-model="selectedSpecializationId"
-                  name="Specialization"
-                  :param="selectedDepartmentId || selectedCollegeId"
-                  placeholder="التخصص الأكاديمي"
-                  label="التخصص"
-                  cols="12"
-                  :add="false"
-                  :rules="[$required]"
-                  :disabled="!selectedCollegeId && !selectedDepartmentId"
-                  @update:model-value="onSpecializationChange"
-                />
-              </v-col>
-              <v-col cols="12" sm="3">
-                <auto-list
-                  v-model="selectedSemesterSubjectId"
-                  name="SemesterSubject"
-                  :param="selectedSpecializationId"
-                  placeholder="مقرر الفصل الجامعي"
-                  label="المقرر الجامعي"
-                  cols="12"
-                  :add="false"
-                  :rules="[$required]"
-                  :disabled="!selectedSpecializationId"
-                  @update:model-value="onYearOrSubjectChange"
-                />
-              </v-col>
+              <auto-list
+                v-model="selectedCollegeId"
+                name="College"
+                placeholder="الكلية الجامعية"
+                label="الكلية"
+                cols="4"
+                :add="false"
+                :rules="[$required]"
+                @update:model-value="onCollegeChange"
+              />
+              <auto-list
+                v-model="selectedDepartmentId"
+                name="DepartmentByCollege"
+                :param="selectedCollegeId"
+                placeholder="القسم الأكاديمي"
+                label="القسم"
+                cols="4"
+                :add="false"
+                :rules="[$required]"
+                :disabled="!selectedCollegeId"
+                @update:model-value="onDepartmentChange"
+              />
+              <auto-list
+                v-model="selectedSpecializationId"
+                name="Specialization"
+                :param="selectedDepartmentId || selectedCollegeId"
+                placeholder="التخصص الأكاديمي"
+                label="التخصص"
+                cols="4"
+                :add="false"
+                :rules="[$required]"
+                :disabled="!selectedCollegeId && !selectedDepartmentId"
+                @update:model-value="onSpecializationChange"
+              />
+              <auto-list
+                v-model="selectedSemesterSubjectId"
+                name="SemesterSubject"
+                :param="selectedSpecializationId"
+                placeholder="مقرر الفصل الجامعي"
+                label="المقرر الجامعي"
+                cols="4"
+                :add="false"
+                :rules="[$required]"
+                :disabled="!selectedSpecializationId"
+                @update:model-value="onYearOrSubjectChange"
+              />
             </template>
 
             <!-- 🏢 INSTITUTE SELECTORS -->
             <template v-if="institutionType === 'institute'">
-              <v-col cols="12" sm="2">
-                <auto-list
-                  v-model="selectedInstituteFieldId"
-                  name="InstituteField"
-                  placeholder="المجال المهني"
-                  label="المجال"
-                  cols="12"
-                  :add="false"
-                  :rules="[$required]"
-                  @update:model-value="onInstituteFieldChange"
-                />
-              </v-col>
-              <v-col cols="12" sm="2">
-                <auto-list
-                  v-model="selectedInstituteEducationSystemId"
-                  name="InstituteEducationSystem"
-                  :param="selectedInstituteFieldId"
-                  placeholder="نظام التعليم"
-                  label="نظام التدريب"
-                  cols="12"
-                  :add="false"
-                  :rules="[$required]"
-                  :disabled="!selectedInstituteFieldId"
-                  @update:model-value="onInstituteEduSystemChange"
-                />
-              </v-col>
-              <v-col cols="12" sm="3">
-                <auto-list
-                  v-model="selectedInstituteSpecializationId"
-                  name="InstituteSpecialization"
-                  :param="selectedInstituteSpecParam"
-                  placeholder="التخصص المهني"
-                  label="التخصص"
-                  cols="12"
-                  :add="false"
-                  :rules="[$required]"
-                  :disabled="!selectedInstituteEducationSystemId"
-                  @update:model-value="onInstituteSpecChange"
-                />
-              </v-col>
-              <v-col cols="12" sm="2">
-                <auto-list
-                  v-model="selectedInstituteCurriculumId"
-                  name="InstituteCurriculum"
-                  :param="selectedInstituteSpecializationId"
-                  placeholder="الخطة التدريبية"
-                  label="الخطة"
-                  cols="12"
-                  :add="false"
-                  :rules="[$required]"
-                  :disabled="!selectedInstituteSpecializationId"
-                  @update:model-value="onInstituteCurriculumChange"
-                />
-              </v-col>
-              <v-col cols="12" sm="3">
-                <auto-list
-                  v-model="selectedInstituteSubjectId"
-                  name="InstituteSubject"
-                  :param="selectedInstituteCurriculumId"
-                  placeholder="المادة التدريبية"
-                  label="المادة التدريبية"
-                  cols="12"
-                  :add="false"
-                  :rules="[$required]"
-                  :disabled="!selectedInstituteCurriculumId"
-                  @update:model-value="onYearOrSubjectChange"
-                />
-              </v-col>
-            </template>
-          </v-row>
-
-          <!-- Decree / Ministerial Reason Field -->
-          <div class="mt-2 pt-2 border-t-subtle">
-            <v-row dense>
-              <custom-text-field
-                v-model="decreeReason"
-                label="رقم القرار / التعميم أو مبرر الحذف (قرار وزاري / تعميم قطاع التعليم)"
-                icon="file-document-edit-outline"
-                placeholder="مثال: تعميم وزاري رقم (14) للعام الدراسي 2025/2026 باستبعاد الموضوعات الإثرائية"
-                cols="12"
-                :hideDetails="true"
+              <auto-list
+                v-model="selectedInstituteFieldId"
+                name="InstituteField"
+                placeholder="المجال المهني"
+                label="المجال"
+                cols="4"
+                :add="false"
+                :rules="[$required]"
+                @update:model-value="onInstituteFieldChange"
               />
-            </v-row>
-          </div>
+              <auto-list
+                v-model="selectedInstituteEducationSystemId"
+                name="InstituteEducationSystem"
+                :param="selectedInstituteFieldId"
+                placeholder="نظام التعليم"
+                label="نظام التدريب"
+                cols="4"
+                :add="false"
+                :rules="[$required]"
+                :disabled="!selectedInstituteFieldId"
+                @update:model-value="onInstituteEduSystemChange"
+              />
+              <auto-list
+                v-model="selectedInstituteSpecializationId"
+                name="InstituteSpecialization"
+                :param="selectedInstituteSpecParam"
+                placeholder="التخصص المهني"
+                label="التخصص"
+                cols="4"
+                :add="false"
+                :rules="[$required]"
+                :disabled="!selectedInstituteEducationSystemId"
+                @update:model-value="onInstituteSpecChange"
+              />
+              <auto-list
+                v-model="selectedInstituteCurriculumId"
+                name="InstituteCurriculum"
+                :param="selectedInstituteSpecializationId"
+                placeholder="الخطة التدريبية"
+                label="الخطة"
+                cols="4"
+                :add="false"
+                :rules="[$required]"
+                :disabled="!selectedInstituteSpecializationId"
+                @update:model-value="onInstituteCurriculumChange"
+              />
+              <auto-list
+                v-model="selectedInstituteSubjectId"
+                name="InstituteSubject"
+                :param="selectedInstituteCurriculumId"
+                placeholder="المادة التدريبية"
+                label="المادة التدريبية"
+                cols="4"
+                :add="false"
+                :rules="[$required]"
+                :disabled="!selectedInstituteCurriculumId"
+                @update:model-value="onYearOrSubjectChange"
+              />
+            </template>
+
+            <custom-text-field
+              v-model="decreeReason"
+              label="رقم القرار / التعميم أو مبرر الحذف"
+              icon="file-document-edit-outline"
+              placeholder="مثال: تعميم وزاري رقم (14) باستبعاد الموضوعات الإثرائية"
+              :cols="institutionType === 'school' ? '4' : (institutionType === 'institute' ? '8' : '12')"
+            />
+          </v-row>
         </v-card>
 
         <!-- ── Section 2: Interactive Curriculum Units & Lessons Tree ── -->
@@ -413,6 +378,17 @@
 
         <!-- D. Active Curriculum Tree Panel -->
         <div v-else>
+          <v-alert
+            v-if="hadExistingExclusions && !isEditMode"
+            type="warning"
+            variant="tonal"
+            density="compact"
+            rounded="lg"
+            class="mb-3 text-body-2 font-weight-medium"
+          >
+            هذه المادة لديها محذوفات مسجّلة مسبقاً لهذا العام الدراسي — أي تعديل وحفظ الآن سيُحدّث السجل الحالي ولن يُضيف سجلاً جديداً.
+          </v-alert>
+
           <!-- Unified Calm Summary Strip & Official Bulk Actions -->
           <div class="tree-summary-bar d-flex align-center justify-space-between flex-wrap gap-3 mb-4 px-4 py-2 rounded-xl border-subtle">
             <div class="ce-metrics-strip d-flex align-center flex-wrap">
@@ -599,7 +575,7 @@
 
       <!-- Dialog Action Buttons -->
       <template #actions>
-        <div class="w-100 pa-4 pt-2 border-t-subtle d-flex align-center justify-space-between flex-wrap gap-3">
+        <div class="w-100 d-flex align-center justify-space-between flex-wrap gap-3">
           <div class="d-flex align-center gap-2">
             <v-icon color="primary" size="20">mdi-shield-check-outline</v-icon>
             <span class="text-caption font-weight-bold text-medium-emphasis">
@@ -608,17 +584,11 @@
           </div>
 
           <div class="d-flex align-center gap-2">
+            <custom-btn type="cancel" :click="() => { exclusionDialog = false; }" elevation="0" />
             <custom-btn
-              label="إغلاق وإلغاء"
-              variant="tonal"
-              color="secondary"
-              :click="() => { exclusionDialog = false; }"
-            />
-            <custom-btn
-              type="add"
-              label="حفظ واعتماد المحذوفات لهذا العام"
-              icon="mdi-content-save-check"
-              color="primary"
+              :type="isUpdatingExisting ? 'update' : 'save'"
+              :color="isUpdatingExisting ? 'warning' : 'primary'"
+              :label="isUpdatingExisting ? 'تعديل المحذوفات' : 'حفظ واعتماد المحذوفات لهذا العام'"
               class="px-6 font-weight-bold shadow-sm"
               :loading="saving"
               :disabled="loadingTree || saving"
@@ -761,7 +731,7 @@ async function getData(params = {}) {
   }
 
   try {
-    const res = await examsService.getCurriculumExclusions(queryParams)
+    const res = await examsService.getGroupedCurriculumExclusions(queryParams)
     if (res && res.results) {
       items.value = res
     } else if (Array.isArray(res)) {
@@ -807,9 +777,14 @@ function getHierarchyDisplay(item) {
   return '-'
 }
 
-async function toggleExclusionActive(item, nextActive) {
+function getGroupedTargetsTitle(item) {
+  return [...(item?.unit_names || []), ...(item?.lesson_names || [])].join(' | ')
+}
+
+async function toggleGroupExclusionActive(item, nextActive) {
   try {
-    await examsService.toggleCurriculumExclusionActive(item.id, nextActive)
+    const ids = item?.exclusion_ids?.length ? item.exclusion_ids : [item.id]
+    await examsService.toggleCurriculumExclusionGroupActive(ids, nextActive)
     item.is_active = nextActive
     proxy?.$snack?.('update')
     await getData()
@@ -817,7 +792,7 @@ async function toggleExclusionActive(item, nextActive) {
       await onYearOrSubjectChange()
     }
   } catch (err) {
-    console.error('فشل تحديث حالة الاستبعاد:', err)
+    console.error('فشل تحديث حالة استبعاد المادة:', err)
     proxy?.$alert?.('errorData', { message: err?.response?.data?.message || 'فشل تحديث حالة الاستبعاد' })
   }
 }
@@ -827,8 +802,10 @@ async function toggleExclusionActive(item, nextActive) {
 // ══════════════════════════════════════════════════════════════════════════
 const exclusionFormRef = ref(null)
 const dialogOpenSeq = ref(0)
+const isEditMode = ref(false)
 
 function resetExclusionDialogState() {
+  isEditMode.value = false
   institutionType.value = 'school'
   selectedYearId.value = null
   decreeReason.value = ''
@@ -844,6 +821,35 @@ function openExclusionDialog() {
   nextTick(() => {
     exclusionFormRef.value?.resetValidation?.()
   })
+}
+
+async function openEditExclusionDialog(item) {
+  resetExclusionDialogState()
+  isEditMode.value = true
+  institutionType.value = item.institution_type || 'school'
+  selectedYearId.value = item.academic_year || null
+  decreeReason.value = item.reason || ''
+  if (institutionType.value === 'school') {
+    selectedStageId.value = item.stage ?? null
+    selectedClassTrackId.value = item.class_track ?? null
+    selectedSubjectId.value = item.school_subject ?? item.subject ?? null
+  } else if (institutionType.value === 'university') {
+    selectedCollegeId.value = item.college ?? null
+    selectedDepartmentId.value = item.department ?? null
+    selectedSpecializationId.value = item.specialization ?? null
+    selectedSemesterSubjectId.value = item.semester_subject ?? null
+  } else if (institutionType.value === 'institute') {
+    selectedInstituteFieldId.value = item.institute_field ?? null
+    selectedInstituteEducationSystemId.value = item.institute_education_system ?? null
+    selectedInstituteSpecializationId.value = item.institute_specialization ?? null
+    selectedInstituteCurriculumId.value = item.institute_curriculum ?? null
+    selectedInstituteSubjectId.value = item.institute_subject ?? null
+  }
+  dialogOpenSeq.value += 1
+  exclusionDialog.value = true
+  await nextTick()
+  exclusionFormRef.value?.resetValidation?.()
+  await onYearOrSubjectChange()
 }
 
 function onInstitutionTypeChange() {
@@ -874,6 +880,23 @@ function onInstituteCurriculumChange() { selectedInstituteSubjectId.value = null
 
 const expandedUnits = ref({})
 const hadExistingExclusions = ref(false)
+const initialSelectionSignature = ref('')
+const isUpdatingExisting = computed(() => isEditMode.value || hadExistingExclusions.value)
+
+function computeSelectionSignature(tree, reasonText) {
+  const uIds = []
+  const lIds = []
+  for (const u of tree || []) {
+    if (u.is_excluded) uIds.push(u.id)
+    else if (u.lessons) {
+      for (const l of u.lessons) if (l.is_excluded) lIds.push(l.id)
+    }
+  }
+  uIds.sort((a, b) => a - b)
+  lIds.sort((a, b) => a - b)
+  return `${uIds.join(',')}|${lIds.join(',')}|${String(reasonText || '').trim()}`
+}
+
 function isUnitExpanded(unitId) { return Boolean(expandedUnits.value[unitId]) }
 function toggleUnitExpand(unitId) { expandedUnits.value = { ...expandedUnits.value, [unitId]: !expandedUnits.value[unitId] } }
 function getUnitExcludedLessonsCount(unit) { return (unit?.lessons || []).filter(l => l.is_excluded).length }
@@ -881,6 +904,7 @@ function getUnitExcludedLessonsCount(unit) { return (unit?.lessons || []).filter
 async function onYearOrSubjectChange() {
   expandedUnits.value = {}
   hadExistingExclusions.value = false
+  initialSelectionSignature.value = ''
   if (!isSubjectSelected.value) {
     treeData.value = []
     return
@@ -901,11 +925,12 @@ async function onYearOrSubjectChange() {
     const res = await examsService.getCurriculumTreeForSubject(params)
     if (res && res.success) {
       treeData.value = res.tree || []
-      hadExistingExclusions.value = treeData.value.some(u => u.is_excluded || (u.lessons || []).some(l => l.is_excluded))
+      hadExistingExclusions.value = Boolean(res.has_existing_exclusions) || treeData.value.some(u => u.is_excluded || (u.lessons || []).some(l => l.is_excluded))
       const firstReason = res.tree.find(u => u.reason)?.reason || res.tree.flatMap(u => u.lessons || []).find(l => l.reason)?.reason
       if (firstReason && !decreeReason.value) {
         decreeReason.value = firstReason
       }
+      initialSelectionSignature.value = computeSelectionSignature(treeData.value, decreeReason.value)
     } else {
       treeData.value = []
     }
@@ -918,28 +943,20 @@ async function onYearOrSubjectChange() {
 }
 
 function onUnitToggle(unit, val) {
-  if (unit.lessons) {
-    unit.lessons.forEach(l => {
-      l.is_excluded = val
-    })
-  }
+  if (unit.lessons) unit.lessons.forEach(l => { l.is_excluded = val })
 }
 
 function excludeAll() {
   treeData.value.forEach(u => {
     u.is_excluded = true
-    if (u.lessons) {
-      u.lessons.forEach(l => { l.is_excluded = true })
-    }
+    if (u.lessons) u.lessons.forEach(l => { l.is_excluded = true })
   })
 }
 
 function includeAll() {
   treeData.value.forEach(u => {
     u.is_excluded = false
-    if (u.lessons) {
-      u.lessons.forEach(l => { l.is_excluded = false })
-    }
+    if (u.lessons) u.lessons.forEach(l => { l.is_excluded = false })
   })
 }
 
@@ -977,6 +994,11 @@ async function saveExclusions() {
     return
   }
 
+  if (isUpdatingExisting.value && computeSelectionSignature(treeData.value, decreeReason.value) === initialSelectionSignature.value) {
+    proxy?.$snack?.('dublicateData', { message: 'هذه المحذوفات مسجّلة مسبقاً بنفس البيانات دون أي تعديل.' })
+    return
+  }
+
   saving.value = true
   try {
     const payload = {
@@ -1002,13 +1024,25 @@ async function saveExclusions() {
 
     const res = await examsService.syncCurriculumExclusions(payload)
     if (res && res.success) {
-      const isClearedAll = excluded_unit_ids.length === 0 && excluded_lesson_ids.length === 0
-      proxy?.$snack?.(isClearedAll ? 'update' : 'add')
-      exclusionDialog.value = false
+      const isUpdateOp = res.operation === 'update' || isUpdatingExisting.value
+      proxy?.$snack?.(isUpdateOp ? 'update' : 'add')
+      if (isEditMode.value) {
+        exclusionDialog.value = false
+      } else {
+        resetExclusionDialogState()
+        dialogOpenSeq.value += 1
+        nextTick(() => exclusionFormRef.value?.resetValidation?.())
+      }
       await getData()
     }
   } catch (err) {
     console.error('فشل حفظ المحذوفات:', err)
+    if (err?.response?.status === 409 || err?.response?.data?.code === 'DUPLICATE_NO_CHANGES') {
+      proxy?.$snack?.('dublicateData', {
+        message: err?.response?.data?.message || 'هذه المحذوفات مسجّلة مسبقاً بنفس البيانات دون أي تعديل.',
+      })
+      return
+    }
     if (proxy?.$alert) {
       proxy.$alert('errorData', { message: err?.response?.data?.message || err.message || 'فشل حفظ المحذوفات' })
     }

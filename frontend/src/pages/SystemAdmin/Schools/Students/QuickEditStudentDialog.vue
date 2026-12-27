@@ -140,7 +140,10 @@ const SCALAR_FIELDS = [
   "name_ar", "name_en", "gender", "birthdate", "birth_place", "fk_directorate",
   "nationality", "fk_country", "religion", "phone_number", "home_number", "address",
 ];
-const genderChoices = [{ id: 1, name_ar: "ذكر" }, { id: 2, name_ar: "أنثى" }];
+const genderChoices = [
+  { id: 1, text: "ذكر", value: 1 },
+  { id: 2, text: "أنثى", value: 2 },
+];
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },

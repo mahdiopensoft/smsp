@@ -82,7 +82,6 @@
       }"
       :hasFilter="false"
       :log="false"
-      :restore="false"
       :actionList="(item) => ([
         { label: 'اللجان الامتحانية', icon: 'account-group-outline', color: 'teal', onClick: () => openDetailsDialog(item) },
       ]).map((a) => ({ title_ar: a.label, title_en: a.label, click: a.onClick }))"
@@ -136,7 +135,6 @@
           :search="true"
           :hasFilter="false"
           :log="false"
-          :restore="false"
           :showSelect="false"
           :hasInfo="false"
           :ExportToExcel="false"

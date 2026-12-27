@@ -53,7 +53,7 @@ class QuestionMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, AllMVS
     fields_4_search = ['content', 'description']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update'
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'disactive', 'restore'
     ]
 
     def get_serializer_class(self):

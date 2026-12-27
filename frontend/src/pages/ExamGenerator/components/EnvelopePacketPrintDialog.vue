@@ -388,23 +388,16 @@
               class="packet-sheet-page"
             >
             <!-- Non-printable Student Strip Header in Preview -->
-            <div class="d-print-none student-preview-strip d-flex align-center justify-space-between flex-wrap gap-2 px-3 py-1.5 mb-2 rounded-lg">
-              <div class="d-flex align-center gap-2 text-caption">
-                <v-chip size="x-small" color="primary" variant="flat" class="font-mono font-weight-black">
-                  #{{ st.envelope_serial }}
-                </v-chip>
-                <strong class="text-slate-900">{{ st.studentName }}</strong>
+            <div class="d-print-none student-preview-strip d-flex align-center justify-space-between flex-wrap ga-3 px-4 py-2 mb-2 rounded-lg">
+              <div class="d-flex align-center flex-wrap ga-2">
+                <v-chip size="small" color="primary" variant="flat" class="font-mono font-weight-medium flex-shrink-0 px-3">#{{ st.envelope_serial }}</v-chip>
+                <span class="student-strip-name">{{ st.studentName }}</span>
                 <span class="text-medium-emphasis">•</span>
-                <span>جلوس: <strong class="font-mono text-primary">{{ st.seatNumber }}</strong></span>
-                <span v-if="st.secretNumber" class="text-medium-emphasis">• سري: <strong class="font-mono">{{ st.secretNumber }}</strong></span>
-                <span class="text-medium-emphasis">•</span>
-                <v-chip size="x-small" color="teal-darken-1" variant="tonal" class="font-mono font-weight-bold">
-                  نموذج {{ st.versionCode }}
-                </v-chip>
+                <span class="student-strip-meta">جلوس: <strong class="font-mono text-primary">{{ st.seatNumber }}</strong></span>
+                <span v-if="st.secretNumber" class="student-strip-meta"><span class="text-medium-emphasis me-2">•</span>سري: <strong class="font-mono">{{ st.secretNumber }}</strong></span>
+                <v-chip size="small" color="info" variant="tonal" class="font-mono font-weight-medium flex-shrink-0 ms-1">نموذج {{ st.versionCode }}</v-chip>
               </div>
-              <span class="text-caption text-medium-emphasis">
-                {{ st.committeeName }} — {{ st.schoolName }}
-              </span>
+              <span class="student-strip-location d-flex align-center ga-1"><v-icon size="15" color="primary">mdi-office-building-outline</v-icon>{{ st.committeeName }} — {{ st.schoolName }}</span>
             </div>
 
             <!-- STREAM A: REAL OFFICIAL YEMENI MINISTRY OMR SHEET (A5 / A4) -->
@@ -1325,11 +1318,10 @@ watch(
   margin-bottom: 0;
 }
 
-.student-preview-strip {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-}
+.student-preview-strip { background: #f8fafc; border: 1px solid #cbd5e1; border-inline-start: 4px solid rgb(var(--v-theme-primary)); min-height: 44px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05); }
+.student-strip-name { font-size: 0.9rem; font-weight: 700; color: #0f172a; }
+.student-strip-meta { font-size: 0.84rem; color: #334155; }
+.student-strip-location { font-size: 0.82rem; font-weight: 500; color: #475569; }
 
 .omr-sheet-frame {
   max-width: 900px;

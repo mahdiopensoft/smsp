@@ -9,7 +9,7 @@ from omr.services.exam_linking_filters import apply_hierarchy_filters, apply_sub
 class ExamMVS(AllMVS):
     queryset = Exam.objects.select_related('subject', 'school_subject', 'class_subject', 'year', 'examSchedule', 'examGenerationSetting').all().distinct()
     serializer_class = ExamSerializer
-    enable_actions = ['all', 'select', 'list', 'second_list', 'filter', 'filter_paginate', 'create', 'update', 'destroy', 'retrieve']
+    enable_actions = ['all', 'select', 'list', 'second_list', 'filter', 'filter_paginate', 'create', 'update', 'destroy', 'retrieve', 'disactive', 'restore']
     filterset_fields = {
         'year': ['exact'],
         'institution_type': ['exact'],

@@ -123,6 +123,10 @@ export const examsService = {
         const { data } = await api.get(`${BASE}curriculum-exclusions/`, { params })
         return data
     },
+    async getGroupedCurriculumExclusions(params = {}) {
+        const { data } = await api.get(`${BASE}curriculum-exclusions/grouped/`, { params })
+        return data
+    },
     async getCurriculumTreeForSubject(params = {}) {
         const { data } = await api.get(`${BASE}curriculum-exclusions/tree-for-subject/`, { params })
         return data
@@ -137,6 +141,13 @@ export const examsService = {
     },
     async toggleCurriculumExclusionActive(id, isActive) {
         const { data } = await api.post(`${BASE}curriculum-exclusions/${id}/toggle-active/`, { is_active: isActive })
+        return data
+    },
+    async toggleCurriculumExclusionGroupActive(exclusionIds, isActive) {
+        const { data } = await api.post(`${BASE}curriculum-exclusions/toggle-group-active/`, {
+            exclusion_ids: exclusionIds,
+            is_active: isActive,
+        })
         return data
     },
     async deleteCurriculumExclusion(id) {

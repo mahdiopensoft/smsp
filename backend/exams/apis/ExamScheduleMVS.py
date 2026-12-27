@@ -13,7 +13,7 @@ class ExamScheduleMVS(AllMVS):
     ).all()
     serializer_class = ExamScheduleSerializer
     select_serializer_fields = ['id', 'name', 'date', 'exam_date_label']
-    enable_actions = ['all', 'select', 'list', 'second_list', 'filter', 'filter_paginate', 'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull',]
+    enable_actions = ['all', 'select', 'list', 'second_list', 'filter', 'filter_paginate', 'create', 'update', 'destroy', 'retrieve', 'partial_update', 'sync-import', 'sync-export', 'sync-push', 'sync-pull', 'disactive', 'restore']
     filterset_fields = {
         'isActive': ['exact'],
         'academic_year': ['exact'],

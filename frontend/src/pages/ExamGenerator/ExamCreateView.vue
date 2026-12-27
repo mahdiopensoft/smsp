@@ -192,6 +192,12 @@
               :update-bloom-count="updateBloomCount"
               :update-type-count="updateTypeCount"
               :adjust-type-count="adjustTypeCount"
+              :live-feasibility-conflicts="liveFeasibilityConflicts"
+              :relax-difficulty="relaxDifficulty"
+              :adjusting-blueprint="adjustingBlueprint"
+              :relaxed-difficulty-notice="relaxedDifficultyNotice"
+              @update:relax-difficulty="onRelaxDifficultyToggle"
+              @auto-adjust="handleAutoAdjustBlueprint"
             />
           </v-window-item>
 
@@ -299,6 +305,10 @@
     <ShortageReportDialog
       v-model="shortageDialog"
       :shortage-report="shortageReport"
+      :relax-difficulty="relaxDifficulty"
+      :adjusting="adjustingBlueprint"
+      @update:relax-difficulty="onRelaxDifficultyToggle"
+      @auto-adjust="handleAutoAdjustBlueprint"
       @go-to-matrix="shortageDialog = false; step = 2"
       @go-to-add-question="goToAddQuestion()"
     />
@@ -431,7 +441,7 @@ function getStepStatus(sValue) {
 
   // ── Step 2: مصفوفة المعايير ──
   if (sValue === 2) {
-    const isMarksBalanced = Number(currentGroupDistributedMarks.value) === Number(exam.value.totalMarks)
+    const isMarksBalanced = Math.abs(Number(currentGroupDistributedMarks.value) - Number(exam.value.totalMarks)) < 0.001
     const isStep2Valid = modelsMode.value === 'advanced'
       ? (Array.isArray(modelGroups.value) && modelGroups.value.length > 0 && modelGroups.value.every(g => getGroupUnitsTotal(g) === 100 && getGroupTypesTotal(g) === 100) && isMarksBalanced)
       : (totalUnitsPercentage.value === 100 && totalTypesPercentage.value === 100 && isMarksBalanced)
@@ -640,6 +650,12 @@ const shortageReport = ref({
   hard: { required: 0, available: 0, missing: 0 },
   totalMissing: 0
 })
+const liveFeasibilityConflicts = ref([])
+const relaxDifficulty = ref(false)
+const adjustingBlueprint = ref(false)
+const relaxedDifficultyNotice = ref('')
+let liveFeasibilityTimer = null
+let liveFeasibilityReqId = 0
 
 // Quick Selection Helpers
 
@@ -2259,6 +2275,7 @@ const updateUnitPercentage = (unitId, val) => {
   const realIndex = targetList.findIndex(u => u.id === unitId)
   if (realIndex !== -1) {
     updateDistribution(targetList, realIndex, val)
+    scheduleScopedAvailabilityRefresh(targetList)
   }
 }
 
@@ -2281,6 +2298,7 @@ const adjustUnitPercentage = (unitId, delta) => {
     const currentVal = Number(targetList[realIndex].percentage) || 0
     const newVal = Math.max(0, Math.min(100, currentVal + delta))
     updateDistribution(targetList, realIndex, newVal)
+    scheduleScopedAvailabilityRefresh(targetList)
   }
 }
 
@@ -2392,8 +2410,21 @@ const updateDifficultyCount = (index, newCount) => {
   setExactCountInList(blueprint.value.difficulty, index, newCount, getDifficultyAvailable)
 }
 
+watch(activeTab, (tab) => {
+  if (step.value === 2 && (tab === 1 || tab === 2 || tab === 3)) {
+    scheduleScopedAvailabilityRefresh(getActiveUnitsList())
+  }
+})
+
 const updateBloomCount = (index, newCount) => {
   setExactCountInList(blueprint.value.bloom, index, newCount, getBloomAvailable)
+}
+
+const clearTypeMarkAllocation = (t) => {
+  if (!t) return
+  t.allocatedMarks = null
+  t.markHighCount = 0
+  t.markHighValue = null
 }
 
 const updateTypeCount = (typeId, newCount) => {
@@ -2401,6 +2432,7 @@ const updateTypeCount = (typeId, newCount) => {
   const idx = list.findIndex(t => (t.id === typeId || t.value === typeId))
   if (idx === -1) return
   setExactCountInList(list, idx, newCount, getTypeAvailable)
+  list.forEach(clearTypeMarkAllocation)
 }
 
 const adjustTypeCount = (typeId, delta) => {
@@ -2409,6 +2441,7 @@ const adjustTypeCount = (typeId, delta) => {
   if (idx === -1) return
   const cur = Number(list[idx].count) || 0
   setExactCountInList(list, idx, cur + delta, getTypeAvailable)
+  list.forEach(clearTypeMarkAllocation)
 }
 
 const selectTypeGroup = (gIdx) => {
@@ -2477,6 +2510,10 @@ const getTypeQuestionsCount = (qType) => {
 
 const getTypeTotalMarks = (qType) => {
   const count = getTypeQuestionsCount(qType)
+  if (count <= 0) return 0
+  if (typeof qType.allocatedMarks === 'number' && Number.isFinite(qType.allocatedMarks)) {
+    return Math.round(qType.allocatedMarks * 100) / 100
+  }
   const mark = Number(qType.mark !== undefined ? qType.mark : 1.0)
   return Math.round(count * mark * 100) / 100
 }
@@ -2504,6 +2541,7 @@ const updateTypeMark = (typeId, markVal) => {
   if (!targetList || targetList.length === 0) return
   const realIndex = targetList.findIndex(t => (t.id === typeId || t.value === typeId))
   if (realIndex !== -1) {
+    clearTypeMarkAllocation(targetList[realIndex])
     targetList[realIndex].mark = Math.max(0, Math.round(Number(markVal) * 100) / 100)
   }
 }
@@ -2524,18 +2562,39 @@ const adjustTypeMark = (typeId, delta) => {
   if (!targetList || targetList.length === 0) return
   const realIndex = targetList.findIndex(t => (t.id === typeId || t.value === typeId))
   if (realIndex !== -1) {
+    clearTypeMarkAllocation(targetList[realIndex])
     const curMark = Number(targetList[realIndex].mark !== undefined ? targetList[realIndex].mark : 1.0)
     const newMark = Math.max(0.25, Math.round((curMark + delta) * 100) / 100)
     targetList[realIndex].mark = newMark
   }
 }
 
+const applyTypeCentsAllocation = (t, count, typeCents) => {
+  if (count <= 0) {
+    t.mark = 0
+    clearTypeMarkAllocation(t)
+    return
+  }
+  const baseCents = Math.floor(typeCents / count)
+  const remCents = typeCents - baseCents * count
+  t.mark = baseCents / 100
+  if (remCents === 0) {
+    clearTypeMarkAllocation(t)
+  } else {
+    t.allocatedMarks = typeCents / 100
+    t.markHighCount = remCents
+    t.markHighValue = (baseCents + 1) / 100
+  }
+}
+
 const autoBalanceMarks = () => {
-  let list = currentActiveTypesList.value
+  const list = currentActiveTypesList.value
   if (!list || list.length === 0) return
-  const activeTypes = list.filter(t => (t.percentage || 0) > 0)
+  list.forEach(clearTypeMarkAllocation)
+  const activeTypes = list.filter(t => getTypeQuestionsCount(t) > 0)
   if (activeTypes.length === 0) return
   const totalTarget = Number(exam.value.totalMarks) || 100
+  const totalCents = Math.round(totalTarget * 100)
 
   const hasTf = activeTypes.find(t => (t.id || t.value) === 'true_false' || (t.id || t.value) === 'tf')
   const hasMcq = activeTypes.find(t => (t.id || t.value) === 'single_choice' || (t.id || t.value) === 'mcq')
@@ -2543,28 +2602,35 @@ const autoBalanceMarks = () => {
   if (activeTypes.length === 2 && hasTf && hasMcq) {
     const tfCount = getTypeQuestionsCount(hasTf)
     const mcqCount = getTypeQuestionsCount(hasMcq)
-    if (totalTarget === 100 && tfCount === 20 && mcqCount === 40) {
-      hasTf.mark = 1.0
-      hasMcq.mark = 2.0
+    if (totalCents === 10000 && tfCount === 20 && mcqCount === 40) {
+      applyTypeCentsAllocation(hasTf, tfCount, 2000)
+      applyTypeCentsAllocation(hasMcq, mcqCount, 8000)
       return
-    } else if (mcqCount > 0) {
-      let tfM = 1.0
-      let rem = totalTarget - (tfCount * tfM)
-      if (rem > 0) {
-        hasTf.mark = tfM
-        hasMcq.mark = Math.round((rem / mcqCount) * 100) / 100
-        return
-      }
+    }
+    const remCents = totalCents - tfCount * 100
+    if (mcqCount > 0 && remCents > 0) {
+      applyTypeCentsAllocation(hasTf, tfCount, tfCount * 100)
+      applyTypeCentsAllocation(hasMcq, mcqCount, remCents)
+      return
     }
   }
 
-  const totalQuestionsInActive = activeTypes.reduce((sum, t) => sum + getTypeQuestionsCount(t), 0)
-  if (totalQuestionsInActive > 0) {
-    const markPerQ = totalTarget / totalQuestionsInActive
-    activeTypes.forEach(t => {
-      t.mark = Math.round(markPerQ * 100) / 100
-    })
+  // Exact Largest-Remainder allocation in integer hundredths so SUM === totalTarget (0.00 drift!)
+  const totalQ = activeTypes.reduce((sum, t) => sum + getTypeQuestionsCount(t), 0)
+  if (totalQ <= 0) return
+  const entries = activeTypes.map((t) => {
+    const count = getTypeQuestionsCount(t)
+    const raw = (totalCents * count) / totalQ
+    const base = Math.floor(raw)
+    return { t, count, base, rem: raw - base }
+  })
+  let leftover = totalCents - entries.reduce((sum, e) => sum + e.base, 0)
+  entries.sort((a, b) => b.rem - a.rem || b.count - a.count)
+  for (let i = 0; i < entries.length && leftover > 0; i++) {
+    entries[i].base += 1
+    leftover -= 1
   }
+  entries.forEach((e) => applyTypeCentsAllocation(e.t, e.count, e.base))
 }
 
 const setTotalMarks = (val) => {
@@ -2618,6 +2684,7 @@ const adjustTypePercentage = (typeId, delta) => {
 const autoDistributeTypesList = (typesList) => {
   if (!typesList || typesList.length === 0) return
   distributeEquallyByCapacity(typesList, getTypeAvailable, 'أنواع الأسئلة')
+  typesList.forEach(clearTypeMarkAllocation)
 }
 
 const autoDistributeCurrentGroupTypes = () => {
@@ -2835,6 +2902,7 @@ const prepareStagingAndProceed = async () => {
       model_groups: modelsMode.value === 'advanced' ? modelGroups.value : [],
       bloom_enabled: bloomEnabled.value,
       exclude_previously_used: exam.value.exclude_previously_used,
+      relax_difficulty: relaxDifficulty.value,
     }
 
     const res = await examsService.previewStaging(payload)
@@ -3283,23 +3351,131 @@ const commitFinalExam = async () => {
   }
 }
 
+const buildShortagePayload = () => {
+  const effectiveSubjectId = exam.value.subjectId || exam.value.semesterSubjectId || exam.value.instituteSubjectId || null
+  return {
+    subjectId: effectiveSubjectId,
+    semesterSubjectId: exam.value.semesterSubjectId || null,
+    instituteSubjectId: exam.value.instituteSubjectId || null,
+    institution_type: exam.value.institution_type || 'school',
+    stageId: exam.value.stageId || null,
+    classTrackId: exam.value.classTrackId || null,
+    questionsCount: exam.value.questionsCount,
+    blueprint: blueprint.value,
+    models_mode: modelsMode.value,
+    model_groups: modelsMode.value === 'advanced' ? modelGroups.value : [],
+    bloom_enabled: bloomEnabled.value,
+    exclude_previously_used: exam.value.exclude_previously_used,
+    relax_difficulty: relaxDifficulty.value,
+  }
+}
+
+const onRelaxDifficultyToggle = async (val) => {
+  relaxDifficulty.value = Boolean(val)
+  scheduleLiveFeasibilityCheck()
+  if (shortageDialog.value) {
+    const res = await checkShortageOnly()
+    if (res && !res.hasShortage) shortageDialog.value = false
+  }
+}
+
+const handleAutoAdjustBlueprint = async () => {
+  adjustingBlueprint.value = true
+  try {
+    const res = await examsService.autoAdjustBlueprint(buildShortagePayload())
+    if (!res?.feasible || !res?.suggestedBlueprint) {
+      proxy?.$alert?.('warningData', {
+        title: 'تعذّر الضبط التلقائي',
+        message: res?.message || 'إجمالي الأسئلة المعتمدة المتاحة لا يكفي للعدد المطلوب.',
+      })
+      return
+    }
+    const sb = res.suggestedBlueprint
+    if (Array.isArray(sb.units)) {
+      const uMap = new Map(sb.units.map(u => [String(u.id), u]))
+      blueprint.value.units.forEach(u => {
+        const next = uMap.get(String(u.id))
+        if (next && next.count != null) { u.count = next.count; u.percentage = next.percentage }
+      })
+    }
+    if (Array.isArray(sb.difficulty)) {
+      const dMap = new Map(sb.difficulty.map(d => [d.name, d]))
+      blueprint.value.difficulty.forEach(d => {
+        const next = dMap.get(d.name)
+        if (next && next.count != null) { d.count = next.count; d.percentage = next.percentage }
+      })
+    }
+    if (Array.isArray(sb.types)) {
+      const tMap = new Map(sb.types.map(t => [String(t.id || t.value), t]))
+      const alias = { mcq: 'single_choice', tf: 'true_false' }
+      blueprint.value.types.forEach(t => {
+        const k = String(t.id || t.value)
+        const next = tMap.get(k) || tMap.get(alias[k] || '')
+        if (next && next.count != null) { t.count = next.count; t.percentage = next.percentage }
+      })
+      if (res.strategy !== 'adjust_difficulty_only') autoBalanceMarks()
+    }
+    relaxedDifficultyNotice.value = ''
+    liveFeasibilityConflicts.value = []
+    shortageDialog.value = false
+    const summary = Array.isArray(res.changes) && res.changes.length ? res.changes.join(' — ') : 'تمت مطابقة المصفوفة مع الرصيد المتاح.'
+    proxy?.$alert?.('successData', { title: 'تم ضبط التوزيع تلقائياً والتحقق منه', message: summary })
+    scheduleLiveFeasibilityCheck()
+  } catch (err) {
+    proxy?.$alert?.('errorData', {
+      title: 'خطأ في الضبط التلقائي',
+      message: err?.response?.data?.message || err?.message || 'تعذر تنفيذ الضبط التلقائي.',
+    })
+  } finally {
+    adjustingBlueprint.value = false
+  }
+}
+
+const scheduleLiveFeasibilityCheck = () => {
+  if (liveFeasibilityTimer) clearTimeout(liveFeasibilityTimer)
+  const hasSubject = Boolean(exam.value.subjectId || exam.value.semesterSubjectId || exam.value.instituteSubjectId)
+  if (step.value !== 2 || !hasSubject || !(Number(exam.value.questionsCount) > 0)) {
+    liveFeasibilityConflicts.value = []
+    return
+  }
+  liveFeasibilityTimer = setTimeout(async () => {
+    const reqId = ++liveFeasibilityReqId
+    try {
+      const res = await examsService.checkShortage(buildShortagePayload())
+      if (reqId !== liveFeasibilityReqId) return
+      const f = res?.report?.feasibility
+      liveFeasibilityConflicts.value = (f && f.feasible === false && Array.isArray(f.conflicts)) ? f.conflicts : []
+      relaxedDifficultyNotice.value = (f && f.difficultyRelaxed && Array.isArray(f.difficultyDelta) && f.difficultyDelta.length)
+        ? `تم قبول التوزيع بمرونة مستوى الصعوبة: ${f.difficultyDelta.join(' | ')}`
+        : ''
+    } catch {
+      if (reqId === liveFeasibilityReqId) {
+        liveFeasibilityConflicts.value = []
+        relaxedDifficultyNotice.value = ''
+      }
+    }
+  }, 350)
+}
+
+watch(
+  [
+    step,
+    relaxDifficulty,
+    () => exam.value.questionsCount,
+    () => exam.value.exclude_previously_used,
+    bloomEnabled,
+    modelsMode,
+    () => JSON.stringify((blueprint.value?.units || []).map(u => [u.id, u.count, u.percentage])),
+    () => JSON.stringify((blueprint.value?.difficulty || []).map(d => [d.name, d.count, d.percentage])),
+    () => JSON.stringify((blueprint.value?.types || []).map(t => [t.id || t.value, t.count, t.percentage])),
+    () => JSON.stringify((blueprint.value?.bloom || []).map(b => [b.id || b.name, b.count, b.percentage])),
+  ],
+  () => scheduleLiveFeasibilityCheck()
+)
+
 const checkShortageOnly = async () => {
   try {
-    const effectiveSubjectId = exam.value.subjectId || exam.value.semesterSubjectId || exam.value.instituteSubjectId || null
-    const payload = {
-      subjectId: effectiveSubjectId,
-      semesterSubjectId: exam.value.semesterSubjectId || null,
-      instituteSubjectId: exam.value.instituteSubjectId || null,
-      institution_type: exam.value.institution_type || 'school',
-      stageId: exam.value.stageId || null,
-      classTrackId: exam.value.classTrackId || null,
-      questionsCount: exam.value.questionsCount,
-      blueprint: blueprint.value,
-      models_mode: modelsMode.value,
-      model_groups: modelsMode.value === 'advanced' ? modelGroups.value : [],
-      bloom_enabled: bloomEnabled.value,
-      exclude_previously_used: exam.value.exclude_previously_used,
-    }
+    const payload = buildShortagePayload()
     const res = await examsService.checkShortage(payload)
     if (res && res.report) {
       shortageReport.value = res.report
@@ -3310,10 +3486,12 @@ const checkShortageOnly = async () => {
           title: "فحص الرصيد"
         })
       }
+      return res
     }
   } catch (e) {
     console.error("Shortage check error:", e)
   }
+  return null
 }
 
 const nextStep = async () => {
@@ -3384,7 +3562,7 @@ const nextStep = async () => {
       activeTab.value = step2Err.tab
       return
     }
-    if (Number(currentGroupDistributedMarks.value) !== Number(exam.value.totalMarks)) {
+    if (Math.abs(Number(currentGroupDistributedMarks.value) - Number(exam.value.totalMarks)) >= 0.001) {
       if (proxy && proxy.$alert) {
         proxy.$alert("errorData", {
           message: `مجموع الدرجات الموزعة الحالي (${currentGroupDistributedMarks.value}) لا يطابق الدرجة النهائية للاختبار (${exam.value.totalMarks}). اضغط «موازنة الدرجات تلقائياً» في تبويب أنواع الأسئلة أولاً.`,

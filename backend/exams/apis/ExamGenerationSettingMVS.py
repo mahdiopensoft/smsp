@@ -5,4 +5,4 @@ from exams.serializers.ExamGenerationSetting import ExamGenerationSettingSeriali
 class ExamGenerationSettingMVS(AllMVS):
     queryset = ExamGenerationSetting.objects.all()
     serializer_class = ExamGenerationSettingSerializer
-    enable_actions = ['all', 'select', 'list', 'second_list', 'filter', 'filter_paginate', 'create', 'update', 'destroy', 'retrieve']
+    enable_actions = ['all', 'select', 'list', 'second_list', 'filter', 'filter_paginate', 'create', 'update', 'destroy', 'retrieve', 'disactive', 'restore']

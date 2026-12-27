@@ -27,7 +27,7 @@ class SubmissionMVS(AllMVS):
         'registration__student_profile'
     ).all().distinct()
     serializer_class = SubmissionSerializer
-    enable_actions = ['all', 'select', 'list', 'second_list', 'retrieve', 'filter', 'filter_paginate', 'destroy']
+    enable_actions = ['all', 'select', 'list', 'second_list', 'retrieve', 'filter', 'filter_paginate', 'destroy', 'disactive', 'restore']
     filterset_fields = {'status': ['exact'], 'batch': ['exact']}
 
     def get_queryset(self):

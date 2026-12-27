@@ -72,7 +72,6 @@
       }"
       :hasFilter="false"
       :log="false"
-      :restore="false"
     >
       <template v-slot:item-slot="{ item, key }">
         <span v-if="key === 'is_active'">

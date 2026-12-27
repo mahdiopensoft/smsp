@@ -7,5 +7,5 @@ class SubmissionBatchMVS(AllMVS):
     serializer_class = SubmissionBatchSerializer
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update'
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'disactive', 'restore'
     ]

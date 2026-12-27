@@ -9,6 +9,6 @@ class SchoolClassDocumentMVS(AllMVS):
     fields_4_search = ['document_name']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update',
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'disactive', 'restore'
     ]
     filterset_fields = {'is_active': ['exact'], 'class_track': ['exact'], 'is_required': ['exact']}

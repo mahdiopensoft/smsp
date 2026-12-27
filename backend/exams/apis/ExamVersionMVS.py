@@ -6,7 +6,7 @@ from exams.serializers.ExamVersion import ExamVersionSerializer
 class ExamVersionMVS(AllMVS):
     queryset = ExamVersion.objects.filter(is_deleted=False).order_by('sequence_order', 'versionCode', 'id')
     serializer_class = ExamVersionSerializer
-    enable_actions = ['all', 'select', 'list', 'second_list', 'filter', 'filter_paginate', 'create', 'update', 'destroy', 'retrieve']
+    enable_actions = ['all', 'select', 'list', 'second_list', 'filter', 'filter_paginate', 'create', 'update', 'destroy', 'retrieve', 'disactive', 'restore']
     filterset_fields = {
         'exam': ['exact'],
         'key_status': ['exact'],

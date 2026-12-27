@@ -16,7 +16,6 @@
       }"
       :hasFilter="false"
       :log="false"
-      :restore="false"
     >
       <template v-slot:item-slot="{ item, key }">
         <template v-if="key === 'start_at' || key === 'end_at'">

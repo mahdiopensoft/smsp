@@ -7,5 +7,5 @@ class OMRQuestionResultMVS(AllMVS):
     serializer_class = OMRQuestionResultSerializer
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update'
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'disactive', 'restore'
     ]

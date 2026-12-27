@@ -19,6 +19,10 @@ class TableOfSpecificationsMVS(AllMVS):
         'subject', 'school_subject', 'class_subject', 'class_subject__school_subject', 'level', 'createdBy'
     ).filter(is_deleted=False)
     serializer_class = TableOfSpecificationsSerializer
+    enable_actions = [
+        'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'disactive', 'restore',
+    ]
     fields_4_search = ['name', 'school_subject__name_ar', 'school_subject__subject_code', 'subject__name_ar', 'subject__name_en', 'level__name_ar']
     filterset_fields = {
         'level': ['exact'],

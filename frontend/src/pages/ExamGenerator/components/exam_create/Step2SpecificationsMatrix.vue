@@ -13,6 +13,51 @@
               </div>
 
               <div class="pa-6 bg-transparent" style="overflow: hidden;">
+                <!-- Live Multi-Dimensional Intersection Conflict Banner (Immediate feedback while editing!) -->
+                <div v-if="liveFeasibilityConflicts.length" class="conflict-explain-box mb-4">
+                  <div class="conflict-explain-title d-flex align-center ga-2 mb-1">
+                    <v-icon size="18" color="warning">mdi-alert-circle-outline</v-icon>
+                    <span>تنبيه مباشر: تعارض في تقاطع الشروط الحالية</span>
+                  </div>
+                  <ul class="ps-5 mb-2 conflict-explain-list">
+                    <li v-for="(msg, cIdx) in liveFeasibilityConflicts" :key="cIdx">{{ msg }}</li>
+                  </ul>
+                  <div class="conflict-explain-hint">
+                    <strong>الحل السريع:</strong> عدّل توزيع الوحدات/الصعوبة/النوع، أو استخدم الضبط التلقائي أو فعّل مرونة الصعوبة.
+                  </div>
+                  <div class="d-flex align-center justify-space-between flex-wrap ga-3 mt-2 pt-2" style="border-top: 1px dashed rgba(180, 83, 9, 0.3);">
+                    <v-switch
+                      :model-value="relaxDifficulty"
+                      density="compact"
+                      hide-details
+                      color="primary"
+                      label="مرونة مستوى الصعوبة عند التعارض"
+                      @update:model-value="$emit('update:relaxDifficulty', $event)"
+                    />
+                    <custom-btn
+                      type="show"
+                      label="ضبط التوزيع تلقائياً"
+                      icon="mdi-auto-fix"
+                      color="primary"
+                      variant="flat"
+                      size="small"
+                      class="font-weight-bold px-4"
+                      :loading="adjustingBlueprint"
+                      :click="() => $emit('autoAdjust')"
+                    />
+                  </div>
+                </div>
+                <v-alert
+                  v-else-if="relaxedDifficultyNotice"
+                  type="info"
+                  variant="tonal"
+                  density="compact"
+                  class="mb-4"
+                  icon="mdi-information-outline"
+                >
+                  {{ relaxedDifficultyNotice }}
+                </v-alert>
+
                 <!-- Units Distribution -->
                 <div v-show="activeTab === 0">
                   <!-- Unified Flat Official Header (No Card) -->
@@ -1035,7 +1080,8 @@
                                 @click="adjustTypeMark(qType.id || qType.value, -0.5)"
                               />
                               <span class="font-weight-black text-subtitle-2 font-mono text-primary px-1">
-                                {{ qType.mark !== undefined ? qType.mark : 1 }} د
+                                <template v-if="qType.markHighCount > 0">{{ qType.mark }}–{{ qType.markHighValue }} د</template>
+                                <template v-else>{{ qType.mark !== undefined ? qType.mark : 1 }} د</template>
                               </span>
                               <v-btn
                                 icon="mdi-plus"
@@ -1046,6 +1092,9 @@
                                 aria-label="زيادة درجة السؤال"
                                 @click="adjustTypeMark(qType.id || qType.value, 0.5)"
                               />
+                            </div>
+                            <div v-if="qType.markHighCount > 0" class="text-caption text-medium-emphasis font-mono">
+                              {{ qType.markHighCount }}×{{ qType.markHighValue }} + {{ Math.max(0, getTypeQuestionsCount(qType) - qType.markHighCount) }}×{{ qType.mark }}
                             </div>
                           </div>
 
@@ -1082,16 +1131,16 @@
                   <!-- Bottom Combined Status Card (Exact Questions Count & Marks Balance) -->
                   <div
                     class="unit-balance-alert-card mt-4"
-                    :class="(totalTypesAssignedCount === Number(exam.questionsCount) && currentGroupDistributedMarks === exam.totalMarks) ? 'is-success' : 'is-warning'"
+                    :class="(totalTypesAssignedCount === Number(exam.questionsCount) && Math.abs(currentGroupDistributedMarks - exam.totalMarks) < 0.001) ? 'is-success' : 'is-warning'"
                   >
                     <div class="d-flex align-center justify-space-between flex-wrap gap-3">
                       <div class="d-flex align-center gap-3">
-                        <v-icon size="24" :color="(totalTypesAssignedCount === Number(exam.questionsCount) && currentGroupDistributedMarks === exam.totalMarks) ? 'success' : 'warning'">
-                          {{ (totalTypesAssignedCount === Number(exam.questionsCount) && currentGroupDistributedMarks === exam.totalMarks) ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' }}
+                        <v-icon size="24" :color="(totalTypesAssignedCount === Number(exam.questionsCount) && Math.abs(currentGroupDistributedMarks - exam.totalMarks) < 0.001) ? 'success' : 'warning'">
+                          {{ (totalTypesAssignedCount === Number(exam.questionsCount) && Math.abs(currentGroupDistributedMarks - exam.totalMarks) < 0.001) ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' }}
                         </v-icon>
                         <div>
                           <div class="font-weight-bold text-subtitle-2 mb-0.5">
-                            <template v-if="totalTypesAssignedCount === Number(exam.questionsCount) && currentGroupDistributedMarks === exam.totalMarks">
+                            <template v-if="totalTypesAssignedCount === Number(exam.questionsCount) && Math.abs(currentGroupDistributedMarks - exam.totalMarks) < 0.001">
                               توزيع الأسئلة والدرجات مكتمل ({{ totalTypesAssignedCount }} سؤال / {{ exam.totalMarks }} درجة)
                             </template>
                             <template v-else>
@@ -1102,9 +1151,9 @@
                             <template v-if="totalTypesAssignedCount !== Number(exam.questionsCount)">
                               الأسئلة الموزعة: <strong>{{ totalTypesAssignedCount }}</strong> من أصل <strong>{{ exam.questionsCount }}</strong> سؤال.
                             </template>
-                            <template v-if="currentGroupDistributedMarks !== exam.totalMarks">
+                            <template v-if="Math.abs(currentGroupDistributedMarks - exam.totalMarks) >= 0.001">
                               الدرجات الموزعة: <strong>{{ currentGroupDistributedMarks }}</strong> من أصل <strong>{{ exam.totalMarks }}</strong> درجة
-                              (الفارق: {{ Math.abs(exam.totalMarks - currentGroupDistributedMarks) }}).
+                              (الفارق: {{ Math.round(Math.abs(exam.totalMarks - currentGroupDistributedMarks) * 100) / 100 }}).
                             </template>
                           </span>
                         </div>
@@ -1127,7 +1176,7 @@
                           icon="mdi-calculator-variant"
                           color="primary"
                           variant="tonal"
-                          v-if="currentGroupDistributedMarks !== exam.totalMarks"
+                          v-if="Math.abs(currentGroupDistributedMarks - exam.totalMarks) >= 0.001"
                           class="font-weight-medium rounded-xl text-none px-4"
                           :click="autoBalanceMarks"
                         />
@@ -1386,6 +1435,22 @@ const props = defineProps({
   adjustTypeCount: {
     type: Function,
     required: true
+  },
+  liveFeasibilityConflicts: {
+    type: Array,
+    default: () => []
+  },
+  relaxDifficulty: {
+    type: Boolean,
+    default: false
+  },
+  adjustingBlueprint: {
+    type: Boolean,
+    default: false
+  },
+  relaxedDifficultyNotice: {
+    type: String,
+    default: ''
   }
 })
 
@@ -1406,6 +1471,28 @@ defineEmits([
   'update:activeTab',
   'update:bloomEnabled',
   'update:activeUnitGroupIndex',
-  'update:activeTypeGroupIndex'
+  'update:activeTypeGroupIndex',
+  'update:relaxDifficulty',
+  'autoAdjust'
 ])
 </script>
+
+<style scoped>
+.conflict-explain-box {
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  border-inline-start: 4px solid #b45309;
+  border-radius: 12px;
+  padding: 12px 16px;
+  color: #451a03;
+  font-size: 0.84rem;
+  line-height: 1.75;
+}
+.conflict-explain-title { font-weight: 800; color: #92400e; font-size: 0.88rem; }
+.conflict-explain-list { margin: 0; }
+.conflict-explain-list li { margin-bottom: 4px; font-weight: 500; }
+.conflict-explain-hint { color: #78350f; padding-top: 8px; border-top: 1px dashed rgba(180, 83, 9, 0.35); }
+:global(.v-theme--dark) .conflict-explain-box { background: rgba(180, 83, 9, 0.16); border-color: #d97706; color: #fef3c7; }
+:global(.v-theme--dark) .conflict-explain-title { color: #fcd34d; }
+:global(.v-theme--dark) .conflict-explain-hint { color: #fde68a; border-top-color: rgba(251, 191, 36, 0.35); }
+</style>

@@ -42,17 +42,28 @@
         </v-btn-toggle>
       </div>
 
-      <!-- Complete Curriculum Tabs -->
-      <v-tabs v-model="activeTab" color="primary" density="compact" show-arrows class="mb-2 border-b">
-        <v-tab value="algebra" prepend-icon="mdi-calculator-variant">الجبر والكسور والجذور</v-tab>
-        <v-tab value="calculus" prepend-icon="mdi-math-integral">التفاضل والتكامل والنهايات</v-tab>
-        <v-tab value="complex_conics" prepend-icon="mdi-chart-bell-curve">المركبة والقطوع والتوافيق</v-tab>
-        <v-tab value="matrices" prepend-icon="mdi-matrix">المصفوفات والمتجهات والهندسة</v-tab>
-        <v-tab value="trig" prepend-icon="mdi-sine-wave">المثلثات والرموز</v-tab>
-        <v-tab value="physics" prepend-icon="mdi-flash">الفيزياء (SI)</v-tab>
-        <v-tab value="chemistry" prepend-icon="mdi-flask-outline">الكيمياء (mhchem)</v-tab>
-        <v-tab value="biology" prepend-icon="mdi-dna">الأحياء والوراثة</v-tab>
-      </v-tabs>
+      <!-- Clear Single-View Category Navigation Bar (all 8 categories visible at once, zero hidden arrows) -->
+      <nav
+        class="math-category-nav pa-1 mb-2 border d-flex align-center flex-wrap ga-1"
+        role="tablist"
+        aria-label="أقسام المعادلات والرموز العلمية"
+      >
+        <button
+          v-for="cat in mathCategories"
+          :key="cat.value"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === cat.value"
+          :title="cat.title"
+          class="math-nav-btn"
+          :class="{ 'is-active': activeTab === cat.value }"
+          @mousedown.prevent
+          @click="activeTab = cat.value"
+        >
+          <v-icon :icon="cat.icon" size="16" />
+          <span>{{ cat.label }}</span>
+        </button>
+      </nav>
 
       <!-- Visual Palette Buttons (Strict dir="ltr" on KaTeX preview so ZERO symbols ever reverse!) -->
       <div class="visual-palette rounded-xl pa-2 mb-3 border d-flex flex-wrap gap-2">
@@ -62,6 +73,7 @@
           type="button"
           class="math-tpl-btn rounded-lg"
           :title="tpl.title"
+          @mousedown.prevent
           @click="insertTemplate(tpl.latex)"
         >
           <span class="tpl-preview" dir="ltr" v-html="renderButtonPreview(tpl.previewLatex || tpl.latex)"></span>
@@ -72,10 +84,10 @@
       <!-- Instant Arabic Math Quick-Key Strip (Only in Arabic mode for effortless typing without switching keyboards) -->
       <div v-if="notationLocale === 'arabic'" class="arabic-keys-strip rounded-lg px-2 py-1 mb-3 border d-flex align-center flex-wrap gap-1">
         <span class="text-caption font-weight-bold text-primary me-1">مفاتيح سريعة (عربي):</span>
-        <button v-for="ak in arabicQuickKeys" :key="ak.label" type="button" class="ar-key-btn rounded" :title="ak.title" @click="insertTemplate(ak.latex)">{{ ak.label }}</button>
-        <button type="button" class="ar-key-btn rounded" title="تحويل كل الأرقام داخل المعادلة إلى ٠–٩" @click="convertAllDigits(true)">٠-٩ ⇄</button>
-        <button type="button" class="ar-key-btn rounded" title="تحويل كل الأرقام داخل المعادلة إلى 0–9" @click="convertAllDigits(false)">0-9 ⇄</button>
-        <button v-for="d in '٠١٢٣٤٥٦٧٨٩'" :key="d" type="button" class="ar-key-btn rounded" :title="`إدراج الرقم ${d}`" @click="insertTemplate(d)">{{ d }}</button>
+        <button v-for="ak in arabicQuickKeys" :key="ak.label" type="button" class="ar-key-btn rounded" :title="ak.title" @mousedown.prevent @click="insertTemplate(ak.latex)">{{ ak.label }}</button>
+        <button type="button" class="ar-key-btn rounded" title="تحويل كل الأرقام داخل المعادلة إلى ٠–٩" @mousedown.prevent @click="convertAllDigits(true)">٠-٩ ⇄</button>
+        <button type="button" class="ar-key-btn rounded" title="تحويل كل الأرقام داخل المعادلة إلى 0–9" @mousedown.prevent @click="convertAllDigits(false)">0-9 ⇄</button>
+        <button v-for="d in '٠١٢٣٤٥٦٧٨٩'" :key="d" type="button" class="ar-key-btn rounded" :title="`إدراج الرقم ${d}`" @mousedown.prevent @click="insertTemplate(d)">{{ d }}</button>
       </div>
 
       <!-- Live Interactive MathLive WYSIWYG Field -->
@@ -89,12 +101,12 @@
             <v-btn
               size="x-small"
               variant="tonal"
-              color="secondary"
-              prepend-icon="mdi-keyboard"
+              :color="isKeyboardVisible ? 'error' : 'secondary'"
+              :prepend-icon="isKeyboardVisible ? 'mdi-keyboard-close' : 'mdi-keyboard'"
               @mousedown.prevent
               @click="toggleVirtualKeyboard"
             >
-              لوحة المفاتيح
+              {{ isKeyboardVisible ? 'إخفاء لوحة المفاتيح' : 'لوحة المفاتيح' }}
             </v-btn>
             <v-btn
               size="x-small"
@@ -193,17 +205,42 @@
       />
     </template>
   </custom-dialog>
+
+  <Teleport to="body">
+    <v-btn
+      v-if="isKeyboardVisible"
+      color="error"
+      variant="elevated"
+      size="small"
+      rounded="pill"
+      prepend-icon="mdi-keyboard-close"
+      class="math-kb-dismiss-btn"
+      :style="keyboardDismissStyle"
+      @mousedown.prevent
+      @click="hideVirtualKeyboard"
+    >
+      إخفاء لوحة المفاتيح
+    </v-btn>
+  </Teleport>
 </template>
 
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import 'mathlive'
 import { MathfieldElement } from 'mathlive'
-import { renderKatexSmart, isArabicRtlFormula, syncMathFieldDirectionCss, convertFormulaDigits } from '@/utils/arabicMathRtl'
+import {
+  renderKatexSmart,
+  isArabicRtlFormula,
+  syncMathFieldDirectionCss,
+  disconnectMathFieldDirectionObserver,
+  convertFormulaDigits,
+} from '@/utils/arabicMathRtl'
+import { applyMathLiveLocale } from '@/utils/mathliveLocaleAr'
 
 if (typeof window !== 'undefined' && MathfieldElement) {
   MathfieldElement.fontsDirectory = '/mathlive/fonts'
   MathfieldElement.soundsDirectory = '/mathlive/sounds'
+  applyMathLiveLocale(MathfieldElement, true)
 }
 
 const props = defineProps({
@@ -222,6 +259,17 @@ const displayMode = ref('inline')
 const notationLocale = ref('arabic') // Arabic ministerial default for Yemen curriculum!
 const activeTab = ref('algebra')
 const showRawLatex = ref(false)
+
+const mathCategories = [
+  { value: 'algebra', label: 'الجبر', title: 'الجبر والكسور والجذور والأسس', icon: 'mdi-calculator-variant' },
+  { value: 'calculus', label: 'التفاضل والتكامل', title: 'التفاضل والتكامل والنهايات واللوغاريتمات', icon: 'mdi-math-integral' },
+  { value: 'complex_conics', label: 'المركبة والقطوع', title: 'الأعداد المركبة والقطوع والتوافيق والتباديل', icon: 'mdi-chart-bell-curve' },
+  { value: 'matrices', label: 'المصفوفات', title: 'المصفوفات والمتجهات والهندسة', icon: 'mdi-matrix' },
+  { value: 'trig', label: 'المثلثات', title: 'النسب المثلثية والرموز', icon: 'mdi-sine-wave' },
+  { value: 'physics', label: 'الفيزياء', title: 'الفيزياء ووحدات النظام الدولي (SI)', icon: 'mdi-flash' },
+  { value: 'chemistry', label: 'الكيمياء', title: 'الكيمياء والمعادلات الكيميائية (mhchem)', icon: 'mdi-flask-outline' },
+  { value: 'biology', label: 'الأحياء', title: 'الأحياء والوراثة والمعادلات الحيوية', icon: 'mdi-dna' },
+]
 
 const arabicQuickKeys = [
   { label: 'س', title: 'المتغير س', latex: '\\mathrm{س}' },
@@ -286,7 +334,7 @@ const activeTemplates = computed(() => {
     return [
       { title: 'كسر اعتيادي', caption: 'كسر', latex: '\\frac{#0}{#?}', previewLatex: `\\frac{${vA}}{${vB}}` },
       { title: 'جذر تربيعي', caption: 'جذر تربيعي', latex: '\\sqrt{#0}', previewLatex: `\\sqrt{${vX}}` },
-      { title: 'جذر نوني', caption: 'جذر نوني', latex: '\\sqrt[#?]{#0}', previewLatex: `\\sqrt[${vN}]{${vX}}` },
+      { title: 'جذر نوني', caption: 'جذر نوني', latex: '\\sqrt[#0]{#?}', previewLatex: `\\sqrt[${vN}]{${vX}}` },
       { title: 'أس / قوة', caption: 'أس', latex: '#@^{#0}', previewLatex: `${vX}^{2}` },
       { title: 'دليل سفلي', caption: 'دليل سفلي', latex: '#@_{#0}', previewLatex: `${vX}_{1}` },
       { title: 'قيمة مطلقة', caption: 'قيمة مطلقة', latex: '\\left|#0\\right|', previewLatex: `\\left|${vX}\\right|` },
@@ -488,11 +536,14 @@ const finalPrintPreviewHtml = computed(() => {
 
 const shouldUseArabicRtlInField = () => {
   const val = (currentLatex.value || '').trim()
-  if (val) return isArabicRtlFormula(val)
+  if (/\\ce\s*\{/.test(val) || /\\text\{\s*(DNA|RNA|mRNA|ATP|ADP|pH)\s*\}/i.test(val)) {
+    return false
+  }
   return notationLocale.value === 'arabic'
 }
 
 const syncEditorDirection = () => {
+  applyMathLiveLocale(MathfieldElement, notationLocale.value === 'arabic')
   const mf = mathFieldRef.value
   if (!mf) return
   const rtl = shouldUseArabicRtlInField()
@@ -546,7 +597,24 @@ watch(
   }
 )
 
+const isKeyboardVisible = ref(false)
+const keyboardHeightPx = ref(260)
+const keyboardDismissStyle = computed(() => ({
+  bottom: `${Math.max(12, keyboardHeightPx.value + 10)}px`,
+  right: '16px',
+}))
+const syncKeyboardState = () => {
+  const vk = window.mathVirtualKeyboard
+  isKeyboardVisible.value = Boolean(vk?.visible)
+  if (vk?.boundingRect?.height > 0) keyboardHeightPx.value = Math.round(vk.boundingRect.height)
+}
+const hideVirtualKeyboard = () => {
+  try { window.mathVirtualKeyboard?.hide?.() } finally { syncKeyboardState() }
+}
+
 onMounted(() => {
+  window.mathVirtualKeyboard?.addEventListener?.('geometrychange', syncKeyboardState)
+  syncKeyboardState()
   if (mathFieldRef.value) {
     syncEditorDirection()
     if (props.modelValue) {
@@ -556,6 +624,9 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.mathVirtualKeyboard?.removeEventListener?.('geometrychange', syncKeyboardState)
+  disconnectMathFieldDirectionObserver(mathFieldRef.value)
+  isKeyboardVisible.value = false
   try {
     window.mathVirtualKeyboard?.hide?.()
     if (window.mathVirtualKeyboard) {
@@ -641,9 +712,11 @@ const insertTemplate = (latexSnippet) => {
       mf.executeCommand(['switchMode', 'math'])
     }
     currentLatex.value = mf.value || ''
+    syncEditorDirection()
   } catch {
     mf.value = (mf.value || '') + latexSnippet
     currentLatex.value = mf.value || ''
+    syncEditorDirection()
   }
 }
 
@@ -659,9 +732,11 @@ const toggleVirtualKeyboard = () => {
         mf.focus()
         window.mathVirtualKeyboard.show()
       }
+      syncKeyboardState()
     } else {
       mf.focus()
       mf.executeCommand('toggleVirtualKeyboard')
+      syncKeyboardState()
     }
   } catch {
     // ignore
@@ -681,8 +756,8 @@ const onDialogToggle = (val) => {
   if (!val) {
     try {
       window.mathVirtualKeyboard?.hide?.()
-    } catch {
-      // ignore
+    } finally {
+      syncKeyboardState()
     }
   }
   emit('update:modelValue', val)
@@ -693,7 +768,10 @@ const closeDialog = () => {
 }
 
 const confirmInsert = () => {
-  const clean = currentLatex.value.trim()
+  // Strip MathLive internal `\placeholder` tokens before saving into exam questions
+  const clean = currentLatex.value
+    .replace(/\\placeholder(?:\[[^\]]*\])?(?:\{([^}]*)\})?/g, (_, inner) => (inner && inner.trim() ? inner.trim() : ''))
+    .trim()
   if (!clean) return
   const wrapped = displayMode.value === 'block' ? `$$${clean}$$` : `$${clean}$`
   emit('insert', {
@@ -706,6 +784,42 @@ const confirmInsert = () => {
 </script>
 
 <style scoped>
+.math-category-nav {
+  background: rgba(var(--v-theme-on-surface), 0.035);
+  border-color: rgba(var(--v-border-color), 0.18) !important;
+  border-radius: 10px !important;
+}
+
+.math-nav-btn {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 8px;
+  font-size: 0.77rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: rgba(var(--v-theme-on-surface), 0.78);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px !important;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.math-nav-btn:hover:not(.is-active) {
+  background: rgba(var(--v-theme-primary), 0.08);
+  color: rgb(var(--v-theme-primary));
+}
+
+.math-nav-btn.is-active {
+  background: rgb(var(--v-theme-primary));
+  color: #ffffff;
+  border-color: rgb(var(--v-theme-primary));
+  box-shadow: 0 2px 6px rgba(var(--v-theme-primary), 0.28);
+}
+
 .visual-palette {
   background: rgba(var(--v-theme-on-surface), 0.025);
   border-color: rgba(var(--v-border-color), 0.16) !important;
@@ -810,5 +924,10 @@ const confirmInsert = () => {
   min-height: 54px;
   font-size: 22px !important;
   border: 1px solid rgba(var(--v-border-color), 0.14);
+}
+
+.math-kb-dismiss-btn {
+  position: fixed !important;
+  z-index: 100001 !important;
 }
 </style>

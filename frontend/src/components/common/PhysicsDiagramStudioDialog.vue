@@ -59,16 +59,18 @@
       </div>
 
       <!-- Selected Item Inspector -->
-      <div v-if="selectedItem" class="d-flex align-center flex-wrap gap-2 mb-2 pa-2 px-3 rounded-lg bg-primary-soft border">
-        <span class="text-caption font-weight-bold text-primary">تعديل المحدد:</span>
-        <div style="min-width: 220px;">
-          <custom-text-field v-model="selectedItem.label" label="التسمية (مثال: R₁ = 4 Ω أو +q أو F = 20 N)" :max-length="100" :counter="100" :rules="[$max_length(100)]" />
+      <div v-if="selectedItem" class="inspector-bar d-flex align-center flex-wrap ga-2 mb-2 pa-2 px-3 rounded-lg bg-primary-soft border">
+        <span class="text-caption font-weight-bold text-primary flex-shrink-0">تعديل المحدد:</span>
+        <div class="inspector-field">
+          <custom-text-field v-model="selectedItem.label" label="التسمية (مثال: R₁ = 4 Ω أو +q أو F = 20 N)" :max-length="100" :counter="100" :rules="[$max_length(100)]" hide-details="auto" />
         </div>
-        <v-btn size="x-small" variant="tonal" color="primary" @click="selectedItem.scale = Math.min(2.2, +(selectedItem.scale + 0.15).toFixed(2))">تكبير +</v-btn>
-        <v-btn size="x-small" variant="tonal" color="primary" @click="selectedItem.scale = Math.max(0.45, +(selectedItem.scale - 0.15).toFixed(2))">تصغير -</v-btn>
-        <v-btn size="x-small" variant="tonal" color="secondary" @click="rotateSelected(15)">+15°</v-btn>
-        <v-btn size="x-small" variant="tonal" color="secondary" @click="rotateSelected(45)">+45°</v-btn>
-        <v-btn size="x-small" variant="tonal" color="indigo" @click="duplicateSelected">تكرار</v-btn>
+        <div class="d-flex align-center flex-wrap ga-1">
+          <v-btn size="small" height="38" variant="tonal" color="primary" @click="selectedItem.scale = Math.min(2.2, +(selectedItem.scale + 0.15).toFixed(2))">تكبير +</v-btn>
+          <v-btn size="small" height="38" variant="tonal" color="primary" @click="selectedItem.scale = Math.max(0.45, +(selectedItem.scale - 0.15).toFixed(2))">تصغير -</v-btn>
+          <v-btn size="small" height="38" variant="tonal" color="secondary" @click="rotateSelected(15)">+15°</v-btn>
+          <v-btn size="small" height="38" variant="tonal" color="secondary" @click="rotateSelected(45)">+45°</v-btn>
+          <v-btn size="small" height="38" variant="tonal" color="indigo" @click="duplicateSelected">تكرار</v-btn>
+        </div>
       </div>
 
       <!-- Interactive SVG Drawing Canvas (Drag & Drop) -->
@@ -609,6 +611,10 @@ const closeDialog = () => emit('update:modelValue', false)
 <style scoped>
 .bg-surface-soft { background: rgba(var(--v-theme-on-surface), 0.025); }
 .bg-primary-soft { background: rgba(var(--v-theme-primary), 0.05); }
+.inspector-field { flex: 1 1 260px; min-width: 220px; max-width: 440px; }
+.inspector-field :deep(.v-col) { padding: 0 !important; max-width: 100% !important; flex-basis: 100% !important; }
+.inspector-field :deep(.v-field), .inspector-field :deep(.v-field__input) { min-height: 38px !important; }
+.inspector-field :deep(.v-field__input) { padding-top: 6px !important; padding-bottom: 6px !important; }
 .canvas-shell {
   background-color: rgb(var(--v-theme-surface));
   background-image: linear-gradient(to right, rgba(var(--v-theme-on-surface), 0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(var(--v-theme-on-surface), 0.08) 1px, transparent 1px);

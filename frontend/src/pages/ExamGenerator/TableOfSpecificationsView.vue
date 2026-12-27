@@ -190,7 +190,6 @@
         class="bg-transparent tos-data-table"
         :hasFilter="false"
         :log="false"
-        :restore="false"
         :actionList="(item) => [
           { title_ar: 'استعراض المخطط', title_en: 'Preview Blueprint', click: () => viewBlueprint(item) },
           { title_ar: 'تعديل جدول المواصفات', title_en: 'Edit', click: () => editTOS(item) },

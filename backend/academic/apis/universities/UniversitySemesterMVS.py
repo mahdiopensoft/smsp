@@ -12,7 +12,7 @@ class UniversitySemesterMVS(AllMVS):
     fields_4_search = ['name_ar', 'name_en']
     enable_actions = [
         'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
-        'create', 'update', 'destroy', 'retrieve', 'partial_update'
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'disactive', 'restore'
     ]
     filterset_fields = {
         'is_active': ['exact'],
