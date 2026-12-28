@@ -16,6 +16,7 @@ from omr.apis.OMRPrintRegistryMVS import OMRPrintRegistryMVS
 from omr.apis.OMRPrintOrderMVS import OMRPrintOrderMVS
 from omr.apis.OMRVerificationMVS import OMRVerificationMVS
 from omr.apis.OMREnvelopeDiscrepancyAPI import envelope_discrepancy_api
+from omr.apis.ScanArchiveMVS import ScanArchiveMVS
 
 from omr.api import (
     grade_sheet, get_result, get_annotated_image, detect_template_api,
@@ -48,6 +49,9 @@ router.register(r'omr-templates', OMRTemplatesMVS, basename='omr-templates')
 
 # 6. شاشة ربط الاختبارات والتصحيح الضوئي (Exams OMR Linking Screen)
 router.register(r'exam-linking', ExamLinkingMVS, basename='exam-linking')
+
+# 6.1 مركز السحب والأرشفة والتنظيم (Scan-Only Archive & Quarantine Screen)
+router.register(r'scan-archive', ScanArchiveMVS, basename='scan-archive')
 
 # 7. شاشة سجل الطباعة (Print Registry Screen)
 router.register(r'print-registry', OMRPrintRegistryMVS, basename='print-registry')

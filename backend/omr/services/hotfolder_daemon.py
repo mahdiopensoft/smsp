@@ -75,6 +75,7 @@ class HotFolderService:
             "default_exam_id": None,
             "default_template_id": "AUTO",
             "dpi": 300,
+            "mode": "scan_only",
             "poll_interval_sec": 3,
             "stability_wait_sec": 0.4,
         }
@@ -154,13 +155,15 @@ class HotFolderService:
         exam_id: Optional[int] = None,
         template_id: Optional[str] = None,
         dpi: Optional[int] = None,
+        mode: Optional[str] = None,
         max_files: int = 25,
         request_user=None,
         skip_stability_wait: bool = False,
     ) -> Dict[str, Any]:
         """
-        Perform one atomic, thread-safe sweep of inbox/ and grade all ready files
-        through the unified omr.services.batch_service.process_batch_uploads pipeline.
+        Perform one atomic, thread-safe sweep of inbox/.
+        `mode='scan_only'` routes sheets into the hierarchical archive without grading;
+        `mode='grade'` delegates directly to batch_service.process_batch_uploads.
         """
         if not _HOTFOLDER_LOCK.acquire(blocking=False):
             return {"status": "busy", "message": "يوجد مسح قيد التنفيذ حالياً في مجلد الخادم", "processed": []}
@@ -170,13 +173,14 @@ class HotFolderService:
             eff_exam_id = exam_id if exam_id is not None else cfg.get("default_exam_id")
             eff_tpl_id = template_id or cfg.get("default_template_id") or "AUTO"
             eff_dpi = int(dpi or cfg.get("dpi") or 300)
+            eff_mode = (mode or cfg.get("mode") or "grade").strip().lower()
             wait_sec = 0.0 if skip_stability_wait else float(cfg.get("stability_wait_sec", 0.35))
 
             candidates = sorted(
                 [
-                    p for p in self.inbox.iterdir()
+                    p for p in self.inbox.rglob("*")
                     if p.is_file()
-                    and not p.name.startswith(".")
+                    and not any(part.startswith(".") for part in p.relative_to(self.inbox).parts)
                     and not p.name.endswith(".part")
                     and not p.name.endswith(".tmp")
                     and p.suffix.lower() in SUPPORTED_EXTENSIONS
@@ -220,14 +224,39 @@ class HotFolderService:
                 try:
                     raw_bytes = proc_path.read_bytes()
                     uploaded = SimpleUploadedFile(proc_path.name, raw_bytes)
-                    batch_res = process_batch_uploads(
-                        uploaded_files=[uploaded],
-                        exam_id=eff_exam_id,
-                        template_id=str(eff_tpl_id),
-                        dpi=eff_dpi,
-                        request_user=request_user,
-                        source_label="hotfolder_daemon",
-                    )
+                    if eff_mode == "scan_only":
+                        from exams.models.Exam import Exam as ExamModel
+                        from omr.services.scan_archive_service import ingest_scan_batch
+
+                        exam_obj = ExamModel.objects.filter(pk=eff_exam_id, is_deleted=False).first()
+                        if not exam_obj:
+                            raise ValueError(f"لا يوجد اختبار معتمد بالمعرف ({eff_exam_id}) لمجلد السحب.")
+                        http_code, arch_res = ingest_scan_batch(
+                            exam=exam_obj,
+                            uploaded_files=[uploaded],
+                            intake_mode="hotfolder",
+                            dpi=eff_dpi,
+                            user=request_user,
+                            source_label="hotfolder_daemon",
+                        )
+                        if http_code >= 400:
+                            raise RuntimeError(arch_res.get("message") or "فشل فرز وأرشفة الملف.")
+                        batch_res = {
+                            "summary": {
+                                "total_processed": int(arch_res.get("archived_count", 0)),
+                                "needs_review_count": int(arch_res.get("quarantined_count", 0)),
+                            },
+                            "errors": arch_res.get("rejected_files", []),
+                        }
+                    else:
+                        batch_res = process_batch_uploads(
+                            uploaded_files=[uploaded],
+                            exam_id=eff_exam_id,
+                            template_id=str(eff_tpl_id),
+                            dpi=eff_dpi,
+                            request_user=request_user,
+                            source_label="hotfolder_daemon",
+                        )
                     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
                     done_dst = self._safe_move(proc_path, self.done / day_tag)
 
@@ -296,7 +325,13 @@ class HotFolderService:
             )
 
         inbox_files = sorted(
-            [p.name for p in self.inbox.iterdir() if p.is_file() and p.suffix.lower() in SUPPORTED_EXTENSIONS]
+            [
+                str(p.relative_to(self.inbox))
+                for p in self.inbox.rglob("*")
+                if p.is_file()
+                and not any(part.startswith(".") for part in p.relative_to(self.inbox).parts)
+                and p.suffix.lower() in SUPPORTED_EXTENSIONS
+            ]
         ) if self.inbox.exists() else []
 
         recent: List[Dict[str, Any]] = []
