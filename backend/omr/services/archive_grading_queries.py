@@ -17,6 +17,11 @@ GRADING_ALLOWED_STATUSES = (
     ExamPrintEnvelope.Status.SCANNED,
     ExamPrintEnvelope.Status.GRADING,
     ExamPrintEnvelope.Status.GRADED,
+    ExamPrintEnvelope.Status.GRADING_APPROVED,
+)
+
+REVIEW_ALLOWED_STATUSES = (
+    ExamPrintEnvelope.Status.GRADING_APPROVED,
 )
 
 GRADED_SHEET_STATUSES = (
@@ -156,7 +161,10 @@ def list_grading_ready_envelopes(
     """List scanned/grading/graded envelopes + real cascading filter options & stats."""
     envelopes = list(
         ExamPrintEnvelope.objects.filter(exam=exam, is_deleted=False, status__in=GRADING_ALLOWED_STATUSES)
-        .select_related("governorate", "directorate", "exam_center", "exam_center__governorate", "exam_center__directorate", "organization")
+        .select_related(
+            "governorate", "directorate", "exam_center", "exam_center__governorate",
+            "exam_center__directorate", "organization", "grading_approved_by",
+        )
         .order_by("global_sequence", "envelope_number", "id")
     )
     hier = _resolve_env_hierarchy(exam, envelopes)
@@ -180,18 +188,21 @@ def list_grading_ready_envelopes(
         .values_list("expected_envelope_id", "c")
     )
 
+    from omr.services.archive_grading_approval_service import evaluate_envelope_approval_gate
+
     gid = int(governorate_id) if str(governorate_id or "").isdigit() else None
     did = int(directorate_id) if str(directorate_id or "").isdigit() else None
     cid = int(center_id) if str(center_id or "").isdigit() else None
-
-    gov_opts: dict[int, str] = {}
-    dir_opts: dict[int, str] = {}
-    ctr_opts: dict[int, str] = {}
+    gov_opts, dir_opts, ctr_opts = {}, {}, {}
     rows: list[dict[str, Any]] = []
-    govs_seen: set[int] = set()
-    dirs_seen: set[int] = set()
-    ctrs_seen: set[int] = set()
-    totals = {"pending": 0, "graded": 0, "needs_review": 0, "failed": 0, "ready_envs": 0}
+    govs_seen, dirs_seen, ctrs_seen = set(), set(), set()
+    ctr_totals: dict[int, dict[str, int]] = {}
+    for env in envelopes:
+        st = ctr_totals.setdefault(hier[env.id]["ctr_id"], {"total": 0, "approved": 0})
+        st["total"] += 1
+        if env.status == ExamPrintEnvelope.Status.GRADING_APPROVED:
+            st["approved"] += 1
+    totals = {"pending": 0, "graded": 0, "needs_review": 0, "failed": 0, "ready_envs": 0, "awaiting_approval": 0, "approved_envs": 0}
 
     for env in envelopes:
         h = hier[env.id]
@@ -204,17 +215,27 @@ def list_grading_ready_envelopes(
         ctr_opts[h["ctr_id"]] = h["ctr_name"]
         if cid is not None and h["ctr_id"] != cid:
             continue
-
         sc = sub_map.get(env.id, {})
         pending, completed = int(sc.get("pending", 0)), int(sc.get("completed", 0))
         needs_review, failed = int(sc.get("needs_review", 0)), int(sc.get("failed", 0))
+        q_pend = int(q_map.get(env.id, 0))
         expected = int(env.received_sheets_count) if env.received_sheets_count is not None else int(env.students_count or 0)
+        can_approve, block_reason = evaluate_envelope_approval_gate(
+            env, archived_pending=pending, failed_count=failed,
+            graded_total=completed + needs_review, quarantine_pending=q_pend,
+        )
+        c_st = ctr_totals.get(h["ctr_id"], {"total": 0, "approved": 0})
         govs_seen.add(h["gov_id"]); dirs_seen.add(h["dir_id"]); ctrs_seen.add(h["ctr_id"])
         totals["pending"] += pending; totals["graded"] += completed
         totals["needs_review"] += needs_review; totals["failed"] += failed
         if env.status == ExamPrintEnvelope.Status.SCANNED:
             totals["ready_envs"] += 1
-
+        elif env.status == ExamPrintEnvelope.Status.GRADED:
+            totals["awaiting_approval"] += 1
+        elif env.status == ExamPrintEnvelope.Status.GRADING_APPROVED:
+            totals["approved_envs"] += 1
+        approver = getattr(env, "grading_approved_by", None)
+        approver_name = ((getattr(approver, "get_full_name", lambda: "")() or "").strip() or getattr(approver, "username", "")) if approver else ""
         rows.append({
             "id": env.id, "envelope_code": env.envelope_code,
             "school_name": env.organization.name_ar if env.organization else "",
@@ -224,8 +245,11 @@ def list_grading_ready_envelopes(
             "status": env.status, "status_label": env.get_status_display(),
             "expected_sheets": expected, "archived_total": int(sc.get("total", 0)),
             "archived_pending": pending, "completed_count": completed,
-            "needs_review_count": needs_review, "failed_count": failed,
-            "quarantine_pending": int(q_map.get(env.id, 0)),
+            "needs_review_count": needs_review, "failed_count": failed, "quarantine_pending": q_pend,
+            "can_approve_grading": can_approve, "approval_block_reason": block_reason,
+            "grading_approved_at": env.grading_approved_at.isoformat() if env.grading_approved_at else None,
+            "grading_approved_by_name": approver_name, "grading_approval_notes": env.grading_approval_notes or "",
+            "center_approved_count": c_st["approved"], "center_total_count": c_st["total"],
         })
 
     return {
@@ -238,7 +262,8 @@ def list_grading_ready_envelopes(
         "summary": {
             "total_governorates": len(govs_seen), "total_directorates": len(dirs_seen),
             "total_centers": len(ctrs_seen), "total_envelopes": len(rows),
-            "ready_envelopes": totals["ready_envs"], "pending_sheets": totals["pending"],
+            "ready_envelopes": totals["ready_envs"], "awaiting_approval_envelopes": totals["awaiting_approval"],
+            "approved_envelopes": totals["approved_envs"], "pending_sheets": totals["pending"],
             "graded_sheets": totals["graded"], "needs_review_sheets": totals["needs_review"],
             "failed_sheets": totals["failed"],
         },
@@ -276,16 +301,30 @@ def list_envelope_grading_results(envelope: ExamPrintEnvelope) -> dict[str, Any]
 def get_submission_question_breakdown(submission: Submission) -> dict[str, Any]:
     """Return real per-question AI grading decisions for one archived/graded submission."""
     from omr.models.OMRQuestionResult import OMRQuestionResult
+    from omr.models.OMRSheetResult import OMRSheetResult
 
-    q_rows = list(
-        OMRQuestionResult.objects.filter(sheet_result__submission=submission, is_deleted=False)
-        .order_by("question_number")
+    latest_sr = (
+        OMRSheetResult.objects.filter(submission=submission, is_deleted=False)
+        .order_by("-id")
+        .first()
     )
-    questions = [
-        {
+    q_rows = (
+        list(OMRQuestionResult.objects.filter(sheet_result=latest_sr, is_deleted=False).order_by("question_number"))
+        if latest_sr
+        else []
+    )
+    questions = []
+    for q in q_rows:
+        confs = q.choice_confidences or {}
+        st = str(q.bubble_state or "").lower()
+        marked_raw = q.final_marked_choice or q.marked_choice or ""
+        if not marked_raw and st == "multiple" and confs:
+            hit_keys = [str(k) for k, v in confs.items() if float(v or 0) >= 0.55]
+            marked_raw = " + ".join(hit_keys)
+        questions.append({
             "question_number": q.question_number,
             "bubble_state": q.bubble_state or "",
-            "marked_choice": q.final_marked_choice or q.marked_choice or "",
+            "marked_choice": marked_raw,
             "correct_choice": q.correct_choice or "",
             "is_correct": q.is_correct,
             "assigned_weight": float(q.assigned_weight or 0),
@@ -293,10 +332,8 @@ def get_submission_question_breakdown(submission: Submission) -> dict[str, Any]:
             "confidence": round(float(q.final_confidence) * 100, 1) if q.final_confidence is not None else None,
             "needs_review": bool(q.needs_review),
             "darkness_values": q.darkness_values or {},
-            "is_true_false": len(q.darkness_values or {}) == 2 or len(q.choice_confidences or {}) == 2 or int(q.question_number or 0) <= 20,
-        }
-        for q in q_rows
-    ]
+            "is_true_false": len(q.darkness_values or {}) == 2 or len(confs) == 2 or int(q.question_number or 0) <= 20,
+        })
     sp = getattr(submission.registration, "student_profile", None) if submission.registration else None
     env_obj = getattr(submission, "envelope", None)
     return {

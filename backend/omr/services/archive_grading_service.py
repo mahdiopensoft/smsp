@@ -1,19 +1,18 @@
-"""Archive-backed OMR grading executor (grades closed/scanned envelopes directly from disk)."""
+"""Archive-backed OMR grading executor (parallel GPU micro-batched pipeline on closed envelopes)."""
 
 from __future__ import annotations
 
-import hashlib
+import json
 import logging
 import os
+import subprocess
+import sys
 import tempfile
+from pathlib import Path
 from typing import Any
-
-from django.utils import timezone
 
 from exams.models.Exam import Exam
 from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
-from omr.models.OMRProcessingJob import OMRProcessingJob
-from omr.services.archive_export_service import resolve_stored_file_path
 from omr.services.archive_grading_queries import GRADING_ALLOWED_STATUSES
 from omr.services.batch.progress import BatchProgressTracker
 from submissions.models.Submission import Submission
@@ -21,9 +20,10 @@ from submissions.models.SubmissionBatch import SubmissionBatch
 
 logger = logging.getLogger("omr.archive_grading")
 
-
-def _sha256_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+CPU_CORES = os.cpu_count() or 2
+DEFAULT_CPU_WORKERS = max(4, min(8, CPU_CORES // 2))
+DEFAULT_DB_WORKERS = 2
+_BACKEND_DIR = str(Path(__file__).resolve().parents[2])
 
 
 def grade_archived_envelopes(
@@ -34,10 +34,9 @@ def grade_archived_envelopes(
     progress_token: str | None = None,
     force_regrade: bool = False,
     dpi: int = 220,
+    engine_mode: str = "dual",
 ) -> tuple[int, dict[str, Any]]:
-    """Grade archived sheets inside closed (`scanned`) envelopes directly from disk archive."""
-    from omr.api import _process_and_grade_image_file
-
+    """Grade archived sheets inside closed (`scanned`) envelopes via parallel GPU batching."""
     clean_ids = sorted({int(x) for x in (envelope_ids or []) if str(x).isdigit()})
     if not clean_ids:
         return 400, {"success": False, "code": "NO_ENVELOPES", "message": "حدد مظروفاً واحداً على الأقل للتصحيح."}
@@ -56,6 +55,14 @@ def grade_archived_envelopes(
             "success": False,
             "code": "ENVELOPE_NOT_SCANNED",
             "message": f"ممنوع التصحيح: المظاريف التالية لم يُغلق سحبها بعد من مركز الأرشفة: {', '.join(not_closed)}",
+        }
+
+    locked_approved = [e.envelope_code for e in envelopes if e.status == ExamPrintEnvelope.Status.GRADING_APPROVED]
+    if locked_approved:
+        return 403, {
+            "success": False,
+            "code": "ENVELOPE_LOCKED_APPROVED",
+            "message": f"ممنوع إعادة التصحيح: تم اعتماد تصحيح المظاريف التالية وإحالتها للتدقيق: {', '.join(locked_approved)}",
         }
 
     already_graded = [e.envelope_code for e in envelopes if e.status == ExamPrintEnvelope.Status.GRADED]
@@ -80,7 +87,7 @@ def grade_archived_envelopes(
 
     authed = user if (user and getattr(user, "is_authenticated", False)) else None
     batch = SubmissionBatch.objects.create(
-        name=f"تصحيح من الأرشيف — {exam.title} ({len(envelopes)} مظروف)",
+        name=f"تصحيح متوازي من الأرشيف — {exam.title} ({len(envelopes)} مظروف)",
         exam=exam,
         envelope=envelopes[0] if len(envelopes) == 1 else None,
         uploaded_by=authed,
@@ -90,168 +97,115 @@ def grade_archived_envelopes(
         status=SubmissionBatch.Status.PROCESSING,
     )
 
-    tracker = BatchProgressTracker(progress_token, user_id=getattr(authed, "id", None))
-    tracker.extraction_finished(source_total_pages=len(submissions), rejected_files=0, batch_id=batch.id)
-
-    for env in envelopes:
-        env.status = ExamPrintEnvelope.Status.GRADING
-        env.save(update_fields=["status"])
-
-    completed_cnt = 0
-    review_cnt = 0
-    failed_cnt = 0
-    errors: list[dict[str, Any]] = []
-    tpl_cache: dict[str, Any] = {}
-
     env_totals: dict[int, int] = {}
     for sub in submissions:
         env_totals[sub.envelope_id] = env_totals.get(sub.envelope_id, 0) + 1
-    env_progress: list[dict[str, Any]] = [
-        {
-            "envelope_id": e.id,
-            "envelope_code": e.envelope_code,
-            "done": 0,
-            "total": env_totals.get(e.id, 0),
-            "status": "pending",
-        }
+    env_progress = [
+        {"envelope_id": e.id, "envelope_code": e.envelope_code, "done": 0, "total": env_totals.get(e.id, 0), "status": "pending"}
         for e in envelopes
     ]
-    env_prog_map = {item["envelope_id"]: item for item in env_progress}
-    env_order_map = {e.id: idx + 1 for idx, e in enumerate(envelopes)}
+
+    tracker = BatchProgressTracker(progress_token, user_id=getattr(authed, "id", None))
+    tracker.extraction_finished(source_total_pages=len(submissions), rejected_files=0, batch_id=batch.id)
     tracker.set_extra(
         total_envelopes=len(envelopes),
         current_envelope_index=0,
         current_envelope_code="",
         current_seat="",
-        envelopes_progress=list(env_progress),
+        envelopes_progress=[dict(x) for x in env_progress],
     )
 
-    for idx, sub in enumerate(submissions, start=1):
-        saved_meta = {
-            "archive_path": sub.archive_path,
-            "envelope_id": sub.envelope_id,
-            "source_filename": sub.source_filename,
-            "source_page_number": sub.source_page_number,
-            "file_sha256": sub.file_sha256,
-        }
-        disk_path = resolve_stored_file_path(sub.archive_path or str(sub.original_image or ""))
-        cur_env_item = env_prog_map.get(sub.envelope_id)
-        for item in env_progress:
-            if item["envelope_id"] == sub.envelope_id:
-                item["status"] = "running"
-            elif item["done"] >= item["total"] and item["total"] > 0:
-                item["status"] = "done"
-        seat_num = getattr(sub.registration, "seatNumber", "") if sub.registration else ""
-        tracker.set_extra(
-            current_envelope_index=env_order_map.get(sub.envelope_id, 0),
-            current_envelope_code=cur_env_item["envelope_code"] if cur_env_item else "",
-            current_seat=str(seat_num or ""),
-            envelopes_progress=[dict(x) for x in env_progress],
-        )
-        tracker.begin_sheet(source_index=idx, filename=sub.source_filename or f"sheet_{sub.id}.jpg")
+    for env in envelopes:
+        env.status = ExamPrintEnvelope.Status.GRADING
+        env.save(update_fields=["status"])
 
-        if disk_path is None:
-            sub.status = Submission.Status.FAILED
-            sub.error_message = "ملف الصورة غير موجود على السيرفر في مسار الأرشيف."
-            sub.save(update_fields=["status", "error_message"])
-            failed_cnt += 1
-            errors.append({"submission_id": sub.id, "envelope_id": sub.envelope_id, "message": sub.error_message})
-            if cur_env_item is not None:
-                cur_env_item["done"] += 1
-                if cur_env_item["done"] >= cur_env_item["total"]:
-                    cur_env_item["status"] = "done"
-                tracker.set_extra(envelopes_progress=[dict(x) for x in env_progress])
-            tracker.finish_sheet("failed")
-            continue
+    try:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            from omr.providers.master_yolo_verifier import resolve_ai_device
 
-        raw_bytes = disk_path.read_bytes()
-        actual_sha = _sha256_bytes(raw_bytes)
-        if sub.file_sha256 and actual_sha != sub.file_sha256:
-            sub.status = Submission.Status.FAILED
-            sub.error_message = "فشل التحقق من بصمة الملف (SHA-256) — الصورة تغيّرت بعد الأرشفة."
-            sub.save(update_fields=["status", "error_message"])
-            failed_cnt += 1
-            errors.append({"submission_id": sub.id, "envelope_id": sub.envelope_id, "message": sub.error_message})
-            if cur_env_item is not None:
-                cur_env_item["done"] += 1
-                if cur_env_item["done"] >= cur_env_item["total"]:
-                    cur_env_item["status"] = "done"
-                tracker.set_extra(envelopes_progress=[dict(x) for x in env_progress])
-            tracker.finish_sheet("failed")
-            continue
-
-        fp = OMRProcessingJob.calculate_fingerprint(actual_sha, str(sub.exam_version_id or "auto"))
-        job = OMRProcessingJob.objects.create(
-            batch=batch, submission=sub, source_file_hash=actual_sha,
-            processing_fingerprint=fp, status=OMRProcessingJob.Status.PROCESSING, started_at=timezone.now(),
-        )
-
-        tmp_path = ""
-        try:
-            with tempfile.NamedTemporaryFile(delete=False, suffix=disk_path.suffix or ".jpg") as tf:
-                tf.write(raw_bytes)
-                tmp_path = tf.name
-            res = _process_and_grade_image_file(
-                tmp_path,
-                original_filename=sub.source_filename or disk_path.name,
-                template_id="AUTO", dpi=dpi, exam_obj=exam, target_version=sub.exam_version,
-                batch_obj=batch, page_number=idx, request_user=authed,
-                render_annotated=False, store_annotated_on_disk=False,
-                stage_callback=tracker.stage_callback, envelope_template_cache=tpl_cache,
+            active_dev = resolve_ai_device()
+            eff_workers = DEFAULT_CPU_WORKERS if engine_mode in ("cnn_only", "cascade") else max(2, min(4, DEFAULT_CPU_WORKERS // 2))
+            spec_path = Path(tmpdir) / "spec.json"
+            out_path = Path(tmpdir) / "out.json"
+            spec = {
+                "exam_id": exam.id,
+                "batch_id": batch.id,
+                "submission_ids": [s.id for s in submissions],
+                "envelope_ids": [e.id for e in envelopes],
+                "progress_token": progress_token,
+                "user_id": getattr(authed, "id", None),
+                "dpi": dpi,
+                "engine_mode": engine_mode,
+                "cpu_workers": eff_workers,
+            }
+            spec_path.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+            env_vars = dict(os.environ)
+            env_vars["OMR_AI_DEVICE"] = active_dev
+            if active_dev == "cpu":
+                env_vars["CUDA_VISIBLE_DEVICES"] = ""
+            env_vars["PYTHONPATH"] = _BACKEND_DIR + (":" + env_vars["PYTHONPATH"] if env_vars.get("PYTHONPATH") else "")
+            proc = subprocess.run(
+                [sys.executable, "-m", "omr.services.archive_mp_worker", str(spec_path), str(out_path)],
+                cwd=_BACKEND_DIR,
+                env=env_vars,
+                capture_output=True,
+                text=True,
+                timeout=3600,
+                check=False,
             )
-            Submission.objects.filter(pk=sub.id).update(**saved_meta)
-            sub.refresh_from_db(fields=["status", "total_score"])
-            if sub.status == Submission.Status.COMPLETED:
-                completed_cnt += 1; tracker.finish_sheet("completed")
-            elif sub.status == Submission.Status.NEEDS_REVIEW:
-                review_cnt += 1; tracker.finish_sheet("needs_review")
-            else:
-                failed_cnt += 1
-                errors.append({"submission_id": sub.id, "envelope_id": sub.envelope_id, "message": res.get("error_message") or "فشل التصحيح."})
-                tracker.finish_sheet("failed")
-            job.status = OMRProcessingJob.Status.COMPLETED if sub.status != Submission.Status.FAILED else OMRProcessingJob.Status.FAILED
-            job.result_summary = {"status": sub.status, "score": float(sub.total_score) if sub.total_score is not None else None}
-            job.completed_at = timezone.now()
-            job.save(update_fields=["status", "result_summary", "completed_at"])
-        except Exception as exc:
-            logger.exception("Archive grading failed for submission %s", sub.id)
-            sub.status = Submission.Status.FAILED; sub.error_message = str(exc)[:500]
-            sub.save(update_fields=["status", "error_message"])
-            job.status = OMRProcessingJob.Status.FAILED; job.error_details = str(exc)[:1000]
-            job.completed_at = timezone.now()
-            job.save(update_fields=["status", "error_details", "completed_at"])
-            failed_cnt += 1
-            errors.append({"submission_id": sub.id, "envelope_id": sub.envelope_id, "message": str(exc)})
-            tracker.finish_sheet("failed")
-        finally:
-            if cur_env_item is not None:
-                cur_env_item["done"] += 1
-                if cur_env_item["done"] >= cur_env_item["total"]:
-                    cur_env_item["status"] = "done"
-                tracker.set_extra(envelopes_progress=[dict(x) for x in env_progress])
-            if tmp_path and os.path.exists(tmp_path):
-                os.unlink(tmp_path)
+            if not out_path.is_file():
+                raise RuntimeError((proc.stderr or proc.stdout or "فشل تشغيل عامل المعالجة المتوازية.")[-500:])
+            parsed = json.loads(out_path.read_text(encoding="utf-8"))
+            if not parsed.get("ok"):
+                raise RuntimeError(parsed.get("error") or "فشل عامل المعالجة المتوازية.")
+            outcome = parsed["result"]
+    except Exception as exc:
+        logger.exception("Parallel archive grading crashed for batch %s", batch.id)
+        batch.status = SubmissionBatch.Status.FAILED
+        batch.notes = str(exc)[:500]
+        batch.save(update_fields=["status", "notes"])
+        tracker.finish(status=SubmissionBatch.Status.FAILED, batch_id=batch.id, message=str(exc))
+        return 500, {"success": False, "batch_id": batch.id, "batch_status": batch.status, "message": str(exc)}
+
+    completed_cnt = outcome["completed"]
+    review_cnt = outcome["needs_review"]
+    failed_cnt = outcome["failed"]
+    metrics = outcome["metrics"]
 
     for env in envelopes:
-        rem = Submission.objects.filter(envelope=env, is_deleted=False, status__in=[Submission.Status.ARCHIVED, Submission.Status.FAILED]).count()
+        rem = Submission.objects.filter(
+            envelope=env, is_deleted=False, status__in=[Submission.Status.ARCHIVED, Submission.Status.FAILED]
+        ).count()
         env.status = ExamPrintEnvelope.Status.GRADED if rem == 0 else ExamPrintEnvelope.Status.GRADING
         env.save(update_fields=["status"])
 
     batch.processed_papers = completed_cnt + review_cnt
     batch.failed_papers = failed_cnt
     if failed_cnt == 0:
-        batch.status = SubmissionBatch.Status.COMPLETED; batch.stage = SubmissionBatch.Stage.GRADED
+        batch.status = SubmissionBatch.Status.COMPLETED
+        batch.stage = SubmissionBatch.Stage.GRADED
     elif (completed_cnt + review_cnt) > 0:
         batch.status = SubmissionBatch.Status.PARTIALLY_COMPLETED
     else:
         batch.status = SubmissionBatch.Status.FAILED
-    batch.save(update_fields=["processed_papers", "failed_papers", "status", "stage"])
+    batch.notes = (
+        f"mode={metrics['engine_mode']} wall={metrics['wall_seconds']}s speed={metrics['sheets_per_sec']}/s "
+        f"gpu_batches={metrics['gpu_batches_executed']} crops={metrics['total_crops_batched']} esc={metrics['escalated_crops']}"
+    )
+    batch.save(update_fields=["processed_papers", "failed_papers", "status", "stage", "notes"])
 
-    msg = f"تم تصحيح {completed_cnt + review_cnt} ورقة ({completed_cnt} مكتمل، {review_cnt} يحتاج مراجعة، {failed_cnt} فشل)."
+    msg = (
+        f"تم تصحيح {completed_cnt + review_cnt} ورقة ({completed_cnt} مكتمل، {review_cnt} يحتاج مراجعة، {failed_cnt} فشل) "
+        f"في {metrics['wall_seconds']} ثانية ({metrics['sheets_per_sec']} ورقة/ث)."
+    )
     tracker.finish(status=batch.status, batch_id=batch.id, message=msg)
     http_code = 200 if failed_cnt == 0 else (207 if (completed_cnt + review_cnt) > 0 else 500)
     return http_code, {
-        "success": failed_cnt == 0, "batch_id": batch.id, "batch_status": batch.status, "message": msg,
+        "success": failed_cnt == 0,
+        "batch_id": batch.id,
+        "batch_status": batch.status,
+        "message": msg,
         "summary": {"total": len(submissions), "completed": completed_cnt, "needs_review": review_cnt, "failed": failed_cnt},
-        "errors": errors[:50],
+        "metrics": metrics,
+        "errors": outcome["errors"],
     }

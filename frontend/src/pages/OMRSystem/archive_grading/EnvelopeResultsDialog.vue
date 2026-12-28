@@ -43,47 +43,69 @@
       <v-alert v-if="filteredItems.length === 0" type="warning" variant="tonal" density="compact">
         لا توجد أوراق مطابقة للتصفية الحالية.
       </v-alert>
-      <v-table v-else density="compact" hover class="border rounded-lg">
-        <thead>
-          <tr class="bg-grey-lighten-4">
-            <th class="text-center" style="width: 52px;">#</th>
-            <th class="text-center">السري</th>
-            <th>رقم الجلوس</th>
-            <th>الطالب</th>
-            <th class="text-center">النموذج</th>
-            <th class="text-center">الدرجة</th>
-            <th class="text-center">الثقة</th>
-            <th class="text-center">الحالة</th>
-            <th class="text-center">تفاصيل AI</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="s in filteredItems" :key="s.id">
-            <td class="text-center font-mono text-caption text-medium-emphasis">{{ s.envelope_serial || s.row_number || '—' }}</td>
-            <td class="text-center font-mono text-caption">{{ s.secret_number || '—' }}</td>
-            <td class="font-mono font-weight-medium text-primary">{{ s.seat_number || '—' }}</td>
-            <td class="text-caption">{{ s.student_name || '—' }}</td>
-            <td class="text-center font-mono text-caption">{{ s.model_code || '—' }}</td>
-            <td class="text-center font-mono font-weight-medium">{{ s.total_score !== null ? s.total_score : '—' }}</td>
-            <td class="text-center font-mono text-caption">{{ s.confidence !== null ? `${s.confidence}%` : '—' }}</td>
-            <td class="text-center">
-              <v-chip size="x-small" :color="statusColor(s.status)" variant="tonal" class="font-weight-medium text-no-wrap">
-                {{ s.status_label }}
-              </v-chip>
-            </td>
-            <td class="text-center">
-              <v-btn icon size="x-small" variant="text" color="primary" title="فحص الورقة وقرار الذكاء الاصطناعي لكل سؤال" @click="openDetails(s)">
-                <v-icon size="18">mdi-brain</v-icon>
-              </v-btn>
-            </td>
-          </tr>
-        </tbody>
-      </v-table>
+      <custom-data-table
+        v-else
+        v-bind="{ items: tableItems, getData: onTableQuery, headers: envHeaders, loading: false }"
+        :hasFilter="false"
+        :log="false"
+        :restore="false"
+      >
+        <template #item-slot="{ item, key }">
+          <template v-if="key === 'serial_col'">
+            <span class="font-mono text-caption text-medium-emphasis">{{ item.envelope_serial || item.row_number || '—' }}</span>
+          </template>
+          <template v-else-if="key === 'secret_number'">
+            <span class="font-mono text-caption">{{ item.secret_number || '—' }}</span>
+          </template>
+          <template v-else-if="key === 'seat_number'">
+            <span class="font-mono font-weight-medium text-primary">{{ item.seat_number || '—' }}</span>
+          </template>
+          <template v-else-if="key === 'student_name'">
+            <span class="text-caption">{{ item.student_name || '—' }}</span>
+          </template>
+          <template v-else-if="key === 'model_code'">
+            <span class="font-mono text-caption">{{ item.model_code || '—' }}</span>
+          </template>
+          <template v-else-if="key === 'total_score'">
+            <span class="font-mono font-weight-medium">{{ item.total_score !== null ? item.total_score : '—' }}</span>
+          </template>
+          <template v-else-if="key === 'confidence'">
+            <span class="font-mono text-caption">{{ item.confidence !== null ? `${item.confidence}%` : '—' }}</span>
+          </template>
+          <template v-else-if="key === 'status_col'">
+            <v-chip size="x-small" :color="statusColor(item.status)" variant="tonal" class="font-weight-medium text-no-wrap">
+              {{ item.status_label }}
+            </v-chip>
+          </template>
+          <template v-else-if="key === 'ai_col'">
+            <v-btn icon size="x-small" variant="text" color="primary" title="فحص الورقة وقرار الذكاء الاصطناعي لكل سؤال" @click="openDetails(item)">
+              <v-icon size="18">mdi-brain</v-icon>
+            </v-btn>
+          </template>
+        </template>
+      </custom-data-table>
     </template>
 
     <template #actions>
-      <div class="d-flex justify-end w-100">
-        <custom-btn type="cancel" variant="outlined" label="إغلاق" :click="() => $emit('update:modelValue', false)" />
+      <div class="d-flex justify-space-between align-center flex-wrap gap-2 w-100">
+        <span v-if="envelope?.status === 'grading_approved'" class="text-caption text-success font-weight-medium">
+          <v-icon start size="16">mdi-check-decagram</v-icon>
+          معتمد للتدقيق{{ envelope.grading_approved_by_name ? ` — ${envelope.grading_approved_by_name}` : '' }}
+        </span>
+        <span v-else class="text-caption text-medium-emphasis">راجع الأوراق ثم اعتمد المظروف لإحالته إلى المراجعة والتدقيق.</span>
+        <div class="d-flex gap-2">
+          <v-btn
+            v-if="envelope?.status === 'graded' && envelope?.can_approve_grading"
+            color="success"
+            variant="flat"
+            prepend-icon="mdi-check-decagram-outline"
+            density="comfortable"
+            @click="$emit('request-approve', envelope)"
+          >
+            تأكيد اعتماد تصحيح المظروف
+          </v-btn>
+          <custom-btn type="cancel" variant="outlined" label="إغلاق" :click="() => $emit('update:modelValue', false)" />
+        </div>
       </div>
     </template>
   </custom-dialog>
@@ -105,7 +127,7 @@ const props = defineProps({
   envelope: { type: Object, default: null },
   initialStatus: { type: String, default: 'all' },
 })
-defineEmits(['update:modelValue'])
+defineEmits(['update:modelValue', 'request-approve'])
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
 
@@ -133,6 +155,23 @@ const filteredItems = computed(() => {
     return [s.seat_number, s.secret_number, s.student_name, s.model_code].some((v) => String(v || '').toLowerCase().includes(q))
   })
 })
+const envHeaders = [
+  { title: '#', key: 'serial_col', sortable: false, align: 'center', width: '60px' },
+  { title: 'السري', key: 'secret_number', sortable: false, align: 'center', width: '100px' },
+  { title: 'رقم الجلوس', key: 'seat_number', sortable: false, width: '120px' },
+  { title: 'الطالب', key: 'student_name', sortable: false, width: '210px' },
+  { title: 'النموذج', key: 'model_code', sortable: false, align: 'center', width: '90px' },
+  { title: 'الدرجة', key: 'total_score', sortable: false, align: 'center', width: '85px' },
+  { title: 'الثقة', key: 'confidence', sortable: false, align: 'center', width: '85px' },
+  { title: 'الحالة', key: 'status_col', sortable: false, align: 'center', width: '130px' },
+  { title: 'تفاصيل AI', key: 'ai_col', sortable: false, align: 'center', width: '85px' },
+]
+const tableItems = computed(() => ({
+  results: filteredItems.value,
+  count: filteredItems.value.length,
+  pagination: { count: filteredItems.value.length, total: filteredItems.value.length, num_pages: 1, current_page: 1 },
+}))
+const onTableQuery = async () => tableItems.value
 const statusColor = (st) => (st === 'completed' || st === 'reviewed' ? 'success' : st === 'needs_review' ? 'warning' : st === 'failed' ? 'error' : 'info')
 
 const loadResults = async () => {

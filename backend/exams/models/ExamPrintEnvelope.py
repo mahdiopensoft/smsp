@@ -21,6 +21,7 @@ class ExamPrintEnvelope(SoftDeleteModel):
         SCANNED = 'scanned', _('مكتمل المسح')
         GRADING = 'grading', _('قيد التصحيح الآلي')
         GRADED = 'graded', _('تم التصحيح')
+        GRADING_APPROVED = 'grading_approved', _('معتمد للتدقيق')
 
     class DocumentStream(models.TextChoices):
         QUESTIONS = 'questions', _('أوراق الأسئلة')
@@ -172,6 +173,18 @@ class ExamPrintEnvelope(SoftDeleteModel):
     absent_count = models.PositiveIntegerField(default=0, verbose_name=_("عدد الغائبين المسجل"))
     damaged_count = models.PositiveIntegerField(default=0, verbose_name=_("عدد الأوراق التالفة/غير المستخدمة"))
     receipt_notes = models.TextField(blank=True, default='', verbose_name=_("ملاحظات الاستلام"))
+
+    # ── بوابة اعتماد التصحيح قبل الإحالة إلى المراجعة والتدقيق ──
+    grading_approved_at = models.DateTimeField(null=True, blank=True, verbose_name=_("وقت اعتماد التصحيح"))
+    grading_approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='grading_approved_envelopes',
+        verbose_name=_("اعتُمد التصحيح بواسطة"),
+    )
+    grading_approval_notes = models.TextField(blank=True, default='', verbose_name=_("ملاحظات اعتماد التصحيح"))
 
     class Meta:
         db_table = 'exams_print_envelope'

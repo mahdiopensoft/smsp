@@ -1,0 +1,121 @@
+<template>
+  <custom-dialog
+    :model-value="modelValue"
+    :title="dialogTitle"
+    width="560"
+    @update:model-value="$emit('update:modelValue', $event)"
+  >
+    <div dir="rtl" class="d-flex flex-column gap-3">
+      <v-alert type="info" variant="tonal" density="compact" icon="mdi-shield-check-outline">
+        بعد اعتماد التصحيح، يُقفل إعادة التصحيح وتُحال الأوراق رسمياً إلى شاشة <strong>المراجعة والتدقيق</strong>.
+      </v-alert>
+
+      <div v-if="mode === 'envelope' && envelope" class="rounded-lg border bg-grey-lighten-5 pa-3 text-body-2">
+        <div class="d-flex justify-space-between mb-1">
+          <span class="text-medium-emphasis">المظروف:</span>
+          <strong class="font-mono text-primary">{{ envelope.envelope_code }}</strong>
+        </div>
+        <div class="d-flex justify-space-between mb-1">
+          <span class="text-medium-emphasis">المركز:</span>
+          <strong>{{ envelope.center_name }}</strong>
+        </div>
+        <div class="d-flex justify-space-between">
+          <span class="text-medium-emphasis">الأوراق المصححة:</span>
+          <span class="font-mono">
+            <span class="text-success font-weight-medium">{{ envelope.completed_count }} مكتمل</span>
+            <span class="mx-1">·</span>
+            <span class="text-warning font-weight-medium">{{ envelope.needs_review_count }} مراجعة</span>
+            <span class="mx-1">·</span>
+            <span :class="envelope.failed_count > 0 ? 'text-error font-weight-medium' : 'text-disabled'">{{ envelope.failed_count }} فشل</span>
+          </span>
+        </div>
+      </div>
+
+      <div v-else-if="mode === 'center' && centerMeta" class="rounded-lg border bg-grey-lighten-5 pa-3 text-body-2">
+        <div class="d-flex justify-space-between mb-1">
+          <span class="text-medium-emphasis">المركز الامتحاني:</span>
+          <strong>{{ centerMeta.center_name }}</strong>
+        </div>
+        <div class="d-flex justify-space-between">
+          <span class="text-medium-emphasis">المظاريف المعتمدة حالياً:</span>
+          <strong class="font-mono text-primary">{{ centerMeta.approved_count }} / {{ centerMeta.total_count }}</strong>
+        </div>
+      </div>
+
+      <v-textarea
+        v-model="notes"
+        label="ملاحظات الاعتماد (اختياري)"
+        variant="outlined"
+        density="compact"
+        rows="2"
+        maxlength="1000"
+        hide-details
+        placeholder="مثال: تمت مراجعة عينة الأوراق والحالات المعلقة وجاهز للتدقيق."
+      />
+    </div>
+
+    <template #actions>
+      <div class="d-flex justify-end gap-2 w-100">
+        <custom-btn type="cancel" variant="outlined" label="إلغاء" :disabled="submitting" :click="() => $emit('update:modelValue', false)" />
+        <v-btn
+          color="success"
+          variant="flat"
+          prepend-icon="mdi-check-decagram-outline"
+          :loading="submitting"
+          @click="confirmApproval"
+        >
+          {{ mode === 'center' ? 'تأكيد اعتماد المركز وإحالته للتدقيق' : 'تأكيد اعتماد المظروف للتدقيق' }}
+        </v-btn>
+      </div>
+    </template>
+  </custom-dialog>
+</template>
+
+<script setup>
+import { ref, computed, watch, getCurrentInstance } from 'vue'
+import api from '@/services/omr/client.js'
+
+const props = defineProps({
+  modelValue: { type: Boolean, default: false },
+  mode: { type: String, default: 'envelope' },
+  examId: { type: [Number, String], default: null },
+  envelope: { type: Object, default: null },
+  centerMeta: { type: Object, default: null },
+})
+const emit = defineEmits(['update:modelValue', 'approved'])
+
+const instance = getCurrentInstance()
+const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
+
+const notes = ref('')
+const submitting = ref(false)
+const dialogTitle = computed(() =>
+  props.mode === 'center' ? 'اعتماد تصحيح المركز وإحالته للتدقيق' : 'تأكيد اعتماد تصحيح المظروف'
+)
+
+const confirmApproval = async () => {
+  submitting.value = true
+  try {
+    const resp =
+      props.mode === 'center'
+        ? await api.post('/api/omr/archive-grading/approve-center/', {
+            exam_id: props.examId,
+            center_id: props.centerMeta?.center_id,
+            notes: notes.value,
+          })
+        : await api.post('/api/omr/archive-grading/approve-envelope/', {
+            envelope_id: props.envelope?.id,
+            notes: notes.value,
+          })
+    showAlert('successData', { message: resp.data?.message || 'تم اعتماد التصحيح بنجاح.' })
+    emit('approved', resp.data)
+    emit('update:modelValue', false)
+  } catch (err) {
+    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر اعتماد التصحيح.' })
+  } finally {
+    submitting.value = false
+  }
+}
+
+watch(() => props.modelValue, (open) => { if (open) notes.value = '' })
+</script>

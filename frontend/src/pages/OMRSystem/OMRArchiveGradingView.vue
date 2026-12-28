@@ -2,12 +2,21 @@
   <div class="pa-4 pa-md-6" dir="rtl">
     <!-- الترويسة والفلاتر الثابتة (لا تقفز أبداً أثناء التحميل أو الاختيار) -->
     <div class="rounded-2xl border bg-surface pa-4 mb-4 elevation-1">
+      <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
+        <span class="text-subtitle-2 font-weight-bold text-high-emphasis">التصحيح الآلي من الأرشيف</span>
+        <div class="d-flex align-center gap-2">
+          <v-btn prepend-icon="mdi-compare-horizontal" variant="tonal" color="primary" size="small" class="font-weight-medium" @click="compareDialog = true">
+            مقارنة الأوضاع (تجريبي)
+          </v-btn>
+          <custom-btn icon="mdi-refresh" variant="tonal" label="تحديث" :loading="loadingEnvelopes || loadingScope" :click="refreshAll" />
+        </div>
+      </div>
       <filter-fields label="تصفية المظاريف الجاهزة للتصحيح الآلي من الأرشيف">
         <v-row dense class="align-center">
-          <v-col cols="12" sm="6" md="2">
+          <v-col cols="12" sm="6" md="3">
             <auto-list v-model="filterGov" name="ExamHubGovernorate" :objects="govObjects" label="1. المحافظة" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onGovChange" />
           </v-col>
-          <v-col cols="12" sm="6" md="2">
+          <v-col cols="12" sm="6" md="3">
             <auto-list v-model="filterDir" name="ExamHubDirectorate" :objects="dirObjects" label="2. المديرية" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onDirChange" />
           </v-col>
           <v-col cols="12" sm="6" md="3">
@@ -15,9 +24,6 @@
           </v-col>
           <v-col cols="12" sm="6" md="3">
             <auto-list v-model="selectedExamId" name="ExamHubModel" icon="file-document-outline" :objects="examObjects" label="4. الاختبار الجاهز *" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="loadEnvelopes" />
-          </v-col>
-          <v-col cols="12" md="2" class="d-flex justify-end gap-2">
-            <custom-btn icon="mdi-refresh" variant="tonal" label="تحديث" :loading="loadingEnvelopes || loadingScope" :click="refreshAll" />
           </v-col>
         </v-row>
       </filter-fields>
@@ -59,7 +65,28 @@
         </div>
 
         <div class="d-flex align-center gap-2 flex-wrap">
-          <v-select v-model="scanDpi" :items="[150, 200, 220, 300]" label="DPI" variant="outlined" density="compact" hide-details style="width: 100px;" />
+          <v-btn
+            v-if="centerApprovalTarget"
+            size="small"
+            variant="flat"
+            color="success"
+            prepend-icon="mdi-check-decagram-outline"
+            @click="openCenterApproval"
+          >
+            اعتماد المركز للتدقيق ({{ centerApprovalTarget.approved_count }}/{{ centerApprovalTarget.total_count }})
+          </v-btn>
+          <v-select
+            v-model="engineMode"
+            :items="engineModeOptions"
+            item-title="title"
+            item-value="value"
+            label="وضع التحليل"
+            variant="outlined"
+            density="compact"
+            hide-details
+            style="width: 210px;"
+          />
+          <v-select v-model="scanDpi" :items="[150, 200, 220, 300]" label="DPI" variant="outlined" density="compact" hide-details style="width: 96px;" />
           <v-btn prepend-icon="mdi-select-all" variant="tonal" color="secondary" density="comfortable" :disabled="selectableIds.length === 0" @click="toggleSelectAll">
             {{ allSelected ? 'إلغاء تحديد الكل' : 'تحديد الجاهزة كلها' }}
           </v-btn>
@@ -96,7 +123,7 @@
             <td class="text-center">
               <v-checkbox-btn
                 :model-value="selectedIds.includes(row.id)"
-                :disabled="row.status === 'graded' && row.failed_count === 0"
+                :disabled="row.status === 'grading_approved' || (row.status === 'graded' && row.failed_count === 0)"
                 color="primary"
                 density="compact"
                 @update:model-value="(val) => toggleRow(row.id, val)"
@@ -132,38 +159,16 @@
             </td>
             <td class="text-center">
               <div class="d-flex justify-center gap-1">
-                <v-btn
-                  v-if="row.archived_pending > 0 || row.failed_count > 0"
-                  icon
-                  size="x-small"
-                  variant="text"
-                  color="primary"
-                  title="تصحيح هذا المظروف الآن"
-                  :disabled="grading"
-                  @click="startGrading([row.id], false)"
-                >
+                <v-btn v-if="row.status === 'graded' && row.can_approve_grading" size="x-small" variant="tonal" color="success" prepend-icon="mdi-check-decagram-outline" title="تأكيد اعتماد التصحيح للمظروف وإحالته للتدقيق" :disabled="grading" @click="openEnvelopeApproval(row)">
+                  اعتماد
+                </v-btn>
+                <v-btn v-if="row.archived_pending > 0 || row.failed_count > 0" icon size="x-small" variant="text" color="primary" title="تصحيح هذا المظروف الآن" :disabled="grading" @click="startGrading([row.id], false)">
                   <v-icon size="18">mdi-play-circle-outline</v-icon>
                 </v-btn>
-                <v-btn
-                  v-else-if="row.status === 'graded' || row.completed_count > 0 || row.needs_review_count > 0"
-                  icon
-                  size="x-small"
-                  variant="text"
-                  color="warning"
-                  title="إعادة تصحيح هذا المظروف بالكامل من الأرشيف"
-                  :disabled="grading"
-                  @click="confirmRegrade(row)"
-                >
+                <v-btn v-else-if="row.status !== 'grading_approved' && (row.status === 'graded' || row.completed_count > 0 || row.needs_review_count > 0)" icon size="x-small" variant="text" color="warning" title="إعادة تصحيح هذا المظروف بالكامل من الأرشيف" :disabled="grading" @click="confirmRegrade(row)">
                   <v-icon size="18">mdi-refresh-circle</v-icon>
                 </v-btn>
-                <v-btn
-                  icon
-                  size="x-small"
-                  variant="text"
-                  color="info"
-                  title="عرض نتائج أوراق المظروف وتفاصيل الذكاء الاصطناعي"
-                  @click="openResults(row, 'all')"
-                >
+                <v-btn icon size="x-small" variant="text" color="info" title="عرض نتائج أوراق المظروف وتفاصيل الذكاء الاصطناعي" @click="openResults(row, 'all')">
                   <v-icon size="18">mdi-format-list-bulleted</v-icon>
                 </v-btn>
               </div>
@@ -181,7 +186,9 @@
       :progress="liveProgress"
       :result="lastResult"
     />
-    <EnvelopeResultsDialog v-model="resultsDialog" :envelope="activeEnvelope" :initial-status="resultsInitialStatus" />
+    <EnvelopeResultsDialog v-model="resultsDialog" :envelope="activeEnvelope" :initial-status="resultsInitialStatus" @request-approve="openEnvelopeApproval" />
+    <GradingApprovalDialog v-model="approvalOpen" :mode="approvalMode" :exam-id="selectedExamId" :envelope="approvalEnvelope" :center-meta="approvalCenter" @approved="onApprovalDone" />
+    <CompareModesDialog v-model="compareDialog" :exam-id="selectedExamId" />
     <confirm-dialog
       v-model="regradeConfirmOpen"
       title="تأكيد إعادة التصحيح الآلي"
@@ -199,6 +206,8 @@ import api from '@/services/omr/client.js'
 import ArchiveStatsStrip from './scan_archive/ArchiveStatsStrip.vue'
 import GradingProgressDialog from './archive_grading/GradingProgressDialog.vue'
 import EnvelopeResultsDialog from './archive_grading/EnvelopeResultsDialog.vue'
+import GradingApprovalDialog from './archive_grading/GradingApprovalDialog.vue'
+import CompareModesDialog from './archive_grading/CompareModesDialog.vue'
 
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
@@ -218,6 +227,13 @@ const summary = ref({})
 const statusFilter = ref('all')
 const selectedIds = ref([])
 const scanDpi = ref(220)
+const engineMode = ref('dual')
+const engineModeOptions = [
+  { value: 'dual', title: 'مزدوج كامل (أعلى تحقّق)' },
+  { value: 'cascade', title: 'تحليل هرمي ذكي (سريع)' },
+  { value: 'cnn_only', title: 'النموذج الأول فقط (5 أصناف)' },
+  { value: 'yolo_only', title: 'النموذج الثاني فقط (3 أصناف)' },
+]
 
 const grading = ref(false)
 const progressDialog = ref(false)
@@ -226,6 +242,11 @@ const lastResult = ref(null)
 let pollTimer = null
 
 const resultsDialog = ref(false)
+const compareDialog = ref(false)
+const approvalOpen = ref(false)
+const approvalMode = ref('envelope')
+const approvalEnvelope = ref(null)
+const approvalCenter = ref(null)
 const activeEnvelope = ref(null)
 const resultsInitialStatus = ref('all')
 const regradeConfirmOpen = ref(false)
@@ -245,31 +266,35 @@ const statCards = computed(() => [
   { key: 'graded', title: 'أوراق مكتملة', count: summary.value.graded_sheets || 0, icon: 'mdi-check-decagram-outline', color: '#2E7D32' },
   { key: 'needs_review', title: 'تحتاج مراجعة', count: summary.value.needs_review_sheets || 0, icon: 'mdi-account-search-outline', color: (summary.value.needs_review_sheets || 0) > 0 ? '#ED6C02' : '#64748B' },
   { key: 'failed', title: 'فشل / يحتاج إعادة', count: summary.value.failed_sheets || 0, icon: 'mdi-alert-circle-outline', color: (summary.value.failed_sheets || 0) > 0 ? '#DC2626' : '#64748B' },
+  { key: 'grading_approved', title: 'معتمد للتدقيق', count: summary.value.approved_envelopes || 0, icon: 'mdi-shield-check-outline', color: '#059669' },
 ])
 const activeFilterLabel = computed(() => statCards.value.find((c) => c.key === statusFilter.value)?.title || '')
 const activeStatCount = computed(() => statCards.value.find((c) => c.key === statusFilter.value)?.count || 0)
 const onStatSelect = (card) => { statusFilter.value = card.key === statusFilter.value ? 'all' : card.key }
 
 const visibleRows = computed(() => {
-  if (statusFilter.value === 'all' || statusFilter.value === 'pending_sheets') {
-    return statusFilter.value === 'pending_sheets' ? rows.value.filter((r) => r.archived_pending > 0) : rows.value
-  }
+  if (statusFilter.value === 'all' || statusFilter.value === 'pending_sheets') return statusFilter.value === 'pending_sheets' ? rows.value.filter((r) => r.archived_pending > 0) : rows.value
   if (statusFilter.value === 'scanned') return rows.value.filter((r) => r.status === 'scanned')
   if (statusFilter.value === 'graded') return rows.value.filter((r) => r.completed_count > 0)
   if (statusFilter.value === 'needs_review') return rows.value.filter((r) => r.needs_review_count > 0)
   if (statusFilter.value === 'failed') return rows.value.filter((r) => r.failed_count > 0)
+  if (statusFilter.value === 'grading_approved') return rows.value.filter((r) => r.status === 'grading_approved')
   return rows.value
 })
-const selectableIds = computed(() => visibleRows.value.filter((r) => !(r.status === 'graded' && r.failed_count === 0)).map((r) => r.id))
+const centerApprovalTarget = computed(() => {
+  const cids = Array.from(new Set(rows.value.map((r) => r.center_id).filter(Boolean)))
+  if (cids.length !== 1) return null
+  const envList = rows.value
+  const pending = envList.filter((r) => r.status !== 'grading_approved')
+  if (!pending.length || pending.some((r) => !r.can_approve_grading)) return null
+  return { center_id: cids[0], center_name: envList[0].center_name, approved_count: envList.length - pending.length, total_count: envList.length }
+})
+const selectableIds = computed(() => visibleRows.value.filter((r) => r.status !== 'grading_approved' && !(r.status === 'graded' && r.failed_count === 0)).map((r) => r.id))
 const allSelected = computed(() => selectableIds.value.length > 0 && selectableIds.value.every((id) => selectedIds.value.includes(id)))
-const selectedPendingSheets = computed(() =>
-  rows.value.filter((r) => selectedIds.value.includes(r.id)).reduce((acc, r) => acc + (r.archived_pending || 0) + (r.failed_count || 0), 0)
-)
-const toggleRow = (id, checked) => {
-  selectedIds.value = checked ? Array.from(new Set([...selectedIds.value, id])) : selectedIds.value.filter((x) => x !== id)
-}
+const selectedPendingSheets = computed(() => rows.value.filter((r) => selectedIds.value.includes(r.id)).reduce((acc, r) => acc + (r.archived_pending || 0) + (r.failed_count || 0), 0))
+const toggleRow = (id, checked) => { selectedIds.value = checked ? Array.from(new Set([...selectedIds.value, id])) : selectedIds.value.filter((x) => x !== id) }
 const toggleSelectAll = () => { selectedIds.value = allSelected.value ? [] : [...selectableIds.value] }
-const envColor = (st) => (st === 'graded' ? 'success' : st === 'grading' ? 'warning' : 'info')
+const envColor = (st) => (st === 'grading_approved' ? 'teal-darken-2' : st === 'graded' ? 'success' : st === 'grading' ? 'warning' : 'info')
 
 const fetchScopeOptions = async () => {
   loadingScope.value = true
@@ -333,7 +358,7 @@ const startGrading = async (ids, forceRegrade = false) => {
   pollProgress(token)
   try {
     const resp = await api.post('/api/omr/archive-grading/start/', {
-      exam_id: selectedExamId.value, envelope_ids: ids, progress_token: token, dpi: scanDpi.value, force_regrade: forceRegrade,
+      exam_id: selectedExamId.value, envelope_ids: ids, progress_token: token, dpi: scanDpi.value, force_regrade: forceRegrade, engine_mode: engineMode.value,
     })
     lastResult.value = resp.data
   } catch (err) {
@@ -351,6 +376,9 @@ const executeRegrade = async () => {
   if (row?.id) await startGrading([row.id], true)
 }
 const openResults = (row, initStatus = 'all') => { activeEnvelope.value = row; resultsInitialStatus.value = initStatus; resultsDialog.value = true }
+const openEnvelopeApproval = (row) => { approvalMode.value = 'envelope'; approvalEnvelope.value = row; approvalCenter.value = null; approvalOpen.value = true }
+const openCenterApproval = () => { if (!centerApprovalTarget.value) return; approvalMode.value = 'center'; approvalEnvelope.value = null; approvalCenter.value = centerApprovalTarget.value; approvalOpen.value = true }
+const onApprovalDone = async () => { resultsDialog.value = false; await loadEnvelopes(); await fetchScopeOptions() }
 onMounted(fetchScopeOptions)
 onBeforeUnmount(stopPolling)
 </script>
