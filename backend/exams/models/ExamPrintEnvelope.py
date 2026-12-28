@@ -19,6 +19,8 @@ class ExamPrintEnvelope(SoftDeleteModel):
         RECEIVED_FOR_GRADING = 'received_for_grading', _('تم الاستلام للتصحيح')
         SCANNING = 'scanning', _('قيد المسح الآلي')
         SCANNED = 'scanned', _('مكتمل المسح')
+        GRADING = 'grading', _('قيد التصحيح الآلي')
+        GRADED = 'graded', _('تم التصحيح')
 
     class DocumentStream(models.TextChoices):
         QUESTIONS = 'questions', _('أوراق الأسئلة')

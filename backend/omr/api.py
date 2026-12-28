@@ -419,6 +419,15 @@ def _process_and_grade_image_file(
             all_marked = q_item.get("all_marked_choices") or ([m_choice] if m_choice else [])
             b_state = q_item.get("bubble_state", "filled" if m_choice else "empty")
 
+            q_choices_raw = q_item.get("choices") or []
+            q_darkness = q_item.get("darkness_values") or {}
+            q_type_raw = str(q_item.get("question_type") or q_item.get("type") or "").lower()
+            is_tf_q = (
+                "true" in q_type_raw or "false" in q_type_raw or q_type_raw == "tf"
+                or len(q_choices_raw) == 2
+                or len(q_darkness) == 2
+                or (all(str(c).strip().upper() in ("صح", "ص", "خطأ", "خ", "T", "F", "TRUE", "FALSE") for c in all_marked) and len(all_marked) >= 1)
+            )
             decision = evaluate_question_score(
                 marked_choice=m_choice,
                 all_marked_choices=all_marked,
@@ -427,6 +436,7 @@ def _process_and_grade_image_file(
                 max_mark=w,
                 policy=scoring_pol,
                 choice_confidences=q_item.get("choice_confidences"),
+                is_true_false=is_tf_q,
             )
             q_item["correct_choice"] = exp
             q_item["assigned_mark"] = w

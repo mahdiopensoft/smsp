@@ -17,6 +17,7 @@ multi-worker production so polling requests hitting another worker see the same 
 from __future__ import annotations
 
 import json
+import logging
 import os
 import tempfile
 import threading
@@ -26,6 +27,7 @@ from typing import Any, Dict, Optional
 from django.core.cache import cache
 
 CACHE_PREFIX = "omr:batch_progress:"
+logger = logging.getLogger("omr.progress")
 CACHE_TTL_SECONDS = 60 * 60  # 1 hour
 _PROGRESS_DIR = os.path.join(tempfile.gettempdir(), "omr_batch_progress_ipc")
 STAGE_ORDER = ("extract", "align", "ai", "save")
@@ -62,8 +64,8 @@ def _is_process_local_cache() -> bool:
             return True
         if backend:
             return False
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Cache backend inspection fallback: %s", exc)
     cls_name = type(cache).__name__.lower()
     return "locmem" in cls_name or "dummy" in cls_name
 
@@ -103,8 +105,8 @@ def get_progress(token: str) -> Optional[Dict[str, Any]]:
                     return None
                 with open(target, "r", encoding="utf-8") as fh:
                     return json.load(fh)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Progress IPC read fallback for %s: %s", tok, exc)
     return cache.get(_cache_key(tok))
 
 
@@ -192,6 +194,13 @@ class BatchProgressTracker:
             return
         with self._lock:
             self._enter_stage("extract")
+            self._publish()
+
+    def set_extra(self, **fields: Any) -> None:
+        if not self.enabled:
+            return
+        with self._lock:
+            self._state.update(fields)
             self._publish()
 
     def extraction_finished(self, *, source_total_pages: int, rejected_files: int, batch_id: Any) -> None:

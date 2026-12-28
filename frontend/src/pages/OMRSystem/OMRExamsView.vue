@@ -1,198 +1,79 @@
 <template>
   <div class="qb-omr-exams-linking-v4 pa-4 pa-md-6">
     <!-- الفلاتر المتسلسلة الإلزامية حتى المركز الامتحاني والمادة (إطار أحمر فقط بدون نوافذ منبثقة) -->
-    <filter-fields
-      label="خيارات التصفية والبحث في الاختبارات الجاهزة للاستلام والتصحيح"
-      class="main-card border-0 pa-5 rounded-2xl mb-4 elevation-1"
-    >
-      <v-row dense class="align-center">
-        <!-- 1. نوع المؤسسة التعليمية -->
-        <v-col cols="12" sm="6" md="3">
-          <auto-list
-            v-model="filterInstitutionType"
-            name="InstitutionType"
-            placeholder="نوع المؤسسة التعليمية"
-            label="نوع المؤسسة التعليمية *"
-            cols="12"
-            :add="false"
-            :error-messages="fieldError('institution')"
-            @update:model-value="onInstitutionTypeChange"
-          />
-        </v-col>
+    <div class="rounded-2xl border bg-surface pa-4 mb-4 elevation-1">
+      <filter-fields label="خيارات التصفية والبحث في الاختبارات الجاهزة للاستلام والتصحيح">
+        <v-row dense class="align-center">
+          <v-col cols="12" sm="6" md="3">
+            <auto-list v-model="filterInstitutionType" name="InstitutionType" placeholder="نوع المؤسسة التعليمية" label="نوع المؤسسة التعليمية *" cols="12" :add="false" :hide-details="!fieldError('institution')" :error-messages="fieldError('institution')" @update:model-value="onInstitutionTypeChange" />
+          </v-col>
+          <v-col cols="12" sm="6" md="3">
+            <auto-list v-model="filterGovernorate" name="Governorate" placeholder="المحافظة" label="المحافظة *" cols="12" :add="false" :disabled="!filterInstitutionType" :hide-details="!fieldError('governorate')" :error-messages="fieldError('governorate')" @update:model-value="onGovernorateChange" />
+          </v-col>
+          <v-col v-if="isSchoolFilter" cols="12" sm="6" md="3">
+            <auto-list v-model="filterDirectorate" name="Directorate" :param="filterGovernorate" :placeholder="filterGovernorate ? 'المديرية' : 'اختر المحافظة أولاً'" label="المديرية *" cols="12" :add="false" :disabled="!filterGovernorate" :hide-details="!fieldError('directorate')" :error-messages="fieldError('directorate')" @update:model-value="onDirectorateChange" />
+          </v-col>
+          <v-col cols="12" sm="6" md="3">
+            <auto-list v-if="isSchoolFilter" v-model="filterExamCenter" name="ExamCenter" :param="centerFilterParam" :placeholder="filterDirectorate ? 'المركز الامتحاني' : 'اختر المديرية أولاً'" label="المركز الامتحاني *" cols="12" :add="false" :disabled="!filterDirectorate" :hide-details="!fieldError('center')" :error-messages="fieldError('center')" @update:model-value="hasAppliedFilter = false; exams = []" />
+            <auto-list v-else v-model="filterOrganization" name="Organization" :param="orgParam" :placeholder="filterGovernorate ? orgFieldLabel : 'اختر المحافظة أولاً'" :label="`${orgFieldLabel} *`" cols="12" :add="false" :disabled="!filterGovernorate" :hide-details="!fieldError('organization')" :error-messages="fieldError('organization')" />
+          </v-col>
 
-        <!-- 2. المحافظة -->
-        <v-col cols="12" sm="6" md="3">
-          <auto-list
-            v-model="filterGovernorate"
-            name="Governorate"
-            placeholder="المحافظة"
-            label="المحافظة *"
-            cols="12"
-            :add="false"
-            :disabled="!filterInstitutionType"
-            :error-messages="fieldError('governorate')"
-            @update:model-value="onGovernorateChange"
-          />
-        </v-col>
+          <template v-if="filterInstitutionType === 'school'">
+            <v-col cols="12" sm="6" md="3">
+              <auto-list v-model="filterStage" name="Stage" label="المرحلة الدراسية *" placeholder="المرحلة الدراسية" cols="12" :add="false" :disabled="!filterExamCenter" :hide-details="!fieldError('stage')" :error-messages="fieldError('stage')" @update:model-value="onStageChange" />
+            </v-col>
+            <v-col cols="12" sm="6" md="3">
+              <auto-list v-model="filterClassTrack" name="ClassTrackByStage" :param="filterStage" label="الصف والمسار المدرسي *" placeholder="الصف والمسار المدرسي" cols="12" :add="false" :disabled="!filterStage" :hide-details="!fieldError('classTrack')" :error-messages="fieldError('classTrack')" @update:model-value="onClassTrackChange" />
+            </v-col>
+            <v-col cols="12" sm="6" md="3">
+              <auto-list v-model="filterSubject" name="Subject" :param="subjectFilterParam" label="المادة الدراسية (اختياري)" :placeholder="filterClassTrack ? 'كل المواد (أو اختر مادة)' : 'اختر الصف والمسار أولاً'" cols="12" :add="false" :disabled="!filterClassTrack" :hide-details="true" />
+            </v-col>
+          </template>
 
-        <!-- 3. المديرية (مدارس) -->
-        <v-col v-if="isSchoolFilter" cols="12" sm="6" md="3">
-          <auto-list
-            v-model="filterDirectorate"
-            name="Directorate"
-            :param="filterGovernorate"
-            :placeholder="filterGovernorate ? 'المديرية' : 'اختر المحافظة أولاً'"
-            label="المديرية *"
-            cols="12"
-            :add="false"
-            :disabled="!filterGovernorate"
-            :error-messages="fieldError('directorate')"
-            @update:model-value="onDirectorateChange"
-          />
-        </v-col>
+          <template v-if="filterInstitutionType === 'university'">
+            <v-col cols="12" sm="6" md="3">
+              <auto-list v-model="filterCollege" name="College" label="الكلية الجامعية *" placeholder="الكلية الجامعية" cols="12" :add="false" :disabled="!filterOrganization" :hide-details="!fieldError('college')" :error-messages="fieldError('college')" @update:model-value="onCollegeChange" />
+            </v-col>
+            <v-col cols="12" sm="6" md="3">
+              <auto-list v-model="filterDepartment" name="DepartmentByCollege" :param="filterCollege" label="القسم الأكاديمي *" placeholder="القسم الأكاديمي" cols="12" :add="false" :disabled="!filterCollege" :hide-details="!fieldError('department')" :error-messages="fieldError('department')" @update:model-value="onDepartmentChange" />
+            </v-col>
+            <v-col cols="12" sm="6" md="3">
+              <auto-list v-model="filterSpecialization" name="Specialization" :param="filterDepartment" label="التخصص والبرنامج *" placeholder="التخصص والبرنامج" cols="12" :add="false" :disabled="!filterDepartment" :hide-details="!fieldError('specialization')" :error-messages="fieldError('specialization')" @update:model-value="onSpecializationChange" />
+            </v-col>
+            <v-col cols="12" sm="6" md="3">
+              <auto-list v-model="filterSemesterSubject" name="SemesterSubject" :param="filterSpecialization" label="مقرر الفصل الجامعي (اختياري)" placeholder="كل المقررات (أو اختر مقرراً)" cols="12" :add="false" :disabled="!filterSpecialization" :hide-details="true" />
+            </v-col>
+          </template>
 
-        <!-- 4. المركز الامتحاني (مدارس) أو المؤسسة (جامعات/معاهد) -->
-        <v-col cols="12" sm="6" md="3">
-          <auto-list
-            v-if="isSchoolFilter"
-            v-model="filterExamCenter"
-            name="ExamCenter"
-            :param="centerFilterParam"
-            :placeholder="filterDirectorate ? 'المركز الامتحاني' : 'اختر المديرية أولاً'"
-            label="المركز الامتحاني *"
-            cols="12"
-            :add="false"
-            :disabled="!filterDirectorate"
-            :error-messages="fieldError('center')"
-            @update:model-value="hasAppliedFilter = false; exams = []"
-          />
-          <auto-list
-            v-else
-            v-model="filterOrganization"
-            name="Organization"
-            :param="orgParam"
-            :placeholder="filterGovernorate ? orgFieldLabel : 'اختر المحافظة أولاً'"
-            :label="`${orgFieldLabel} *`"
-            cols="12"
-            :add="false"
-            :disabled="!filterGovernorate"
-            :error-messages="fieldError('organization')"
-          />
-        </v-col>
+          <template v-if="filterInstitutionType === 'institute'">
+            <v-col cols="12" sm="6" md="3">
+              <auto-list v-model="filterInstituteField" name="InstituteField" label="المجال المهني / التقني *" placeholder="المجال المهني / التقني" cols="12" :add="false" :disabled="!filterOrganization" :hide-details="!fieldError('instituteField')" :error-messages="fieldError('instituteField')" @update:model-value="onInstituteFieldChange" />
+            </v-col>
+            <v-col cols="12" sm="6" md="3">
+              <auto-list v-model="filterInstituteEducationSystem" name="InstituteEducationSystem" :param="filterInstituteField" label="نظام التعليم والتدريب *" placeholder="نظام التعليم والتدريب" cols="12" :add="false" :disabled="!filterInstituteField" :hide-details="!fieldError('instituteSystem')" :error-messages="fieldError('instituteSystem')" @update:model-value="onInstituteEducationSystemChange" />
+            </v-col>
+            <v-col cols="12" sm="6" md="3">
+              <auto-list v-model="filterInstituteSpecialization" name="InstituteSpecialization" :param="instituteSpecParam" label="التخصص المهني *" placeholder="التخصص المهني" cols="12" :add="false" :disabled="!filterInstituteEducationSystem" :hide-details="!fieldError('instituteSpec')" :error-messages="fieldError('instituteSpec')" />
+            </v-col>
+            <v-col cols="12" sm="6" md="3">
+              <auto-list v-model="filterInstituteSubject" name="InstituteSubject" :param="instituteSubjectParam" label="المادة الدراسية للمعهد (اختياري)" placeholder="كل المواد (أو اختر مادة)" cols="12" :add="false" :disabled="!filterInstituteSpecialization" :hide-details="true" />
+            </v-col>
+          </template>
 
-        <!-- فلاتر المدارس -->
-        <template v-if="filterInstitutionType === 'school'">
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterStage"
-              name="Stage"
-              label="المرحلة الدراسية *"
-              placeholder="المرحلة الدراسية"
-              cols="12"
-              :add="false"
-              :disabled="!filterExamCenter"
-              :error-messages="fieldError('stage')"
-              @update:model-value="onStageChange"
-            />
+          <v-col cols="12" class="d-flex align-center justify-space-between flex-wrap gap-2 pt-2">
+            <div class="d-flex align-center flex-wrap gap-2">
+              <custom-btn type="filter" label="فلترة" color="primary" class="font-weight-medium px-5" :click="applyFilters" />
+              <custom-btn icon="filter-off" :click="resetFilters" variant="tonal" color="error" label="الغاء فلترة" />
+            </div>
+            <div class="d-flex align-center flex-wrap gap-2">
+              <custom-btn icon="mdi-image-search-outline" variant="tonal" color="primary" label="رفع ملصق مظروف (صورة / PDF)" :loading="quickScanning" :click="() => quickFileInputRef?.click()" />
+              <custom-btn icon="mdi-camera-outline" variant="tonal" color="info" label="تصوير ملصق المظروف" :loading="quickScanning" :click="() => (quickCameraDialog = true)" />
+              <input ref="quickFileInputRef" type="file" accept="image/*,.pdf,application/pdf" class="d-none" @change="onQuickLabelFile" />
+            </div>
           </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterClassTrack"
-              name="ClassTrackByStage"
-              :param="filterStage"
-              label="الصف والمسار المدرسي *"
-              placeholder="الصف والمسار المدرسي"
-              cols="12"
-              :add="false"
-              :disabled="!filterStage"
-              :error-messages="fieldError('classTrack')"
-              @update:model-value="onClassTrackChange"
-            />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterSubject"
-              name="Subject"
-              :param="subjectFilterParam"
-              label="المادة الدراسية (اختياري)"
-              :placeholder="filterClassTrack ? 'كل المواد (أو اختر مادة)' : 'اختر الصف والمسار أولاً'"
-              cols="12"
-              :add="false"
-              :disabled="!filterClassTrack"
-            />
-          </v-col>
-        </template>
-
-        <!-- فلاتر الجامعات -->
-        <template v-if="filterInstitutionType === 'university'">
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="filterCollege" name="College" label="الكلية الجامعية *" placeholder="الكلية الجامعية" cols="12" :add="false" :disabled="!filterOrganization" :error-messages="fieldError('college')" @update:model-value="onCollegeChange" />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="filterDepartment" name="DepartmentByCollege" :param="filterCollege" label="القسم الأكاديمي *" placeholder="القسم الأكاديمي" cols="12" :add="false" :disabled="!filterCollege" :error-messages="fieldError('department')" @update:model-value="onDepartmentChange" />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="filterSpecialization" name="Specialization" :param="filterDepartment" label="التخصص والبرنامج *" placeholder="التخصص والبرنامج" cols="12" :add="false" :disabled="!filterDepartment" :error-messages="fieldError('specialization')" @update:model-value="onSpecializationChange" />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="filterSemesterSubject" name="SemesterSubject" :param="filterSpecialization" label="مقرر الفصل الجامعي (اختياري)" placeholder="كل المقررات (أو اختر مقرراً)" cols="12" :add="false" :disabled="!filterSpecialization" />
-          </v-col>
-        </template>
-
-        <!-- فلاتر المعاهد -->
-        <template v-if="filterInstitutionType === 'institute'">
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="filterInstituteField" name="InstituteField" label="المجال المهني / التقني *" placeholder="المجال المهني / التقني" cols="12" :add="false" :disabled="!filterOrganization" :error-messages="fieldError('instituteField')" @update:model-value="onInstituteFieldChange" />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="filterInstituteEducationSystem" name="InstituteEducationSystem" :param="filterInstituteField" label="نظام التعليم والتدريب *" placeholder="نظام التعليم والتدريب" cols="12" :add="false" :disabled="!filterInstituteField" :error-messages="fieldError('instituteSystem')" @update:model-value="onInstituteEducationSystemChange" />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="filterInstituteSpecialization" name="InstituteSpecialization" :param="instituteSpecParam" label="التخصص المهني *" placeholder="التخصص المهني" cols="12" :add="false" :disabled="!filterInstituteEducationSystem" :error-messages="fieldError('instituteSpec')" />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="filterInstituteSubject" name="InstituteSubject" :param="instituteSubjectParam" label="المادة الدراسية للمعهد (اختياري)" placeholder="كل المواد (أو اختر مادة)" cols="12" :add="false" :disabled="!filterInstituteSpecialization" />
-          </v-col>
-        </template>
-
-        <!-- أزرار الفلترة والاستلام السريع بالملصق -->
-        <v-col cols="auto" class="d-flex align-center flex-wrap gap-2 mb-6">
-          <custom-btn
-            type="filter"
-            label="فلترة"
-            color="primary"
-            class="font-weight-bold px-5"
-            :click="applyFilters"
-          />
-          <custom-btn
-            icon="filter-off"
-            :click="resetFilters"
-            variant="tonal"
-            color="error"
-            label="الغاء فلترة"
-            class="font-weight-bold"
-          />
-          <v-divider vertical class="mx-1" style="height: 28px;" />
-          <custom-btn
-            icon="mdi-image-search-outline"
-            variant="tonal"
-            color="primary"
-            label="رفع ملصق مظروف (صورة / PDF)"
-            :loading="quickScanning"
-            :click="() => quickFileInputRef?.click()"
-          />
-          <custom-btn
-            icon="mdi-camera-outline"
-            variant="tonal"
-            color="info"
-            label="تصوير ملصق المظروف"
-            :loading="quickScanning"
-            :click="() => (quickCameraDialog = true)"
-          />
-          <input ref="quickFileInputRef" type="file" accept="image/*,.pdf,application/pdf" class="d-none" @change="onQuickLabelFile" />
-        </v-col>
-      </v-row>
-    </filter-fields>
+        </v-row>
+      </filter-fields>
+    </div>
 
     <!-- شريط شفاف لبوابة الحوكمة الصارمة -->
     <v-alert type="info" variant="tonal" density="compact" class="mb-3 rounded-lg">
@@ -316,7 +197,7 @@
     <!-- نافذة استلام المظاريف وتجهيز الاختبار للتصحيح (3 تبويبات فقط) -->
     <custom-dialog
       v-model="detailsDialog"
-      :title="`استلام وتجهيز الاختبار — ${activeExam?.title || ''}`"
+      :title="`استلام ومطابقة المظاريف — ${activeExam?.title || ''}`"
       width="1340"
       height="92vh"
     >
@@ -476,15 +357,6 @@
             </template>
           </div>
           <div class="d-flex align-center gap-2">
-            <custom-btn
-              v-if="activeExam?.id"
-              :icon="isReceiptApproved(activeExam) ? 'mdi-scanner' : 'mdi-lock-outline'"
-              :color="isReceiptApproved(activeExam) ? 'success' : 'secondary'"
-              :variant="isReceiptApproved(activeExam) ? 'flat' : 'tonal'"
-              :disabled="!isReceiptApproved(activeExam)"
-              :label="isReceiptApproved(activeExam) ? 'اعتماد والانتقال للمسح الآلي' : (activePendingCount > 0 ? `اعتماد والانتقال للمسح (متبقٍ ${activePendingCount})` : 'بانتظار استلام المظاريف')"
-              :click="() => isReceiptApproved(activeExam) && goToScanner(activeExam)"
-            />
             <custom-btn
               type="cancel"
               variant="outlined"

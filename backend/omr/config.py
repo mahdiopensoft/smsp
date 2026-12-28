@@ -59,13 +59,20 @@ class ScoringPolicyConfig:
     score_floor_mode: str = "ALLOW_NEGATIVE"
 
     # ── 2. Multiple Marked Choices (تظليل خيارين أو أكثر في سؤال مفرد) ──
-    # A) When student marks multiple choices and ONE OF THEM IS CORRECT:
+    # A) When student marks multiple choices in MCQ and ONE OF THEM IS CORRECT:
     # "ZERO"          -> Strict disqualification: 0 marks (Official Yemen Ministry standard)
     # "PARTIAL_50"     -> 50% partial credit awarded
     # "SPLIT_PENALTY"  -> Full mark minus penalty for the wrong choice
     # "FLAG_REVIEW"    -> Freeze grade and escalate to Control human review
     multi_choice_policy: str = "ZERO"
     multi_one_correct_policy: Optional[str] = None
+
+    # A2) When student marks BOTH choices in True/False (صح + خطأ):
+    # "ZERO"          -> 0 marks automatically as wrong (NO review — default Ministry rule)
+    # "ZERO_FLAG"     -> 0 marks with escalation to human review
+    # "FLAG_REVIEW"   -> Hold for human review (0 marks temporarily)
+    # "PARTIAL_50"    -> 50% partial credit with review
+    tf_double_bubble_policy: str = "ZERO"
 
     # B) When student marks multiple choices and BOTH ARE WRONG:
     # "ZERO"           -> 0 marks (Standard)

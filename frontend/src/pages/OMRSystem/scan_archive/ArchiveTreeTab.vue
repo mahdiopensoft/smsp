@@ -129,6 +129,9 @@
                         <v-btn v-if="env.status === 'scanning' && env.archived_count > 0" icon size="x-small" variant="text" color="success" title="إغلاق السحب واعتماد المظروف" @click="openCloseDialog(env)">
                           <v-icon size="18">mdi-check-circle-outline</v-icon>
                         </v-btn>
+                        <v-btn v-if="env.status === 'scanned'" icon size="x-small" variant="text" color="success" title="الانتقال للتصحيح الآلي من الأرشيف" @click="$router.push(`/omr-archive-grading?exam=${examId}`)">
+                          <v-icon size="18">mdi-play-circle-outline</v-icon>
+                        </v-btn>
                       </div>
                     </td>
                   </tr>
@@ -144,17 +147,40 @@
     <custom-dialog v-model="filesDialog" :title="`صور المظروف المؤرشفة — ${activeEnv?.envelope_code || ''}`" width="1100" height="82vh">
       <div v-if="loadingFiles" class="text-center py-8"><v-progress-circular indeterminate color="primary" size="34" /></div>
       <v-alert v-else-if="envFiles.length === 0" type="info" variant="tonal" density="compact">لا توجد أوراق مؤرشفة داخل هذا المظروف حتى الآن.</v-alert>
-      <v-row v-else dense>
-        <v-col v-for="f in envFiles" :key="f.id" cols="6" sm="4" md="3">
-          <div class="rounded-lg border pa-2 bg-surface h-100 d-flex flex-column gap-1">
-            <img v-if="blobUrls[f.id]" :src="blobUrls[f.id]" :alt="`seat-${f.seat_number}`" class="rounded border w-100" style="height: 150px; object-fit: contain; background: #f8fafc; cursor: zoom-in;" @click="zoomImgUrl = blobUrls[f.id]; zoomTitle = `رقم الجلوس ${f.seat_number}`" />
-            <div v-else class="rounded border w-100 d-flex align-center justify-center bg-grey-lighten-4" style="height: 150px;"><v-progress-circular indeterminate size="20" color="primary" /></div>
-            <div class="text-caption font-mono font-weight-bold text-primary">جلوس: {{ f.seat_number || '—' }}</div>
-            <div class="text-caption text-medium-emphasis">نموذج: {{ f.model_code || '—' }} • ص {{ f.source_page_number }}</div>
-            <div class="text-caption font-mono text-disabled text-truncate" :title="f.sha256">{{ (f.sha256 || '').slice(0, 12) }}</div>
-          </div>
-        </v-col>
-      </v-row>
+      <template v-else>
+        <div class="d-flex align-center gap-2 mb-3">
+          <v-text-field
+            v-model="fileSearch"
+            label="ابحث برقم الجلوس أو النموذج أو اسم الملف"
+            prepend-inner-icon="mdi-magnify"
+            variant="outlined"
+            density="compact"
+            clearable
+            hide-details
+            style="max-width: 380px;"
+          />
+          <v-chip size="small" color="primary" variant="tonal" label class="font-weight-medium">
+            عرض {{ filteredEnvFiles.length }} من {{ envFiles.length }}
+          </v-chip>
+        </div>
+        <v-alert v-if="filteredEnvFiles.length === 0" type="warning" variant="tonal" density="compact">
+          لا توجد ورقة مؤرشفة تطابق البحث "{{ fileSearch }}".
+        </v-alert>
+        <v-row v-else dense>
+          <v-col v-for="f in pagedEnvFiles" :key="f.id" cols="6" sm="4" md="3">
+            <div class="rounded-lg border pa-2 bg-surface h-100 d-flex flex-column gap-1">
+              <img v-if="blobUrls[f.id]" :src="blobUrls[f.id]" :alt="`seat-${f.seat_number}`" class="rounded border w-100" style="height: 150px; object-fit: contain; background: #f8fafc; cursor: zoom-in;" @click="zoomImgUrl = blobUrls[f.id]; zoomTitle = `رقم الجلوس ${f.seat_number}`" />
+              <div v-else class="rounded border w-100 d-flex align-center justify-center bg-grey-lighten-4" style="height: 150px;"><v-progress-circular indeterminate size="20" color="primary" /></div>
+              <div class="text-caption font-mono font-weight-bold text-primary">جلوس: {{ f.seat_number || '—' }}</div>
+              <div class="text-caption text-medium-emphasis">نموذج: {{ f.model_code || '—' }} • ص {{ f.source_page_number }}</div>
+              <div class="text-caption font-mono text-disabled text-truncate" :title="f.sha256">{{ (f.sha256 || '').slice(0, 12) }}</div>
+            </div>
+          </v-col>
+        </v-row>
+        <div v-if="filesTotalPages > 1" class="d-flex justify-center mt-3">
+          <v-pagination v-model="filesPage" :length="filesTotalPages" :total-visible="7" density="compact" rounded="lg" active-color="primary" />
+        </div>
+      </template>
     </custom-dialog>
 
     <custom-dialog v-model="zoomOpen" :title="zoomTitle" width="900" height="88vh">
@@ -164,18 +190,22 @@
     <ArchiveDiskTreeDialog v-model="diskDialog" :exam-id="examId" />
     <ArchiveNodeStatsDialog v-model="statsDialog" :exam-id="examId" :target="statsTarget" />
 
-    <custom-dialog v-model="closeDialog" :title="`إغلاق سحب المظروف — ${activeEnv?.envelope_code || ''}`" width="520">
+    <custom-dialog v-model="closeDialog" :title="`إغلاق سحب المظروف — ${activeEnv?.envelope_code || ''}`" width="540">
       <div v-if="activeEnv" class="pa-2">
-        <v-alert type="info" variant="tonal" density="compact" class="mb-3">
+        <v-alert :type="canCloseActiveEnv ? 'success' : 'error'" variant="tonal" density="compact" class="mb-3">
           المؤرشف: <strong>{{ activeEnv.archived_count }}</strong> من أصل <strong>{{ activeEnv.expected_sheets }}</strong>
+          • المتبقي: <strong>{{ activeEnvRemaining }}</strong>
           • عزل معلّق: <strong>{{ activeEnv.quarantine_pending }}</strong>
         </v-alert>
-        <v-textarea v-model="closeNotes" label="مبرر الإغلاق اليدوي (إلزامي عند وجود نقص أو عزل معلّق)" rows="3" variant="outlined" density="compact" hide-details="auto" />
+        <v-alert v-if="!canCloseActiveEnv" type="warning" variant="tonal" density="compact" class="mb-3">
+          لا يُسمح بإغلاق المظروف قبل اكتمال أرشفة جميع الأوراق المستلمة وحسم كافة حالات العزل المعلّقة.
+        </v-alert>
+        <v-textarea v-else v-model="closeNotes" label="ملاحظات الإغلاق (اختياري)" rows="2" variant="outlined" density="compact" hide-details="auto" />
       </div>
       <template #actions>
         <div class="d-flex justify-end gap-2 w-100">
           <custom-btn type="cancel" variant="outlined" label="إلغاء" :click="() => (closeDialog = false)" />
-          <custom-btn icon="mdi-check-circle-outline" color="success" label="تأكيد الإغلاق" :loading="closing" :click="confirmCloseEnvelope" />
+          <custom-btn icon="mdi-check-circle-outline" color="success" label="تأكيد الإغلاق" :disabled="!canCloseActiveEnv" :loading="closing" :click="confirmCloseEnvelope" />
         </div>
       </template>
     </custom-dialog>
@@ -262,6 +292,29 @@ const filesDialog = ref(false)
 const loadingFiles = ref(false)
 const activeEnv = ref(null)
 const envFiles = ref([])
+const fileSearch = ref('')
+const filesPage = ref(1)
+const FILES_PER_PAGE = 12
+const filteredEnvFiles = computed(() => {
+  const q = (fileSearch.value || '').trim().toLowerCase()
+  if (!q) return envFiles.value
+  return envFiles.value.filter((f) =>
+    [f.seat_number, f.model_code, f.source_filename, f.source_page_number, f.sha256]
+      .some((v) => String(v || '').toLowerCase().includes(q))
+  )
+})
+const filesTotalPages = computed(() => Math.max(1, Math.ceil(filteredEnvFiles.value.length / FILES_PER_PAGE)))
+const pagedEnvFiles = computed(() => {
+  const start = (filesPage.value - 1) * FILES_PER_PAGE
+  return filteredEnvFiles.value.slice(start, start + FILES_PER_PAGE)
+})
+const loadVisiblePreviews = () => {
+  pagedEnvFiles.value.forEach((f) => {
+    if (!blobUrls.value[f.id]) fetchArchivedPreview(f.id)
+  })
+}
+watch(fileSearch, () => { filesPage.value = 1 })
+watch([pagedEnvFiles, filesDialog], ([, open]) => { if (open) loadVisiblePreviews() })
 const blobUrls = ref({})
 const zoomImgUrl = ref('')
 const zoomTitle = ref('')
@@ -269,6 +322,8 @@ const zoomOpen = computed({ get: () => Boolean(zoomImgUrl.value), set: (v) => { 
 const closeDialog = ref(false)
 const closeNotes = ref('')
 const closing = ref(false)
+const activeEnvRemaining = computed(() => Math.max(0, Number(activeEnv.value?.expected_sheets || 0) - Number(activeEnv.value?.archived_count || 0)))
+const canCloseActiveEnv = computed(() => Boolean(activeEnv.value) && activeEnvRemaining.value === 0 && Number(activeEnv.value?.quarantine_pending || 0) === 0)
 const diskDialog = ref(false)
 const openDiskTree = () => { if (props.examId) diskDialog.value = true }
 
@@ -295,11 +350,11 @@ const downloadZip = async (params) => {
   }
 }
 const openFilesDialog = async (env) => {
-  activeEnv.value = env; filesDialog.value = true; loadingFiles.value = true; revokeAllBlobs(); envFiles.value = []
+  activeEnv.value = env; filesDialog.value = true; loadingFiles.value = true; fileSearch.value = ''; filesPage.value = 1; revokeAllBlobs(); envFiles.value = []
   try {
     const resp = await api.get('/api/omr/scan-archive/envelope-files/', { params: { envelope_id: env.id } })
     envFiles.value = resp.data?.results || []
-    envFiles.value.forEach((f) => fetchArchivedPreview(f.id))
+    loadVisiblePreviews()
   } catch (err) {
     showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب صور المظروف.' })
   } finally {

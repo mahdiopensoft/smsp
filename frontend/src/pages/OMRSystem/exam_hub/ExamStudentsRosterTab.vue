@@ -13,6 +13,7 @@
           cols="3"
           :add="false"
           :clearable="false"
+          @update:model-value="clearStudentTable"
         />
 
         <!-- Exam Center -->
@@ -37,6 +38,7 @@
           :label="schoolFieldLabel"
           :add="false"
           :clearable="false"
+          @update:model-value="clearStudentTable"
         />
 
         <!-- Actions -->
@@ -180,6 +182,7 @@ const onCenterFilterChange = () => {
       filterSchoolName.value = 'all'
     }
   }
+  clearStudentTable()
 }
 
 const modelFilterOptions = computed(() => {
@@ -233,6 +236,11 @@ const studentHeaders = computed(() => {
 const studentTableItems = computed(() => {
   return studentTableData.value
 })
+
+const clearStudentTable = () => {
+  studentTableData.value = { results: [], pagination: { count: 0, total: 0, num_pages: 1, current_page: 1, page_size: 10 } }
+  totalStudentsCount.value = 0
+}
 
 const applyStudentFilters = () => {
   fetchExamStudents({ page: 1 })

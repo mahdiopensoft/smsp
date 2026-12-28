@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from django.conf import settings
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -287,6 +287,10 @@ class DirectPrintJobMVS(AllMVS):
         if not pdf_file.is_file():
             return Response({"success": False, "message": "ملف PDF غير موجود على الخادم."}, status=status.HTTP_404_NOT_FOUND)
         fname = f"{job.reference_code}_{job.document_track}_{job.total_sheets}_sheets.pdf"
+        if (request.query_params.get("mode") or "").strip().lower() == "blob":
+            resp = HttpResponse(pdf_file.read_bytes(), content_type="application/octet-stream")
+            resp["X-Artifact-Filename"] = fname
+            return resp
         resp = FileResponse(pdf_file.open("rb"), content_type="application/pdf")
         resp["Content-Disposition"] = f"attachment; filename=\"{job.reference_code}.pdf\"; filename*=UTF-8''{quote(fname)}"
         return resp

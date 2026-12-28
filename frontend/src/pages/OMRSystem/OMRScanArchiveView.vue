@@ -1,79 +1,42 @@
 <template>
   <div class="pa-4 pa-md-6" dir="rtl">
-    <!-- الترويسة الموحّدة واختيار الاختبار -->
-    <div class="rounded-2xl border bg-surface pa-4 pa-md-5 mb-4 elevation-1">
-      <div class="mb-3">
-        <h2 class="text-h6 font-weight-bold mb-1">مركز السحب والأرشفة والتنظيم</h2>
-        <div class="text-caption text-medium-emphasis">
-          يُعرض هنا فقط الاختبارات والمراكز المعتمدة استلامها في الخطوة السابقة — تُسحَب الأوراق وتُفرَز في مجلدات رسمية قبل التصحيح.
-        </div>
-      </div>
+    <!-- مربع الفلاتر الموحّد (ثابت الموضع تماماً — لا يقفز أثناء التحميل أو الاختيار) -->
+    <div class="rounded-2xl border bg-surface pa-4 mb-4 elevation-1">
+      <filter-fields label="تصفية المحافظات والمراكز والاختبارات المعتمدة استلامها">
+        <v-row dense class="align-center">
+          <v-col cols="12" sm="6" md="2">
+            <auto-list v-model="selectedGovId" name="ExamHubGovernorate" :objects="govObjects" label="1. المحافظة" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onGovChanged" />
+          </v-col>
+          <v-col cols="12" sm="6" md="2">
+            <auto-list v-model="selectedDirId" name="ExamHubDirectorate" :objects="dirObjects" label="2. المديرية" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onDirChanged" />
+          </v-col>
+          <v-col cols="12" sm="6" md="2">
+            <auto-list v-model="selectedCenterId" name="ExamHubCenter" :objects="centerObjects" label="3. المركز الامتحاني" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onCenterChanged" />
+          </v-col>
+          <v-col cols="12" sm="6" md="4">
+            <auto-list v-model="selectedExamId" name="ExamHubModel" icon="file-document-outline" :objects="examObjects" label="4. الاختبار المعتمد *" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onExamChanged" />
+          </v-col>
+          <v-col cols="12" md="2" class="d-flex justify-end gap-2">
+            <custom-btn icon="mdi-refresh" variant="tonal" label="تحديث" :loading="loadingTree || loadingScope" :click="refreshAll" />
+            <custom-btn icon="mdi-folder-zip-outline" variant="outlined" color="primary" label="ZIP" :disabled="!selectedExamId || !(summary.total_archived_sheets > 0)" :click="downloadFullZip" />
+          </v-col>
+        </v-row>
+      </filter-fields>
 
+      <v-alert v-if="!loadingScope && exams.length === 0" type="info" variant="tonal" density="compact" class="mt-3">
+        لا توجد اختبارات معتمد استلام مظاريفها بعد. اعتمد استلام مركز واحد على الأقل من شاشة «استلام المظاريف للتصحيح» لتظهر هنا.
+      </v-alert>
+    </div>
+
+    <!-- شريط الإحصائيات + التبويبات الثلاثة (تظهر أسفل الفلاتر الثابتة فلا يقفز مربع الفلاتر أبداً) -->
+    <template v-if="selectedExamId">
       <ArchiveStatsStrip
-        v-if="selectedExamId || loadingExams"
         :cards="headerStatCards"
-        :loading="loadingExams || loadingTree"
+        :loading="loadingTree"
         :selected-key="selectedStatKey"
         class="mb-4"
         @select="onStatCardSelect"
       />
-
-      <v-row dense class="align-center">
-        <v-col cols="12" md="6">
-          <v-select
-            v-model="selectedExamId"
-            :items="examOptions"
-            item-title="label"
-            item-value="id"
-            label="الاختبار المعتمد استلامه *"
-            placeholder="اختر اختباراً معتمد الاستلام"
-            variant="outlined"
-            density="compact"
-            hide-details
-            :loading="loadingExams"
-            @update:model-value="onExamChanged"
-          />
-        </v-col>
-        <v-col cols="12" md="3">
-          <v-select
-            v-model="selectedCenterId"
-            :items="centerFilterOptions"
-            item-title="label"
-            item-value="id"
-            label="المركز الامتحاني المعتمد"
-            variant="outlined"
-            density="compact"
-            hide-details
-            :disabled="!selectedExamId"
-            @update:model-value="loadTree"
-          />
-        </v-col>
-        <v-col cols="12" md="3" class="d-flex justify-end gap-2">
-          <custom-btn
-            icon="mdi-refresh"
-            variant="tonal"
-            label="تحديث"
-            :loading="loadingTree"
-            :click="refreshAll"
-          />
-          <custom-btn
-            icon="mdi-folder-zip-outline"
-            variant="outlined"
-            color="primary"
-            label="تنزيل ZIP"
-            :disabled="!selectedExamId || !(summary.total_archived_sheets > 0)"
-            :click="downloadFullZip"
-          />
-        </v-col>
-      </v-row>
-
-      <v-alert v-if="!loadingExams && exams.length === 0" type="info" variant="tonal" density="compact" class="mt-3">
-        لا توجد اختبارات معتمد استلام مظاريفها بعد. اعتمد استلام مركز واحد على الأقل من شاشة «استلام وتجهيز الاختبارات» لتظهر هنا.
-      </v-alert>
-    </div>
-
-    <!-- شريط التبويبات الثلاثة المنفصلة تماماً -->
-    <template v-if="selectedExamId">
       <div class="archive-nav-bar mb-4">
         <button
           type="button"
@@ -135,7 +98,7 @@
         <ArchiveTreeTab
           v-else-if="activeTab === 'tree'"
           :exam-id="selectedExamId"
-          :governorates="governorates"
+          :governorates="filteredGovernorates"
           :loading="loadingTree"
           :expand-mode="treeExpandMode"
           :expand-trigger="treeExpandTrigger"
@@ -168,15 +131,30 @@ const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
 
 const activeTab = ref('upload')
-const loadingExams = ref(false)
+const loadingScope = ref(false)
 const loadingTree = ref(false)
 const exams = ref([])
-const selectedExamId = ref(null)
+const scopeMeta = ref({ governorates: [], directorates: [], centers: [] })
+const selectedGovId = ref('all')
+const selectedDirId = ref('all')
 const selectedCenterId = ref('all')
+const selectedExamId = ref(null)
 const allGovernorates = ref([])
 const governorates = ref([])
 const summary = ref({})
 const quarantineTabRef = ref(null)
+
+const filteredGovernorates = computed(() => {
+  const gId = selectedGovId.value
+  const dId = selectedDirId.value
+  return governorates.value
+    .filter((g) => gId === 'all' || !gId || Number(g.id) === Number(gId))
+    .map((g) => ({
+      ...g,
+      directorates: (g.directorates || []).filter((d) => dId === 'all' || !dId || Number(d.id) === Number(dId)),
+    }))
+    .filter((g) => g.directorates.length > 0)
+})
 
 const selectedStatKey = ref('')
 const treeExpandMode = ref('gov')
@@ -209,10 +187,10 @@ const onStatCardSelect = (card) => {
   activeTab.value = 'tree'
 }
 
-const examOptions = computed(() =>
+const examObjects = computed(() =>
   exams.value.map((e) => ({
-    id: e.id,
-    label: `${e.title}${e.subject_name ? ` — ${e.subject_name}` : ''}`,
+    value: e.id,
+    title: `${e.title}${e.subject_name ? ` — ${e.subject_name}` : ''}`,
   }))
 )
 
@@ -230,45 +208,40 @@ const flatEnvelopes = computed(() => {
   return out
 })
 
-const centerFilterOptions = computed(() => {
-  const opts = [{ id: 'all', label: 'كافة المراكز المعتمدة' }]
-  const seen = new Set()
-  for (const g of allGovernorates.value) {
-    for (const d of g.directorates || []) {
-      for (const c of d.centers || []) {
-        if (!seen.has(c.id)) {
-          seen.add(c.id)
-          opts.push({ id: c.id, label: c.name })
-        }
-      }
-    }
-  }
-  return opts
-})
+const govObjects = computed(() => [{ value: 'all', title: 'كل المحافظات المستلمة' }, ...(scopeMeta.value.governorates || []).map((g) => ({ value: g.id, title: g.name }))])
+const dirObjects = computed(() => [{ value: 'all', title: 'كل المديريات المستلمة' }, ...(scopeMeta.value.directorates || []).map((d) => ({ value: d.id, title: d.name }))])
+const centerObjects = computed(() => [{ value: 'all', title: 'كل المراكز المستلمة' }, ...(scopeMeta.value.centers || []).map((c) => ({ value: c.id, title: c.name }))])
 
-const onExamChanged = async () => {
-  selectedCenterId.value = 'all'
-  await loadTree()
-}
-
-const loadExams = async () => {
-  loadingExams.value = true
+const fetchScope = async () => {
+  loadingScope.value = true
   try {
-    const resp = await api.get('/api/omr/exam-linking/', { params: { require_received: 1 } })
-    exams.value = resp.data?.results || []
-    const qExam = Number(route.query.exam || route.query.exam_id || 0)
-    if (qExam && exams.value.some((e) => Number(e.id) === qExam)) {
-      selectedExamId.value = qExam
-      await loadTree()
-    } else if (!selectedExamId.value && exams.value.length === 1) {
-      selectedExamId.value = exams.value[0].id
-      await loadTree()
+    const params = {}
+    if (selectedGovId.value && selectedGovId.value !== 'all') params.governorate_id = selectedGovId.value
+    if (selectedDirId.value && selectedDirId.value !== 'all') params.directorate_id = selectedDirId.value
+    if (selectedCenterId.value && selectedCenterId.value !== 'all') params.center_id = selectedCenterId.value
+    const resp = await api.get('/api/omr/scan-archive/scope-options/', { params })
+    scopeMeta.value = { governorates: resp.data?.governorates || [], directorates: resp.data?.directorates || [], centers: resp.data?.centers || [] }
+    exams.value = resp.data?.exams || []
+    if (selectedExamId.value && !exams.value.some((e) => Number(e.id) === Number(selectedExamId.value))) {
+      selectedExamId.value = exams.value.length === 1 ? exams.value[0].id : null
     }
   } catch (err) {
-    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب الاختبارات المعتمدة.' })
+    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب خيارات التصفية.' })
   } finally {
-    loadingExams.value = false
+    loadingScope.value = false
   }
+}
+
+const onGovChanged = async () => { selectedDirId.value = 'all'; selectedCenterId.value = 'all'; await fetchScope(); if (selectedExamId.value) await loadTree(); else { governorates.value = []; summary.value = {} } }
+const onDirChanged = async () => { selectedCenterId.value = 'all'; await fetchScope(); if (selectedExamId.value) await loadTree(); else { governorates.value = []; summary.value = {} } }
+const onCenterChanged = async () => { await fetchScope(); if (selectedExamId.value) await loadTree(); else { governorates.value = []; summary.value = {} } }
+const onExamChanged = async () => { await loadTree() }
+
+const loadExams = async () => {
+  await fetchScope()
+  const qExam = Number(route.query.exam || route.query.exam_id || 0)
+  if (qExam && exams.value.some((e) => Number(e.id) === qExam)) { selectedExamId.value = qExam; await loadTree() }
+  else if (!selectedExamId.value && exams.value.length === 1) { selectedExamId.value = exams.value[0].id; await loadTree() }
 }
 
 const loadTree = async () => {

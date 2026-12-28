@@ -22,9 +22,12 @@ from omr.services.archive_export_service import (
     build_archive_tree,
     build_archive_zip_bytes,
     list_envelope_archived_files,
+    quarantine_assign_policy,
     resolve_quarantine_item,
     resolve_stored_file_path,
 )
+from omr.services.archive_grading_queries import list_grading_scope_options
+from omr.services.envelope_receipt_service import RECEIVED_ENVELOPE_STATUSES
 from omr.services.scan_archive_service import close_envelope_scanning, ingest_scan_batch
 from submissions.models.Submission import Submission
 
@@ -61,6 +64,17 @@ class ScanArchiveMVS(viewsets.ViewSet):
             user=request.user,
         )
         return Response(payload, status=http_code)
+
+    @action(detail=False, methods=["get"], url_path="scope-options")
+    def scope_options(self, request):
+        return Response(
+            list_grading_scope_options(
+                governorate_id=request.query_params.get("governorate_id"),
+                directorate_id=request.query_params.get("directorate_id"),
+                center_id=request.query_params.get("center_id"),
+                allowed_statuses=RECEIVED_ENVELOPE_STATUSES,
+            )
+        )
 
     @action(detail=False, methods=["get"], url_path="tree")
     def tree(self, request):
@@ -156,28 +170,51 @@ class ScanArchiveMVS(viewsets.ViewSet):
         if reason and reason != "all":
             qs = qs.filter(reason=reason)
 
-        items = [
-            {
-                "id": q.id,
-                "exam_id": q.exam_id,
-                "exam_title": q.exam.title if q.exam else "",
-                "batch_id": q.batch_id,
-                "envelope_code": q.expected_envelope.envelope_code if q.expected_envelope else "",
-                "reason": q.reason,
-                "reason_label": q.get_reason_display(),
-                "status": q.status,
-                "status_label": q.get_status_display(),
-                "detected_qr": q.detected_qr,
-                "detected_seat": q.detected_seat,
-                "source_filename": q.source_filename,
-                "source_page_number": q.source_page_number,
-                "sha256": q.file_sha256,
-                "details": q.details,
-                "resolution_notes": q.resolution_notes,
-                "created_at": q.created_at.isoformat() if q.created_at else None,
-            }
-            for q in qs[:200]
-        ]
+        items = []
+        for q in qs[:200]:
+            can_assign, block_msg = quarantine_assign_policy(q.reason)
+            det_qr = q.detected_qr
+            det_seat = q.detected_seat
+            dup_source = ""
+            if q.reason == OMRQuarantineItem.Reason.DUPLICATE_FILE:
+                d_txt = q.details or ""
+                if "مؤرشف" in d_txt or "أرشفتها" in d_txt:
+                    dup_source = "archived"
+                    block_msg = "ملف صورة مكرر (SHA-256) لورقة سبق أرشفتها مسبقاً — يُسمح بالاستبعاد الموثّق فقط."
+                elif "صندوق العزل" in d_txt or "عزلها" in d_txt:
+                    dup_source = "quarantined"
+                    block_msg = "ملف صورة مكرر (SHA-256) لورقة سبق عزلها في صندوق العزل — يُسمح بالاستبعاد الموثّق فقط."
+                if (not det_qr or not det_seat) and dup_source == "archived" and q.file_sha256:
+                    from submissions.models.Submission import Submission as _Sub
+                    orig = _Sub.objects.filter(exam_id=q.exam_id, file_sha256=q.file_sha256, is_deleted=False).select_related("registration").first()
+                    if orig:
+                        layout = orig.layout_result or {}
+                        det_qr = det_qr or str(layout.get("qr") or "").strip()
+                        det_seat = det_seat or str(layout.get("seat_number") or (orig.registration.seatNumber if orig.registration else "") or "").strip()
+            items.append(
+                {
+                    "id": q.id,
+                    "exam_id": q.exam_id,
+                    "exam_title": q.exam.title if q.exam else "",
+                    "batch_id": q.batch_id,
+                    "envelope_code": q.expected_envelope.envelope_code if q.expected_envelope else "",
+                    "reason": q.reason,
+                    "reason_label": q.get_reason_display(),
+                    "status": q.status,
+                    "status_label": q.get_status_display(),
+                    "can_assign": can_assign,
+                    "assign_block_reason": block_msg,
+                    "duplicate_source": dup_source,
+                    "detected_qr": det_qr,
+                    "detected_seat": det_seat,
+                    "source_filename": q.source_filename,
+                    "source_page_number": q.source_page_number,
+                    "sha256": q.file_sha256,
+                    "details": q.details,
+                    "resolution_notes": q.resolution_notes,
+                    "created_at": q.created_at.isoformat() if q.created_at else None,
+                }
+            )
         return Response({"success": True, "count": len(items), "results": items})
 
     @action(detail=False, methods=["post"], url_path=r"quarantine/(?P<item_id>\d+)/resolve")

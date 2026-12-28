@@ -114,13 +114,23 @@ def close_envelope_scanning(
         else int(envelope.students_count or 0)
     )
     clean_notes = (notes or "").strip()
-    if (archived_cnt < expected or pending_q > 0) and not clean_notes:
+    if pending_q > 0:
         return 400, {
             "success": False,
-            "code": "REASON_REQUIRED",
+            "code": "QUARANTINE_PENDING",
             "message": (
-                f"المسحوب ({archived_cnt}) أقل من المستلم ({expected}) أو يوجد ({pending_q}) أوراق معلقة في العزل. "
-                "يرجى كتابة مبرر رسمي للإغلاق اليدوي."
+                f"لا يمكن إغلاق سحب المظروف مع وجود ({pending_q}) أوراق معلّقة في صندوق العزل. "
+                "يجب حسم جميع الأوراق المعزولة أولاً."
+            ),
+        }
+    if archived_cnt < expected:
+        remaining = expected - archived_cnt
+        return 400, {
+            "success": False,
+            "code": "ENVELOPE_INCOMPLETE",
+            "message": (
+                f"لا يمكن إغلاق سحب المظروف قبل اكتمال جميع الأوراق المستلمة: "
+                f"المؤرشف ({archived_cnt}) من أصل ({expected}) — المتبقي ({remaining}) ورقة."
             ),
         }
 

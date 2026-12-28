@@ -86,9 +86,10 @@ export const directPrintService = {
 
   async downloadPrintJobPdf(jobId) {
     const res = await api.get(`${BASE}print-jobs/${jobId}/download/`, {
+      params: { mode: 'blob' },
       responseType: 'blob',
       timeout: 180000,
     })
-    return res.data
+    return new Blob([res.data], { type: 'application/pdf' })
   },
 }

@@ -17,6 +17,7 @@ from omr.apis.OMRPrintOrderMVS import OMRPrintOrderMVS
 from omr.apis.OMRVerificationMVS import OMRVerificationMVS
 from omr.apis.OMREnvelopeDiscrepancyAPI import envelope_discrepancy_api
 from omr.apis.ScanArchiveMVS import ScanArchiveMVS
+from omr.apis.ArchiveGradingMVS import ArchiveGradingMVS
 
 from omr.api import (
     grade_sheet, get_result, get_annotated_image, detect_template_api,
@@ -52,6 +53,9 @@ router.register(r'exam-linking', ExamLinkingMVS, basename='exam-linking')
 
 # 6.1 مركز السحب والأرشفة والتنظيم (Scan-Only Archive & Quarantine Screen)
 router.register(r'scan-archive', ScanArchiveMVS, basename='scan-archive')
+
+# 6.2 التصحيح الآلي من الأرشيف (Archive-Backed OMR Grading Screen)
+router.register(r'archive-grading', ArchiveGradingMVS, basename='archive-grading')
 
 # 7. شاشة سجل الطباعة (Print Registry Screen)
 router.register(r'print-registry', OMRPrintRegistryMVS, basename='print-registry')
