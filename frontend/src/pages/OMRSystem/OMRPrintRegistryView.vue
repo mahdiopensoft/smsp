@@ -15,7 +15,7 @@
             label="مصدر الاختبار"
             icon="filter-variant"
             :add="false"
-            @update:model-value="applyFilter"
+            :clearable="false"
           />
           <v-col cols="auto" class="d-flex align-center gap-2 flex-wrap">
             <custom-btn
@@ -59,9 +59,9 @@
                   <span class="font-weight-bold text-subtitle-2">{{ item.title }}</span>
                   <v-chip
                     size="x-small"
-                    :color="item.creation_mode === 'imported_models' ? 'teal-darken-1' : 'indigo'"
+                    :color="item.creation_mode === 'imported_models' ? 'info' : 'primary'"
                     variant="tonal"
-                    class="font-weight-bold"
+                    class="font-weight-medium"
                   >
                     <v-icon start size="12">{{ item.creation_mode === 'imported_models' ? 'mdi-file-excel-outline' : 'mdi-database-check-outline' }}</v-icon>
                     {{ item.creation_mode === 'imported_models' ? 'نماذج جاهزة (معتمد)' : 'بنك الأسئلة (موزّع)' }}
@@ -79,13 +79,13 @@
             </template>
 
             <template v-else-if="key === 'versionsCount'">
-              <v-chip size="x-small" color="indigo" variant="tonal" class="font-weight-bold font-mono">
+              <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-medium font-mono">
                 {{ item.versionsCount }} نموذج
               </v-chip>
             </template>
 
             <template v-else-if="key === 'studentsCount'">
-              <v-chip size="x-small" :color="item.studentsCount > 0 ? 'success' : 'warning'" variant="tonal" class="font-weight-bold">
+              <v-chip size="x-small" :color="item.studentsCount > 0 ? 'success' : 'warning'" variant="tonal" class="font-weight-medium">
                 {{ item.studentsCount }} طالب
               </v-chip>
             </template>
@@ -142,6 +142,7 @@ export default {
       printDialogExam: null,
       printDialogType: 'questions',
       filterCreationMode: 'all',
+      appliedCreationMode: 'all',
       creationModeOptions: [
         { text: 'الكل (النماذج الجاهزة + بنك الأسئلة الموزّع)', value: 'all' },
         { text: 'النماذج الجاهزة (بعد الاعتماد مباشرة)', value: 'imported_models' },
@@ -199,8 +200,8 @@ export default {
           queryParams = { page: 1, perPage: 12, hasPagination: true }
         }
         queryParams.ready_for_print = 'true'
-        if (this.filterCreationMode && this.filterCreationMode !== 'all') {
-          queryParams.creation_mode = this.filterCreationMode
+        if (this.appliedCreationMode && this.appliedCreationMode !== 'all') {
+          queryParams.creation_mode = this.appliedCreationMode
         }
 
         const response = await this.$axios.get('api/exams/exam-archive/', { params: queryParams })
@@ -234,11 +235,13 @@ export default {
     },
 
     applyFilter() {
+      this.appliedCreationMode = this.filterCreationMode || 'all'
       this.getData({ params: { page: 1, perPage: 12 } })
     },
 
     resetFilter() {
       this.filterCreationMode = 'all'
+      this.appliedCreationMode = 'all'
       this.getData({ params: { page: 1, perPage: 12 } })
     },
 

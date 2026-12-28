@@ -360,7 +360,25 @@ def render_envelope_request_to_vector_pdf(pk: Any, data: Mapping[str, Any]) -> t
 
     templates = data.get("templates")
     roster = data.get("roster")
-    if templates and roster:
+    slot_boxes = data.get("slot_boxes")
+    if templates and roster and isinstance(slot_boxes, Mapping) and slot_boxes:
+        from exams.services.printing.pdf_xobject_overlay import render_vdp_from_request_data
+        pdf_bytes = render_vdp_from_request_data(
+            templates=templates,
+            slot_boxes=slot_boxes,
+            roster=roster,
+            extra_css=extra_css,
+            report_start_html=str(data.get("report_start_html") or ""),
+            report_end_html=str(data.get("report_end_html") or ""),
+            title=title,
+            width_mm=w_val or 420.0,
+            height_mm=h_val or 297.0,
+            rewrite_fn=_rewrite_local_asset_urls,
+            html_pdf_fn=render_html_to_vector_pdf,
+            cache_reader=_read_cache,
+            cache_writer=_write_cache,
+        )
+    elif templates and roster:
         pdf_bytes = render_envelope_templates_to_vector_pdf(
             templates=templates,
             roster=roster,

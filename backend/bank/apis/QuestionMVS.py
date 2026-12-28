@@ -35,7 +35,7 @@ class QuestionMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, AllMVS
     """
     LIST_ACTIONS = (
         'list', 'filter_paginate', 'filter_by_field_paginate',
-        'filter', 'filter_by_fields', 'second_list', 'all', 'select',
+        'filter', 'filter_by_fields', 'second_list', 'all', 'select', 'disactive',
     )
     QUESTION_TYPE_ALIASES = {
         'single_choice': Question.TypeChoices.SINGLE_CHOICE,
@@ -186,22 +186,14 @@ class QuestionMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, AllMVS
         if instance.status == Question.StatusChoices.PENDING and not is_workflow_admin(request.user):
             raise PermissionDenied("لا يمكن حذف سؤال قيد المراجعة.")
 
-        # Preserve 409 Conflict protection when the question is actively referenced
-        # in generated exams or has active derived versions.
-        has_external_blockers = (
-            instance.exam_appearances.filter(is_deleted=False).exists()
-            or instance.versions.filter(is_deleted=False).exists()
-            or instance.version_records.filter(is_deleted=False).exists()
-            or instance.forked_from_versions.filter(is_deleted=False).exists()
-        )
+        # Preserve 409 Conflict protection when the question is actively referenced in generated exams.
+        has_external_blockers = instance.exam_appearances.filter(is_deleted=False).exists()
         if has_external_blockers:
             return super().destroy(request, *args, **kwargs)
 
         user = request.user if (request and request.user and request.user.is_authenticated) else None
         with transaction.atomic():
-            # QuestionMetrics is a OneToOneField skipped by SoftDeleteModel's reverse manager scan
-            QuestionMetrics.objects.filter(question=instance, is_deleted=False).update(is_deleted=True)
-            # Cascade soft-delete cleanly to owned composition children (Answer, MatchingPair, etc.)
+            # Cascade soft-delete cleanly to owned composition children (Answer, QuestionMetrics, MatchingPair, etc.)
             # while recording parent_log so OpenSoftCoreV41 restoration stays intact.
             result = DeletionService.delete_single_object(
                 queryset=Question.objects.all_objects(),
@@ -609,9 +601,9 @@ class QuestionMVS(QuestionAuditTrailMixin, RequestContextSerializerMixin, AllMVS
         )
         return Response({"success": True, "message": "تمت أرشفة السؤال بنجاح"})
 
-    @action(detail=True, methods=['post'])
-    def restore(self, request, pk=None):
-        """Restore an archived question back to Draft."""
+    @action(detail=True, methods=['post'], url_path='unarchive')
+    def unarchive(self, request, pk=None):
+        """Restore an archived question back to Draft (separate from OpenSoftCoreV41 soft-delete restore)."""
         question = self.get_object()
         question.status = Question.StatusChoices.DRAFT
         question.save(update_fields=['status'])

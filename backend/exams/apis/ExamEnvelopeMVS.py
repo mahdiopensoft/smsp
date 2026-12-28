@@ -17,6 +17,7 @@ from exams.services.envelope_packing_service import (
     resolve_effective_print_profile,
     serialize_envelope,
 )
+from exams.services.qr_pattern_service import format_omr_qr_value
 
 
 class ExamEnvelopeMVS(AllMVS):
@@ -607,11 +608,14 @@ class ExamEnvelopeMVS(AllMVS):
         env_gov_name = env.governorate.name_ar if env.governorate else '-'
         env_dir_name = env.directorate.name_ar if env.directorate else '-'
         exam_code_base = exam.uniqueCode or str(exam.id)
+        qr_pattern = env.settings_profile.omr_qr_pattern if env.settings_profile else None
+        subject_code = exam.subject_id or exam.id
 
         students = []
         for r in page_regs:
             p = r.student_profile
             v_code = r.examVersion.versionCode if r.examVersion else 'A'
+            model_seq = getattr(r.examVersion, 'sequence_order', 1) if r.examVersion else 1
             seat = str(r.seatNumber or '').strip()
             secret = str(r.secretNumber or '').strip()
             center_name = (r.exam_center.name_ar if r.exam_center else None) or env_center_name
@@ -627,7 +631,7 @@ class ExamEnvelopeMVS(AllMVS):
                 'studentPhoto': p.student_image.url if p and getattr(p, 'student_image', None) else None,
                 'versionId': r.examVersion_id,
                 'versionCode': v_code,
-                'modelSequence': getattr(r.examVersion, 'sequence_order', 1) if r.examVersion else 1,
+                'modelSequence': model_seq,
                 'committeeName': r.committee.name if r.committee else '-',
                 'schoolName': p.organization.name_ar if p and p.organization else '-',
                 'examCenterName': center_name,
@@ -638,7 +642,10 @@ class ExamEnvelopeMVS(AllMVS):
                 'totalEnvelopesInCenter': env.total_envelopes_in_center,
                 'envelopeCode': env.envelope_code,
                 'barcodeValue': f"EXAM_{exam.id}_VER_{v_code}_SEAT_{seat}",
-                'qrValue': f"{exam_code_base}|{v_code}|{seat}",
+                'qrValue': format_omr_qr_value(
+                    qr_pattern, exam_id=exam.id, exam_code=exam_code_base, subject_code=subject_code,
+                    model_code=v_code, model_sequence=model_seq, seat_number=seat, secret_number=secret,
+                ),
                 'is_printed': r.is_printed,
             })
 

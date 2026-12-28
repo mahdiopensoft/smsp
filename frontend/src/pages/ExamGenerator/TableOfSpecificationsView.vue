@@ -209,7 +209,7 @@
           </template>
 
           <template v-else-if="key === 'subject_name'">
-            <v-chip color="primary" size="small" variant="tonal" class="font-weight-bold">
+            <v-chip color="primary" size="small" variant="tonal" class="font-weight-medium">
               {{ item.subject_name || `مادة #${item.subject}` }}
             </v-chip>
           </template>
@@ -219,7 +219,7 @@
           </template>
 
           <template v-else-if="key === 'total_questions_count'">
-            <v-chip size="small" color="secondary" variant="tonal" class="font-weight-bold">
+            <v-chip size="small" color="secondary" variant="tonal" class="font-weight-medium">
               {{ item.total_questions_count }} سؤالاً
             </v-chip>
           </template>
@@ -229,18 +229,11 @@
           </template>
 
           <template v-else-if="key === 'units_count'">
-            <span class="text-body-2">
-              {{ item.units_count ?? (item.matrix_data || []).length }} وحدة
-            </span>
+            <span class="text-body-2">{{ item.units_count ?? (item.matrix_data || []).length }} وحدة</span>
           </template>
 
           <template v-else-if="key === 'is_active'">
-            <v-chip
-              size="x-small"
-              :color="item.is_active ? 'success' : 'error'"
-              variant="tonal"
-              class="font-weight-bold"
-            >
+            <v-chip size="x-small" :color="item.is_active ? 'success' : 'error'" variant="tonal" class="font-weight-medium">
               {{ item.is_active ? 'مفعل' : 'غير مفعل' }}
             </v-chip>
           </template>
@@ -251,11 +244,13 @@
     <!-- Create / Edit TOS Dialog (CustomDialog Component) -->
     <CustomDialog
       v-model="formDialog"
-      width="980"
+      width="960"
+      height="85vh"
       :title="isEditing ? 'تعديل جدول المواصفات' : 'بناء جدول مواصفات جديد'"
-      subTitle="توزيع الأوزان النسبية للوحدات ومستويات بلوم (%)"
+      subTitle="تحديد النطاق الأكاديمي وتوزيع الأوزان النسبية للوحدات ومستويات بلوم (%)"
     >
-      <div class="mb-4">
+      <div class="tos-dialog-body">
+        <!-- Sector Selector -->
         <v-btn-toggle
           v-model="formData.institution_type"
           mandatory
@@ -263,11 +258,11 @@
           variant="outlined"
           density="compact"
           rounded="lg"
-          class="w-100 d-flex"
+          class="w-100 d-flex tos-sector-toggle mb-3"
           @update:model-value="onFormInstitutionTypeToggle"
         >
           <v-btn value="school" class="flex-grow-1 font-weight-bold">
-            <v-icon start size="16">mdi-school</v-icon>
+            <v-icon start size="16">mdi-school-outline</v-icon>
             مدرسي
           </v-btn>
           <v-btn value="university" class="flex-grow-1 font-weight-bold">
@@ -279,258 +274,113 @@
             مهني / معاهد
           </v-btn>
         </v-btn-toggle>
-      </div>
 
-      <v-row class="mb-4">
-        <v-col cols="12" md="6">
-          <v-text-field
-            v-model="formData.name"
-            label="عنوان جدول المواصفات *" :maxlength="255" :counter="255" :rules="[$required, $max_length(255)]"
-            variant="outlined"
-            density="compact"
-            hide-details="auto"
-            placeholder="مثال: جدول مواصفات الرياضيات - الفصل الأول"
-          />
-        </v-col>
+        <!-- Section 1: Basic Info & Academic Scope -->
+        <filter-fields label="البيانات الأساسية والنطاق الأكاديمي" class="tos-fieldset pa-3 mb-3">
+          <v-row dense class="tos-form-grid align-start">
+            <custom-text-field v-model="formData.name" cols="6" label="عنوان جدول المواصفات" icon="format-title" placeholder="مثال: جدول مواصفات الرياضيات - الفصل الأول" :maxLength="255" :rules="[$required, $max_length(255)]" hideDetails="auto" />
+            <custom-text-field v-model="formData.total_questions_count" cols="3" type="number" min="1" max="500" label="عدد الأسئلة" icon="format-list-numbered" :rules="[$required, v => (Number(v) >= 1 && Number(v) <= 500) || 'بين 1 و 500']" hideDetails="auto" />
+            <custom-text-field v-model="formData.total_marks" cols="3" type="number" min="1" max="1000" label="الدرجة الكلية" icon="star-circle-outline" :rules="[$required, v => (Number(v) >= 1 && Number(v) <= 1000) || 'بين 1 و 1000']" hideDetails="auto" />
 
-        <!-- School Hierarchy (Stage -> ClassTrack -> Subject) -->
-        <template v-if="formData.institution_type === 'school'">
-          <v-col cols="12" md="6">
-            <auto-list
-              v-model="formStage"
-              name="Stage"
-              placeholder="المرحلة الدراسية"
-              cols="12"
-              :add="false"
-              @update:model-value="onFormStageChange"
-            />
-          </v-col>
-          <v-col cols="12" md="6">
-            <auto-list
-              v-model="formClassTrack"
-              name="ClassTrackByStage"
-              :param="formStage"
-              placeholder="الصف والمسار"
-              cols="12"
-              :add="false"
-              :disabled="!formStage"
-              @update:model-value="onFormClassTrackChange"
-            />
-          </v-col>
-          <v-col cols="12" md="6">
-            <auto-list
-              v-model="formData.subject"
-              name="SchoolSubject"
-              :param="schoolSubjectParam"
-              placeholder="المادة الدراسية *"
-              cols="12"
-              :add="false"
-              @update:model-value="onSubjectSelected"
-            />
-          </v-col>
-        </template>
+            <!-- School Hierarchy -->
+            <template v-if="formData.institution_type === 'school'">
+              <auto-list v-model="formStage" name="Stage" placeholder="المرحلة الدراسية" cols="4" :add="false" @update:model-value="onFormStageChange" />
+              <auto-list v-model="formClassTrack" name="ClassTrackByStage" :param="formStage" placeholder="الصف والمسار" cols="4" :add="false" :disabled="!formStage" @update:model-value="onFormClassTrackChange" />
+              <auto-list v-model="formData.subject" name="SchoolSubject" :param="schoolSubjectParam" placeholder="المادة الدراسية *" cols="4" :add="false" @update:model-value="onSubjectSelected" />
+            </template>
 
-        <!-- University Hierarchy -->
-        <template v-if="formData.institution_type === 'university'">
-          <v-col cols="12" md="6">
-            <auto-list
-              v-model="formCollege"
-              name="College"
-              placeholder="الكلية الجامعية"
-              cols="12"
-              :add="false"
-              @update:model-value="() => { if (!isLoadingEdit) { formDepartment = null; formSpecialization = null; formData.semesterSubject = null; formData.subject = null; matrixRows = []; } }"
-            />
-          </v-col>
-          <v-col cols="12" md="6">
-            <auto-list
-              v-model="formDepartment"
-              name="DepartmentByCollege"
-              :param="formCollege"
-              placeholder="القسم الأكاديمي"
-              cols="12"
-              :add="false"
-              :disabled="!formCollege"
-              @update:model-value="() => { if (!isLoadingEdit) { formSpecialization = null; formData.semesterSubject = null; formData.subject = null; matrixRows = []; } }"
-            />
-          </v-col>
-          <v-col cols="12" md="6">
-            <auto-list
-              v-model="formSpecialization"
-              name="Specialization"
-              :param="formDepartment"
-              placeholder="التخصص والبرنامج"
-              cols="12"
-              :add="false"
-              :disabled="!formDepartment"
-              @update:model-value="() => { if (!isLoadingEdit) { formData.semesterSubject = null; formData.subject = null; matrixRows = []; } }"
-            />
-          </v-col>
-          <v-col cols="12" md="6">
-            <auto-list
-              v-model="formData.semesterSubject"
-              name="SemesterSubject"
-              :param="formSpecialization"
-              placeholder="مقرر الفصل الجامعي *"
-              cols="12"
-              :add="false"
-              @update:model-value="onSemesterSubjectSelected"
-            />
-          </v-col>
-        </template>
+            <!-- University Hierarchy -->
+            <template v-if="formData.institution_type === 'university'">
+              <auto-list v-model="formCollege" name="College" placeholder="الكلية الجامعية" cols="6" :add="false" @update:model-value="() => { if (!isLoadingEdit) { formDepartment = null; formSpecialization = null; formData.semesterSubject = null; formData.subject = null; matrixRows = []; } }" />
+              <auto-list v-model="formDepartment" name="DepartmentByCollege" :param="formCollege" placeholder="القسم الأكاديمي" cols="6" :add="false" :disabled="!formCollege" @update:model-value="() => { if (!isLoadingEdit) { formSpecialization = null; formData.semesterSubject = null; formData.subject = null; matrixRows = []; } }" />
+              <auto-list v-model="formSpecialization" name="Specialization" :param="formDepartment" placeholder="التخصص والبرنامج" cols="6" :add="false" :disabled="!formDepartment" @update:model-value="() => { if (!isLoadingEdit) { formData.semesterSubject = null; formData.subject = null; matrixRows = []; } }" />
+              <auto-list v-model="formData.semesterSubject" name="SemesterSubject" :param="formSpecialization" placeholder="مقرر الفصل الجامعي *" cols="6" :add="false" @update:model-value="onSemesterSubjectSelected" />
+            </template>
 
-        <!-- Institute Hierarchy -->
-        <template v-if="formData.institution_type === 'institute'">
-          <v-col cols="12" md="6">
-            <auto-list
-              v-model="formInstituteField"
-              name="InstituteField"
-              placeholder="المجال المهني"
-              cols="12"
-              :add="false"
-              @update:model-value="() => { formInstituteEducationSystem = null; formInstituteSpecialization = null; formInstituteCurriculum = null; formData.instituteSubject = null; matrixRows = []; }"
-            />
-          </v-col>
-          <v-col cols="12" md="6">
-            <auto-list
-              v-model="formInstituteEducationSystem"
-              name="InstituteEducationSystem"
-              :param="formInstituteField"
-              placeholder="نظام التعليم"
-              cols="12"
-              :add="false"
-              :disabled="!formInstituteField"
-              @update:model-value="() => { formInstituteSpecialization = null; formInstituteCurriculum = null; formData.instituteSubject = null; matrixRows = []; }"
-            />
-          </v-col>
-          <v-col cols="12" md="6">
-            <auto-list
-              v-model="formInstituteSpecialization"
-              name="InstituteSpecialization"
-              :param="formInstituteSpecParam"
-              placeholder="التخصص المهني"
-              cols="12"
-              :add="false"
-              :disabled="!formInstituteEducationSystem"
-              @update:model-value="() => { formInstituteCurriculum = null; formData.instituteSubject = null; matrixRows = []; }"
-            />
-          </v-col>
-          <v-col cols="12" md="6">
-            <auto-list
-              v-model="formInstituteCurriculum"
-              name="InstituteCurriculum"
-              :param="formInstituteSpecialization"
-              placeholder="الخطة الدراسية"
-              cols="12"
-              :add="false"
-              :disabled="!formInstituteSpecialization"
-              @update:model-value="() => { formData.instituteSubject = null; matrixRows = []; }"
-            />
-          </v-col>
-          <v-col cols="12" md="6">
-            <auto-list
-              v-model="formData.instituteSubject"
-              name="InstituteSubject"
-              :param="formInstituteCurriculum"
-              placeholder="المادة التدريبية للمعهد *"
-              cols="12"
-              :add="false"
-              :disabled="!formInstituteCurriculum"
-              @update:model-value="onInstituteSubjectSelected"
-            />
-          </v-col>
-        </template>
+            <!-- Institute Hierarchy -->
+            <template v-if="formData.institution_type === 'institute'">
+              <auto-list v-model="formInstituteField" name="InstituteField" placeholder="المجال المهني" cols="4" :add="false" @update:model-value="() => { formInstituteEducationSystem = null; formInstituteSpecialization = null; formInstituteCurriculum = null; formData.instituteSubject = null; matrixRows = []; }" />
+              <auto-list v-model="formInstituteEducationSystem" name="InstituteEducationSystem" :param="formInstituteField" placeholder="نظام التعليم" cols="4" :add="false" :disabled="!formInstituteField" @update:model-value="() => { formInstituteSpecialization = null; formInstituteCurriculum = null; formData.instituteSubject = null; matrixRows = []; }" />
+              <auto-list v-model="formInstituteSpecialization" name="InstituteSpecialization" :param="formInstituteSpecParam" placeholder="التخصص المهني" cols="4" :add="false" :disabled="!formInstituteEducationSystem" @update:model-value="() => { formInstituteCurriculum = null; formData.instituteSubject = null; matrixRows = []; }" />
+              <auto-list v-model="formInstituteCurriculum" name="InstituteCurriculum" :param="formInstituteSpecialization" placeholder="الخطة الدراسية" cols="6" :add="false" :disabled="!formInstituteSpecialization" @update:model-value="() => { formData.instituteSubject = null; matrixRows = []; }" />
+              <auto-list v-model="formData.instituteSubject" name="InstituteSubject" :param="formInstituteCurriculum" placeholder="المادة التدريبية للمعهد *" cols="6" :add="false" :disabled="!formInstituteCurriculum" @update:model-value="onInstituteSubjectSelected" />
+            </template>
+          </v-row>
+        </filter-fields>
 
-        <v-col cols="12" md="6">
-          <v-text-field
-            v-model.number="formData.total_questions_count"
-            type="number"
-            min="1"
-            max="500"
-            :rules="[$required, v => (Number(v) >= 1 && Number(v) <= 500) || 'عدد الأسئلة يجب أن يكون بين 1 و 500']"
-            label="إجمالي عدد الأسئلة المستهدف *"
-            variant="outlined"
-            density="compact"
-            hide-details="auto"
-          />
-        </v-col>
-        <v-col cols="12" md="6">
-          <v-text-field
-            v-model.number="formData.total_marks"
-            type="number"
-            min="1"
-            max="1000"
-            :rules="[$required, v => (Number(v) >= 1 && Number(v) <= 1000) || 'الدرجة الكلية يجب أن تكون بين 1 و 1000']"
-            label="الدرجة الكلية للاختبار *"
-            variant="outlined"
-            density="compact"
-            hide-details="auto"
-          />
-        </v-col>
-      </v-row>
-
-      <!-- Matrix Grid Table -->
-      <div v-if="matrixRows.length > 0" class="mt-4">
-        <div class="d-flex align-center justify-space-between mb-2">
-          <h4 class="text-subtitle-2 font-weight-bold">مصفوفة توزيع الأوزان النسبية للوحدات ومستويات بلوم (%)</h4>
-          <v-chip :color="totalWeightSum === 100 ? 'success' : 'error'" variant="tonal" class="font-weight-bold text-white">
-            إجمالي الوزن: {{ totalWeightSum }}% / 100%
-          </v-chip>
-        </div>
-
-        <v-table class="border rounded-xl">
-          <thead>
-            <tr class="bg-slate-50 text-center">
-              <th class="pa-3 text-right font-weight-bold" style="width: 220px">
-                {{ formData.institution_type === 'university' ? 'مفردة / موضوع المقرر' : 'الوحدة الدراسية' }}
-              </th>
-              <th class="pa-3 font-weight-bold">تذكر</th>
-              <th class="pa-3 font-weight-bold">فهم</th>
-              <th class="pa-3 font-weight-bold">تطبيق</th>
-              <th class="pa-3 font-weight-bold">تحليل</th>
-              <th class="pa-3 font-weight-bold">تقييم</th>
-              <th class="pa-3 font-weight-bold">ابتكار</th>
-              <th class="pa-3 font-weight-bold bg-slate-100">
-                {{ formData.institution_type === 'university' ? 'وزن المفردة (%)' : 'وزن الوحدة (%)' }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in matrixRows" :key="row.unit_id">
-              <td class="pa-3 font-weight-bold">{{ row.unit_name }}</td>
-              <td class="pa-1"><v-text-field v-model.number="row.weights.remember" type="number" min="0" max="100" density="compact" variant="outlined" hide-details class="text-center" /></td>
-              <td class="pa-1"><v-text-field v-model.number="row.weights.understand" type="number" min="0" max="100" density="compact" variant="outlined" hide-details class="text-center" /></td>
-              <td class="pa-1"><v-text-field v-model.number="row.weights.apply" type="number" min="0" max="100" density="compact" variant="outlined" hide-details class="text-center" /></td>
-              <td class="pa-1"><v-text-field v-model.number="row.weights.analyze" type="number" min="0" max="100" density="compact" variant="outlined" hide-details class="text-center" /></td>
-              <td class="pa-1"><v-text-field v-model.number="row.weights.evaluate" type="number" min="0" max="100" density="compact" variant="outlined" hide-details class="text-center" /></td>
-              <td class="pa-1"><v-text-field v-model.number="row.weights.create" type="number" min="0" max="100" density="compact" variant="outlined" hide-details class="text-center" /></td>
-              <td class="pa-3 text-center font-weight-bold bg-slate-100">
-                {{ calculateRowTotal(row) }}%
-              </td>
-            </tr>
-          </tbody>
-        </v-table>
-      </div>
-      <div v-else-if="formData.subject || formData.semesterSubject || formData.instituteSubject" class="pa-6 text-center text-medium-emphasis">
-        لا توجد وحدات دراسية مسجلة لهذه المادة
+        <!-- Section 2: Bloom Weights Matrix -->
+        <filter-fields label="مصفوفة توزيع الأوزان النسبية للوحدات ومستويات بلوم (%)" class="tos-fieldset pa-3">
+          <div v-if="loadingUnits || matrixRows.length > 0 || formData.subject || formData.semesterSubject || formData.instituteSubject">
+            <custom-data-table
+              :key="`tos-matrix-${formData.institution_type}`"
+              :headers="matrixHeaders"
+              :items="matrixRows"
+              itemValue="unit_id"
+              :customLoading="loadingUnits"
+              :pagination="false"
+              :showTop="false"
+              :actions="false"
+              :showSelect="false"
+              :numbering="true"
+              :restore="false"
+              :log="false"
+              :search="false"
+              :hasFilter="false"
+              :ExportToExcel="false"
+              :select_header="false"
+              :refresh="false"
+              class="tos-matrix-cdt mb-0"
+            >
+              <template #action>
+                <v-chip
+                  v-if="matrixRows.length > 0"
+                  size="small"
+                  :color="totalWeightSum === 100 ? 'success' : 'error'"
+                  variant="tonal"
+                  class="font-weight-medium px-3"
+                >
+                  إجمالي الوزن: {{ totalWeightSum }}% / 100%
+                </v-chip>
+              </template>
+              <template #item-slot="{ item, key, index }">
+                <span v-if="key === 'numbering'" class="text-caption text-medium-emphasis">{{ index + 1 }}</span>
+                <span v-else-if="key === 'unit_name'" class="font-weight-medium text-body-2">{{ item.unit_name }}</span>
+                <v-text-field
+                  v-else-if="bloomKeys.includes(key)"
+                  v-model.number="item.weights[key]"
+                  type="number"
+                  min="0"
+                  max="100"
+                  density="compact"
+                  variant="outlined"
+                  hide-details
+                  class="tos-cell-input my-1"
+                />
+                <span v-else-if="key === 'row_total'" class="font-weight-bold text-primary">{{ calculateRowTotal(item) }}%</span>
+              </template>
+            </custom-data-table>
+          </div>
+          <div v-else class="pa-4 text-center text-caption text-medium-emphasis">
+            <v-icon size="18" class="me-1">mdi-arrow-up-circle-outline</v-icon>
+            اختر المادة الدراسية أعلاه لعرض وحداتها وتوزيع الأوزان النسبية لمستويات بلوم.
+          </div>
+        </filter-fields>
       </div>
 
       <template #actions>
         <custom-btn
           type="cancel"
-          :click="() => formDialog = false"
-          variant="text"
-          label="إلغاء"
-          class="font-weight-bold"
+          :click="() => (formDialog = false)"
+          elevation="0"
         />
         <custom-btn
-          type="add"
+          :type="isEditing ? 'update' : 'save'"
           :click="saveTOS"
           :loading="saving"
           color="primary"
-          :disabled="totalWeightSum !== 100 || !formData.name || (formData.institution_type === 'school' ? !formData.subject : (!formData.subject && !formData.semesterSubject))"
-          label="حفظ جدول المواصفات"
-          class="font-weight-bold ms-auto"
+          :disabled="totalWeightSum !== 100 || !formData.name || (formData.institution_type === 'school' ? !formData.subject : (formData.institution_type === 'institute' ? !formData.instituteSubject : (!formData.subject && !formData.semesterSubject)))"
+          :label="isEditing ? 'حفظ التعديلات' : 'حفظ جدول المواصفات'"
+          class="font-weight-bold px-5"
         />
       </template>
     </CustomDialog>
@@ -545,7 +395,7 @@
       <div v-if="selectedBlueprint">
         <!-- Bloom Summary Totals -->
         <div v-if="selectedBlueprint.bloom_totals" class="d-flex flex-wrap gap-2 mb-4">
-          <v-chip v-for="(cnt, bloom) in selectedBlueprint.bloom_totals" :key="bloom" color="indigo" variant="tonal" class="font-weight-bold">
+          <v-chip v-for="(cnt, bloom) in selectedBlueprint.bloom_totals" :key="bloom" color="primary" variant="tonal" class="font-weight-medium">
             {{ bloom }}: {{ cnt }} أسئلة
           </v-chip>
         </div>
@@ -663,6 +513,9 @@ export default {
       tosToDelete: null,
       isEditing: false,
       isLoadingEdit: false,
+      loadingUnits: false,
+      unitsRequestSeq: 0,
+      bloomKeys: ['remember', 'understand', 'apply', 'analyze', 'evaluate', 'create'],
 
       formData: {
         id: null,
@@ -682,6 +535,20 @@ export default {
   computed: {
     totalWeightSum() {
       return this.matrixRows.reduce((sum, row) => sum + this.calculateRowTotal(row), 0)
+    },
+
+    matrixHeaders() {
+      const isUniv = this.formData.institution_type === 'university'
+      return [
+        { title: isUniv ? 'مفردة / موضوع المقرر' : 'الوحدة الدراسية', key: 'unit_name', sortable: false, minWidth: '185px' },
+        { title: 'تذكر', key: 'remember', sortable: false, align: 'center', width: '82px' },
+        { title: 'فهم', key: 'understand', sortable: false, align: 'center', width: '82px' },
+        { title: 'تطبيق', key: 'apply', sortable: false, align: 'center', width: '82px' },
+        { title: 'تحليل', key: 'analyze', sortable: false, align: 'center', width: '82px' },
+        { title: 'تقييم', key: 'evaluate', sortable: false, align: 'center', width: '82px' },
+        { title: 'ابتكار', key: 'create', sortable: false, align: 'center', width: '82px' },
+        { title: isUniv ? 'وزن المفردة (%)' : 'وزن الوحدة (%)', key: 'row_total', sortable: false, align: 'center', width: '105px' },
+      ]
     },
 
     subjectFilterParam() {
@@ -837,7 +704,6 @@ export default {
       this.filterInstituteCurriculum = null
       this.filterInstituteSubject = null
       this.filterSubject = null
-      this.reloadTable(true)
     },
 
     onStageChange() {
@@ -927,10 +793,14 @@ export default {
 
     async onSubjectSelected(subjectId) {
       if (this.isLoadingEdit) return
+      const seq = ++this.unitsRequestSeq
       if (!subjectId) {
         this.matrixRows = []
+        this.loadingUnits = false
         return
       }
+      this.loadingUnits = true
+      this.matrixRows = []
       try {
         let res
         if (this.formData.institution_type === 'school') {
@@ -941,7 +811,8 @@ export default {
         } else {
           res = await academicService.getUnits({ subject_id: subjectId })
         }
-        const units = res?.results || res || []
+        if (seq !== this.unitsRequestSeq) return
+        const units = Array.isArray(res) ? res : (res?.results || res?.data || [])
         this.matrixRows = units.map(u => ({
           unit_id: u.id,
           unit_name: u.name_ar || u.name_en || u.name || `وحدة #${u.id}`,
@@ -949,47 +820,63 @@ export default {
         }))
       } catch (err) {
         console.error('Error loading units for TOS:', err)
+      } finally {
+        if (seq === this.unitsRequestSeq) this.loadingUnits = false
       }
     },
 
     async onSemesterSubjectSelected(semSubjectId) {
       if (this.isLoadingEdit) return
+      const seq = ++this.unitsRequestSeq
       if (!semSubjectId) {
         this.matrixRows = []
         this.formData.subject = null
+        this.loadingUnits = false
         return
       }
+      this.loadingUnits = true
+      this.matrixRows = []
       try {
-        const res = await academicService.getUnits({ semester_subject_id: semSubjectId })
-        const units = res.results || res || []
+        const [res, semSub] = await Promise.all([
+          academicService.getUnits({ semester_subject_id: semSubjectId }),
+          shared.getData({ path: `api/academic/semester-subjects/${semSubjectId}/` }).catch((err) => {
+            console.warn('Could not resolve semester subject FK:', err)
+            return null
+          }),
+        ])
+        if (seq !== this.unitsRequestSeq) return
+        const units = Array.isArray(res) ? res : (res?.results || res?.data || [])
         this.matrixRows = units.map(u => ({
           unit_id: u.id,
           unit_name: u.name_ar || u.name_en || u.name || `وحدة #${u.id}`,
           weights: { remember: 0, understand: 0, apply: 0, analyze: 0, evaluate: 0, create: 0 },
         }))
-
-        try {
-          const semSub = await shared.getData({ path: `api/academic/semester-subjects/${semSubjectId}/` })
-          if (semSub && (semSub.fk_subject || semSub.fk_subject_id)) {
-            this.formData.subject = semSub.fk_subject || semSub.fk_subject_id
-          }
-        } catch (_) {}
+        if (semSub && (semSub.fk_subject || semSub.fk_subject_id)) {
+          this.formData.subject = semSub.fk_subject || semSub.fk_subject_id
+        }
       } catch (err) {
         console.error('Error loading units for University TOS:', err)
+      } finally {
+        if (seq === this.unitsRequestSeq) this.loadingUnits = false
       }
     },
 
     async onInstituteSubjectSelected(instSubjectId) {
       if (this.isLoadingEdit) return
+      const seq = ++this.unitsRequestSeq
       if (!instSubjectId) {
         this.matrixRows = []
         this.formData.subject = null
         this.formData.instituteSubject = null
+        this.loadingUnits = false
         return
       }
+      this.loadingUnits = true
+      this.matrixRows = []
       try {
-        const res = await academicService.getUnits({ subject_id: instSubjectId })
-        const units = res.results || res || []
+        const res = await academicService.getInstituteUnits({ subject: instSubjectId })
+        if (seq !== this.unitsRequestSeq) return
+        const units = Array.isArray(res) ? res : (res?.results || res?.data || [])
         this.matrixRows = units.map(u => ({
           unit_id: u.id,
           unit_name: u.name_ar || u.name_en || u.name || `الوحدة #${u.id}`,
@@ -999,6 +886,8 @@ export default {
         this.formData.instituteSubject = instSubjectId
       } catch (err) {
         console.error('Error loading units for Institute TOS:', err)
+      } finally {
+        if (seq === this.unitsRequestSeq) this.loadingUnits = false
       }
     },
 
@@ -1081,15 +970,17 @@ export default {
             if (semSub && (semSub.fk_subject || semSub.fk_subject_id)) {
               this.formData.subject = semSub.fk_subject || semSub.fk_subject_id
             }
-          } catch (_) {}
+          } catch (err) {
+          console.warn('Could not resolve semester subject FK:', err)
+        }
         }
 
         const payload = {
           name: this.formData.name,
           institution_type: this.formData.institution_type,
           subject: this.formData.subject,
-          total_questions_count: this.formData.total_questions_count,
-          total_marks: this.formData.total_marks,
+          total_questions_count: Number(this.formData.total_questions_count),
+          total_marks: Number(this.formData.total_marks),
           matrix_data: this.matrixRows,
         }
         if (this.formData.institution_type === 'school') {
@@ -1154,8 +1045,16 @@ export default {
   border-color: rgba(var(--v-border-color), 0.12) !important;
 }
 
-.tos-data-table :deep(th),
-.tos-data-table :deep(td) {
-  padding-inline: 10px !important;
-}
+.tos-data-table :deep(th), .tos-data-table :deep(td) { padding-inline: 10px !important; }
+.tos-dialog-body { padding: 4px 6px; }
+.tos-sector-toggle { border-color: rgba(var(--v-border-color), 0.22) !important; }
+.tos-fieldset { border-color: rgba(var(--v-border-color), 0.2) !important; background: rgb(var(--v-theme-surface)); }
+.tos-fieldset legend { font-size: 0.82rem; font-weight: 600; color: rgba(var(--v-theme-on-surface), 0.72); }
+.tos-form-grid :deep(> .v-col) { padding-top: 4px !important; padding-bottom: 4px !important; }
+.tos-form-grid :deep(.v-input__details) { min-height: 0 !important; padding-top: 2px !important; }
+.tos-form-grid :deep(.v-input__details:not(:has(.v-messages__message))) { display: none !important; }
+.tos-matrix-cdt :deep(.custom-data-table-toolbar) { padding: 6px 12px !important; min-height: 36px; }
+.tos-matrix-cdt :deep(th), .tos-matrix-cdt :deep(td) { padding: 4px 6px !important; }
+.tos-cell-input { max-width: 74px; margin-inline: auto; }
+.tos-cell-input :deep(input) { text-align: center; font-weight: 600; padding-inline: 4px !important; }
 </style>

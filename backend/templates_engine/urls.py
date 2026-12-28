@@ -14,6 +14,8 @@ urlpatterns = [
     path('generate/', ExamTemplateMVS.as_view({'post': 'generate'})),
     path('configs/', ExamTemplateMVS.as_view({'get': 'list_configs'})),
     path('config/<str:config_name>/', ExamTemplateMVS.as_view({'get': 'get_config'})),
+    path('disactive/', ExamTemplateMVS.as_view({'get': 'disactive'})),
+    path('restore/', ExamTemplateMVS.as_view({'patch': 'restore'})),
     path('<int:pk>/', ExamTemplateMVS.as_view({
         'get': 'retrieve',
         'put': 'update',

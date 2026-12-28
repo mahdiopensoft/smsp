@@ -262,8 +262,7 @@
                   size="small"
                   color="primary"
                   variant="tonal"
-                  class="font-weight-bold cursor-pointer"
-                  @click="$router.push({ path: '/exams-models', query: { examId: item.id } })"
+                  class="font-weight-medium"
                 >
                   {{ item.versionsList.length }} نموذجاً ({{ item.versionsList[0].versionCode }} .. {{ item.versionsList[item.versionsList.length - 1].versionCode }})
                 </v-chip>
@@ -1826,9 +1825,8 @@ export default {
     async applyFilters() {
       const res = await this.$refs.filterForm?.validate()
       if (res && !res.valid) return
-      const wasApplied = this.hasAppliedFilter
       this.hasAppliedFilter = true
-      if (wasApplied) this.getData()
+      await this.getData()
     },
 
     resetFilters() {

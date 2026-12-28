@@ -177,105 +177,21 @@
             </v-card>
           </v-menu>
 
-          <!-- Group 3: Unified Export & Download Menu (PDF + High-Res PNG + Multi-Sheet PDF Pack) -->
-          <v-menu
+          <!-- Group 3: Direct PDF Download Action -->
+          <v-btn
             v-if="exam && !previewOnly"
-            v-model="exportMenuOpen"
-            :close-on-content-click="false"
-            location="bottom end"
-            offset="6"
+            size="small"
+            variant="tonal"
+            color="primary"
+            rounded="lg"
+            prepend-icon="mdi-file-pdf-box"
+            class="font-weight-bold px-3 toolbar-action-btn"
+            :loading="exportingPdf"
+            :disabled="loading"
+            @click="downloadOfficialPdf"
           >
-            <template #activator="{ props: menuProps }">
-              <v-btn
-                v-bind="menuProps"
-                size="small"
-                variant="tonal"
-                color="indigo"
-                rounded="lg"
-                prepend-icon="mdi-download-outline"
-                append-icon="mdi-chevron-down"
-                class="font-weight-bold px-3 toolbar-action-btn"
-                :loading="exportingImage || exportingPdf || exportingBatchPdf"
-                :disabled="loading"
-              >
-                {{ exportingBatchPdf ? `PDF (${batchProgressText})` : 'تصدير وتنزيل' }}
-              </v-btn>
-            </template>
-
-            <v-card rounded="xl" elevation="8" class="border-subtle pa-2" min-width="290">
-              <div class="px-3 py-2 text-caption font-weight-black text-medium-emphasis">
-                تصدير الورقة الحالية
-              </div>
-              <v-list density="compact" class="pa-0 bg-transparent">
-                <v-list-item
-                  rounded="lg"
-                  :disabled="exportingImage || exportingPdf || exportingBatchPdf || loading"
-                  @click="exportMenuOpen = false; downloadOfficialPdf()"
-                >
-                  <template #prepend>
-                    <v-icon color="deep-orange" size="20" class="me-2">mdi-file-pdf-box</v-icon>
-                  </template>
-                  <v-list-item-title class="text-body-2 font-weight-bold">
-                    تنزيل ملف PDF
-                  </v-list-item-title>
-                  <v-list-item-subtitle class="text-caption">
-                    مطابق لمقاس الطباعة (300 DPI)
-                  </v-list-item-subtitle>
-                </v-list-item>
-
-                <v-list-item
-                  rounded="lg"
-                  :disabled="exportingImage || exportingPdf || exportingBatchPdf || loading"
-                  @click="exportMenuOpen = false; downloadHighResImage()"
-                >
-                  <template #prepend>
-                    <v-icon color="teal" size="20" class="me-2">mdi-image-outline</v-icon>
-                  </template>
-                  <v-list-item-title class="text-body-2 font-weight-bold">
-                    تنزيل صورة PNG
-                  </v-list-item-title>
-                  <v-list-item-subtitle class="text-caption">
-                    صورة عالية الدقة متوافقة للفتح والطباعة (300 DPI)
-                  </v-list-item-subtitle>
-                </v-list-item>
-              </v-list>
-
-              <v-divider class="my-2" />
-
-              <div class="px-3 py-1">
-                <div class="text-caption font-weight-black text-medium-emphasis mb-2">
-                  حزمة PDF متعددة الأوراق
-                </div>
-                <div class="d-flex align-center flex-wrap gap-1 mb-2" @click.stop>
-                  <v-chip
-                    v-for="cnt in batchCountOptions"
-                    :key="cnt"
-                    size="x-small"
-                    :color="batchPdfCount === cnt ? 'indigo' : undefined"
-                    :variant="batchPdfCount === cnt ? 'flat' : 'outlined'"
-                    class="font-weight-bold cursor-pointer"
-                    @click.stop="batchPdfCount = cnt"
-                  >
-                    {{ cnt }}
-                  </v-chip>
-                </div>
-                <v-btn
-                  block
-                  size="small"
-                  color="indigo"
-                  variant="tonal"
-                  rounded="lg"
-                  prepend-icon="mdi-file-document-multiple-outline"
-                  class="font-weight-bold"
-                  :loading="exportingBatchPdf"
-                  :disabled="exportingImage || exportingPdf || loading"
-                  @click="exportMenuOpen = false; downloadBatchOfficialPdf()"
-                >
-                  تنزيل {{ batchPdfCount }} أوراق PDF
-                </v-btn>
-              </div>
-            </v-card>
-          </v-menu>
+            تنزيل ملف PDF
+          </v-btn>
 
           <!-- Group 4: Primary Print Action -->
           <v-btn
@@ -345,12 +261,11 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '@/stores/dataStore'
 import { examsService } from '@/services/examsService'
 import YemeniOfficialQuestionPaper from '@/components/omr_templates/YemeniOfficialQuestionPaper.vue'
-import { captureOfficialQuestionPaperCanvases, downloadCanvasesAsPdf } from '@/components/omr_templates/questionPaperExporter'
 
 const props = defineProps({
   dialogMode: { type: Boolean, default: false },
@@ -381,13 +296,7 @@ const calculatorPolicy = ref('none')
 const showWatermark = ref(true)
 const densityMode = ref('auto')
 const settingsMenuOpen = ref(false)
-const exportMenuOpen = ref(false)
-const exportingImage = ref(false)
 const exportingPdf = ref(false)
-const exportingBatchPdf = ref(false)
-const batchPdfCount = ref(5)
-const batchCountOptions = [2, 3, 5, 10, 15, 20]
-const batchProgressText = ref('')
 const exportNotice = ref({ show: false, color: 'success', text: '' })
 
 const activeVersion = computed(() => {
@@ -562,28 +471,6 @@ const print = async () => {
   window.print()
 }
 
-const downloadHighResImage = async () => {
-  if (!officialPaperRef.value?.exportHighResImage) return
-  exportingImage.value = true
-  try {
-    const res = await officialPaperRef.value.exportHighResImage(300)
-    exportNotice.value = {
-      show: true,
-      color: 'success',
-      text: `تم تنزيل ${res.pages > 1 ? `${res.pages} صور` : 'الصورة'} بدقة فائقة (${res.widthPx}×${res.heightPx} بكسل — ${res.dpi} DPI — ${res.formatLabel})`,
-    }
-  } catch (err) {
-    console.error('High-res image export failed:', err)
-    exportNotice.value = {
-      show: true,
-      color: 'error',
-      text: 'تعذّر تصدير الصورة عالية الدقة. تأكد من اكتمال تحميل صور الأسئلة ثم أعد المحاولة.',
-    }
-  } finally {
-    exportingImage.value = false
-  }
-}
-
 const downloadOfficialPdf = async () => {
   if (!officialPaperRef.value?.exportOfficialPdf) return
   exportingPdf.value = true
@@ -603,70 +490,6 @@ const downloadOfficialPdf = async () => {
     }
   } finally {
     exportingPdf.value = false
-  }
-}
-
-const downloadBatchOfficialPdf = async () => {
-  if (!officialPaperRef.value?.paperRootRef || exportingBatchPdf.value || !exam.value?.id) return
-  exportingBatchPdf.value = true
-  const count = Math.max(1, Number(batchPdfCount.value) || 5)
-  const originalVersionId = activeVersionId.value
-  const isA3 = viewMode.value === 'official_a3' && Boolean(officialPaperRef.value?.hasSecondPage)
-  const widthMm = isA3 ? 420 : 210
-  const heightMm = 297
-  const sizeTag = isA3 ? 'A3' : 'A4'
-  const allCanvases = []
-
-  try {
-    const versions = allVersions.value.length > 0 ? allVersions.value : [activeVersion.value].filter(Boolean)
-    for (let i = 0; i < count; i++) {
-      batchProgressText.value = `${i + 1}/${count}`
-      const targetVer = versions[i % versions.length]
-      if (targetVer && Number(targetVer.id) !== Number(activeVersionId.value)) {
-        await ensureActiveVersionQuestionsLoaded(targetVer, exam.value.id)
-        activeVersionId.value = targetVer.id
-        await nextTick()
-        // Wait for DOM measurement & fonts to settle on the newly selected model
-        await new Promise((r) => setTimeout(r, 260))
-      }
-      const rootEl = officialPaperRef.value?.paperRootRef
-      if (rootEl) {
-        const canvases = await captureOfficialQuestionPaperCanvases(rootEl, {
-          filenameBase: `ورقة_أسئلة_${subjectName.value}`,
-          isA3,
-          dpi: 300,
-        })
-        allCanvases.push(...canvases)
-      }
-    }
-
-    if (allCanvases.length > 0) {
-      downloadCanvasesAsPdf({
-        canvases: allCanvases,
-        widthMm,
-        heightMm,
-        filenameBase: `حزمة_أوراق_الأسئلة_${subjectName.value}_${count}_أوراق`,
-        sizeTag,
-      })
-      exportNotice.value = {
-        show: true,
-        color: 'success',
-        text: `تم تنزيل حزمة ${count} أوراق أسئلة في ملف PDF واحد (${allCanvases.length} صفحة — ${sizeTag} — 300 DPI)`,
-      }
-    }
-  } catch (err) {
-    console.error('Batch Question Paper PDF export failed:', err)
-    exportNotice.value = {
-      show: true,
-      color: 'error',
-      text: 'تعذّر إنشاء حزمة PDF لأوراق الأسئلة.',
-    }
-  } finally {
-    if (originalVersionId && Number(originalVersionId) !== Number(activeVersionId.value)) {
-      activeVersionId.value = originalVersionId
-    }
-    exportingBatchPdf.value = false
-    batchProgressText.value = ''
   }
 }
 </script>

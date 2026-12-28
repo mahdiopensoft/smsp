@@ -1,1269 +1,238 @@
 <template>
-  <div class="exam-dispatch-page">
-    <!-- TAB 1: LIST & MONITOR VIEW -->
-    <div v-if="currentTab === 'list'">
-      <!-- System Filters Component -->
-      <filter-fields label="خيارات البحث وتصفية مهام التوزيع" class="main-card border-0 pa-5 rounded-2xl mb-8">
-        <v-row dense class="align-center">
-          <!-- فلتر نوع المؤسسة والنظام التعليمي (مدارس / جامعات / معاهد) -->
-          <auto-list
-            v-model="filterInstitutionType"
-            name="LocalLabelOption"
-            :objects="institutionTypeFilterOptions"
-            cols="3"
-            label="نوع المؤسسة التعليمية"
-            icon="domain"
-            :add="false"
-          />
+  <div class="qb-exam-create-v4 exam-dispatch-page position-relative">
+    <!-- Main 4-Step Connected Wizard Container (Identical to ExamCreateView) -->
+    <div class="main-card rounded-2xl mb-4">
+      <ExamWizardStepper
+        :current-step="currentStep"
+        :wizard-steps="wizardSteps"
+        :wizard-progress-percentage="wizardProgressPercentage"
+        :exam-title="selectedExam?.title || ''"
+        :is-editing="true"
+        :get-step-node-classes="getStepNodeClasses"
+        :get-step-status="getStepStatus"
+        @step-click="handleStepClick"
+      />
 
-          <auto-list
-            v-model="filterTargetLevel"
-            name="LocalLabelOption"
-            :objects="targetLevelFilterOptions"
-            cols="3"
-            label="مستوى الاستهداف"
-            icon="sitemap"
-            :add="false"
-          />
-
-          <auto-list
-            v-model="filterStatus"
-            name="LocalLabelOption"
-            :objects="statusFilterOptions"
-            cols="3"
-            label="حالة المهمة"
-            icon="check-circle-outline"
-            :add="false"
-          />
-
-          <v-col cols="auto" class="d-flex align-center gap-2">
-            <custom-btn
-              type="filter"
-              label="فلترة"
-              color="primary"
-              class="font-weight-bold px-6 mb-6"
-              :click="applyFilters"
+      <div class="pa-5">
+        <v-window v-model="currentStep" class="bg-transparent">
+          <!-- STEP 1: SELECT APPROVED EXAM -->
+          <v-window-item :value="1">
+            <Step1SelectExam
+              :institution-type-filter-tabs="institutionTypeFilterTabs"
+              v-model:filter-exam-institution-type="filterExamInstitutionType"
+              :filtered-available-exams="filteredAvailableExams"
+              :wizard-exam-headers="wizardExamHeaders"
+              :wizard-exams-table-items="wizardExamsTableItems"
+              :get-wizard-exams-data="getWizardExamsData"
+              :loading="loadingExams"
+              :selected-exam="selectedExam"
+              :validated-once="validatedStep1Once"
+              :get-exam-active-distribution="getExamActiveDistribution"
+              :get-pre-determined-scope-title="getPreDeterminedScopeTitle"
+              @select-exam="selectExam"
+              @open-live-monitor="openLiveMonitorFromActiveDist"
             />
-            <custom-btn
-              icon="filter-off"
-              label="الغاء فلترة"
-              variant="tonal"
-              color="error"
-              class="font-weight-bold mb-6"
-              :click="resetFilters"
+          </v-window-item>
+
+          <!-- STEP 2: TARGET INSTITUTIONS & SCHOOLS SCOPE -->
+          <v-window-item :value="2">
+            <Step2TargetScope
+              :selected-exam="selectedExam"
+              :is-school-target="isSchoolTarget"
+              :total-resolved-schools-count="totalResolvedSchoolsCount"
+              :governorates-list="governoratesList"
+              :directorates-list="directoratesList"
+              v-model:step2-filter-governorate="step2FilterGovernorate"
+              v-model:step2-filter-directorate="step2FilterDirectorate"
+              :school-table-headers="schoolTableHeaders"
+              :resolved-schools-table-items="resolvedSchoolsTableItems"
+              :get-resolved-schools-data="getResolvedSchoolsData"
+              :loading-schools="loadingSchools"
+              :get-pre-determined-scope-title="getPreDeterminedScopeTitle"
+              @filter="() => getResolvedSchoolsData({ page: 1 })"
+              @reset="resetStep2Filters"
             />
-          </v-col>
-        </v-row>
-      </filter-fields>
+          </v-window-item>
 
-      <!-- System Custom Data Table -->
-      <v-card class="main-card rounded-2xl overflow-hidden mb-8 border-subtle" elevation="0">
-        <custom-data-table
-          :headers="tableHeaders"
-          :items="tableItems"
-          :getData="getData"
-          :customLoading="loading"
-          class="bg-transparent"
-          :hasFilter="false"
-          :log="false"
-          :restore="false"
-          :showSelect="false"
-          :editItem="false"
-        
-        :actionList="(item) => ([ { label: 'الانتقال لمركز الطباعة والمظاريف', icon: 'printer-pos-outline', color: 'success', show: item.status !== 'cancelled', onClick: () => router.push({ path: '/omr-print-registry', query: { examId: item.exam } }) }, { label: 'متابعة حية', icon: 'radar', color: 'indigo', onClick: () => openLiveMonitor(item) }, { label: 'فك حجب فوري (طوارئ)', icon: 'lock-open-alert', color: 'warning', show: item.status !== 'accessible' && item.status !== 'completed' && item.status !== 'cancelled', onClick: () => promptForceUnlock(item), }, { label: 'إلغاء مهمة التوزيع', icon: 'close-circle-outline', color: 'error', divider: true, show: item.status !== 'completed' && item.status !== 'cancelled', onClick: () => promptCancelDispatch(item), }, ]).filter((a) => a && a.show !== false).map((a) => ({ title_ar: a.label, title_en: a.label, click: a.onClick }))">
-          <!-- Table Header Actions (Move 'جدولة توزيع جديد' button here) -->
-          <template #header-actions>
-            <custom-btn
-              type="create"
-              label="جدولة توزيع جديد"
-              color="primary"
-              class="font-weight-bold px-4"
-              :click="openNewDispatchWizard"
+          <!-- STEP 3: TIMING MILESTONES & SECURITY POLICIES -->
+          <v-window-item :value="3">
+            <Step3TimingSecurity
+              :selected-exam="selectedExam"
+              :total-resolved-schools-count="totalResolvedSchoolsCount"
+              :dispatch-form="dispatchForm"
+              v-model:active-section="activeStep3Section"
+              :get-pre-determined-scope-title="getPreDeterminedScopeTitle"
+              :format-date-time="formatDateTime"
+              @apply-timing-preset="applyTimingPreset"
+              @update-field="onUpdateDispatchField"
             />
-          </template>
+          </v-window-item>
 
-          <template v-slot:item-slot="{ item, key }">
-            <!-- Title & Exam Details -->
-            <template v-if="key === 'title'">
-              <div class="py-1">
-                <div class="font-weight-bold text-subtitle-2 text-slate-800">{{ item.title }}</div>
-                <div class="text-caption text-medium-emphasis">
-                  {{ item.exam_title }}
-                  <span v-if="item.exam_unique_code" class="font-mono ms-1">({{ item.exam_unique_code }})</span>
-                </div>
-              </div>
-            </template>
-
-            <!-- Institution Type -->
-            <template v-else-if="key === 'institution_type'">
-              <span class="text-body-2 font-weight-medium">{{ getInstTypeLabel(item) }}</span>
-            </template>
-
-            <!-- Target Level -->
-            <template v-else-if="key === 'target_level'">
-              <span class="text-body-2 font-weight-medium">{{ getLevelLabel(item.target_level) }}</span>
-            </template>
-
-            <!-- Schools Receipt Progress -->
-            <template v-else-if="key === 'targeted_schools_count'">
-              <div class="d-flex align-center gap-2">
-                <v-progress-linear
-                  :model-value="item.targeted_schools_count ? (item.received_schools_count / item.targeted_schools_count) * 100 : 0"
-                  color="indigo"
-                  height="8"
-                  rounded
-                  style="width: 80px"
-                />
-                <span class="text-caption font-weight-bold">
-                  {{ item.received_schools_count || 0 }} / {{ item.targeted_schools_count || 0 }}
-                </span>
-              </div>
-            </template>
-
-            <!-- Timing Windows -->
-            <template v-else-if="key === 'accessible_from'">
-              <div class="text-caption font-weight-bold text-slate-800">
-                {{ formatDateTime(item.accessible_from) }}
-              </div>
-              <div class="text-caption text-medium-emphasis">
-                {{ formatDateTime(item.exam_start_at) }}
-              </div>
-            </template>
-
-            <!-- Delivery Mode -->
-            <template v-else-if="key === 'delivery_mode'">
-              <span class="text-body-2 font-weight-medium">طباعة كراسات + OMR</span>
-            </template>
-
-            <!-- Status -->
-            <template v-else-if="key === 'status'">
-              <v-chip size="small" :color="getStatusColor(item.status)" variant="tonal" class="font-weight-bold">
-                {{ getStatusLabel(item.status) }}
-              </v-chip>
-            </template>
-          </template>
-        </custom-data-table>
-      </v-card>
-    </div>
-
-    <!-- TAB 2: WIZARD CREATION VIEW -->
-    <div v-else-if="currentTab === 'wizard'">
-      <v-card class="main-card rounded-2xl border-subtle pa-6 mb-8" elevation="0">
-        <!-- Wizard Top Bar: Return Icon Button opposite Stepper Indicator -->
-        <div class="d-flex align-center justify-space-between mb-6 pb-4 border-b">
-          <!-- Return Icon Button -->
-          <v-tooltip text="العودة لقائمة التوزيعات" location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-btn
-                v-bind="props"
-                icon="mdi-arrow-right"
-                variant="outlined"
-                color="slate-700"
-                density="comfortable"
-                class="rounded-xl border shadow-xs"
-                @click="currentTab = 'list'"
-              />
-            </template>
-          </v-tooltip>
-
-          <!-- Stepper Indicator (Aligned opposite return button) -->
-          <div class="wizard-stepper d-flex justify-center flex-grow-1 mx-4">
-            <div class="d-flex align-center gap-3 bg-slate-50 pa-2 px-5 rounded-2xl border">
-              <div
-                v-for="step in [1, 2, 3]"
-                :key="step"
-                class="step-item d-flex align-center gap-2"
-                :class="{ 
-                  'cursor-pointer': canNavigateToStep(step),
-                  'step-active': currentStep === step,
-                  'step-done': currentStep > step 
-                }"
-                @click="canNavigateToStep(step) && (currentStep = step)"
-              >
-                <v-avatar size="32" :color="currentStep === step ? 'primary' : currentStep > step ? 'teal' : 'slate-200'" class="font-weight-bold text-white shadow-xs">
-                  <v-icon v-if="currentStep > step" size="18">mdi-check</v-icon>
-                  <span v-else>{{ step }}</span>
-                </v-avatar>
-                <span class="text-subtitle-2 font-weight-bold" :class="currentStep === step ? 'text-primary' : currentStep > step ? 'text-teal-darken-2' : 'text-medium-emphasis'">
-                  {{ stepTitles[step - 1] }}
-                </span>
-                <v-icon v-if="step < 3" color="slate-300" class="ms-2">mdi-chevron-left</v-icon>
-              </div>
-            </div>
-          </div>
-
-          <!-- Symmetrical Spacer -->
-          <div style="width: 40px;" class="d-none d-sm-block"></div>
-        </div>
-
-        <!-- STEP 1: EXAM SELECTION -->
-        <div v-if="currentStep === 1">
-          <!-- Enhanced Institution Type Filter Bar -->
-          <div class="pa-3 px-4 rounded-2xl bg-white border mb-5 shadow-xs">
-            <div class="d-flex align-center gap-3 flex-wrap">
-              <span class="text-caption font-weight-bold text-slate-700 d-flex align-center gap-1">
-                <v-icon size="16" color="primary">mdi-filter-variant</v-icon>
-                <span>نوع المؤسسة:</span>
-              </span>
-              <div class="d-flex align-center gap-2 flex-wrap">
-                <v-btn
-                  v-for="opt in institutionTypeFilterTabs"
-                  :key="opt.value"
-                  size="small"
-                  :variant="filterExamInstitutionType === opt.value ? 'flat' : 'outlined'"
-                  :color="filterExamInstitutionType === opt.value ? 'primary' : 'slate-600'"
-                  class="font-weight-bold rounded-lg px-4 transition-all"
-                  @click="filterExamInstitutionType = opt.value"
-                >
-                  <v-icon start size="16">{{ opt.icon }}</v-icon>
-                  <span>{{ opt.label }}</span>
-                  <v-chip
-                    size="x-small"
-                    class="ms-2 font-weight-black"
-                    :color="filterExamInstitutionType === opt.value ? 'white' : 'primary'"
-                    :variant="filterExamInstitutionType === opt.value ? 'flat' : 'tonal'"
-                    :class="filterExamInstitutionType === opt.value ? 'text-primary' : ''"
-                  >
-                    {{ opt.count }}
-                  </v-chip>
-                </v-btn>
-              </div>
-            </div>
-          </div>
-
-          <!-- Empty State if no exams found -->
-          <div v-if="filteredAvailableExams.length === 0" class="pa-8 text-center border rounded-2xl bg-slate-50 mb-6">
-            <v-icon size="48" color="slate-400" class="mb-2">mdi-file-document-alert-outline</v-icon>
-            <div class="text-subtitle-1 font-weight-bold text-slate-700">
-              لا توجد اختبارات معتمدة مطابقة للبحث أو للمسار المحدد حالياً
-            </div>
-            <div class="text-caption text-medium-emphasis mt-1">
-              يمكنك اعتماد اختبارات جديدة من شاشة «أرشيف الاختبارات» أو التحقق من معايير البحث.
-            </div>
-          </div>
-
-          <!-- Exams Table using custom-data-table Component -->
-          <v-card v-else class="main-card rounded-2xl overflow-hidden mb-6 border-subtle" elevation="0">
-            <custom-data-table
-              :headers="wizardExamHeaders"
-              :items="wizardExamsTableItems"
-              :getData="getWizardExamsData"
-              :customLoading="loading"
-              class="bg-transparent"
-              :hasFilter="false"
-              :log="false"
-              :restore="false"
-              :showSelect="false"
-              :editItem="false"
-            >
-              <template v-slot:item-slot="{ item, key }">
-                <!-- Select Button / Radio -->
-                <template v-if="key === 'select'">
-                  <div class="text-center py-1">
-                    <custom-btn
-                      type="show"
-                      :label="selectedExam?.id === item.id ? 'محدد' : 'تحديد'"
-                      :icon="selectedExam?.id === item.id ? 'mdi-radiobox-marked' : 'mdi-radiobox-blank'"
-                      :color="selectedExam?.id === item.id ? 'primary' : 'slate-500'"
-                      :variant="selectedExam?.id === item.id ? 'flat' : 'outlined'"
-                      class="font-weight-bold rounded-lg"
-                      :disabled="!!getExamActiveDistribution(item)"
-                      :click="() => { selectExam(item) }"
-                    />
-                  </div>
-                </template>
-
-                <!-- Unique Code -->
-                <template v-else-if="key === 'unique_code'">
-                  <span class="font-weight-bold font-mono text-body-2">
-                    {{ item.uniqueCode || item.unique_code }}
-                  </span>
-                </template>
-
-                <!-- Title -->
-                <template v-else-if="key === 'title'">
-                  <div 
-                    class="font-weight-bold text-slate-800 cursor-pointer hover:text-primary transition-colors py-1"
-                    @click="!getExamActiveDistribution(item) && selectExam(item)"
-                  >
-                    {{ item.title }}
-                  </div>
-                </template>
-
-                <!-- Institution Type -->
-                <template v-else-if="key === 'institution_type'">
-                  <span class="text-body-2 font-weight-medium">
-                    {{ item.institution_type === 'institute' ? 'معاهد' : item.institution_type === 'university' ? 'جامعة' : 'مدرسة' }}
-                  </span>
-                </template>
-
-                <!-- Subject -->
-                <template v-else-if="key === 'subject_name'">
-                  <span class="text-body-2 font-weight-medium">{{ item.subject_name || 'عام' }}</span>
-                </template>
-
-                <!-- Academic Year -->
-                <template v-else-if="key === 'year_name'">
-                  <span class="text-caption font-weight-bold">{{ item.year_name || '2025/2026' }}</span>
-                </template>
-
-                <!-- Target Scope Level -->
-                <template v-else-if="key === 'target_scope_level'">
-                  <span class="text-body-2 font-weight-medium">
-                    {{ item.target_scope_level === 'governorate' ? 'محافظات محددة' : item.target_scope_level === 'directorate' ? 'مديريات محددة' : item.target_scope_level === 'school' ? 'مدارس محددة' : 'نطاق شامل' }}
-                  </span>
-                </template>
-
-                <!-- Exam Details -->
-                <template v-else-if="key === 'exam_details'">
-                  <div class="text-caption font-weight-bold text-slate-700">
-                    <span>{{ item.versions_count || 4 }} نماذج</span>
-                    <span class="mx-1 text-slate-300">•</span>
-                    <span>{{ item.questions_count || 40 }} سؤالاً</span>
-                  </div>
-                </template>
-
-                <!-- Distribution Status -->
-                <template v-else-if="key === 'distribution_status'">
-                  <template v-if="getExamActiveDistribution(item)">
-                    <v-chip size="x-small" color="amber-darken-4" variant="flat" class="text-white font-weight-bold">
-                      قيد التوزيع ({{ getExamActiveDistribution(item).status_display }})
-                    </v-chip>
-                  </template>
-                  <template v-else>
-                    <v-chip size="x-small" color="success" variant="tonal" class="font-weight-bold">
-                      جاهز للجدولة
-                    </v-chip>
-                  </template>
-                </template>
-              </template>
-            </custom-data-table>
-          </v-card>
-
-          <!-- Selected Exam Confirmation Bar & Action ("وعند تختار اختبار يظهر لك التالي") -->
-          <v-card
-            v-if="selectedExam && !getExamActiveDistribution(selectedExam)"
-            class="pa-4 rounded-2xl border border-primary bg-blue-lighten-5 mb-4 shadow-xs"
-            elevation="0"
-          >
-            <div class="d-flex align-center justify-space-between flex-wrap gap-4">
-              <div class="d-flex align-center gap-3">
-                <v-avatar color="primary" size="46" class="text-white shadow-xs">
-                  <v-icon size="24">mdi-check-decagram</v-icon>
-                </v-avatar>
-                <div>
-                  <div class="text-caption text-primary font-weight-bold">تم تحديد الاختبار المعتمد بنجاح:</div>
-                  <div class="text-subtitle-1 font-weight-black text-slate-900">{{ selectedExam.title }}</div>
-                  <div class="text-caption text-slate-600 d-flex align-center gap-2 mt-1 flex-wrap">
-                    <span>الرمز: <strong>{{ selectedExam.uniqueCode || selectedExam.unique_code }}</strong></span>
-                    <span>•</span>
-                    <span>المادة: <strong>{{ selectedExam.subject_name || 'عام' }}</strong></span>
-                    <span>•</span>
-                    <span>العام الدراسي: <strong>{{ selectedExam.year_name || '2025/2026' }}</strong></span>
-                    <span>•</span>
-                    <span>النطاق: <strong>{{ getPreDeterminedScopeTitle(selectedExam) }}</strong></span>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <custom-btn
-                  type="next"
-                  label="التالي: نطاق المؤسسات المستهدفة"
-                  color="primary"
-                  class="px-8 font-weight-bold text-white shadow-xs"
-                  :click="() => (currentStep = 2)"
-                />
-              </div>
-            </div>
-          </v-card>
-
-          <!-- Active Distribution Warning Alert -->
-          <v-alert
-            v-if="selectedExam && getExamActiveDistribution(selectedExam)"
-            type="warning"
-            variant="tonal"
-            class="rounded-2xl font-weight-bold mt-4 mb-4 border-amber"
-          >
-            <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-              <div class="d-flex align-center gap-3">
-                <v-avatar color="amber-darken-3" size="40" class="text-white">
-                  <v-icon size="22">mdi-alert-octagon-outline</v-icon>
-                </v-avatar>
-                <div>
-                  <div class="text-subtitle-2 font-weight-black text-amber-darken-4">
-                    لا يمكن إعادة تصدير هذا الاختبار؛ توجد مهمة توزيع نشطة قائمة بالفعل (#{{ getExamActiveDistribution(selectedExam).id }}: {{ getExamActiveDistribution(selectedExam).title }})
-                  </div>
-                  <div class="text-caption text-slate-700 mt-1">
-                    حالة المهمة الحالية: <strong>{{ getExamActiveDistribution(selectedExam).status_display }}</strong>. لمنع ازدواجية سحب الحزم وتضارب طباعة أوراق OMR في المدارس، لا يمكن إنشاء مهمة ثانية حتى تكتمل المهمة السابقة أو يتم إلغاؤها أولاً.
-                  </div>
-                </div>
-              </div>
-              <div class="d-flex align-center gap-2">
-                <custom-btn
-                  type="show"
-                  label="فتح شاشة المتابعة الحية"
-                  icon="mdi-monitor-dashboard"
-                  color="amber-darken-4"
-                  variant="flat"
-                  class="font-weight-bold text-white rounded-lg px-4"
-                  :click="() => { openLiveMonitorFromActiveDist(getExamActiveDistribution(selectedExam)) }"
-                />
-              </div>
-            </div>
-          </v-alert>
-
-          <div v-if="!selectedExam" class="d-flex justify-end mt-4">
-            <v-chip color="slate-400" variant="tonal" class="font-weight-bold">
-              <v-icon start size="16">mdi-information-outline</v-icon>
-              يرجى تحديد أحد الاختبارات أعلاه للمتابعة إلى الخطوة التالية
-            </v-chip>
-          </div>
-        </div>
-
-        <!-- STEP 2: TARGETING HIERARCHY (DIRECTLY PRE-DETERMINED FROM EXAM) -->
-        <div v-else-if="currentStep === 2">
-          <!-- Resolved Schools Header & Filters -->
-          <div class="mb-4">
-            <div class="d-flex align-center justify-space-between mb-3 flex-wrap gap-2">
-              <div class="d-flex align-center gap-2">
-                <span class="text-subtitle-2 font-weight-bold text-slate-800">
-                  {{ isSchoolTarget ? 'قائمة المدارس المستهدفة فعلياً:' : 'قائمة المعاهد / الجامعات المستهدفة فعلياً:' }}
-                </span>
-                <v-chip size="small" color="primary" variant="tonal" class="font-weight-bold">
-                  {{ totalResolvedSchoolsCount }} {{ isSchoolTarget ? 'مدرسة' : 'مؤسسة / فرع' }}
-                </v-chip>
-              </div>
-
-              <div v-if="step2FilterGovernorate || step2FilterDirectorate" class="d-flex align-center">
-                <custom-btn
-
-                  label="الغاء فلترة" icon="filter-off"
-
-                  color="error"
-                  variant="text"
-                  class="font-weight-bold"
-                  :click="resetStep2Filters"
-                />
-              </div>
-            </div>
-
-            <!-- Unified Filter Fields Bar -->
-            <filter-fields label="خيارات تصفية المؤسسات والمدارس المستهدفة" class="main-card border-0 pa-4 rounded-2xl mb-4">
-              <v-row dense class="align-center">
-                <!-- Filter by Governorate -->
-                <auto-list
-                  v-model="step2FilterGovernorate"
-                  name="Governorate"
-                  :objects="governoratesList"
-                  cols="3"
-                  label="المحافظة"
-                  placeholder="كل المحافظات"
-                  :add="false"
-                  @update:model-value="step2FilterDirectorate = null"
-                />
-
-                <!-- Filter by Directorate (Only shown if isSchoolTarget is true) -->
-                <auto-list
-                  v-if="isSchoolTarget"
-                  v-model="step2FilterDirectorate"
-                  name="Directorate"
-                  :objects="directoratesList"
-                  cols="3"
-                  label="المديرية"
-                  placeholder="كل المديريات"
-                  :add="false"
-                />
-
-                <!-- Filter Actions -->
-                <v-col cols="auto" class="d-flex align-center gap-2 mb-6">
-                  <custom-btn
-                    type="filter"
-                    label="فلترة"
-                    color="primary"
-                    class="font-weight-bold px-5"
-                    :loading="loadingSchools"
-                    :click="() => getResolvedSchoolsData({ page: 1 })"
-                  />
-                  <custom-btn
-                    icon="filter-off"
-                    label="الغاء فلترة"
-                    color="error"
-                    variant="tonal"
-                    class="font-weight-bold"
-                    :click="resetStep2Filters"
-                  />
-                </v-col>
-              </v-row>
-            </filter-fields>
-          </div>
-
-          <!-- Targeted Schools Table using custom-data-table Component -->
-          <v-card class="main-card rounded-2xl overflow-hidden mb-6 border-subtle" elevation="0">
-            <custom-data-table
-              :headers="schoolTableHeaders"
-              :items="resolvedSchoolsTableItems"
-              :getData="getResolvedSchoolsData"
-              :customLoading="loadingSchools"
-              class="bg-transparent"
-              :hasFilter="false"
-              :log="false"
-              :restore="false"
-              :showSelect="false"
-              :editItem="false"
-            >
-              <template v-slot:item-slot="{ item, key, index }">
-                <!-- Index -->
-                <template v-if="key === 'index'">
-                  <div class="text-center text-caption font-weight-bold text-medium-emphasis">
-                    {{ (resolvedSchoolsPagination.current_page - 1) * resolvedSchoolsPagination.page_size + index + 1 }}
-                  </div>
-                </template>
-
-                <!-- School / Institution Name -->
-                <template v-else-if="key === 'name_ar'">
-                  <span class="font-weight-bold text-slate-800">{{ item.name_ar }}</span>
-                </template>
-
-                <!-- Branch No -->
-                <template v-else-if="key === 'branch_no'">
-                  <span class="font-weight-medium font-mono text-body-2">{{ item.branch_no }}</span>
-                </template>
-
-                <!-- Governorate -->
-                <template v-else-if="key === 'governorate'">
-                  <span class="text-body-2 text-slate-700">{{ item.governorate }}</span>
-                </template>
-
-                <!-- Directorate -->
-                <template v-else-if="key === 'directorate'">
-                  <span class="text-body-2 text-slate-600">{{ item.directorate }}</span>
-                </template>
-
-                <!-- Status -->
-                <template v-else-if="key === 'status'">
-                  <v-chip size="x-small" color="success" variant="tonal" class="font-weight-bold">
-                    جاهزة للاستلام
-                  </v-chip>
-                </template>
-              </template>
-            </custom-data-table>
-          </v-card>
-
-          <div class="d-flex justify-space-between mt-6">
-            <custom-btn
-              type="prev"
-              label="السابق"
-              variant="outlined"
-              class="px-6 font-weight-bold"
-              :click="() => (currentStep = 1)"
+          <!-- STEP 4: SCHEDULED DISTRIBUTIONS REGISTRY & LIVE MONITOR -->
+          <v-window-item :value="4">
+            <Step4DispatchRegistry
+              :institution-type-filter-options="institutionTypeFilterOptions"
+              :target-level-filter-options="targetLevelFilterOptions"
+              :status-filter-options="statusFilterOptions"
+              v-model:filter-institution-type="filterInstitutionType"
+              v-model:filter-target-level="filterTargetLevel"
+              v-model:filter-status="filterStatus"
+              :table-headers="tableHeaders"
+              :table-items="tableItems"
+              :get-data="getData"
+              :loading="loading"
+              :get-inst-type-label="getInstTypeLabel"
+              :get-level-label="getLevelLabel"
+              :format-date-time="formatDateTime"
+              :get-status-color="getStatusColor"
+              :get-status-label="getStatusLabel"
+              @apply-filters="applyFilters"
+              @reset-filters="resetFilters"
+              @open-new-wizard="startNewDispatchFlow"
+              @go-to-print="(item) => router.push({ path: '/omr-print-registry', query: { examId: item.exam } })"
+              @open-live-monitor="openLiveMonitor"
+              @prompt-force-unlock="promptForceUnlock"
+              @prompt-cancel-dispatch="promptCancelDispatch"
             />
-            <custom-btn
-              type="next"
-              label="التالي: جدول المواعيد والأمان"
-              color="primary"
-              class="px-8 font-weight-bold text-white shadow-xs"
-              :disabled="totalResolvedSchoolsCount === 0"
-              :click="() => (currentStep = 3)"
-            />
-          </div>
-        </div>
-
-        <!-- STEP 3: TIMING & SECURITY -->
-        <div v-else-if="currentStep === 3">
-          <!-- Executive Context Recap Card -->
-          <v-card class="pa-4 rounded-2xl border bg-slate-50 mb-6 shadow-xs" elevation="0">
-            <v-row dense class="align-center">
-              <v-col cols="12" md="7">
-                <div class="d-flex align-center gap-3">
-                  <v-avatar color="primary" variant="tonal" size="46" class="rounded-xl">
-                    <v-icon size="24">mdi-file-document-check</v-icon>
-                  </v-avatar>
-                  <div>
-                    <div class="text-caption text-medium-emphasis font-weight-bold">الاختبار المعتمد المجدول للتصدير:</div>
-                    <div class="text-subtitle-1 font-weight-black text-slate-900">{{ selectedExam?.title || '-' }}</div>
-                    <div class="text-caption text-slate-600 mt-1 d-flex align-center gap-2 flex-wrap">
-                      <span>الرمز: <strong>{{ selectedExam?.uniqueCode || selectedExam?.unique_code }}</strong></span>
-                      <span>•</span>
-                      <span>المادة: <strong>{{ selectedExam?.subject_name || 'عام' }}</strong></span>
-                      <span>•</span>
-                      <span>العام الدراسي: <strong>{{ selectedExam?.year_name || '2025/2026' }}</strong></span>
-                    </div>
-                  </div>
-                </div>
-              </v-col>
-              <v-col cols="12" md="5" class="d-flex justify-md-end align-center gap-3 mt-3 mt-md-0 flex-wrap">
-                <div class="pa-2 px-4 rounded-xl bg-white border text-center flex-grow-1 flex-md-grow-0">
-                  <div class="text-caption text-medium-emphasis font-weight-bold">نطاق الاستهداف</div>
-                  <div class="text-subtitle-2 font-weight-black text-slate-800">{{ getPreDeterminedScopeTitle(selectedExam) }}</div>
-                </div>
-                <div class="pa-2 px-4 rounded-xl bg-white border text-center flex-grow-1 flex-md-grow-0">
-                  <div class="text-caption text-medium-emphasis font-weight-bold">المؤسسات المحصورة</div>
-                  <div class="text-subtitle-2 font-weight-black text-primary">{{ totalResolvedSchoolsCount }} مؤسسة جاهزة</div>
-                </div>
-              </v-col>
-            </v-row>
-          </v-card>
-
-          <!-- Mission Title Input -->
-          <v-row dense class="mb-2">
-            <custom-text-field
-              v-model="dispatchForm.title"
-              cols="12"
-              label="مسمى مهمة التصدير والجدولة" :max-length="255" :counter="255" :rules="[$max_length(255)]"
-              placeholder="مثال: تصدير الاختبار النصفي الموحد - الرياضيات"
-              icon="format-title"
-            />
-          </v-row>
-
-          <v-row>
-            <!-- Timing Milestones Card -->
-            <v-col cols="12" md="6">
-              <v-card class="main-card pa-5 rounded-2xl border-subtle mb-4 h-100" elevation="0">
-                <div class="d-flex align-center justify-space-between mb-4 flex-wrap gap-2">
-                  <div class="text-subtitle-2 font-weight-bold text-indigo d-flex align-center gap-2">
-                    <v-icon size="20">mdi-clock-outline</v-icon>
-                    <span>المحطات والمواعيد الزمنية الرسمية</span>
-                  </div>
-                </div>
-
-                <!-- Quick Timing Presets -->
-                <div class="pa-3 rounded-xl bg-slate-50 border mb-4">
-                  <div class="text-caption font-weight-bold text-slate-700 mb-2 d-flex align-center gap-1">
-                    <v-icon size="14" color="primary">mdi-lightning-bolt</v-icon>
-                    <span>اختصارات التوقيت القياسية:</span>
-                  </div>
-                  <div class="d-flex align-center gap-2 flex-wrap">
-                    <custom-btn
-                      type="show"
-                      label="صباح الغد (08:00 ص)"
-                      icon="mdi-weather-sunset-up"
-                      color="primary"
-                      variant="flat"
-                      class="font-weight-bold rounded-lg"
-                      :click="() => { applyTimingPreset('tomorrow_morning') }"
-                    />
-                    <custom-btn
-                      type="show"
-                      label="بعد ساعتين"
-                      icon="mdi-timer-outline"
-                      color="teal"
-                      variant="tonal"
-                      class="font-weight-bold rounded-lg"
-                      :click="() => { applyTimingPreset('2hours') }"
-                    />
-                    <custom-btn
-                      type="show"
-                      label="الآن (تجربة فورية)"
-                      icon="mdi-play-circle-outline"
-                      color="indigo"
-                      variant="tonal"
-                      class="font-weight-bold rounded-lg"
-                      :click="() => { applyTimingPreset('now') }"
-                    />
-                  </div>
-                </div>
-
-                <!-- Milestone 1: Dispatch Time -->
-                <div class="mb-3 pa-3 rounded-xl border bg-white">
-                  <v-row dense>
-                    <custom-date
-                      v-model="dispatchForm.dispatch_at"
-                      :withTime="true"
-                      cols="12"
-                      label="1. موعد إرسال الحزمة المشفرة للمؤسسات (Dispatch Time)"
-                    />
-                  </v-row>
-                  <div class="text-caption text-medium-emphasis mt-n2">تصل الحزمة مؤمنة ومشفرة لمخدم المدرسة وتُحفظ دون فتح.</div>
-                </div>
-
-                <!-- Milestone 2: Accessible Time -->
-                <div class="mb-3 pa-3 rounded-xl border bg-white">
-                  <v-row dense>
-                    <custom-date
-                      v-model="dispatchForm.accessible_from"
-                      :withTime="true"
-                      cols="12"
-                      label="2. موعد فك الحجب والإتاحة للطباعة (Accessible Time)"
-                    />
-                  </v-row>
-                  <div class="text-caption text-medium-emphasis mt-n2">يُفتح التشفير تلقائياً لكادر الكنترول بالمدرسة لبدء طباعة الكراسات وأوراق OMR.</div>
-                </div>
-
-                <!-- Milestone 3: Exam Duration -->
-                <div class="pa-3 rounded-xl border bg-white">
-                  <div class="text-caption font-weight-bold text-teal-darken-3 mb-2">
-                    3. فترة انعقاد الامتحان الفعلي (Exam Session):
-                  </div>
-                  <v-row dense>
-                    <custom-date
-                      v-model="dispatchForm.exam_start_at"
-                      :withTime="true"
-                      cols="6"
-                      label="بدء الامتحان"
-                    />
-                    <custom-date
-                      v-model="dispatchForm.exam_end_at"
-                      :withTime="true"
-                      cols="6"
-                      label="انتهاء الامتحان"
-                    />
-                  </v-row>
-                  <div class="text-caption text-medium-emphasis mt-n2">وقت دخول الطلاب القاعات ووقت جمع الأوراق وسحب الإجابات.</div>
-                </div>
-              </v-card>
-            </v-col>
-
-            <!-- Security & Execution Policies Card -->
-            <v-col cols="12" md="6">
-              <v-card class="main-card pa-5 rounded-2xl border-subtle mb-4 h-100" elevation="0">
-                <div class="text-subtitle-2 font-weight-bold text-teal d-flex align-center gap-2 mb-4">
-                  <v-icon size="20">mdi-shield-lock-outline</v-icon>
-                  <span>سياسات الأمان والسرية وطريقة التسليم</span>
-                </div>
-
-                <div class="pa-3 rounded-xl border bg-white mb-3">
-                  <v-switch
-                    v-model="dispatchForm.is_encrypted"
-                    color="primary"
-                    label="تشفير محتوى الحزمة والأسئلة (AES-256 GCM)"
-                    density="compact"
-                  />
-                  <div class="text-caption text-medium-emphasis ms-8 mt-n3">
-                    يضمن عدم إمكانية استعراض أو تسريب نماذج الأسئلة قبل حلول موعد الإتاحة المحدد رسمياً.
-                  </div>
-                </div>
-
-                <div class="pa-3 rounded-xl border bg-white mb-3">
-                  <v-switch
-                    v-model="dispatchForm.auto_unlock"
-                    color="teal"
-                    label="فك التشفير التلقائي فور حلول موعد الإتاحة"
-                    density="compact"
-                  />
-                  <div class="text-caption text-medium-emphasis ms-8 mt-n3">
-                    توليد وتوفير مفتاح فك التشفير ذاتياً لنظام المدرسة عند الوقت المحدد دون تدخل يدوي.
-                  </div>
-                </div>
-
-                <div class="pa-3 rounded-xl bg-slate-50 border mb-4">
-                  <div class="text-caption font-weight-bold text-slate-800 mb-1 d-flex align-center gap-1">
-                    <v-icon size="16" color="teal">mdi-check-circle</v-icon>
-                    <span>نمط تنفيذ الاختبار المعتمد:</span>
-                  </div>
-                  <div class="text-body-2 text-slate-700 font-weight-bold">
-                    طباعة كراسات الأسئلة بنماذجها المتعددة (A, B, C, D) + أوراق إجابة OMR مخصصة للطلاب.
-                  </div>
-                </div>
-
-                <v-row dense>
-                  <custom-text-note
-                    v-model="dispatchForm.notes"
-                    cols="12"
-                    label="توجيهات وملاحظات للكنترول المدرسي (اختياري)"
-                    placeholder="اكتب أي تعليمات خاصة بتسليم النماذج أو لجان الامتحان..."
-                    icon="note-text-outline"
-                    :max-length="1000"
-                    :rules="[$max_length(1000)]"
-                  />
-                </v-row>
-              </v-card>
-            </v-col>
-          </v-row>
-
-          <!-- Final Confirmation Strip -->
-          <v-card class="pa-4 rounded-2xl border bg-slate-50 mt-4 shadow-xs" elevation="0">
-            <div class="d-flex align-center justify-space-between flex-wrap gap-4">
-              <div class="d-flex align-center gap-3">
-                <v-avatar color="success" size="44" class="text-white shadow-xs">
-                  <v-icon size="24">mdi-shield-check</v-icon>
-                </v-avatar>
-                <div>
-                  <div class="text-subtitle-2 font-weight-black text-slate-900">جاهز لاعتماد وجدولة مهمة التوزيع</div>
-                  <div class="text-caption text-slate-600 mt-1 d-flex align-center gap-2 flex-wrap">
-                    <span>المؤسسات المستهدفة: <strong>{{ totalResolvedSchoolsCount }} مؤسسة</strong></span>
-                    <span>•</span>
-                    <span>موعد الطباعة: <strong>{{ formatDateTime(dispatchForm.accessible_from) }}</strong></span>
-                    <span>•</span>
-                    <span>بدء الامتحان: <strong>{{ formatDateTime(dispatchForm.exam_start_at) }}</strong></span>
-                    <span>•</span>
-                    <span>التشفير: <strong>{{ dispatchForm.is_encrypted ? 'مشفر بالكامل' : 'غير مشفر' }}</strong></span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="d-flex align-center gap-3">
-                <custom-btn
-                  type="prev"
-                  label="السابق"
-                  variant="outlined"
-                  class="px-6 font-weight-bold"
-                  :click="() => (currentStep = 2)"
-                />
-                <custom-btn
-                  type="save"
-                  label="تأكيد وجدولة التصدير الآن"
-                  color="success"
-                  class="px-8 font-weight-bold text-white shadow-xs"
-                  :loading="saving"
-                  :click="submitDispatch"
-                />
-              </div>
-            </div>
-          </v-card>
-        </div>
-      </v-card>
-    </div>
-
-    <!-- LIVE MONITOR DIALOG using system CustomDialog -->
-    <custom-dialog
-      v-model="showLiveMonitorDialog"
-      width="1050"
-      height="auto"
-      title="المتابعة الميدانية الحية للاستلام والطباعة"
-      :subTitle="selectedMonitorDistribution ? `${selectedMonitorDistribution.title} | رمز الاختبار: ${selectedMonitorDistribution.exam_unique_code}` : ''"
-    >
-      <div v-if="selectedMonitorDistribution" class="pa-2">
-        <!-- Live KPI Counters Cards (5 Cards) -->
-        <v-row class="mb-4" v-if="liveMonitorData" dense>
-          <v-col cols="6" sm="4" md="2">
-            <v-card class="main-card pa-3 rounded-xl border-subtle text-center h-100" elevation="0">
-              <div class="text-h5 font-weight-black text-indigo">{{ liveMonitorData.kpis.total_schools }}</div>
-              <div class="text-caption text-medium-emphasis font-weight-bold">إجمالي المدارس</div>
-            </v-card>
-          </v-col>
-          <v-col cols="6" sm="4" md="3">
-            <v-card class="main-card pa-3 rounded-xl border-subtle text-center bg-emerald-lighten-5 h-100" elevation="0">
-              <div class="text-h5 font-weight-black text-emerald">{{ liveMonitorData.kpis.received_schools }}</div>
-              <div class="text-caption text-emerald-darken-2 font-weight-bold">استلمت الحزمة ({{ liveMonitorData.kpis.received_percentage }}%)</div>
-            </v-card>
-          </v-col>
-          <v-col cols="6" sm="4" md="2">
-            <v-card class="main-card pa-3 rounded-xl border-subtle text-center bg-amber-lighten-5 h-100" elevation="0">
-              <div class="text-h5 font-weight-black text-amber-darken-3">{{ liveMonitorData.kpis.accessible_schools }}</div>
-              <div class="text-caption text-amber-darken-3 font-weight-bold">أتيحت للطباعة</div>
-            </v-card>
-          </v-col>
-          <v-col cols="6" sm="6" md="3">
-            <v-card class="main-card pa-3 rounded-xl border-subtle text-center bg-teal-lighten-5 h-100" elevation="0">
-              <div class="text-h5 font-weight-black text-teal-darken-3">{{ liveMonitorData.kpis.total_printed_sheets }}</div>
-              <div class="text-caption text-teal-darken-3 font-weight-bold">أوراق OMR مطبوعة</div>
-            </v-card>
-          </v-col>
-          <v-col cols="12" sm="6" md="2">
-            <v-card class="main-card pa-3 rounded-xl border-subtle text-center bg-purple-lighten-5 h-100" elevation="0">
-              <div class="text-h5 font-weight-black text-purple">{{ liveMonitorData.kpis.total_attended_students || 0 }}</div>
-              <div class="text-caption text-purple-darken-2 font-weight-bold">الطلاب الحاضرين</div>
-            </v-card>
-          </v-col>
-        </v-row>
-
-        <!-- Live Monitor Toolbar Strip: Search, Filter, Simulator Toggle & Export CSV -->
-        <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3 pa-2 rounded-xl bg-slate-50 border">
-          <div class="d-flex align-center gap-2 flex-grow-1" style="max-width: 320px;">
-            <v-text-field
-              v-model="liveMonitorSearchQuery"
-              density="compact"
-              variant="outlined"
-              placeholder="بحث بالمدرسة أو كود الفرع..."
-              prepend-inner-icon="mdi-magnify"
-              hide-details
-              clearable
-            />
-          </div>
-
-          <div class="d-flex align-center gap-2 flex-wrap">
-            <v-btn-toggle
-              v-model="liveMonitorFilterStatus"
-              mandatory
-              density="compact"
-              color="primary"
-              variant="outlined"
-              rounded="lg"
-            >
-              <v-btn value="all" size="small">الكل</v-btn>
-              <v-btn value="received" size="small">المستلمة فقط</v-btn>
-              <v-btn value="pending" size="small">بانتظار السحب</v-btn>
-            </v-btn-toggle>
-
-            <custom-btn
-              type="show"
-              :label="showSimulatorPanel ? 'إخفاء المحاكي' : 'محاكي تفاعل المدارس'"
-              icon="mdi-flask-outline"
-              color="indigo"
-              :variant="showSimulatorPanel ? 'flat' : 'tonal'"
-              class="font-weight-bold rounded-lg"
-              :click="() => { showSimulatorPanel = !showSimulatorPanel }"
-            />
-
-            <custom-btn
-              type="show"
-              label="تصدير CSV"
-              icon="mdi-file-delimited-outline"
-              color="teal"
-              variant="tonal"
-              class="font-weight-bold rounded-lg"
-              :click="exportLiveMonitorCsv"
-            />
-          </div>
-        </div>
-
-        <!-- School Interaction Simulator Card (Collapsible) -->
-        <v-expand-transition>
-          <div v-if="showSimulatorPanel" class="pa-4 rounded-xl border border-indigo bg-indigo-lighten-5 mb-4">
-            <div class="d-flex align-center justify-space-between mb-3">
-              <div class="d-flex align-center gap-2 text-indigo font-weight-bold">
-                <v-icon>mdi-laptop-account</v-icon>
-                <span>محاكي استجابة نظام المدرسة (SMS Client Simulator)</span>
-              </div>
-              <v-chip size="x-small" color="indigo" variant="flat" class="font-weight-bold text-white">
-                أداة فحص واختبار التفاعل الميداني
-              </v-chip>
-            </div>
-
-            <v-row dense class="align-center">
-              <auto-list
-                v-model="simulatorForm.school_id"
-                name="LocalSchoolOption"
-                :objects="(liveMonitorData?.schools || []).map(s => ({ id: s.school, name: s.school_name_ar }))"
-                cols="3"
-                label="اختر المدرسة لمحاكاتها"
-                placeholder="اختر المدرسة لمحاكاتها"
-                :add="false"
-              />
-              <custom-text-field
-                v-model.number="simulatorForm.printed_booklets"
-                label="كراسات الأسئلة"
-                type="number"
-                min="0"
-                max="100000"
-                :rules="[v => v === null || v === '' || (Number(v) >= 0 && Number(v) <= 100000) || 'الكمية يجب أن تكون بين 0 و 100000']"
-                cols="3"
-              />
-              <custom-text-field
-                v-model.number="simulatorForm.printed_sheets"
-                label="أوراق OMR"
-                type="number"
-                min="0"
-                max="100000"
-                :rules="[v => v === null || v === '' || (Number(v) >= 0 && Number(v) <= 100000) || 'الكمية يجب أن تكون بين 0 و 100000']"
-                cols="3"
-              />
-              <custom-text-field
-                v-model.number="simulatorForm.attended_students"
-                label="الطلاب الحاضرين"
-                type="number"
-                min="0"
-                max="100000"
-                :rules="[v => v === null || v === '' || (Number(v) >= 0 && Number(v) <= 100000) || 'العدد يجب أن يكون بين 0 و 100000']"
-                cols="3"
-              />
-              <v-col cols="auto" class="d-flex align-center mb-6">
-                <custom-btn
-                  type="save"
-                  label="تنفيذ المحاكاة"
-                  color="indigo"
-                  class="font-weight-bold px-5"
-                  :loading="simulating"
-                  :disabled="!simulatorForm.school_id"
-                  :click="runSimulator"
-                />
-              </v-col>
-            </v-row>
-
-            <!-- Simulator Execution Feedback Alert -->
-            <v-alert
-              v-if="simulatorResult"
-              type="success"
-              variant="tonal"
-              class="mt-4 rounded-xl font-weight-bold"
-              closable
-              @click:close="simulatorResult = null"
-            >
-              <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-2">
-                <div class="d-flex align-center gap-2">
-                  <v-icon color="success" size="24">mdi-check-decagram</v-icon>
-                  <span class="text-subtitle-1 font-weight-black text-success">{{ simulatorResult.message }}</span>
-                </div>
-                <v-chip color="teal" size="small" variant="flat" class="font-weight-bold text-white">
-                  فرع: {{ simulatorResult.school_status?.school_branch_no }}
-                </v-chip>
-              </div>
-
-              <div class="text-body-2 text-slate-700 mb-3">
-                قام المحاكي بتمثيل استجابة نظام المدرسة (SMS) بنجاح وإرسال إشعار استلام وتأكيد الطباعة إلى بنك الأسئلة المركزي، وتم تنفيذ وتحديث ما يلي:
-              </div>
-
-              <!-- Quick Stats Grid -->
-              <v-row dense class="mb-2">
-                <v-col cols="6" sm="3">
-                  <div class="pa-2 rounded-lg bg-white border text-center">
-                    <div class="text-caption text-medium-emphasis">حالة السحب والاستلام</div>
-                    <div class="text-subtitle-2 font-weight-bold text-emerald">
-                      <v-icon size="14" color="emerald" class="me-1">mdi-cloud-download</v-icon>
-                      تم الاستلام
-                    </div>
-                  </div>
-                </v-col>
-                <v-col cols="6" sm="3">
-                  <div class="pa-2 rounded-lg bg-white border text-center">
-                    <div class="text-caption text-medium-emphasis">كراسات الأسئلة</div>
-                    <div class="text-subtitle-2 font-weight-bold text-teal">
-                      <v-icon size="14" color="teal" class="me-1">mdi-book-open-page-variant</v-icon>
-                      {{ simulatorResult.school_status?.printed_booklets_count || 0 }} كراسة
-                    </div>
-                  </div>
-                </v-col>
-                <v-col cols="6" sm="3">
-                  <div class="pa-2 rounded-lg bg-white border text-center">
-                    <div class="text-caption text-medium-emphasis">أوراق OMR المطبوعة</div>
-                    <div class="text-subtitle-2 font-weight-bold text-indigo">
-                      <v-icon size="14" color="indigo" class="me-1">mdi-card-text-outline</v-icon>
-                      {{ simulatorResult.school_status?.printed_sheets_count || 0 }} ورقة
-                    </div>
-                  </div>
-                </v-col>
-                <v-col cols="6" sm="3">
-                  <div class="pa-2 rounded-lg bg-white border text-center">
-                    <div class="text-caption text-medium-emphasis">حضور الطلاب بالقاعات</div>
-                    <div class="text-subtitle-2 font-weight-bold text-purple">
-                      <v-icon size="14" color="purple" class="me-1">mdi-account-check</v-icon>
-                      {{ simulatorResult.school_status?.students_attended_count || 0 }} طالب
-                    </div>
-                  </div>
-                </v-col>
-              </v-row>
-
-              <div class="text-caption text-medium-emphasis">
-                <v-icon size="14" class="me-1">mdi-information-outline</v-icon>
-                تم تحديث عدادات المؤشرات الحية (KPIs) في الأعلى وسجل المدرسة في جدول المتابعة الميدانية بالأسفل تلقائياً.
-              </div>
-            </v-alert>
-          </div>
-        </v-expand-transition>
-
-        <!-- Schools Live CustomDataTable -->
-        <div class="main-card rounded-xl overflow-hidden border-subtle mt-2">
-          <custom-data-table
-            :headers="liveMonitorHeaders"
-            :items="liveMonitorSchoolsTableItems"
-            :hasFilter="false"
-            :log="false"
-            :restore="false"
-            :showSelect="false"
-            class="bg-transparent"
-          >
-            <template v-slot:item-slot="{ item, key }">
-              <template v-if="key === 'school_name_ar'">
-                <div class="font-weight-bold py-1">{{ item.school_name_ar }}</div>
-              </template>
-              <template v-else-if="key === 'school_branch_no'">
-                <span class="font-weight-medium font-mono text-body-2">{{ item.school_branch_no }}</span>
-              </template>
-              <template v-else-if="key === 'governorate_name'">
-                <span>{{ item.governorate_name }}</span>
-              </template>
-              <template v-else-if="key === 'is_received'">
-                <v-chip size="x-small" :color="item.is_received ? 'emerald' : 'amber'" variant="tonal" class="font-weight-bold">
-                  {{ item.is_received ? 'تم الاستلام' : 'بانتظار السحب' }}
-                </v-chip>
-              </template>
-              <template v-else-if="key === 'received_at'">
-                <span class="text-caption">{{ item.received_at ? formatDateTime(item.received_at) : '-' }}</span>
-              </template>
-              <template v-else-if="key === 'printed_booklets_count'">
-                <span class="text-body-2 font-mono">{{ item.printed_booklets_count || 0 }} كراسة</span>
-              </template>
-              <template v-else-if="key === 'printed_sheets_count'">
-                <span class="text-body-2 font-mono">{{ item.printed_sheets_count || 0 }} ورقة</span>
-              </template>
-              <template v-else-if="key === 'students_attended_count'">
-                <span class="text-body-2 font-mono">{{ item.students_attended_count || 0 }} طالب</span>
-              </template>
-              <template v-else-if="key === 'results_synced_back'">
-                <span class="text-caption font-weight-bold" :class="item.results_synced_back ? 'text-success' : 'text-medium-emphasis'">
-                  {{ item.results_synced_back ? 'متزامن' : '—' }}
-                </span>
-              </template>
-            </template>
-          </custom-data-table>
-        </div>
+          </v-window-item>
+        </v-window>
       </div>
 
-      <template #actions>
-        <custom-btn
-          type="refresh"
-          label="تحديث الحالة"
-          color="primary"
-          variant="tonal"
-          class="font-weight-bold"
-          :click="refreshLiveMonitor"
-        />
-        <custom-btn
-          type="cancel"
-          label="إغلاق"
-          variant="outlined"
-          :click="() => (showLiveMonitorDialog = false)"
-        />
-      </template>
-    </custom-dialog>
-
-    <!-- PREVIEW API PACKAGE DIALOG using system CustomDialog -->
-    <custom-dialog
-      v-model="showPackagePreviewDialog"
-      width="750"
-      height="auto"
-      title="معاينة حزمة التصدير (Export Payload Contract)"
-      subTitle="بنية البيانات المصدرة للأنظمة الطرفية المدرسية والجامعية"
-    >
-      <div class="pa-2">
-        <pre class="pa-4 rounded-xl bg-slate-900 text-emerald-accent-3 text-caption font-mono" style="max-height: 420px; overflow-y: auto;">
-{{ packageJsonSnippet }}
-        </pre>
-      </div>
-      <template #actions>
-        <custom-btn
-          v-if="selectedMonitorDistribution"
-          type="add"
-          label="تنزيل الملف (JSON)"
-          icon="download"
-          color="primary"
-          variant="tonal"
-          class="font-weight-bold"
-          :click="() => downloadPackageFile(selectedMonitorDistribution)"
-        />
-        <custom-btn
-          type="cancel"
-          label="إغلاق"
-          variant="outlined"
-          :click="() => (showPackagePreviewDialog = false)"
-        />
-      </template>
-    </custom-dialog>
-
-    <!-- CONFIRM FORCE UNLOCK DIALOG -->
-    <custom-dialog
-      v-model="showForceUnlockDialog"
-      width="550"
-      height="auto"
-      title="تأكيد فك الحجب الفوري (حالة طوارئ)"
-      subTitle="إتاحة نص الأسئلة للطباعة في المدارس قبل الموعد المجدول"
-    >
-      <div class="pa-4">
-        <v-alert type="warning" variant="tonal" class="rounded-xl font-weight-bold mb-4">
-          <v-icon start>mdi-alert-circle-outline</v-icon>
-          هل أنت متأكد من رغبتك في فك حجب أسئلة هذا الاختبار فوراً؟ سيتم تمكين لجان الكنترول بجميع المدارس المستهدفة من سحب الأسئلة والبدء في طباعتها في هذه اللحظة.
-        </v-alert>
-        <div v-if="distributionToUnlock" class="pa-3 bg-slate-50 rounded-xl border text-caption">
-          <div><strong>المهمة:</strong> {{ distributionToUnlock.title }}</div>
-          <div><strong>رمز الاختبار:</strong> {{ distributionToUnlock.exam_unique_code }}</div>
-        </div>
-      </div>
-      <template #actions>
-        <custom-btn
-          type="save"
-          label="تأكيد فك الحجب الآن"
-          color="amber-darken-3"
-          class="font-weight-bold text-white px-4"
-          :loading="unlocking"
-          :click="confirmForceUnlock"
-        />
-        <custom-btn
-          type="cancel"
-          label="إلغاء"
-          variant="outlined"
-          :click="() => (showForceUnlockDialog = false)"
-        />
-      </template>
-    </custom-dialog>
-
-    <!-- CONFIRM CANCEL DISTRIBUTION DIALOG -->
-    <custom-dialog
-      v-model="showCancelDialog"
-      width="550"
-      height="auto"
-      title="تأكيد إلغاء مهمة التوزيع"
-      subTitle="حجب الاختبار ومنع المدارس من استلام الحزمة"
-    >
-      <div class="pa-4">
-        <v-alert type="error" variant="tonal" class="rounded-xl font-weight-bold mb-4">
-          <v-icon start>mdi-alert-octagon-outline</v-icon>
-          سيؤدي إلغاء مهمة التوزيع إلى حجب الأسئلة ومنع كافة الأنظمة المدرسية من سحبها أو استكمال الاختبار.
-        </v-alert>
-        <v-textarea
-          v-model="cancelReason"
-          label="سبب الإلغاء (اختياري)"
-          placeholder="اكتب سبب إلغاء مهمة التوزيع..."
-          variant="outlined"
-          density="compact"
-          rows="2"
-          :maxlength="500"
-          :counter="500"
-          :rules="[$max_length(500)]"
-          hide-details="auto"
-          class="rounded-lg mb-2"
-        />
-      </div>
-      <template #actions>
-        <custom-btn
-          type="del"
-          label="تأكيد الإلغاء"
-          color="error"
-          class="font-weight-bold px-4"
-          :loading="cancelling"
-          :click="confirmCancelDispatch"
-        />
-        <custom-btn
-          type="cancel"
-          label="تراجع"
-          variant="outlined"
-          :click="() => (showCancelDialog = false)"
-        />
-      </template>
-    </custom-dialog>
-
-    <!-- Global Action Feedback Snackbar -->
-    <v-snackbar
-      v-model="snackbar.show"
-      :color="snackbar.color"
-      :timeout="5000"
-      location="top center"
-      rounded="pill"
-      class="font-weight-bold"
-    >
-      <div class="d-flex align-center gap-2">
-        <v-icon :icon="snackbar.icon" />
-        <span>{{ snackbar.text }}</span>
-      </div>
-      <template #actions>
+      <!-- Unified Bottom Wizard Navigation Footer (Identical to ExamCreateView) -->
+      <div class="wizard-footer d-flex align-center justify-space-between px-6 py-4 border-t-subtle">
         <custom-btn
           type="show"
-          :isIcon="true"
-          icon="mdi-close"
-          variant="text"
-          :click="() => { snackbar.show = false }"
+          label="السابق"
+          icon="mdi-arrow-right"
+          color="medium-emphasis"
+          variant="tonal"
+          class="font-weight-bold px-5"
+          :disabled="currentStep === 1 || saving"
+          :click="prevStep"
         />
-      </template>
-    </v-snackbar>
+
+        <div class="d-none d-sm-flex align-center gap-3">
+          <span class="text-caption font-weight-bold text-medium-emphasis">
+            خطوة {{ currentStep }} من 4
+          </span>
+          <v-btn
+            v-if="currentStep < 4"
+            size="small"
+            variant="text"
+            color="primary"
+            prepend-icon="mdi-radar"
+            class="font-weight-bold text-caption"
+            @click="goToRegistryStep"
+          >
+            سجل التوزيعات ({{ distributionsList.length }})
+          </v-btn>
+        </div>
+
+        <custom-btn
+          v-if="currentStep < 3"
+          type="show"
+          label="التالي"
+          icon="mdi-arrow-left"
+          color="primary"
+          variant="flat"
+          class="font-weight-bold px-8"
+          elevation="2"
+          :click="nextStep"
+        />
+
+        <custom-btn
+          v-else-if="currentStep === 3"
+          type="show"
+          label="تأكيد وجدولة التصدير الآن"
+          icon="mdi-check-decagram"
+          color="success"
+          variant="flat"
+          class="font-weight-bold px-8 shadow-success"
+          elevation="3"
+          :loading="saving"
+          :click="submitDispatch"
+        />
+
+        <custom-btn
+          v-else
+          type="show"
+          label="جدولة توزيع جديد"
+          icon="mdi-plus"
+          color="primary"
+          variant="flat"
+          class="font-weight-bold px-8"
+          elevation="2"
+          :click="startNewDispatchFlow"
+        />
+      </div>
+    </div>
+
+    <!-- Operational Dialogs (Live Monitor, Force Unlock, Cancel) -->
+    <DispatchDialogs
+      v-model:show-live-monitor-dialog="showLiveMonitorDialog"
+      :selected-monitor-distribution="selectedMonitorDistribution"
+      :live-monitor-data="liveMonitorData"
+      v-model:live-monitor-search-query="liveMonitorSearchQuery"
+      v-model:live-monitor-filter-status="liveMonitorFilterStatus"
+      v-model:show-simulator-panel="showSimulatorPanel"
+      :simulator-form="simulatorForm"
+      :simulator-result="simulatorResult"
+      :simulating="simulating"
+      :live-monitor-headers="liveMonitorHeaders"
+      :live-monitor-schools-table-items="liveMonitorSchoolsTableItems"
+      v-model:show-force-unlock-dialog="showForceUnlockDialog"
+      :distribution-to-unlock="distributionToUnlock"
+      :unlocking="unlocking"
+      v-model:show-cancel-dialog="showCancelDialog"
+      :distribution-to-cancel="distributionToCancel"
+      v-model:cancel-reason="cancelReason"
+      :cancelling="cancelling"
+      :format-date-time="formatDateTime"
+      @update-simulator-field="onUpdateSimulatorField"
+      @clear-simulator-result="simulatorResult = null"
+      @run-simulator="runSimulator"
+      @export-csv="exportLiveMonitorCsv"
+      @refresh-live-monitor="refreshLiveMonitor"
+      @confirm-force-unlock="confirmForceUnlock"
+      @confirm-cancel="confirmCancelDispatch"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, getCurrentInstance } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { examsService } from '@/services/examsService'
-import api from '@/services/api'
+import ExamWizardStepper from './components/exam_create/ExamWizardStepper.vue'
+import Step1SelectExam from './components/exam_dispatch/Step1SelectExam.vue'
+import Step2TargetScope from './components/exam_dispatch/Step2TargetScope.vue'
+import Step3TimingSecurity from './components/exam_dispatch/Step3TimingSecurity.vue'
+import Step4DispatchRegistry from './components/exam_dispatch/Step4DispatchRegistry.vue'
+import DispatchDialogs from './components/exam_dispatch/DispatchDialogs.vue'
 
+const { proxy } = getCurrentInstance()
 const route = useRoute()
 const router = useRouter()
 
-// State variables
-const loading = ref(false)
-const saving = ref(false)
-const currentTab = ref('list') // 'list' | 'wizard'
+// Wizard State
 const currentStep = ref(1)
+const activeStep3Section = ref(1)
+const validatedStep1Once = ref(false)
+const loading = ref(false)
+const loadingExams = ref(false)
+const loadingSchools = ref(false)
+const saving = ref(false)
 
-// Filters State
+const wizardSteps = [
+  { value: 1, title: 'اختيار الاختبار المعتمد', subtitle: 'تحديد القطاع والاختبار الجاهز', icon: 'mdi-file-document-check-outline' },
+  { value: 2, title: 'نطاق المؤسسات المستهدفة', subtitle: 'حصر وتصفية المدارس والفروع', icon: 'mdi-domain' },
+  { value: 3, title: 'جدول المواعيد والأمان', subtitle: 'المحطات الزمنية وسياسات التشفير', icon: 'mdi-shield-lock-outline' },
+  { value: 4, title: 'سجل ومتابعة مهام التوزيع', subtitle: 'المتابعة الميدانية والطباعة', icon: 'mdi-radar' },
+]
+
+const wizardProgressPercentage = computed(() => ((currentStep.value - 1) / (wizardSteps.length - 1)) * 100)
+
+// Registry Filters
 const filterInstitutionType = ref(null)
 const filterTargetLevel = ref(null)
 const filterStatus = ref(null)
@@ -1273,14 +242,12 @@ const institutionTypeFilterOptions = [
   { value: 'university', label: 'جامعات (التعليم الجامعي)', icon: 'mdi-town-hall' },
   { value: 'institute', label: 'معاهد (التعليم المهني)', icon: 'mdi-tools' },
 ]
-
 const targetLevelFilterOptions = [
   { value: 'ministry', label: 'الوزارة (شامل)' },
   { value: 'governorate', label: 'المحافظات' },
   { value: 'directorate', label: 'المديريات' },
   { value: 'school', label: 'مدارس محددة' },
 ]
-
 const statusFilterOptions = [
   { value: 'scheduled', label: 'مجدول' },
   { value: 'dispatched', label: 'تم الإرسال' },
@@ -1289,301 +256,20 @@ const statusFilterOptions = [
   { value: 'completed', label: 'مكتمل' },
 ]
 
-// Data
+// Core Data
 const distributionsList = ref([])
 const availableExams = ref([])
 const selectedExam = ref(null)
 const filterExamInstitutionType = ref('school')
-const examSearchQuery = ref('')
-
-const filteredAvailableExams = computed(() => {
-  let list = availableExams.value.filter(e => {
-    const instType = e.institution_type || 'school'
-    return instType === filterExamInstitutionType.value
-  })
-  if (examSearchQuery.value?.trim()) {
-    const q = examSearchQuery.value.trim().toLowerCase()
-    list = list.filter(e =>
-      (e.title && e.title.toLowerCase().includes(q)) ||
-      (e.unique_code && e.unique_code.toLowerCase().includes(q)) ||
-      (e.uniqueCode && e.uniqueCode.toLowerCase().includes(q)) ||
-      (e.subject_name && e.subject_name.toLowerCase().includes(q)) ||
-      (e.year_name && e.year_name.toLowerCase().includes(q))
-    )
-  }
-  return list
-})
-
-const institutionTypeFilterTabs = computed(() => [
-  {
-    value: 'school',
-    label: 'المدارس',
-    icon: 'mdi-school',
-    count: availableExams.value.filter(e => (e.institution_type || 'school') === 'school').length
-  },
-  {
-    value: 'university',
-    label: 'الجامعات والكليات',
-    icon: 'mdi-town-hall',
-    count: availableExams.value.filter(e => e.institution_type === 'university').length
-  },
-  {
-    value: 'institute',
-    label: 'المعاهد والتدريب المهني',
-    icon: 'mdi-tools',
-    count: availableExams.value.filter(e => e.institution_type === 'institute').length
-  }
-])
-
-const wizardExamsTableItems = computed(() => ({
-  results: filteredAvailableExams.value,
-  count: filteredAvailableExams.value.length,
-  pagination: {
-    count: filteredAvailableExams.value.length,
-    current_page: 1,
-    num_pages: 1,
-  }
-}))
-
-async function getWizardExamsData() {
-  return wizardExamsTableItems.value
-}
-
-const noop = async () => ({
-  results: [],
-  count: 0,
-  pagination: { count: 0, current_page: 1, num_pages: 1 }
-})
-
-function canNavigateToStep(step) {
-  if (step === 1) return true
-  if (step === 2) return !!selectedExam.value && !getExamActiveDistribution(selectedExam.value)
-  if (step === 3) return !!selectedExam.value && !getExamActiveDistribution(selectedExam.value) && totalResolvedSchoolsCount.value > 0
-  return false
-}
-
-watch(filterExamInstitutionType, (newType) => {
-  const matching = availableExams.value.filter(e => (e.institution_type || 'school') === newType)
-  if (matching.length > 0) {
-    const firstNonActive = matching.find(e => !getExamActiveDistribution(e)) || matching[0]
-    if (!selectedExam.value || (selectedExam.value.institution_type || 'school') !== newType) {
-      selectExam(firstNonActive)
-    }
-  } else {
-    selectedExam.value = null
-    dispatchForm.value.title = ''
-  }
-})
-
 const selectedTargetLevel = ref('ministry')
 const selectedOrgIds = ref([])
 const resolvedSchools = ref([])
 const totalResolvedSchoolsCount = ref(0)
 const allResolvedSchoolIds = ref([])
-const schoolSearchQuery = ref('')
 const step2FilterGovernorate = ref(null)
 const step2FilterDirectorate = ref(null)
-
-const isSchoolTarget = computed(() => {
-  const type = selectedExam.value?.institution_type || filterExamInstitutionType.value || 'school'
-  return type === 'school'
-})
-
-const resolvedSchoolsPagination = ref({
-  count: 0,
-  current_page: 1,
-  num_pages: 1,
-  page_size: 10
-})
-
-const resolvedSchoolsTableItems = ref({
-  results: [],
-  count: 0,
-  pagination: {
-    count: 0,
-    current_page: 1,
-    num_pages: 1,
-    page_size: 10
-  }
-})
-
-let schoolSearchTimeout = null
-function onSchoolSearchChanged() {
-  if (schoolSearchTimeout) clearTimeout(schoolSearchTimeout)
-  schoolSearchTimeout = setTimeout(() => {
-    getResolvedSchoolsData({ page: 1 })
-  }, 350)
-}
-
-function onClearSchoolSearch() {
-  schoolSearchQuery.value = ''
-  getResolvedSchoolsData({ page: 1 })
-}
-
-function onStep2GovernorateChanged(val) {
-  step2FilterGovernorate.value = val
-  step2FilterDirectorate.value = null
-  getResolvedSchoolsData({ page: 1 })
-}
-
-function onStep2DirectorateChanged(val) {
-  step2FilterDirectorate.value = val
-  getResolvedSchoolsData({ page: 1 })
-}
-
-function resetStep2Filters() {
-  step2FilterGovernorate.value = null
-  step2FilterDirectorate.value = null
-  schoolSearchQuery.value = ''
-  getResolvedSchoolsData({ page: 1 })
-}
-
-async function getResolvedSchoolsData(tableParams = null) {
-  loadingSchools.value = true
-  try {
-    let page = 1
-    let pageSize = resolvedSchoolsPagination.value.page_size || 10
-
-    if (tableParams) {
-      const p = tableParams.params || tableParams
-      if (p.page) page = Number(p.page)
-      if (p.page_size) pageSize = Number(p.page_size)
-      else if (p.limit) pageSize = Number(p.limit)
-      else if (p.itemsPerPage) pageSize = Number(p.itemsPerPage)
-    }
-
-    const currentInstType = selectedExam.value?.institution_type || filterExamInstitutionType.value || 'school'
-    const payload = {
-      target_level: selectedTargetLevel.value || 'ministry',
-      selected_org_ids: selectedOrgIds.value || [],
-      institution_type: currentInstType,
-      page,
-      page_size: pageSize,
-      limit: pageSize
-    }
-
-    if (selectedExam.value?.id) {
-      payload.exam_id = selectedExam.value.id
-    }
-
-    if (schoolSearchQuery.value && schoolSearchQuery.value.trim()) {
-      payload.search = schoolSearchQuery.value.trim()
-    }
-
-    if (step2FilterGovernorate.value) {
-      payload.filter_governorate = step2FilterGovernorate.value
-    }
-
-    if (isSchoolTarget.value && step2FilterDirectorate.value) {
-      payload.filter_directorate = step2FilterDirectorate.value
-    }
-
-    const res = await examsService.resolveDistributionHierarchy(payload)
-    const results = res?.results || res?.schools || (Array.isArray(res) ? res : [])
-    const count = res?.count ?? res?.total_schools ?? results.length
-    const numPages = res?.num_pages ?? Math.max(1, Math.ceil(count / pageSize))
-    const currentPage = res?.current_page ?? page
-
-    resolvedSchools.value = results
-    totalResolvedSchoolsCount.value = count
-
-    if (res?.all_school_ids && Array.isArray(res.all_school_ids)) {
-      allResolvedSchoolIds.value = res.all_school_ids
-    } else if (results.length > 0) {
-      allResolvedSchoolIds.value = results.map(s => s.id)
-    }
-
-    resolvedSchoolsPagination.value = {
-      count,
-      current_page: currentPage,
-      num_pages: numPages,
-      page_size: pageSize
-    }
-
-    resolvedSchoolsTableItems.value = {
-      results,
-      count,
-      pagination: {
-        count,
-        current_page: currentPage,
-        num_pages: numPages,
-        page_size: pageSize
-      }
-    }
-
-    return resolvedSchoolsTableItems.value
-  } catch (e) {
-    console.error('Error resolving hierarchy schools with backend pagination:', e)
-    resolvedSchoolsTableItems.value = {
-      results: [],
-      count: 0,
-      pagination: {
-        count: 0,
-        current_page: 1,
-        num_pages: 1,
-        page_size: 10
-      }
-    }
-    return resolvedSchoolsTableItems.value
-  } finally {
-    loadingSchools.value = false
-  }
-}
-
 const educationalOrgsList = ref([])
 
-const governoratesList = computed(() => {
-  return educationalOrgsList.value
-    .filter(org => Number(org.company_level) === 30)
-    .map(org => ({
-      id: org.id,
-      name: org.name_ar || org.name || org.name_en || '',
-      name_ar: org.name_ar || org.name || '',
-      name_en: org.name_en || '',
-      branch_no: org.branch_no,
-      company_level: org.company_level,
-      fk_parent_organization: org.fk_parent_organization
-    }))
-})
-
-const directoratesList = computed(() => {
-  if (!step2FilterGovernorate.value) {
-    return educationalOrgsList.value
-      .filter(org => Number(org.company_level) === 40)
-      .map(org => ({
-        id: org.id,
-        name: org.name_ar || org.name || org.name_en || '',
-        name_ar: org.name_ar || org.name || '',
-        name_en: org.name_en || '',
-        branch_no: org.branch_no,
-        company_level: org.company_level,
-        fk_parent_organization: org.fk_parent_organization
-      }))
-  }
-  return educationalOrgsList.value
-    .filter(org => {
-      if (Number(org.company_level) !== 40) return false
-      const parentId = typeof org.fk_parent_organization === 'object' && org.fk_parent_organization !== null
-        ? org.fk_parent_organization.id
-        : org.fk_parent_organization
-      return Number(parentId) === Number(step2FilterGovernorate.value)
-    })
-    .map(org => ({
-      id: org.id,
-      name: org.name_ar || org.name || org.name_en || '',
-      name_ar: org.name_ar || org.name || '',
-      name_en: org.name_en || '',
-      branch_no: org.branch_no,
-      company_level: org.company_level,
-      fk_parent_organization: org.fk_parent_organization
-    }))
-})
-
-const allSchoolsList = ref([])
-const loadingGeoData = ref(false)
-const loadingDirectorates = ref(false)
-const loadingSchools = ref(false)
-// Wizard Form
 const dispatchForm = ref({
   title: '',
   dispatch_at: '',
@@ -1596,117 +282,55 @@ const dispatchForm = ref({
   notes: '',
 })
 
-// Dialogs
-const showLiveMonitorDialog = ref(false)
-const selectedMonitorDistribution = ref(null)
-const liveMonitorData = ref(null)
+const isSchoolTarget = computed(() => (selectedExam.value?.institution_type || filterExamInstitutionType.value || 'school') === 'school')
 
-const showPackagePreviewDialog = ref(false)
-const packageJsonSnippet = ref('')
+const filteredAvailableExams = computed(() =>
+  availableExams.value.filter(e => (e.institution_type || 'school') === filterExamInstitutionType.value)
+)
 
-const stepTitles = [
-  'اختيار الاختبار المعتمد',
-  'نطاق المؤسسات المستهدفة',
-  'جدول المواعيد والأمان',
-]
+const institutionTypeFilterTabs = computed(() => [
+  { value: 'school', label: 'المدارس', icon: 'mdi-school', count: availableExams.value.filter(e => (e.institution_type || 'school') === 'school').length },
+  { value: 'university', label: 'الجامعات', icon: 'mdi-town-hall', count: availableExams.value.filter(e => e.institution_type === 'university').length },
+  { value: 'institute', label: 'المعاهد', icon: 'mdi-tools', count: availableExams.value.filter(e => e.institution_type === 'institute').length },
+])
 
-function getPreDeterminedScopeTitle(exam) {
-  if (!exam) return '-'
-  if (exam.target_scope_level === 'governorate') return 'محافظات محددة'
-  if (exam.target_scope_level === 'directorate') return 'إدارات مديريات محددة'
-  if (exam.target_scope_level === 'school') return 'مؤسسات / مدارس محددة'
-  if (exam.governorate_name) return `محافظة ${exam.governorate_name}`
-  return 'نطاق شامل (كافة مدارس ومؤسسات الجمهورية)'
-}
-
-function getPreDeterminedScopeTargets(exam) {
-  if (!exam) return []
-  if (exam.target_scopes_data && exam.target_scopes_data.length > 0) {
-    return exam.target_scopes_data.map(s => s.target_name || s.name_ar || s.scope_level_display).filter(Boolean)
-  }
-  if (exam.governorate_name) return [exam.governorate_name]
-  if (exam.directorate_name) return [exam.directorate_name]
-  return []
-}
-
-function getExamActiveDistribution(exam) {
-  if (!exam) return null
-  const activeStatuses = ['scheduled', 'dispatched', 'accessible', 'in_progress']
-  if (exam.active_distribution && activeStatuses.includes(exam.active_distribution.status)) {
-    return exam.active_distribution
-  }
-  const found = distributionsList.value.find(d => 
-    (d.exam === exam.id || d.exam_id === exam.id) && activeStatuses.includes(d.status)
-  )
-  if (found) {
-    return {
-      id: found.id,
-      title: found.title,
-      status: found.status,
-      status_display: getStatusLabel(found.status)
-    }
-  }
-  return null
-}
-
-function openLiveMonitorFromActiveDist(activeDist) {
-  if (!activeDist) return
-  const targetDist = distributionsList.value.find(d => d.id === activeDist.id) || {
-    id: activeDist.id,
-    title: activeDist.title,
-    status: activeDist.status,
-    exam_unique_code: selectedExam.value?.uniqueCode || selectedExam.value?.unique_code
-  }
-  openLiveMonitor(targetDist)
-}
-
-// Main Table Headers for custom-data-table
-const tableHeaders = [
-  { title: 'مهمة التوزيع والاختبار', key: 'title', sortable: true },
-  { title: 'نوع المؤسسة', key: 'institution_type', sortable: true },
-  { title: 'المستوى المستهدف', key: 'target_level', sortable: true },
-  { title: 'تقدم استلام المؤسسات', key: 'targeted_schools_count', sortable: true },
-  { title: 'نافذة الإتاحة والامتحان', key: 'accessible_from', sortable: true },
-  { title: 'نمط التسليم', key: 'delivery_mode', sortable: false },
-  { title: 'الحالة', key: 'status', sortable: true },
-]
-
-// Wizard Step 1: Exams Table Headers
 const wizardExamHeaders = [
   { title: 'تحديد', key: 'select', sortable: false, width: '90px', align: 'center' },
-  { title: 'رمز الاختبار', key: 'unique_code', sortable: true, width: '130px' },
-  { title: 'عنوان الاختبار المعتمد', key: 'title', sortable: true },
-  { title: 'نوع المؤسسة', key: 'institution_type', sortable: true, width: '110px' },
-  { title: 'المادة', key: 'subject_name', sortable: true, width: '140px' },
-  { title: 'العام الدراسي', key: 'year_name', sortable: true, width: '120px' },
-  { title: 'نطاق الاستهداف', key: 'target_scope_level', sortable: true, width: '140px' },
-  { title: 'النماذج والأسئلة', key: 'exam_details', sortable: false, width: '150px' },
-  { title: 'حالة التوزيع', key: 'distribution_status', sortable: false, width: '160px' },
+  { title: 'الاختبار المعتمد', key: 'title', sortable: true },
+  { title: 'المادة والعام', key: 'subject_name', sortable: true, width: '155px' },
+  { title: 'النطاق والتفاصيل', key: 'target_scope_level', sortable: false, width: '140px' },
+  { title: 'حالة التوزيع', key: 'distribution_status', sortable: false, width: '115px' },
 ]
 
-// Wizard Step 2: Secondary Table Headers for resolved schools in Step 2
+const wizardExamsTableItems = computed(() => ({
+  results: filteredAvailableExams.value,
+  count: filteredAvailableExams.value.length,
+  pagination: { count: filteredAvailableExams.value.length, current_page: 1, num_pages: 1 },
+}))
+
 const schoolTableHeaders = computed(() => {
-  const headers = [
-    { title: '#', key: 'index', sortable: false, width: '60px', align: 'center' },
-    {
-      title: isSchoolTarget.value ? 'اسم المدرسة' : 'اسم المعهد / الجامعة',
-      key: 'name_ar',
-      sortable: true
-    },
-    { title: 'رقم الفرع (Branch No)', key: 'branch_no', sortable: true, width: '160px' },
-    { title: 'المحافظة', key: 'governorate', sortable: true, width: '180px' },
+  const cols = [
+    { title: isSchoolTarget.value ? 'اسم المدرسة' : 'اسم المعهد / الجامعة', key: 'name_ar', sortable: true },
+    { title: 'رقم الفرع', key: 'branch_no', sortable: true, width: '130px' },
+    { title: 'المحافظة', key: 'governorate', sortable: true, width: '150px' },
   ]
-
-  if (isSchoolTarget.value) {
-    headers.push({ title: 'المديرية', key: 'directorate', sortable: true, width: '180px' })
-  }
-
-  headers.push({ title: 'حالة الجاهزية', key: 'status', sortable: false, width: '150px' })
-
-  return headers
+  if (isSchoolTarget.value) cols.push({ title: 'المديرية', key: 'directorate', sortable: true, width: '150px' })
+  cols.push({ title: 'حالة الجاهزية', key: 'status', sortable: false, width: '130px' })
+  return cols
 })
 
-// Secondary Table Headers for Live Monitor Dialog
+const resolvedSchoolsPagination = ref({ count: 0, current_page: 1, num_pages: 1, page_size: 10 })
+const resolvedSchoolsTableItems = ref({ results: [], count: 0, pagination: { count: 0, current_page: 1, num_pages: 1, page_size: 10 } })
+
+const tableHeaders = [
+  { title: 'المهمة والاختبار', key: 'title', sortable: true },
+  { title: 'القطاع', key: 'institution_type', sortable: true, width: '85px' },
+  { title: 'المستوى', key: 'target_level', sortable: true, width: '115px' },
+  { title: 'تقدم الاستلام', key: 'targeted_schools_count', sortable: true, width: '140px' },
+  { title: 'الإتاحة والامتحان', key: 'accessible_from', sortable: true, width: '150px' },
+  { title: 'الحالة', key: 'status', sortable: true, width: '105px' },
+]
+
 const liveMonitorHeaders = [
   { title: 'المدرسة المستهدفة', key: 'school_name_ar', sortable: true },
   { title: 'كود الفرع', key: 'school_branch_no', sortable: true },
@@ -1719,69 +343,61 @@ const liveMonitorHeaders = [
   { title: 'رفع النتائج', key: 'results_synced_back', sortable: true },
 ]
 
-const filteredDistributions = computed(() => {
-  let list = distributionsList.value
-  if (filterInstitutionType.value) {
-    list = list.filter(d => {
-      const type = d.institution_type || d.target_system || d.exam?.institution_type || 'school'
-      return type === filterInstitutionType.value
-    })
-  }
-  if (filterTargetLevel.value) {
-    list = list.filter(d => d.target_level === filterTargetLevel.value)
-  }
-  if (filterStatus.value) {
-    list = list.filter(d => d.status === filterStatus.value)
-  }
-  return list
-})
+const filteredDistributions = computed(() =>
+  distributionsList.value.filter(d => {
+    const instType = d.institution_type || d.target_system || d.exam?.institution_type || 'school'
+    if (filterInstitutionType.value && instType !== filterInstitutionType.value) return false
+    if (filterTargetLevel.value && d.target_level !== filterTargetLevel.value) return false
+    if (filterStatus.value && d.status !== filterStatus.value) return false
+    return true
+  })
+)
 
-function getInstType(item) {
-  return item.institution_type || item.target_system || item.exam?.institution_type || 'school'
-}
-
-function getInstTypeLabel(item) {
-  const type = getInstType(item)
-  if (type === 'university') return 'جامعات'
-  if (type === 'institute') return 'معاهد'
-  return 'مدارس'
-}
-
-function getInstTypeColor(item) {
-  const type = getInstType(item)
-  if (type === 'university') return 'indigo'
-  if (type === 'institute') return 'amber-darken-3'
-  return 'teal'
-}
-
-function getInstTypeIcon(item) {
-  const type = getInstType(item)
-  if (type === 'university') return 'mdi-town-hall'
-  if (type === 'institute') return 'mdi-tools'
-  return 'mdi-school-outline'
-}
-
-// Items object format compatible with custom-data-table
 const tableItems = computed(() => ({
   results: filteredDistributions.value,
   count: filteredDistributions.value.length,
-  pagination: {
-    count: filteredDistributions.value.length,
-    current_page: 1,
-    num_pages: 1,
-  }
+  pagination: { count: filteredDistributions.value.length, current_page: 1, num_pages: 1 },
 }))
 
+const governoratesList = computed(() =>
+  educationalOrgsList.value
+    .filter(org => Number(org.company_level) === 30)
+    .map(org => ({ id: org.id, name: org.name_ar || org.name || org.name_en || '', name_ar: org.name_ar || org.name || '' }))
+)
+
+const directoratesList = computed(() =>
+  educationalOrgsList.value
+    .filter(org => {
+      if (Number(org.company_level) !== 40) return false
+      if (!step2FilterGovernorate.value) return true
+      const pid = typeof org.fk_parent_organization === 'object' ? org.fk_parent_organization?.id : org.fk_parent_organization
+      return Number(pid) === Number(step2FilterGovernorate.value)
+    })
+    .map(org => ({ id: org.id, name: org.name_ar || org.name || org.name_en || '', name_ar: org.name_ar || org.name || '' }))
+)
+
+// Dialog States
+const showLiveMonitorDialog = ref(false)
+const selectedMonitorDistribution = ref(null)
+const liveMonitorData = ref(null)
 const liveMonitorSearchQuery = ref('')
 const liveMonitorFilterStatus = ref('all')
+const showSimulatorPanel = ref(false)
+const simulatorResult = ref(null)
+const simulating = ref(false)
+const simulatorForm = ref({ school_id: null, action_type: 'full_sync', printed_booklets: 120, printed_sheets: 120, attended_students: 118, sync_results: false })
+const showForceUnlockDialog = ref(false)
+const distributionToUnlock = ref(null)
+const unlocking = ref(false)
+const showCancelDialog = ref(false)
+const distributionToCancel = ref(null)
+const cancelReason = ref('')
+const cancelling = ref(false)
 
-const filteredLiveMonitorSchools = computed(() => {
+const liveMonitorSchoolsTableItems = computed(() => {
   let list = liveMonitorData.value?.schools || []
-  if (liveMonitorFilterStatus.value === 'received') {
-    list = list.filter(s => s.is_received)
-  } else if (liveMonitorFilterStatus.value === 'pending') {
-    list = list.filter(s => !s.is_received)
-  }
+  if (liveMonitorFilterStatus.value === 'received') list = list.filter(s => s.is_received)
+  else if (liveMonitorFilterStatus.value === 'pending') list = list.filter(s => !s.is_received)
   if (liveMonitorSearchQuery.value) {
     const q = liveMonitorSearchQuery.value.toLowerCase().trim()
     list = list.filter(s =>
@@ -1790,67 +406,172 @@ const filteredLiveMonitorSchools = computed(() => {
       (s.governorate_name && s.governorate_name.toLowerCase().includes(q))
     )
   }
-  return list
+  return { results: list, count: list.length, pagination: { count: list.length, current_page: 1, num_pages: 1 } }
 })
 
-const liveMonitorSchoolsTableItems = computed(() => ({
-  results: filteredLiveMonitorSchools.value,
-  count: filteredLiveMonitorSchools.value.length,
-  pagination: {
-    count: filteredLiveMonitorSchools.value.length,
-    current_page: 1,
-    num_pages: 1,
-  }
-}))
+// Stepper Status Helpers (Identical visual contract to ExamCreateView)
+const isExamReady = computed(() => Boolean(selectedExam.value) && !getExamActiveDistribution(selectedExam.value))
 
-const totalTargetedSchoolsCount = computed(() => {
-  return distributionsList.value.reduce((acc, cur) => acc + (cur.targeted_schools_count || 0), 0)
+function getStepStatus(sVal) {
+  if (sVal === 1) {
+    if (currentStep.value === 1) {
+      if (validatedStep1Once.value && !isExamReady.value) return { type: 'error', text: 'يرجى اختيار اختبار جاهز' }
+      return { type: 'active', text: isExamReady.value ? 'تم التحديد (جاهز)' : 'اختر الاختبار المعتمد' }
+    }
+    return isExamReady.value ? { type: 'completed', text: 'تم اختيار الاختبار' } : { type: 'pending', text: 'في الانتظار' }
+  }
+  if (sVal === 2) {
+    if (currentStep.value === 2) return { type: 'active', text: `${totalResolvedSchoolsCount.value} مؤسسة محصورة` }
+    if (currentStep.value > 2 && isExamReady.value && totalResolvedSchoolsCount.value > 0) return { type: 'completed', text: `${totalResolvedSchoolsCount.value} مؤسسة جاهزة` }
+    return { type: 'pending', text: 'في الانتظار' }
+  }
+  if (sVal === 3) {
+    if (currentStep.value === 3) return { type: 'active', text: 'ضبط المواعيد والأمان' }
+    if (currentStep.value > 3 && isExamReady.value) return { type: 'completed', text: 'جاهز للاعتماد' }
+    return { type: 'pending', text: 'في الانتظار' }
+  }
+  if (currentStep.value === 4) return { type: 'active', text: `${distributionsList.value.length} مهمة مسجلة` }
+  return { type: 'pending', text: `${distributionsList.value.length} مهمة` }
+}
+
+function getStepNodeClasses(sVal) {
+  const status = getStepStatus(sVal).type
+  return { 'is-active': status === 'active', 'is-completed': status === 'completed', 'is-error': status === 'error', 'is-pending': status === 'pending' }
+}
+
+function notify(message, type = 'success', title = '') {
+  if (proxy?.$snack) {
+    proxy.$snack(type === 'error' ? 'error' : (type === 'warning' ? 'warning' : 'add'), { message })
+  } else if (proxy?.$alert) {
+    proxy.$alert(type === 'error' ? 'errorData' : type, { title: title || 'توزيع الاختبارات', message })
+  }
+}
+
+function handleStepClick(stepVal) {
+  if (stepVal === 4) {
+    goToRegistryStep()
+    return
+  }
+  if (stepVal === 1) {
+    currentStep.value = 1
+    return
+  }
+  if (stepVal === 2) {
+    validatedStep1Once.value = true
+    if (!isExamReady.value) {
+      notify('يرجى اختيار اختبار معتمد غير مجدول مسبقاً للمتابعة.', 'warning')
+      return
+    }
+    currentStep.value = 2
+    return
+  }
+  if (stepVal === 3) {
+    validatedStep1Once.value = true
+    if (!isExamReady.value) {
+      notify('يرجى اختيار اختبار معتمد أولاً.', 'warning')
+      return
+    }
+    if (totalResolvedSchoolsCount.value === 0) {
+      notify('لا توجد مؤسسات محصورة ضمن النطاق المحدد حالياً.', 'warning')
+      return
+    }
+    currentStep.value = 3
+  }
+}
+
+function nextStep() {
+  handleStepClick(currentStep.value + 1)
+}
+
+function prevStep() {
+  if (currentStep.value === 4 && !isExamReady.value) {
+    currentStep.value = 1
+    return
+  }
+  if (currentStep.value > 1) currentStep.value -= 1
+}
+
+function goToRegistryStep() {
+  currentStep.value = 4
+  getData()
+}
+
+async function startNewDispatchFlow() {
+  validatedStep1Once.value = false
+  activeStep3Section.value = 1
+  currentStep.value = 1
+  if (availableExams.value.length === 0) await loadAuxiliaryData()
+  const typed = availableExams.value.filter(e => (e.institution_type || 'school') === filterExamInstitutionType.value)
+  const ready = typed.find(e => !getExamActiveDistribution(e)) || typed[0] || null
+  if (ready) selectExam(ready)
+  else {
+    selectedExam.value = null
+    dispatchForm.value.title = ''
+  }
+}
+
+function onUpdateDispatchField({ key, value }) {
+  dispatchForm.value[key] = value
+}
+
+function onUpdateSimulatorField({ key, value }) {
+  simulatorForm.value[key] = value
+}
+
+// Lifecycle & Watchers
+watch(filterExamInstitutionType, (newType) => {
+  const matching = availableExams.value.filter(e => (e.institution_type || 'school') === newType)
+  if (matching.length > 0) {
+    const firstReady = matching.find(e => !getExamActiveDistribution(e)) || matching[0]
+    if (!selectedExam.value || (selectedExam.value.institution_type || 'school') !== newType) {
+      selectExam(firstReady)
+    }
+  } else {
+    selectedExam.value = null
+    dispatchForm.value.title = ''
+  }
 })
 
 onMounted(async () => {
   initDefaultTimings()
-  // Note: custom-data-table automatically triggers initial getData() on mount
-  await Promise.all([loadAuxiliaryData(), loadEducationalHierarchy()])
+  await Promise.all([loadAuxiliaryData(), loadEducationalHierarchy(), getData()])
   const preselectId = route.query?.examId ? Number(route.query.examId) : null
   if (preselectId) {
     const matched = availableExams.value.find(e => Number(e.id) === preselectId)
     if (matched) {
       filterExamInstitutionType.value = matched.institution_type || 'school'
-      currentTab.value = 'wizard'
       currentStep.value = 1
       selectExam(matched)
+      return
     }
   }
+  const typed = availableExams.value.filter(e => (e.institution_type || 'school') === filterExamInstitutionType.value)
+  const firstReady = typed.find(e => !getExamActiveDistribution(e)) || typed[0] || null
+  if (firstReady) selectExam(firstReady)
 })
+
+// API & Business Logic
+async function getWizardExamsData() {
+  return wizardExamsTableItems.value
+}
 
 function initDefaultTimings() {
   const now = new Date()
   const pad = (n) => String(n).padStart(2, '0')
-  const toLocalISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-
-  const dispatchTime = new Date(now.getTime() + 10 * 60000) // بعد 10 دقائق
-  const accessibleTime = new Date(now.getTime() + 60 * 60000) // بعد ساعة للطباعة
-  const examStartTime = new Date(now.getTime() + 90 * 60000) // بعد ساعة ونصف
-  const examEndTime = new Date(now.getTime() + 210 * 60000) // بعد 3 ساعات ونصف
-
-  dispatchForm.value.dispatch_at = toLocalISO(dispatchTime)
-  dispatchForm.value.accessible_from = toLocalISO(accessibleTime)
-  dispatchForm.value.exam_start_at = toLocalISO(examStartTime)
-  dispatchForm.value.exam_end_at = toLocalISO(examEndTime)
+  const toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  dispatchForm.value.dispatch_at = toISO(new Date(now.getTime() + 10 * 60000))
+  dispatchForm.value.accessible_from = toISO(new Date(now.getTime() + 60 * 60000))
+  dispatchForm.value.exam_start_at = toISO(new Date(now.getTime() + 90 * 60000))
+  dispatchForm.value.exam_end_at = toISO(new Date(now.getTime() + 210 * 60000))
 }
 
-// Standard getData function used by custom-data-table
 async function getData(tableParams = null) {
   loading.value = true
   try {
-    let queryParams = {}
-    if (tableParams && tableParams.params) {
-      queryParams = { ...tableParams.params }
-    }
+    const queryParams = tableParams?.params ? { ...tableParams.params } : {}
     if (filterInstitutionType.value) queryParams.institution_type = filterInstitutionType.value
     if (filterTargetLevel.value) queryParams.target_level = filterTargetLevel.value
     if (filterStatus.value) queryParams.status = filterStatus.value
-
     const distData = await examsService.getDistributions(queryParams)
     distributionsList.value = distData.results || distData || []
     return tableItems.value
@@ -1863,109 +584,25 @@ async function getData(tableParams = null) {
 }
 
 async function loadAuxiliaryData() {
+  loadingExams.value = true
   try {
-    const examsRes = await examsService.getArchivedExams({
-      limit: 100,
-      page_size: 100,
-      creation_mode: 'bank_generated',
-      is_approved: 'true',
-    })
+    const examsRes = await examsService.getArchivedExams({ limit: 100, page_size: 100, creation_mode: 'bank_generated', is_approved: 'true' })
     const rawList = examsRes.results || examsRes || []
-    // بوابة الحوكمة: شاشة التوزيع مخصصة لاختبارات بنك الأسئلة المعتمدة فقط (النماذج الجاهزة تنتقل مباشرة للطباعة)
-    availableExams.value = rawList.filter(
-      e => (e.is_approved === true || e.isApproved === true) && (e.creation_mode || 'bank_generated') === 'bank_generated'
-    )
+    availableExams.value = rawList.filter(e => (e.is_approved === true || e.isApproved === true) && (e.creation_mode || 'bank_generated') === 'bank_generated')
   } catch (err) {
-    console.error('Error loading auxiliary data:', err)
+    console.error('Error loading approved exams:', err)
+  } finally {
+    loadingExams.value = false
   }
 }
 
 async function loadEducationalHierarchy() {
-  loadingGeoData.value = true
   try {
     const res = await examsService.getEducationalHierarchy()
     const data = res?.data || res?.results || (Array.isArray(res) ? res : [])
     educationalOrgsList.value = Array.isArray(data) ? data : []
   } catch (err) {
     console.error('Error loading educational hierarchy:', err)
-  } finally {
-    loadingGeoData.value = false
-  }
-}
-
-async function loadOrganizations(params = {}) {
-  const instType = selectedExam.value?.institution_type || filterExamInstitutionType.value || 'school'
-  if (instType === 'school' && (!params.governorate || !params.directorate)) {
-    allSchoolsList.value = []
-    return
-  }
-  if ((instType === 'university' || instType === 'institute') && !params.governorate) {
-    allSchoolsList.value = []
-    return
-  }
-
-  loadingSchools.value = true
-  try {
-    const filters = [{ field: 'is_deleted', value: false }]
-    if (instType === 'school') {
-      filters.push({ field: 'company_level', operation: 'in', value: [50, 60] })
-      if (params.directorate) filters.push({ field: 'fk_parent_organization', value: params.directorate })
-    } else {
-      filters.push({
-        field: 'type_of_main_system',
-        value: instType === 'university'
-          ? 'access-login-role-university-management-system'
-          : 'access-login-role-institute',
-      })
-      if (params.governorate) filters.push({ field: 'fk_parent_organization', value: params.governorate })
-    }
-    const res = await api.post('api/common/branch/filter/', { filters })
-    const data = res.data?.data || res.data?.results || res.data || []
-    allSchoolsList.value = Array.isArray(data) ? data : []
-  } catch (err) {
-    console.error('Error loading organizations:', err)
-    allSchoolsList.value = []
-  } finally {
-    loadingSchools.value = false
-  }
-}
-
-function applyFilters() {
-  return getData()
-}
-
-function resetFilters() {
-  filterInstitutionType.value = null
-  filterTargetLevel.value = null
-  filterStatus.value = null
-  return getData()
-}
-
-function onInstitutionTypeFilterChange() {
-  return getData()
-}
-
-async function openNewDispatchWizard() {
-  currentTab.value = 'wizard'
-  currentStep.value = 1
-  if (availableExams.value.length === 0) {
-    loading.value = true
-    await loadAuxiliaryData()
-    loading.value = false
-  }
-  filterExamInstitutionType.value = filterInstitutionType.value || 'school'
-  const targetType = filterExamInstitutionType.value
-  const typedExams = availableExams.value.filter(e => (e.institution_type || 'school') === targetType)
-  const firstNonActive = typedExams.find(e => !getExamActiveDistribution(e)) || typedExams[0] || null
-  selectedExam.value = firstNonActive
-  if (selectedExam.value) {
-    selectExam(selectedExam.value)
-  } else {
-    dispatchForm.value.title = ''
-    selectedTargetLevel.value = 'ministry'
-    selectedOrgIds.value = []
-    schoolSearchQuery.value = ''
-    fetchResolvedSchools()
   }
 }
 
@@ -1974,20 +611,14 @@ function selectExam(exam) {
   dispatchForm.value.title = `تصدير اختبار: ${exam.title}`
   step2FilterGovernorate.value = null
   step2FilterDirectorate.value = null
-  schoolSearchQuery.value = ''
 
-  // استخراج وتطبيق نطاق الاستهداف المعتمد مسبقاً للاختبار مباشرة
   if (exam.target_scope_level && exam.target_scope_level !== 'all') {
     selectedTargetLevel.value = exam.target_scope_level
     const scopes = exam.target_scopes_data || []
     if (scopes.length > 0) {
-      if (exam.target_scope_level === 'governorate') {
-        selectedOrgIds.value = scopes.filter(s => s.governorate).map(s => s.governorate)
-      } else if (exam.target_scope_level === 'directorate') {
-        selectedOrgIds.value = scopes.filter(s => s.directorate).map(s => s.directorate)
-      } else if (exam.target_scope_level === 'school') {
-        selectedOrgIds.value = scopes.filter(s => s.organization).map(s => s.organization)
-      }
+      if (exam.target_scope_level === 'governorate') selectedOrgIds.value = scopes.filter(s => s.governorate).map(s => s.governorate)
+      else if (exam.target_scope_level === 'directorate') selectedOrgIds.value = scopes.filter(s => s.directorate).map(s => s.directorate)
+      else if (exam.target_scope_level === 'school') selectedOrgIds.value = scopes.filter(s => s.organization).map(s => s.organization)
     } else if (exam.governorate) {
       selectedTargetLevel.value = 'governorate'
       selectedOrgIds.value = [exam.governorate]
@@ -2004,17 +635,70 @@ function selectExam(exam) {
     selectedTargetLevel.value = 'ministry'
     selectedOrgIds.value = []
   }
-  fetchResolvedSchools()
+  getResolvedSchoolsData({ page: 1 })
 }
 
-async function fetchResolvedSchools() {
-  return getResolvedSchoolsData({ page: 1 })
+function resetStep2Filters() {
+  step2FilterGovernorate.value = null
+  step2FilterDirectorate.value = null
+  getResolvedSchoolsData({ page: 1 })
+}
+
+async function getResolvedSchoolsData(tableParams = null) {
+  loadingSchools.value = true
+  try {
+    const p = tableParams?.params || tableParams || {}
+    const page = Number(p.page) || 1
+    const pageSize = Number(p.page_size || p.limit || p.itemsPerPage) || resolvedSchoolsPagination.value.page_size || 10
+    const payload = {
+      target_level: selectedTargetLevel.value || 'ministry',
+      selected_org_ids: selectedOrgIds.value || [],
+      institution_type: selectedExam.value?.institution_type || filterExamInstitutionType.value || 'school',
+      page,
+      page_size: pageSize,
+      limit: pageSize,
+    }
+    if (selectedExam.value?.id) payload.exam_id = selectedExam.value.id
+    if (step2FilterGovernorate.value) payload.filter_governorate = step2FilterGovernorate.value
+    if (isSchoolTarget.value && step2FilterDirectorate.value) payload.filter_directorate = step2FilterDirectorate.value
+
+    const res = await examsService.resolveDistributionHierarchy(payload)
+    const results = res?.results || res?.schools || (Array.isArray(res) ? res : [])
+    const count = res?.count ?? res?.total_schools ?? results.length
+    const numPages = res?.num_pages ?? Math.max(1, Math.ceil(count / pageSize))
+    const currentPage = res?.current_page ?? page
+
+    resolvedSchools.value = results
+    totalResolvedSchoolsCount.value = count
+    if (Array.isArray(res?.all_school_ids)) allResolvedSchoolIds.value = res.all_school_ids
+    else if (results.length > 0) allResolvedSchoolIds.value = results.map(s => s.id)
+
+    resolvedSchoolsPagination.value = { count, current_page: currentPage, num_pages: numPages, page_size: pageSize }
+    resolvedSchoolsTableItems.value = { results, count, pagination: { count, current_page: currentPage, num_pages: numPages, page_size: pageSize } }
+    return resolvedSchoolsTableItems.value
+  } catch (err) {
+    console.error('Error resolving target hierarchy:', err)
+    resolvedSchoolsTableItems.value = { results: [], count: 0, pagination: { count: 0, current_page: 1, num_pages: 1, page_size: 10 } }
+    return resolvedSchoolsTableItems.value
+  } finally {
+    loadingSchools.value = false
+  }
+}
+
+function applyFilters() {
+  return getData()
+}
+
+function resetFilters() {
+  filterInstitutionType.value = null
+  filterTargetLevel.value = null
+  filterStatus.value = null
+  return getData()
 }
 
 async function submitDispatch() {
   if (!selectedExam.value) return
   saving.value = true
-
   try {
     const payload = {
       exam_id: selectedExam.value.id,
@@ -2029,148 +713,85 @@ async function submitDispatch() {
       is_encrypted: dispatchForm.value.is_encrypted,
       auto_unlock: dispatchForm.value.auto_unlock,
       notes: dispatchForm.value.notes,
-      selected_school_ids: allResolvedSchoolIds.value.length > 0 ? allResolvedSchoolIds.value : resolvedSchools.value.map(s => s.id)
+      selected_school_ids: allResolvedSchoolIds.value.length > 0 ? allResolvedSchoolIds.value : resolvedSchools.value.map(s => s.id),
     }
-
     const dispatchedExamId = selectedExam.value.id
     await examsService.createDispatch(payload)
     await getData()
-    currentTab.value = 'list'
-    showNotification('تمت جدولة التوزيع بنجاح — انتقل الاختبار الآن تلقائياً إلى «طباعة أوراق الاختبار والإجابة».', 'success', 'mdi-check-circle')
+    currentStep.value = 4
+    notify('تمت جدولة التوزيع بنجاح — انتقل الاختبار تلقائياً إلى مركز الطباعة والمظاريف.', 'success')
     router.push({ path: '/omr-print-registry', query: { examId: dispatchedExamId } })
   } catch (err) {
     console.error('Error creating dispatch:', err)
-    const msg = err.response?.data?.message || err.message || 'فشل جدولة مهمة التوزيع'
-    showNotification(msg, 'error', 'mdi-alert-circle')
+    notify(err.response?.data?.message || err.message || 'فشل جدولة مهمة التوزيع', 'error')
   } finally {
     saving.value = false
   }
 }
 
+function applyTimingPreset(type) {
+  const now = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  const toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  if (type === 'now') {
+    dispatchForm.value.dispatch_at = toISO(now)
+    dispatchForm.value.accessible_from = toISO(now)
+    dispatchForm.value.exam_start_at = toISO(new Date(now.getTime() + 5 * 60000))
+    dispatchForm.value.exam_end_at = toISO(new Date(now.getTime() + 125 * 60000))
+  } else if (type === '2hours') {
+    dispatchForm.value.dispatch_at = toISO(now)
+    dispatchForm.value.accessible_from = toISO(new Date(now.getTime() + 60 * 60000))
+    dispatchForm.value.exam_start_at = toISO(new Date(now.getTime() + 120 * 60000))
+    dispatchForm.value.exam_end_at = toISO(new Date(now.getTime() + 240 * 60000))
+  } else if (type === 'tomorrow_morning') {
+    const tomorrow = new Date(now)
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    const dispatchTime = new Date(now)
+    dispatchTime.setHours(22, 0, 0, 0)
+    const accessibleTime = new Date(tomorrow)
+    accessibleTime.setHours(7, 0, 0, 0)
+    const examStart = new Date(tomorrow)
+    examStart.setHours(8, 0, 0, 0)
+    const examEnd = new Date(tomorrow)
+    examEnd.setHours(10, 0, 0, 0)
+    dispatchForm.value.dispatch_at = toISO(dispatchTime)
+    dispatchForm.value.accessible_from = toISO(accessibleTime)
+    dispatchForm.value.exam_start_at = toISO(examStart)
+    dispatchForm.value.exam_end_at = toISO(examEnd)
+  }
+}
+
+// Live Monitor, Force Unlock & Cancel Actions
 async function openLiveMonitor(item) {
   selectedMonitorDistribution.value = item
   showLiveMonitorDialog.value = true
   await refreshLiveMonitor()
 }
 
+function openLiveMonitorFromActiveDist(activeDist) {
+  if (!activeDist) return
+  const target = distributionsList.value.find(d => d.id === activeDist.id) || {
+    id: activeDist.id,
+    title: activeDist.title,
+    status: activeDist.status,
+    exam_unique_code: selectedExam.value?.uniqueCode || selectedExam.value?.unique_code,
+  }
+  openLiveMonitor(target)
+}
+
 async function refreshLiveMonitor() {
   if (!selectedMonitorDistribution.value) return liveMonitorSchoolsTableItems.value
   try {
-    const res = await examsService.getDistributionLiveStatus(selectedMonitorDistribution.value.id)
-    liveMonitorData.value = res
-    return liveMonitorSchoolsTableItems.value
+    liveMonitorData.value = await examsService.getDistributionLiveStatus(selectedMonitorDistribution.value.id)
   } catch (err) {
-    console.error('Error loading live status:', err)
-    return liveMonitorSchoolsTableItems.value
+    console.error('Error loading live monitor:', err)
   }
+  return liveMonitorSchoolsTableItems.value
 }
-
-function previewPackageJson(item) {
-  const snippet = {
-    dispatch_id: item.id,
-    exam_title: item.exam_title,
-    exam_unique_code: item.exam_unique_code,
-    timing: {
-      dispatch_at: item.dispatch_at,
-      accessible_from: item.accessible_from,
-      exam_start_at: item.exam_start_at,
-      exam_end_at: item.exam_end_at,
-      is_locked: item.status === 'scheduled'
-    },
-    sample_api_call: `GET /api/exams/distributions/export-package/?branch_no=50001`,
-    models_sample: [
-      {
-        version_code: "A",
-        total_questions: 40,
-        omr_spec: "A4_40Q_STANDARD"
-      }
-    ]
-  }
-  packageJsonSnippet.value = JSON.stringify(snippet, null, 2)
-  showPackagePreviewDialog.value = true
-}
-
-// Quick Timing Presets
-function applyTimingPreset(type) {
-  const now = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
-  const toLocalISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-
-  if (type === 'now') {
-    dispatchForm.value.dispatch_at = toLocalISO(now)
-    dispatchForm.value.accessible_from = toLocalISO(now)
-    dispatchForm.value.exam_start_at = toLocalISO(new Date(now.getTime() + 5 * 60000))
-    dispatchForm.value.exam_end_at = toLocalISO(new Date(now.getTime() + 125 * 60000))
-  } else if (type === '2hours') {
-    dispatchForm.value.dispatch_at = toLocalISO(now)
-    dispatchForm.value.accessible_from = toLocalISO(new Date(now.getTime() + 60 * 60000))
-    dispatchForm.value.exam_start_at = toLocalISO(new Date(now.getTime() + 120 * 60000))
-    dispatchForm.value.exam_end_at = toLocalISO(new Date(now.getTime() + 240 * 60000))
-  } else if (type === 'tomorrow_morning') {
-    const tomorrow = new Date(now)
-    tomorrow.setDate(tomorrow.getDate() + 1)
-
-    const dispatchTime = new Date(now)
-    dispatchTime.setHours(22, 0, 0, 0)
-
-    const accessibleTime = new Date(tomorrow)
-    accessibleTime.setHours(7, 0, 0, 0)
-
-    const examStart = new Date(tomorrow)
-    examStart.setHours(8, 0, 0, 0)
-
-    const examEnd = new Date(tomorrow)
-    examEnd.setHours(10, 0, 0, 0)
-
-    dispatchForm.value.dispatch_at = toLocalISO(dispatchTime)
-    dispatchForm.value.accessible_from = toLocalISO(accessibleTime)
-    dispatchForm.value.exam_start_at = toLocalISO(examStart)
-    dispatchForm.value.exam_end_at = toLocalISO(examEnd)
-  }
-}
-
-// Download Package File (Offline JSON Export)
-async function downloadPackageFile(item) {
-  try {
-    const res = await examsService.downloadDistributionPackage(item.id)
-    const pkg = res.package || res
-    const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `ExamPackage_${item.exam_unique_code || item.id}_${item.id}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-  } catch (err) {
-    console.error('Error downloading package file:', err)
-  }
-}
-
-// Emergency Force Unlock State & Methods
-const showForceUnlockDialog = ref(false)
-const distributionToUnlock = ref(null)
-const unlocking = ref(false)
 
 function promptForceUnlock(item) {
   distributionToUnlock.value = item
   showForceUnlockDialog.value = true
-}
-
-// Floating Feedback Snackbar State
-const snackbar = ref({
-  show: false,
-  text: '',
-  color: 'success',
-  icon: 'mdi-check-circle'
-})
-
-function showNotification(text, color = 'success', icon = 'mdi-check-circle') {
-  snackbar.value = {
-    show: true,
-    text,
-    color,
-    icon
-  }
 }
 
 async function confirmForceUnlock() {
@@ -2179,24 +800,16 @@ async function confirmForceUnlock() {
   try {
     await examsService.forceUnlockDistribution(distributionToUnlock.value.id)
     showForceUnlockDialog.value = false
-    showNotification('تم فك حجب الأسئلة بنجاح وإتاحتها للطباعة في المدارس فوراً', 'amber-darken-3', 'mdi-lock-open-check')
+    notify('تم فك حجب الأسئلة بنجاح وإتاحتها للطباعة فوراً.', 'success')
     await getData()
-    if (selectedMonitorDistribution.value && selectedMonitorDistribution.value.id === distributionToUnlock.value.id) {
-      await refreshLiveMonitor()
-    }
+    if (selectedMonitorDistribution.value?.id === distributionToUnlock.value.id) await refreshLiveMonitor()
   } catch (err) {
     console.error('Error in force unlock:', err)
-    showNotification('فشل فك الحجب: ' + (err.response?.data?.message || err.message), 'error', 'mdi-alert-circle')
+    notify(`فشل فك الحجب: ${err.response?.data?.message || err.message}`, 'error')
   } finally {
     unlocking.value = false
   }
 }
-
-// Cancel Dispatch State & Methods
-const showCancelDialog = ref(false)
-const distributionToCancel = ref(null)
-const cancelReason = ref('')
-const cancelling = ref(false)
 
 function promptCancelDispatch(item) {
   distributionToCancel.value = item
@@ -2210,31 +823,16 @@ async function confirmCancelDispatch() {
   try {
     await examsService.cancelDistribution(distributionToCancel.value.id, cancelReason.value)
     showCancelDialog.value = false
-    showNotification('تم إلغاء مهمة التوزيع وحجب الأسئلة بنجاح', 'error', 'mdi-close-circle')
+    notify('تم إلغاء مهمة التوزيع وحجب الأسئلة بنجاح.', 'success')
     await getData()
-    if (selectedMonitorDistribution.value && selectedMonitorDistribution.value.id === distributionToCancel.value.id) {
-      await refreshLiveMonitor()
-    }
+    if (selectedMonitorDistribution.value?.id === distributionToCancel.value.id) await refreshLiveMonitor()
   } catch (err) {
-    console.error('Error in cancel dispatch:', err)
-    showNotification('فشل إلغاء المهمة: ' + (err.response?.data?.message || err.message), 'error', 'mdi-alert-circle')
+    console.error('Error cancelling dispatch:', err)
+    notify(`فشل إلغاء المهمة: ${err.response?.data?.message || err.message}`, 'error')
   } finally {
     cancelling.value = false
   }
 }
-
-// School Interaction Simulator State & Methods
-const showSimulatorPanel = ref(false)
-const simulatorResult = ref(null)
-const simulatorForm = ref({
-  school_id: null,
-  action_type: 'full_sync',
-  printed_booklets: 120,
-  printed_sheets: 120,
-  attended_students: 118,
-  sync_results: false
-})
-const simulating = ref(false)
 
 async function runSimulator() {
   if (!selectedMonitorDistribution.value || !simulatorForm.value.school_id) return
@@ -2243,34 +841,26 @@ async function runSimulator() {
   try {
     const res = await examsService.simulateSchoolSync(selectedMonitorDistribution.value.id, simulatorForm.value)
     simulatorResult.value = res
-    showNotification(res.message || 'تمت محاكاة تفاعل المدرسة وتحديث لوحة المتابعة بنجاح', 'success', 'mdi-check-decagram')
+    notify(res.message || 'تمت محاكاة تفاعل المدرسة بنجاح.', 'success')
     await refreshLiveMonitor()
   } catch (err) {
-    console.error('Error in running simulator:', err)
-    showNotification('فشل تنفيذ المحاكاة: ' + (err.response?.data?.message || err.message), 'error', 'mdi-alert-circle')
+    console.error('Error running simulator:', err)
+    notify(`فشل تنفيذ المحاكاة: ${err.response?.data?.message || err.message}`, 'error')
   } finally {
     simulating.value = false
   }
 }
 
-// Export Live Monitor Data to CSV
 function exportLiveMonitorCsv() {
   if (!liveMonitorData.value?.schools?.length) return
-  const headers = ['اسم المدرسة', 'رقم الفرع', 'المحافظة', 'حالة الاستلام', 'وقت الاستلام', 'كراسات الأسئلة المطبوعة', 'أوراق OMR المطبوعة', 'الطلاب الحاضرين', 'إعادة رفع النتائج']
+  const headers = ['اسم المدرسة', 'رقم الفرع', 'المحافظة', 'حالة الاستلام', 'وقت الاستلام', 'كراسات الأسئلة', 'أوراق OMR', 'الطلاب الحاضرين', 'رفع النتائج']
   const rows = liveMonitorData.value.schools.map(s => [
-    `"${s.school_name_ar}"`,
-    `"${s.school_branch_no}"`,
-    `"${s.governorate_name}"`,
-    s.is_received ? 'مستلم' : 'بانتظار السحب',
-    s.received_at ? formatDateTime(s.received_at) : '-',
-    s.printed_booklets_count || 0,
-    s.printed_sheets_count || 0,
-    s.students_attended_count || 0,
-    s.results_synced_back ? 'نعم' : 'لا'
+    `"${s.school_name_ar}"`, `"${s.school_branch_no}"`, `"${s.governorate_name}"`,
+    s.is_received ? 'مستلم' : 'بانتظار السحب', s.received_at ? formatDateTime(s.received_at) : '-',
+    s.printed_booklets_count || 0, s.printed_sheets_count || 0, s.students_attended_count || 0, s.results_synced_back ? 'نعم' : 'لا',
   ])
-  const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n')
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
+  const csv = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n')
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
   const a = document.createElement('a')
   a.href = url
   a.download = `live_dispatch_monitor_${selectedMonitorDistribution.value?.id || 'report'}.csv`
@@ -2278,99 +868,52 @@ function exportLiveMonitorCsv() {
   URL.revokeObjectURL(url)
 }
 
-function formatDateTime(val) {
-  if (!val) return '-'
-  const d = new Date(val)
-  return d.toLocaleString('ar-YE', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
+// Formatting Helpers
+function getPreDeterminedScopeTitle(exam) {
+  if (!exam) return '-'
+  if (exam.target_scope_level === 'governorate') return 'محافظات محددة'
+  if (exam.target_scope_level === 'directorate') return 'إدارات مديريات محددة'
+  if (exam.target_scope_level === 'school') return 'مؤسسات / مدارس محددة'
+  if (exam.governorate_name) {
+    const gov = String(exam.governorate_name).trim()
+    if (gov.includes('جميع') || gov.includes('كل') || gov.startsWith('محافظة')) return gov
+    return `محافظة ${gov}`
+  }
+  return 'نطاق شامل (كافة مؤسسات الجمهورية)'
+}
+
+function getExamActiveDistribution(exam) {
+  if (!exam) return null
+  const activeStatuses = ['scheduled', 'dispatched', 'accessible', 'in_progress']
+  if (exam.active_distribution && activeStatuses.includes(exam.active_distribution.status)) return exam.active_distribution
+  const found = distributionsList.value.find(d => (d.exam === exam.id || d.exam_id === exam.id) && activeStatuses.includes(d.status))
+  return found ? { id: found.id, title: found.title, status: found.status, status_display: getStatusLabel(found.status) } : null
+}
+
+function getInstTypeLabel(item) {
+  const type = item.institution_type || item.target_system || item.exam?.institution_type || 'school'
+  if (type === 'university') return 'جامعات'
+  if (type === 'institute') return 'معاهد'
+  return 'مدارس'
 }
 
 function getLevelLabel(level) {
-  const map = {
-    ministry: 'الوزارة (شامل)',
-    governorate: 'المحافظات',
-    directorate: 'المديريات',
-    school: 'مدارس محددة',
-  }
-  return map[level] || level
-}
-
-function getLevelColor(level) {
-  const map = {
-    ministry: 'purple',
-    governorate: 'indigo',
-    directorate: 'teal',
-    school: 'blue',
-  }
-  return map[level] || 'grey'
-}
-
-function getLevelIcon(level) {
-  const map = {
-    ministry: 'mdi-city-variant',
-    governorate: 'mdi-map-marker-radius',
-    directorate: 'mdi-town-hall',
-    school: 'mdi-school',
-  }
-  return map[level] || 'mdi-circle'
+  return { ministry: 'الوزارة (شامل)', governorate: 'المحافظات', directorate: 'المديريات', school: 'مدارس محددة' }[level] || level
 }
 
 function getStatusLabel(status) {
-  const map = {
-    draft: 'مسودة',
-    scheduled: 'مجدول',
-    dispatched: 'تم الإرسال',
-    accessible: 'متاح للطباعة',
-    in_progress: 'جاري الاختبار',
-    completed: 'مكتمل',
-    cancelled: 'ملغي',
-  }
-  return map[status] || status
+  return { draft: 'مسودة', scheduled: 'مجدول', dispatched: 'تم الإرسال', accessible: 'متاح للطباعة', in_progress: 'جاري الاختبار', completed: 'مكتمل', cancelled: 'ملغي' }[status] || status
 }
 
 function getStatusColor(status) {
-  const map = {
-    draft: 'grey',
-    scheduled: 'amber',
-    dispatched: 'blue',
-    accessible: 'teal',
-    in_progress: 'indigo',
-    completed: 'emerald',
-    cancelled: 'red',
-  }
-  return map[status] || 'grey'
+  return { draft: 'secondary', scheduled: 'warning', dispatched: 'info', accessible: 'primary', in_progress: 'info', completed: 'success', cancelled: 'error' }[status] || 'secondary'
+}
+
+function formatDateTime(val) {
+  if (!val) return '-'
+  return new Date(val).toLocaleString('ar-YE', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 </script>
 
-<style scoped>
-.selected-card {
-  border-color: rgb(var(--v-theme-primary)) !important;
-  border-width: 2px !important;
-  background-color: rgba(var(--v-theme-primary), 0.04) !important;
-}
-
-.step-item {
-  opacity: 0.5;
-  transition: all 0.3s;
-}
-
-.step-item.step-active {
-  opacity: 1;
-}
-
-.step-item.step-done {
-  opacity: 0.9;
-}
-
-.hover-lift {
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.hover-lift:hover {
-  transform: translateY(-3px);
-}
+<style lang="scss" src="./styles/exam_create.scss">
 </style>

@@ -9,6 +9,8 @@ from rest_framework.decorators import action
 class SchoolUnitMVS(AllMVS):
     queryset = SchoolUnit.objects.select_related(
         'school_subject',
+        'class_subject__school_subject',
+        'class_subject__subject',
         'class_subject__class_track__level',
         'class_subject__class_track__track',
         'semester',

@@ -186,8 +186,9 @@ export const academicService = {
     async getSchoolUnits(params = {}) {
         try {
             const { data } = await api.get(`${BASE}school-units/all/`, { params })
-            const list = Array.isArray(data) ? data : (data?.results || [])
-            if (list.length > 0) return list
+            if (Array.isArray(data)) return data
+            if (Array.isArray(data?.data)) return data.data
+            if (Array.isArray(data?.results)) return data.results
         } catch (e) {
             console.warn("getSchoolUnits all endpoint fallback:", e)
         }
@@ -195,11 +196,36 @@ export const academicService = {
         return await fetchAllPages(`${BASE}school-units/${query}`)
     },
 
+    // Institute Units (وحدات المعاهد)
+    async getInstituteUnits(params = {}) {
+        try {
+            const { data } = await api.get(`${BASE}institutes/units/all/`, { params })
+            if (Array.isArray(data)) return data
+            if (Array.isArray(data?.data)) return data.data
+            if (Array.isArray(data?.results)) return data.results
+        } catch (e) {
+            console.warn("getInstituteUnits all endpoint fallback:", e)
+        }
+        const query = params && Object.keys(params).length ? '?' + new URLSearchParams(params).toString() : ''
+        return await fetchAllPages(`${BASE}institutes/units/${query}`)
+    },
+
     // Units (الوحدات)
     async getUnits(params = {}) {
         const isSchool = params.institution_type === 'school' || params.school_subject || params.class_track_id || params.class_track || params.stage_id || params.stage
         if (isSchool) {
             return await this.getSchoolUnits(params)
+        }
+        if (params.institution_type === 'institute' || params.institute_subject) {
+            return await this.getInstituteUnits(params)
+        }
+        try {
+            const { data } = await api.get(`${BASE}units/all/`, { params })
+            if (Array.isArray(data)) return data
+            if (Array.isArray(data?.data)) return data.data
+            if (Array.isArray(data?.results)) return data.results
+        } catch (e) {
+            console.warn("getUnits all endpoint fallback:", e)
         }
         const query = params && Object.keys(params).length ? '?' + new URLSearchParams(params).toString() : ''
         return await fetchAllPages(`${BASE}units/${query}`)

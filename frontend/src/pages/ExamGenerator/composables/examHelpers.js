@@ -23,16 +23,16 @@ export const difficultyLabel = (profile) => {
 }
 
 export const questionTypeLabel = (type) => {
-  if (!type) return 'اختيار من متعدد'
+  if (!type) return 'اختيار مفرد'
   const mapping = {
-    'Single Choice': 'اختيار من متعدد',
-    'single_choice': 'اختيار من متعدد',
-    'mcq': 'اختيار من متعدد',
+    'Single Choice': 'اختيار مفرد',
+    'single_choice': 'اختيار مفرد',
+    'mcq': 'اختيار مفرد',
     'True/False': 'صح وخطأ',
     'true_false': 'صح وخطأ',
     'tf': 'صح وخطأ',
-    'Multiple Choice': 'خيارات متعددة',
-    'multiple_choice': 'خيارات متعددة',
+    'Multiple Choice': 'اختيار متعدد',
+    'multiple_choice': 'اختيار متعدد',
     'Essay': 'مقالي',
     'essay': 'مقالي',
     'Fill in the Blanks': 'إكمال فراغات',

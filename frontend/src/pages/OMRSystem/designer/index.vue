@@ -111,6 +111,7 @@
         @duplicate="duplicateTemplate"
         @print="printDirect"
         @delete="deleteTemplateById"
+        @refresh="() => fetchSavedTemplates(true)"
       />
     </div>
 

@@ -34,59 +34,21 @@
           />
         </div>
 
-        <!-- Grouped Export Menu -->
-        <v-menu v-if="!previewOnly" location="bottom end" offset="6">
-          <template #activator="{ props: menuProps }">
-            <v-btn
-              v-bind="menuProps"
-              size="small"
-              variant="tonal"
-              color="indigo"
-              rounded="lg"
-              prepend-icon="mdi-download-outline"
-              append-icon="mdi-chevron-down"
-              class="font-weight-bold px-3 toolbar-action-btn"
-              :loading="exportingImage || exportingPdf"
-              :disabled="loading || !exam"
-            >
-              تصدير وتنزيل
-            </v-btn>
-          </template>
-          <v-card rounded="xl" elevation="8" class="border-subtle pa-2" min-width="250">
-            <v-list density="compact" class="pa-0 bg-transparent">
-              <v-list-item
-                rounded="lg"
-                :disabled="loading || !exam || exportingImage || exportingPdf"
-                @click="exportPdf"
-              >
-                <template #prepend>
-                  <v-icon color="indigo" size="20" class="me-2">mdi-file-pdf-box</v-icon>
-                </template>
-                <v-list-item-title class="text-body-2 font-weight-bold">
-                  تنزيل ملف PDF ({{ sheetLayout === 'full_a4' ? 'A4' : 'A5' }})
-                </v-list-item-title>
-                <v-list-item-subtitle class="text-caption">
-                  ملف طباعة رسمي بدقة 300 DPI
-                </v-list-item-subtitle>
-              </v-list-item>
-              <v-list-item
-                rounded="lg"
-                :disabled="loading || !exam || exportingImage || exportingPdf"
-                @click="exportImage"
-              >
-                <template #prepend>
-                  <v-icon color="teal" size="20" class="me-2">mdi-image-outline</v-icon>
-                </template>
-                <v-list-item-title class="text-body-2 font-weight-bold">
-                  تنزيل صورة PNG
-                </v-list-item-title>
-                <v-list-item-subtitle class="text-caption">
-                  صورة عالية الدقة متوافقة للفتح والطباعة (300 DPI)
-                </v-list-item-subtitle>
-              </v-list-item>
-            </v-list>
-          </v-card>
-        </v-menu>
+        <!-- Direct PDF Export Action -->
+        <v-btn
+          v-if="!previewOnly"
+          size="small"
+          variant="tonal"
+          color="primary"
+          rounded="lg"
+          prepend-icon="mdi-file-pdf-box"
+          class="font-weight-bold px-3 toolbar-action-btn"
+          :loading="exportingPdf"
+          :disabled="loading || !exam"
+          @click="exportPdf"
+        >
+          تنزيل ملف PDF ({{ sheetLayout === 'full_a4' ? 'A4' : 'A5' }})
+        </v-btn>
 
         <!-- Primary Print Action -->
         <v-btn
@@ -157,60 +119,21 @@
         </div>
       </div>
 
-      <!-- Group 2: Export Dropdown + Primary Print Button (Dialog Mode) -->
+      <!-- Group 2: Direct PDF Download + Primary Print Button (Dialog Mode) -->
       <div v-if="dialogMode && !previewOnly" class="d-flex align-center gap-2 flex-wrap">
-        <v-menu location="bottom end" offset="6">
-          <template #activator="{ props: menuProps }">
-            <v-btn
-              v-bind="menuProps"
-              size="small"
-              variant="tonal"
-              color="indigo"
-              rounded="lg"
-              prepend-icon="mdi-download-outline"
-              append-icon="mdi-chevron-down"
-              class="font-weight-bold px-3 toolbar-action-btn"
-              :loading="exportingImage || exportingPdf"
-              :disabled="loading || !exam"
-            >
-              تصدير وتنزيل
-            </v-btn>
-          </template>
-          <v-card rounded="xl" elevation="8" class="border-subtle pa-2" min-width="250">
-            <v-list density="compact" class="pa-0 bg-transparent">
-              <v-list-item
-                rounded="lg"
-                :disabled="loading || !exam || exportingImage || exportingPdf"
-                @click="exportPdf"
-              >
-                <template #prepend>
-                  <v-icon color="indigo" size="20" class="me-2">mdi-file-pdf-box</v-icon>
-                </template>
-                <v-list-item-title class="text-body-2 font-weight-bold">
-                  تنزيل ملف PDF ({{ sheetLayout === 'full_a4' ? 'A4' : 'A5' }})
-                </v-list-item-title>
-                <v-list-item-subtitle class="text-caption">
-                  ملف طباعة رسمي بدقة 300 DPI
-                </v-list-item-subtitle>
-              </v-list-item>
-              <v-list-item
-                rounded="lg"
-                :disabled="loading || !exam || exportingImage || exportingPdf"
-                @click="exportImage"
-              >
-                <template #prepend>
-                  <v-icon color="teal" size="20" class="me-2">mdi-image-outline</v-icon>
-                </template>
-                <v-list-item-title class="text-body-2 font-weight-bold">
-                  تنزيل صورة PNG
-                </v-list-item-title>
-                <v-list-item-subtitle class="text-caption">
-                  صورة عالية الدقة متوافقة للفتح والطباعة (300 DPI)
-                </v-list-item-subtitle>
-              </v-list-item>
-            </v-list>
-          </v-card>
-        </v-menu>
+        <v-btn
+          size="small"
+          variant="tonal"
+          color="primary"
+          rounded="lg"
+          prepend-icon="mdi-file-pdf-box"
+          class="font-weight-bold px-3 toolbar-action-btn"
+          :loading="exportingPdf"
+          :disabled="loading || !exam"
+          @click="exportPdf"
+        >
+          تنزيل ملف PDF ({{ sheetLayout === 'full_a4' ? 'A4' : 'A5' }})
+        </v-btn>
 
         <v-btn
           v-if="!hidePrint"
@@ -228,10 +151,10 @@
       </div>
 
       <div v-else class="d-flex align-center gap-2 text-caption text-medium-emphasis">
-        <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold font-mono">
+        <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-medium font-mono">
           {{ totalQuestionsCount }} سؤال
         </v-chip>
-        <v-chip v-if="modelCode" size="x-small" color="teal-darken-1" variant="tonal" class="font-weight-bold font-mono">
+        <v-chip v-if="modelCode" size="x-small" color="info" variant="tonal" class="font-weight-medium font-mono">
           نموذج {{ modelCode }}
         </v-chip>
       </div>
@@ -314,7 +237,6 @@ const store = useDataStore()
 
 const loading = ref(true)
 const exportingPdf = ref(false)
-const exportingImage = ref(false)
 const exam = ref(null)
 const versionsList = ref([])
 const selectedVersionId = ref(null)
@@ -653,16 +575,6 @@ const onVersionChange = async (newVerId) => {
     await loadVersionQuestions(exam.value.id, target)
   } finally {
     loading.value = false
-  }
-}
-
-const exportImage = async () => {
-  if (!yemeniSheetRef.value?.exportHighResImage) return
-  exportingImage.value = true
-  try {
-    await yemeniSheetRef.value.exportHighResImage(300)
-  } finally {
-    exportingImage.value = false
   }
 }
 

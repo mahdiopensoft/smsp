@@ -1,8 +1,5 @@
 <template>
   <div class="exam-print-settings-page">
-    <!-- ═══════════════════════════════════════════════════════ -->
-    <!-- FILTER BAR (Standard System Component)                  -->
-    <!-- ═══════════════════════════════════════════════════════ -->
     <filter-fields
       label="بحث وتصفية إعدادات الطباعة والمظاريف"
       class="main-card border-0 pa-5 rounded-2xl mb-6"
@@ -12,21 +9,12 @@
           v-model="filterScope"
           name="LocalTextOption"
           :objects="filterScopeOptions"
-          cols="4"
+          cols="5"
           label="نطاق التطبيق"
           icon="layers-triple-outline"
           :add="false"
           :clearable="false"
           hide-details
-          @update:model-value="applyFilters"
-        />
-        <custom-text-field
-          v-model="searchQuery"
-          cols="4"
-          label="بحث باسم ملف الإعدادات"
-          icon="magnify"
-          hide-details
-          @keyup.enter="applyFilters"
         />
         <v-col cols="auto" class="d-flex align-center gap-2 py-2">
           <custom-btn
@@ -46,9 +34,6 @@
       </v-row>
     </filter-fields>
 
-    <!-- ═══════════════════════════════════════════════════════ -->
-    <!-- UNIFIED CUSTOM DATA TABLE (Standard System Component)   -->
-    <!-- ═══════════════════════════════════════════════════════ -->
     <div class="main-card rounded-2xl mb-8" style="overflow-x: auto;">
       <custom-data-table
         :headers="headers"
@@ -57,13 +42,21 @@
         :customLoading="loading"
         :editItem="openEditDialog"
         :actionList="buildRowActions"
+        delItem="api/exams/print-settings/"
+        :del_con="() => false"
+        :canSelectDelete="false"
         :hasFilter="false"
         :log="false"
-        :restore="false"
         :showSelect="false"
         class="bg-transparent"
       >
         <template #header-actions>
+          <custom-btn
+            type="show"
+            label="إدارة الطابعات المباشرة"
+            icon="mdi-printer-wireless"
+            :click="() => { printersDialog = true }"
+          />
           <custom-btn
             type="add"
             label="إضافة إعداد جديد"
@@ -86,13 +79,12 @@
             </div>
           </template>
 
-          <!-- Scope -->
-          <template v-else-if="key === 'scope_mode'">
+          <template v-else-if="key === 'scope_mode_display'">
             <v-chip
               size="small"
               :color="scopeColor(item.scope_mode)"
               variant="tonal"
-              class="font-weight-bold"
+              class="font-weight-medium"
             >
               {{ scopeLabel(item.scope_mode) }}
             </v-chip>
@@ -111,14 +103,13 @@
               size="small"
               :color="item.reserve_mode === 'none' || !item.reserve_value ? 'secondary' : 'warning'"
               variant="tonal"
-              class="font-weight-bold"
+              class="font-weight-medium"
             >
               {{ formatReserve(item) }}
             </v-chip>
           </template>
 
-          <!-- Pause Boundary -->
-          <template v-else-if="key === 'center_boundary_mode'">
+          <template v-else-if="key === 'center_boundary_mode_display'">
             <span class="text-body-2 text-medium-emphasis">
               {{ formatBoundary(item.center_boundary_mode) }}
             </span>
@@ -139,7 +130,7 @@
                 color="success"
                 variant="tonal"
                 size="small"
-                class="font-weight-bold px-3"
+                class="font-weight-medium px-3"
               >
                 <v-icon start size="14">mdi-check-circle</v-icon>
                 افتراضي
@@ -179,6 +170,9 @@
       :profile="simulatorDialog.profile"
     />
 
+    <!-- Direct LAN/Local Printers Manager Dialog -->
+    <PrinterDevicesDialog v-model="printersDialog" />
+
     <!-- Safe Delete Confirmation Dialog -->
     <confirm-dialog
       v-model="deleteConfirm.show"
@@ -198,6 +192,7 @@
 import { examsService } from '@/services/examsService'
 import PrintProfileFormDialog from './components/print_settings/PrintProfileFormDialog.vue'
 import PrintProfileSimulatorDialog from './components/print_settings/PrintProfileSimulatorDialog.vue'
+import PrinterDevicesDialog from './components/print_settings/PrinterDevicesDialog.vue'
 
 const DEFAULT_FORM = () => ({
   id: null,
@@ -251,19 +246,19 @@ export default {
   components: {
     PrintProfileFormDialog,
     PrintProfileSimulatorDialog,
+    PrinterDevicesDialog,
   },
 
   data() {
     return {
       loading: false,
       saving: false,
+      printersDialog: false,
       togglingDefaultId: null,
       tableSearch: '',
       allProfiles: [],
       filterScope: 'all_filter',
-      searchQuery: '',
       appliedScope: 'all_filter',
-      appliedSearch: '',
       formDialog: false,
       formReadonly: false,
       form: DEFAULT_FORM(),
@@ -284,10 +279,10 @@ export default {
       ],
       headers: [
         { title: 'اسم ملف الإعدادات', key: 'name', sortable: true },
-        { title: 'نطاق التطبيق', key: 'scope_mode', align: 'center', sortable: false },
+        { title: 'نطاق التطبيق', key: 'scope_mode_display', align: 'center', sortable: false },
         { title: 'سعة المظروف', key: 'envelope_capacity', align: 'center', sortable: true },
         { title: 'الاحتياط', key: 'reserve_summary', align: 'center', sortable: false },
-        { title: 'نقطة الإيقاف', key: 'center_boundary_mode', align: 'center', sortable: false },
+        { title: 'نقطة الإيقاف', key: 'center_boundary_mode_display', align: 'center', sortable: false },
         { title: 'مواصفات الورق', key: 'paper_specs', align: 'center', sortable: false },
         { title: 'الافتراضي', key: 'is_default', align: 'center', sortable: false },
       ],
@@ -356,6 +351,11 @@ export default {
           { text: 'اختيار تلقائي حسب عدد الأسئلة واللغة', value: 'auto' },
           { text: 'تحديد يدوي من مكتبة القوالب', value: 'manual' },
         ],
+        omrQrPatternOptions: [
+          { text: 'الصيغة الوزارية القياسية (مثال: 7P.1N300001)', value: '{subject}P.{model}N{serial}' },
+          { text: 'صيغة النظام القياسية (مثال: EX12|A|300001)', value: '{exam_code}|{model}|{seat}' },
+          { text: 'الصيغة التفصيلية للنظام (مثال: EXAM_12_VER_A_SEAT_300001)', value: 'EXAM_{exam_id}_VER_{model}_SEAT_{seat}' },
+        ],
         bundlingOptions: [
           { text: 'مظاريف الأسئلة مستقلة عن مظاريف التظليل (OMR)', value: 'separate_streams' },
           { text: 'الأسئلة + أوراق التظليل معاً لكل مظروف', value: 'interleaved_per_envelope' },
@@ -366,16 +366,9 @@ export default {
 
   computed: {
     filteredProfiles() {
-      const q = (this.tableSearch || this.appliedSearch || '').trim().toLowerCase()
-      return (this.allProfiles || []).filter((p) => {
-        const scopeOk =
-          this.appliedScope === 'all_filter' || p.scope_mode === this.appliedScope
-        const textOk =
-          !q ||
-          (p.name || '').toLowerCase().includes(q) ||
-          (p.description || '').toLowerCase().includes(q)
-        return scopeOk && textOk
-      })
+      return (this.allProfiles || []).filter(
+        (p) => this.appliedScope === 'all_filter' || p.scope_mode === this.appliedScope
+      )
     },
 
     tableItems() {
@@ -460,15 +453,12 @@ export default {
 
     applyFilters() {
       this.appliedScope = this.filterScope
-      this.appliedSearch = this.searchQuery
     },
 
     resetFilters() {
       this.filterScope = 'all_filter'
-      this.searchQuery = ''
       this.tableSearch = ''
       this.appliedScope = 'all_filter'
-      this.appliedSearch = ''
     },
 
     async loadProfiles(tableParams = null) {
@@ -491,49 +481,30 @@ export default {
 
     openCreateDialog() {
       this.formReadonly = false
-      this.form = {
-        ...DEFAULT_FORM(),
-        name: '',
-        is_default: false,
-      }
+      this.form = { ...DEFAULT_FORM(), name: '', is_default: false }
       this.formDialog = true
     },
 
     openViewDialog(prof) {
       this.formReadonly = true
-      this.form = {
-        ...DEFAULT_FORM(),
-        ...prof,
-      }
+      this.form = { ...DEFAULT_FORM(), ...prof }
       this.formDialog = true
     },
 
     openEditDialog(prof) {
       this.formReadonly = false
-      this.form = {
-        ...DEFAULT_FORM(),
-        ...prof,
-      }
+      this.form = { ...DEFAULT_FORM(), ...prof }
       this.formDialog = true
     },
 
     openDuplicateDialog(prof) {
       this.formReadonly = false
-      this.form = {
-        ...DEFAULT_FORM(),
-        ...prof,
-        id: null,
-        name: `نسخة من ${prof.name}`,
-        is_default: false,
-      }
+      this.form = { ...DEFAULT_FORM(), ...prof, id: null, name: `نسخة من ${prof.name}`, is_default: false }
       this.formDialog = true
     },
 
     openSimulatorDialog(prof) {
-      this.simulatorDialog = {
-        show: true,
-        profile: { ...prof },
-      }
+      this.simulatorDialog = { show: true, profile: { ...prof } }
     },
 
     buildPayload() {

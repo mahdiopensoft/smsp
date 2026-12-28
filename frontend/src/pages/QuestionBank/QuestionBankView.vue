@@ -135,8 +135,8 @@
     <!-- Table View (Loaded Only After Filtering) -->
     <div v-else class="main-card rounded-2xl overflow-hidden mb-8">
       <custom-data-table :headers="headers" :items="items" :getData="getData" :customLoading="loading"
-        class="bg-transparent qb-bank-table" :hasFilter="false" :log="false" :restore="false" :showSelect="false"
-        :actionList="true">
+        class="bg-transparent qb-bank-table" delItem="api/bank/questions/" :del_con="() => false"
+        :canSelectDelete="false" :hasFilter="false" :log="false" :showSelect="false" :actionList="true">
         <template v-slot:header-actions>
           <div class="d-flex align-center gap-2 flex-wrap">
             <v-btn-toggle
@@ -164,7 +164,7 @@
             />
           </template>
 
-          <template v-else-if="key === 'subject'">
+          <template v-else-if="key === 'subject_name'">
             <div>
               <div class="text-body-2">{{ item.subject_name || getSubjectName(item) }}</div>
               <div class="text-caption text-medium-emphasis" v-if="item.lesson_name">{{ item.lesson_name }}</div>
@@ -658,7 +658,7 @@ export default {
       // Table Headers
       headers: [
         { title: "السؤال", key: "content", sortable: false },
-        { title: "المادة", key: "subject", sortable: true },
+        { title: "المادة", key: "subject_name", sortable: false },
         { title: "نوع السؤال", key: "questionType", sortable: true },
         { title: "الصعوبة", key: "difficulty", sortable: true },
         { title: "الدرجة", key: "defaultMark", sortable: true, align: "center" },

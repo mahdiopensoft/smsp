@@ -7,9 +7,11 @@
         :items="tableItems"
         :getData="loadWorkflows"
         :customLoading="loading"
+        delItem="api/bank/approval-workflows/"
+        :del_con="() => false"
+        :canSelectDelete="false"
         :hasFilter="false"
         :log="false"
-        :restore="false"
         :showSelect="false"
         class="bg-transparent"
         :actionList="(item) => [
@@ -41,7 +43,7 @@
             </div>
           </template>
 
-          <template v-else-if="key === 'scope'">
+          <template v-else-if="key === 'institution_type_display'">
             <div>
               <div class="text-body-2 font-weight-medium">{{ item.institution_type_display || getScopeLabel(item.institution_type) }}</div>
               <div class="text-caption text-medium-emphasis">
@@ -486,7 +488,7 @@ export default {
       eligibleReviewers: [],
       headers: [
         { title: 'اسم مسار الاعتماد', key: 'name', sortable: true },
-        { title: 'النطاق والمادة', key: 'scope', sortable: false },
+        { title: 'النطاق والمادة', key: 'institution_type_display', sortable: false },
         { title: 'سلسلة المحكّمين بالترتيب', key: 'stages', sortable: false },
         { title: 'أسئلة قيد التحكيم', key: 'pending_questions_count', align: 'center', sortable: false },
         { title: 'الحالة', key: 'is_active', align: 'center', sortable: false },

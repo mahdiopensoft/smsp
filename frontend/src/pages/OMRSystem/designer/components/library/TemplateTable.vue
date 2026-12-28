@@ -5,8 +5,12 @@
         items: tableItems,
         getData,
         headers,
+        delItem: 'api/templates-engine/',
         editItem: (item: any) => $emit('edit', item),
       }"
+      :customLoading="isLoading"
+      :del_con="() => false"
+      :canSelectDelete="false"
       :actionList="(item) => [
         { title_ar: 'بدء التصحيح الضوئي بهذا القالب', title_en: 'Start Scan', click: () => $emit('scan', item.id) },
         { title_ar: 'معاينة الورقة', title_en: 'Preview Sheet', click: () => $emit('preview', item) },
@@ -20,7 +24,6 @@
       :search="true"
       :hasFilter="false"
       :log="false"
-      :restore="false"
     >
       <template v-slot:header-actions>
         <custom-btn
@@ -95,6 +98,7 @@
 defineProps<{
   tableItems: any
   headers: any[]
+  isLoading?: boolean
   getData: (params?: any) => Promise<any>
   getCategoryColor: (item: any) => string
   getCategoryIcon: (item: any) => string

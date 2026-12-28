@@ -132,16 +132,16 @@
                   size="x-small"
                   color="success"
                   variant="tonal"
-                  class="font-weight-bold"
+                  class="font-weight-medium"
                 >
                   افتراضي
                 </v-chip>
                 <v-chip
                   v-if="selectedPresetProfile?.scope_mode"
                   size="x-small"
-                  color="indigo"
+                  color="info"
                   variant="tonal"
-                  class="font-weight-bold"
+                  class="font-weight-medium"
                 >
                   {{ selectedPresetProfile.scope_mode_display || selectedPresetProfile.scope_mode }}
                 </v-chip>
@@ -303,7 +303,7 @@
               </div>
             </template>
             <template v-else-if="key === 'envelopes_count'">
-              <v-chip size="x-small" color="primary" variant="tonal" class="font-mono font-weight-bold">
+              <v-chip size="x-small" color="primary" variant="tonal" class="font-mono font-weight-medium">
                 {{ item.envelopes_count || 1 }} مظروف
               </v-chip>
             </template>
@@ -322,14 +322,14 @@
               </span>
             </template>
             <template v-else-if="key === 'pause_after_print'">
-              <v-chip v-if="item.pause_after_print" size="x-small" color="amber-darken-3" variant="tonal" class="font-weight-bold">
+              <v-chip v-if="item.pause_after_print" size="x-small" color="warning" variant="tonal" class="font-weight-medium">
                 <v-icon start size="12">mdi-pause-circle-outline</v-icon>
                 إيقاف بعد المركز{{ item.pause_count > 1 ? ` (${item.pause_count})` : '' }}
               </v-chip>
               <span v-else class="text-caption text-medium-emphasis">متتالي بفاصل</span>
             </template>
             <template v-else-if="key === 'status'">
-              <v-chip size="x-small" :color="envStatusColor(item.status)" variant="tonal" class="font-weight-bold">
+              <v-chip size="x-small" :color="envStatusColor(item.status)" variant="tonal" class="font-weight-medium">
                 {{ item.status_display || 'مُخطّط' }}
               </v-chip>
             </template>
@@ -485,45 +485,12 @@
           class="bg-transparent"
         >
           <template #header-actions>
-            <custom-btn
-              type="show"
-              :label="`أغلفة الأسئلة ${activeScopeLabel}`"
-              icon="mdi-file-document-multiple-outline"
-              variant="tonal"
-              color="primary"
-              class="font-weight-bold"
-              :disabled="!(summary.totalEnvelopes || stage3Envelopes.length)"
-              :click="() => printFilteredEnvelopeLabels('A3_COVER')"
-            />
-            <custom-btn
-              type="show"
-              :label="`مظاريف الإجابة ${activeScopeLabel}`"
-              icon="mdi-email-outline"
-              variant="tonal"
-              color="primary"
-              class="font-weight-bold"
-              :disabled="!(summary.totalEnvelopes || stage3Envelopes.length)"
-              :click="() => printFilteredEnvelopeLabels('ANSWER_ENV')"
-            />
-            <custom-btn
-              v-if="filterCenterId"
-              type="show"
-              label="كشف تسليم المركز"
-              icon="mdi-clipboard-list-outline"
-              variant="tonal"
-              color="primary"
-              class="font-weight-bold"
-              :click="printSelectedCenterManifest"
-            />
-            <custom-btn
-              type="add"
-              :label="`الطباعة المتتابعة ${activeScopeLabel}`"
-              icon="mdi-play-circle-outline"
-              color="primary"
-              class="font-weight-bold"
-              :disabled="!(summary.totalEnvelopes || stage3Envelopes.length)"
-              :click="startGuidedPrint"
-            />
+            <custom-btn type="show" label="الطابعات" icon="mdi-cog-outline" variant="tonal" color="secondary" :click="() => { printersDialogOpen = true }" />
+            <custom-btn type="show" :label="`أغلفة الأسئلة ${activeScopeLabel}`" icon="mdi-file-document-multiple-outline" variant="tonal" color="primary" :disabled="!(summary.totalEnvelopes || stage3Envelopes.length)" :click="() => printFilteredEnvelopeLabels('A3_COVER')" />
+            <custom-btn type="show" :label="`مظاريف الإجابة ${activeScopeLabel}`" icon="mdi-email-outline" variant="tonal" color="primary" :disabled="!(summary.totalEnvelopes || stage3Envelopes.length)" :click="() => printFilteredEnvelopeLabels('ANSWER_ENV')" />
+            <custom-btn v-if="filterCenterId" type="show" label="كشف تسليم المركز" icon="mdi-clipboard-list-outline" variant="tonal" color="primary" :click="printSelectedCenterManifest" />
+            <custom-btn type="show" :label="`طباعة مباشرة / سريعة ${activeScopeLabel}`" icon="mdi-printer-wireless" color="success" variant="tonal" :disabled="!(summary.totalEnvelopes || stage3Envelopes.length)" :click="openFilteredDirectPrint" />
+            <custom-btn type="add" :label="`الطباعة المتتابعة ${activeScopeLabel}`" icon="mdi-play-circle-outline" color="primary" :disabled="!(summary.totalEnvelopes || stage3Envelopes.length)" :click="startGuidedPrint" />
           </template>
           <template v-slot:item-slot="{ item, key, index }">
             <template v-if="key === 'numbering'">
@@ -561,7 +528,7 @@
             </template>
 
             <template v-else-if="key === 'envelopes_count'">
-              <v-chip size="x-small" color="primary" variant="tonal" class="font-mono font-weight-bold">
+              <v-chip size="x-small" color="primary" variant="tonal" class="font-mono font-weight-medium">
                 {{ item.envelopes_count || 1 }} مظروف
               </v-chip>
             </template>
@@ -640,7 +607,7 @@
             </template>
 
             <template v-else-if="key === 'status'">
-              <v-chip size="x-small" :color="envStatusColor(item.status)" variant="tonal" class="font-weight-bold">
+              <v-chip size="x-small" :color="envStatusColor(item.status)" variant="tonal" class="font-weight-medium">
                 {{ item.status_display }}
               </v-chip>
             </template>
@@ -693,7 +660,7 @@
               <span v-if="item.student_name && item.student_name !== '-'" class="text-caption text-medium-emphasis ms-1">({{ item.student_name }})</span>
             </template>
             <template v-else-if="key === 'reason_display'">
-              <v-chip size="x-small" color="warning" variant="tonal" class="font-weight-bold">{{ item.reason_display }}</v-chip>
+              <v-chip size="x-small" color="warning" variant="tonal" class="font-weight-medium">{{ item.reason_display }}</v-chip>
             </template>
             <template v-else-if="key === 'created_at'">
               <span class="text-caption font-mono">{{ (item.created_at || '').slice(0, 16).replace('T', ' ') }}</span>
@@ -717,6 +684,37 @@
       :default-omr-layout="settingsForm.omr_sheet_size === 'A4' ? 'full_a4' : 'compact_a5'"
       @track-confirmed="onPacketTrackConfirmed"
       @request-reprint="onPacketRequestReprint"
+      @open-direct-print="onOpenDirectPrintFromPacket"
+    />
+
+    <DirectCenterPrintDialog
+      ref="directPrintDialogRef"
+      v-model="directPrintDialogOpen"
+      :exam="exam"
+      :job-scope="directPrintScope"
+      :center-item="directPrintCenterItem"
+      :envelope="directPrintEnvelope"
+      :scope-filters="directPrintFilters"
+      :initial-track="directPrintInitialTrack"
+      @open-printers="printersDialogOpen = true"
+      @job-updated="refreshSummaryOnly"
+      @job-confirmed="onDirectJobConfirmed"
+    />
+
+    <PrinterDevicesDialog
+      v-model="printersDialogOpen"
+      @printers-updated="() => $refs.directPrintDialogRef?.reloadPrinters?.()"
+    />
+
+    <confirm-dialog
+      v-model="forceRegenConfirm"
+      type="warning"
+      color="warning"
+      title="تأكيد إعادة توليد المظاريف"
+      message="توجد مظاريف مطبوعة مسبقاً. هل تريد إعادة توليد المظاريف بشكل إجباري؟"
+      text_right="نعم، أعد التوليد"
+      text_left="إلغاء"
+      :confirmBtn="() => generateEnvelopes(true)"
     />
 
     <!-- DIALOG: OFFICIAL MINISTERIAL LABELS, SEPARATORS & CENTER MANIFEST -->
@@ -799,7 +797,7 @@
                 size="x-small"
                 :color="currentGuidedEnvelope.questions_printed ? 'success' : 'secondary'"
                 variant="tonal"
-                class="guided-status-chip font-weight-bold"
+                class="guided-status-chip font-weight-medium"
               >
                 {{ currentGuidedEnvelope.questions_printed ? 'تمت الطباعة' : 'بانتظار الطباعة' }}
               </v-chip>
@@ -831,7 +829,7 @@
                 size="x-small"
                 :color="currentGuidedEnvelope.omr_printed ? 'success' : 'secondary'"
                 variant="tonal"
-                class="guided-status-chip font-weight-bold"
+                class="guided-status-chip font-weight-medium"
               >
                 {{ currentGuidedEnvelope.omr_printed ? 'تمت الطباعة' : 'بانتظار الطباعة' }}
               </v-chip>
@@ -863,7 +861,7 @@
                 size="x-small"
                 :color="currentGuidedEnvelope.label_printed ? 'success' : 'secondary'"
                 variant="tonal"
-                class="guided-status-chip font-weight-bold"
+                class="guided-status-chip font-weight-medium"
               >
                 {{ currentGuidedEnvelope.label_printed ? 'تمت الطباعة' : 'بانتظار الطباعة' }}
               </v-chip>
@@ -966,7 +964,7 @@
     >
       <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
         <div class="d-flex align-center gap-2">
-          <v-chip size="small" color="primary" variant="tonal" class="font-weight-bold font-mono">
+          <v-chip size="small" color="primary" variant="tonal" class="font-weight-medium font-mono">
             <span class="seat-range-inline">
               <span>نطاق الجلوس:</span>
               <bdi dir="ltr">{{ inspectedEnvelope?.seat_from }}</bdi>
@@ -974,7 +972,7 @@
               <bdi dir="ltr">{{ inspectedEnvelope?.seat_to }}</bdi>
             </span>
           </v-chip>
-          <v-chip size="small" color="teal-darken-1" variant="tonal" class="font-weight-bold font-mono">
+          <v-chip size="small" color="info" variant="tonal" class="font-weight-medium font-mono">
             احتياط: +{{ inspectedEnvelope?.reserve_count || 0 }}
           </v-chip>
         </div>
@@ -1098,6 +1096,8 @@
 import { examsService } from '@/services/examsService'
 import EnvelopePacketPrintDialog from './EnvelopePacketPrintDialog.vue'
 import EnvelopeOfficialDocsDialog from './EnvelopeOfficialDocsDialog.vue'
+import DirectCenterPrintDialog from './DirectCenterPrintDialog.vue'
+import PrinterDevicesDialog from './print_settings/PrinterDevicesDialog.vue'
 
 export default {
   name: 'ExamPrintEnvelopesWorkspace',
@@ -1105,6 +1105,8 @@ export default {
   components: {
     EnvelopePacketPrintDialog,
     EnvelopeOfficialDocsDialog,
+    DirectCenterPrintDialog,
+    PrinterDevicesDialog,
   },
 
   props: {
@@ -1163,10 +1165,18 @@ export default {
       filterSearch: '',
       // Step 4 reprints
       reprintLogs: [],
-      // Packet Print Dialog (Questions & OMR per-envelope)
+      // Packet Print & Direct Print Dialogs
       packetDialogOpen: false,
       packetEnvelope: null,
       packetType: 'omr_sheets',
+      directPrintDialogOpen: false,
+      printersDialogOpen: false,
+      forceRegenConfirm: false,
+      directPrintScope: 'exam_center',
+      directPrintCenterItem: null,
+      directPrintEnvelope: null,
+      directPrintFilters: {},
+      directPrintInitialTrack: 'questions',
       // Official Ministerial Documents Dialog (Labels, Separators, Center Manifest)
       officialDocsDialog: false,
       officialDocsMode: 'single_label',
@@ -1638,6 +1648,7 @@ export default {
       if (!item?.id) return []
       if (item.is_center_row) {
         return [
+          { title_ar: `طباعة المركز بالكامل — مباشر / PDF سريع (${item.total_sheets || 0} ورقة)`, title_en: 'Direct Print Full Center', click: () => this.openCenterDirectPrint(item, 'questions') },
           { title_ar: `عرض مظاريف المركز (${item.envelopes_count || 1})`, title_en: 'View Center Envelopes', click: () => this.openCenterEnvelopes(item) },
           { title_ar: 'طباعة أغلفة أسئلة المركز (A3)', title_en: 'Print Center Question Covers', click: () => this.printCenterLabels(item, 'A3_COVER') },
           { title_ar: 'طباعة مظاريف إجابة المركز', title_en: 'Print Center Answer Envelopes', click: () => this.printCenterLabels(item, 'ANSWER_ENV') },
@@ -1646,6 +1657,7 @@ export default {
         ]
       }
       const list = [
+        { title_ar: 'إرسال مباشر للطابعة / PDF سريع (XObject)', title_en: 'Direct Print Envelope', click: () => this.openEnvelopeDirectPrint(item, 'questions') },
         { title_ar: `طباعة أوراق الأسئلة للمظروف${item.questions_printed ? ' ✓' : ''}`, title_en: 'Print Questions', click: () => this.openPacketDialog(item, 'questions') },
         { title_ar: `طباعة أوراق OMR للمظروف${item.omr_printed ? ' ✓' : ''}`, title_en: 'Print OMR', click: () => this.openPacketDialog(item, 'omr_sheets') },
         { title_ar: `طباعة ليبل المظروف وتأكيده${item.label_printed ? ' ✓' : ''}`, title_en: 'Print Label', click: () => this.printOneLabelAndConfirm(item) },
@@ -1669,13 +1681,12 @@ export default {
     },
 
     async getPlanTableData(tableArg = null) {
-      if (!this.exam?.id) {
-        return this.planTableItems
-      }
+      if (!this.exam?.id) return this.planTableItems
       const p = tableArg?.params || {}
       const page = p.page || this.planPagination.current_page || 1
       const pageSize = p.page_size || p.perPage || this.planPagination.page_size || 15
       const search = (p.search || '').trim()
+      if (this.loading && !search && Number(page) === 1) return this.planTableItems
       try {
         const res = await examsService.getExamEnvelopes(this.exam.id, {
           page,
@@ -1712,6 +1723,9 @@ export default {
       }
 
       let page = p.page || this.stage3Pagination.current_page || 1
+      if (this.loading && !this.hasActiveStage3Filters && !this.filterSearch && Number(page) === 1) {
+        return this.stage3TableItems
+      }
       if (modeChanged) {
         page = 1
         if (this.$refs.stage3Table?.params) {
@@ -1854,13 +1868,7 @@ export default {
     },
 
     envStatusColor(st) {
-      return {
-        planned: 'primary',
-        printing: 'amber-darken-2',
-        printed: 'success',
-        verified_sealed: 'indigo',
-        dispatched: 'teal-darken-1',
-      }[st] || 'secondary'
+      return { planned: 'primary', printing: 'warning', printed: 'success', verified_sealed: 'info', dispatched: 'primary' }[st] || 'secondary'
     },
 
     syncEnvelopeInLists(updatedEnv) {
@@ -2029,9 +2037,8 @@ export default {
         }
       } catch (err) {
         if (err?.response?.data?.requires_force && !force) {
-          if (window.confirm('توجد مظاريف مطبوعة مسبقاً. هل تريد إعادة توليد المظاريف بشكل إجباري؟')) {
-            return this.generateEnvelopes(true)
-          }
+          this.forceRegenConfirm = true
+          return
         } else {
           const msg = err?.response?.data?.message || 'تعذر توليد المظاريف'
           if (this.$alert) this.$alert('errorData', { message: msg })
@@ -2047,6 +2054,49 @@ export default {
       this.packetEnvelope = env
       this.packetType = type
       this.packetDialogOpen = true
+    },
+
+    openCenterDirectPrint(centerItem, track = 'questions') {
+      this.directPrintScope = 'exam_center'
+      this.directPrintCenterItem = centerItem
+      this.directPrintEnvelope = null
+      this.directPrintFilters = {}
+      this.directPrintInitialTrack = track
+      this.directPrintDialogOpen = true
+    },
+
+    openEnvelopeDirectPrint(env, track = 'questions') {
+      this.directPrintScope = 'single_envelope'
+      this.directPrintEnvelope = env
+      this.directPrintCenterItem = null
+      this.directPrintFilters = {}
+      this.directPrintInitialTrack = track
+      this.directPrintDialogOpen = true
+    },
+
+    openFilteredDirectPrint() {
+      this.directPrintScope = 'filtered_batch'
+      this.directPrintCenterItem = null
+      this.directPrintEnvelope = null
+      this.directPrintFilters = {
+        governorate_id: this.filterGovId || null,
+        directorate_id: this.filterDirId || null,
+        exam_center_id: this.filterCenterId || null,
+        status_filter: this.filterStatus || 'all',
+      }
+      this.directPrintInitialTrack = 'questions'
+      this.directPrintDialogOpen = true
+    },
+
+    onOpenDirectPrintFromPacket({ envelope, track }) {
+      this.packetDialogOpen = false
+      this.openEnvelopeDirectPrint(envelope, track || 'questions')
+    },
+
+    async onDirectJobConfirmed({ envelopes }) {
+      if (Array.isArray(envelopes)) envelopes.forEach((e) => this.syncEnvelopeInLists(e))
+      await this.refreshSummaryOnly()
+      this.$emit('envelopes-updated', { envelopes })
     },
 
     async onPacketTrackConfirmed({ envelope, message }) {
@@ -3087,71 +3137,16 @@ export default {
   transition: all 0.15s ease;
 }
 
-.track-pill.is-pending {
-  background: #f8fafc;
-  color: #475569;
-  border-color: #cbd5e1;
-}
-
-.track-pill.is-pending:hover {
-  background: rgba(var(--v-theme-primary), 0.08);
-  color: rgb(var(--v-theme-primary));
-  border-color: rgba(var(--v-theme-primary), 0.4);
-}
-
-.track-pill.is-done {
-  background: #dcfce7;
-  color: #15803d;
-  border-color: #86efac;
-}
-
-.track-pill.is-done:hover {
-  background: #bbf7d0;
-}
-
-.track-pill.is-static {
-  cursor: default;
-}
-
-.track-pill.is-static:hover {
-  opacity: 0.95;
-}
-
-@media (max-width: 1100px) {
-  .envelope-kpi-grid,
-  .track-summary-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 1140px) {
-  .workflow-steps-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
-  .envelope-kpi-grid,
-  .track-summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 560px) {
-  .workflow-steps-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.seat-range-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  direction: rtl;
-  unicode-bidi: isolate;
-}
-
-.gap-1 { gap: 4px; }
-.gap-2 { gap: 8px; }
-.gap-3 { gap: 12px; }
+.track-pill.is-pending { background: #f8fafc; color: #475569; border-color: #cbd5e1; }
+.track-pill.is-pending:hover { background: rgba(var(--v-theme-primary), 0.08); color: rgb(var(--v-theme-primary)); border-color: rgba(var(--v-theme-primary), 0.4); }
+.track-pill.is-done { background: #dcfce7; color: #15803d; border-color: #86efac; }
+.track-pill.is-done:hover { background: #bbf7d0; }
+.track-pill.is-static { cursor: default; }
+.track-pill.is-static:hover { opacity: 0.95; }
+@media (max-width: 1100px) { .envelope-kpi-grid, .track-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1140px) { .workflow-steps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .envelope-kpi-grid, .track-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .workflow-steps-grid { grid-template-columns: 1fr; } }
+.seat-range-inline { display: inline-flex; align-items: center; gap: 5px; direction: rtl; unicode-bidi: isolate; }
+.gap-1 { gap: 4px; } .gap-2 { gap: 8px; } .gap-3 { gap: 12px; }
 </style>

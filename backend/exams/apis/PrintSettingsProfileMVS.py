@@ -1,6 +1,8 @@
 from rest_framework import serializers, status
 from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from OpenSoftCoreV41.utils.services.deletion_service_for_api import DeletionService
+from OpenSoftCoreV41.utils.helpers.exceptions.response_handler import ResponseHandler
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -42,6 +44,10 @@ class PrintSettingsProfileMVS(AllMVS):
     """
     queryset = PrintSettingsProfile.objects.all()
     serializer_class = PrintSettingsProfileSerializer
+    enable_actions = [
+        'all', 'select', 'list', 'second_list', 'filter', 'filter_paginate',
+        'create', 'update', 'destroy', 'retrieve', 'partial_update', 'disactive', 'restore',
+    ]
 
     def get_queryset(self):
         qs = PrintSettingsProfile.objects.filter(is_deleted=False)
@@ -54,12 +60,18 @@ class PrintSettingsProfileMVS(AllMVS):
         search = (self.request.query_params.get('search') or '').strip()
         if search:
             from django.db.models import Q
-            qs = qs.filter(
+            search_q = (
                 Q(name__icontains=search)
                 | Q(description__icontains=search)
-                | Q(header_title_line1__icontains=search)
-                | Q(header_title_line2__icontains=search)
+                | Q(header_line_1__icontains=search)
+                | Q(header_line_2__icontains=search)
+                | Q(header_line_3__icontains=search)
             )
+            if search.isdigit():
+                num_val = int(search)
+                if 0 <= num_val <= 2_147_483_647:
+                    search_q |= Q(envelope_capacity=num_val) | Q(export_dpi=num_val)
+            qs = qs.filter(search_q)
         return qs.order_by('-is_default', '-id')
 
     def list(self, request, *args, **kwargs):
@@ -102,10 +114,18 @@ class PrintSettingsProfileMVS(AllMVS):
             if other:
                 other.is_default = True
                 other.save(update_fields=['is_default'])
-        instance.is_deleted = True
-        instance.is_default = False
-        instance.save(update_fields=['is_deleted', 'is_default'])
-        return Response({'success': True, 'message': 'تم حذف ملف الإعدادات بنجاح.'}, status=status.HTTP_200_OK)
+            instance.is_default = False
+            instance.save(update_fields=['is_default'])
+        result = DeletionService.delete_single_object(
+            queryset=PrintSettingsProfile.objects.all_objects(),
+            obj_id=instance.pk,
+            force_delete=True,
+        )
+        return ResponseHandler._create_response(
+            data=result["data"],
+            status_code=result["status"],
+            success=result["status"] == status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=['post'], url_path='set-default')
     def set_default(self, request, pk=None):

@@ -38,8 +38,8 @@ export function useDesignerApi() {
     return e.message || 'حدث خطأ غير متوقع'
   }
 
-  async function fetchSavedTemplates() {
-    isLoadingTemplates.value = true
+  async function fetchSavedTemplates(silent = false) {
+    if (!silent) isLoadingTemplates.value = true
     try {
       const resp = await api.get('/api/templates-engine/', { params: { all: true, page_size: 1000 } })
       if (resp.status === 200) {
@@ -69,7 +69,7 @@ export function useDesignerApi() {
     } catch (e: any) {
       notify('فشل في جلب قائمة القوالب: ' + extractErrorMessage(e), 'error')
     } finally {
-      isLoadingTemplates.value = false
+      if (!silent) isLoadingTemplates.value = false
     }
   }
 

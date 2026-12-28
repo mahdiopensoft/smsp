@@ -1,6 +1,6 @@
 import { ref, computed, watch } from 'vue'
 
-export function useTemplateLibrary(props: { templates: any[] }) {
+export function useTemplateLibrary(props: { templates: any[] }, onRefresh?: () => Promise<void> | void) {
   const viewMode = ref<'table' | 'cards'>('table')
   const searchQuery = ref('')
   const tableSearch = ref('')
@@ -224,25 +224,17 @@ export function useTemplateLibrary(props: { templates: any[] }) {
     },
   })
 
-  async function getData(params: any = {}) {
-    const p = params?.params || params || {}
-    const page = Number(p.page) || libraryPage.value || 1
-    const pageSize = Number(p.page_size) || libraryPageSize.value || 10
-    libraryPage.value = page
-    libraryPageSize.value = pageSize
+  let hasMountedTable = false
 
-    if (p.search !== undefined) {
-      tableSearch.value = String(p.search).trim()
-    }
-
+  function syncLocalTable() {
     const all = filteredTemplates.value || []
     const total = all.length
-    const numPages = Math.ceil(total / pageSize) || 1
-    const validPage = Math.min(Math.max(1, page), numPages)
-    const start = (validPage - 1) * pageSize
+    const numPages = Math.ceil(total / libraryPageSize.value) || 1
+    const validPage = Math.min(Math.max(1, libraryPage.value), numPages)
+    const start = (validPage - 1) * libraryPageSize.value
 
     libraryTableItems.value = {
-      results: all.slice(start, start + pageSize),
+      results: all.slice(start, start + libraryPageSize.value),
       count: total,
       pagination: {
         count: total,
@@ -254,9 +246,33 @@ export function useTemplateLibrary(props: { templates: any[] }) {
     return libraryTableItems.value
   }
 
+  async function getData(params: any = {}) {
+    const p = params?.params || params || {}
+    const page = Number(p.page) || libraryPage.value || 1
+    const pageSize = Number(p.page_size) || libraryPageSize.value || 10
+    const incomingSearch = p.search !== undefined ? String(p.search).trim() : tableSearch.value
+    const isSameView =
+      hasMountedTable &&
+      page === libraryPage.value &&
+      pageSize === libraryPageSize.value &&
+      incomingSearch === tableSearch.value
+
+    hasMountedTable = true
+    libraryPage.value = page
+    libraryPageSize.value = pageSize
+    if (p.search !== undefined) {
+      tableSearch.value = incomingSearch
+    }
+
+    if (isSameView && onRefresh) {
+      await onRefresh()
+    }
+    return syncLocalTable()
+  }
+
   watch(filteredTemplates, () => {
     libraryPage.value = 1
-    getData({ page: 1, page_size: libraryPageSize.value })
+    syncLocalTable()
   }, { immediate: true })
 
   const tableItems = computed(() => libraryTableItems.value)

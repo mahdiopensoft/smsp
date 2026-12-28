@@ -28,7 +28,7 @@
           size="small"
           :color="Number(studentsCount) === preset ? 'primary' : 'secondary'"
           :variant="Number(studentsCount) === preset ? 'flat' : 'tonal'"
-          class="cursor-pointer font-weight-bold"
+          class="cursor-pointer font-weight-medium"
           @click="studentsCount = preset"
         >
           {{ preset }} طالب
@@ -60,10 +60,10 @@
         >
           <span class="font-weight-bold text-body-2">مظروف رقم {{ idx + 1 }}</span>
           <div class="d-flex align-center gap-2">
-            <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">
+            <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-medium">
               {{ chunk.students }} أساسي
             </v-chip>
-            <v-chip v-if="chunk.reserve > 0" size="x-small" color="warning" variant="tonal" class="font-weight-bold">
+            <v-chip v-if="chunk.reserve > 0" size="x-small" color="warning" variant="tonal" class="font-weight-medium">
               +{{ chunk.reserve }} احتياط
             </v-chip>
           </div>
@@ -80,10 +80,9 @@
 
     <template #actions>
       <custom-btn
-        type="ok"
+        type="cancel"
         label="إغلاق"
-        variant="tonal"
-        color="secondary"
+        elevation="0"
         :click="() => $emit('update:modelValue', false)"
       />
     </template>

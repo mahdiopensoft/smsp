@@ -78,7 +78,7 @@ def get_worker_pool_size() -> int:
         except ValueError:
             pass
     cpus = os.cpu_count() or 4
-    return max(2, min(6, cpus // 3 or 2))
+    return max(3, min(6, cpus // 2 or 3))
 
 
 def merge_pdf_chunks(chunks: Sequence[bytes]) -> bytes:
@@ -292,12 +292,16 @@ class _WarmChromiumPool:
             self._active_jobs = max(0, self._active_jobs - 1)
             self._last_used = time.monotonic()
 
-    def render_chunks(self, html_docs: Sequence[str], timeout_ms: int = _PDF_TIMEOUT_MS) -> bytes:
+    def render_chunks_separate(self, html_docs: Sequence[str], timeout_ms: int = _PDF_TIMEOUT_MS) -> list[bytes]:
+        """Render multiple HTML documents in parallel and return one PDF byte buffer per document."""
         if not html_docs:
             raise ValueError("محتوى الطباعة فارغ.")
         loop = self._ensure_loop_started()
         future = asyncio.run_coroutine_threadsafe(self._render_chunks_async(html_docs, timeout_ms), loop)
-        chunk_pdfs = future.result(timeout=(timeout_ms / 1000.0) * max(2, len(html_docs)) + 30)
+        return future.result(timeout=(timeout_ms / 1000.0) * max(2, len(html_docs)) + 30)
+
+    def render_chunks(self, html_docs: Sequence[str], timeout_ms: int = _PDF_TIMEOUT_MS) -> bytes:
+        chunk_pdfs = self.render_chunks_separate(html_docs, timeout_ms=timeout_ms)
         return merge_pdf_chunks(chunk_pdfs)
 
     def shutdown(self) -> None:
@@ -322,6 +326,11 @@ class _WarmChromiumPool:
 
 _POOL = _WarmChromiumPool()
 atexit.register(_POOL.shutdown)
+
+
+def render_html_chunks_separate(html_docs: Sequence[str], timeout_ms: int = _PDF_TIMEOUT_MS) -> list[bytes]:
+    """Render multiple independent HTML documents concurrently on the warm Chromium pool without merging."""
+    return _POOL.render_chunks_separate(html_docs, timeout_ms=timeout_ms)
 
 
 def render_html_chunks_to_pdf_bytes(html_docs: Sequence[str], timeout_ms: int = _PDF_TIMEOUT_MS) -> bytes:

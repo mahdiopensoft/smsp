@@ -33,7 +33,7 @@ export const bankService = {
     },
 
     async restoreQuestion(id) {
-        const { data } = await api.post(`${BASE}questions/${id}/restore/`)
+        const { data } = await api.post(`${BASE}questions/${id}/unarchive/`)
         return data
     },
 

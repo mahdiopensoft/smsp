@@ -1623,9 +1623,9 @@ const blueprint = ref({
     {
       id: 'single_choice',
       value: 'single_choice',
-      name: 'اختيار من متعدد (إجابة واحدة)',
-      shortName: 'MCQ فردي',
-      subtitle: 'سؤال اختيار من متعدد بإجابة صحيحة واحدة فقط',
+      name: 'اختيار مفرد',
+      shortName: 'اختيار مفرد',
+      subtitle: 'سؤال بعدة خيارات بإجابة صحيحة واحدة فقط',
       percentage: 50,
       mark: 2.0,
       color: 'primary',
@@ -1911,9 +1911,9 @@ const getDifficultyText = (diff) => {
 
 const getQuestionTypeText = (type) => {
   const map = {
-    'mcq': 'اختيار من متعدد',
-    'single_choice': 'اختيار من متعدد',
-    'multiple_choice': 'اختيارات متعددة',
+    'mcq': 'اختيار مفرد',
+    'single_choice': 'اختيار مفرد',
+    'multiple_choice': 'اختيار متعدد',
     'true_false': 'صح / خطأ',
     'essay': 'مقالي',
     'fill_blanks': 'إكمال فراغات',

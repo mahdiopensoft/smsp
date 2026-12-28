@@ -14,49 +14,19 @@
     />
 
     <!-- ── Loading State ─────────────────────────────────────────── -->
-    <div v-if="isLoading" class="py-16 text-center">
+    <div v-if="isLoading && templates.length === 0" class="py-16 text-center">
       <v-progress-circular indeterminate color="primary" size="48" width="4" />
       <div class="text-subtitle-1 font-weight-bold text-medium-emphasis mt-4">
         جاري مزامنة وجلب القوالب المعتمدة من الخادم...
       </div>
     </div>
 
-    <!-- ── Empty State ───────────────────────────────────────────── -->
-    <v-card v-else-if="filteredTemplates.length === 0" class="main-card pa-12 rounded-2xl text-center border elevation-0 mb-6">
-      <v-avatar color="primary" variant="tonal" size="72" rounded="2xl" class="mb-4">
-        <v-icon size="36">mdi-folder-open-outline</v-icon>
-      </v-avatar>
-      <h3 class="text-h6 font-weight-black mb-2">لا توجد قوالب تطابق شروط التصفية</h3>
-      <p class="text-caption text-medium-emphasis mb-6">
-        لم يتم العثور على أي قوالب تطابق معايير البحث أو خيارات التصفية المحددة حالياً.
-      </p>
-      <div class="d-flex justify-center gap-3">
-        <custom-btn
-
-          label="الغاء فلترة" icon="filter-off"
-
-          color="secondary"
-          variant="tonal"
-          class="font-weight-bold"
-          :click="resetFilters"
-        />
-        <custom-btn
-          type="show"
-          label="إنشاء قالب جديد"
-          icon="mdi-plus"
-          color="primary"
-          variant="flat"
-          class="font-weight-bold"
-          :click="() => { emit('create-new') }"
-        />
-      </div>
-    </v-card>
-
     <!-- ── TABLE VIEW (Direct Standard Data Table) ────────────────── -->
     <div v-else>
       <TemplateTable
         :table-items="tableItems"
         :headers="headers"
+        :is-loading="isLoading"
         :get-data="getData"
         :get-category-color="getCategoryColor"
         :get-category-icon="getCategoryIcon"
@@ -104,6 +74,7 @@ const emit = defineEmits<{
   (e: 'duplicate', t: any): void
   (e: 'print', t: any): void
   (e: 'delete', id: number | string): void
+  (e: 'refresh'): void
 }>()
 
 const {
@@ -132,7 +103,7 @@ const {
   getCategoryColor,
   getCategoryIcon,
   confirmDeleteTemplate,
-} = useTemplateLibrary(props)
+} = useTemplateLibrary(props, () => emit('refresh'))
 
 async function executeDelete() {
   if (!templateToDelete.value) return

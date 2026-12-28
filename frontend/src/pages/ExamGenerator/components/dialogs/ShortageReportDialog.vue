@@ -237,9 +237,9 @@ const tableHeaders = [
 ]
 
 const TYPE_META = {
-  single_choice: { label: 'اختيار من متعدد (فردي)', icon: 'mdi-radiobox-marked', color: 'primary' },
-  mcq: { label: 'اختيار من متعدد (MCQ)', icon: 'mdi-radiobox-marked', color: 'primary' },
-  multiple_choice: { label: 'اختيار من متعدد (أكثر من إجابة)', icon: 'mdi-checkbox-multiple-marked-outline', color: 'indigo' },
+  single_choice: { label: 'اختيار مفرد', icon: 'mdi-radiobox-marked', color: 'primary' },
+  mcq: { label: 'اختيار مفرد', icon: 'mdi-radiobox-marked', color: 'primary' },
+  multiple_choice: { label: 'اختيار متعدد (أكثر من إجابة)', icon: 'mdi-checkbox-multiple-marked-outline', color: 'indigo' },
   true_false: { label: 'صح وخطأ (True / False)', icon: 'mdi-check-circle-outline', color: 'teal' },
   tf: { label: 'صح وخطأ (True / False)', icon: 'mdi-check-circle-outline', color: 'teal' },
   essay: { label: 'أسئلة مقالية', icon: 'mdi-text-box-outline', color: 'deep-purple' },

@@ -34,7 +34,7 @@
           <v-select
             v-model="form.questionType"
             :items="[
-              { title: 'اختيار من متعدد (Single Choice)', value: 'Single Choice' },
+              { title: 'اختيار مفرد', value: 'Single Choice' },
               { title: 'صح وخطأ (True/False)', value: 'True/False' },
               { title: 'سؤال مقالي (Essay)', value: 'Essay' },
               { title: 'إكمال الفراغ (Fill Blanks)', value: 'Fill in the Blanks' }

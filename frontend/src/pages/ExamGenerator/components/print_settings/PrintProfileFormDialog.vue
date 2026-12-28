@@ -1,7 +1,8 @@
 <template>
   <CustomDialog
     :model-value="modelValue"
-    width="880"
+    width="920"
+    height="85vh"
     :title="dialogTitle"
     subTitle="ضبط سياسات تقسيم المظاريف، نقاط الإيقاف، الاحتياط، ومواصفات أوراق الأسئلة والتظليل"
     @update:model-value="$emit('update:modelValue', $event)"
@@ -334,7 +335,7 @@
                 v-model="form.omr_sheet_size"
                 name="LocalTextOption"
                 :objects="options.omrSizeOptions"
-                cols="4"
+                cols="6"
                 label="مقاس ورقة الإجابة (OMR)"
                 icon="crop-landscape"
                 :add="false"
@@ -346,7 +347,7 @@
                 v-model="form.omr_template_mode"
                 name="LocalTextOption"
                 :objects="options.omrTemplateModeOptions"
-                cols="4"
+                cols="6"
                 label="ربط قالب OMR المعياري"
                 icon="auto-fix"
                 :add="false"
@@ -354,13 +355,16 @@
                 :readonly="readonly"
                 hide-details="auto"
               />
-              <custom-text-field
+              <auto-list
                 v-model="form.omr_qr_pattern"
-                cols="4"
+                name="LocalTextOption"
+                :objects="options.omrQrPatternOptions"
+                cols="12"
                 label="صيغة QR ورقة الإجابة"
                 icon="qrcode-scan"
+                :add="false"
+                :clearable="false"
                 :readonly="readonly"
-                :clearable="!readonly"
                 hide-details="auto"
               />
             </v-row>
@@ -506,31 +510,26 @@
           type="show"
           label="معاينة محاكاة المظاريف"
           icon="mdi-calculator-variant-outline"
-          variant="tonal"
-          color="info"
           :click="() => $emit('simulate', form)"
         />
         <div class="d-flex align-center gap-2">
           <custom-btn
             type="cancel"
             :label="readonly ? 'إغلاق' : 'إلغاء'"
-            variant="tonal"
-            color="secondary"
+            elevation="0"
             :click="() => $emit('update:modelValue', false)"
           />
           <custom-btn
             v-if="readonly"
             type="update"
             label="تعديل الإعدادات"
-            color="primary"
             :click="() => $emit('switch-to-edit')"
           />
           <custom-btn
             v-else
-            type="add"
-            label="حفظ الإعدادات"
-            icon="mdi-content-save-check-outline"
-            color="success"
+            :type="form?.id ? 'update' : 'save'"
+            :color="form?.id ? 'warning' : 'primary'"
+            :label="form?.id ? 'حفظ التعديلات' : 'حفظ الإعدادات'"
             :loading="saving"
             :disabled="!form?.name || !String(form.name).trim()"
             :click="() => $emit('save')"
@@ -545,26 +544,11 @@
 export default {
   name: 'PrintProfileFormDialog',
   props: {
-    modelValue: {
-      type: Boolean,
-      default: false,
-    },
-    form: {
-      type: Object,
-      required: true,
-    },
-    options: {
-      type: Object,
-      required: true,
-    },
-    saving: {
-      type: Boolean,
-      default: false,
-    },
-    readonly: {
-      type: Boolean,
-      default: false,
-    },
+    modelValue: { type: Boolean, default: false },
+    form: { type: Object, required: true },
+    options: { type: Object, required: true },
+    saving: { type: Boolean, default: false },
+    readonly: { type: Boolean, default: false },
   },
   emits: ['update:modelValue', 'save', 'simulate', 'switch-to-edit'],
   data() {

@@ -346,7 +346,7 @@
                                 :disabled="unit.isExcluded || unit.locked || getUnitAvailable(unit) <= 0"
                                 @update:model-value="(val) => updateUnitCount(unit.id, val)"
                                 :min="0"
-                                :max="Math.max(0, Math.min(getUnitAvailable(unit), Number(exam.questionsCount) || 0))"
+                                :max="Math.max(1, Number(exam.questionsCount) || 1)"
                                 :step="1"
                                 :color="unit.isExcluded ? 'error' : 'primary'"
                                 track-color="rgba(var(--v-theme-primary), 0.14)"
@@ -459,7 +459,7 @@
                             :disabled="unit.isExcluded || unit.locked || getUnitAvailable(unit) <= 0"
                             @update:model-value="(val) => updateUnitCount(unit.id, val)"
                             :min="0"
-                            :max="Math.max(0, Math.min(getUnitAvailable(unit), Number(exam.questionsCount) || 0))"
+                            :max="Math.max(1, Number(exam.questionsCount) || 1)"
                             :step="1"
                             :color="unit.isExcluded ? 'error' : 'primary'"
                             track-color="rgba(var(--v-theme-primary), 0.14)"
@@ -658,7 +658,7 @@
                             :disabled="level.locked || getDifficultyAvailable(level) <= 0"
                             @update:model-value="(val) => updateDifficultyCount(index, val)"
                             :min="0"
-                            :max="Math.max(0, Math.min(getDifficultyAvailable(level), Number(exam.questionsCount) || 0))"
+                            :max="Math.max(1, Number(exam.questionsCount) || 1)"
                             :step="1"
                             color="primary"
                             hide-details
@@ -760,7 +760,7 @@
                           :disabled="level.locked || getBloomAvailable(level) <= 0"
                           @update:model-value="(val) => updateBloomCount(index, val)"
                           :min="0"
-                          :max="Math.max(0, Math.min(getBloomAvailable(level), Number(exam.questionsCount) || 0))"
+                          :max="Math.max(1, Number(exam.questionsCount) || 1)"
                           :step="1"
                           color="primary"
                           hide-details
@@ -1112,10 +1112,10 @@
                         <!-- Exact Count Slider (step=1, capped at available) -->
                         <v-slider
                           :model-value="qType.count ?? 0"
-                          :disabled="getTypeAvailable(qType) <= 0"
+                          :disabled="qType.locked || getTypeAvailable(qType) <= 0"
                           @update:model-value="(val) => updateTypeCount(qType.id || qType.value, val)"
                           :min="0"
-                          :max="Math.max(0, Math.min(getTypeAvailable(qType), Number(exam.questionsCount) || 0))"
+                          :max="Math.max(1, Number(exam.questionsCount) || 1)"
                           :step="1"
                           color="primary"
                           track-color="rgba(var(--v-theme-primary), 0.12)"
