@@ -16,6 +16,9 @@ class ExamPrintEnvelope(SoftDeleteModel):
         PRINTED = 'printed', _('تمت الطباعة')
         VERIFIED_SEALED = 'verified_sealed', _('مُراجع ومُغلّف ومختوم')
         DISPATCHED = 'dispatched', _('تم التسليم للمركز')
+        RECEIVED_FOR_GRADING = 'received_for_grading', _('تم الاستلام للتصحيح')
+        SCANNING = 'scanning', _('قيد المسح الآلي')
+        SCANNED = 'scanned', _('مكتمل المسح')
 
     class DocumentStream(models.TextChoices):
         QUESTIONS = 'questions', _('أوراق الأسئلة')
@@ -148,6 +151,25 @@ class ExamPrintEnvelope(SoftDeleteModel):
         related_name='sealed_exam_envelopes',
         verbose_name=_("غُلّف بواسطة"),
     )
+
+    # ── تتبّع عودة المظروف للاستلام والتصحيح ──
+    received_at = models.DateTimeField(null=True, blank=True, verbose_name=_("وقت الاستلام للتصحيح"))
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='received_exam_envelopes',
+        verbose_name=_("استُلم للتصحيح بواسطة"),
+    )
+    received_sheets_count = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name=_("عدد الأوراق المستلمة فعلياً"),
+    )
+    absent_count = models.PositiveIntegerField(default=0, verbose_name=_("عدد الغائبين المسجل"))
+    damaged_count = models.PositiveIntegerField(default=0, verbose_name=_("عدد الأوراق التالفة/غير المستخدمة"))
+    receipt_notes = models.TextField(blank=True, default='', verbose_name=_("ملاحظات الاستلام"))
 
     class Meta:
         db_table = 'exams_print_envelope'

@@ -75,7 +75,7 @@ async function fetchExams() {
   if (examsList.value.length > 0) return
   loading.value = true
   try {
-    const resp = await api.get('/api/omr/exam-linking/')
+    const resp = await api.get('/api/omr/exam-linking/', { params: { include_unprinted: 1 } })
     if (resp.data?.results) {
       examsList.value = resp.data.results
     }

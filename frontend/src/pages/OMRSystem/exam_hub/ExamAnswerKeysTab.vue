@@ -146,12 +146,12 @@
 
             <!-- Bloom Level -->
             <template v-else-if="key === 'bloom_level'">
-              <span class="text-body-2 font-weight-medium">{{ item.bloomLevel || 'عام' }}</span>
+              <span class="text-body-2 font-weight-medium">{{ bloomLabelAr(item.bloomLevel) }}</span>
             </template>
 
             <!-- Correct Answer -->
             <template v-else-if="key === 'correct_answer'">
-              <v-chip size="small" color="success" variant="tonal" class="font-weight-black font-mono unified-table-chip px-3">
+              <v-chip size="small" color="success" variant="tonal" class="font-weight-medium font-mono unified-table-chip px-3">
                 <v-icon size="14" start>mdi-check-circle-outline</v-icon>
                 {{ item.correctLetter }} ({{ item.correctArabic }})
               </v-chip>
@@ -212,6 +212,16 @@ const versionSelectOptions = computed(() => {
   }))
 })
 
+const BLOOM_AR_MAP = {
+  remember: 'تذكر', remembering: 'تذكر', knowledge: 'تذكر',
+  understand: 'فهم', understanding: 'فهم', comprehension: 'فهم',
+  apply: 'تطبيق', applying: 'تطبيق', application: 'تطبيق',
+  analyze: 'تحليل', analyzing: 'تحليل', analysis: 'تحليل',
+  evaluate: 'تقويم', evaluating: 'تقويم', evaluation: 'تقويم',
+  create: 'ابتكار', creating: 'ابتكار', synthesis: 'ابتكار',
+}
+const bloomLabelAr = (val) => (val ? (BLOOM_AR_MAP[String(val).trim().toLowerCase()] || val) : 'عام')
+
 const bloomLevelOptions = computed(() => {
   const opts = [{ title: 'الكل (جميع المستويات)', value: null }]
   const qs = currentVersionObj.value?.questions || []
@@ -219,7 +229,7 @@ const bloomLevelOptions = computed(() => {
   qs.forEach(q => {
     if (q.bloomLevel) levels.add(q.bloomLevel)
   })
-  levels.forEach(lvl => opts.push({ title: lvl, value: lvl }))
+  levels.forEach(lvl => opts.push({ title: bloomLabelAr(lvl), value: lvl }))
   return opts
 })
 

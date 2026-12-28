@@ -746,7 +746,14 @@ class ExamEnvelopeMVS(AllMVS):
             env.printed_by = user
 
             all_tracks_done = env.questions_printed and env.omr_printed and env.label_printed
-            if env.status not in (ExamPrintEnvelope.Status.VERIFIED_SEALED, ExamPrintEnvelope.Status.DISPATCHED):
+            protected_statuses = (
+                ExamPrintEnvelope.Status.VERIFIED_SEALED,
+                ExamPrintEnvelope.Status.DISPATCHED,
+                ExamPrintEnvelope.Status.RECEIVED_FOR_GRADING,
+                ExamPrintEnvelope.Status.SCANNING,
+                ExamPrintEnvelope.Status.SCANNED,
+            )
+            if env.status not in protected_statuses:
                 env.status = ExamPrintEnvelope.Status.PRINTED if all_tracks_done else ExamPrintEnvelope.Status.PRINTING
             env.save()
 
@@ -758,11 +765,15 @@ class ExamEnvelopeMVS(AllMVS):
                     print_batch=batch_tag,
                 )
 
+        from omr.services.envelope_receipt_service import sync_print_order_from_envelopes
+        order_sync = sync_print_order_from_envelopes(env.exam)
+
         lbl = stream_labels.get(doc_stream, 'المظروف')
         return Response({
             'success': True,
             'message': f'تم تأكيد وتوثيق طباعة {lbl} للمظروف {env.envelope_code} بنجاح.',
             'allTracksCompleted': env.questions_printed and env.omr_printed and env.label_printed,
+            'printOrderSync': order_sync,
             'envelope': serialize_envelope(env),
         })
 
@@ -800,9 +811,12 @@ class ExamEnvelopeMVS(AllMVS):
         env.sealed_at = timezone.now()
         env.sealed_by = request.user if request.user.is_authenticated else None
         env.save(update_fields=['status', 'sealed_at', 'sealed_by'])
+        from omr.services.envelope_receipt_service import sync_print_order_from_envelopes
+        order_sync = sync_print_order_from_envelopes(env.exam)
         return Response({
             'success': True,
             'message': f'تم اعتماد تغليف وختم المظروف {env.envelope_code} بنجاح.',
+            'printOrderSync': order_sync,
             'envelope': serialize_envelope(env),
         })
 

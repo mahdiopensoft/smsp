@@ -19,6 +19,13 @@ from omr.services.exam_linking_filters import (
     resolve_governorate_scope,
     resolve_subject_filter,
 )
+from omr.services.envelope_lookup_service import build_exam_center_display_map
+from omr.services.envelope_receipt_service import (
+    build_exam_envelope_summary_map,
+    get_unprinted_approved_exams_count,
+    list_exam_envelopes_payload,
+    receive_exam_envelope,
+)
 from omr.utils.center_helpers import (
     build_registration_center_q,
     extract_reg_center_info,
@@ -41,10 +48,12 @@ class ExamLinkingMVS(AllMVS):
         List all generated exams with OMR statistics, versions, and grading status.
         Optimized: batch annotations to avoid N+1 queries.
         """
-        # بوابة الحوكمة:
-        # 1) النماذج الجاهزة (imported_models): تصل مباشرةً بعد الاعتماد دون الحاجة للتوزيع الرقمي
-        # 2) الاختبارات المولّدة من بنك الأسئلة (bank_generated): تصل بعد الاعتماد + التوزيع من شاشة «توزيع وتصدير الاختبارات»
+        # بوابة الحوكمة الصارمة لنظام التصحيح:
+        # لا يدخل إلى شاشات الاستلام والتصحيح إلا الاختبار الذي اكتملت طباعته رسمياً (OMRPrintOrder = completed).
+        # يُسمح بتجاوز البوابة فقط عبر ?include_unprinted=1 لأدوات التصميم/المختبر التجريبي.
         from exams.models.ExamDistribution import ExamDistribution
+        from omr.models.OMRPrintOrder import OMRPrintOrder
+        include_unprinted = str(request.query_params.get('include_unprinted', '')).strip().lower() in ('1', 'true', 'yes')
         distributed_exam_ids = ExamDistribution.objects.filter(
             is_deleted=False
         ).exclude(
@@ -60,9 +69,25 @@ class ExamLinkingMVS(AllMVS):
             'subject', 'school_subject', 'year', 'governorate', 'directorate'
         ).order_by('-created_at')
 
+        hidden_unprinted_count = get_unprinted_approved_exams_count()
+        if not include_unprinted:
+            qs = qs.filter(
+                omr_print_order__status=OMRPrintOrder.Status.COMPLETED,
+                omr_print_order__is_deleted=False,
+            )
+
+        require_received = str(request.query_params.get('require_received', '')).strip().lower() in ('1', 'true', 'yes')
+        if require_received:
+            from omr.services.envelope_bulk_receipt_service import get_exam_ids_ready_for_scanning
+            ready_ids = get_exam_ids_ready_for_scanning()
+            qs = qs.filter(id__in=ready_ids)
+
         qs, filtered_dir_name, filtered_sch_name = apply_exam_linking_filters(qs, request)
         exams = list(qs[:100])
         exam_ids = [e.id for e in exams]
+        center_param = request.query_params.get('center_id')
+        envelope_summary_map = build_exam_envelope_summary_map(exam_ids, center_id=center_param)
+        exam_center_display_map = build_exam_center_display_map(exam_ids, center_param)
 
         # ── خريطة الهيكل الإداري والمؤسسي المعتمد CoreOrg (محافظات ومديريات ومدارس) ──
         core_schools = CoreOrg.objects.filter(company_level=50, is_deleted=False).select_related(
@@ -366,6 +391,8 @@ class ExamLinkingMVS(AllMVS):
                 "default_template": "OMR_YEMEN_180" if max_q > 60 else "OMR_YEMEN_60",
                 "has_answer_keys": len(versions_data) > 0 and max_q > 0,
                 "registered_students_count": reg_counts.get(exam.id, 0),
+                **exam_center_display_map.get(exam.id, {}),
+                **envelope_summary_map.get(exam.id, {}),
                 "print_order": print_orders_map.get(exam.id),
                 "order_status": print_orders_map[exam.id]["status"] if exam.id in print_orders_map else "pending",
                 "order_number": print_orders_map[exam.id]["order_number"] if exam.id in print_orders_map else f"PRN-REQ-{exam.uniqueCode or exam.id}",
@@ -378,6 +405,8 @@ class ExamLinkingMVS(AllMVS):
         return Response({
             "success": True,
             "count": len(results),
+            "strict_print_gate": not include_unprinted,
+            "hidden_unprinted_count": hidden_unprinted_count,
             "results": results
         })
 
@@ -933,6 +962,13 @@ class ExamLinkingMVS(AllMVS):
             base_meta_qs = StudentExamRegistration.objects.filter(
                 examVersion__exam=exam, is_deleted=False
             ).order_by()
+            dir_param = str(request.query_params.get('directorate_id', '')).strip()
+            if dir_param.isdigit():
+                did = int(dir_param)
+                base_meta_qs = base_meta_qs.filter(
+                    Q(exam_center__directorate_id=did)
+                    | Q(exam_center__isnull=True, student_profile__exam_center__directorate_id=did)
+                )
             seen_centers = {}
             school_set = set()
             for r_ec_id, r_ec_name, r_ec_code, p_ec_id, p_ec_name, p_ec_code, s_name in base_meta_qs.values_list(
@@ -1410,3 +1446,96 @@ class ExamLinkingMVS(AllMVS):
             "is_completed": is_completed,
             "printed_rate": printed_rate,
         })
+
+    @action(detail=True, methods=['get'], url_path='envelopes')
+    def exam_envelopes(self, request, pk=None):
+        """List official ExamPrintEnvelope records for an exam with receipt status & discrepancies."""
+        exam = Exam.objects.filter(pk=pk, is_deleted=False).first()
+        if not exam:
+            return Response({"success": False, "message": "الاختبار غير موجود."}, status=status.HTTP_404_NOT_FOUND)
+        center_id = request.query_params.get('center_id')
+        search = request.query_params.get('search')
+        return Response(list_exam_envelopes_payload(exam, center_id=center_id, search=search))
+
+    @action(detail=True, methods=['post'], url_path='bulk-receive-envelopes')
+    def bulk_receive_envelopes(self, request, pk=None):
+        """Quickly approve physical receipt of checked envelopes for an exam/center."""
+        from omr.services.envelope_bulk_receipt_service import bulk_receive_exam_envelopes
+
+        exam = Exam.objects.filter(pk=pk, is_deleted=False).first()
+        if not exam:
+            return Response({"success": False, "message": "الاختبار غير موجود."}, status=status.HTTP_404_NOT_FOUND)
+
+        data = request.data or {}
+        http_code, payload = bulk_receive_exam_envelopes(
+            exam=exam,
+            envelope_ids=data.get('envelope_ids') or [],
+            center_id=data.get('center_id'),
+            confirm_all_received=bool(data.get('confirm_all_received', False)),
+            notes=data.get('notes', ''),
+            user=request.user,
+        )
+        return Response(payload, status=http_code)
+
+    @action(detail=True, methods=['post'], url_path='receive-envelope')
+    def receive_envelope(self, request, pk=None):
+        """Confirm physical receipt of a returned envelope via QR/barcode and record any discrepancy."""
+        exam = Exam.objects.filter(pk=pk, is_deleted=False).first()
+        if not exam:
+            return Response({"success": False, "message": "الاختبار غير موجود."}, status=status.HTTP_404_NOT_FOUND)
+
+        data = request.data or {}
+        try:
+            received_sheets = int(data.get('received_sheets_count', 0))
+            absent_count = int(data.get('absent_count', 0) or 0)
+            damaged_count = int(data.get('damaged_count', 0) or 0)
+        except (TypeError, ValueError):
+            return Response(
+                {"success": False, "code": "INVALID_COUNTS", "message": "يرجى إدخال أرقام صحيحة للأعداد المستلمة والغائبين."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        http_code, payload = receive_exam_envelope(
+            exam=exam,
+            envelope_code=data.get('envelope_code', ''),
+            received_sheets_count=received_sheets,
+            absent_count=absent_count,
+            damaged_count=damaged_count,
+            notes=data.get('notes', ''),
+            user=request.user,
+            allow_update=bool(data.get('allow_update', False)),
+        )
+        return Response(payload, status=http_code)
+
+    @action(detail=True, methods=['post'], url_path='scan-envelope-image')
+    def scan_envelope_image(self, request, pk=None):
+        """Decode QR/barcode from an uploaded envelope label image or camera capture."""
+        exam = Exam.objects.filter(pk=pk, is_deleted=False).first()
+        if not exam:
+            return Response({"success": False, "message": "الاختبار غير موجود."}, status=status.HTTP_404_NOT_FOUND)
+        img_file = request.FILES.get('image') or request.FILES.get('file')
+        if not img_file:
+            return Response(
+                {"success": False, "code": "IMAGE_REQUIRED", "message": "يرجى إرفاق صورة ملصق المظروف أو التقاطها بالكاميرا."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        from omr.services.envelope_barcode_decoder import decode_envelope_code_from_bytes
+        decoded = decode_envelope_code_from_bytes(img_file.read())
+        return Response(decoded, status=status.HTTP_200_OK if decoded.get('success') else status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=['post'], url_path='lookup-envelope')
+    def lookup_envelope(self, request):
+        """Global quick lookup by envelope_code or uploaded label image/PDF to auto-fill filters."""
+        from omr.services.envelope_barcode_decoder import decode_envelope_code_from_bytes
+        from omr.services.envelope_lookup_service import lookup_envelope_globally
+
+        code = str((request.data or {}).get('envelope_code') or '').strip()
+        img_file = request.FILES.get('image') or request.FILES.get('file')
+        if not code and img_file:
+            decoded = decode_envelope_code_from_bytes(img_file.read())
+            if not decoded.get('success'):
+                return Response(decoded, status=status.HTTP_400_BAD_REQUEST)
+            code = decoded.get('envelope_code', '')
+
+        http_code, payload = lookup_envelope_globally(code)
+        return Response(payload, status=http_code)
