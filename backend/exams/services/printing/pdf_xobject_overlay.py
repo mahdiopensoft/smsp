@@ -303,7 +303,7 @@ def render_vdp_from_request_data(
     clean_end = _SCRIPT_STRIP_RE.sub("", report_end_html or "").strip()
 
     pkt_hasher = hashlib.sha256()
-    pkt_hasher.update(f"vdp_pkt_v2|{width_mm}|{height_mm}|{clean_css}|{clean_start}|{clean_end}|".encode("utf-8"))
+    pkt_hasher.update(f"vdp_pkt_v3|{width_mm}|{height_mm}|{clean_css}|{clean_start}|{clean_end}|".encode("utf-8"))
     for vid in needed_vids:
         pkt_hasher.update(f"{vid}:{resolved_tpls.get(vid, '')}|".encode("utf-8"))
     pkt_hasher.update(json.dumps(list(roster), ensure_ascii=False, sort_keys=True, default=str).encode("utf-8"))

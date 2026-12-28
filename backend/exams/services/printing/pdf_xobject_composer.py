@@ -20,6 +20,7 @@ from pypdf.generic import (
     IndirectObject,
     NameObject,
     NumberObject,
+    StreamObject,
 )
 
 _PARSED_MASTER_CACHE: OrderedDict[str, tuple[pypdf.PdfReader, list[int]]] = OrderedDict()
@@ -28,7 +29,7 @@ _PARSED_MASTER_MAX = 64
 
 
 def fast_clone_dedup(obj, writer: pypdf.PdfWriter, seen_refs: dict, seen_streams: dict):
-    """Clone PDF objects into `writer` while deduplicating identical compressed streams (fonts/images)."""
+    """Clone PDF objects into `writer` while preserving ALL StreamObjects and deduplicating identical streams."""
     if isinstance(obj, IndirectObject):
         key = (id(obj.pdf), obj.idnum)
         if key in seen_refs:
@@ -48,9 +49,13 @@ def fast_clone_dedup(obj, writer: pypdf.PdfWriter, seen_refs: dict, seen_streams
         ref = writer._add_object(new_obj)
         seen_refs[key] = ref
         return ref
-    if isinstance(obj, EncodedStreamObject):
-        st = EncodedStreamObject()
-        st._data = obj._data
+    if isinstance(obj, StreamObject):
+        if isinstance(obj, EncodedStreamObject):
+            st: StreamObject = EncodedStreamObject()
+            st._data = obj._data
+        else:
+            st = DecodedStreamObject()
+            st.set_data(obj.get_data())
         for k, v in obj.items():
             st[k] = fast_clone_dedup(v, writer, seen_refs, seen_streams)
         return st
@@ -99,6 +104,8 @@ def page_to_shared_form_xobject(
     form_xobj[NameObject("/Resources")] = (
         fast_clone_dedup(resources, writer, s_refs, s_streams) if resources is not None else DictionaryObject()
     )
+    if base_page.get("/Group") is not None:
+        form_xobj[NameObject("/Group")] = fast_clone_dedup(base_page.get("/Group"), writer, s_refs, s_streams)
     return writer._add_object(form_xobj)
 
 

@@ -221,6 +221,55 @@ class XObjectVdpAndDirectPrintTests(unittest.TestCase):
         self.assertEqual(x0.raw_get(k0), x1.raw_get(k1))
         self.assertEqual(x0.raw_get(k0), x2.raw_get(k2))
 
+    def test_vdp_preserves_decoded_stream_nested_form_xobjects_for_filtered_images(self):
+        """Regression: Chromium wraps `mix-blend-mode:multiply; filter:contrast(...)` PNGs in uncompressed DecodedStreamObject Form XObjects."""
+        import base64
+        from PIL import Image
+
+        buf = io.BytesIO()
+        Image.new("RGBA", (64, 24), (20, 40, 200, 255)).save(buf, format="PNG")
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        tpl = (
+            '<div style="width:210mm;height:296mm;background:#fff;">'
+            f'<img src="data:image/png;base64,{b64}" style="width:120mm;height:auto;filter:contrast(1.06);mix-blend-mode:multiply;display:block;" />'
+            "</div>"
+        )
+        pdf_bytes = render_vdp_xobject_packet_pdf(
+            rewritten_base_templates={"1": tpl},
+            slot_boxes={"1": {"slots": {"seat_number": {"left_pct": 50, "top_pct": 10, "width_pct": 20, "height_pct": 5, "font_px": 14}}, "watermarks": []}},
+            roster=[{"version_id": "1", "seat_number": "900065"}],
+            rewritten_css="",
+            font_face_css="",
+            width_mm=210.0,
+            height_mm=297.0,
+            title="Filtered_PNG_Regression",
+        )
+        reader = pypdf.PdfReader(io.BytesIO(pdf_bytes))
+        self.assertEqual(len(reader.pages), 1)
+        nested_forms_checked = 0
+        image_xobjs_found = 0
+
+        def _walk_xobjs(node):
+            nonlocal nested_forms_checked, image_xobjs_found
+            res = node.get("/Resources")
+            if not res:
+                return
+            xmap = res.get_object().get("/XObject")
+            if not xmap:
+                return
+            for _, ref in xmap.get_object().items():
+                obj = ref.get_object()
+                if obj.get("/Subtype") == "/Form":
+                    nested_forms_checked += 1
+                    self.assertGreater(len(obj.get_data()), 0, "Nested Form XObject stream must NOT be wiped to 0 bytes")
+                    _walk_xobjs(obj)
+                elif obj.get("/Subtype") == "/Image":
+                    image_xobjs_found += 1
+
+        _walk_xobjs(reader.pages[0])
+        self.assertGreaterEqual(nested_forms_checked, 1)
+        self.assertGreaterEqual(image_xobjs_found, 1)
+
     def test_raw_9100_pjl_transport_and_honest_failure(self):
         # Clean up any leftover record from an earlier interrupted run before starting atomic rollback block
         DirectPrintJob._base_manager.filter(printer__name="Temp_LAN_Printer_Lifecycle").delete()
