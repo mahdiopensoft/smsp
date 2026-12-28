@@ -5,6 +5,7 @@ from OpenSoftCoreV41.utils.abstract_models.soft_delete_model import SoftDeleteMo
 class Submission(SoftDeleteModel):
     class Status(models.TextChoices):
         PENDING = "pending", _("قيد الانتظار")
+        ARCHIVED = "archived", _("مؤرشف (بانتظار التصحيح)")
         ALIGNING = "aligning", _("جاري المحاذاة")
         OMR_PROCESSING = "omr_processing", _("جاري قراءة الدوائر")
         HTR_PROCESSING = "htr_processing", _("جاري استخراج النص")
@@ -44,9 +45,21 @@ class Submission(SoftDeleteModel):
         related_name="submission", 
         verbose_name=_("تسجيل الطالب")
     )
+    envelope = models.ForeignKey(
+        "exams.ExamPrintEnvelope",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="archived_submissions",
+        verbose_name=_("المظروف الامتحاني"),
+    )
 
     original_image = models.ImageField(upload_to="uploads/original/%Y/%m/", verbose_name=_("الصورة الأصلية"))
     aligned_image = models.ImageField(upload_to="uploads/aligned/%Y/%m/", blank=True, verbose_name=_("الصورة المحاذاة"))
+    archive_path = models.CharField(max_length=500, blank=True, default="", verbose_name=_("مسار الأرشيف المنظم"))
+    source_filename = models.CharField(max_length=255, blank=True, default="", verbose_name=_("اسم الملف الأصلي"))
+    source_page_number = models.PositiveIntegerField(default=1, verbose_name=_("رقم الصفحة بالملف الأصلي"))
+    file_sha256 = models.CharField(max_length=64, blank=True, default="", db_index=True, verbose_name=_("بصمة الملف SHA-256"))
 
     status = models.CharField(max_length=30, choices=Status.choices, default=Status.PENDING, db_index=True, verbose_name=_("الحالة"))
     current_engine = models.CharField(max_length=50, blank=True, verbose_name=_("المحرك الحالي"))

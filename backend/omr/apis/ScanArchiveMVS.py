@@ -1,0 +1,219 @@
+"""Dedicated API ViewSet for OMR Scan-Only Ingestion, Archive Tree & Quarantine."""
+
+from __future__ import annotations
+
+import mimetypes
+
+from django.http import FileResponse, HttpResponse
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from exams.models.Exam import Exam
+from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
+from omr.models.OMRQuarantineItem import OMRQuarantineItem
+from omr.services.archive_disk_tree import (
+    build_blueprint_disk_tree,
+    inspect_disk_children,
+    inspect_disk_tree,
+)
+from omr.services.archive_node_stats import compute_archive_node_stats
+from omr.services.archive_export_service import (
+    build_archive_tree,
+    build_archive_zip_bytes,
+    list_envelope_archived_files,
+    resolve_quarantine_item,
+    resolve_stored_file_path,
+)
+from omr.services.scan_archive_service import close_envelope_scanning, ingest_scan_batch
+from submissions.models.Submission import Submission
+
+
+class ScanArchiveMVS(viewsets.ViewSet):
+    """Manage scan-only archiving, folder tree browsing, ZIP export, and quarantine."""
+
+    @action(detail=False, methods=["post"], url_path="upload")
+    def upload(self, request):
+        exam_id = (request.data or {}).get("exam_id")
+        exam = Exam.objects.filter(pk=exam_id, is_deleted=False).first() if str(exam_id or "").isdigit() else None
+        if not exam:
+            return Response({"success": False, "message": "الاختبار غير موجود."}, status=status.HTTP_404_NOT_FOUND)
+
+        files = list(request.FILES.getlist("files") or request.FILES.getlist("file") or [])
+        if not files and request.FILES.get("image"):
+            files = [request.FILES["image"]]
+
+        env_id = (request.data or {}).get("envelope_id")
+        env = ExamPrintEnvelope.objects.filter(pk=env_id, is_deleted=False).first() if str(env_id or "").isdigit() else None
+        center_raw = (request.data or {}).get("center_id")
+        center_id = int(center_raw) if str(center_raw or "").isdigit() else None
+        dpi_raw = (request.data or {}).get("dpi")
+        dpi = int(dpi_raw) if str(dpi_raw or "").isdigit() else 220
+        dpi = max(120, min(dpi, 400))
+
+        http_code, payload = ingest_scan_batch(
+            exam=exam,
+            uploaded_files=files,
+            intake_mode=str((request.data or {}).get("intake_mode") or "auto_qr_sort"),
+            envelope=env,
+            center_id=center_id,
+            dpi=dpi,
+            user=request.user,
+        )
+        return Response(payload, status=http_code)
+
+    @action(detail=False, methods=["get"], url_path="tree")
+    def tree(self, request):
+        exam_id = request.query_params.get("exam_id")
+        exam = Exam.objects.filter(pk=exam_id, is_deleted=False).first() if str(exam_id or "").isdigit() else None
+        if not exam:
+            return Response({"success": False, "message": "يرجى تحديد اختبار صالح."}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(build_archive_tree(exam, center_id=request.query_params.get("center_id")))
+
+    @action(detail=False, methods=["get"], url_path="disk-tree")
+    def disk_tree(self, request):
+        exam_id = request.query_params.get("exam_id")
+        exam = Exam.objects.filter(pk=exam_id, is_deleted=False).first() if str(exam_id or "").isdigit() else None
+        if not exam:
+            return Response({"success": False, "message": "يرجى تحديد اختبار صالح."}, status=status.HTTP_400_BAD_REQUEST)
+        mode = (request.query_params.get("mode") or "real").strip().lower()
+        if mode == "blueprint":
+            return Response(build_blueprint_disk_tree(exam))
+        if (request.query_params.get("lazy") or "").strip() in ("1", "true"):
+            parent_key = request.query_params.get("parent_key") or ""
+            payload = inspect_disk_children(exam, parent_key=parent_key)
+            return Response(payload, status=status.HTTP_200_OK if payload.get("success") else status.HTTP_400_BAD_REQUEST)
+        return Response(inspect_disk_tree(exam))
+
+    @action(detail=False, methods=["get"], url_path="node-stats")
+    def node_stats(self, request):
+        exam_id = request.query_params.get("exam_id")
+        exam = Exam.objects.filter(pk=exam_id, is_deleted=False).first() if str(exam_id or "").isdigit() else None
+        if not exam:
+            return Response({"success": False, "message": "يرجى تحديد اختبار صالح."}, status=status.HTTP_400_BAD_REQUEST)
+        level = (request.query_params.get("level") or "").strip().lower()
+        raw_id = request.query_params.get("id")
+        node_id = int(raw_id) if str(raw_id or "").isdigit() else 0
+        payload = compute_archive_node_stats(exam, level=level, node_id=node_id)
+        return Response(payload, status=status.HTTP_200_OK if payload.get("success") else status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=["get"], url_path="envelope-files")
+    def envelope_files(self, request):
+        env_id = request.query_params.get("envelope_id")
+        env = ExamPrintEnvelope.objects.filter(pk=env_id, is_deleted=False).first() if str(env_id or "").isdigit() else None
+        if not env:
+            return Response({"success": False, "message": "المظروف غير موجود."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(list_envelope_archived_files(env))
+
+    @action(detail=False, methods=["post"], url_path="close-envelope")
+    def close_envelope(self, request):
+        env_id = (request.data or {}).get("envelope_id")
+        env = ExamPrintEnvelope.objects.filter(pk=env_id, is_deleted=False).first() if str(env_id or "").isdigit() else None
+        if not env:
+            return Response({"success": False, "message": "المظروف غير موجود."}, status=status.HTTP_404_NOT_FOUND)
+        http_code, payload = close_envelope_scanning(
+            env,
+            notes=str((request.data or {}).get("notes") or ""),
+            user=request.user,
+        )
+        return Response(payload, status=http_code)
+
+    @action(detail=False, methods=["get"], url_path="export-zip")
+    def export_zip(self, request):
+        env_id = request.query_params.get("envelope_id")
+        env = ExamPrintEnvelope.objects.filter(pk=env_id, is_deleted=False).select_related("exam").first() if str(env_id or "").isdigit() else None
+        if env:
+            exam = env.exam
+        else:
+            exam_id = request.query_params.get("exam_id")
+            exam = Exam.objects.filter(pk=exam_id, is_deleted=False).first() if str(exam_id or "").isdigit() else None
+        if not exam:
+            return Response({"success": False, "message": "يرجى تحديد الاختبار أو المظروف."}, status=status.HTTP_400_BAD_REQUEST)
+
+        zip_name, zip_bytes = build_archive_zip_bytes(
+            exam,
+            envelope=env,
+            center_id=request.query_params.get("center_id"),
+        )
+        resp = HttpResponse(zip_bytes, content_type="application/zip")
+        resp["Content-Disposition"] = f'attachment; filename="{zip_name}"'
+        return resp
+
+    @action(detail=False, methods=["get"], url_path="quarantine")
+    def quarantine(self, request):
+        qs = (
+            OMRQuarantineItem.objects.filter(is_deleted=False)
+            .select_related("exam", "expected_envelope", "resolved_by")
+            .order_by("-created_at", "-id")
+        )
+        exam_id = request.query_params.get("exam_id")
+        if str(exam_id or "").isdigit():
+            qs = qs.filter(exam_id=int(exam_id))
+        st = (request.query_params.get("status") or "").strip()
+        if st and st != "all":
+            qs = qs.filter(status=st)
+        reason = (request.query_params.get("reason") or "").strip()
+        if reason and reason != "all":
+            qs = qs.filter(reason=reason)
+
+        items = [
+            {
+                "id": q.id,
+                "exam_id": q.exam_id,
+                "exam_title": q.exam.title if q.exam else "",
+                "batch_id": q.batch_id,
+                "envelope_code": q.expected_envelope.envelope_code if q.expected_envelope else "",
+                "reason": q.reason,
+                "reason_label": q.get_reason_display(),
+                "status": q.status,
+                "status_label": q.get_status_display(),
+                "detected_qr": q.detected_qr,
+                "detected_seat": q.detected_seat,
+                "source_filename": q.source_filename,
+                "source_page_number": q.source_page_number,
+                "sha256": q.file_sha256,
+                "details": q.details,
+                "resolution_notes": q.resolution_notes,
+                "created_at": q.created_at.isoformat() if q.created_at else None,
+            }
+            for q in qs[:200]
+        ]
+        return Response({"success": True, "count": len(items), "results": items})
+
+    @action(detail=False, methods=["post"], url_path=r"quarantine/(?P<item_id>\d+)/resolve")
+    def quarantine_resolve(self, request, item_id=None):
+        item = OMRQuarantineItem.objects.filter(pk=item_id, is_deleted=False).select_related("exam", "expected_envelope").first()
+        if not item:
+            return Response({"success": False, "message": "السجل المعزول غير موجود."}, status=status.HTTP_404_NOT_FOUND)
+        data = request.data or {}
+        http_code, payload = resolve_quarantine_item(
+            item=item,
+            action=str(data.get("action") or "").strip(),
+            seat_number=str(data.get("seat_number") or "").strip(),
+            notes=str(data.get("notes") or "").strip(),
+            user=request.user,
+        )
+        return Response(payload, status=http_code)
+
+    @action(detail=False, methods=["get"], url_path="file-preview")
+    def file_preview(self, request):
+        kind = (request.query_params.get("kind") or "").strip()
+        raw_id = request.query_params.get("id")
+        if not str(raw_id or "").isdigit():
+            return Response({"success": False, "message": "معرف غير صالح."}, status=status.HTTP_400_BAD_REQUEST)
+
+        rel_path = ""
+        if kind == "quarantine":
+            obj = OMRQuarantineItem.objects.filter(pk=int(raw_id), is_deleted=False).first()
+            rel_path = obj.stored_path if obj else ""
+        elif kind == "archived":
+            obj = Submission.objects.filter(pk=int(raw_id), is_deleted=False).first()
+            rel_path = (obj.archive_path or str(obj.original_image or "")) if obj else ""
+        else:
+            return Response({"success": False, "message": "نوع الملف غير مدعوم."}, status=status.HTTP_400_BAD_REQUEST)
+
+        disk_path = resolve_stored_file_path(rel_path)
+        if disk_path is None:
+            return Response({"success": False, "message": "الملف غير موجود على السيرفر."}, status=status.HTTP_404_NOT_FOUND)
+        mime, _ = mimetypes.guess_type(str(disk_path))
+        return FileResponse(open(disk_path, "rb"), content_type=mime or "application/octet-stream")

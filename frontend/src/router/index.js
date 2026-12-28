@@ -118,6 +118,12 @@ var routes_paths = {
     },
     // الشاشات غير المسجلة في جدول screen أو التي لم تُضف بعد:
     {
+      path: "omr-scan-archive",
+      name: "omr-scan-archive-direct",
+      component: () => import("../pages/OMRSystem/OMRScanArchiveView.vue"),
+      meta: { requiresAuth: true, title: "مركز السحب والأرشفة والتنظيم" },
+    },
+    {
       path: "omr-scanner",
       name: "omr-scanner-direct",
       component: () => import("../pages/OMRSystem/OMRScanningView.vue"),

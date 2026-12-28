@@ -39,14 +39,16 @@
           يُعرض هنا مظاريف هذا المركز فقط. حدّد المظاريف المستلمة فعلياً ثم فعّل مربع الإقرار الأخضر بالأسفل للاعتماد.
         </div>
         <div v-if="pendingEnvelopes.length > 0" class="d-flex align-center gap-2">
-          <custom-btn
-            icon="mdi-checkbox-multiple-marked-outline"
+          <v-btn
+            prepend-icon="mdi-checkbox-multiple-marked-outline"
             variant="tonal"
             color="success"
-            size="small"
-            :label="allPendingSelected ? 'إلغاء تحديد الكل' : `تحديد الكل (${pendingEnvelopes.length})`"
-            :click="toggleSelectAll"
-          />
+            density="comfortable"
+            class="font-weight-medium px-3"
+            @click="toggleSelectAll"
+          >
+            {{ allPendingSelected ? 'إلغاء تحديد الكل' : `تحديد الكل (${pendingEnvelopes.length})` }}
+          </v-btn>
         </div>
       </div>
 

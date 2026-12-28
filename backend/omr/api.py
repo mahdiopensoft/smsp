@@ -3555,11 +3555,13 @@ def hotfolder_scan_now_api(request):
     raw_eid = request.data.get("exam_id")
     exam_id = int(raw_eid) if str(raw_eid or "").isdigit() else None
     template_id = request.data.get("template_id") or None
+    mode = (request.data.get("mode") or "").strip() or None
     dpi = int(request.data.get("dpi")) if str(request.data.get("dpi") or "").isdigit() else None
     res = svc.sweep_once(
         exam_id=exam_id,
         template_id=template_id,
         dpi=dpi,
+        mode=mode,
         request_user=request.user,
     )
     return Response({"status": "success", "sweep": res, "hotfolder": svc.get_status()})
