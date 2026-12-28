@@ -206,6 +206,10 @@ export const examsService = {
         const { data } = await api.get(`${BASE}exam-versions/`, { params })
         return data.results || data
     },
+    async getAllExamVersions(params = {}) {
+        const { data } = await api.get(`${BASE}exam-versions/all/`, { params })
+        return data?.data || data?.results || data
+    },
     async createExamVersion(payload) {
         const { data } = await api.post(`${BASE}exam-versions/`, payload)
         return data

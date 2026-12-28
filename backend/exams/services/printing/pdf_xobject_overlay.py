@@ -185,8 +185,8 @@ def render_vdp_xobject_packet_pdf(
 
     for vid in sorted(needed_vids):
         tpl_html = rewritten_base_templates.get(vid)
-        if tpl_html is None:
-            raise ValueError(f"قالب النموذج الأساسي ({vid}) غير متوفر للدمج.")
+        if not tpl_html or not tpl_html.strip():
+            raise ValueError(f"قالب النموذج الأساسي ({vid}) غير متوفر أو فارغ للدمج.")
         tpl_hash = hashlib.sha256(
             f"vdp_master_v1|{width_mm}|{height_mm}|{rewritten_css}|{tpl_html}".encode("utf-8")
         ).hexdigest()
@@ -280,7 +280,10 @@ def _resolve_template_aliases(
     for k, v in raw.items():
         if v.startswith("@alias:"):
             target = v[len("@alias:") :].strip()
-            resolved_tpls[k] = raw.get(target, "")
+            target_html = raw.get(target, "")
+            if not target or not target_html.strip():
+                raise ValueError(f"مرجع قالب النموذج ({k} ← {target or '؟'}) يشير إلى قالب مفقود أو فارغ.")
+            resolved_tpls[k] = target_html
             if k not in resolved_boxes and target in resolved_boxes:
                 resolved_boxes[k] = resolved_boxes[target]
         else:
@@ -296,14 +299,22 @@ def render_vdp_from_request_data(
 ) -> bytes:
     """High-level entry point called by `envelope_vector_pdf` and `center_print_pipeline`."""
     resolved_tpls, resolved_boxes = _resolve_template_aliases(templates, slot_boxes)
-    needed_vids = sorted({str(st.get("version_id") or "") for st in roster if st.get("version_id") is not None})
+    if any(not str(st.get("version_id") or "").strip() for st in roster):
+        raise ValueError("يوجد طلاب في المظروف بدون نموذج اختبار محدد؛ لا يمكن توليد أوراق ناقصة.")
+    needed_vids = sorted({str(st.get("version_id") or "").strip() for st in roster})
+    missing_vids = [vid for vid in needed_vids if not (resolved_tpls.get(vid) or "").strip()]
+    if missing_vids:
+        raise ValueError(
+            f"قوالب النماذج التالية مفقودة أو فارغة ولا يمكن إتمام التوليد ({len(missing_vids)} نموذج): "
+            f"{', '.join(missing_vids[:10])}"
+        )
 
     clean_css = _SCRIPT_STRIP_RE.sub("", extra_css or "")
     clean_start = _SCRIPT_STRIP_RE.sub("", report_start_html or "").strip()
     clean_end = _SCRIPT_STRIP_RE.sub("", report_end_html or "").strip()
 
     pkt_hasher = hashlib.sha256()
-    pkt_hasher.update(f"vdp_pkt_v3|{width_mm}|{height_mm}|{clean_css}|{clean_start}|{clean_end}|".encode("utf-8"))
+    pkt_hasher.update(f"vdp_pkt_v4|{width_mm}|{height_mm}|{clean_css}|{clean_start}|{clean_end}|".encode("utf-8"))
     for vid in needed_vids:
         pkt_hasher.update(f"{vid}:{resolved_tpls.get(vid, '')}|".encode("utf-8"))
     pkt_hasher.update(json.dumps(list(roster), ensure_ascii=False, sort_keys=True, default=str).encode("utf-8"))

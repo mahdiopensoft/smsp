@@ -179,7 +179,7 @@ def _run_job_sync(job_id: int, target_envelope_id: Optional[int] = None) -> None
         close_old_connections()
     t_job_start = time.monotonic()
     try:
-        job = DirectPrintJob.objects.select_related("exam", "exam__subject", "exam__year", "printer", "requested_by").get(pk=job_id)
+        job = DirectPrintJob.objects.select_related("exam", "exam__subject", "exam__school_subject", "exam__year", "printer", "requested_by").get(pk=job_id)
         if job.status == DirectPrintJob.Status.CANCELLED:
             return
 

@@ -59,7 +59,8 @@
             <YemeniMinistrySheet
               :layout-mode="paperLayout === 'full_a4' ? 'full_a4' : 'compact_a5'"
               student-name="قالب قياس" seat-number="100000" serial-number="100"
-              :model-code="ver.versionCode" :exam-subject="subjectLabel" :exam-year="yearLabel"
+              :model-code="ver.versionCode" :exam-subject="headerMeta.subjectName" :subject-code="headerMeta.subjectCode"
+              :exam-stage-title="headerMeta.stageTitle" :exam-year="headerMeta.examYear" :emblem-type="headerMeta.emblemType" :ministry-name="headerMeta.ministryName"
               center-name="مركز" center-code="100" envelope-no="1" governorate="محافظة" directorate="مديرية"
               barcode-value="EXAM_1_VER_A_SEAT_100000" qr-value="1P.1N100000"
               :total-questions="ver.omrCount" :sections="ver.omrSections" :interactive="false"
@@ -67,7 +68,7 @@
           </div>
           <div v-else class="question-paper-frame">
             <YemeniOfficialQuestionPaper
-              :exam-title="exam?.title || ''" :exam-subject="subjectLabel" :exam-year="yearLabel"
+              :exam-title="exam?.title || ''" :exam-subject="headerMeta.subjectName" :stage-title="headerMeta.stageTitle" :exam-year="headerMeta.examYear"
               governorate="محافظة" directorate="مديرية" center-name="مركز" center-code="100" envelope-no="1"
               student-name="قالب قياس" seat-number="100000" secret-number="100"
               :model-code="ver.versionCode" :reference-code="ver.versionCode"
@@ -113,7 +114,7 @@ import DirectPrintJobMonitor from './DirectPrintJobMonitor.vue'
 import { directPrintService } from '@/services/directPrintService'
 import { waitForPrintReady } from '@/utils/waitForPrintReady'
 import { assembleVdpTemplatesFromCache, buildOmrLayoutSignature, extractAndCacheVdpReps, planVdpStagingReps } from '@/utils/envelopeTemplateExport'
-import { buildCenterVdpExtraCss, loadAllExamVersionsForStaging } from '@/utils/directPrintTemplateStager'
+import { buildCenterVdpExtraCss, loadAllExamVersionsForStaging, resolveExamPrintHeaderMeta } from '@/utils/directPrintTemplateStager'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -180,8 +181,7 @@ const printerOptions = computed(() =>
   }))
 )
 
-const subjectLabel = computed(() => props.exam?.subjectName || props.exam?.subject_name || 'المادة')
-const yearLabel = computed(() => props.exam?.yearName || props.exam?.year_name || '')
+const headerMeta = computed(() => resolveExamPrintHeaderMeta(props.exam))
 
 const dialogTitle = computed(() => {
   if (props.jobScope === 'single_envelope' && props.envelope) return `الطباعة المباشرة والسريعة للمظروف — ${props.envelope.envelope_code}`

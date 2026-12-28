@@ -52,16 +52,51 @@ export function buildOmrSectionsForQuestions(questions) {
   }))
 }
 
+export function resolveExamPrintHeaderMeta(exam) {
+  const e = exam || {}
+  const subjectName = e.subjectName || e.subject_name || 'المادة الدراسية'
+  const subjectCode = String(e.subject_id || (typeof e.subject === 'object' ? e.subject?.id : e.subject) || '1')
+  const track = String(e.classTrackName || e.class_track_name || e.level_name || '').trim()
+  const stage = String(e.stage_name || e.stageName || '').trim()
+  let stageTitle = e.title || 'اختبار الشهادة العامة'
+  if (track.includes('التاسع') || stage.includes('أساس') || stage.includes('اساس')) {
+    stageTitle = track ? `اختبار الشهادة الأساسية (${track})` : 'اختبار الشهادة الأساسية'
+  } else if (track.includes('ثانوي') || track.includes('علمي') || track.includes('أدبي') || stage.includes('ثانوي')) {
+    stageTitle = track ? `اختبار الشهادة الثانوية العامة (${track})` : 'اختبار الشهادة الثانوية العامة'
+  } else if (stage && track) {
+    stageTitle = `اختبار ${stage} (${track})`
+  } else if (track) {
+    stageTitle = `اختبار ${track}`
+  } else if (stage) {
+    stageTitle = `اختبار ${stage}`
+  }
+  const rawYear = e.yearName || e.year_name || ''
+  const examYear = rawYear && rawYear !== '-' ? String(rawYear) : ''
+  const inst = e.institution_type || 'school'
+  const emblemType = inst === 'university' ? 'university_seal' : (inst === 'institute' ? 'institute_seal' : 'republic_eagle')
+  const ministryName = inst === 'university'
+    ? 'وزارة التعليم العالي والبحث العلمي'
+    : (inst === 'institute' ? 'وزارة التعليم الفني والتدريب المهني' : 'وزارة التربية والتعليم والبحث العلمي')
+  return { subjectName, subjectCode, stageTitle, examYear, emblemType, ministryName }
+}
+
 export async function loadAllExamVersionsForStaging(examId) {
-  const vRes = await examsService.getExamVersions({ exam: examId })
-  const versions = Array.isArray(vRes) ? vRes : (vRes?.results || vRes?.data || [])
+  const vRes = await examsService.getAllExamVersions({ exam: examId })
+  const rawVersions = Array.isArray(vRes) ? vRes : (vRes?.data || vRes?.results || [])
+  const seenIds = new Set()
+  const versions = rawVersions.filter((v) => {
+    if (!v?.id || seenIds.has(v.id)) return false
+    seenIds.add(v.id)
+    return true
+  })
   if (!versions.length) return []
   const vIds = versions.map((v) => v.id)
   let versionsMap = {}
   try {
     const bulkRes = await examsService.getExamVersionsQuestionsBulk(examId, vIds)
     versionsMap = bulkRes?.versions || {}
-  } catch {
+  } catch (bulkErr) {
+    console.warn('Bulk exam versions questions load failed, falling back to per-version fetch:', bulkErr)
     await Promise.all(
       versions.map(async (v) => {
         const res = await examsService.getExamVersionQuestions(examId, v.id)
