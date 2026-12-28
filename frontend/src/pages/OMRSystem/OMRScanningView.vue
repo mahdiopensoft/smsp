@@ -2145,7 +2145,7 @@ export default {
     const fetchExams = async () => {
       loadingExams.value = true
       try {
-        const resp = await api.get('/api/omr/exam-linking/')
+        const resp = await api.get('/api/omr/exam-linking/', { params: { require_received: 1 } })
         const data = resp.data?.results || resp.data || []
         availableExams.value = Array.isArray(data) ? data : []
 

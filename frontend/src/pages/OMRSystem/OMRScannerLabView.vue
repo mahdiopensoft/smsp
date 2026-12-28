@@ -1905,7 +1905,7 @@ const activeExamVersions = computed(() => {
 async function fetchLinkingExams() {
   loadingExams.value = true
   try {
-    const resp = await api.get('/api/omr/exam-linking/')
+    const resp = await api.get('/api/omr/exam-linking/', { params: { include_unprinted: 1 } })
     if (resp.data && resp.data.results) {
       availableExams.value = resp.data.results
     }

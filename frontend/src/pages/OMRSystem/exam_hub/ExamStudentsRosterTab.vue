@@ -74,41 +74,44 @@
         :log="false"
         :restore="false"
         :showSelect="false"
-      
-        :actionList="(item) => ([ { label: 'معاينة وتوليد ورقة التظليل', icon: 'card-text-outline', color: 'primary', onClick: () => $emit('select-student-for-sheet', item) }, ]).filter((a) => a && a.show !== false).map((a) => ({ title_ar: a.label, title_en: a.label, click: a.onClick }))">
+      >
         <template v-slot:item-slot="{ item, key }">
           <!-- Seat Number -->
           <template v-if="key === 'seat_number'">
-            <span class="font-weight-bold font-mono text-primary">{{ item.seat_number }}</span>
+            <span class="font-mono text-primary">{{ item.seat_number }}</span>
           </template>
 
           <!-- Secret Number -->
           <template v-else-if="key === 'secret_number'">
-            <span class="font-mono font-weight-bold text-caption text-medium-emphasis">
+            <span class="font-mono text-caption text-medium-emphasis">
               {{ item.secret_number || '—' }}
             </span>
           </template>
 
           <!-- Student Name -->
           <template v-else-if="key === 'student_name'">
-            <span class="font-weight-bold text-body-2">{{ item.student_name }}</span>
+            <span class="text-body-2">{{ item.student_name }}</span>
           </template>
 
-          <!-- School & Exam Center Info -->
-          <template v-else-if="key === 'school_info'">
+          <!-- Exam Center (separate column) -->
+          <template v-else-if="key === 'center_name'">
             <div class="text-caption">
-              <div v-if="item.center_name" class="font-weight-bold text-primary">
-                {{ item.center_name }}
-                <span v-if="item.committee_name" class="text-medium-emphasis">({{ item.committee_name }})</span>
-              </div>
-              <div class="font-weight-bold text-on-surface">{{ item.school_name || '—' }}</div>
-              <div class="text-medium-emphasis" v-if="item.governorate || item.directorate">{{ item.governorate }} - {{ item.directorate }}</div>
+              <div class="text-primary">{{ item.center_name || '—' }}</div>
+              <div v-if="item.committee_name" class="text-medium-emphasis">{{ item.committee_name }}</div>
+            </div>
+          </template>
+
+          <!-- School (separate column) -->
+          <template v-else-if="key === 'school_name'">
+            <div class="text-caption">
+              <div class="text-on-surface">{{ item.school_name || '—' }}</div>
+              <div v-if="item.governorate || item.directorate" class="text-medium-emphasis">{{ item.governorate }} - {{ item.directorate }}</div>
             </div>
           </template>
 
           <!-- Model Code -->
           <template v-else-if="key === 'model_code'">
-            <span class="font-mono font-weight-bold text-body-2">النموذج {{ item.model_code }}</span>
+            <span class="font-mono text-body-2">النموذج {{ item.model_code }}</span>
           </template>
 
           <!-- Barcode Value -->
@@ -118,7 +121,7 @@
 
           <!-- Attendance -->
           <template v-else-if="key === 'is_present'">
-            <v-chip label size="x-small" :color="item.attendance_color || (item.is_present === true ? 'success' : (item.is_present === false ? 'error' : 'secondary'))" variant="tonal">
+            <v-chip label size="x-small" :color="item.attendance_color || (item.is_present === true ? 'success' : (item.is_present === false ? 'error' : 'secondary'))" variant="tonal" class="text-no-wrap">
               {{ item.attendance_label || (item.is_present === true ? 'حاضر' : (item.is_present === false ? 'غائب' : 'مُسكَّن (لم تُطبع)')) }}
             </v-chip>
           </template>
@@ -132,20 +135,15 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import api from '@/services/omr/client.js'
 
 const props = defineProps({
   activeExam: { type: Object, default: () => ({}) },
   examDetails: { type: Object, default: () => ({}) },
-  seedingStudents: { type: Boolean, default: false },
+  centerId: { type: [Number, String], default: null },
+  directorateId: { type: [Number, String], default: null },
 })
-
-const emit = defineEmits([
-  'switch-to-template',
-  'seed-students',
-  'select-student-for-sheet',
-])
 
 const loadingStudents = ref(false)
 const totalStudentsCount = ref(0)
@@ -156,7 +154,7 @@ const studentTableData = ref({ results: [], pagination: {} })
 
 const studentSearchQuery = ref('')
 const filterModelCode = ref('all')
-const filterCenterId = ref('all')
+const filterCenterId = ref(props.centerId ? String(props.centerId) : 'all')
 const filterSchoolName = ref('all')
 
 const schoolFieldLabel = computed(() => {
@@ -164,13 +162,6 @@ const schoolFieldLabel = computed(() => {
   if (t === 'university') return 'الكلية / القسم'
   if (t === 'institute') return 'المعهد / التخصص'
   return 'المدرسة'
-})
-
-const institutionLabel = computed(() => {
-  const t = props.activeExam?.institution_type
-  if (t === 'university') return 'الكلية / القسم'
-  if (t === 'institute') return 'المعهد / التخصص'
-  return 'المركز الامتحاني / المدرسة'
 })
 
 const centerFilterOptions = computed(() => {
@@ -220,46 +211,28 @@ const schoolFilterOptions = computed(() => {
   return opts
 })
 
-const studentHeaders = ref([
-  { title: 'رقم الجلوس', key: 'seat_number', sortable: false, width: '110px' },
-  { title: 'الرقم السري', key: 'secret_number', sortable: false, width: '100px' },
-  { title: 'اسم الطالب', key: 'student_name', sortable: false },
-  { title: institutionLabel.value, key: 'school_info', sortable: false },
-  { title: 'النموذج', key: 'model_code', sortable: false, width: '100px' },
-  { title: 'الباركود', key: 'barcode_val', sortable: false, width: '100px' },
-  { title: 'حالة الحضور', key: 'is_present', sortable: false, width: '90px' },
-])
+const studentHeaders = computed(() => {
+  const isSchool = !props.activeExam?.institution_type || props.activeExam.institution_type === 'school'
+  const cols = [
+    { title: 'رقم الجلوس', key: 'seat_number', sortable: false, width: '110px' },
+    { title: 'الرقم السري', key: 'secret_number', sortable: false, width: '100px' },
+    { title: 'اسم الطالب', key: 'student_name', sortable: false },
+  ]
+  if (isSchool) {
+    cols.push({ title: 'المركز الامتحاني', key: 'center_name', sortable: false })
+  }
+  cols.push(
+    { title: schoolFieldLabel.value, key: 'school_name', sortable: false },
+    { title: 'النموذج', key: 'model_code', sortable: false, width: '95px' },
+    { title: 'الباركود', key: 'barcode_val', sortable: false, width: '90px' },
+    { title: 'حالة الحضور', key: 'is_present', sortable: false, width: '165px' },
+  )
+  return cols
+})
 
 const studentTableItems = computed(() => {
   return studentTableData.value
 })
-
-const filteredStudents = computed(() => {
-  let list = props.examDetails?.registered_students || []
-  if (filterModelCode.value && filterModelCode.value !== 'all') {
-    list = list.filter(st => st.model_code === filterModelCode.value)
-  }
-  if (filterSchoolName.value && filterSchoolName.value !== 'all') {
-    list = list.filter(st => st.school_name === filterSchoolName.value)
-  }
-  if (studentSearchQuery.value && studentSearchQuery.value.trim()) {
-    const q = studentSearchQuery.value.trim().toLowerCase()
-    list = list.filter(st =>
-      (st.student_name && st.student_name.toLowerCase().includes(q)) ||
-      (st.seat_number && String(st.seat_number).toLowerCase().includes(q)) ||
-      (st.secret_number && String(st.secret_number).toLowerCase().includes(q))
-    )
-  }
-  return list
-})
-
-let searchDebounceTimer = null
-const onStudentSearchInput = () => {
-  if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
-  searchDebounceTimer = setTimeout(() => {
-    fetchExamStudents({ page: 1 })
-  }, 400)
-}
 
 const applyStudentFilters = () => {
   fetchExamStudents({ page: 1 })
@@ -298,6 +271,9 @@ const fetchExamStudents = async (tableParams = null) => {
     if (filterSchoolName.value && filterSchoolName.value !== 'all') {
       queryParams.school = filterSchoolName.value
     }
+    if (props.directorateId) {
+      queryParams.directorate_id = props.directorateId
+    }
 
     const resp = await api.get(`/api/omr/exam-linking/${props.activeExam.id}/students/`, { params: queryParams })
     const data = resp.data || {}
@@ -333,6 +309,12 @@ const fetchExamStudents = async (tableParams = null) => {
     loadingStudents.value = false
   }
 }
+
+watch(() => props.centerId, (val) => {
+  filterCenterId.value = val ? String(val) : 'all'
+  filterSchoolName.value = 'all'
+  if (props.activeExam?.id) fetchExamStudents({ page: 1 })
+})
 
 onMounted(() => {
   if (props.activeExam?.id) {
