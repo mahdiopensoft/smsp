@@ -18,6 +18,7 @@ from omr.apis.OMRVerificationMVS import OMRVerificationMVS
 from omr.apis.OMREnvelopeDiscrepancyAPI import envelope_discrepancy_api
 from omr.apis.ScanArchiveMVS import ScanArchiveMVS
 from omr.apis.ArchiveGradingMVS import ArchiveGradingMVS
+from omr.apis.ArchiveReviewMVS import ArchiveReviewMVS
 
 from omr.api import (
     grade_sheet, get_result, get_annotated_image, detect_template_api,
@@ -56,6 +57,9 @@ router.register(r'scan-archive', ScanArchiveMVS, basename='scan-archive')
 
 # 6.2 التصحيح الآلي من الأرشيف (Archive-Backed OMR Grading Screen)
 router.register(r'archive-grading', ArchiveGradingMVS, basename='archive-grading')
+
+# 6.3 المراجعة والتدقيق من الأرشيف (Archive Review & Audit Screen — approved envelopes only)
+router.register(r'archive-review', ArchiveReviewMVS, basename='archive-review')
 
 # 7. شاشة سجل الطباعة (Print Registry Screen)
 router.register(r'print-registry', OMRPrintRegistryMVS, basename='print-registry')

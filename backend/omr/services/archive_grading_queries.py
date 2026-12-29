@@ -188,7 +188,17 @@ def list_grading_ready_envelopes(
         .values_list("expected_envelope_id", "c")
     )
 
+    from omr.config import load_global_scoring_policy
     from omr.services.archive_grading_approval_service import evaluate_envelope_approval_gate
+
+    full_center_required = str(load_global_scoring_policy().get("scan_to_grading_scope") or "BY_ENVELOPE").upper() == "FULL_CENTER"
+    incomplete_center_ids: set[int] = set()
+    if full_center_required:
+        incomplete_center_ids = set(
+            ExamPrintEnvelope.objects.filter(exam=exam, is_deleted=False)
+            .exclude(status__in=GRADING_ALLOWED_STATUSES)
+            .values_list("exam_center_id", flat=True)
+        )
 
     gid = int(governorate_id) if str(governorate_id or "").isdigit() else None
     did = int(directorate_id) if str(directorate_id or "").isdigit() else None
@@ -214,6 +224,8 @@ def list_grading_ready_envelopes(
             continue
         ctr_opts[h["ctr_id"]] = h["ctr_name"]
         if cid is not None and h["ctr_id"] != cid:
+            continue
+        if full_center_required and h["ctr_id"] in incomplete_center_ids:
             continue
         sc = sub_map.get(env.id, {})
         pending, completed = int(sc.get("pending", 0)), int(sc.get("completed", 0))

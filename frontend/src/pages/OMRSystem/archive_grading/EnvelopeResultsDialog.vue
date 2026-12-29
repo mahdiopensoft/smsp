@@ -2,8 +2,7 @@
   <custom-dialog
     :model-value="modelValue"
     :title="`نتائج أوراق المظروف — ${envelope?.envelope_code || ''}`"
-    width="1080"
-    height="85vh"
+    width="1240"
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <div v-if="loading" class="pa-2">
@@ -166,12 +165,28 @@ const envHeaders = [
   { title: 'الحالة', key: 'status_col', sortable: false, align: 'center', width: '130px' },
   { title: 'تفاصيل AI', key: 'ai_col', sortable: false, align: 'center', width: '85px' },
 ]
-const tableItems = computed(() => ({
-  results: filteredItems.value,
-  count: filteredItems.value.length,
-  pagination: { count: filteredItems.value.length, total: filteredItems.value.length, num_pages: 1, current_page: 1 },
-}))
-const onTableQuery = async () => tableItems.value
+const page = ref(1)
+const pageSize = ref(10)
+const tableItems = computed(() => {
+  const all = filteredItems.value
+  const total = all.length
+  const numPages = Math.max(1, Math.ceil(total / pageSize.value))
+  const curPage = Math.min(Math.max(1, page.value), numPages)
+  const start = (curPage - 1) * pageSize.value
+  const slice = all.slice(start, start + pageSize.value)
+  return {
+    results: slice,
+    count: total,
+    pagination: { count: total, total, num_pages: numPages, current_page: curPage },
+  }
+})
+const onTableQuery = async (req) => {
+  const q = req?.params || req || {}
+  if (q.page_size) pageSize.value = Math.max(1, Number(q.page_size) || 10)
+  if (q.page) page.value = Math.max(1, Number(q.page) || 1)
+  return tableItems.value
+}
+watch([statusFilter, search], () => { page.value = 1 })
 const statusColor = (st) => (st === 'completed' || st === 'reviewed' ? 'success' : st === 'needs_review' ? 'warning' : st === 'failed' ? 'error' : 'info')
 
 const loadResults = async () => {
@@ -197,6 +212,7 @@ watch(() => [props.modelValue, props.envelope?.id], ([open]) => {
   if (open) {
     statusFilter.value = props.initialStatus || 'all'
     search.value = ''
+    page.value = 1
     loadResults()
   }
 })

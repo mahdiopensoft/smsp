@@ -112,6 +112,34 @@
           </div>
         </v-col>
       </v-row>
+
+      <v-divider class="my-4" />
+
+      <v-row dense class="align-center">
+        <v-col cols="12" md="6">
+          <div class="pa-1">
+            <custom-check-box
+              v-model="policy.require_manual_scan_approval"
+              color="primary"
+              :hide-details="true"
+              label="إلزام الاعتماد اليدوي لإغلاق مسح كل مظروف (يبقى قيد المسح حتى تضغط «اعتماد المسح»)"
+            />
+          </div>
+        </v-col>
+        <v-col cols="12" md="6">
+          <auto-list
+            v-model="policy.scan_to_grading_scope"
+            name="LocalTextOption"
+            :objects="scanGateOptions"
+            cols="12"
+            label="شرط إتاحة المظاريف لشاشة التصحيح الآلي"
+            icon="gate"
+            :add="false"
+            :clearable="false"
+            :hide-details="true"
+          />
+        </v-col>
+      </v-row>
     </filter-fields>
 
     <!-- 3. معاينة القرار التلقائي -->
@@ -277,6 +305,11 @@ const tfDoubleBubbleOptions = [
   { value: 'PARTIAL_50', text: 'نصف الدرجة (50%) مع مراجعة' },
 ]
 
+const scanGateOptions = [
+  { value: 'BY_ENVELOPE', text: 'مظروف بمظروف (كل مظروف معتمد مسحه يظهر فوراً)' },
+  { value: 'FULL_CENTER', text: 'مركز امتحاني كامل (لا يظهر أي مظروف حتى يُعتمد مسح المركز كاملاً)' },
+]
+
 const policy = reactive({
   multi_one_correct_policy: 'ZERO',
   tf_double_bubble_policy: 'ZERO',
@@ -287,6 +320,8 @@ const policy = reactive({
   dominant_fill_enabled: false,
   dominant_fill_delta: 0.2,
   smart_review_skip_both_wrong: true,
+  require_manual_scan_approval: true,
+  scan_to_grading_scope: 'BY_ENVELOPE',
   wrong_answer_penalty: 0,
   blank_answer_penalty: 0,
   score_floor_mode: 'ALLOW_NEGATIVE',
@@ -303,6 +338,8 @@ const applyPolicyData = (p: Record<string, any>) => {
   policy.dominant_fill_enabled = Boolean(p.dominant_fill_enabled)
   policy.dominant_fill_delta = Number(p.dominant_fill_delta ?? 0.2)
   policy.smart_review_skip_both_wrong = p.smart_review_skip_both_wrong !== false
+  policy.require_manual_scan_approval = p.require_manual_scan_approval !== false
+  policy.scan_to_grading_scope = p.scan_to_grading_scope || 'BY_ENVELOPE'
   policy.wrong_answer_penalty = Number(p.wrong_answer_penalty ?? 0)
   policy.blank_answer_penalty = Number(p.blank_answer_penalty ?? 0)
   policy.score_floor_mode = p.score_floor_mode || 'ALLOW_NEGATIVE'

@@ -126,8 +126,8 @@
                         <v-btn icon size="x-small" variant="text" color="info" title="تنزيل ZIP" @click="downloadZip({ envelope_id: env.id })">
                           <v-icon size="18">mdi-download-outline</v-icon>
                         </v-btn>
-                        <v-btn v-if="env.status === 'scanning' && env.archived_count > 0" icon size="x-small" variant="text" color="success" title="إغلاق السحب واعتماد المظروف" @click="openCloseDialog(env)">
-                          <v-icon size="18">mdi-check-circle-outline</v-icon>
+                        <v-btn v-if="env.status === 'scanning' && env.archived_count > 0" size="x-small" variant="tonal" color="success" prepend-icon="mdi-check-circle-outline" title="إغلاق السحب واعتماد المظروف" @click="openCloseDialog(env)">
+                          اعتماد المسح
                         </v-btn>
                         <v-btn v-if="env.status === 'scanned'" icon size="x-small" variant="text" color="success" title="الانتقال للتصحيح الآلي من الأرشيف" @click="$router.push(`/omr-archive-grading?exam=${examId}`)">
                           <v-icon size="18">mdi-play-circle-outline</v-icon>

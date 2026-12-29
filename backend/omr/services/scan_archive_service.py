@@ -43,8 +43,12 @@ def _authed_user(user):
     return user if (user and getattr(user, "is_authenticated", False)) else None
 
 
-def sync_envelope_scan_status(envelope: ExamPrintEnvelope, *, allow_auto_complete: bool = True) -> dict[str, Any]:
+def sync_envelope_scan_status(envelope: ExamPrintEnvelope, *, allow_auto_complete: bool | None = None) -> dict[str, Any]:
     """Update envelope status (`received_for_grading` -> `scanning` -> `scanned`) & manifest."""
+    if allow_auto_complete is None:
+        from omr.config import load_global_scoring_policy
+
+        allow_auto_complete = not bool(load_global_scoring_policy().get("require_manual_scan_approval", True))
     archived_cnt = Submission.objects.filter(envelope=envelope, is_deleted=False).count()
     pending_q = OMRQuarantineItem.objects.filter(
         expected_envelope=envelope,

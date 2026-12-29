@@ -57,6 +57,26 @@ def grade_archived_envelopes(
             "message": f"ممنوع التصحيح: المظاريف التالية لم يُغلق سحبها بعد من مركز الأرشفة: {', '.join(not_closed)}",
         }
 
+    from omr.config import load_global_scoring_policy
+
+    if str(load_global_scoring_policy().get("scan_to_grading_scope") or "BY_ENVELOPE").upper() == "FULL_CENTER":
+        center_ids = {e.exam_center_id for e in envelopes if e.exam_center_id}
+        if center_ids:
+            incomplete = list(
+                ExamPrintEnvelope.objects.filter(exam=exam, exam_center_id__in=center_ids, is_deleted=False)
+                .exclude(status__in=GRADING_ALLOWED_STATUSES)
+                .values_list("envelope_code", flat=True)
+            )
+            if incomplete:
+                return 403, {
+                    "success": False,
+                    "code": "CENTER_SCAN_INCOMPLETE",
+                    "message": (
+                        "السياسة المفعّلة تشترط اكتمال واعتماد مسح المركز كاملاً قبل بدء التصحيح. "
+                        f"المظاريف المتبقية: {', '.join(incomplete[:6])}"
+                    ),
+                }
+
     locked_approved = [e.envelope_code for e in envelopes if e.status == ExamPrintEnvelope.Status.GRADING_APPROVED]
     if locked_approved:
         return 403, {

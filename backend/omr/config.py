@@ -115,6 +115,14 @@ class ScoringPolicyConfig:
     # because the score is guaranteed to be 0 regardless of reviewer decision.
     smart_review_skip_both_wrong: bool = True
 
+    # ── 9. Workflow Gates (بوابات الانتقال من المسح إلى التصحيح) ──
+    # True  -> Keep envelope in 'scanning' even at 100% until operator explicitly approves closing scan.
+    # False -> Auto-transition envelope to 'scanned' once archived == expected and quarantine == 0.
+    require_manual_scan_approval: bool = True
+    # "BY_ENVELOPE" -> Allow grading each closed envelope immediately.
+    # "FULL_CENTER" -> Block grading any envelope in a center until ALL envelopes in that center are closed.
+    scan_to_grading_scope: str = "BY_ENVELOPE"
+
 
 _GLOBAL_POLICY_PATH = __file__.replace("config.py", "global_scoring_policy.json")
 

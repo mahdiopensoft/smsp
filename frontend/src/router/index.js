@@ -130,6 +130,12 @@ var routes_paths = {
       meta: { requiresAuth: true, title: "التصحيح الآلي من الأرشيف" },
     },
     {
+      path: "omr-archive-review",
+      name: "omr-archive-review-direct",
+      component: () => import("../pages/OMRSystem/OMRArchiveReviewView.vue"),
+      meta: { requiresAuth: true, title: "المراجعة والتدقيق (الأرشيف)" },
+    },
+    {
       path: "omr-scanner",
       name: "omr-scanner-direct",
       component: () => import("../pages/OMRSystem/OMRScanningView.vue"),
