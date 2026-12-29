@@ -40,30 +40,76 @@ def _build_dynamic_exam_template(exam: Exam, sample_ver: Any) -> ExamTemplate | 
     from templates_engine.builder import TemplateBuilderService
 
     orders = list(sample_ver.question_orders.select_related("question").order_by("orderIndex")) if sample_ver else []
-    tf_idx = [int(o.orderIndex) for o in orders if "true" in str(getattr(o.question, "questionType", "") or "").lower() or "tf" in str(getattr(o.question, "questionType", "") or "").lower()]
-    mcq_idx = [int(o.orderIndex) for o in orders if int(o.orderIndex) not in tf_idx]
+    tf_orders = [
+        o for o in orders
+        if "true" in str(getattr(o.question, "questionType", "") or "").lower()
+        or "tf" in str(getattr(o.question, "questionType", "") or "").lower()
+    ]
+    tf_ids = {o.id for o in tf_orders}
+    mcq_orders = [o for o in orders if o.id not in tf_ids]
     total_q = len(orders)
     if total_q == 0:
         return None
     sections = []
-    if tf_idx:
-        sections.append({"id": "sec_tf", "title": "صح وخطأ", "from_q": min(tf_idx), "to_q": max(tf_idx), "type": "true_false", "choices": ["صح", "خطأ"]})
-    if mcq_idx:
-        sections.append({"id": "sec_mcq", "title": "اختيار من متعدد", "from_q": min(mcq_idx), "to_q": max(mcq_idx), "type": "mcq", "choices": ["1", "2", "3", "4"]})
+    if tf_orders:
+        sections.append({
+            "id": "sec_tf",
+            "title": "صح وخطأ",
+            "from_q": tf_orders[0].orderIndex,
+            "to_q": tf_orders[-1].orderIndex,
+            "type": "true_false",
+            "choices": ["صح", "خطأ"],
+        })
+    if mcq_orders:
+        sections.append({
+            "id": "sec_mcq",
+            "title": "اختيار من متعدد",
+            "from_q": mcq_orders[0].orderIndex,
+            "to_q": mcq_orders[-1].orderIndex,
+            "type": "mcq",
+            "choices": ["1", "2", "3", "4"],
+        })
+    is_target_a4 = total_q > 60
     cols_cnt = 3 if total_q <= 30 else (4 if total_q <= 120 else 5)
-    tpl_name = f"{exam.title} ({total_q} سؤال)"
-    cfg = {
+    is_ltr = _is_english_text(f"{exam.title or ''} {getattr(getattr(exam, 'subject', None), 'name', '') or ''}")
+    tpl_name = f"{exam.title} ({total_q} سؤال - A4)" if is_target_a4 else f"{exam.title} ({total_q} سؤال)"
+    dyn_cfg: dict[str, Any] = {
         "template_id": f"auto_exam_{exam.id}_{total_q}",
         "template_name": tpl_name,
         "name": tpl_name,
-        "paper_size": "A4_LANDSCAPE" if total_q > 60 else "A5_LANDSCAPE",
-        "layout_mode": "ltr" if _is_english_text(exam.title or "") else "rtl",
-        "total_questions": total_q,
-        "columns": cols_cnt,
-        "sections": sections,
+        "display_mode": "full_a4" if is_target_a4 else "compact_a5",
+        "paper": {
+            "size": "A4" if is_target_a4 else "A5",
+            "dpi": 300,
+            "width_mm": 210.0,
+            "height_mm": 297.0 if is_target_a4 else 148.5,
+            "orientation": "portrait" if is_target_a4 else "landscape",
+        },
+        "paper_size": "A4" if is_target_a4 else "A5",
+        "total_mcq": total_q,
+        "questions": {
+            "metadata": {"num_questions": total_q},
+            "layout": {
+                "columns_count": cols_cnt,
+                "choices_count": 4,
+                "row_spacing_mm": 12.8 if is_target_a4 else 5.4,
+                "bubble_radius_mm": 2.1,
+                "bubble_type": "numbers",
+                "tf_bubble_type": "arabic",
+                "layout_direction": "ltr" if is_ltr else "rtl",
+            },
+            "sections": sections,
+        },
     }
-    tpl_data = TemplateBuilderService().build_template(cfg)
-    return ExamTemplate.objects.create(name=tpl_name, version="1.0", is_active=True, template_data=tpl_data)
+    dyn_contract = TemplateBuilderService().build_from_designer_config(dyn_cfg)
+    dyn_cfg["fiducial_marks"] = [f.model_dump() for f in dyn_contract.fiducial_marks]
+    dyn_cfg["mcq_questions"] = [q.model_dump() for q in dyn_contract.mcq_questions]
+    tpl_new, _ = ExamTemplate.objects.update_or_create(
+        name=tpl_name,
+        defaults={"template_data": dyn_cfg, "is_active": True, "is_deleted": False},
+    )
+    logger.info("Auto-generated dynamic template for exam %s: %s (%d Qs: %d TF + %d MCQ)", exam.id, tpl_new.name, total_q, len(tf_orders), len(mcq_orders))
+    return tpl_new
 
 
 def resolve_exam_template(exam: Exam, submissions: list[Submission]) -> ExamTemplate | None:
