@@ -122,15 +122,7 @@
           <v-select v-model="dpi" :items="dpiOptions" label="الدقة (DPI)" variant="outlined" density="compact" hide-details />
         </v-col>
         <v-col cols="12" md="3">
-          <v-btn
-            color="primary"
-            variant="flat"
-            class="control-btn w-100 font-weight-medium"
-            prepend-icon="mdi-folder-arrow-up-outline"
-            :loading="uploading"
-            :disabled="!canUpload"
-            @click="uploadBatch"
-          >
+          <v-btn color="primary" variant="flat" class="control-btn w-100 font-weight-medium" prepend-icon="mdi-folder-arrow-up-outline" :loading="uploading" :disabled="!canUpload" @click="requestUploadBatch">
             فرز وأرشفة الدفعة
           </v-btn>
         </v-col>
@@ -146,11 +138,10 @@
         <div class="font-weight-bold text-body-2">نتيجة آخر دفعة (دفعة #{{ lastResult.batch_id }})</div>
         <div class="d-flex flex-wrap gap-2">
           <v-chip label size="small" color="success" variant="tonal">تمت الأرشفة: {{ lastResult.archived_count }}</v-chip>
-          <v-chip label size="small" color="warning" variant="tonal">معزول: {{ lastResult.quarantined_count }}</v-chip>
-          <v-chip v-if="lastResult.blank_count > 0" label size="small" color="secondary" variant="tonal">فارغة: {{ lastResult.blank_count }}</v-chip>
-          <v-chip v-if="(lastResult.rejected_files || []).length > 0" label size="small" color="error" variant="tonal">
-            مرفوضة: {{ lastResult.rejected_files.length }}
-          </v-chip>
+          <v-chip v-if="(lastResult.cover_count || 0) > 0" label size="small" color="info" variant="tonal">غلاف مفصول تلقائياً: {{ lastResult.cover_count }}</v-chip>
+          <v-chip v-if="(lastResult.quarantined_count || 0) > 0" label size="small" color="warning" variant="tonal">معزول للمراجعة: {{ lastResult.quarantined_count }}</v-chip>
+          <v-chip v-if="(lastResult.blank_count || 0) > 0" label size="small" color="secondary" variant="tonal">فارغة: {{ lastResult.blank_count }}</v-chip>
+          <v-chip v-if="(lastResult.rejected_files || []).length > 0" label size="small" color="error" variant="tonal">مرفوضة: {{ lastResult.rejected_files.length }}</v-chip>
         </div>
       </div>
 
@@ -192,6 +183,26 @@
     <HotFolderBar :exam-id="examId" :dpi="dpi" @swept="(res) => emit('uploaded', res)" />
 
     <EnvelopeCameraScanDialog v-model="cameraDialog" :capturing="scanningLabel" @captured="scanLabelFile" />
+    <confirm-dialog
+      v-model="replaceConfirmOpen"
+      type="warning"
+      color="warning"
+      icon="alert-outline"
+      title="تأكيد استبدال النسخة الخام"
+      message="يوجد لهذا المظروف نسخة مسحوبة مسبقاً — راجع التفاصيل قبل المتابعة:"
+      text_right="تأكيد الاستبدال"
+      text_left="إلغاء"
+      @confirm="() => uploadBatch(true)"
+    >
+      <template #body>
+        <div class="replace-info-box mt-3 text-right">
+          <div v-for="(val, key) in replaceConfirmDetails" :key="key" class="replace-info-row">
+            <span class="replace-key">{{ key }}</span>
+            <span class="replace-val">{{ val }}</span>
+          </div>
+        </div>
+      </template>
+    </confirm-dialog>
   </div>
 </template>
 
@@ -225,6 +236,7 @@ const selectedSizeLabel = computed(() => {
 const dpi = ref(220)
 const dpiOptions = [150, 220, 300]
 const uploading = ref(false)
+const replaceConfirmOpen = ref(false)
 const lastResult = ref(null)
 const labelFileRef = ref(null)
 const folderInputRef = ref(null)
@@ -244,7 +256,17 @@ const onFolderPicked = (ev) => {
 }
 
 const RECEIVED_STATES = new Set(['received_for_grading', 'scanning', 'scanned', 'grading', 'graded'])
+const GRADED_LOCK_STATES = new Set(['grading', 'graded', 'grading_approved'])
 const receivedEnvelopes = computed(() => props.envelopes.filter((e) => RECEIVED_STATES.has(e.status)))
+const selectedEnvelopeObj = computed(() =>
+  receivedEnvelopes.value.find((e) => Number(e.id) === Number(selectedEnvelopeId.value)) || null
+)
+const replaceConfirmDetails = computed(() => {
+  const e = selectedEnvelopeObj.value
+  if (!e) return {}
+  const loc = [e.governorate_name, e.directorate_name, e.exam_center_name || e.school_name].filter(Boolean).join(' / ')
+  return { 'رمز المظروف': e.envelope_code || '—', 'المركز / الموقع': loc || '—', 'الأوراق المؤرشفة حالياً': `${e.archived_count || 0} من ${e.expected_sheets || e.students_count || 0}`, 'الأثر عند التأكيد': 'سيتم استبدال النسخة الخام والأوراق المؤرشفة السابقة بالملفات الجديدة وإعادة الفرز بالكامل.' }
+})
 const envelopeObjects = computed(() =>
   receivedEnvelopes.value.map((e) => {
     const seq = e.envelope_number ? `مظروف ${e.envelope_number}${e.total_envelopes_in_center ? `/${e.total_envelopes_in_center}` : ''}` : ''
@@ -306,7 +328,23 @@ const scanLabelFile = async (file) => {
   }
 }
 
-const uploadBatch = async () => {
+const requestUploadBatch = () => {
+  if (!canUpload.value) return
+  if (intakeMode.value === 'by_envelope' && selectedEnvelopeObj.value) {
+    const env = selectedEnvelopeObj.value
+    if (GRADED_LOCK_STATES.has(env.status)) {
+      showAlert('errorData', { message: 'لا يمكن استبدال النسخة الخام لمظروف تم تصحيحه أو اعتماده.' })
+      return
+    }
+    if ((env.archived_count || 0) > 0 || (env.quarantine_pending || 0) > 0) {
+      replaceConfirmOpen.value = true
+      return
+    }
+  }
+  uploadBatch(false)
+}
+
+const uploadBatch = async (replaceExisting = false) => {
   if (!canUpload.value) return
   uploading.value = true
   try {
@@ -314,6 +352,7 @@ const uploadBatch = async () => {
     fd.append('exam_id', String(props.examId))
     fd.append('intake_mode', intakeMode.value)
     fd.append('dpi', String(dpi.value))
+    if (replaceExisting) fd.append('replace_existing', 'true')
     if (props.centerId) fd.append('center_id', String(props.centerId))
     if (intakeMode.value === 'by_envelope' && selectedEnvelopeId.value) {
       fd.append('envelope_id', String(selectedEnvelopeId.value))
@@ -348,4 +387,9 @@ const uploadBatch = async () => {
 .mode-card.is-selected { border-color: rgb(var(--v-theme-primary)); background: rgba(var(--v-theme-primary), 0.05); }
 .mode-icon { width: 38px; height: 38px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: rgba(var(--v-theme-on-surface), 0.06); color: rgba(var(--v-theme-on-surface), 0.65); }
 .mode-icon.is-selected { background: rgba(var(--v-theme-primary), 0.14); color: rgb(var(--v-theme-primary)); }
+.replace-info-box { border: 1px solid rgba(var(--v-theme-on-surface), 0.08); background: rgba(var(--v-theme-on-surface), 0.02); border-radius: 10px; padding: 10px 14px; font-weight: 400; font-size: 0.85rem; }
+.replace-info-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 6px 0; border-bottom: 1px dashed rgba(var(--v-theme-on-surface), 0.08); }
+.replace-info-row:last-child { border-bottom: none; }
+.replace-key { color: rgba(var(--v-theme-on-surface), 0.58); font-weight: 400; white-space: nowrap; }
+.replace-val { color: rgba(var(--v-theme-on-surface), 0.9); font-weight: 400; text-align: left; }
 </style>

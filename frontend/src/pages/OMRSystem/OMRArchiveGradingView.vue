@@ -193,10 +193,13 @@
     <CompareModesDialog v-model="compareDialog" :exam-id="selectedExamId" />
     <confirm-dialog
       v-model="regradeConfirmOpen"
+      type="warning"
+      color="warning"
+      icon="alert-outline"
       title="تأكيد إعادة التصحيح الآلي"
       :message="`هل تريد إعادة تصحيح جميع أوراق المظروف (${regradeTarget?.envelope_code || ''}) من الأرشيف وتحديث نتائجها فعلياً عبر محرك الذكاء الاصطناعي؟`"
-      confirm-text="إعادة التصحيح"
-      cancel-text="إلغاء"
+      text_right="إعادة التصحيح"
+      text_left="إلغاء"
       @confirm="executeRegrade"
     />
   </div>

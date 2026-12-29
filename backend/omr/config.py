@@ -122,6 +122,8 @@ class ScoringPolicyConfig:
     # "BY_ENVELOPE" -> Allow grading each closed envelope immediately.
     # "FULL_CENTER" -> Block grading any envelope in a center until ALL envelopes in that center are closed.
     scan_to_grading_scope: str = "BY_ENVELOPE"
+    # True -> Require closing envelope #1 before #2, #2 before #3 within the same center.
+    require_sequential_envelope_approval: bool = False
 
 
 _GLOBAL_POLICY_PATH = __file__.replace("config.py", "global_scoring_policy.json")
