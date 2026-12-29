@@ -136,6 +136,8 @@ def persist_predecoded_batch(
     cache = preload_exam_routing_cache(exam, items=items)
     archived_count = 0
     quarantined_count = 0
+    pending_quarantined_count = 0
+    cover_count = 0
     blank_count = 0
     reason_counts: dict[str, int] = {}
     touched_envelopes: dict[int, ExamPrintEnvelope] = {}
@@ -222,10 +224,14 @@ def persist_predecoded_batch(
                     "detected_qr": decision["detected_qr"],
                     "detected_seat": decision["detected_seat"],
                 }
-            quarantined_count += 1
-            if reason == OMRQuarantineItem.Reason.BLANK_PAGE:
-                blank_count += 1
-            reason_counts[reason] = reason_counts.get(reason, 0) + 1
+            if is_cover:
+                cover_count += 1
+            else:
+                quarantined_count += 1
+                pending_quarantined_count += 1
+                if reason == OMRQuarantineItem.Reason.BLANK_PAGE:
+                    blank_count += 1
+                reason_counts[reason] = reason_counts.get(reason, 0) + 1
 
     with transaction.atomic():
         if subs_to_create:
@@ -236,6 +242,8 @@ def persist_predecoded_batch(
     return {
         "archived_count": archived_count,
         "quarantined_count": quarantined_count,
+        "pending_quarantined_count": pending_quarantined_count,
+        "cover_count": cover_count,
         "blank_count": blank_count,
         "reason_counts": reason_counts,
         "touched_envelopes": touched_envelopes,

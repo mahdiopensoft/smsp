@@ -300,7 +300,8 @@ def ingest_scan_batch(
             tmp_ctx.cleanup()
 
     archived_count = persisted["archived_count"]
-    quarantined_count = persisted["quarantined_count"]
+    pending_quarantined_count = persisted["pending_quarantined_count"]
+    cover_count = persisted["cover_count"]
     blank_count = persisted["blank_count"]
     reason_counts = persisted["reason_counts"]
     touched_envelopes = persisted["touched_envelopes"]
@@ -309,12 +310,12 @@ def ingest_scan_batch(
     total_extracted = len(items)
     batch.total_papers = total_extracted
     batch.processed_papers = archived_count
-    batch.quarantined_papers = quarantined_count
+    batch.quarantined_papers = pending_quarantined_count
     batch.blank_papers = blank_count
     batch.failed_papers = len(rejected)
-    if archived_count == 0 and (quarantined_count == 0 or len(rejected) > 0) and total_extracted == 0:
+    if archived_count == 0 and (pending_quarantined_count == 0 or len(rejected) > 0) and total_extracted == 0:
         batch.status = SubmissionBatch.Status.FAILED
-    elif quarantined_count > 0 or rejected:
+    elif pending_quarantined_count > 0 or rejected:
         batch.status = SubmissionBatch.Status.PARTIALLY_COMPLETED
     else:
         batch.status = SubmissionBatch.Status.COMPLETED
@@ -338,14 +339,16 @@ def ingest_scan_batch(
         "pages_per_sec": round(total_extracted / wall_s, 2) if wall_s > 0 else 0.0,
     }
     http_code = 400 if batch.status == SubmissionBatch.Status.FAILED else 200
-    msg = (
-        f"تعذر استخراج أي صفحات صالحة من الملفات المرفوعة ({len(rejected)} مرفوض)."
-        if http_code == 400
-        else (
-            f"تم فرز وأرشفة ({archived_count}) ورقة، وعزل ({quarantined_count}) صفحة للمراجعة "
-            f"(منها {blank_count} فارغة) خلال {wall_s:.2f} ثانية."
+    cover_note = f" وفُصل ({cover_count}) غلاف/تقرير مظروف تلقائياً." if cover_count > 0 else ""
+    if http_code == 400:
+        msg = f"تعذر استخراج أي صفحات صالحة من الملفات المرفوعة ({len(rejected)} مرفوض)."
+    elif pending_quarantined_count > 0:
+        msg = (
+            f"تم فرز وأرشفة ({archived_count}) ورقة، وعزل ({pending_quarantined_count}) صفحة للمراجعة "
+            f"(منها {blank_count} فارغة) خلال {wall_s:.2f} ثانية.{cover_note}"
         )
-    )
+    else:
+        msg = f"تم فرز وأرشفة ({archived_count}) ورقة بنجاح خلال {wall_s:.2f} ثانية.{cover_note}"
     return http_code, {
         "success": http_code == 200,
         "message": msg,
@@ -354,7 +357,9 @@ def ingest_scan_batch(
         "intake_mode": mode,
         "total_extracted": total_extracted,
         "archived_count": archived_count,
-        "quarantined_count": quarantined_count,
+        "quarantined_count": pending_quarantined_count,
+        "pending_quarantined_count": pending_quarantined_count,
+        "cover_count": cover_count,
         "blank_count": blank_count,
         "reason_counts": reason_counts,
         "rejected_files": rejected,
