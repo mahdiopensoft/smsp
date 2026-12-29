@@ -141,8 +141,9 @@ def execute_worker_spec(spec: dict[str, Any]) -> dict[str, Any]:
 
     # 1. Start GIL-free CPU pool BEFORE importing/initializing CUDA!
     global _G_ENGINE, _G_BASE_MAT, _G_LONG_MM, _G_DEFAULT_DPI
+    local_engine = OpenCVOMREngine()
     if hasattr(os, "fork"):
-        _G_ENGINE = OpenCVOMREngine()
+        _G_ENGINE = local_engine
         _G_BASE_MAT = base_mat
         _G_LONG_MM = long_mm
         _G_DEFAULT_DPI = dpi
@@ -232,7 +233,7 @@ def execute_worker_spec(spec: dict[str, Any]) -> dict[str, Any]:
             prep["mcq_questions"] = base_mat.get("mcq_questions") or []
             share_ms = round(gpu_ms * ((s1 - s0) / denom), 2) if mega_crops else 0.0
             t_db0 = time.perf_counter()
-            eng_res = _G_ENGINE.finalize_sheet_from_ai_preds(prep, preds[s0:s1], ai_ms=share_ms)
+            eng_res = local_engine.finalize_sheet_from_ai_preds(prep, preds[s0:s1], ai_ms=share_ms)
             st, err_msg = score_and_persist_sheet(
                 sub=sub, batch=batch, tpl=tpl, engine_res=eng_res,
                 scoring_pol=scoring_pol, ver_cache=ver_cache,
