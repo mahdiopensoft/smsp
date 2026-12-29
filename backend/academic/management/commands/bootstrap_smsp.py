@@ -29,6 +29,28 @@ class Command(BaseCommand):
             help="Skip seed_hierarchy_from_json.",
         )
         parser.add_argument(
+            "--with-national-centers",
+            action="store_true",
+            help="Seed nationwide offices, schools & exam centers across ALL 22 Yemen governorates & 349 directorates (auto-enabled when g9/g12 count >= 10000).",
+        )
+        parser.add_argument(
+            "--skip-national-centers",
+            action="store_true",
+            help="Skip nationwide centers expansion even for large student counts.",
+        )
+        parser.add_argument(
+            "--centers-per-directorate",
+            type=int,
+            default=2,
+            help="Exam centers per directorate across all 349 directorates when seeding national centers (default: 2 -> ~800 centers).",
+        )
+        parser.add_argument(
+            "--chunk-size",
+            type=int,
+            default=10000,
+            help="Streaming chunk size per transaction for student seeding (default: 10000).",
+        )
+        parser.add_argument(
             "--with-official-curriculum",
             action="store_true",
             help="Also run seed_official_grade9_curriculum (official Grade 9 units, lessons & questions).",
@@ -37,13 +59,13 @@ class Command(BaseCommand):
             "--g9-count",
             type=int,
             default=30,
-            help="Number of Grade 9 students to seed (default: 30; pass 0 to skip).",
+            help="Number of Grade 9 students to seed (default: 30; supports 250000+; pass 0 to skip).",
         )
         parser.add_argument(
             "--g12-count",
             type=int,
             default=30,
-            help="Number of Grade 12 Scientific students to seed (default: 30; pass 0 to skip).",
+            help="Number of Grade 12 Scientific students to seed (default: 30; supports 250000+; pass 0 to skip).",
         )
         parser.add_argument(
             "--dry-run",
@@ -55,12 +77,22 @@ class Command(BaseCommand):
         dry_run = bool(options["dry_run"])
         g9_count = max(0, int(options["g9_count"]))
         g12_count = max(0, int(options["g12_count"]))
+        chunk_size = int(options["chunk_size"])
+        use_national_centers = (
+            bool(options["with_national_centers"]) or g9_count >= 10000 or g12_count >= 10000
+        ) and not bool(options["skip_national_centers"])
 
         steps: list[tuple[str, str, dict]] = []
         if not options["skip_screens"]:
             steps.append(("Sync all screens & Gate Sync factories", "sync_all_screens", {}))
         if not options["skip_hierarchy"]:
             steps.append(("Load JSON geo hierarchy, organizations & exam centers", "seed_hierarchy_from_json", {}))
+        if use_national_centers:
+            steps.append((
+                f"Expand Yemen nationwide offices, schools & exam centers (all 22 govs / 349 dirs, {options['centers_per_directorate']}/dir)",
+                "seed_yemen_national_centers",
+                {"centers_per_directorate": int(options["centers_per_directorate"])},
+            ))
         steps.append((
             "Seed full school academic setup (levels, tracks, subjects, grading, committees, schedules)",
             "seed_full_academic_and_students",
@@ -69,9 +101,9 @@ class Command(BaseCommand):
         if options["with_official_curriculum"]:
             steps.append(("Seed official Grade 9 curriculum & Question Bank", "seed_official_grade9_curriculum", {}))
         if g9_count > 0:
-            steps.append((f"Seed Grade 9 students (count={g9_count})", "seed_grade9_students", {"count": g9_count}))
+            steps.append((f"Seed Grade 9 students (count={g9_count:,})", "seed_grade9_students", {"count": g9_count, "chunk_size": chunk_size}))
         if g12_count > 0:
-            steps.append((f"Seed Grade 12 Scientific students (count={g12_count})", "seed_grade12_students", {"count": g12_count}))
+            steps.append((f"Seed Grade 12 Scientific students (count={g12_count:,})", "seed_grade12_students", {"count": g12_count, "chunk_size": chunk_size}))
 
         total = len(steps)
         if dry_run:
