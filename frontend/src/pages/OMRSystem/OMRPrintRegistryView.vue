@@ -52,44 +52,65 @@
         <template #item-slot="{ item, key }">
           <template v-if="key === 'title'">
             <div class="py-1">
-              <div class="d-flex align-center gap-2 flex-wrap">
-                <span class="font-weight-medium text-subtitle-2">{{ item.title }}</span>
+              <div class="font-weight-medium text-subtitle-2">{{ item.title }}</div>
+              <div class="d-flex align-center gap-2 flex-wrap mt-1">
                 <v-chip
                   label
-                  size="small"
+                  size="x-small"
                   :color="item.creation_mode === 'imported_models' ? 'info' : 'secondary'"
                   variant="tonal"
                   class="font-weight-medium"
                 >
-                  <v-icon start size="13">{{ item.creation_mode === 'imported_models' ? 'mdi-file-excel-outline' : 'mdi-database-check-outline' }}</v-icon>
-                  {{ item.creation_mode === 'imported_models' ? 'نماذج جاهزة (معتمد)' : 'بنك الأسئلة (موزّع)' }}
+                  <v-icon start size="12">{{ item.creation_mode === 'imported_models' ? 'mdi-file-excel-outline' : 'mdi-database-check-outline' }}</v-icon>
+                  {{ item.creation_mode === 'imported_models' ? 'نماذج جاهزة' : 'بنك الأسئلة' }}
                 </v-chip>
+                <span class="text-caption font-mono text-medium-emphasis">{{ item.uniqueCode || `#${item.id}` }}</span>
               </div>
-              <div class="text-caption font-mono text-medium-emphasis">{{ item.uniqueCode || `#${item.id}` }}</div>
             </div>
           </template>
 
           <template v-else-if="key === 'subjectName'">
-            <div>
-              <div class="font-weight-medium text-body-2">{{ item.subjectName }}</div>
-              <div class="text-caption text-medium-emphasis">{{ item.classTrackName || item.yearName || '—' }}</div>
+            <div style="max-width: 145px;">
+              <div class="font-weight-medium text-body-2 text-truncate" :title="item.subjectName">{{ item.subjectName }}</div>
+              <div class="text-caption text-medium-emphasis text-truncate" :title="item.classTrackName || item.yearName || ''">{{ item.classTrackName || item.yearName || '—' }}</div>
             </div>
           </template>
 
           <template v-else-if="key === 'versionsCount'">
-            <v-chip label size="small" color="secondary" variant="tonal" class="font-weight-medium font-mono">
+            <v-chip label size="small" color="secondary" variant="tonal" class="font-weight-medium font-mono px-2">
               {{ item.versionsCount }} نموذج
             </v-chip>
           </template>
 
           <template v-else-if="key === 'studentsCount'">
-            <v-chip label size="small" :color="item.studentsCount > 0 ? 'success' : 'warning'" variant="tonal" class="font-weight-medium font-mono">
+            <v-chip label size="small" :color="item.studentsCount > 0 ? 'success' : 'warning'" variant="tonal" class="font-weight-medium font-mono px-2">
               {{ item.studentsCount }} طالب
             </v-chip>
           </template>
 
+          <template v-else-if="key === 'printStatus'">
+            <div class="d-flex flex-column align-center py-1">
+              <v-chip
+                label
+                size="small"
+                :color="item.printStatus?.color || 'grey'"
+                variant="tonal"
+                class="font-weight-medium px-2"
+              >
+                <v-icon start size="14">{{ item.printStatus?.icon || 'mdi-clock-outline' }}</v-icon>
+                {{ item.printStatus?.label || 'قيد الانتظار' }}
+              </v-chip>
+              <div
+                v-if="item.printStatus?.detail"
+                class="text-caption text-medium-emphasis mt-1 text-no-wrap"
+              >
+                {{ item.printStatus.detail }}
+              </div>
+            </div>
+          </template>
+
           <template v-else-if="key === 'approved_at'">
-            <span class="text-body-2 font-mono">
+            <span class="text-body-2 font-mono text-no-wrap">
               {{ item.approved_at ? String(item.approved_at).slice(0, 10) : '—' }}
             </span>
           </template>
@@ -133,11 +154,12 @@ export default {
       ],
       tableItems: { results: [], pagination: { count: 0, num_pages: 1, current_page: 1, page_size: 10 } },
       headers: [
-        { title: 'الاختبار الجاهز للطباعة', key: 'title', sortable: true },
-        { title: 'المادة / الصف', key: 'subjectName', sortable: false },
-        { title: 'النماذج', key: 'versionsCount', align: 'center', sortable: false },
-        { title: 'الطلاب المسكّنون', key: 'studentsCount', align: 'center', sortable: false },
-        { title: 'تاريخ الاعتماد', key: 'approved_at', align: 'center', sortable: true },
+        { title: 'الاختبار', key: 'title', sortable: true, width: '175px' },
+        { title: 'المادة / الصف', key: 'subjectName', sortable: false, width: '145px' },
+        { title: 'النماذج', key: 'versionsCount', align: 'center', sortable: false, width: '80px' },
+        { title: 'الطلاب', key: 'studentsCount', align: 'center', sortable: false, width: '85px' },
+        { title: 'حالة الطباعة', key: 'printStatus', align: 'center', sortable: false, width: '155px' },
+        { title: 'الاعتماد', key: 'approved_at', align: 'center', sortable: true, width: '95px' },
       ],
     }
   },
@@ -174,6 +196,7 @@ export default {
           classTrackName: exam.class_track_name || '',
           versionsCount: exam.versions_count ?? (exam.versions_list || []).length,
           studentsCount: exam.students_count ?? 0,
+          printStatus: exam.print_status || null,
         }))
 
         this.tableItems = {

@@ -2,6 +2,17 @@ from rest_framework import serializers
 from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from exams.models.Exam import Exam
 
+
+class ExamListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        iterable = list(data.all() if hasattr(data, 'all') else data)
+        if 'print_status' in getattr(self.child, 'fields', {}) and iterable:
+            from exams.services.printing.print_status_service import build_exam_print_status_map
+            exam_ids = [getattr(item, 'id', None) for item in iterable if getattr(item, 'id', None) is not None]
+            self.child.context['_print_status_map'] = build_exam_print_status_map(exam_ids)
+        return super().to_representation(iterable)
+
+
 class ExamSerializer(DynamicFieldsModelSerializer):
     name = serializers.SerializerMethodField(read_only=True)
     name_ar = serializers.SerializerMethodField(read_only=True)
@@ -31,11 +42,13 @@ class ExamSerializer(DynamicFieldsModelSerializer):
     model_region_assignments_data = serializers.SerializerMethodField(read_only=True)
     active_distribution = serializers.SerializerMethodField(read_only=True)
     approved_by_name = serializers.SerializerMethodField(read_only=True)
+    print_status = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = Exam
         fields = '__all__'
         read_only_fields = ['id', 'created_at', 'is_deleted']
+        list_serializer_class = ExamListSerializer
 
     def get_target_scopes_data(self, obj):
         from exams.serializers.ExamTargetScope import ExamTargetScopeSerializer
@@ -102,6 +115,13 @@ class ExamSerializer(DynamicFieldsModelSerializer):
             full = f"{getattr(u, 'first_name', '') or ''} {getattr(u, 'last_name', '') or ''}".strip()
             return full or getattr(u, 'username', str(u))
         return None
+
+    def get_print_status(self, obj):
+        status_map = self.context.get('_print_status_map')
+        if isinstance(status_map, dict) and obj.id in status_map:
+            return status_map[obj.id]
+        from exams.services.printing.print_status_service import build_exam_print_status_map
+        return build_exam_print_status_map([obj.id]).get(obj.id)
 
     def get_active_distribution(self, obj):
         active_statuses = ['scheduled', 'dispatched', 'accessible', 'in_progress']
