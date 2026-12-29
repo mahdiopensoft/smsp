@@ -39,7 +39,19 @@ def build_envelope_report_sheet_html(
     sign_h = "78px" if is_questions else "48px"
 
     ministry = html.escape(_ministry_title_for_exam(exam))
-    subj_name = html.escape(getattr(exam.subject, "name_ar", "") if getattr(exam, "subject_id", None) and exam.subject else (exam.title or "عام"))
+    raw_title = (exam.title or "").strip()
+    raw_subj = ""
+    if getattr(exam, "subject_id", None) and exam.subject:
+        raw_subj = getattr(exam.subject, "name_ar", "") or ""
+    elif getattr(exam, "school_subject_id", None) and exam.school_subject:
+        raw_subj = getattr(exam.school_subject, "name_ar", "") or ""
+    elif getattr(exam, "class_subject_id", None) and exam.class_subject and getattr(exam.class_subject, "school_subject", None):
+        raw_subj = getattr(exam.class_subject.school_subject, "name_ar", "") or ""
+    raw_subj = raw_subj.strip()
+    banner_title = (
+        f"{raw_title} — {raw_subj}" if (raw_title and raw_subj and raw_subj not in raw_title)
+        else (raw_title or raw_subj or "عام")
+    )
     year_name = html.escape(getattr(exam.year, "name_ar", "") if getattr(exam, "year_id", None) and exam.year else "")
     center_name = html.escape(env.exam_center.name_ar if env.exam_center_id and env.exam_center else (env.organization.name_ar if env.organization_id and env.organization else "—"))
     center_code = html.escape(env.exam_center.code if env.exam_center_id and env.exam_center and env.exam_center.code else "—")
@@ -78,7 +90,7 @@ def build_envelope_report_sheet_html(
         f'<div style="width:56px;height:56px;border:1px solid #000;padding:2px;">{qr_svg}</div>'
         '</div></div>'
         f'<div style="text-align:center;font-size:{big_fs};font-weight:900;padding:6px;border-top:1.5px solid #000;border-bottom:1.5px solid #000;">'
-        f'{html.escape(exam.title or "")} — {subj_name} {f"({year_name})" if year_name else ""}'
+        f'{html.escape(banner_title)} {f"({year_name})" if year_name else ""}'
         '</div>'
         f'<table style="width:100%;border-collapse:collapse;font-size:{base_fs};">'
         '<tbody>'
@@ -109,16 +121,15 @@ def build_envelope_report_sheet_html(
     )
 
 
+from exams.services.printing.official_envelope_cover_html import (
+    build_official_a3_envelope_cover_html,
+    get_official_envelope_cover_css,
+)
+
+
 def build_envelope_cover_sheet_html(env, *, exam) -> str:
-    """Build official A3 Landscape outer envelope cover HTML with vector QR."""
-    return build_envelope_report_sheet_html(
-        env,
-        exam=exam,
-        document_track="questions",
-        paper_layout="a3",
-        sheet_order="ascending",
-        position_label="غلاف خارجي رسمي —",
-    )
+    """Build exact 1:1 authentic A3 Ministry outer envelope cover HTML."""
+    return build_official_a3_envelope_cover_html(env, exam=exam)
 
 
 def build_printer_calibration_html(printer) -> str:

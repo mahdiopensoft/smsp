@@ -4,55 +4,57 @@ from pathlib import Path
 from urllib.parse import quote
 
 from django.conf import settings
-from django.http import FileResponse, HttpResponse
-from rest_framework import serializers, status
+from django.core import signing
+from django.http import FileResponse
+from rest_framework import status
 from rest_framework.decorators import action
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from OpenSoftCoreV41.utils.classes.serializers import DynamicFieldsModelSerializer
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 
 from exams.models.DirectPrintJob import DirectPrintJob
+from exams.models.DirectPrintJobItem import DirectPrintJobItem
 from exams.models.Exam import Exam
 from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
 from exams.models.PrinterDevice import PrinterDevice
-from exams.services.printing.center_print_pipeline import (
-    confirm_job_envelopes_printed,
-    enqueue_direct_print_job,
-    save_job_template_bundle,
+from exams.services.printing.center_print_pipeline import _load_job_template_bundle, confirm_job_envelopes_printed, enqueue_direct_print_job, save_job_template_bundle
+from exams.services.printing.job_item_state import (
+    check_exam_print_job_submission_guard,
+    purge_previous_exam_print_jobs,
+    resolve_target_envelopes_for_job,
 )
+from exams.services.printing.job_progress_queries import build_job_summary_payload, query_center_job_items, query_paginated_job_centers
+from exams.services.printing.print_packaging_service import build_envelope_pdf_filename, build_single_center_download
+
+_DL_SIGNER_SALT = "exams.direct_print.stream_download"
+_DL_TOKEN_MAX_AGE = 900  # 15 minutes
 
 
-class DirectPrintJobSerializer(DynamicFieldsModelSerializer):
-    execution_mode_display = serializers.CharField(source="get_execution_mode_display", read_only=True)
-    job_scope_display = serializers.CharField(source="get_job_scope_display", read_only=True)
-    document_track_display = serializers.CharField(source="get_document_track_display", read_only=True)
-    status_display = serializers.CharField(source="get_status_display", read_only=True)
-    printer_name = serializers.CharField(source="printer.name", read_only=True, default="")
-    center_name = serializers.CharField(source="exam_center.name_ar", read_only=True, default="")
-    progress_pct = serializers.SerializerMethodField()
-    has_download_pdf = serializers.SerializerMethodField()
+def _make_file_response(file_path: Path, filename: str, content_type: str) -> FileResponse:
+    resp = FileResponse(file_path.open("rb"), content_type=content_type)
+    resp["Content-Length"] = str(file_path.stat().st_size)
+    resp["Accept-Ranges"] = "bytes"
+    ascii_fallback = "exam_print_package.zip" if content_type == "application/zip" else "exam_print_file.pdf"
+    resp["Content-Disposition"] = f'attachment; filename="{ascii_fallback}"; filename*=UTF-8\'\'{quote(filename)}'
+    return resp
 
-    def get_progress_pct(self, obj) -> int:
-        if not obj.total_envelopes:
-            return 0
-        return min(100, int(round((obj.completed_envelopes / obj.total_envelopes) * 100)))
 
-    def get_has_download_pdf(self, obj) -> bool:
-        if not obj.artifact_rel_path:
-            return False
-        return (Path(settings.MEDIA_ROOT) / obj.artifact_rel_path).is_file()
-
-    class Meta:
-        model = DirectPrintJob
-        fields = "__all__"
-        read_only_fields = ["id", "reference_code", "created_at", "is_deleted"]
+def _verify_download_token(token: str, expected_job_id: int) -> bool:
+    if not token:
+        return False
+    signer = signing.TimestampSigner(salt=_DL_SIGNER_SALT)
+    try:
+        raw = signer.unsign(token, max_age=_DL_TOKEN_MAX_AGE)
+        parts = raw.split(":")
+        return len(parts) >= 2 and parts[0].isdigit() and int(parts[0]) == int(expected_job_id)
+    except signing.BadSignature:
+        return False
 
 
 class DirectPrintJobMVS(AllMVS):
-    """REST API لطابور مهام الطباعة المباشرة للمراكز والمظاريف (/api/exams/print-jobs/)."""
+    """REST API لطابور مهام الطباعة المباشرة وتغليف المظاريف (/api/exams/print-jobs/)."""
 
     queryset = DirectPrintJob.objects.all()
-    serializer_class = DirectPrintJobSerializer
     enable_actions = ["list", "retrieve"]
 
     def get_queryset(self):
@@ -60,64 +62,57 @@ class DirectPrintJobMVS(AllMVS):
         exam_id = self.request.query_params.get("exam_id")
         if exam_id and str(exam_id).isdigit():
             qs = qs.filter(exam_id=int(exam_id))
+        if str(self.request.query_params.get("active_only", "")).lower() in ("1", "true", "yes"):
+            qs = qs.filter(status__in=[
+                DirectPrintJob.Status.QUEUED,
+                DirectPrintJob.Status.RENDERING,
+                DirectPrintJob.Status.SPOOLING,
+                DirectPrintJob.Status.PAUSED_CHECKPOINT,
+                DirectPrintJob.Status.AWAITING_CONFIRMATION,
+                DirectPrintJob.Status.PARTIALLY_FAILED,
+            ])
         return qs.order_by("-id")
 
     def list(self, request, *args, **kwargs):
-        qs = self.get_queryset()[:30]
-        data = self.get_serializer(qs, many=True).data
-        return Response({"success": True, "count": len(data), "results": data})
+        limit = min(50, max(1, int(request.query_params.get("limit") or 20)))
+        rows = [build_job_summary_payload(j) for j in self.get_queryset()[:limit]]
+        return Response({"success": True, "count": len(rows), "results": rows})
 
-    def _resolve_target_envelopes(self, exam: Exam, data: dict) -> tuple[list[ExamPrintEnvelope], int | None]:
-        qs = ExamPrintEnvelope.objects.select_related("exam_center", "organization").filter(exam=exam, is_deleted=False)
-        raw_ids = data.get("envelope_ids")
-        resolved_center_id: int | None = None
-
-        if isinstance(raw_ids, list) and raw_ids:
-            clean_ids = [int(x) for x in raw_ids if str(x).isdigit()]
-            qs = qs.filter(id__in=clean_ids)
-        else:
-            site_raw = str(data.get("exam_center_id") or "").strip()
-            if site_raw:
-                if site_raw.startswith("org:"):
-                    org_id = site_raw.split(":", 1)[1]
-                    if org_id.isdigit():
-                        qs = qs.filter(exam_center__isnull=True, organization_id=int(org_id))
-                elif site_raw.startswith("center:"):
-                    cid = site_raw.split(":", 1)[1]
-                    if cid.isdigit():
-                        resolved_center_id = int(cid)
-                        qs = qs.filter(exam_center_id=resolved_center_id)
-                elif site_raw.isdigit():
-                    resolved_center_id = int(site_raw)
-                    qs = qs.filter(exam_center_id=resolved_center_id)
-
-            gov_id = data.get("governorate_id")
-            if gov_id and str(gov_id).isdigit():
-                qs = qs.filter(governorate_id=int(gov_id))
-            dir_id = data.get("directorate_id")
-            if dir_id and str(dir_id).isdigit():
-                qs = qs.filter(directorate_id=int(dir_id))
-            st_val = str(data.get("status_filter") or "").strip()
-            if st_val and st_val not in ("all", "all_envelopes"):
-                qs = qs.filter(status=st_val)
-
-        envelopes = list(qs.order_by("global_sequence", "envelope_number", "id"))
-        if envelopes and resolved_center_id is None and envelopes[0].exam_center_id:
-            first_cid = envelopes[0].exam_center_id
-            if all(e.exam_center_id == first_cid for e in envelopes):
-                resolved_center_id = first_cid
-        return envelopes, resolved_center_id
+    def retrieve(self, request, *args, **kwargs):
+        job = self.get_object()
+        return Response({"success": True, "job": build_job_summary_payload(job)})
 
     @action(detail=False, methods=["post"], url_path="submit")
     def submit(self, request):
         d = request.data
-        exam_id = d.get("exam_id")
         try:
-            exam = Exam.objects.get(pk=exam_id, is_deleted=False)
+            exam = Exam.objects.get(pk=d.get("exam_id"), is_deleted=False)
         except (Exam.DoesNotExist, ValueError, TypeError):
             return Response({"success": False, "message": "الاختبار المحدد غير موجود."}, status=status.HTTP_404_NOT_FOUND)
 
+        guard_code, guard_msg, blocking_job = check_exam_print_job_submission_guard(
+            exam.id, replace_stopped=bool(d.get("replace_stopped", False)),
+        )
+        if guard_code:
+            return Response(
+                {
+                    "success": False, "code": guard_code, "message": guard_msg,
+                    "existing_job": build_job_summary_payload(blocking_job) if blocking_job else None,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
         exec_mode = str(d.get("execution_mode") or DirectPrintJob.ExecutionMode.DIRECT_PRINTER)
+        packaging_mode = str(d.get("packaging_mode") or DirectPrintJob.PackagingMode.ZIP_BY_ENVELOPE)
+        if exec_mode == DirectPrintJob.ExecutionMode.MASTER_PDF and packaging_mode not in (
+            DirectPrintJob.PackagingMode.ZIP_BY_ENVELOPE,
+            DirectPrintJob.PackagingMode.ZIP_BY_CENTER,
+        ):
+            return Response(
+                {"success": False, "code": "INVALID_PACKAGING_MODE", "message": "نمط التغليف غير مدعوم؛ اختر التنظيم في مجلدات حسب المظاريف أو المراكز."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         track = str(d.get("document_track") or DirectPrintJob.DocumentTrack.QUESTIONS)
         paper_layout = str(d.get("paper_layout") or ("a3" if track == "questions" else "compact_a5"))
         report_placement = str(d.get("report_placement") or "end")
@@ -141,31 +136,24 @@ class DirectPrintJobMVS(AllMVS):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-        envelopes, resolved_center_id = self._resolve_target_envelopes(exam, d)
+        envelopes, resolved_center_id = resolve_target_envelopes_for_job(exam, d)
         if not envelopes:
             return Response(
                 {"success": False, "code": "NO_ENVELOPES", "message": "لا توجد مظاريف مطابقة للنطاق المحدد للطباعة."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        items_progress = []
+        site_keys: set[str] = set()
         total_sheets = 0
-        for env in envelopes:
+        raw_items_data = []
+        for seq, env in enumerate(envelopes, start=1):
             sheets = 1 if track == DirectPrintJob.DocumentTrack.ENVELOPE_COVERS else int(env.students_count or env.total_sheets or 0)
             total_sheets += sheets
-            items_progress.append({
-                "envelope_id": env.id,
-                "envelope_code": env.envelope_code,
-                "envelope_number": env.envelope_number,
-                "center_name": env.exam_center.name_ar if env.exam_center_id and env.exam_center else (env.organization.name_ar if env.organization_id and env.organization else "—"),
-                "seat_from": env.seat_from,
-                "seat_to": env.seat_to,
-                "sheets": sheets,
-                "status": "pending",
-                "elapsed_ms": 0,
-                "bytes": 0,
-                "error": "",
-            })
+            sk = f"center:{env.exam_center_id}" if env.exam_center_id else (f"org:{env.organization_id}" if env.organization_id else f"env:{env.id}")
+            site_keys.add(sk)
+            cname = env.exam_center.name_ar if env.exam_center_id and env.exam_center else (env.organization.name_ar if env.organization_id and env.organization else "—")
+            ccode = (env.exam_center.code if env.exam_center_id and env.exam_center and env.exam_center.code else "") or (f"SCH{env.organization_id}" if env.organization_id else "")
+            raw_items_data.append((seq, env, sk, ccode, cname, sheets))
 
         ref_code = DirectPrintJob.generate_reference_code()
         save_job_template_bundle(ref_code, {
@@ -182,56 +170,114 @@ class DirectPrintJobMVS(AllMVS):
             printer=printer,
             exam_center_id=resolved_center_id,
             execution_mode=exec_mode,
+            packaging_mode=packaging_mode,
             job_scope=job_scope,
             document_track=track,
             paper_layout=paper_layout,
             report_placement=report_placement,
             pause_policy=pause_policy,
             envelope_ids=[e.id for e in envelopes],
+            total_centers=len(site_keys),
             total_envelopes=len(envelopes),
             total_sheets=total_sheets,
-            items_progress=items_progress,
             requested_by=request.user if request.user.is_authenticated else None,
         )
 
+        DirectPrintJobItem.objects.bulk_create([
+            DirectPrintJobItem(
+                job=job, envelope=env, sequence=seq,
+                governorate_id_val=env.governorate_id,
+                governorate_name=env.governorate.name_ar if env.governorate_id and env.governorate else "",
+                directorate_id_val=env.directorate_id,
+                directorate_name=env.directorate.name_ar if env.directorate_id and env.directorate else "",
+                site_key=sk, center_code=ccode, center_name=cname,
+                envelope_code=env.envelope_code, envelope_number=env.envelope_number,
+                seat_from=env.seat_from or "", seat_to=env.seat_to or "", sheets=sheets,
+            )
+            for seq, env, sk, ccode, cname, sheets in raw_items_data
+        ], batch_size=500)
+
+        # Keep ONLY the latest print job per exam: purge older jobs + their DB items & disk files
+        purge_previous_exam_print_jobs(exam.id, keep_job_id=job.id)
+
         run_sync = bool(d.get("run_sync", False))
         enqueue_direct_print_job(job.id, run_sync=run_sync)
-        if run_sync:
-            job.refresh_from_db()
+        job.refresh_from_db()
 
         return Response({
             "success": True,
-            "message": f"بدأت مهمة الطباعة السريعة ({ref_code}) لـ {len(envelopes)} مظروف ({total_sheets} ورقة).",
-            "job": self.get_serializer(job).data,
+            "message": f"بدأت مهمة الطباعة السريعة ({ref_code}) لـ {len(site_keys)} مركز ({len(envelopes)} مظروف • {total_sheets} ورقة).",
+            "job": build_job_summary_payload(job),
         }, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["get"], url_path="summary")
+    def summary(self, request, pk=None):
+        job = self.get_object()
+        return Response({"success": True, "job": build_job_summary_payload(job)})
 
     @action(detail=True, methods=["get"], url_path="progress")
     def progress(self, request, pk=None):
         job = self.get_object()
-        return Response({"success": True, "job": self.get_serializer(job).data})
+        return Response({"success": True, "job": build_job_summary_payload(job)})
+
+    @action(detail=True, methods=["get"], url_path="centers")
+    def centers(self, request, pk=None):
+        job = self.get_object()
+        qp = request.query_params
+        gov_raw = qp.get("governorate_id")
+        dir_raw = qp.get("directorate_id")
+        data = query_paginated_job_centers(
+            job,
+            page=int(qp.get("page") or 1),
+            page_size=int(qp.get("page_size") or 10),
+            search=qp.get("search") or "",
+            status_filter=qp.get("status") or "all",
+            governorate_id=int(gov_raw) if gov_raw and str(gov_raw).isdigit() else None,
+            directorate_id=int(dir_raw) if dir_raw and str(dir_raw).isdigit() else None,
+        )
+        return Response({"success": True, **data})
+
+    @action(detail=True, methods=["get"], url_path="center-items")
+    def center_items(self, request, pk=None):
+        job = self.get_object()
+        site_key = str(request.query_params.get("site_key") or "").strip()
+        if not site_key:
+            return Response({"success": False, "message": "يجب تحديد مفتاح المركز."}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"success": True, "results": query_center_job_items(job, site_key)})
+
+    @action(detail=True, methods=["post"], url_path="pause")
+    def pause(self, request, pk=None):
+        job = self.get_object()
+        if job.status not in (DirectPrintJob.Status.QUEUED, DirectPrintJob.Status.RENDERING, DirectPrintJob.Status.SPOOLING):
+            return Response({"success": False, "message": "المهمة ليست قيد التنفيذ حالياً."}, status=status.HTTP_400_BAD_REQUEST)
+        DirectPrintJobItem.objects.filter(job=job, status=DirectPrintJobItem.Status.PROCESSING).update(status=DirectPrintJobItem.Status.PENDING)
+        job.status = DirectPrintJob.Status.PAUSED_CHECKPOINT
+        job.current_envelope_code = ""
+        job.save(update_fields=["status", "current_envelope_code"])
+        return Response({"success": True, "message": "تم إيقاف المهمة مؤقتاً؛ يمكنك متابعتها واستئناف المتبقي في أي وقت.", "job": build_job_summary_payload(job)})
 
     @action(detail=True, methods=["post"], url_path="resume")
     def resume(self, request, pk=None):
         job = self.get_object()
         if job.status not in (
-            DirectPrintJob.Status.PAUSED_CHECKPOINT,
-            DirectPrintJob.Status.PARTIALLY_FAILED,
-            DirectPrintJob.Status.FAILED,
+            DirectPrintJob.Status.PAUSED_CHECKPOINT, DirectPrintJob.Status.CANCELLED,
+            DirectPrintJob.Status.PARTIALLY_FAILED, DirectPrintJob.Status.FAILED,
         ):
             return Response({"success": False, "message": "المهمة ليست في حالة توقف قابلة للاستئناف."}, status=status.HTTP_400_BAD_REQUEST)
-
-        updated = []
-        for it in (job.items_progress or []):
-            copy_it = dict(it)
-            if copy_it.get("status") == "failed":
-                copy_it["status"] = "pending"
-                copy_it["error"] = ""
-            updated.append(copy_it)
-        job.items_progress = updated
+        if job.document_track != DirectPrintJob.DocumentTrack.ENVELOPE_COVERS:
+            bundle = _load_job_template_bundle(job.reference_code)
+            if not bundle.get("templates") or not bundle.get("slot_boxes"):
+                return Response({"success": False, "message": "بيانات قوالب هذه المهمة لم تعد متوفرة؛ يرجى إعداد مهمة طباعة جديدة."}, status=status.HTTP_400_BAD_REQUEST)
+        DirectPrintJobItem.objects.filter(
+            job=job, status__in=[DirectPrintJobItem.Status.FAILED, DirectPrintJobItem.Status.PROCESSING],
+        ).update(status=DirectPrintJobItem.Status.PENDING, error_code="", error_message="")
         job.status = DirectPrintJob.Status.QUEUED
-        job.save(update_fields=["items_progress", "status"])
+        job.error_code = ""
+        job.error_message = ""
+        job.finished_at = None
+        job.save(update_fields=["status", "error_code", "error_message", "finished_at"])
         enqueue_direct_print_job(job.id)
-        return Response({"success": True, "message": "تم استئناف مهمة الطباعة للمظاريف المتبقية.", "job": self.get_serializer(job).data})
+        return Response({"success": True, "message": "تم استئناف مهمة الطباعة من حيث توقفت للمظاريف المتبقية.", "job": build_job_summary_payload(job)})
 
     @action(detail=True, methods=["post"], url_path="retry-envelope")
     def retry_envelope(self, request, pk=None):
@@ -240,57 +286,101 @@ class DirectPrintJobMVS(AllMVS):
         if not env_id or not str(env_id).isdigit():
             return Response({"success": False, "message": "معرّف المظروف غير صالح."}, status=status.HTTP_400_BAD_REQUEST)
         target_id = int(env_id)
-        updated = []
-        found = False
-        for it in (job.items_progress or []):
-            copy_it = dict(it)
-            if int(copy_it.get("envelope_id") or 0) == target_id:
-                copy_it["status"] = "pending"
-                copy_it["error"] = ""
-                found = True
-            updated.append(copy_it)
-        if not found:
+        updated = DirectPrintJobItem.objects.filter(job=job, envelope_id=target_id, is_deleted=False).update(
+            status=DirectPrintJobItem.Status.PENDING, error_code="", error_message="",
+        )
+        if not updated:
             return Response({"success": False, "message": "المظروف غير موجود ضمن هذه المهمة."}, status=status.HTTP_404_NOT_FOUND)
-        job.items_progress = updated
-        job.save(update_fields=["items_progress"])
         enqueue_direct_print_job(job.id, target_envelope_id=target_id)
-        return Response({"success": True, "message": "جاري إعادة إرسال المظروف المحدد.", "job": self.get_serializer(job).data})
+        return Response({"success": True, "message": "جاري إعادة تجهيز المظروف المحدد.", "job": build_job_summary_payload(job)})
+
+    @action(detail=True, methods=["post"], url_path="retry-center")
+    def retry_center(self, request, pk=None):
+        job = self.get_object()
+        site_key = str(request.data.get("site_key") or "").strip()
+        if not site_key:
+            return Response({"success": False, "message": "مفتاح المركز غير صالح."}, status=status.HTTP_400_BAD_REQUEST)
+        updated = DirectPrintJobItem.objects.filter(
+            job=job, site_key=site_key, status=DirectPrintJobItem.Status.FAILED, is_deleted=False
+        ).update(status=DirectPrintJobItem.Status.PENDING, error_code="", error_message="")
+        if not updated:
+            return Response({"success": False, "message": "لا توجد مظاريف متعثّرة لهذا المركز."}, status=status.HTTP_400_BAD_REQUEST)
+        enqueue_direct_print_job(job.id, target_site_key=site_key)
+        return Response({"success": True, "message": "جاري إعادة تجهيز المظاريف المتعثّرة لهذا المركز.", "job": build_job_summary_payload(job)})
 
     @action(detail=True, methods=["post"], url_path="cancel")
     def cancel(self, request, pk=None):
         job = self.get_object()
+        DirectPrintJobItem.objects.filter(job=job, status=DirectPrintJobItem.Status.PROCESSING).update(status=DirectPrintJobItem.Status.PENDING)
         job.status = DirectPrintJob.Status.CANCELLED
-        job.save(update_fields=["status"])
-        return Response({"success": True, "message": "تم إيقاف وإلغاء مهمة الطباعة.", "job": self.get_serializer(job).data})
+        job.current_envelope_code = ""
+        job.save(update_fields=["status", "current_envelope_code"])
+        return Response({"success": True, "message": "تم إيقاف مهمة الطباعة (ويمكنك استئناف المتبقي لاحقاً).", "job": build_job_summary_payload(job)})
 
     @action(detail=True, methods=["post"], url_path="confirm-printed")
     def confirm_printed(self, request, pk=None):
         job = self.get_object()
+        site_key = str(request.data.get("site_key") or "").strip() or None
         try:
-            res = confirm_job_envelopes_printed(job, request.user)
+            res = confirm_job_envelopes_printed(job, request.user, site_key=site_key)
         except ValueError as exc:
             return Response({"success": False, "message": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         job.refresh_from_db()
         return Response({
             "success": True,
             "message": f"تم تأكيد وتوثيق خروج الأوراق سليمة لـ ({res['confirmed_count']}) مظروف بنجاح.",
-            "job": self.get_serializer(job).data,
+            "job": build_job_summary_payload(job),
             "envelopes": res["envelopes"],
         })
+
+    @action(detail=True, methods=["post"], url_path="download-token")
+    def download_token(self, request, pk=None):
+        """Mint a 15-minute HMAC-signed token for native zero-RAM browser streaming download."""
+        job = self.get_object()
+        uid = getattr(request.user, "id", 0) or 0
+        token = signing.TimestampSigner(salt=_DL_SIGNER_SALT).sign(f"{job.id}:{uid}")
+        return Response({"success": True, "token": token})
+
+    def _serve_job_download(self, job: DirectPrintJob, kind: str, site_key: str = "", envelope_id: str = ""):
+        if kind == "center":
+            items = list(DirectPrintJobItem.objects.filter(job=job, site_key=site_key, is_deleted=False).order_by("sequence", "id"))
+            try:
+                fpath, fname, ctype = build_single_center_download(job, items)
+            except ValueError as exc:
+                return Response({"success": False, "message": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+            return _make_file_response(fpath, fname, ctype)
+
+        if kind == "envelope" and str(envelope_id).isdigit():
+            item = DirectPrintJobItem.objects.filter(job=job, envelope_id=int(envelope_id), is_deleted=False).first()
+            if not item or not item.artifact_rel_path:
+                return Response({"success": False, "message": "ملف المظروف غير متاح بعد."}, status=status.HTTP_404_NOT_FOUND)
+            fpath = Path(settings.MEDIA_ROOT) / item.artifact_rel_path
+            if not fpath.is_file():
+                return Response({"success": False, "message": "ملف المظروف غير موجود على الخادم."}, status=status.HTTP_404_NOT_FOUND)
+            return _make_file_response(fpath, build_envelope_pdf_filename(item), "application/pdf")
+
+        if not job.artifact_rel_path:
+            return Response({"success": False, "message": "حزمة الطباعة النهائية غير متاحة بعد."}, status=status.HTTP_404_NOT_FOUND)
+        fpath = Path(settings.MEDIA_ROOT) / job.artifact_rel_path
+        if not fpath.is_file():
+            return Response({"success": False, "message": "ملف الحزمة غير موجود على الخادم."}, status=status.HTTP_404_NOT_FOUND)
+        is_zip = fpath.suffix.lower() == ".zip"
+        fname = job.artifact_filename or f"{job.reference_code}{'.zip' if is_zip else '.pdf'}"
+        return _make_file_response(fpath, fname, "application/zip" if is_zip else "application/pdf")
 
     @action(detail=True, methods=["get"], url_path="download")
     def download(self, request, pk=None):
         job = self.get_object()
-        if not job.artifact_rel_path:
-            return Response({"success": False, "message": "ملف PDF المجمّع غير متاح لهذه المهمة."}, status=status.HTTP_404_NOT_FOUND)
-        pdf_file = Path(settings.MEDIA_ROOT) / job.artifact_rel_path
-        if not pdf_file.is_file():
-            return Response({"success": False, "message": "ملف PDF غير موجود على الخادم."}, status=status.HTTP_404_NOT_FOUND)
-        fname = f"{job.reference_code}_{job.document_track}_{job.total_sheets}_sheets.pdf"
-        if (request.query_params.get("mode") or "").strip().lower() == "blob":
-            resp = HttpResponse(pdf_file.read_bytes(), content_type="application/octet-stream")
-            resp["X-Artifact-Filename"] = fname
-            return resp
-        resp = FileResponse(pdf_file.open("rb"), content_type="application/pdf")
-        resp["Content-Disposition"] = f"attachment; filename=\"{job.reference_code}.pdf\"; filename*=UTF-8''{quote(fname)}"
-        return resp
+        qp = request.query_params
+        return self._serve_job_download(job, str(qp.get("kind") or "archive"), str(qp.get("site_key") or ""), str(qp.get("envelope_id") or ""))
+
+    @action(detail=True, methods=["get"], url_path="stream-download", permission_classes=[AllowAny], authentication_classes=[])
+    def stream_download(self, request, pk=None):
+        """Native browser streaming download authenticated via 15-min HMAC signed token."""
+        qp = request.query_params
+        if not str(pk).isdigit() or not _verify_download_token(str(qp.get("token") or ""), int(pk)):
+            return Response({"success": False, "message": "رابط التنزيل منتهي الصلاحية أو غير صالح."}, status=status.HTTP_403_FORBIDDEN)
+        job = DirectPrintJob.objects.filter(pk=int(pk), is_deleted=False).first()
+        if not job:
+            return Response({"success": False, "message": "مهمة الطباعة غير موجودة."}, status=status.HTTP_404_NOT_FOUND)
+        return self._serve_job_download(job, str(qp.get("kind") or "archive"), str(qp.get("site_key") or ""), str(qp.get("envelope_id") or ""))

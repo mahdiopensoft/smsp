@@ -221,6 +221,20 @@ class XObjectVdpAndDirectPrintTests(unittest.TestCase):
         self.assertEqual(x0.raw_get(k0), x1.raw_get(k1))
         self.assertEqual(x0.raw_get(k0), x2.raw_get(k2))
 
+    def test_vdp_fails_loudly_on_missing_or_empty_version_template(self):
+        from exams.services.printing.pdf_xobject_overlay import render_vdp_from_request_data
+
+        base_kw = dict(slot_boxes={"1": {"slots": {}, "watermarks": []}}, extra_css="", report_start_html="",
+                       report_end_html="", title="MissingCheck", width_mm=210.0, height_mm=148.5,
+                       rewrite_fn=lambda t, _c: t, html_pdf_fn=lambda *a, **k: b"")
+        for bad_tpls, bad_roster in (
+            ({"1": "<div>OK</div>"}, [{"version_id": "1"}, {"version_id": "11"}]),
+            ({"1": "<div>OK</div>", "2": "   "}, [{"version_id": "1"}, {"version_id": "2"}]),
+            ({"1": "<div>OK</div>", "2": "@alias:99"}, [{"version_id": "1"}, {"version_id": "2"}]),
+        ):
+            with self.assertRaises(ValueError):
+                render_vdp_from_request_data(templates=bad_tpls, roster=bad_roster, **base_kw)
+
     def test_vdp_preserves_decoded_stream_nested_form_xobjects_for_filtered_images(self):
         """Regression: Chromium wraps `mix-blend-mode:multiply; filter:contrast(...)` PNGs in uncompressed DecodedStreamObject Form XObjects."""
         import base64

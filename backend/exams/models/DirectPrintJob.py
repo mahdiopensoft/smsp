@@ -14,7 +14,11 @@ class DirectPrintJob(SoftDeleteModel):
 
     class ExecutionMode(models.TextChoices):
         DIRECT_PRINTER = 'direct_printer', _('إرسال مباشر للطابعة على الشبكة المحلية')
-        MASTER_PDF = 'master_pdf', _('توليد ملف PDF موحّد فائق السرعة للتنزيل')
+        MASTER_PDF = 'master_pdf', _('توليد حزمة ملفات PDF منظّمة في مجلدات (ZIP)')
+
+    class PackagingMode(models.TextChoices):
+        ZIP_BY_ENVELOPE = 'zip_by_envelope', _('مجلدات (محافظة / مديرية / مركز) ← ملف PDF لكل مظروف')
+        ZIP_BY_CENTER = 'zip_by_center', _('مجلدات (محافظة / مديرية) ← ملف PDF لكل مركز')
 
     class JobScope(models.TextChoices):
         SINGLE_ENVELOPE = 'single_envelope', _('مظروف واحد')
@@ -89,6 +93,12 @@ class DirectPrintJob(SoftDeleteModel):
         verbose_name=_("المسار المستندي"),
     )
     paper_layout = models.CharField(max_length=20, default='a3', verbose_name=_("مقاس الورقة (a3/a4/compact_a5/full_a4)"))
+    packaging_mode = models.CharField(
+        max_length=25,
+        choices=PackagingMode.choices,
+        default=PackagingMode.ZIP_BY_ENVELOPE,
+        verbose_name=_("نمط تغليف وتنظيم ملفات PDF"),
+    )
     report_placement = models.CharField(max_length=15, default='end', verbose_name=_("موضع تقرير المظروف (end/start/none)"))
     pause_policy = models.CharField(
         max_length=20,
@@ -98,6 +108,8 @@ class DirectPrintJob(SoftDeleteModel):
     )
 
     envelope_ids = models.JSONField(default=list, blank=True, verbose_name=_("معرّفات المظاريف المرتّبة"))
+    total_centers = models.PositiveIntegerField(default=0, verbose_name=_("إجمالي المراكز"))
+    completed_centers = models.PositiveIntegerField(default=0, verbose_name=_("المراكز المكتملة"))
     total_envelopes = models.PositiveIntegerField(default=0, verbose_name=_("إجمالي المظاريف"))
     completed_envelopes = models.PositiveIntegerField(default=0, verbose_name=_("المظاريف المرسلة / المجهّزة"))
     confirmed_envelopes = models.PositiveIntegerField(default=0, verbose_name=_("المظاريف المؤكّد خروجها سليمة"))
@@ -112,10 +124,12 @@ class DirectPrintJob(SoftDeleteModel):
         db_index=True,
         verbose_name=_("حالة المهمة"),
     )
+    celery_task_id = models.CharField(max_length=100, blank=True, default='', db_index=True, verbose_name=_("معرّف مهمة Celery"))
     current_envelope_code = models.CharField(max_length=80, blank=True, default='', verbose_name=_("المظروف الجاري معالجته"))
-    items_progress = models.JSONField(default=list, blank=True, verbose_name=_("تفاصيل تقدم كل مظروف"))
-    artifact_rel_path = models.CharField(max_length=350, blank=True, default='', verbose_name=_("مسار ملف PDF الموحّد"))
-    artifact_size_bytes = models.BigIntegerField(default=0, verbose_name=_("حجم ملف PDF بالبايت"))
+    items_progress = models.JSONField(default=list, blank=True, verbose_name=_("تفاصيل تقدم كل مظروف (توافقي)"))
+    artifact_rel_path = models.CharField(max_length=350, blank=True, default='', verbose_name=_("مسار الحزمة النهائية"))
+    artifact_filename = models.CharField(max_length=255, blank=True, default='', verbose_name=_("الاسم الرسمي لملف التنزيل"))
+    artifact_size_bytes = models.BigIntegerField(default=0, verbose_name=_("حجم الحزمة بالبايت"))
     elapsed_ms = models.PositiveIntegerField(default=0, verbose_name=_("زمن المعالجة بالملي ثانية"))
 
     error_code = models.CharField(max_length=60, blank=True, default='', verbose_name=_("رمز الخطأ"))

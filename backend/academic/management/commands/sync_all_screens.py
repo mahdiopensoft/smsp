@@ -1318,38 +1318,28 @@ def _sync_exam_screens() -> None:
     ).first()
 
     # Pin omr-print-registry under System 3 (Exam & Answer Sheet Printing)
+    print_registry_screen, _ = _upsert_screen(
+        screen_id=113, route="omr-print-registry", component="OMRPrintRegistryView",
+        name_ar="طباعة أوراق الاختبار والإجابة", name_en="Exam & Answer Sheet Printing",
+        icon="printer-pos-outline", system_id=3, order=9, ref_screen=ref_exam,
+    )
+    # Operation child screen (screen_type=2) under omr-print-registry
     _upsert_screen(
-        screen_id=113,
-        route="omr-print-registry",
-        component="OMRPrintRegistryView",
-        name_ar="طباعة أوراق الاختبار والإجابة",
-        name_en="Exam & Answer Sheet Printing",
-        icon="printer-pos-outline",
-        system_id=3,
-        order=9,
-        ref_screen=ref_exam,
+        route="omr-print-envelopes", component="OMRPrintEnvelopesView",
+        name_ar="إدارة المظاريف والطباعة", name_en="Exam Envelopes & Printing",
+        icon="package-variant-closed", system_id=3, order=1,
+        parent_screen=print_registry_screen, screen_type=2, type_of_screen=3,
+        view="ExamEnvelopeMVS", ref_screen=print_registry_screen,
     )
     _upsert_screen(
-        route="ready-exams-archive",
-        component="ReadyExamsArchiveView",
-        name_ar="أرشيف وإدارة النماذج الجاهزة",
-        name_en="Ready Exam Models Archive",
-        icon="file-excel-box",
-        system_id=3,
-        order=6,
-        view="ExamArchiveMVS",
-        ref_screen=ref_exam,
+        route="ready-exams-archive", component="ReadyExamsArchiveView",
+        name_ar="أرشيف وإدارة النماذج الجاهزة", name_en="Ready Exam Models Archive",
+        icon="file-excel-box", system_id=3, order=6, view="ExamArchiveMVS", ref_screen=ref_exam,
     )
     _upsert_screen(
-        route="exam-print-settings",
-        component="ExamPrintSettingsView",
-        name_ar="إعدادات الطباعة والمظاريف",
-        name_en="Print & Envelopes Settings",
-        icon="printer-settings",
-        system_id=3,
-        order=8,
-        view="PrintSettingsProfileMVS",
-        ref_screen=ref_exam,
+        route="exam-print-settings", component="ExamPrintSettingsView",
+        name_ar="إعدادات الطباعة والمظاريف", name_en="Print & Envelopes Settings",
+        icon="printer-settings", system_id=3, order=8, view="PrintSettingsProfileMVS", ref_screen=ref_exam,
     )
     _upsert_screen(
         route="exam-dispatch",
@@ -1632,14 +1622,14 @@ class Command(BaseCommand):
                     )
         removed_dups = _safe_delete_screen_ids(dup_ids_to_remove)
 
-        # Guarantee every active screen_type=1 screen has at least Show permission
+        # Guarantee every active screen (sidebar or operation) has at least Show permission
         granted_missing = 0
         try:
             ScreenPermission = apps.get_model("screens", "ScreenPermission")
             GroupScreenPermission = apps.get_model("screens", "GroupScreenPermission")
             group_ids = list(GroupScreenPermission.objects.values_list("group_id", flat=True).distinct()) or [1]
             screens_missing_perm = (
-                Screen.objects.filter(is_deleted=False, is_active=True, screen_type=1)
+                Screen.objects.filter(is_deleted=False, is_active=True, screen_type__in=(1, 2))
                 .exclude(id__in=ScreenPermission.objects.values_list("fk_screen_id", flat=True))
             )
             for sc in screens_missing_perm:
@@ -1651,8 +1641,8 @@ class Command(BaseCommand):
                         defaults={"is_related": False},
                     )
                 granted_missing += 1
-        except Exception:
-            pass
+        except Exception as exc:
+            self.stderr.write(self.style.WARNING(f"  Permission repair skipped: {exc}"))
 
         # Final Verification Summary
         self.stdout.write("-" * 78)

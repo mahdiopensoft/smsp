@@ -2,6 +2,10 @@ import api from './api'
 
 const BASE = 'api/exams/'
 
+function resolveApiBaseUrl() {
+  return String(api?.defaults?.baseURL || '').replace(/\/+$/, '')
+}
+
 export const directPrintService = {
   // ── 1. إدارة وفحص طابعات الشبكة المحلية والطابور المباشر (api/exams/printers/) ──
   async getPrinters(params = {}) {
@@ -20,8 +24,7 @@ export const directPrintService = {
   },
 
   async deletePrinter(id) {
-    const { data } = await api.delete(`${BASE}printers/${id}/`)
-    return data
+    await api.delete(`${BASE}printers/${id}/`)
   },
 
   async setDefaultPrinter(id) {
@@ -44,7 +47,7 @@ export const directPrintService = {
     return data
   },
 
-  // ── 2. طابور مهام الطباعة المباشرة للمراكز والمظاريف (api/exams/print-jobs/) ──
+  // ── 2. طابور مهام الطباعة المباشرة وتغليف المظاريف (api/exams/print-jobs/) ──
   async getPrintJobs(params = {}) {
     const { data } = await api.get(`${BASE}print-jobs/`, { params })
     return data
@@ -57,8 +60,30 @@ export const directPrintService = {
     return data
   },
 
+  async getPrintJobSummary(jobId) {
+    const { data } = await api.get(`${BASE}print-jobs/${jobId}/summary/`)
+    return data
+  },
+
   async getPrintJobProgress(jobId) {
-    const { data } = await api.get(`${BASE}print-jobs/${jobId}/progress/`)
+    const { data } = await api.get(`${BASE}print-jobs/${jobId}/summary/`)
+    return data
+  },
+
+  async getPrintJobCenters(jobId, params = {}) {
+    const { data } = await api.get(`${BASE}print-jobs/${jobId}/centers/`, { params })
+    return data
+  },
+
+  async getPrintJobCenterItems(jobId, siteKey) {
+    const { data } = await api.get(`${BASE}print-jobs/${jobId}/center-items/`, {
+      params: { site_key: siteKey },
+    })
+    return data
+  },
+
+  async pausePrintJob(jobId) {
+    const { data } = await api.post(`${BASE}print-jobs/${jobId}/pause/`)
     return data
   },
 
@@ -74,22 +99,46 @@ export const directPrintService = {
     return data
   },
 
+  async retryPrintJobCenter(jobId, siteKey) {
+    const { data } = await api.post(`${BASE}print-jobs/${jobId}/retry-center/`, {
+      site_key: siteKey,
+    })
+    return data
+  },
+
   async cancelPrintJob(jobId) {
     const { data } = await api.post(`${BASE}print-jobs/${jobId}/cancel/`)
     return data
   },
 
-  async confirmPrintJobPrinted(jobId) {
-    const { data } = await api.post(`${BASE}print-jobs/${jobId}/confirm-printed/`)
+  async confirmPrintJobPrinted(jobId, payload = {}) {
+    const { data } = await api.post(`${BASE}print-jobs/${jobId}/confirm-printed/`, payload)
     return data
   },
 
-  async downloadPrintJobPdf(jobId) {
-    const res = await api.get(`${BASE}print-jobs/${jobId}/download/`, {
-      params: { mode: 'blob' },
-      responseType: 'blob',
-      timeout: 180000,
-    })
-    return new Blob([res.data], { type: 'application/pdf' })
+  async createDownloadToken(jobId) {
+    const { data } = await api.post(`${BASE}print-jobs/${jobId}/download-token/`)
+    return data
+  },
+
+  /**
+   * Trigger a zero-RAM native browser streaming download (supports multi-GB ZIPs
+   * with official Arabic filenames and HTTP Range resume).
+   */
+  async triggerStreamDownload(jobId, { kind = 'archive', siteKey = '', envelopeId = '' } = {}) {
+    const res = await this.createDownloadToken(jobId)
+    const token = res?.token
+    if (!token) throw new Error('تعذّر إنشاء رابط التنزيل الآمن.')
+    const qs = new URLSearchParams({ token, kind })
+    if (siteKey) qs.set('site_key', String(siteKey))
+    if (envelopeId) qs.set('envelope_id', String(envelopeId))
+    const url = `${resolveApiBaseUrl()}/${BASE}print-jobs/${jobId}/stream-download/?${qs.toString()}`
+    const a = document.createElement('a')
+    a.href = url
+    a.rel = 'noopener'
+    a.style.display = 'none'
+    document.body.appendChild(a)
+    a.click()
+    setTimeout(() => a.remove(), 1500)
   },
 }
