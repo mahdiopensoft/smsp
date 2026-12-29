@@ -3,6 +3,7 @@
   "score_floor_mode": "ALLOW_NEGATIVE",
   "multi_choice_policy": "PARTIAL_50",
   "multi_one_correct_policy": "PARTIAL_50",
+  "tf_double_bubble_policy": "ZERO",
   "multi_both_wrong_policy": "FLAG_REVIEW",
   "crossed_choice_policy": "ACCEPT_FILLED",
   "erased_choice_policy": "ACCEPT_FILLED",

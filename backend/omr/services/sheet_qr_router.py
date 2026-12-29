@@ -112,11 +112,23 @@ def decode_sheet_barcodes(gray: np.ndarray) -> list[str]:
     return all_found
 
 
-def _exam_subject_digits(exam) -> str:
-    subject = getattr(exam, "school_subject", None) or getattr(exam, "subject", None)
-    code = str(getattr(subject, "subject_code", None) or getattr(subject, "code", None) or "").strip()
-    digits = re.sub(r"\D+", "", code)
-    return digits
+def _norm_digits(value: Any) -> str:
+    digits = re.sub(r"\D+", "", str(value or ""))
+    return digits.lstrip("0") or ("0" if digits else "")
+
+
+def _allowed_exam_subject_digits(exam) -> set[str]:
+    """Return authoritative numeric subject IDs matching format_omr_qr_value (`exam.subject_id or exam.id`)."""
+    allowed: set[str] = set()
+    for val in (getattr(exam, "subject_id", None), getattr(exam, "school_subject_id", None)):
+        norm = _norm_digits(val)
+        if norm:
+            allowed.add(norm)
+    if not allowed:
+        norm_id = _norm_digits(getattr(exam, "id", None))
+        if norm_id:
+            allowed.add(norm_id)
+    return allowed
 
 
 def route_scanned_sheet(
@@ -151,15 +163,42 @@ def route_scanned_sheet(
     if is_blank_page(gray):
         return {**base, "reason": OMRQuarantineItem.Reason.BLANK_PAGE, "details": "صفحة بيضاء فارغة (وجه خلفي غير مطبوع)."}
 
-    if Submission.objects.filter(exam=exam, file_sha256=file_sha256, is_deleted=False).exists():
-        return {**base, "reason": OMRQuarantineItem.Reason.DUPLICATE_FILE, "details": "نفس ملف الصورة مؤرشف مسبقاً (مطابقة SHA-256)."}
-    if OMRQuarantineItem.objects.filter(
-        exam=exam,
-        file_sha256=file_sha256,
-        status=OMRQuarantineItem.Status.PENDING,
-        is_deleted=False,
-    ).exists():
-        return {**base, "reason": OMRQuarantineItem.Reason.DUPLICATE_FILE, "details": "نفس ملف الصورة موجود مسبقاً في صندوق العزل."}
+    existing_sub = (
+        Submission.objects.filter(exam=exam, file_sha256=file_sha256, is_deleted=False)
+        .select_related("registration", "envelope")
+        .first()
+    )
+    if existing_sub is not None:
+        layout = existing_sub.layout_result or {}
+        orig_qr = str(layout.get("qr") or "").strip()
+        orig_seat = str(layout.get("seat_number") or (existing_sub.registration.seatNumber if existing_sub.registration else "") or "").strip()
+        orig_env = existing_sub.envelope.envelope_code if existing_sub.envelope else ""
+        seat_note = f" — جلوس ({orig_seat})" if orig_seat else ""
+        env_note = f" في المظروف ({orig_env})" if orig_env else ""
+        return {
+            **base,
+            "reason": OMRQuarantineItem.Reason.DUPLICATE_FILE,
+            "detected_qr": orig_qr,
+            "detected_seat": orig_seat,
+            "details": f"سبق أرشفتها مسبقاً (مطابقة SHA-256){seat_note}{env_note}، دفعة #{existing_sub.batch_id}.",
+        }
+    existing_q = (
+        OMRQuarantineItem.objects.filter(
+            exam=exam,
+            file_sha256=file_sha256,
+            status=OMRQuarantineItem.Status.PENDING,
+            is_deleted=False,
+        )
+        .first()
+    )
+    if existing_q is not None:
+        return {
+            **base,
+            "reason": OMRQuarantineItem.Reason.DUPLICATE_FILE,
+            "detected_qr": existing_q.detected_qr or "",
+            "detected_seat": existing_q.detected_seat or "",
+            "details": f"سبق عزلها في صندوق العزل (مطابقة SHA-256)، دفعة #{existing_q.batch_id}.",
+        }
 
     raw_codes = decode_sheet_barcodes(gray)
     parsed = parse_sheet_qr_payload(raw_codes)
@@ -189,14 +228,15 @@ def route_scanned_sheet(
             "details": f"رمز الاختبار في الورقة ({detected_exam_code}) لا يطابق هذا الاختبار ({expected_exam_code}).",
         }
 
-    # Check subject mismatch only when both sides expose numeric subject codes.
-    expected_subj_digits = _exam_subject_digits(exam)
-    detected_subj_digits = re.sub(r"\D+", "", parsed["subject_code"])
-    if expected_subj_digits and detected_subj_digits and expected_subj_digits != detected_subj_digits:
+    # Check subject mismatch against authoritative numeric subject IDs (e.g. exam.subject_id used in QR printing).
+    allowed_subj_digits = _allowed_exam_subject_digits(exam)
+    detected_subj_digits = _norm_digits(parsed["subject_code"])
+    if allowed_subj_digits and detected_subj_digits and detected_subj_digits not in allowed_subj_digits:
+        expected_label = " / ".join(sorted(allowed_subj_digits))
         return {
             **base,
             "reason": OMRQuarantineItem.Reason.WRONG_EXAM,
-            "details": f"رمز المادة في الورقة ({parsed['subject_code']}) لا يطابق مادة الاختبار ({expected_subj_digits}).",
+            "details": f"رمز المادة في الورقة ({parsed['subject_code']}) لا يطابق مادة الاختبار ({expected_label}).",
         }
 
     reg = (

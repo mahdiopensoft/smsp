@@ -83,13 +83,20 @@
             <div class="text-caption border rounded pa-3 mb-3">
               <div><strong>الملف الأصلي:</strong> <span class="font-mono">{{ activeItem.source_filename }}</span> (صفحة {{ activeItem.source_page_number }})</div>
               <div><strong>المظروف المتوقع:</strong> <span class="font-mono">{{ activeItem.envelope_code || '—' }}</span></div>
-              <div><strong>QR المقروء:</strong> <span class="font-mono">{{ activeItem.detected_qr || 'غير مقروء' }}</span></div>
+              <div v-if="activeItem.detected_seat"><strong>رقم الجلوس المكتشف:</strong> <span class="font-mono">{{ activeItem.detected_seat }}</span></div>
+              <div v-if="activeItem.duplicate_source"><strong>حالة التكرار:</strong> <span class="font-weight-bold">{{ activeItem.duplicate_source === 'archived' ? 'سبق أرشفتها' : 'سبق عزلها' }}</span></div>
+              <div><strong>QR المقروء:</strong> <span class="font-mono">{{ activeItem.detected_qr || (activeItem.reason === 'duplicate_file' ? 'لم يُفحص (تم إيقافه بتطابق SHA-256 قبل قراءة QR)' : 'غير مقروء') }}</span></div>
             </div>
 
             <template v-if="activeItem.status === 'pending'">
+              <v-alert v-if="activeItem.can_assign === false" type="error" variant="tonal" density="compact" class="mb-3">
+                <div class="font-weight-bold mb-1">الربط اليدوي ممنوع</div>
+                <div class="text-caption">{{ activeItem.assign_block_reason }}</div>
+              </v-alert>
               <v-text-field
+                v-else
                 v-model="assignSeat"
-                label="ربط يدوي برقم جلوس الطالب (من هذا الاختبار)"
+                :label="activeItem.envelope_code ? `ربط يدوي برقم الجلوس (ضمن المظروف ${activeItem.envelope_code} فقط)` : 'ربط يدوي برقم الجلوس (من هذا الاختبار)'"
                 placeholder="مثال: 94139"
                 variant="outlined"
                 density="compact"
@@ -98,8 +105,8 @@
               />
               <v-textarea
                 v-model="resolutionNotes"
-                label="ملاحظة / سبب الاستبعاد"
-                placeholder="مثال: وجه خلفي فارغ أو رقم الجلوس واضح يدوياً"
+                :label="activeItem.can_assign === false ? 'سبب الاستبعاد الرسمي (إلزامي)' : 'ملاحظة / سبب الاستبعاد'"
+                placeholder="مثال: ورقة من اختبار/مظروف آخر أُعيدت لقسمها الصحيح"
                 rows="3"
                 variant="outlined"
                 density="compact"
@@ -126,6 +133,7 @@
               :click="() => submitResolve('discard')"
             />
             <custom-btn
+              v-if="activeItem?.can_assign !== false"
               icon="mdi-link-variant"
               color="success"
               variant="flat"

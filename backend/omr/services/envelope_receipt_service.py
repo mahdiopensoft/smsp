@@ -24,6 +24,8 @@ RECEIVED_ENVELOPE_STATUSES = (
     ExamPrintEnvelope.Status.RECEIVED_FOR_GRADING,
     ExamPrintEnvelope.Status.SCANNING,
     ExamPrintEnvelope.Status.SCANNED,
+    ExamPrintEnvelope.Status.GRADING,
+    ExamPrintEnvelope.Status.GRADED,
 )
 
 RECEIPT_STATUS_LABELS = {

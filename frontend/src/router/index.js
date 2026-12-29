@@ -124,6 +124,12 @@ var routes_paths = {
       meta: { requiresAuth: true, title: "مركز السحب والأرشفة والتنظيم" },
     },
     {
+      path: "omr-archive-grading",
+      name: "omr-archive-grading-direct",
+      component: () => import("../pages/OMRSystem/OMRArchiveGradingView.vue"),
+      meta: { requiresAuth: true, title: "التصحيح الآلي من الأرشيف" },
+    },
+    {
       path: "omr-scanner",
       name: "omr-scanner-direct",
       component: () => import("../pages/OMRSystem/OMRScanningView.vue"),

@@ -42,6 +42,7 @@ def evaluate_question_score(
     max_mark: float,
     policy: Optional[ScoringPolicyConfig] = None,
     choice_confidences: Optional[Dict[str, float]] = None,
+    is_true_false: bool = False,
 ) -> GradingDecision:
     """
     Computes marks and evaluation status for a single question.
@@ -111,6 +112,42 @@ def evaluate_question_score(
                         needs_review=False,
                         explanation=f"اعتماد الدائرة الأغمق تلقائياً ({dom_choice} بفارق امتلاء {delta:.0%}): إجابة خاطئة ({marks})."
                     )
+
+        # 2.0.5 Dedicated True/False double-bubble policy (صح + خطأ معاً)
+        if is_true_false:
+            tf_pol = str(getattr(policy, "tf_double_bubble_policy", "ZERO") or "ZERO").upper()
+            if tf_pol == "PARTIAL_50":
+                partial_mark = round(max_mark * 0.50, 2)
+                return GradingDecision(
+                    marks_awarded=partial_mark,
+                    is_correct=True,
+                    status_code="TF_MULTI_PARTIAL_50",
+                    needs_review=True,
+                    explanation=f"تظليل مزدوج في صح وخطأ: مُنح نصف الدرجة ({partial_mark}/{max_mark}) حسب سياسة صح/خطأ."
+                )
+            if tf_pol == "FLAG_REVIEW":
+                return GradingDecision(
+                    marks_awarded=0.0,
+                    is_correct=None,
+                    status_code="TF_MULTI_FLAGGED",
+                    needs_review=True,
+                    explanation="تظليل مزدوج في صح وخطأ: معلّق للتدقيق البشري."
+                )
+            if tf_pol == "ZERO_FLAG":
+                return GradingDecision(
+                    marks_awarded=0.0,
+                    is_correct=False,
+                    status_code="TF_MULTI_ZERO_FLAG",
+                    needs_review=True,
+                    explanation="تظليل مزدوج في صح وخطأ: صفر درجات مع إحالة للتدقيق البشري."
+                )
+            return GradingDecision(
+                marks_awarded=0.0,
+                is_correct=False,
+                status_code="TF_MULTI_ZERO",
+                needs_review=False,
+                explanation="تظليل مزدوج في صح وخطأ (صح + خطأ معاً): يُحتسب خطأ (صفر درجات) تلقائياً وفق السياسة."
+            )
 
         is_correct_in_multi = (norm_correct in norm_all) if norm_correct else False
 

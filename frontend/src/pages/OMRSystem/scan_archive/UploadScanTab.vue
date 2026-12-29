@@ -1,135 +1,96 @@
 <template>
   <div class="upload-scan-tab">
     <!-- الخطوة 1: اختيار طريقة الفرز -->
-    <div class="section-block mb-4">
-      <div class="section-title mb-2">
-        <span class="mini-step">1</span>
-        <span>اختر طريقة الفرز قبل رفع الملفات</span>
-      </div>
+    <filter-fields label="1. اختر طريقة الفرز قبل رفع الملفات" class="mb-3">
       <v-row dense>
         <v-col cols="12" md="6">
-          <div
-            class="mode-card"
-            :class="{ 'is-selected': intakeMode === 'by_envelope' }"
-            @click="intakeMode = 'by_envelope'"
-          >
-            <div class="d-flex align-center justify-space-between mb-1">
-              <div class="d-flex align-center gap-2">
-                <v-icon size="20" :color="intakeMode === 'by_envelope' ? 'primary' : 'medium-emphasis'">
-                  mdi-package-variant-closed
-                </v-icon>
-                <span class="font-weight-bold text-body-2">سحب مظروف واحد محدد</span>
-              </div>
-              <v-icon v-if="intakeMode === 'by_envelope'" size="18" color="primary">mdi-check-circle</v-icon>
+          <div class="mode-card" :class="{ 'is-selected': intakeMode === 'by_envelope' }" @click="intakeMode = 'by_envelope'">
+            <div class="mode-icon" :class="{ 'is-selected': intakeMode === 'by_envelope' }">
+              <v-icon size="20">mdi-package-variant-closed</v-icon>
             </div>
-            <div class="text-caption text-medium-emphasis">
-              تختار مظروفاً واحداً ثم ترفع أوراقه فقط — يكشف النظام فوراً لو تسللت ورقة من مظروف آخر.
+            <div class="flex-grow-1 min-w-0">
+              <div class="d-flex align-center justify-space-between gap-2">
+                <span class="font-weight-bold text-body-2">سحب مظروف واحد محدد</span>
+                <v-icon v-if="intakeMode === 'by_envelope'" size="18" color="primary">mdi-check-circle</v-icon>
+              </div>
+              <div class="text-caption text-medium-emphasis mt-1">
+                تختار مظروفاً واحداً ثم ترفع أوراقه فقط — يكشف النظام فوراً لو تسللت ورقة من مظروف آخر.
+              </div>
             </div>
           </div>
         </v-col>
 
         <v-col cols="12" md="6">
-          <div
-            class="mode-card"
-            :class="{ 'is-selected': intakeMode === 'auto_qr_sort' }"
-            @click="intakeMode = 'auto_qr_sort'"
-          >
-            <div class="d-flex align-center justify-space-between mb-1">
-              <div class="d-flex align-center gap-2">
-                <v-icon size="20" :color="intakeMode === 'auto_qr_sort' ? 'primary' : 'medium-emphasis'">
-                  mdi-qrcode-scan
-                </v-icon>
-                <span class="font-weight-bold text-body-2">فرز جماعي تلقائي بالـ QR</span>
-              </div>
-              <v-icon v-if="intakeMode === 'auto_qr_sort'" size="18" color="primary">mdi-check-circle</v-icon>
+          <div class="mode-card" :class="{ 'is-selected': intakeMode === 'auto_qr_sort' }" @click="intakeMode = 'auto_qr_sort'">
+            <div class="mode-icon" :class="{ 'is-selected': intakeMode === 'auto_qr_sort' }">
+              <v-icon size="20">mdi-qrcode-scan</v-icon>
             </div>
-            <div class="text-caption text-medium-emphasis">
-              ترفع ملفاً فيه أوراق عدة مظاريف مختلطة — يقرأ النظام الـ QR ويضع كل ورقة في مجلدها تلقائياً.
+            <div class="flex-grow-1 min-w-0">
+              <div class="d-flex align-center justify-space-between gap-2">
+                <span class="font-weight-bold text-body-2">فرز جماعي تلقائي بالـ QR</span>
+                <v-icon v-if="intakeMode === 'auto_qr_sort'" size="18" color="primary">mdi-check-circle</v-icon>
+              </div>
+              <div class="text-caption text-medium-emphasis mt-1">
+                ترفع ملفاً فيه أوراق عدة مظاريف مختلطة — يقرأ النظام الـ QR ويضع كل ورقة في مجلدها تلقائياً.
+              </div>
             </div>
           </div>
         </v-col>
       </v-row>
-    </div>
+    </filter-fields>
 
     <!-- الخطوة 2: تحديد المظروف (فقط عند وضع مظروف واحد) -->
-    <div v-if="intakeMode === 'by_envelope'" class="section-block mb-4">
-      <div class="section-title mb-2">
-        <span class="mini-step">2</span>
-        <span>حدّد المظروف الذي تريد رفع أوراقه الآن</span>
-      </div>
+    <filter-fields v-if="intakeMode === 'by_envelope'" label="2. حدّد المظروف الذي تريد رفع أوراقه الآن" class="mb-3">
       <v-row dense class="align-center">
-        <v-col cols="12" md="6">
-          <v-select
+        <v-col cols="12" md="5">
+          <auto-list
             v-model="selectedEnvelopeId"
-            :items="envelopeOptions"
-            item-title="label"
-            item-value="id"
+            name="ExamHubModel"
+            icon="email-outline"
+            :objects="envelopeObjects"
             label="المظروف المعتمد استلامه *"
-            placeholder="اختر المظروف من القائمة"
-            prepend-inner-icon="mdi-email-outline"
-            variant="outlined"
-            density="compact"
-            hide-details
-            clearable
+            cols="12"
+            :add="false"
+            :hide-details="true"
           />
         </v-col>
-        <v-col cols="12" md="6">
-          <div class="d-flex align-center gap-2">
-            <v-text-field
-              v-model="barcodeInput"
-              label="قارئ باركود USB (اختياري)"
-              placeholder="امسح ملصق المظروف واضغط Enter"
-              prepend-inner-icon="mdi-barcode-scan"
-              variant="outlined"
-              density="compact"
-              hide-details="auto"
-              clearable
-              :error-messages="barcodeError"
-              style="flex: 1;"
-              @keyup.enter="matchEnvelopeBarcode"
-              @update:model-value="barcodeError = ''"
-            />
-            <v-btn
-              icon
-              variant="tonal"
-              color="primary"
-              size="small"
-              title="رفع صورة أو PDF لملصق المظروف"
-              :loading="scanningLabel"
-              @click="() => labelFileRef?.click()"
-            >
-              <v-icon size="20">mdi-image-search-outline</v-icon>
-            </v-btn>
-            <v-btn
-              icon
-              variant="tonal"
-              color="info"
-              size="small"
-              title="تصوير ملصق المظروف بالكاميرا"
-              @click="cameraDialog = true"
-            >
-              <v-icon size="20">mdi-camera-outline</v-icon>
-            </v-btn>
-            <input ref="labelFileRef" type="file" accept="image/*,.pdf,application/pdf" class="d-none" @change="onLabelFile" />
-          </div>
+        <v-col cols="12" md="4">
+          <v-text-field
+            v-model="barcodeInput"
+            label="قارئ باركود USB (اختياري)"
+            placeholder="امسح ملصق المظروف واضغط Enter"
+            prepend-inner-icon="mdi-barcode-scan"
+            variant="outlined"
+            density="compact"
+            :hide-details="!barcodeError"
+            clearable
+            :error-messages="barcodeError"
+            @keyup.enter="matchEnvelopeBarcode"
+            @update:model-value="barcodeError = ''"
+          />
+        </v-col>
+        <v-col cols="12" md="3" class="d-flex align-center gap-2">
+          <v-btn variant="tonal" color="primary" class="control-btn flex-grow-1" prepend-icon="mdi-image-search-outline" :loading="scanningLabel" @click="() => labelFileRef?.click()">
+            رفع ملصق
+          </v-btn>
+          <v-btn variant="tonal" color="info" class="control-btn flex-grow-1" prepend-icon="mdi-camera-outline" @click="cameraDialog = true">
+            كاميرا
+          </v-btn>
+          <input ref="labelFileRef" type="file" accept="image/*,.pdf,application/pdf" class="d-none" @change="onLabelFile" />
         </v-col>
       </v-row>
       <div class="text-caption text-medium-emphasis mt-2">
         يمكنك تحديد المظروف من القائمة أو بقارئ USB أو برفع صورة/PDF لملصقه أو بتصويره بالكاميرا.
       </div>
       <v-alert v-if="receivedEnvelopes.length === 0" type="warning" variant="tonal" density="compact" class="mt-2">
-        لا توجد مظاريف معتمد استلامها لهذا الاختبار/المركز بعد — اعتمد الاستلام أولاً من شاشة «استلام وتجهيز الاختبارات».
+        لا توجد مظاريف معتمد استلامها لهذا الاختبار/المركز بعد — اعتمد الاستلام أولاً من شاشة «استلام المظاريف للتصحيح».
       </v-alert>
-    </div>
+    </filter-fields>
 
     <!-- الخطوة 3: اختيار ملفات الماسحة والرفع -->
-    <div class="section-block mb-4">
-      <div class="section-title mb-2">
-        <span class="mini-step">{{ intakeMode === 'by_envelope' ? '3' : '2' }}</span>
-        <span>ارفع ملفات المسح الضوئي (الخارجة من الماسحة)</span>
-      </div>
+    <filter-fields :label="`${intakeMode === 'by_envelope' ? '3' : '2'}. ارفع ملفات المسح الضوئي (الخارجة من الماسحة)`" class="mb-3">
       <v-row dense class="align-center">
-        <v-col cols="12" md="6">
+        <v-col cols="12" md="5">
           <v-file-input
             v-model="selectedFiles"
             label="اختر ملف PDF أو صور أو ZIP"
@@ -139,14 +100,20 @@
             variant="outlined"
             density="compact"
             multiple
-            chips
-            show-size
+            clearable
             accept=".pdf,.tif,.tiff,.zip,.jpg,.jpeg,.png,.bmp,.webp"
             hide-details
-          />
+            class="compact-file-input"
+          >
+            <template #selection="{ fileNames }">
+              <v-chip size="small" color="primary" variant="tonal" label class="font-weight-medium">
+                {{ fileNames.length === 1 ? fileNames[0] : `${fileNames.length} ملف محدد (${selectedSizeLabel})` }}
+              </v-chip>
+            </template>
+          </v-file-input>
         </v-col>
         <v-col cols="6" md="2">
-          <v-btn variant="tonal" color="secondary" class="w-100" prepend-icon="mdi-folder-open-outline" @click="() => folderInputRef?.click()">
+          <v-btn variant="tonal" color="secondary" class="control-btn w-100" prepend-icon="mdi-folder-open-outline" @click="() => folderInputRef?.click()">
             اختيار مجلد
           </v-btn>
           <input ref="folderInputRef" type="file" webkitdirectory directory multiple class="d-none" @change="onFolderPicked" />
@@ -154,14 +121,24 @@
         <v-col cols="6" md="2">
           <v-select v-model="dpi" :items="dpiOptions" label="الدقة (DPI)" variant="outlined" density="compact" hide-details />
         </v-col>
-        <v-col cols="12" md="2">
-          <custom-btn icon="mdi-folder-arrow-up-outline" color="primary" variant="flat" class="w-100" label="فرز وأرشفة" :loading="uploading" :disabled="!canUpload" :click="uploadBatch" />
+        <v-col cols="12" md="3">
+          <v-btn
+            color="primary"
+            variant="flat"
+            class="control-btn w-100 font-weight-medium"
+            prepend-icon="mdi-folder-arrow-up-outline"
+            :loading="uploading"
+            :disabled="!canUpload"
+            @click="uploadBatch"
+          >
+            فرز وأرشفة الدفعة
+          </v-btn>
         </v-col>
       </v-row>
       <div class="text-caption text-medium-emphasis mt-2">
         لن يتم التصحيح هنا — فقط يتم حفظ نسخة أصلية وفرز الصفحات السليمة في مجلدات المراكز والمظاريف وعزل أي ورقة بها مشكلة.
       </div>
-    </div>
+    </filter-fields>
 
     <!-- نتيجة آخر دفعة -->
     <div v-if="lastResult" class="section-block mb-4">
@@ -187,6 +164,7 @@
             <th>رمز المظروف</th>
             <th class="text-center">المؤرشف</th>
             <th class="text-center">المستلم</th>
+            <th class="text-center">المتبقي</th>
             <th class="text-center">عزل معلّق</th>
             <th class="text-center">الحالة</th>
           </tr>
@@ -196,6 +174,9 @@
             <td class="font-mono">{{ env.envelope_code }}</td>
             <td class="text-center font-mono">{{ env.archived_count }}</td>
             <td class="text-center font-mono">{{ env.expected_sheets }}</td>
+            <td class="text-center font-mono font-weight-bold" :class="Math.max(0, (env.expected_sheets || 0) - (env.archived_count || 0)) > 0 ? 'text-warning' : 'text-success'">
+              {{ Math.max(0, (env.expected_sheets || 0) - (env.archived_count || 0)) }}
+            </td>
             <td class="text-center font-mono">{{ env.pending_quarantine }}</td>
             <td class="text-center">
               <v-chip size="x-small" :color="env.status === 'scanned' ? 'success' : 'info'" variant="tonal" label class="font-weight-medium">
@@ -235,6 +216,12 @@ const barcodeInput = ref('')
 const barcodeError = ref('')
 const selectedEnvelopeId = ref(null)
 const selectedFiles = ref([])
+const selectedSizeLabel = computed(() => {
+  const list = Array.isArray(selectedFiles.value) ? selectedFiles.value : (selectedFiles.value ? [selectedFiles.value] : [])
+  const totalBytes = list.reduce((sum, f) => sum + Number(f?.size || 0), 0)
+  if (totalBytes >= 1024 * 1024) return `${(totalBytes / (1024 * 1024)).toFixed(1)} MB`
+  return `${Math.max(1, Math.round(totalBytes / 1024))} KB`
+})
 const dpi = ref(220)
 const dpiOptions = [150, 220, 300]
 const uploading = ref(false)
@@ -256,13 +243,19 @@ const onFolderPicked = (ev) => {
   showAlert('success', { title: 'تم اختيار المجلد', message: `تم تحميل (${picked.length}) ملف جاهز للفرز والأرشفة.` })
 }
 
-const RECEIVED_STATES = new Set(['received_for_grading', 'scanning', 'scanned'])
+const RECEIVED_STATES = new Set(['received_for_grading', 'scanning', 'scanned', 'grading', 'graded'])
 const receivedEnvelopes = computed(() => props.envelopes.filter((e) => RECEIVED_STATES.has(e.status)))
-const envelopeOptions = computed(() =>
-  receivedEnvelopes.value.map((e) => ({
-    id: e.id,
-    label: `${e.envelope_code} — ${e.school_name || e.exam_center_name || ''} (${e.archived_count || 0}/${e.expected_sheets || e.students_count || 0})`,
-  }))
+const envelopeObjects = computed(() =>
+  receivedEnvelopes.value.map((e) => {
+    const seq = e.envelope_number ? `مظروف ${e.envelope_number}${e.total_envelopes_in_center ? `/${e.total_envelopes_in_center}` : ''}` : ''
+    const range = e.seat_from && e.seat_to ? `جلوس ${e.seat_from}–${e.seat_to}` : ''
+    const place = e.school_name || e.exam_center_name || ''
+    const meta = [seq, place, range].filter(Boolean).join(' • ')
+    return {
+      value: e.id,
+      title: `${e.envelope_code} — ${meta} (${e.archived_count || 0}/${e.expected_sheets || e.students_count || 0})`,
+    }
+  })
 )
 
 const canUpload = computed(() => {
@@ -347,10 +340,12 @@ const uploadBatch = async () => {
 </script>
 
 <style scoped>
-.section-block { border: 1px solid rgba(var(--v-border-color), 0.14); border-radius: 12px; padding: 16px; background: rgb(var(--v-theme-surface)); }
-.section-title { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 700; }
-.mini-step { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; background: rgba(var(--v-theme-primary), 0.12); color: rgb(var(--v-theme-primary)); font-size: 0.75rem; font-weight: 700; }
-.mode-card { border: 1.5px solid rgba(var(--v-border-color), 0.18); border-radius: 10px; padding: 14px 16px; cursor: pointer; transition: all 0.2s ease; height: 100%; }
+.section-block { border: 1px solid rgba(var(--v-border-color), 0.14); border-radius: 12px; padding: 14px; background: rgb(var(--v-theme-surface)); }
+.control-btn { height: 40px !important; text-transform: none; }
+.compact-file-input :deep(.v-field__input) { flex-wrap: nowrap !important; overflow: hidden; min-height: 40px !important; max-height: 40px !important; }
+.mode-card { display: flex; align-items: flex-start; gap: 12px; border: 1.5px solid rgba(var(--v-theme-on-surface), 0.12); border-radius: 10px; padding: 12px 14px; cursor: pointer; transition: border-color 0.18s ease, background-color 0.18s ease; height: 100%; background: rgb(var(--v-theme-surface)); }
 .mode-card:hover { border-color: rgba(var(--v-theme-primary), 0.45); }
-.mode-card.is-selected { border-color: rgb(var(--v-theme-primary)); background: rgba(var(--v-theme-primary), 0.06); }
+.mode-card.is-selected { border-color: rgb(var(--v-theme-primary)); background: rgba(var(--v-theme-primary), 0.05); }
+.mode-icon { width: 38px; height: 38px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: rgba(var(--v-theme-on-surface), 0.06); color: rgba(var(--v-theme-on-surface), 0.65); }
+.mode-icon.is-selected { background: rgba(var(--v-theme-primary), 0.14); color: rgb(var(--v-theme-primary)); }
 </style>

@@ -14,305 +14,108 @@
 
     <v-progress-linear v-if="loading" indeterminate color="primary" class="mb-4 rounded" />
 
-    <!-- ══════════════════════════════════════════════════════════════════ -->
-    <!-- 0. وحدة عتاد الذكاء الاصطناعي (التبديل الحي بين GPU و CPU)         -->
-    <!-- ══════════════════════════════════════════════════════════════════ -->
-    <filter-fields
-      label="عتاد تشغيل الذكاء الاصطناعي (كرت الشاشة GPU / المعالج CPU)"
-      class="main-card border-0 pa-5 rounded-2xl mb-5"
-    >
-      <div class="d-flex flex-wrap align-center justify-space-between" style="gap: 12px;">
-        <div class="d-flex flex-wrap align-center" style="gap: 8px;">
-          <v-chip
-            :color="aiHardware.is_gpu ? 'success' : 'info'"
-            variant="tonal"
-            size="small"
-            label
-            class="font-weight-regular"
-          >
+    <!-- 0. عتاد تشغيل الذكاء الاصطناعي -->
+    <filter-fields label="عتاد تشغيل الذكاء الاصطناعي (كرت الشاشة GPU / المعالج CPU)" class="mb-4">
+      <div class="d-flex flex-wrap align-center justify-space-between gap-3">
+        <div class="d-flex flex-wrap align-center gap-2">
+          <v-chip :color="aiHardware.is_gpu ? 'success' : 'info'" variant="tonal" size="small" label class="font-weight-regular">
             <v-icon start size="16">{{ aiHardware.is_gpu ? 'mdi-expansion-card' : 'mdi-cpu-64-bit' }}</v-icon>
             {{ aiHardware.is_gpu ? `يعمل على كرت الشاشة (${aiHardware.gpu_name || 'CUDA GPU'})` : `يعمل على المعالج المركزي (CPU — ${aiHardware.cpu_threads} خيوط)` }}
           </v-chip>
-
-          <v-chip variant="tonal" size="small" label color="secondary" class="font-weight-regular font-mono">
-            YOLO: {{ aiHardware.yolo_device }}
-          </v-chip>
-          <v-chip variant="tonal" size="small" label color="secondary" class="font-weight-regular font-mono">
-            CNN: {{ aiHardware.cnn_device }}
-          </v-chip>
+          <v-chip variant="tonal" size="small" label color="secondary" class="font-weight-regular font-mono">YOLO: {{ aiHardware.yolo_device }}</v-chip>
+          <v-chip variant="tonal" size="small" label color="secondary" class="font-weight-regular font-mono">CNN: {{ aiHardware.cnn_device }}</v-chip>
           <v-chip v-if="aiHardware.cuda_available" variant="tonal" size="small" label color="secondary" class="font-weight-regular font-mono">
             VRAM: {{ aiHardware.gpu_vram_used_mb }} / {{ aiHardware.gpu_vram_total_mb }} MB
           </v-chip>
         </div>
-
-        <div class="d-flex flex-wrap align-center" style="gap: 8px;">
-          <v-btn
-            size="small"
-            :color="aiHardware.is_gpu ? 'success' : 'grey-darken-1'"
-            :variant="aiHardware.is_gpu ? 'flat' : 'outlined'"
-            :disabled="!aiHardware.cuda_available || switchingDevice"
-            :loading="switchingDevice && pendingDevice === 'gpu'"
-            prepend-icon="mdi-expansion-card"
-            @click="switchAiDevice('gpu')"
-          >
-            تشغيل على كرت الشاشة (GPU)
-          </v-btn>
-          <v-btn
-            size="small"
-            :color="!aiHardware.is_gpu ? 'primary' : 'grey-darken-1'"
-            :variant="!aiHardware.is_gpu ? 'flat' : 'outlined'"
-            :disabled="switchingDevice"
-            :loading="switchingDevice && pendingDevice === 'cpu'"
-            prepend-icon="mdi-cpu-64-bit"
-            @click="switchAiDevice('cpu')"
-          >
-            تشغيل على المعالج (CPU)
-          </v-btn>
-          <v-btn
-            size="small"
-            variant="tonal"
-            color="secondary"
-            :disabled="switchingDevice"
-            :loading="switchingDevice && pendingDevice === 'auto'"
-            prepend-icon="mdi-auto-fix"
-            @click="switchAiDevice('auto')"
-          >
-            تلقائي
-          </v-btn>
+        <div class="d-flex flex-wrap align-center gap-2">
+          <v-btn size="small" :color="aiHardware.is_gpu ? 'success' : 'secondary'" :variant="aiHardware.is_gpu ? 'flat' : 'outlined'" :disabled="!aiHardware.cuda_available || switchingDevice" :loading="switchingDevice && pendingDevice === 'gpu'" prepend-icon="mdi-expansion-card" @click="switchAiDevice('gpu')">كرت الشاشة (GPU)</v-btn>
+          <v-btn size="small" :color="!aiHardware.is_gpu ? 'primary' : 'secondary'" :variant="!aiHardware.is_gpu ? 'flat' : 'outlined'" :disabled="switchingDevice" :loading="switchingDevice && pendingDevice === 'cpu'" prepend-icon="mdi-cpu-64-bit" @click="switchAiDevice('cpu')">المعالج (CPU)</v-btn>
+          <v-btn size="small" variant="tonal" color="secondary" :disabled="switchingDevice" :loading="switchingDevice && pendingDevice === 'auto'" prepend-icon="mdi-auto-fix" @click="switchAiDevice('auto')">تلقائي</v-btn>
         </div>
       </div>
     </filter-fields>
 
-    <!-- ══════════════════════════════════════════════════════════════════ -->
-    <!-- 1. نطاق تطبيق سياسات التصحيح والقوالب الجاهزة                      -->
-    <!-- ══════════════════════════════════════════════════════════════════ -->
-    <filter-fields
-      label="1. نطاق تطبيق سياسات التصحيح واحتساب الدرجات"
-      class="main-card border-0 pa-5 rounded-2xl mb-5"
-    >
+    <!-- 1. نطاق تطبيق سياسات التصحيح والقوالب الجاهزة -->
+    <filter-fields label="1. نطاق تطبيق السياسات والقوالب الجاهزة" class="mb-4">
       <v-row dense class="align-center">
-        <v-col cols="12" sm="6" md="3">
-          <auto-list
-            v-model="scope"
-            name="LocalTextOption"
-            :objects="scopeOptions"
-            cols="12"
-            label="نطاق التطبيق"
-            icon="layers-triple-outline"
-            :add="false"
-            :clearable="false"
-            @update:model-value="onScopeChange"
-          />
+        <v-col cols="12" sm="6" md="4">
+          <auto-list v-model="scope" name="LocalTextOption" :objects="scopeOptions" cols="12" label="نطاق التطبيق" icon="layers-triple-outline" :add="false" :clearable="false" :hide-details="true" @update:model-value="onScopeChange" />
         </v-col>
-
-        <v-col v-if="scope === 'template'" cols="12" sm="6" md="4">
-          <auto-list
-            v-model="selectedTemplateId"
-            name="LocalNameOption"
-            :objects="templates"
-            cols="12"
-            label="القالب المستهدف"
-            icon="file-document-outline"
-            :add="false"
-            :clearable="false"
-            @update:model-value="loadPolicy"
-          />
+        <v-col v-if="scope === 'template'" cols="12" sm="6" md="3">
+          <auto-list v-model="selectedTemplateId" name="LocalNameOption" :objects="templates" cols="12" label="القالب المستهدف" icon="file-document-outline" :add="false" :clearable="false" :hide-details="true" @update:model-value="loadPolicy" />
         </v-col>
-
-        <v-col cols="12" sm="6" md="3">
-          <auto-list
-            v-model="selectedPreset"
-            name="LocalTextOption"
-            :objects="presetOptions"
-            cols="12"
-            label="قالب سياسة جاهز"
-            icon="shield-check-outline"
-            :add="false"
-            :clearable="false"
-            @update:model-value="applyPreset"
-          />
+        <v-col cols="12" sm="6" :md="scope === 'template' ? 3 : 5">
+          <auto-list v-model="selectedPreset" name="LocalTextOption" :objects="presetOptions" cols="12" label="قالب سياسة جاهز" icon="shield-check-outline" :add="false" :clearable="false" :hide-details="true" @update:model-value="applyPreset" />
         </v-col>
-
-        <v-col cols="12" md="auto" class="d-flex align-center gap-2 ms-auto py-2">
-          <custom-btn
-            type="show"
-            label="العودة للتصحيح الآلي"
-            icon="mdi-arrow-right"
-            color="secondary"
-            variant="tonal"
-            :click="goBackToScanner"
-          />
-          <custom-btn
-            type="show"
-            label="حفظ واعتماد السياسات"
-            icon="mdi-content-save-check-outline"
-            color="primary"
-            :loading="saving"
-            :click="savePolicy"
-          />
+        <v-col cols="12" md="2" class="d-flex justify-end">
+          <v-btn color="primary" variant="flat" class="w-100 font-weight-medium" style="height: 40px;" prepend-icon="mdi-content-save-check-outline" :loading="saving" @click="savePolicy">
+            حفظ واعتماد
+          </v-btn>
         </v-col>
       </v-row>
     </filter-fields>
 
-    <!-- ══════════════════════════════════════════════════════════════════ -->
-    <!-- 2. قواعد التظليل المزدوج، النصفي، الشطب، والمسح                    -->
-    <!-- ══════════════════════════════════════════════════════════════════ -->
-    <filter-fields
-      label="2. قواعد التصحيح والتعامل مع حالات التظليل"
-      class="main-card border-0 pa-5 rounded-2xl mb-5"
-    >
-      <v-row dense>
-        <!-- مزدوج: صح + خطأ -->
+    <!-- 2. قواعد التصحيح والتعامل مع حالات التظليل -->
+    <filter-fields label="2. قواعد التصحيح والتعامل مع حالات التظليل" class="mb-4">
+      <v-row dense class="align-center">
         <v-col cols="12" md="4">
-          <auto-list
-            v-model="policy.multi_one_correct_policy"
-            name="LocalTextOption"
-            :objects="multiOneCorrectOptions"
-            cols="12"
-            label="تظليل دائرتين وإحداهما صحيحة (صح + خطأ)"
-            icon="checkbox-multiple-marked-outline"
-            :add="false"
-            :clearable="false"
-          />
+          <auto-list v-model="policy.multi_one_correct_policy" name="LocalTextOption" :objects="multiOneCorrectOptions" cols="12" label="تظليل دائرتين (اختيار متعدد — إحداهما صحيحة)" icon="checkbox-multiple-marked-outline" :add="false" :clearable="false" :hide-details="true" />
         </v-col>
-
-        <!-- مزدوج: خطأ + خطأ -->
         <v-col cols="12" md="4">
-          <auto-list
-            v-model="policy.multi_both_wrong_policy"
-            name="LocalTextOption"
-            :objects="multiBothWrongOptions"
-            cols="12"
-            label="تظليل دائرتين وكلاهما خطأ (مثل س39)"
-            icon="close-circle-outline"
-            :add="false"
-            :clearable="false"
-          />
+          <auto-list v-model="policy.tf_double_bubble_policy" name="LocalTextOption" :objects="tfDoubleBubbleOptions" cols="12" label="تظليل مزدوج في صح وخطأ (صح + خطأ)" icon="swap-horizontal-bold" :add="false" :clearable="false" :hide-details="true" />
         </v-col>
-
-        <!-- الشطب بالقلم -->
         <v-col cols="12" md="4">
-          <auto-list
-            v-model="policy.crossed_choice_policy"
-            name="LocalTextOption"
-            :objects="crossedOptions"
-            cols="12"
-            label="شطب خيار بالقلم (×) وتظليل خيار بديل"
-            icon="close-box-outline"
-            :add="false"
-            :clearable="false"
-          />
+          <auto-list v-model="policy.multi_both_wrong_policy" name="LocalTextOption" :objects="multiBothWrongOptions" cols="12" label="تظليل دائرتين (كلاهما خطأ)" icon="close-circle-outline" :add="false" :clearable="false" :hide-details="true" />
         </v-col>
-
-        <!-- المسح بالممحاة -->
         <v-col cols="12" md="4">
-          <auto-list
-            v-model="policy.erased_choice_policy"
-            name="LocalTextOption"
-            :objects="erasedOptions"
-            cols="12"
-            label="أثر المسح بالممحاة وتظليل بديل (مثل س33)"
-            icon="eraser"
-            :add="false"
-            :clearable="false"
-          />
+          <auto-list v-model="policy.crossed_choice_policy" name="LocalTextOption" :objects="crossedOptions" cols="12" label="شطب خيار (×) مع تظليل بديل" icon="close-box-outline" :add="false" :clearable="false" :hide-details="true" />
         </v-col>
-
-        <!-- التظليل الباهت المنفرد -->
-        <v-col cols="12" md="4">
-          <auto-list
-            v-model="policy.half_filled_policy"
-            name="LocalTextOption"
-            :objects="halfFilledOptions"
-            cols="12"
-            label="التظليل الباهت أو النصفي المنفرد (دائرة واحدة)"
-            icon="circle-half-full"
-            :add="false"
-            :clearable="false"
-          />
+        <v-col cols="12" md="4" class="mt-2">
+          <auto-list v-model="policy.erased_choice_policy" name="LocalTextOption" :objects="erasedOptions" cols="12" label="أثر مسح بالممحاة مع تظليل بديل" icon="eraser" :add="false" :clearable="false" :hide-details="true" />
         </v-col>
-
-        <!-- الدرجات السالبة -->
-        <v-col cols="12" md="4">
-          <auto-list
-            v-model="policy.wrong_answer_penalty"
-            name="LocalTextOption"
-            :objects="penaltyOptions"
-            cols="12"
-            label="خصم الإجابة الخاطئة (الدرجات السالبة)"
-            icon="minus-circle-outline"
-            :add="false"
-            :clearable="false"
-          />
+        <v-col cols="12" md="4" class="mt-2">
+          <auto-list v-model="policy.half_filled_policy" name="LocalTextOption" :objects="halfFilledOptions" cols="12" label="تظليل باهت أو نصفي منفرد" icon="circle-half-full" :add="false" :clearable="false" :hide-details="true" />
         </v-col>
-
-        <!-- سقف الخصم السالب -->
-        <v-col v-if="Number(policy.wrong_answer_penalty) > 0" cols="12" md="4">
-          <auto-list
-            v-model="policy.score_floor_mode"
-            name="LocalTextOption"
-            :objects="floorOptions"
-            cols="12"
-            label="سقف الخصم السالب"
-            icon="shield-outline"
-            :add="false"
-            :clearable="false"
-          />
+        <v-col cols="12" md="4" class="mt-2">
+          <auto-list v-model="policy.wrong_answer_penalty" name="LocalTextOption" :objects="penaltyOptions" cols="12" label="خصم الإجابة الخاطئة" icon="minus-circle-outline" :add="false" :clearable="false" :hide-details="true" />
+        </v-col>
+        <v-col v-if="Number(policy.wrong_answer_penalty) > 0" cols="12" md="4" class="mt-2">
+          <auto-list v-model="policy.score_floor_mode" name="LocalTextOption" :objects="floorOptions" cols="12" label="سقف الخصم السالب" icon="shield-outline" :add="false" :clearable="false" :hide-details="true" />
         </v-col>
       </v-row>
 
       <v-divider class="my-4" />
 
-      <!-- خيارات التظليل النصفي + الكامل والمراجعة الذكية -->
-      <v-row dense class="align-center">
+      <v-row dense class="align-stretch">
         <v-col cols="12" md="6">
-          <v-row dense>
-            <custom-check-box
-              v-model="policy.dominant_fill_enabled"
-              label="اعتماد الدائرة الأغمق تلقائياً عند التظليل النصفي + الكامل (مثل س30)"
-              cols="12"
-            />
-          </v-row>
-          <div class="text-caption text-medium-emphasis px-1">
-            عند التفعيل: تُعتمد الدائرة الكاملة تلقائياً إذا زاد امتلاؤها عن النصفية بالفارق المحدد؛ وإلا يُحال السؤال للتدقيق.
+          <div class="option-card h-100" :class="{ 'is-active': policy.dominant_fill_enabled }">
+            <v-checkbox-btn v-model="policy.dominant_fill_enabled" color="primary" density="compact" class="flex-shrink-0" />
+            <div class="flex-grow-1">
+              <div class="text-body-2 font-weight-bold mb-1">اعتماد الدائرة الأغمق تلقائياً (نصفي + كامل)</div>
+              <div class="text-caption text-medium-emphasis mb-2">
+                تُعتمد الدائرة الكاملة تلقائياً إذا زاد امتلاؤها عن النصفية بالفارق المحدد؛ وإلا يُحال السؤال للتدقيق.
+              </div>
+              <auto-list v-if="policy.dominant_fill_enabled" v-model="policy.dominant_fill_delta" name="LocalTextOption" :objects="deltaOptions" cols="12" label="أقل فارق امتلاء" icon="percent-outline" :add="false" :clearable="false" :hide-details="true" />
+            </div>
           </div>
         </v-col>
-
-        <v-col v-if="policy.dominant_fill_enabled" cols="12" md="6">
-          <auto-list
-            v-model="policy.dominant_fill_delta"
-            name="LocalTextOption"
-            :objects="deltaOptions"
-            cols="12"
-            label="أقل فارق امتلاء لاعتماد الدائرة الأغمق"
-            icon="percent-outline"
-            :add="false"
-            :clearable="false"
-          />
-        </v-col>
-
         <v-col cols="12" md="6">
-          <v-row dense>
-            <custom-check-box
-              v-model="policy.smart_review_skip_both_wrong"
-              label="المراجعة الذكية (توفير وقت لجان الكنترول)"
-              cols="12"
-            />
-          </v-row>
-          <div class="text-caption text-medium-emphasis px-1">
-            تخطي المراجعة البشرية تلقائياً للأسئلة المزدوجة التي كلا خياريها خاطئان لأن درجتها صفر حتماً.
+          <div class="option-card h-100" :class="{ 'is-active': policy.smart_review_skip_both_wrong }">
+            <v-checkbox-btn v-model="policy.smart_review_skip_both_wrong" color="success" density="compact" class="flex-shrink-0" />
+            <div class="flex-grow-1">
+              <div class="text-body-2 font-weight-bold mb-1">المراجعة الذكية (تخطي الحالات الصفرية المؤكدة)</div>
+              <div class="text-caption text-medium-emphasis">
+                تخطي المراجعة البشرية تلقائياً للأسئلة المزدوجة التي كلا خياريها خاطئان لأن درجتها صفر حتماً.
+              </div>
+            </div>
           </div>
         </v-col>
       </v-row>
     </filter-fields>
 
-    <!-- ══════════════════════════════════════════════════════════════════ -->
-    <!-- 3. معاينة القرار التلقائي على حالات واقعية (سؤال من درجتين)        -->
-    <!-- ══════════════════════════════════════════════════════════════════ -->
-    <filter-fields
-      label="3. معاينة فورية لقرار المحرك وفق السياسة المختارة (مثال: سؤال من درجتين)"
-      class="main-card border-0 pa-5 rounded-2xl"
-    >
+    <!-- 3. معاينة القرار التلقائي -->
+    <filter-fields label="3. معاينة فورية لقرار المحرك وفق السياسة المختارة (مثال: سؤال من درجتين)">
       <v-table density="comfortable" class="bg-transparent">
         <thead>
           <tr>
@@ -328,18 +131,10 @@
               <div class="text-caption text-medium-emphasis">{{ sim.desc }}</div>
             </td>
             <td class="text-center">
-              <v-chip :color="sim.color" size="small" variant="tonal" label class="font-weight-regular">
-                {{ sim.result }}
-              </v-chip>
+              <v-chip :color="sim.color" size="small" variant="tonal" label class="font-weight-regular">{{ sim.result }}</v-chip>
             </td>
             <td class="text-center">
-              <v-chip
-                :color="sim.review ? 'warning' : 'secondary'"
-                size="small"
-                variant="tonal"
-                label
-                class="font-weight-regular"
-              >
+              <v-chip :color="sim.review ? 'warning' : 'secondary'" size="small" variant="tonal" label class="font-weight-regular">
                 {{ sim.review ? 'يُرفع للمراجعة البشرية' : 'حسم تلقائي مباشر' }}
               </v-chip>
             </td>
@@ -352,10 +147,8 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import api from '@/services/omr/client.js'
 
-const router = useRouter()
 const loading = ref(false)
 const saving = ref(false)
 const switchingDevice = ref(false)
@@ -477,8 +270,16 @@ const deltaOptions = [
   { value: 0.35, text: 'فارق 35% فأكثر' },
 ]
 
+const tfDoubleBubbleOptions = [
+  { value: 'ZERO', text: 'صفر تلقائياً لأنه خطأ (بدون مراجعة — الافتراضي)' },
+  { value: 'ZERO_FLAG', text: 'صفر مع إحالة للتدقيق البشري' },
+  { value: 'FLAG_REVIEW', text: 'معلّق للتدقيق البشري (0 مؤقتاً)' },
+  { value: 'PARTIAL_50', text: 'نصف الدرجة (50%) مع مراجعة' },
+]
+
 const policy = reactive({
   multi_one_correct_policy: 'ZERO',
+  tf_double_bubble_policy: 'ZERO',
   multi_both_wrong_policy: 'ZERO',
   crossed_choice_policy: 'ACCEPT_FILLED',
   erased_choice_policy: 'ACCEPT_FILLED',
@@ -494,6 +295,7 @@ const policy = reactive({
 const applyPolicyData = (p: Record<string, any>) => {
   if (!p) return
   policy.multi_one_correct_policy = p.multi_one_correct_policy || p.multi_choice_policy || 'ZERO'
+  policy.tf_double_bubble_policy = p.tf_double_bubble_policy || 'ZERO'
   policy.multi_both_wrong_policy = p.multi_both_wrong_policy || 'ZERO'
   policy.crossed_choice_policy = p.crossed_choice_policy || 'ACCEPT_FILLED'
   policy.erased_choice_policy = p.erased_choice_policy || 'ACCEPT_FILLED'
@@ -539,6 +341,7 @@ const applyPreset = (name: string) => {
   if (name === 'ministry') {
     applyPolicyData({
       multi_one_correct_policy: 'ZERO',
+      tf_double_bubble_policy: 'ZERO',
       multi_both_wrong_policy: 'ZERO',
       crossed_choice_policy: 'ACCEPT_FILLED',
       erased_choice_policy: 'ACCEPT_FILLED',
@@ -551,6 +354,7 @@ const applyPreset = (name: string) => {
   } else if (name === 'strict_review') {
     applyPolicyData({
       multi_one_correct_policy: 'FLAG_REVIEW',
+      tf_double_bubble_policy: 'ZERO_FLAG',
       multi_both_wrong_policy: 'FLAG_REVIEW',
       crossed_choice_policy: 'FLAG_REVIEW',
       erased_choice_policy: 'FLAG_REVIEW',
@@ -563,6 +367,7 @@ const applyPreset = (name: string) => {
   } else if (name === 'lenient') {
     applyPolicyData({
       multi_one_correct_policy: 'PARTIAL_50',
+      tf_double_bubble_policy: 'ZERO',
       multi_both_wrong_policy: 'ZERO',
       crossed_choice_policy: 'ACCEPT_FILLED',
       erased_choice_policy: 'ACCEPT_FILLED',
@@ -601,10 +406,6 @@ const savePolicy = async () => {
   } finally {
     saving.value = false
   }
-}
-
-const goBackToScanner = () => {
-  router.push('/omr-scanner')
 }
 
 const simulatedCases = computed(() => {
@@ -667,10 +468,10 @@ const simulatedCases = computed(() => {
   }
 
   return [
-    { id: 'bw', title: 'تظليل دائرتين وكلاهما خطأ (مثل س39)', desc: 'الطالب ظلّل 1 و 4 بينما الإجابة الصحيحة 2', result: bwRes, review: bwRev, color: bwColor },
+    { id: 'bw', title: 'تظليل دائرتين وكلاهما خطأ', desc: 'الطالب ظلّل خيارين خاطئين بينما الإجابة الصحيحة خيار آخر', result: bwRes, review: bwRev, color: bwColor },
     { id: 'oc', title: 'تظليل دائرتين وإحداهما صحيحة', desc: 'الطالب ظلّل الإجابة الصحيحة ومعها خيار خاطئ', result: ocRes, review: ocRev, color: ocColor },
-    { id: 'q30', title: 'تظليل نصفي (50%) + تظليل كامل صحيح (74%) (مثل س30)', desc: 'فارق الامتلاء 24% بين الدائرتين', result: q30Res, review: q30Rev, color: q30Color },
-    { id: 'cr', title: 'شطب بالقلم (×) على خيار + تظليل الصحيح', desc: 'تراجع الطالب بشطب واضح وظلّل البديل', result: crRes, review: crRev, color: crColor },
+    { id: 'q30', title: 'تظليل نصفي (50%) مع تظليل كامل صحيح (74%)', desc: 'فارق الامتلاء 24% بين الدائرتين', result: q30Res, review: q30Rev, color: q30Color },
+    { id: 'cr', title: 'شطب بالقلم (×) على خيار مع تظليل الصحيح', desc: 'تراجع الطالب بشطب واضح وظلّل البديل', result: crRes, review: crRev, color: crColor },
   ]
 })
 
@@ -679,3 +480,8 @@ onMounted(() => {
   loadAiDeviceStatus()
 })
 </script>
+
+<style scoped>
+.option-card { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(var(--v-theme-on-surface), 0.12); background: rgb(var(--v-theme-surface)); transition: border-color 0.18s ease, background-color 0.18s ease; }
+.option-card.is-active { border-color: rgba(var(--v-theme-primary), 0.45); background: rgba(var(--v-theme-primary), 0.03); }
+</style>

@@ -766,9 +766,9 @@ INSTITUTE_SCREENS = [
 # Note: omr-print-registry is intentionally assigned to System 3 (Exams & Printing)
 OMR_SCREENS = [
     {"route": "omr-scoring-policy", "name_ar": "سياسات التصحيح واحتساب الدرجات", "name_en": "OMR Scoring Policies", "icon": "scale-balance", "order": 1, "component": "OMRScoringPolicyView"},
-    {"route": "omr-exams", "name_ar": "استلام وتجهيز الاختبارات", "name_en": "OMR Exams & Rosters", "icon": "file-document-edit-outline", "order": 2, "component": "OMRExamsView"},
+    {"route": "omr-exams", "name_ar": "استلام المظاريف للتصحيح", "name_en": "Envelope Intake for Grading", "icon": "file-document-edit-outline", "order": 2, "component": "OMRExamsView"},
     {"route": "omr-scan-archive", "name_ar": "مركز السحب والأرشفة", "name_en": "OMR Scan & Archive", "icon": "folder-sync-outline", "order": 3, "component": "OMRScanArchiveView", "view": "ScanArchiveMVS"},
-    {"route": "omr-scanner", "name_ar": "المسح والتصحيح الآلي", "name_en": "OMR Scanning & Grading", "icon": "scanner", "order": 4, "component": "OMRScanningView"},
+    {"route": "omr-archive-grading", "name_ar": "التصحيح الآلي من الأرشيف", "name_en": "Archive OMR Grading", "icon": "checkbox-marked-circle-outline", "order": 4, "component": "OMRArchiveGradingView", "view": "ArchiveGradingMVS"},
     {"route": "omr-human-review", "name_ar": "المراجعة والتدقيق", "name_en": "Human Review & Exceptions", "icon": "account-search-outline", "order": 5, "component": "OMRHumanReviewView"},
     {"route": "omr-submissions", "name_ar": "سجل أوراق الإجابة", "name_en": "Answer Sheets Registry", "icon": "file-document-check-outline", "order": 6, "component": "OMRSubmissionsView"},
     {"route": "omr-gradebook", "name_ar": "كشف الدرجات والرصد", "name_en": "Gradebook & Control Export", "icon": "book-education-outline", "order": 7, "component": "OMRGradebookView"},
@@ -779,6 +779,7 @@ OMR_SCREENS = [
     {"route": "omr-model-arena", "name_ar": "مختبر مقارنة نماذج الذكاء", "name_en": "OMR AI Model Arena", "icon": "scale-balance", "order": 12, "component": "OMRModelArenaView", "screen_type": 2},
     {"route": "omr-external-calibrator", "name_ar": "معايرة أوراق الوزارة الخارجية", "name_en": "External Sheet Calibrator", "icon": "tune-variant", "order": 13, "component": "ExternalSheetCalibratorPanel", "view": "OMRTemplatesMVS", "screen_type": 2},
     {"route": "omr-full-extraction", "name_ar": "محرك الاستخراج والتكامل المباشر", "name_en": "OMR Full Extraction", "icon": "api", "order": 14, "component": "OMRFullExtractionView", "screen_type": 2},
+    {"route": "omr-scanner", "name_ar": "المسح والتصحيح (احتياط)", "name_en": "OMR Scanning Backup", "icon": "scanner", "order": 11, "component": "OMRScanningView", "screen_type": 1},
 ]
 
 REPORT_SCREENS = [

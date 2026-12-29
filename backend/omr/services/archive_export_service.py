@@ -159,16 +159,15 @@ def build_archive_tree(exam: Exam, center_id: Any = None) -> dict[str, Any]:
         c_node["quarantine_pending"] += q_cnt
         c_node["envelopes"].append(
             {
-                "id": env.id,
-                "envelope_code": env.envelope_code,
+                "id": env.id, "envelope_code": env.envelope_code,
+                "envelope_number": env.envelope_number,
+                "total_envelopes_in_center": env.total_envelopes_in_center,
+                "seat_from": env.seat_from, "seat_to": env.seat_to,
                 "school_name": env.organization.name_ar if env.organization else "",
-                "status": env.status,
-                "status_label": env.get_status_display(),
-                "expected_sheets": expected,
-                "students_count": int(env.students_count or 0),
+                "status": env.status, "status_label": env.get_status_display(),
+                "expected_sheets": expected, "students_count": int(env.students_count or 0),
                 "received_sheets_count": env.received_sheets_count,
-                "archived_count": arch_cnt,
-                "quarantine_pending": q_cnt,
+                "archived_count": arch_cnt, "quarantine_pending": q_cnt,
                 "archive_dir": to_relative_archive_path(
                     resolve_envelope_archive_dir(exam, envelope=env, center_obj=center_obj)
                 ),
@@ -283,15 +282,25 @@ def build_archive_zip_bytes(
     return zip_name, buf.getvalue()
 
 
+ASSIGN_BLOCK_REASONS = {
+    OMRQuarantineItem.Reason.WRONG_EXAM: "الباركود مقروء ويخص اختباراً/مادة أخرى — ممنوع ربطها يدوياً بهذا الاختبار، يُسمح بالاستبعاد الموثّق فقط.",
+    OMRQuarantineItem.Reason.WRONG_ENVELOPE: "الباركود مقروء ويخص مظروفاً/مركزاً آخر — ممنوع ربطها يدوياً هنا، يُسمح بالاستبعاد الموثّق فقط وتوجيهها لمظروفها الصحيح.",
+    OMRQuarantineItem.Reason.DUPLICATE_FILE: "ملف صورة مكرر (SHA-256) لورقة سبق أرشفتها أو عزلها — يُسمح بالاستبعاد الموثّق فقط.",
+    OMRQuarantineItem.Reason.DUPLICATE_SEAT: "رقم الجلوس لديه ورقة مؤرشفة مسبقاً — ممنوع الربط المكرر، يُسمح بالاستبعاد الموثّق فقط.",
+    OMRQuarantineItem.Reason.BLANK_PAGE: "صفحة بيضاء فارغة — يُسمح بالاستبعاد الموثّق فقط.",
+    OMRQuarantineItem.Reason.CORRUPT_FILE: "ملف تالف غير قابل للقراءة — يُسمح بالاستبعاد الموثّق فقط.",
+}
+
+
+def quarantine_assign_policy(reason: str) -> tuple[bool, str]:
+    block_msg = ASSIGN_BLOCK_REASONS.get(reason, "")
+    return (not block_msg, block_msg)
+
+
 def resolve_quarantine_item(
-    item: OMRQuarantineItem,
-    action: str,
-    *,
-    seat_number: str = "",
-    notes: str = "",
-    user=None,
+    item: OMRQuarantineItem, action: str, *, seat_number: str = "", notes: str = "", user=None
 ) -> tuple[int, dict[str, Any]]:
-    """Resolve a quarantined sheet by assigning it to a real seat or discarding with reason."""
+    """Resolve a quarantined sheet by assigning (if allowed & inside same envelope) or discarding."""
     if item.status != OMRQuarantineItem.Status.PENDING:
         return 409, {"success": False, "code": "ALREADY_RESOLVED", "message": "تمت معالجة هذه الورقة مسبقاً."}
 
@@ -314,6 +323,10 @@ def resolve_quarantine_item(
     if action != "assign":
         return 400, {"success": False, "code": "INVALID_ACTION", "message": "إجراء غير مدعوم (المتاح: assign أو discard)."}
 
+    can_assign, block_msg = quarantine_assign_policy(item.reason)
+    if not can_assign:
+        return 403, {"success": False, "code": "ASSIGN_FORBIDDEN", "message": block_msg}
+
     seat = (seat_number or "").strip()
     if not seat:
         return 400, {"success": False, "code": "SEAT_REQUIRED", "message": "أدخل رقم الجلوس لربط الورقة بالطالب الصحيح."}
@@ -325,6 +338,14 @@ def resolve_quarantine_item(
     )
     if not reg:
         return 404, {"success": False, "code": "UNKNOWN_SEAT", "message": f"رقم الجلوس ({seat}) غير مسجّل في هذا الاختبار."}
+    if item.expected_envelope_id and reg.envelope_id != item.expected_envelope_id:
+        expected_code = item.expected_envelope.envelope_code if item.expected_envelope else str(item.expected_envelope_id)
+        actual_code = reg.envelope.envelope_code if reg.envelope else "مظروف غير محدد"
+        return 403, {
+            "success": False,
+            "code": "SEAT_NOT_IN_ENVELOPE",
+            "message": f"ممنوع الربط: رقم الجلوس ({seat}) لا ينتمي للمظروف ({expected_code}) الذي رُفعت معه الورقة — الطالب مسجّل ضمن ({actual_code}).",
+        }
     if Submission.objects.filter(registration=reg, is_deleted=False).exists():
         return 409, {"success": False, "code": "DUPLICATE_SEAT", "message": f"الطالب رقم الجلوس ({seat}) لديه ورقة مؤرشفة/مصححة مسبقاً."}
 
