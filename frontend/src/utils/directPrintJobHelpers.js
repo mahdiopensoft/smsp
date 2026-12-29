@@ -141,7 +141,7 @@ export function buildPrinterOptions(printers) {
 
 export const RUNNING_JOB_STATUSES = ['queued', 'rendering', 'spooling']
 export const STOPPED_REPLACEABLE_JOB_STATUSES = ['paused_checkpoint', 'cancelled', 'partially_failed', 'failed']
-export const POST_RECEIPT_ENVELOPE_STATUSES = ['received_for_grading', 'scanning', 'scanned', 'grading', 'graded', 'grading_approved']
+export const POST_RECEIPT_ENVELOPE_STATUSES = ['received_for_grading', 'scanning', 'scanned', 'grading', 'graded', 'grading_approved', 'review_approved']
 export const PRINTED_ENVELOPE_STATUSES = ['printed', 'verified_sealed', 'dispatched', ...POST_RECEIPT_ENVELOPE_STATUSES]
 
 export const REPRINT_REASON_OPTIONS = [

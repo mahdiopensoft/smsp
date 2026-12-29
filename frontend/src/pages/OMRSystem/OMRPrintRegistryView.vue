@@ -64,7 +64,6 @@
                   <v-icon start size="12">{{ item.creation_mode === 'imported_models' ? 'mdi-file-excel-outline' : 'mdi-database-check-outline' }}</v-icon>
                   {{ item.creation_mode === 'imported_models' ? 'نماذج جاهزة' : 'بنك الأسئلة' }}
                 </v-chip>
-                <span class="text-caption font-mono text-medium-emphasis">{{ item.uniqueCode || `#${item.id}` }}</span>
               </div>
             </div>
           </template>

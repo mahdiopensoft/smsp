@@ -35,8 +35,10 @@ def _tpl_counts(tpl: ExamTemplate) -> tuple[int, int, int]:
     return len(mqs), tf_cnt, len(mqs) - tf_cnt
 
 
-def _build_dynamic_exam_template(exam: Exam, sample_ver: Any) -> ExamTemplate | None:
-    """Auto-generate a calibrated active ExamTemplate when DB has none matching this exam."""
+def _build_dynamic_exam_template(
+    exam: Exam, sample_ver: Any, *, explicit_paper_layout: str | None = None
+) -> ExamTemplate | None:
+    """Auto-generate a calibrated active ExamTemplate matching printed geometry (A4/A5 landscape or full A4)."""
     from templates_engine.builder import TemplateBuilderService
 
     orders = list(sample_ver.question_orders.select_related("question").order_by("orderIndex")) if sample_ver else []
@@ -52,24 +54,11 @@ def _build_dynamic_exam_template(exam: Exam, sample_ver: Any) -> ExamTemplate | 
         return None
     sections = []
     if tf_orders:
-        sections.append({
-            "id": "sec_tf",
-            "title": "صح وخطأ",
-            "from_q": tf_orders[0].orderIndex,
-            "to_q": tf_orders[-1].orderIndex,
-            "type": "true_false",
-            "choices": ["صح", "خطأ"],
-        })
+        sections.append({"id": "sec_tf", "title": "صح وخطأ", "from_q": tf_orders[0].orderIndex, "to_q": tf_orders[-1].orderIndex, "type": "true_false", "choices": ["صح", "خطأ"]})
     if mcq_orders:
-        sections.append({
-            "id": "sec_mcq",
-            "title": "اختيار من متعدد",
-            "from_q": mcq_orders[0].orderIndex,
-            "to_q": mcq_orders[-1].orderIndex,
-            "type": "mcq",
-            "choices": ["1", "2", "3", "4"],
-        })
-    is_target_a4 = total_q > 60
+        sections.append({"id": "sec_mcq", "title": "اختيار من متعدد", "from_q": mcq_orders[0].orderIndex, "to_q": mcq_orders[-1].orderIndex, "type": "mcq", "choices": ["1", "2", "3", "4"]})
+    lay = str(explicit_paper_layout or "").strip().lower()
+    is_target_a4 = (lay == "full_a4") or (lay == "" and total_q > 60)
     cols_cnt = 3 if total_q <= 30 else (4 if total_q <= 120 else 5)
     is_ltr = _is_english_text(f"{exam.title or ''} {getattr(getattr(exam, 'subject', None), 'name', '') or ''}")
     tpl_name = f"{exam.title} ({total_q} سؤال - A4)" if is_target_a4 else f"{exam.title} ({total_q} سؤال)"
@@ -78,56 +67,49 @@ def _build_dynamic_exam_template(exam: Exam, sample_ver: Any) -> ExamTemplate | 
         "template_name": tpl_name,
         "name": tpl_name,
         "display_mode": "full_a4" if is_target_a4 else "compact_a5",
-        "paper": {
-            "size": "A4" if is_target_a4 else "A5",
-            "dpi": 300,
-            "width_mm": 210.0,
-            "height_mm": 297.0 if is_target_a4 else 148.5,
-            "orientation": "portrait" if is_target_a4 else "landscape",
-        },
+        "paper": {"size": "A4" if is_target_a4 else "A5", "dpi": 300, "width_mm": 210.0, "height_mm": 297.0 if is_target_a4 else 148.5, "orientation": "portrait" if is_target_a4 else "landscape"},
         "paper_size": "A4" if is_target_a4 else "A5",
         "total_mcq": total_q,
+        "bound_exam_ids": [int(exam.id)],
         "questions": {
             "metadata": {"num_questions": total_q},
-            "layout": {
-                "columns_count": cols_cnt,
-                "choices_count": 4,
-                "row_spacing_mm": 12.8 if is_target_a4 else 5.4,
-                "bubble_radius_mm": 2.1,
-                "bubble_type": "numbers",
-                "tf_bubble_type": "arabic",
-                "layout_direction": "ltr" if is_ltr else "rtl",
-            },
+            "layout": {"columns_count": cols_cnt, "choices_count": 4, "row_spacing_mm": 12.8 if is_target_a4 else 5.4, "bubble_radius_mm": 2.1, "bubble_type": "numbers", "tf_bubble_type": "arabic", "layout_direction": "ltr" if is_ltr else "rtl"},
             "sections": sections,
         },
     }
     dyn_contract = TemplateBuilderService().build_from_designer_config(dyn_cfg)
     dyn_cfg["fiducial_marks"] = [f.model_dump() for f in dyn_contract.fiducial_marks]
     dyn_cfg["mcq_questions"] = [q.model_dump() for q in dyn_contract.mcq_questions]
+    w_mm, h_mm = (210.0, 297.0) if is_target_a4 else ((297.0, 210.0) if lay == "a4" else (210.0, 148.5))
     tpl_new, _ = ExamTemplate.objects.update_or_create(
         name=tpl_name,
-        defaults={"template_data": dyn_cfg, "is_active": True, "is_deleted": False},
+        defaults={"template_data": dyn_cfg, "paper_width_mm": w_mm, "paper_height_mm": h_mm, "is_active": True, "is_deleted": False},
     )
-    logger.info("Auto-generated dynamic template for exam %s: %s (%d Qs: %d TF + %d MCQ)", exam.id, tpl_new.name, total_q, len(tf_orders), len(mcq_orders))
+    logger.info("Auto-generated dynamic template for exam %s: %s (%d Qs: %d TF + %d MCQ, layout=%s)", exam.id, tpl_new.name, total_q, len(tf_orders), len(mcq_orders), lay or "auto")
     return tpl_new
 
 
-def resolve_exam_template(exam: Exam, submissions: list[Submission]) -> ExamTemplate | None:
-    """Resolve exact matching ExamTemplate (direction + TF/MCQ counts), with dynamic fallback."""
-    for sub in submissions:
-        tid = (sub.layout_result or {}).get("template_id")
-        if str(tid or "").isdigit():
-            tpl = ExamTemplate.objects.filter(pk=int(tid), is_deleted=False).first()
-            if tpl:
-                return tpl
+def _bind_exam_to_template(tpl: ExamTemplate, exam_id: int) -> None:
+    td = dict(tpl.template_data) if isinstance(tpl.template_data, dict) else {}
+    bound = [int(x) for x in (td.get("bound_exam_ids") or []) if str(x).isdigit()]
+    if int(exam_id) not in bound:
+        bound.append(int(exam_id))
+        td["bound_exam_ids"] = bound
+        tpl.template_data = td
+        tpl.save(update_fields=["template_data"])
 
-    sample_ver = next((s.exam_version for s in submissions if s.exam_version), None)
-    q_count = 0
-    exp_tf = -1
-    exp_mcq = -1
+
+def _match_active_template(exam: Exam, sample_ver: Any) -> ExamTemplate | None:
+    all_tpls = list(ExamTemplate.objects.filter(is_active=True, is_deleted=False).order_by("-id"))
+    for tpl in all_tpls:
+        td = tpl.template_data if isinstance(tpl.template_data, dict) else {}
+        bound = [int(x) for x in (td.get("bound_exam_ids") or []) if str(x).isdigit()]
+        if int(exam.id) in bound:
+            return tpl
+
+    q_count, exp_tf, exp_mcq = 0, -1, -1
     if sample_ver:
-        qs_snap = ((getattr(sample_ver, "answer_key_snapshot", None) or {}).get("questions") or {})
-        q_count = len(qs_snap)
+        q_count = len((getattr(sample_ver, "answer_key_snapshot", None) or {}).get("questions") or {})
         orders = list(sample_ver.question_orders.select_related("question").order_by("orderIndex"))
         if orders:
             q_count = len(orders)
@@ -136,31 +118,51 @@ def resolve_exam_template(exam: Exam, submissions: list[Submission]) -> ExamTemp
 
     subj_name = getattr(getattr(exam, "subject", None), "name", "") or ""
     is_exam_ltr = _is_english_text(f"{exam.title or ''} {subj_name}")
-
-    all_tpls = list(ExamTemplate.objects.filter(is_active=True, is_deleted=False).order_by("-id"))
     candidates: list[tuple[tuple[int, int, int, int, int], ExamTemplate]] = []
     for tpl in all_tpls:
         t_tot, t_tf, t_mcq = _tpl_counts(tpl)
         if q_count and t_tot != q_count:
             continue
         t_name = tpl.name or ""
-        t_ltr = _is_english_text(t_name)
-        if t_ltr != is_exam_ltr:
+        if _is_english_text(t_name) != is_exam_ltr:
             continue
         title_hit = 1 if (exam.title and exam.title.strip() in t_name) else 0
         tf_hit = 1 if (exp_tf >= 0 and t_tf == exp_tf and t_mcq == exp_mcq) else 0
         ministry_hit = 1 if any(k in t_name for k in ("وزارة التربية", "الثانوية العامة", "نموذج اختبار")) else 0
         candidates.append(((title_hit, tf_hit, ministry_hit, 1 if t_tot == q_count else 0, tpl.id), tpl))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[0][1]
 
-    if candidates:
-        candidates.sort(key=lambda item: item[0], reverse=True)
-        return candidates[0][1]
 
-    if sample_ver:
+def ensure_exam_template_for_print(exam: Exam, *, paper_layout: str | None = None) -> ExamTemplate | None:
+    """Resolve or create and bind the authoritative active ExamTemplate at OMR print approval."""
+    sample_ver = exam.versions.filter(is_deleted=False).order_by("id").first()
+    matched = _match_active_template(exam, sample_ver)
+    if matched is not None:
+        _bind_exam_to_template(matched, exam.id)
+        return matched
+    if sample_ver is not None:
+        return _build_dynamic_exam_template(exam, sample_ver, explicit_paper_layout=paper_layout)
+    return None
+
+
+def resolve_exam_template(exam: Exam, submissions: list[Submission]) -> ExamTemplate | None:
+    """Resolve exact matching ExamTemplate (saved ID -> bound print ID -> direction/counts -> dynamic)."""
+    for sub in submissions:
+        tid = (sub.layout_result or {}).get("template_id")
+        if str(tid or "").isdigit():
+            tpl = ExamTemplate.objects.filter(pk=int(tid), is_deleted=False).first()
+            if tpl:
+                return tpl
+    sample_ver = next((s.exam_version for s in submissions if s.exam_version), None)
+    matched = _match_active_template(exam, sample_ver)
+    if matched is not None:
+        return matched
+    if sample_ver is not None:
         try:
-            dyn = _build_dynamic_exam_template(exam, sample_ver)
-            if dyn:
-                return dyn
+            return _build_dynamic_exam_template(exam, sample_ver)
         except Exception:
             logger.exception("Dynamic template generation failed for exam %s", exam.id)
             raise
@@ -281,7 +283,8 @@ def score_and_persist_sheet(
         })
 
     overall_conf = round(sum(conf_vals) / len(conf_vals), 4) if conf_vals else 0.0
-    final_status = Submission.Status.NEEDS_REVIEW if ambiguous_cnt > 0 else Submission.Status.COMPLETED
+    is_blank_sheet = len(questions_raw) > 0 and re_answered == 0
+    final_status = Submission.Status.NEEDS_REVIEW if (ambiguous_cnt > 0 or is_blank_sheet) else Submission.Status.COMPLETED
     score_pct = round((re_score / max(re_max, 1.0)) * 100.0, 1)
     prev_layout = dict(sub.layout_result or {})
     prev_layout.update({
@@ -292,6 +295,7 @@ def score_and_persist_sheet(
         "score_percent": score_pct,
         "total_questions": len(questions_raw),
         "ambiguous_count": ambiguous_cnt,
+        "is_blank_sheet": is_blank_sheet,
         "answer_key_hash": ak_hash,
         "scoring_policy_hash": pol_hash,
         "answer_key_snapshot": ak_snap,

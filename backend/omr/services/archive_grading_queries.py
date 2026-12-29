@@ -22,6 +22,7 @@ GRADING_ALLOWED_STATUSES = (
 
 REVIEW_ALLOWED_STATUSES = (
     ExamPrintEnvelope.Status.GRADING_APPROVED,
+    ExamPrintEnvelope.Status.REVIEW_APPROVED,
 )
 
 GRADED_SHEET_STATUSES = (
@@ -310,6 +311,33 @@ def list_envelope_grading_results(envelope: ExamPrintEnvelope) -> dict[str, Any]
     return {"success": True, "envelope_id": envelope.id, "envelope_code": envelope.envelope_code, "count": len(items), "results": items}
 
 
+def _describe_policy_reason(q: Any, *, is_tf: bool, marked_raw: str, policy_snap: dict[str, Any]) -> str:
+    """Build a concise Arabic explanation showing why the AI/policy awarded this exact score."""
+    if getattr(q, "is_manually_overridden", False):
+        return "قرار مراجع يدوي موثّق في سجل التدقيق"
+    st, marks, weight = str(q.bubble_state or "").lower(), float(q.marks_awarded or 0), float(q.assigned_weight or 1)
+    if st == "multiple":
+        if is_tf:
+            tf_pol = str(policy_snap.get("tf_double_bubble_policy") or "ZERO").upper()
+            return "تظليل (صح + خطأ) معاً ← نصف الدرجة (50%) وفق سياسة الصح والخطأ المزدوج" if (0 < marks < weight) else f"تظليل (صح + خطأ) معاً ← اعتمد النظام (0) وفق سياسة الصح والخطأ المزدوج ({'صفر' if tf_pol == 'ZERO' else tf_pol})"
+        if 0 < marks < weight:
+            return "تظليل مزدوج (أحدهما صحيح) ← نصف الدرجة (50%) وفق سياسة التظليل المزدوج"
+        if marks == 0:
+            from omr.grading_policy import normalize_choice
+            parts = [normalize_choice(p) for p in marked_raw.replace(",", "+").split("+") if p.strip()]
+            has_corr = bool(q.correct_choice) and normalize_choice(q.correct_choice) in parts
+            return "تظليل مزدوج ← اعتمد النظام (0) وفق سياسة إلغاء التظليل المزدوج" if has_corr else "تظليل مزدوج (كلا الخيارين خطأ) ← اعتمد النظام (0) وفق سياسة التصحيح"
+        return "تظليل مزدوج ← اعتمدت الدرجة وفق سياسة التظليل المزدوج"
+    simple = {
+        "half_filled": "تظليل نصفي/باهت ← محوّل للتدقيق وفق سياسة الدوائر غير المكتملة" if q.needs_review else "تظليل نصفي ← اعتمد وفق سياسة التظليل النصفي",
+        "crossed": "علامة شطب ← محوّل للتدقيق وفق سياسة الشطب" if q.needs_review else "علامة شطب ← استُبعدت وفق سياسة الشطب المعتمدة",
+        "erased": "أثر مسح ← طُبّقت سياسة آثار المسح",
+        "ambiguous": "قراءة غير حاسمة (تعارض/ثقة منخفضة) ← محوّل للتدقيق البشري",
+        "empty": "بدون تظليل ← اعتمد النظام (0) وفق سياسة الأسئلة المتروكة",
+    }
+    return simple.get(st, "تظليل سليم مطابق للإجابة النموذجية" if q.is_correct else "تظليل سليم غير مطابق للإجابة النموذجية")
+
+
 def get_submission_question_breakdown(submission: Submission) -> dict[str, Any]:
     """Return real per-question AI grading decisions for one archived/graded submission."""
     from omr.models.OMRQuestionResult import OMRQuestionResult
@@ -325,6 +353,7 @@ def get_submission_question_breakdown(submission: Submission) -> dict[str, Any]:
         if latest_sr
         else []
     )
+    policy_snap = (submission.layout_result or {}).get("scoring_policy_snapshot") or {}
     questions = []
     for q in q_rows:
         confs = q.choice_confidences or {}
@@ -333,6 +362,7 @@ def get_submission_question_breakdown(submission: Submission) -> dict[str, Any]:
         if not marked_raw and st == "multiple" and confs:
             hit_keys = [str(k) for k, v in confs.items() if float(v or 0) >= 0.55]
             marked_raw = " + ".join(hit_keys)
+        is_tf = len(q.darkness_values or {}) == 2 or len(confs) == 2 or int(q.question_number or 0) <= 20
         questions.append({
             "question_number": q.question_number,
             "bubble_state": q.bubble_state or "",
@@ -344,10 +374,15 @@ def get_submission_question_breakdown(submission: Submission) -> dict[str, Any]:
             "confidence": round(float(q.final_confidence) * 100, 1) if q.final_confidence is not None else None,
             "needs_review": bool(q.needs_review),
             "darkness_values": q.darkness_values or {},
-            "is_true_false": len(q.darkness_values or {}) == 2 or len(confs) == 2 or int(q.question_number or 0) <= 20,
+            "is_true_false": is_tf,
+            "policy_reason": _describe_policy_reason(q, is_tf=is_tf, marked_raw=marked_raw, policy_snap=policy_snap),
         })
     sp = getattr(submission.registration, "student_profile", None) if submission.registration else None
     env_obj = getattr(submission, "envelope", None)
+    is_blank_sheet = bool(
+        (submission.layout_result or {}).get("is_blank_sheet")
+        or (len(questions) > 0 and all(q["bubble_state"] == "empty" and not q["marked_choice"] for q in questions))
+    )
     return {
         "success": True,
         "submission_id": submission.id,
@@ -356,6 +391,7 @@ def get_submission_question_breakdown(submission: Submission) -> dict[str, Any]:
         "model_code": getattr(submission.exam_version, "versionCode", "") if submission.exam_version else "",
         "source_filename": submission.source_filename or "",
         "envelope_code": env_obj.envelope_code if env_obj else "",
+        "is_blank_sheet": is_blank_sheet,
         "total_score": float(submission.total_score) if submission.total_score is not None else None,
         "status": submission.status,
         "questions": questions,

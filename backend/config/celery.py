@@ -26,6 +26,7 @@ app_integration = Celery(
 )
 app_integration.config_from_object('django.conf:settings', namespace='CELERY')
 PRINTING_QUEUE_NAME = f"{SYSTEM_ID}.printing"
+GRADING_QUEUE_NAME = f"{SYSTEM_ID}.grading"
 
 app_integration.conf.task_queues = (
     Queue(
@@ -43,10 +44,18 @@ app_integration.conf.task_queues = (
         exclusive=False,
         auto_delete=False,
     ),
+    Queue(
+        GRADING_QUEUE_NAME,
+        routing_key=GRADING_QUEUE_NAME,
+        durable=True,
+        exclusive=False,
+        auto_delete=False,
+    ),
 )
 app_integration.conf.task_routes = {
     **(getattr(app_integration.conf, 'task_routes', None) or {}),
     'exams.run_direct_print_job': {'queue': PRINTING_QUEUE_NAME},
+    'omr.run_grading_job': {'queue': GRADING_QUEUE_NAME},
 }
 app_integration.conf.task_create_missing_queues = True
 configure_gate_sync_celery(app_integration, SYSTEM_ID)

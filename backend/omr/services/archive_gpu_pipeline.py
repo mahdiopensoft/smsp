@@ -34,6 +34,27 @@ from submissions.models.SubmissionBatch import SubmissionBatch
 
 logger = logging.getLogger("omr.archive_gpu_pipeline")
 _SENTINEL = object()
+_CV_THREADS_LOCK = threading.Lock()
+_CV_ACTIVE_PIPELINES = 0
+_CV_SAVED_THREADS: int | None = None
+
+
+def _acquire_single_cv_thread() -> None:
+    global _CV_ACTIVE_PIPELINES, _CV_SAVED_THREADS
+    with _CV_THREADS_LOCK:
+        if _CV_ACTIVE_PIPELINES == 0:
+            _CV_SAVED_THREADS = cv2.getNumThreads()
+            cv2.setNumThreads(1)
+        _CV_ACTIVE_PIPELINES += 1
+
+
+def _release_single_cv_thread() -> None:
+    global _CV_ACTIVE_PIPELINES, _CV_SAVED_THREADS
+    with _CV_THREADS_LOCK:
+        _CV_ACTIVE_PIPELINES = max(0, _CV_ACTIVE_PIPELINES - 1)
+        if _CV_ACTIVE_PIPELINES == 0 and _CV_SAVED_THREADS is not None:
+            cv2.setNumThreads(_CV_SAVED_THREADS)
+            _CV_SAVED_THREADS = None
 
 
 def run_archive_gpu_batched_grading(
@@ -45,11 +66,14 @@ def run_archive_gpu_batched_grading(
     env_progress: list[dict[str, Any]],
     env_order_map: dict[int, int],
     dpi: int = 220,
-    cpu_workers: int = 4,
+    cpu_workers: int = 6,
     db_workers: int = 2,
-    gpu_batch_max_crops: int = 256,
-    gpu_batch_wait_ms: float = 15.0,
+    gpu_batch_max_crops: int = 512,
+    gpu_batch_wait_ms: float = 20.0,
     engine_mode: str = "dual",
+    should_stop: Any = None,
+    batch_by_envelope: dict[int, SubmissionBatch] | None = None,
+    on_sheet_finished: Any = None,
 ) -> dict[str, Any]:
     """Run true parallel CPU-prep -> single GPU micro-batcher -> DB bulk save on archived sheets."""
     from omr.api import _materialize_template_manifest
@@ -69,8 +93,7 @@ def run_archive_gpu_batched_grading(
 
     ai_verifier = get_ai_verifier()
     engine = OpenCVOMREngine()
-    prev_cv_threads = cv2.getNumThreads()
-    cv2.setNumThreads(1)
+    _acquire_single_cv_thread()
 
     in_q: queue.Queue = queue.Queue()
     ai_q: queue.Queue = queue.Queue(maxsize=max(16, cpu_workers * 6))
@@ -78,6 +101,8 @@ def run_archive_gpu_batched_grading(
 
     mode = engine_mode if engine_mode in VALID_ENGINE_MODES else "dual"
     lock = threading.Lock()
+    stop_event = threading.Event()
+    stop_reason: list[str] = []
     counters = {"completed": 0, "needs_review": 0, "failed": 0, "gpu_batches": 0, "crops_batched": 0, "escalated_crops": 0}
     stage_ms = {"extract": 0.0, "align": 0.0, "ai": 0.0, "save": 0.0}
     stage_cnt = {"extract": 0, "align": 0, "ai": 0, "save": 0}
@@ -101,11 +126,14 @@ def run_archive_gpu_batched_grading(
             item["done"] += 1
             item["status"] = "done" if item["done"] >= item["total"] else "running"
 
+    def _batch_for(sub: Submission) -> SubmissionBatch:
+        return (batch_by_envelope or {}).get(sub.envelope_id, batch)
+
     def _record_fail(sub: Submission, msg: str, sha: str = "") -> None:
         Submission.objects.filter(pk=sub.id).update(status=Submission.Status.FAILED, error_message=msg[:500])
         if sha:
             OMRProcessingJob.objects.create(
-                batch=batch, submission=sub, source_file_hash=sha,
+                batch=_batch_for(sub), submission=sub, source_file_hash=sha,
                 processing_fingerprint=OMRProcessingJob.calculate_fingerprint(sha, str(sub.exam_version_id or "auto")),
                 status=OMRProcessingJob.Status.FAILED, error_details=msg[:1000],
                 started_at=timezone.now(), completed_at=timezone.now(),
@@ -116,7 +144,10 @@ def run_archive_gpu_batched_grading(
             _bump_env(sub.envelope_id)
             env_snap = [dict(x) for x in env_progress]
         tracker.set_extra(envelopes_progress=env_snap)
-        tracker.finish_sheet("failed")
+        if on_sheet_finished is not None:
+            on_sheet_finished(sub.envelope_id, "failed")
+        else:
+            tracker.finish_sheet("failed")
 
     for seq_idx, sub in enumerate(submissions, start=1):
         in_q.put((seq_idx, sub))
@@ -131,6 +162,16 @@ def run_archive_gpu_batched_grading(
                     in_q.task_done()
                     break
                 seq_idx, sub = item
+                if not stop_event.is_set() and should_stop is not None:
+                    reason = should_stop()
+                    if reason:
+                        with lock:
+                            if not stop_reason:
+                                stop_reason.append(str(reason))
+                        stop_event.set()
+                if stop_event.is_set():
+                    in_q.task_done()
+                    continue
                 t0 = time.perf_counter()
                 try:
                     disk_path = resolve_stored_file_path(sub.archive_path or str(sub.original_image or ""))
@@ -272,7 +313,7 @@ def run_archive_gpu_batched_grading(
                     t_db_0 = time.perf_counter()
                     elapsed_ms = (time.perf_counter() - t0) * 1000.0
                     st, err_msg = score_and_persist_sheet(
-                        sub=sub, batch=batch, tpl=tpl, engine_res=eng_res,
+                        sub=sub, batch=_batch_for(sub), tpl=tpl, engine_res=eng_res,
                         scoring_pol=scoring_pol, ver_cache=ver_cache,
                         actual_sha=sha, eff_dpi=eff_dpi, elapsed_ms=elapsed_ms,
                     )
@@ -289,7 +330,10 @@ def run_archive_gpu_batched_grading(
                         env_snap = [dict(x) for x in env_progress]
                         snap = _stage_snapshot()
                     tracker.set_extra(envelopes_progress=env_snap, **snap)
-                    tracker.finish_sheet(key)
+                    if on_sheet_finished is not None:
+                        on_sheet_finished(sub.envelope_id, key)
+                    else:
+                        tracker.finish_sheet(key)
                 except Exception as exc:
                     logger.exception("Archive DB write failed for sub=%s", sub.id)
                     _record_fail(sub, str(exc), sha)
@@ -315,7 +359,7 @@ def run_archive_gpu_batched_grading(
         for t in db_threads:
             t.join()
     finally:
-        cv2.setNumThreads(prev_cv_threads)
+        _release_single_cv_thread()
 
     wall_s = max(time.perf_counter() - t_wall_0, 1e-6)
     total = len(submissions)
@@ -323,6 +367,7 @@ def run_archive_gpu_batched_grading(
         "completed": counters["completed"],
         "needs_review": counters["needs_review"],
         "failed": counters["failed"],
+        "interrupted": stop_reason[0] if stop_reason else None,
         "errors": errors[:50],
         "metrics": {
             "wall_seconds": round(wall_s, 3),
