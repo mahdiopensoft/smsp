@@ -158,7 +158,7 @@ def run_spec(spec: dict[str, Any]) -> dict[str, Any]:
     dpi = int(spec.get("dpi") or 220)
     out_dir = spec["out_dir"]
     Path(out_dir).mkdir(parents=True, exist_ok=True)
-    ctx = mp.get_context("fork")
+    ctx = mp.get_context("fork" if hasattr(os, "fork") else "spawn")
 
     results: list[dict[str, Any]] = []
     with ctx.Pool(processes=workers) as pool:

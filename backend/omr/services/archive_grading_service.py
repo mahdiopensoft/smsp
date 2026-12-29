@@ -163,9 +163,10 @@ def grade_archived_envelopes(
             env_vars["OMR_AI_DEVICE"] = active_dev
             if active_dev == "cpu":
                 env_vars["CUDA_VISIBLE_DEVICES"] = ""
-            env_vars["PYTHONPATH"] = _BACKEND_DIR + (":" + env_vars["PYTHONPATH"] if env_vars.get("PYTHONPATH") else "")
+            env_vars["PYTHONPATH"] = _BACKEND_DIR + (os.pathsep + env_vars["PYTHONPATH"] if env_vars.get("PYTHONPATH") else "")
+            worker_script = str(Path(__file__).resolve().with_name("archive_mp_worker.py"))
             proc = subprocess.run(
-                [sys.executable, "-m", "omr.services.archive_mp_worker", str(spec_path), str(out_path)],
+                [sys.executable, worker_script, str(spec_path), str(out_path)],
                 cwd=_BACKEND_DIR,
                 env=env_vars,
                 capture_output=True,
