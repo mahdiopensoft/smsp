@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import logging
-import re
-from pathlib import Path
+import time
 from typing import Any
 
-from django.db import transaction
 from django.utils import timezone
 
 from academic.models.schools.ExamCenter import ExamCenter
@@ -15,28 +13,19 @@ from exams.models.Exam import Exam
 from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
 from omr.models.OMRQuarantineItem import OMRQuarantineItem
 from omr.services.archive_path_service import (
-    compute_sha256,
     resolve_exam_archive_root,
-    resolve_quarantine_dir,
     resolve_raw_batch_dir,
-    resolve_sheet_archive_dir,
     save_bytes_atomic,
     to_relative_archive_path,
     write_envelope_manifest,
 )
-from omr.services.batch.extraction import extract_uploads_with_report
 from omr.services.envelope_receipt_service import RECEIVED_ENVELOPE_STATUSES
-from omr.services.sheet_qr_router import route_scanned_sheet
+from omr.services.scan_batch_persist import persist_predecoded_batch, replace_envelope_raw_scan
+from omr.services.scan_parallel_runner import run_parallel_scan_extraction
 from submissions.models.Submission import Submission
 from submissions.models.SubmissionBatch import SubmissionBatch
 
 logger = logging.getLogger("omr.scan_archive")
-_PAGE_SUFFIX_RE = re.compile(r"_page_(\d+)\.[A-Za-z0-9]+$", re.IGNORECASE)
-
-
-def _extract_page_number(filename: str, fallback: int) -> int:
-    match = _PAGE_SUFFIX_RE.search(filename or "")
-    return int(match.group(1)) if match else fallback
 
 
 def _authed_user(user):
@@ -138,6 +127,12 @@ def close_envelope_scanning(
             ),
         }
 
+    from omr.services.scan_center_close_service import check_sequential_envelope_gate
+
+    seq_ok, seq_msg = check_sequential_envelope_gate(envelope)
+    if not seq_ok:
+        return 400, {"success": False, "code": "SEQUENTIAL_ORDER_REQUIRED", "message": seq_msg}
+
     envelope.status = ExamPrintEnvelope.Status.SCANNED
     if clean_notes:
         existing = (envelope.receipt_notes or "").strip()
@@ -199,6 +194,7 @@ def ingest_scan_batch(
     dpi: int = 220,
     user=None,
     source_label: str = "web_scan_archive",
+    replace_existing: bool = False,
 ) -> tuple[int, dict[str, Any]]:
     """Extract, QR-route, and archive scanned sheets without triggering grading."""
     if not uploaded_files:
@@ -226,6 +222,13 @@ def ingest_scan_batch(
                 "code": "NO_RECEIVED_ENVELOPES",
                 "message": "لا توجد مظاريف معتمد استلامها لهذا الاختبار بعد — يرجى اعتماد الاستلام من شاشة الاستلام والتجهيز أولاً.",
             }
+
+    replaced_info: dict[str, Any] = {"replaced_sheets": 0, "replaced_batch_ids": []}
+    if replace_existing and mode == SubmissionBatch.IntakeMode.BY_ENVELOPE and envelope is not None:
+        rep_code, rep_payload = replace_envelope_raw_scan(exam, envelope)
+        if rep_code != 200:
+            return rep_code, rep_payload
+        replaced_info = rep_payload
 
     center = ExamCenter.objects.filter(id=center_id).first() if center_id else (envelope.exam_center if envelope else None)
     authed = _authed_user(user)
@@ -264,90 +267,52 @@ def ingest_scan_batch(
             "envelope_code": envelope.envelope_code if envelope else "",
             "uploaded_by": getattr(authed, "username", "") if authed else "",
             "source_label": source_label,
+            "replaced_previous_batches": replaced_info["replaced_batch_ids"],
+            "replaced_previous_sheets": replaced_info["replaced_sheets"],
         },
     )
-    outcome = extract_uploads_with_report(uploaded_files, dpi=dpi)
-    extracted = outcome.images
-    rejected = [r.to_dict() for r in outcome.rejected_files]
+    t_wall = time.perf_counter()
+    try:
+        items, rejected, scan_metrics = run_parallel_scan_extraction(uploaded_files, dpi=dpi)
+    except Exception as exc:
+        logger.exception("Parallel scan extraction failed for batch %s", batch.id)
+        batch.status = SubmissionBatch.Status.FAILED
+        batch.notes = f"{batch.notes}; error={exc}"
+        batch.save(update_fields=["status", "notes"])
+        return 500, {
+            "success": False,
+            "code": "PARALLEL_SCAN_FAILED",
+            "message": f"تعذر تنفيذ المسح المتوازي للدفعة: {exc}",
+            "batch_id": batch.id,
+        }
 
-    archived_count = 0
-    quarantined_count = 0
-    blank_count = 0
-    touched_envelopes: dict[int, ExamPrintEnvelope] = {}
-    if envelope is not None:
-        touched_envelopes[envelope.id] = envelope
-    reason_counts: dict[str, int] = {}
-
-    for seq_idx, (page_name, page_bytes) in enumerate(extracted, start=1):
-        sha = compute_sha256(page_bytes)
-        page_num = _extract_page_number(page_name, seq_idx)
-        ext = Path(page_name).suffix.lower() or ".jpg"
-        decision = route_scanned_sheet(
+    tmp_ctx = scan_metrics.pop("_tmp_ctx", None)
+    try:
+        persisted = persist_predecoded_batch(
             exam=exam,
-            image_bytes=page_bytes,
-            file_sha256=sha,
+            batch=batch,
+            items=items,
             expected_envelope=envelope,
-            intake_mode=mode,
+            mode=mode,
         )
+    finally:
+        if tmp_ctx is not None:
+            tmp_ctx.cleanup()
 
-        if decision["disposition"] == "archive":
-            reg = decision["registration"]
-            env_obj = decision["envelope"] or envelope
-            target_dir = resolve_sheet_archive_dir(exam, envelope=env_obj, registration=reg, kind="raw")
-            dest = save_bytes_atomic(target_dir, f"seat_{reg.seatNumber}_{sha[:8]}{ext}", page_bytes)
-            rel_path = to_relative_archive_path(dest)
-            with transaction.atomic():
-                Submission.objects.create(
-                    batch=batch,
-                    exam=exam,
-                    exam_version=reg.examVersion,
-                    registration=reg,
-                    envelope=env_obj,
-                    original_image=rel_path,
-                    archive_path=rel_path,
-                    source_filename=page_name,
-                    source_page_number=page_num,
-                    file_sha256=sha,
-                    status=Submission.Status.ARCHIVED,
-                    current_engine="scan_archive",
-                    layout_result={"qr": decision["detected_qr"], "seat_number": reg.seatNumber},
-                )
-            archived_count += 1
-            if env_obj is not None:
-                touched_envelopes[env_obj.id] = env_obj
-        else:
-            reason = decision["reason"] or OMRQuarantineItem.Reason.UNREADABLE_QR
-            q_dir = resolve_quarantine_dir(exam, reason)
-            dest = save_bytes_atomic(q_dir, f"b{batch.id}_p{seq_idx:04d}_{sha[:8]}{ext}", page_bytes)
-            rel_path = to_relative_archive_path(dest)
-            OMRQuarantineItem.objects.create(
-                exam=exam,
-                batch=batch,
-                expected_envelope=envelope or decision["envelope"],
-                resolved_registration=decision["registration"],
-                reason=reason,
-                status=OMRQuarantineItem.Status.PENDING,
-                detected_qr=decision["detected_qr"],
-                detected_seat=decision["detected_seat"],
-                detected_subject_code=decision["detected_subject_code"],
-                detected_model_code=decision["detected_model_code"],
-                source_filename=page_name,
-                source_page_number=page_num,
-                file_sha256=sha,
-                stored_path=rel_path,
-                details=decision["details"],
-            )
-            quarantined_count += 1
-            if reason == OMRQuarantineItem.Reason.BLANK_PAGE:
-                blank_count += 1
-            reason_counts[reason] = reason_counts.get(reason, 0) + 1
+    archived_count = persisted["archived_count"]
+    quarantined_count = persisted["quarantined_count"]
+    blank_count = persisted["blank_count"]
+    reason_counts = persisted["reason_counts"]
+    touched_envelopes = persisted["touched_envelopes"]
+    db_s = persisted["db_seconds"]
 
-    batch.total_papers = len(extracted)
+    total_extracted = len(items)
+    batch.total_papers = total_extracted
     batch.processed_papers = archived_count
     batch.quarantined_papers = quarantined_count
     batch.blank_papers = blank_count
     batch.failed_papers = len(rejected)
-    if archived_count == 0 and (quarantined_count == 0 or len(rejected) > 0) and len(extracted) == 0:
+    if archived_count == 0 and (quarantined_count == 0 or len(rejected) > 0) and total_extracted == 0:
         batch.status = SubmissionBatch.Status.FAILED
     elif quarantined_count > 0 or rejected:
         batch.status = SubmissionBatch.Status.PARTIALLY_COMPLETED
@@ -365,11 +330,21 @@ def ingest_scan_batch(
     )
 
     envelope_updates = [sync_envelope_scan_status(env_obj) for env_obj in touched_envelopes.values()]
+    wall_s = time.perf_counter() - t_wall
+    metrics = {
+        **scan_metrics,
+        "db_seconds": round(db_s, 3),
+        "wall_seconds": round(wall_s, 3),
+        "pages_per_sec": round(total_extracted / wall_s, 2) if wall_s > 0 else 0.0,
+    }
     http_code = 400 if batch.status == SubmissionBatch.Status.FAILED else 200
     msg = (
         f"تعذر استخراج أي صفحات صالحة من الملفات المرفوعة ({len(rejected)} مرفوض)."
         if http_code == 400
-        else f"تم فرز وأرشفة ({archived_count}) ورقة، وعزل ({quarantined_count}) صفحة للمراجعة (منها {blank_count} فارغة)."
+        else (
+            f"تم فرز وأرشفة ({archived_count}) ورقة، وعزل ({quarantined_count}) صفحة للمراجعة "
+            f"(منها {blank_count} فارغة) خلال {wall_s:.2f} ثانية."
+        )
     )
     return http_code, {
         "success": http_code == 200,
@@ -377,11 +352,14 @@ def ingest_scan_batch(
         "batch_id": batch.id,
         "batch_status": batch.status,
         "intake_mode": mode,
-        "total_extracted": len(extracted),
+        "total_extracted": total_extracted,
         "archived_count": archived_count,
         "quarantined_count": quarantined_count,
         "blank_count": blank_count,
         "reason_counts": reason_counts,
         "rejected_files": rejected,
         "envelopes": envelope_updates,
+        "metrics": metrics,
+        "replaced_previous_count": replaced_info["replaced_sheets"],
+        "replaced_previous_batches": replaced_info["replaced_batch_ids"],
     }

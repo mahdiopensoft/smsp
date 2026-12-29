@@ -129,7 +129,7 @@
             prepend-icon="mdi-folder-arrow-up-outline"
             :loading="uploading"
             :disabled="!canUpload"
-            @click="uploadBatch"
+            @click="requestUploadBatch"
           >
             فرز وأرشفة الدفعة
           </v-btn>
@@ -192,6 +192,17 @@
     <HotFolderBar :exam-id="examId" :dpi="dpi" @swept="(res) => emit('uploaded', res)" />
 
     <EnvelopeCameraScanDialog v-model="cameraDialog" :capturing="scanningLabel" @captured="scanLabelFile" />
+    <confirm-dialog
+      v-model="replaceConfirmOpen"
+      type="warning"
+      color="warning"
+      icon="alert-outline"
+      title="المظروف موجود مسبقاً — تأكيد استبدال النسخة الخام"
+      :message="replaceConfirmDetails"
+      text_right="تأكيد الاستبدال"
+      text_left="إلغاء"
+      @confirm="() => uploadBatch(true)"
+    />
   </div>
 </template>
 
@@ -225,6 +236,7 @@ const selectedSizeLabel = computed(() => {
 const dpi = ref(220)
 const dpiOptions = [150, 220, 300]
 const uploading = ref(false)
+const replaceConfirmOpen = ref(false)
 const lastResult = ref(null)
 const labelFileRef = ref(null)
 const folderInputRef = ref(null)
@@ -244,7 +256,22 @@ const onFolderPicked = (ev) => {
 }
 
 const RECEIVED_STATES = new Set(['received_for_grading', 'scanning', 'scanned', 'grading', 'graded'])
+const GRADED_LOCK_STATES = new Set(['grading', 'graded', 'grading_approved'])
 const receivedEnvelopes = computed(() => props.envelopes.filter((e) => RECEIVED_STATES.has(e.status)))
+const selectedEnvelopeObj = computed(() =>
+  receivedEnvelopes.value.find((e) => Number(e.id) === Number(selectedEnvelopeId.value)) || null
+)
+const replaceConfirmDetails = computed(() => {
+  const e = selectedEnvelopeObj.value
+  if (!e) return ''
+  const loc = [e.governorate_name, e.directorate_name, e.exam_center_name || e.school_name].filter(Boolean).join(' / ')
+  return {
+    'رمز المظروف': e.envelope_code || '—',
+    'المركز / الموقع': loc || '—',
+    'الأوراق المؤرشفة حالياً': `${e.archived_count || 0} من ${e.expected_sheets || e.students_count || 0}`,
+    'الأثر عند التأكيد': 'سيتم استبدال النسخة الخام والأوراق المؤرشفة السابقة بالملفات الجديدة وإعادة الفرز بالكامل.',
+  }
+})
 const envelopeObjects = computed(() =>
   receivedEnvelopes.value.map((e) => {
     const seq = e.envelope_number ? `مظروف ${e.envelope_number}${e.total_envelopes_in_center ? `/${e.total_envelopes_in_center}` : ''}` : ''
@@ -306,7 +333,23 @@ const scanLabelFile = async (file) => {
   }
 }
 
-const uploadBatch = async () => {
+const requestUploadBatch = () => {
+  if (!canUpload.value) return
+  if (intakeMode.value === 'by_envelope' && selectedEnvelopeObj.value) {
+    const env = selectedEnvelopeObj.value
+    if (GRADED_LOCK_STATES.has(env.status)) {
+      showAlert('errorData', { message: 'لا يمكن استبدال النسخة الخام لمظروف تم تصحيحه أو اعتماده.' })
+      return
+    }
+    if ((env.archived_count || 0) > 0 || (env.quarantine_pending || 0) > 0) {
+      replaceConfirmOpen.value = true
+      return
+    }
+  }
+  uploadBatch(false)
+}
+
+const uploadBatch = async (replaceExisting = false) => {
   if (!canUpload.value) return
   uploading.value = true
   try {
@@ -314,6 +357,7 @@ const uploadBatch = async () => {
     fd.append('exam_id', String(props.examId))
     fd.append('intake_mode', intakeMode.value)
     fd.append('dpi', String(dpi.value))
+    if (replaceExisting) fd.append('replace_existing', 'true')
     if (props.centerId) fd.append('center_id', String(props.centerId))
     if (intakeMode.value === 'by_envelope' && selectedEnvelopeId.value) {
       fd.append('envelope_id', String(selectedEnvelopeId.value))

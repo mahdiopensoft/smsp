@@ -84,6 +84,12 @@
                   <v-btn icon size="x-small" variant="tonal" color="purple" title="إحصائيات المركز" @click.stop="openStats('center', ctr.id, ctr.name, ctr.code)">
                     <v-icon size="16">mdi-chart-box-outline</v-icon>
                   </v-btn>
+                  <v-btn v-if="isCenterScanClosed(ctr)" size="x-small" variant="flat" color="success" prepend-icon="mdi-play-circle-outline" @click.stop="$router.push(`/omr-archive-grading?exam=${examId}`)">
+                    الانتقال للتصحيح
+                  </v-btn>
+                  <v-btn v-else-if="canCloseCenter(ctr)" size="x-small" variant="flat" color="success" prepend-icon="mdi-check-decagram-outline" @click.stop="promptCloseCenter(ctr)">
+                    اعتماد سحب المركز
+                  </v-btn>
                   <v-btn prepend-icon="mdi-folder-zip-outline" variant="tonal" color="primary" density="comfortable" class="px-3" @click.stop="() => downloadZip({ center_id: ctr.id })">
                     ZIP للمركز
                   </v-btn>
@@ -209,6 +215,7 @@
         </div>
       </template>
     </custom-dialog>
+    <confirm-dialog v-model="centerCloseOpen" type="success" color="success" icon="check-decagram-outline" title="اعتماد سحب المركز بالكامل" :message="`هل تؤكد اعتماد سحب جميع مظاريف مركز (${centerCloseTarget?.name || ''}) وإتاحتها للتصحيح الآلي؟`" text_right="تأكيد واعتماد" text_left="إلغاء" @confirm="confirmCloseCenter" />
   </div>
 </template>
 
@@ -298,67 +305,64 @@ const FILES_PER_PAGE = 12
 const filteredEnvFiles = computed(() => {
   const q = (fileSearch.value || '').trim().toLowerCase()
   if (!q) return envFiles.value
+  if (/^\d+$/.test(q)) {
+    return envFiles.value.filter((f) =>
+      String(f.seat_number || '').includes(q) || String(f.source_page_number || '') === q
+    )
+  }
   return envFiles.value.filter((f) =>
     [f.seat_number, f.model_code, f.source_filename, f.source_page_number, f.sha256]
       .some((v) => String(v || '').toLowerCase().includes(q))
   )
 })
 const filesTotalPages = computed(() => Math.max(1, Math.ceil(filteredEnvFiles.value.length / FILES_PER_PAGE)))
-const pagedEnvFiles = computed(() => {
-  const start = (filesPage.value - 1) * FILES_PER_PAGE
-  return filteredEnvFiles.value.slice(start, start + FILES_PER_PAGE)
-})
-const loadVisiblePreviews = () => {
-  pagedEnvFiles.value.forEach((f) => {
-    if (!blobUrls.value[f.id]) fetchArchivedPreview(f.id)
-  })
-}
+const pagedEnvFiles = computed(() => filteredEnvFiles.value.slice((filesPage.value - 1) * FILES_PER_PAGE, filesPage.value * FILES_PER_PAGE))
+const loadVisiblePreviews = () => { pagedEnvFiles.value.forEach((f) => { if (!blobUrls.value[f.id]) fetchArchivedPreview(f.id) }) }
 watch(fileSearch, () => { filesPage.value = 1 })
 watch([pagedEnvFiles, filesDialog], ([, open]) => { if (open) loadVisiblePreviews() })
-const blobUrls = ref({})
-const zoomImgUrl = ref('')
-const zoomTitle = ref('')
+const blobUrls = ref({}); const zoomImgUrl = ref(''); const zoomTitle = ref('')
 const zoomOpen = computed({ get: () => Boolean(zoomImgUrl.value), set: (v) => { if (!v) zoomImgUrl.value = '' } })
-const closeDialog = ref(false)
-const closeNotes = ref('')
-const closing = ref(false)
+const closeDialog = ref(false); const closeNotes = ref(''); const closing = ref(false)
 const activeEnvRemaining = computed(() => Math.max(0, Number(activeEnv.value?.expected_sheets || 0) - Number(activeEnv.value?.archived_count || 0)))
 const canCloseActiveEnv = computed(() => Boolean(activeEnv.value) && activeEnvRemaining.value === 0 && Number(activeEnv.value?.quarantine_pending || 0) === 0)
-const diskDialog = ref(false)
-const openDiskTree = () => { if (props.examId) diskDialog.value = true }
+const diskDialog = ref(false); const openDiskTree = () => { if (props.examId) diskDialog.value = true }
 
 const envStatusColor = (st) => (st === 'scanned' ? 'success' : st === 'scanning' ? 'info' : st === 'received_for_grading' ? 'primary' : 'warning')
 const revokeAllBlobs = () => { Object.values(blobUrls.value).forEach((u) => { if (u) window.URL.revokeObjectURL(u) }); blobUrls.value = {} }
 const fetchArchivedPreview = async (id) => {
-  try {
-    const resp = await api.get('/api/omr/scan-archive/file-preview/', { params: { kind: 'archived', id }, responseType: 'blob' })
-    blobUrls.value = { ...blobUrls.value, [id]: window.URL.createObjectURL(new Blob([resp.data])) }
-  } catch (err) {
-    console.warn('Failed to load archived preview:', err)
-  }
+  try { const resp = await api.get('/api/omr/scan-archive/file-preview/', { params: { kind: 'archived', id }, responseType: 'blob' }); blobUrls.value = { ...blobUrls.value, [id]: window.URL.createObjectURL(new Blob([resp.data])) } }
+  catch (err) { console.warn('Failed to load archived preview:', err) }
 }
 const downloadZip = async (params) => {
   try {
     const resp = await api.get('/api/omr/scan-archive/export-zip/', { params: { exam_id: props.examId, ...params }, responseType: 'blob' })
-    const url = window.URL.createObjectURL(new Blob([resp.data]))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = params.envelope_id ? `envelope_${params.envelope_id}.zip` : `center_${params.center_id || props.examId}.zip`
+    const url = window.URL.createObjectURL(new Blob([resp.data])); const a = document.createElement('a')
+    a.href = url; a.download = params.envelope_id ? `envelope_${params.envelope_id}.zip` : `center_${params.center_id || props.examId}.zip`
     document.body.appendChild(a); a.click(); a.remove(); window.URL.revokeObjectURL(url)
-  } catch (err) {
-    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر تنزيل ملف الأرشيف ZIP.' })
-  }
+  } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر تنزيل ملف الأرشيف ZIP.' }) }
 }
 const openFilesDialog = async (env) => {
   activeEnv.value = env; filesDialog.value = true; loadingFiles.value = true; fileSearch.value = ''; filesPage.value = 1; revokeAllBlobs(); envFiles.value = []
+  try { const resp = await api.get('/api/omr/scan-archive/envelope-files/', { params: { envelope_id: env.id } }); envFiles.value = resp.data?.results || []; loadVisiblePreviews() }
+  catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب صور المظروف.' }) }
+  finally { loadingFiles.value = false }
+}
+const CLOSED_SCAN = new Set(['scanned', 'grading', 'graded', 'grading_approved'])
+const isCenterScanClosed = (ctr) => (ctr.envelopes || []).length > 0 && (ctr.envelopes || []).every((e) => CLOSED_SCAN.has(e.status))
+const canCloseCenter = (ctr) => (ctr.envelopes || []).length > 0 && !isCenterScanClosed(ctr) && (ctr.envelopes || []).every((e) => (e.expected_sheets || 0) > 0 && (e.archived_count || 0) >= (e.expected_sheets || 0) && (e.quarantine_pending || 0) === 0)
+const centerCloseOpen = ref(false)
+const centerCloseTarget = ref(null)
+const promptCloseCenter = (ctr) => { centerCloseTarget.value = ctr; centerCloseOpen.value = true }
+const confirmCloseCenter = async () => {
+  const ctr = centerCloseTarget.value
+  centerCloseOpen.value = false
+  if (!ctr?.id) return
   try {
-    const resp = await api.get('/api/omr/scan-archive/envelope-files/', { params: { envelope_id: env.id } })
-    envFiles.value = resp.data?.results || []
-    loadVisiblePreviews()
+    const resp = await api.post('/api/omr/scan-archive/close-center/', { exam_id: props.examId, center_id: ctr.id })
+    showAlert('success', { title: 'تم اعتماد المركز', message: resp.data?.message || 'أصبح المركز جاهزاً للتصحيح الآلي.' })
+    emit('updated')
   } catch (err) {
-    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب صور المظروف.' })
-  } finally {
-    loadingFiles.value = false
+    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر اعتماد سحب المركز.' })
   }
 }
 const openCloseDialog = (env) => { activeEnv.value = env; closeNotes.value = ''; closeDialog.value = true }

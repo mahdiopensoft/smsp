@@ -54,6 +54,7 @@ class ScanArchiveMVS(viewsets.ViewSet):
         dpi = int(dpi_raw) if str(dpi_raw or "").isdigit() else 220
         dpi = max(120, min(dpi, 400))
 
+        replace_existing = str((request.data or {}).get("replace_existing") or "").strip().lower() in ("1", "true", "yes")
         http_code, payload = ingest_scan_batch(
             exam=exam,
             uploaded_files=files,
@@ -62,6 +63,7 @@ class ScanArchiveMVS(viewsets.ViewSet):
             center_id=center_id,
             dpi=dpi,
             user=request.user,
+            replace_existing=replace_existing,
         )
         return Response(payload, status=http_code)
 
@@ -129,6 +131,20 @@ class ScanArchiveMVS(viewsets.ViewSet):
             env,
             notes=str((request.data or {}).get("notes") or ""),
             user=request.user,
+        )
+        return Response(payload, status=http_code)
+
+    @action(detail=False, methods=["post"], url_path="close-center")
+    def close_center(self, request):
+        from omr.services.scan_center_close_service import close_center_scanning
+
+        data = request.data or {}
+        exam_id, center_id = data.get("exam_id"), data.get("center_id")
+        exam = Exam.objects.filter(pk=exam_id, is_deleted=False).first() if str(exam_id or "").isdigit() else None
+        if not exam or not str(center_id or "").isdigit():
+            return Response({"success": False, "message": "يرجى تحديد الاختبار والمركز بشكل صالح."}, status=status.HTTP_400_BAD_REQUEST)
+        http_code, payload = close_center_scanning(
+            exam=exam, center_id=int(center_id), notes=str(data.get("notes") or ""), user=request.user
         )
         return Response(payload, status=http_code)
 

@@ -117,12 +117,18 @@
 
       <v-row dense class="align-center">
         <v-col cols="12" md="6">
-          <div class="pa-1">
+          <div class="pa-1 d-flex flex-column gap-2">
             <custom-check-box
               v-model="policy.require_manual_scan_approval"
               color="primary"
               :hide-details="true"
               label="إلزام الاعتماد اليدوي لإغلاق مسح كل مظروف (يبقى قيد المسح حتى تضغط «اعتماد المسح»)"
+            />
+            <custom-check-box
+              v-model="policy.require_sequential_envelope_approval"
+              color="secondary"
+              :hide-details="true"
+              label="تسلسل إلزامي لاعتماد المظاريف (لا يُعتمد مظروف 02 قبل اعتماد مظروف 01)"
             />
           </div>
         </v-col>
@@ -322,6 +328,7 @@ const policy = reactive({
   smart_review_skip_both_wrong: true,
   require_manual_scan_approval: true,
   scan_to_grading_scope: 'BY_ENVELOPE',
+  require_sequential_envelope_approval: false,
   wrong_answer_penalty: 0,
   blank_answer_penalty: 0,
   score_floor_mode: 'ALLOW_NEGATIVE',
@@ -340,6 +347,7 @@ const applyPolicyData = (p: Record<string, any>) => {
   policy.smart_review_skip_both_wrong = p.smart_review_skip_both_wrong !== false
   policy.require_manual_scan_approval = p.require_manual_scan_approval !== false
   policy.scan_to_grading_scope = p.scan_to_grading_scope || 'BY_ENVELOPE'
+  policy.require_sequential_envelope_approval = Boolean(p.require_sequential_envelope_approval)
   policy.wrong_answer_penalty = Number(p.wrong_answer_penalty ?? 0)
   policy.blank_answer_penalty = Number(p.blank_answer_penalty ?? 0)
   policy.score_floor_mode = p.score_floor_mode || 'ALLOW_NEGATIVE'

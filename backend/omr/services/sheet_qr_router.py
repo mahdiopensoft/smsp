@@ -37,11 +37,25 @@ def parse_sheet_qr_payload(raw_texts: list[str]) -> dict[str, str]:
     if not cleaned:
         return {"raw": "", "subject_code": "", "model_code": "", "seat_number": ""}
 
-    # 1. Pipe-separated official exam sheet format `{exam_code}|{model_code}|{seat_number}`
+    # 0. Envelope cover / summary report sheet (`ENV|{envelope_code}|CENTER|...`)
+    for text in cleaned:
+        if text.upper().startswith("ENV|"):
+            parts = [p.strip() for p in text.split("|") if p.strip()]
+            return {
+                "raw": text,
+                "exam_code": "",
+                "subject_code": "",
+                "model_code": "",
+                "seat_number": "",
+                "is_envelope_cover": "1",
+                "envelope_code": parts[1] if len(parts) > 1 else "",
+            }
+
+    # 1. Pipe-separated official exam sheet format `{exam_code}|{model_code}|{seat_number}` (3 parts only)
     for text in cleaned:
         if "|" in text:
             parts = [p.strip() for p in text.split("|") if p.strip()]
-            if len(parts) >= 3 and re.match(r"^[A-Za-z0-9-]+$", parts[-1]):
+            if len(parts) == 3 and re.match(r"^[A-Za-z0-9-]+$", parts[-1]):
                 return {
                     "raw": text,
                     "exam_code": parts[0],
@@ -90,25 +104,34 @@ def parse_sheet_qr_payload(raw_texts: list[str]) -> dict[str, str]:
 
 
 def decode_sheet_barcodes(gray: np.ndarray) -> list[str]:
-    """Run multi-pass QR/barcode decoding optimized for full-page OMR scans."""
+    """Run fast-first multi-pass QR/barcode decoding optimized for full-page OMR scans."""
     h, w = gray.shape[:2]
-    candidates = [gray]
-    if max(h, w) > 2200:
-        scale = 1800.0 / float(max(h, w))
-        candidates.append(cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA))
-    elif max(h, w) < 1100:
-        scale = 1500.0 / float(max(1, max(h, w)))
-        candidates.append(cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC))
-    candidates.append(cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 31, 11))
-
     all_found: list[str] = []
-    for img_pass in candidates:
-        hits = _decode_pass(img_pass)
-        for text in hits:
+
+    def _collect(img_pass: np.ndarray) -> bool:
+        for text in _decode_pass(img_pass):
             if text not in all_found:
                 all_found.append(text)
-        if any(SHEET_QR_RE.match(t) for t in all_found):
-            break
+        return any(
+            SHEET_QR_RE.match(t) or t.upper().startswith("ENV|") or ("|" in t and len(t.split("|")) == 3)
+            for t in all_found
+        )
+
+    # Fast pass 1: crisp scans read cleanly at 1400px (5-6x faster than full A4/A5)
+    if max(h, w) > 1500:
+        scale = 1400.0 / float(max(h, w))
+        if _collect(cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)):
+            return all_found
+
+    if _collect(gray):
+        return all_found
+
+    if max(h, w) < 1100:
+        scale = 1500.0 / float(max(1, max(h, w)))
+        if _collect(cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)):
+            return all_found
+
+    _collect(cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 31, 11))
     return all_found
 
 
@@ -210,6 +233,15 @@ def route_scanned_sheet(
             "detected_model_code": parsed["model_code"],
         }
     )
+
+    if parsed.get("is_envelope_cover"):
+        env_lbl = parsed.get("envelope_code") or ""
+        return {
+            **base,
+            "is_envelope_cover": True,
+            "reason": OMRQuarantineItem.Reason.BLANK_PAGE,
+            "details": f"صفحة غلاف/تقرير مظروف ({env_lbl}) — فُصلت تلقائياً وليست ورقة إجابة طالب.",
+        }
 
     if not parsed["seat_number"]:
         return {

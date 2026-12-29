@@ -200,7 +200,7 @@ const flatEnvelopes = computed(() => {
     for (const d of g.directorates || []) {
       for (const c of d.centers || []) {
         for (const env of c.envelopes || []) {
-          out.push({ ...env, exam_center_name: c.name })
+          out.push({ ...env, governorate_name: g.name, directorate_name: d.name, exam_center_name: c.name })
         }
       }
     }

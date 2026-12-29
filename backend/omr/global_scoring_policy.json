@@ -13,5 +13,6 @@
   "dominant_fill_delta": 0.2,
   "smart_review_skip_both_wrong": true,
   "require_manual_scan_approval": true,
-  "scan_to_grading_scope": "BY_ENVELOPE"
+  "scan_to_grading_scope": "BY_ENVELOPE",
+  "require_sequential_envelope_approval": false
 }
