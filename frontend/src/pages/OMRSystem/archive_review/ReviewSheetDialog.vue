@@ -2,89 +2,136 @@
   <custom-dialog
     :model-value="modelValue"
     :title="data ? `تدقيق الورقة — ${data.student_name || ''} (جلوس ${data.seat_number || ''})` : 'تدقيق الورقة'"
-    width="95vw"
+    width="96vw"
     height="92vh"
     @update:model-value="$emit('update:modelValue', $event)"
   >
-    <div v-if="loading" class="pa-3"><v-skeleton-loader type="article, table-row@8" /></div>
-    <div v-else-if="data" dir="rtl" class="d-flex flex-column gap-3">
+    <div v-if="loading && !data" class="pa-3"><v-skeleton-loader type="article, table-row@8" /></div>
+    <div v-else-if="data" dir="rtl" class="d-flex flex-column gap-3 review-shell" :class="{ 'is-switching': switching }">
+      <v-progress-linear v-if="switching" indeterminate color="primary" height="2" rounded />
+      <!-- شريط علوي مختصر ومنظّم -->
       <div class="d-flex flex-wrap align-center gap-3 rounded-xl border bg-surface px-3 py-2 text-caption">
-        <div>جلوس: <strong class="font-mono text-body-2">{{ data.seat_number }}</strong></div>
-        <div>النموذج: <strong class="font-mono">{{ data.model_code || '—' }}</strong></div>
-        <div>الدرجة: <strong class="font-mono text-body-2 text-primary">{{ data.total_score ?? '—' }} / {{ maxScore }}</strong></div>
+        <div>جلوس: <span class="font-mono font-weight-medium text-body-2 text-primary">{{ data.seat_number }}</span></div>
+        <span class="text-disabled">|</span>
+        <div>النموذج: <span class="font-mono font-weight-medium">{{ data.model_code || '—' }}</span></div>
+        <span class="text-disabled">|</span>
+        <div>الدرجة: <span class="font-mono font-weight-medium text-body-2 text-primary">{{ data.total_score ?? '—' }} من {{ maxScore }}</span></div>
         <v-chip size="small" :color="reviewCount > 0 ? 'warning' : 'success'" variant="tonal" label class="font-weight-medium">
           {{ reviewCount > 0 ? `${reviewCount} سؤال يحتاج تدقيق` : 'لا توجد أسئلة معلّقة' }}
         </v-chip>
         <v-spacer />
-        <v-tabs v-model="activeTab" density="compact" color="primary">
-          <v-tab value="questions">الأسئلة ({{ questions.length }})</v-tab>
-          <v-tab value="image">ورقة الفحص المؤشّرة</v-tab>
-          <v-tab value="audit">سجل التدقيق ({{ auditLogs.length }})</v-tab>
-        </v-tabs>
+        <div v-if="hasPrev || hasNext" class="d-flex align-center gap-1">
+          <v-btn size="x-small" variant="outlined" prepend-icon="mdi-chevron-right" :disabled="!hasPrev" @click="$emit('prev')">السابقة</v-btn>
+          <span v-if="positionLabel" class="font-mono text-caption text-medium-emphasis px-1">{{ positionLabel }}</span>
+          <v-btn size="x-small" variant="outlined" append-icon="mdi-chevron-left" :disabled="!hasNext" @click="$emit('next')">التالية</v-btn>
+        </div>
       </div>
 
-      <template v-if="activeTab === 'questions'">
-        <div class="d-flex align-center gap-2 flex-wrap">
-          <v-chip v-for="f in filterTabs" :key="f.key" size="small" :color="qFilter === f.key ? f.color : 'default'" :variant="qFilter === f.key ? 'flat' : 'tonal'" label class="cursor-pointer font-weight-medium" @click="qFilter = f.key">
-            {{ f.label }} ({{ f.count }})
-          </v-chip>
-        </div>
-        <custom-data-table v-bind="{ items: tableItems, getData: onTableQuery, headers: qHeaders, loading: false }" :hasFilter="false" :log="false" :restore="false">
-          <template #item-slot="{ item, key }">
-            <template v-if="key === 'question_number'"><span class="font-mono font-weight-medium">{{ item.question_number }}</span></template>
-            <template v-else-if="key === 'correct_choice'"><span class="font-mono text-success font-weight-medium">{{ item.correct_choice || '—' }}</span></template>
-            <template v-else-if="key === 'marked_col'"><span class="font-mono text-caption">{{ displayMarked(item) }}</span></template>
-            <template v-else-if="key === 'state_col'"><span class="text-caption">{{ stateLabel(item.bubble_state) }}</span></template>
-            <template v-else-if="key === 'decision_col'">
-              <v-chip size="x-small" :color="item.needs_review ? 'warning' : item.is_correct ? 'success' : 'error'" variant="tonal" label class="font-weight-medium">
-                {{ item.needs_review ? 'يحتاج تدقيق' : item.is_correct ? 'صحيحة' : item.bubble_state === 'empty' ? 'فارغ' : 'خاطئة' }}
-              </v-chip>
-            </template>
-            <template v-else-if="key === 'score_col'"><span class="font-mono">{{ item.marks_awarded }} / {{ item.assigned_weight }}</span></template>
-            <template v-else-if="key === 'action_col'">
-              <v-btn size="x-small" :color="item.needs_review ? 'warning' : 'primary'" variant="tonal" prepend-icon="mdi-pencil-outline" @click="openResolve(item)">حسم</v-btn>
-            </template>
-          </template>
-        </custom-data-table>
-      </template>
+      <!-- تقسيم نظيف إلى نصفين: يمين (الأسئلة / سجل التدقيق) + يسار (الورقة الممسوحة دائماً ظاهرة) -->
+      <v-row dense class="flex-grow-1 review-split">
+        <v-col cols="12" lg="6" class="d-flex flex-column">
+          <div class="rounded-xl border bg-surface pa-3 d-flex flex-column flex-grow-1 pane-card">
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-2">
+              <v-tabs v-model="activeTab" density="compact" color="primary" class="pane-tabs">
+                <v-tab value="questions">الأسئلة ({{ questions.length }})</v-tab>
+                <v-tab value="audit">سجل التدقيق ({{ auditLogs.length }})</v-tab>
+              </v-tabs>
+              <div v-if="activeTab === 'questions'" class="d-flex align-center gap-1 flex-wrap">
+                <v-chip v-for="f in filterTabs" :key="f.key" size="x-small" :color="qFilter === f.key ? f.color : 'default'" :variant="qFilter === f.key ? 'flat' : 'tonal'" label class="cursor-pointer font-weight-medium" @click="qFilter = f.key">
+                  {{ f.label }} ({{ f.count }})
+                </v-chip>
+              </div>
+            </div>
 
-      <div v-else-if="activeTab === 'image'" class="d-flex flex-column gap-2">
-        <div class="d-flex align-center justify-space-between">
-          <v-btn-toggle v-model="imgMode" density="compact" mandatory variant="outlined" color="primary">
-            <v-btn value="annotated" size="x-small">الورقة المؤشّرة</v-btn>
-            <v-btn value="original" size="x-small">الأصلية الخام</v-btn>
-          </v-btn-toggle>
-          <div class="d-flex align-center gap-1">
-            <v-btn icon size="x-small" variant="tonal" @click="zoom = Math.max(0.75, +(zoom - 0.25).toFixed(2))"><v-icon size="16">mdi-minus</v-icon></v-btn>
-            <span class="font-mono text-caption">{{ Math.round(zoom * 100) }}%</span>
-            <v-btn icon size="x-small" variant="tonal" @click="zoom = Math.min(2.5, +(zoom + 0.25).toFixed(2))"><v-icon size="16">mdi-plus</v-icon></v-btn>
+            <div class="pane-scroll">
+              <custom-data-table
+                v-if="activeTab === 'questions'"
+                v-bind="{ items: tableItems, getData: onTableQuery, headers: qHeaders, loading: false }"
+                :hasFilter="false"
+                :actions="false"
+                :log="false"
+                :restore="false"
+              >
+                <template #item-slot="{ item, key }">
+                  <template v-if="key === 'question_number'"><span class="font-mono font-weight-medium">{{ item.question_number }}</span></template>
+                  <template v-else-if="key === 'correct_choice'"><span class="font-mono text-success font-weight-medium">{{ displayCorrect(item) }}</span></template>
+                  <template v-else-if="key === 'marked_col'"><span class="font-mono text-caption">{{ displayMarked(item) }}</span></template>
+                  <template v-else-if="key === 'state_col'"><span class="text-caption">{{ detailStateLabel(item) }}</span></template>
+                  <template v-else-if="key === 'decision_col'">
+                    <v-chip size="x-small" :color="item.needs_review ? 'warning' : item.is_correct ? 'success' : 'error'" variant="tonal" label class="font-weight-medium text-no-wrap">
+                      {{ item.needs_review ? 'يحتاج تدقيق' : item.is_correct ? 'صحيحة' : item.bubble_state === 'empty' ? 'فارغ' : 'خاطئة' }}
+                    </v-chip>
+                  </template>
+                  <template v-else-if="key === 'score_col'"><span class="text-caption font-weight-medium text-no-wrap">{{ item.marks_awarded }} من {{ item.assigned_weight }}</span></template>
+                  <template v-else-if="key === 'action_col'">
+                    <v-btn size="x-small" :color="item.needs_review ? 'warning' : 'primary'" variant="tonal" prepend-icon="mdi-pencil-outline" @click="openResolve(item)">حسم</v-btn>
+                  </template>
+                </template>
+              </custom-data-table>
+
+              <custom-data-table
+                v-else
+                v-bind="{ items: auditTableItems, getData: async () => auditTableItems, headers: auditHeaders, loading: false }"
+                :hasFilter="false"
+                :actions="false"
+                :search="false"
+                :log="false"
+                :restore="false"
+              >
+                <template #item-slot="{ item, key }">
+                  <template v-if="key === 'question_number'"><span class="font-mono">س{{ item.question_number }}</span></template>
+                  <template v-else-if="key === 'change'"><span class="font-mono text-caption">{{ item.before?.final_marked_choice || 'فارغ' }} ← {{ item.after?.final_marked_choice || 'فارغ' }} ({{ item.before?.marks_awarded ?? 0 }} ← {{ item.after?.marks_awarded ?? 0 }})</span></template>
+                  <template v-else-if="key === 'created_at'"><span class="font-mono text-caption">{{ formatDate(item.created_at) }}</span></template>
+                </template>
+              </custom-data-table>
+            </div>
           </div>
-        </div>
-        <div class="border rounded-xl pa-2 text-center" style="max-height: 62vh; overflow: auto; background: #f8fafc;">
-          <v-progress-circular v-if="imgLoading" indeterminate color="primary" class="my-12" />
-          <img v-else-if="currentImgUrl" :src="currentImgUrl" :style="{ maxWidth: '100%', transform: `scale(${zoom})`, transformOrigin: 'top center' }" />
-          <div v-else class="text-caption text-medium-emphasis py-10">تعذر تحميل الصورة.</div>
-        </div>
-      </div>
+        </v-col>
 
-      <custom-data-table v-else v-bind="{ items: auditTableItems, getData: async () => auditTableItems, headers: auditHeaders, loading: false }" :hasFilter="false" :log="false" :restore="false">
-        <template #item-slot="{ item, key }">
-          <template v-if="key === 'question_number'"><span class="font-mono">س{{ item.question_number }}</span></template>
-          <template v-else-if="key === 'change'"><span class="font-mono text-caption">{{ item.before?.final_marked_choice || 'فارغ' }} ← {{ item.after?.final_marked_choice || 'فارغ' }} ({{ item.before?.marks_awarded ?? 0 }} ← {{ item.after?.marks_awarded ?? 0 }})</span></template>
-          <template v-else-if="key === 'created_at'"><span class="font-mono text-caption">{{ formatDate(item.created_at) }}</span></template>
-        </template>
-      </custom-data-table>
-
-      <div v-if="reviewCount > 0" class="rounded-lg border border-success bg-green-lighten-5 pa-2 d-flex align-center justify-space-between flex-wrap gap-2">
-        <custom-check-box v-model="confirmChecked" color="success" label="أقرّ بفحص الأسئلة المعلّقة وأوافق على اعتماد النتيجة الحالية للورقة." :hide-details="true" />
-        <v-btn color="success" variant="flat" size="small" :disabled="!confirmChecked || saving" :loading="saving" prepend-icon="mdi-check-all" @click="confirmWholeSheet">
-          اعتماد مراجعة الورقة بالكامل
-        </v-btn>
-      </div>
+        <v-col cols="12" lg="6" class="d-flex flex-column">
+          <div class="rounded-xl border bg-surface pa-3 d-flex flex-column flex-grow-1 pane-card">
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-2">
+              <v-btn-toggle v-model="imgMode" density="compact" mandatory variant="outlined" color="primary">
+                <v-btn value="annotated" size="x-small">الورقة المؤشّرة</v-btn>
+                <v-btn value="original" size="x-small">الأصلية الخام</v-btn>
+              </v-btn-toggle>
+              <div class="d-flex align-center gap-1">
+                <v-btn icon size="x-small" variant="tonal" title="تصغير" @click="zoom = Math.max(0.75, +(zoom - 0.25).toFixed(2))"><v-icon size="16">mdi-minus</v-icon></v-btn>
+                <span class="font-mono text-caption px-1">{{ Math.round(zoom * 100) }}%</span>
+                <v-btn icon size="x-small" variant="tonal" title="تكبير" @click="zoom = Math.min(2.5, +(zoom + 0.25).toFixed(2))"><v-icon size="16">mdi-plus</v-icon></v-btn>
+                <v-btn size="x-small" variant="text" @click="zoom = 1">إعادة</v-btn>
+              </div>
+            </div>
+            <div class="pane-scroll border rounded-lg pa-2 text-center sheet-canvas">
+              <v-progress-circular v-if="imgLoading" indeterminate color="primary" class="my-12" />
+              <img v-else-if="currentImgUrl" :src="currentImgUrl" :style="{ width: `${zoom * 100}%`, maxWidth: 'none', height: 'auto', display: 'block', margin: '0 auto' }" />
+              <div v-else class="text-caption text-medium-emphasis py-10">تعذر تحميل صورة الورقة.</div>
+            </div>
+            <div class="d-flex flex-wrap align-center justify-center gap-3 pt-2 text-caption text-medium-emphasis">
+              <span><span class="leg-dot" style="background:#16a02e"></span>صحيحة</span>
+              <span><span class="leg-dot" style="background:#dc2626"></span>خاطئة (X)</span>
+              <span><span class="leg-dot" style="background:#7c3aed"></span>تظليل مزدوج</span>
+              <span><span class="leg-dot" style="background:#ea580c"></span>نصف مظلّلة</span>
+              <span><span class="leg-dot" style="background:#c026d3"></span>مشطوب (X)</span>
+              <span><span class="leg-dot" style="background:#1e8296"></span>أثر مسح</span>
+            </div>
+          </div>
+        </v-col>
+      </v-row>
     </div>
 
     <template #actions>
-      <div class="d-flex justify-end w-100"><custom-btn type="cancel" variant="outlined" label="إغلاق" :click="() => $emit('update:modelValue', false)" /></div>
+      <div dir="rtl" class="d-flex align-center justify-space-between flex-wrap gap-3 w-100">
+        <div v-if="data && !switching && reviewCount > 0" class="d-flex align-center gap-3 flex-wrap">
+          <custom-check-box v-model="confirmChecked" color="success" label="أقرّ بفحص الأسئلة المعلّقة وأوافق على اعتماد نتيجة الورقة." :hide-details="true" />
+          <v-btn color="success" variant="flat" size="small" :disabled="!confirmChecked || saving" :loading="saving" prepend-icon="mdi-check-all" @click="confirmWholeSheet">
+            اعتماد مراجعة الورقة بالكامل
+          </v-btn>
+        </div>
+        <span v-else-if="data && !switching" class="text-caption text-success font-weight-medium">لا توجد أسئلة معلّقة في هذه الورقة.</span>
+        <span v-else />
+        <custom-btn type="cancel" variant="outlined" label="إغلاق" :click="() => $emit('update:modelValue', false)" />
+      </div>
     </template>
   </custom-dialog>
 
@@ -111,47 +158,54 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   submissionId: { type: [Number, String], default: null },
   reasonChoices: { type: Array, default: () => [] },
+  hasPrev: { type: Boolean, default: false },
+  hasNext: { type: Boolean, default: false },
+  positionLabel: { type: String, default: '' },
 })
-const emit = defineEmits(['update:modelValue', 'updated'])
+const emit = defineEmits(['update:modelValue', 'updated', 'prev', 'next'])
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
 
-const loading = ref(false); const saving = ref(false); const data = ref(null); const auditLogs = ref([])
-const activeTab = ref('questions'); const qFilter = ref('review'); const page = ref(1); const pageSize = ref(10)
+const loading = ref(false); const switching = ref(false); const saving = ref(false); const data = ref(null); const auditLogs = ref([])
+let loadSeq = 0
+const activeTab = ref('questions'); const qFilter = ref('review'); const search = ref(''); const page = ref(1); const pageSize = ref(10)
 const imgMode = ref('annotated'); const imgLoading = ref(false); const zoom = ref(1)
 const annUrl = ref(''); const origUrl = ref(''); const confirmChecked = ref(false)
 const resolveOpen = ref(false); const resolveTarget = ref(null); const resolveChoice = ref('EMPTY'); const resolveReason = ref('OTHER'); const resolveNote = ref('')
 
 const qHeaders = [
-  { title: 'السؤال', key: 'question_number', sortable: false, align: 'center', width: '75px' },
-  { title: 'النموذجية', key: 'correct_choice', sortable: false, align: 'center', width: '90px' },
-  { title: 'تظليل الطالب', key: 'marked_col', sortable: false, align: 'center', width: '160px' },
-  { title: 'الحالة', key: 'state_col', sortable: false, align: 'center', width: '165px' },
-  { title: 'النتيجة', key: 'decision_col', sortable: false, align: 'center', width: '125px' },
-  { title: 'الدرجة', key: 'score_col', sortable: false, align: 'center', width: '90px' },
-  { title: 'قرار', key: 'action_col', sortable: false, align: 'center', width: '95px' },
+  { title: 'س', key: 'question_number', sortable: false, align: 'center', width: '56px' },
+  { title: 'النموذجية', key: 'correct_choice', sortable: false, align: 'center', width: '78px' },
+  { title: 'الطالب', key: 'marked_col', sortable: false, align: 'center', width: '110px' },
+  { title: 'الحالة', key: 'state_col', sortable: false, align: 'center', width: '125px' },
+  { title: 'النتيجة', key: 'decision_col', sortable: false, align: 'center', width: '98px' },
+  { title: 'الدرجة', key: 'score_col', sortable: false, align: 'center', width: '70px' },
+  { title: 'قرار', key: 'action_col', sortable: false, align: 'center', width: '80px' },
 ]
 const auditHeaders = [
-  { title: 'السؤال', key: 'question_number', sortable: false, align: 'center', width: '80px' },
-  { title: 'المراجع', key: 'reviewer_name', sortable: false, width: '140px' },
-  { title: 'السبب', key: 'reason_label', sortable: false, width: '220px' },
-  { title: 'التغيير', key: 'change', sortable: false, width: '200px' },
-  { title: 'ملاحظات', key: 'reason_text', sortable: false },
-  { title: 'الوقت', key: 'created_at', sortable: false, width: '140px' },
+  { title: 'السؤال', key: 'question_number', sortable: false, align: 'center', width: '70px' },
+  { title: 'المراجع', key: 'reviewer_name', sortable: false, width: '120px' },
+  { title: 'السبب', key: 'reason_label', sortable: false, width: '160px' },
+  { title: 'التغيير', key: 'change', sortable: false, width: '170px' },
+  { title: 'الوقت', key: 'created_at', sortable: false, width: '130px' },
 ]
 
 const questions = computed(() => data.value?.questions || [])
 const reviewCount = computed(() => questions.value.filter((q) => q.needs_review).length)
 const maxScore = computed(() => questions.value.reduce((s, q) => s + Number(q.assigned_weight || 0), 0))
 const filterTabs = computed(() => [
-  { key: 'review', label: 'تحتاج تدقيق', color: 'warning', count: reviewCount.value },
+  { key: 'review', label: 'معلّقة', color: 'warning', count: reviewCount.value },
   { key: 'multiple', label: 'مزدوج', color: 'orange', count: questions.value.filter((q) => q.bubble_state === 'multiple').length },
   { key: 'all', label: 'الكل', color: 'primary', count: questions.value.length },
 ])
 const filteredQuestions = computed(() => {
-  if (qFilter.value === 'review') return questions.value.filter((q) => q.needs_review)
-  if (qFilter.value === 'multiple') return questions.value.filter((q) => q.bubble_state === 'multiple')
-  return questions.value
+  const sq = (search.value || '').trim()
+  return questions.value.filter((q) => {
+    if (qFilter.value === 'review' && !q.needs_review) return false
+    if (qFilter.value === 'multiple' && q.bubble_state !== 'multiple') return false
+    if (sq && !String(q.question_number).includes(sq)) return false
+    return true
+  })
 })
 const tableItems = computed(() => {
   const all = filteredQuestions.value; const total = all.length
@@ -160,46 +214,100 @@ const tableItems = computed(() => {
   return { results: all.slice((curPage - 1) * pageSize.value, curPage * pageSize.value), count: total, pagination: { count: total, total, num_pages: numPages, current_page: curPage } }
 })
 const auditTableItems = computed(() => ({ results: auditLogs.value, count: auditLogs.value.length, pagination: { count: auditLogs.value.length, total: auditLogs.value.length, num_pages: 1, current_page: 1 } }))
-const onTableQuery = async (req) => { const q = req?.params || req || {}; if (q.page_size) pageSize.value = Number(q.page_size) || 10; if (q.page) page.value = Number(q.page) || 1; return tableItems.value }
+const onTableQuery = async (req) => {
+  const q = req?.params || req || {}
+  if (Object.prototype.hasOwnProperty.call(q, 'search')) search.value = String(q.search || '')
+  if (q.page_size) pageSize.value = Number(q.page_size) || 10
+  if (q.page) page.value = Number(q.page) || 1
+  return tableItems.value
+}
 const currentImgUrl = computed(() => (imgMode.value === 'annotated' ? annUrl.value : origUrl.value))
-const choiceOptions = computed(() => {
-  const tf = Boolean(resolveTarget.value?.is_true_false)
-  return tf
+const choiceOptions = computed(() => (
+  resolveTarget.value?.is_true_false
     ? [{ title: 'صح', value: 'صح' }, { title: 'خطأ', value: 'خطأ' }, { title: 'فارغ / ملغي (0)', value: 'EMPTY' }]
     : [{ title: '1', value: '1' }, { title: '2', value: '2' }, { title: '3', value: '3' }, { title: '4', value: '4' }, { title: 'فارغ / ملغي (0)', value: 'EMPTY' }]
-})
+))
 
-const displayMarked = (q) => (!q?.marked_choice ? (q?.bubble_state === 'empty' ? 'فارغ' : '—') : q.bubble_state === 'half_filled' ? `${q.marked_choice} (نصف مظللة)` : q.bubble_state === 'crossed' ? `${q.marked_choice} (مشطوب)` : q.marked_choice)
-const stateLabel = (st) => ({ single: 'مظلّلة', filled: 'مظلّلة', multiple: 'تظليل مزدوج', ambiguous: 'تعارض / تدقيق', empty: 'دائرة فارغة', half_filled: 'نصف مظلّلة / جزئي', crossed: 'مشطوب / علامة غير معتمدة', erased: 'أثر مسح بالممحاة' }[st] || st || '—')
+const displayCorrect = (q) => {
+  const c = String(q?.correct_choice || '').trim().toUpperCase()
+  if (!c) return '—'
+  if (q?.is_true_false) return ({ A: 'صح', B: 'خطأ', T: 'صح', F: 'خطأ', TRUE: 'صح', FALSE: 'خطأ', '1': 'صح', '2': 'خطأ' }[c] || q.correct_choice)
+  return ({ A: '1', B: '2', C: '3', D: '4', E: '5' }[c] || q.correct_choice)
+}
+const displayMarked = (q) => (!q?.marked_choice ? (q?.bubble_state === 'empty' ? 'فارغ' : '—') : q.bubble_state === 'half_filled' ? `${q.marked_choice} (نصف)` : q.bubble_state === 'crossed' ? `${q.marked_choice} (مشطوب)` : q.marked_choice)
+const detailStateLabel = (q) => {
+  const st = q?.bubble_state
+  if (st === 'multiple') {
+    if (q?.is_true_false && Number(q.marks_awarded || 0) === 0) return 'تظليل مزدوج (صح/خطأ · صفر)'
+    if (Number(q.marks_awarded || 0) > 0 && Number(q.marks_awarded || 0) < Number(q.assigned_weight || 1)) return 'تظليل مزدوج (50% جزئية)'
+    if (Number(q.marks_awarded || 0) === 0) return 'تظليل مزدوج (كلاهما خطأ)'
+    return 'تظليل مزدوج'
+  }
+  return ({ single: 'مظلّلة', filled: 'مظلّلة', ambiguous: 'تعارض / تدقيق', empty: 'فارغة', half_filled: 'نصف مظلّلة', crossed: 'مشطوب', erased: 'أثر مسح' }[st] || st || '—')
+}
 const formatDate = (iso) => (iso ? String(iso).slice(0, 16).replace('T', ' ') : '—')
 const revokeImgs = () => { if (annUrl.value) URL.revokeObjectURL(annUrl.value); if (origUrl.value) URL.revokeObjectURL(origUrl.value); annUrl.value = ''; origUrl.value = '' }
 
-const loadAll = async () => {
-  if (!props.submissionId) return
-  loading.value = true; confirmChecked.value = false; page.value = 1; revokeImgs()
-  try {
-    const [dResp, aResp] = await Promise.all([
-      api.get('/api/omr/archive-grading/submission-details/', { params: { submission_id: props.submissionId } }),
-      api.get('/api/omr/archive-review/audit-logs/', { params: { submission_id: props.submissionId } }),
-    ])
-    data.value = dResp.data; auditLogs.value = aResp.data?.results || []
-    if (!questions.value.some((q) => q.needs_review)) qFilter.value = 'all'
-  } catch (err) {
-    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر تحميل بيانات الورقة.' })
-  } finally { loading.value = false }
-}
 const ensureImg = async () => {
-  if (!props.submissionId || activeTab.value !== 'image') return
+  if (!props.submissionId || !props.modelValue) return
+  const seq = loadSeq
   const needAnn = imgMode.value === 'annotated' && !annUrl.value
   const needOrig = imgMode.value === 'original' && !origUrl.value
   if (!needAnn && !needOrig) return
   imgLoading.value = true
   try {
-    if (needAnn) { const r = await api.get('/api/omr/archive-grading/annotated-preview/', { params: { submission_id: props.submissionId }, responseType: 'blob' }); annUrl.value = URL.createObjectURL(new Blob([r.data])) }
-    if (needOrig) { const r = await api.get('/api/omr/scan-archive/file-preview/', { params: { kind: 'archived', id: props.submissionId }, responseType: 'blob' }); origUrl.value = URL.createObjectURL(new Blob([r.data])) }
-  } catch (err) { console.warn('Image load failed:', err) } finally { imgLoading.value = false }
+    if (needAnn) {
+      const r = await api.get('/api/omr/archive-grading/annotated-preview/', { params: { submission_id: props.submissionId }, responseType: 'blob' })
+      if (seq === loadSeq) annUrl.value = URL.createObjectURL(new Blob([r.data]))
+    }
+    if (needOrig) {
+      const r = await api.get('/api/omr/scan-archive/file-preview/', { params: { kind: 'archived', id: props.submissionId }, responseType: 'blob' })
+      if (seq === loadSeq) origUrl.value = URL.createObjectURL(new Blob([r.data]))
+    }
+  } catch (err) { console.warn('Image load failed:', err) } finally { if (seq === loadSeq) imgLoading.value = false }
 }
-const openResolve = (q) => { resolveTarget.value = q; resolveChoice.value = q.correct_choice ? (q.is_true_false ? (q.correct_choice === 'A' ? 'صح' : 'خطأ') : q.marked_choice || 'EMPTY') : 'EMPTY'; resolveReason.value = 'MULTIPLE_RESOLVED'; resolveNote.value = ''; resolveOpen.value = true }
+const loadAll = async () => {
+  if (!props.submissionId) return
+  const seq = ++loadSeq
+  const hasPrevData = Boolean(data.value)
+  if (hasPrevData) switching.value = true
+  else loading.value = true
+  confirmChecked.value = false
+  const targetId = props.submissionId
+  const fetchMode = imgMode.value
+  try {
+    const imgReq = fetchMode === 'annotated'
+      ? api.get('/api/omr/archive-grading/annotated-preview/', { params: { submission_id: targetId }, responseType: 'blob' }).catch(() => null)
+      : api.get('/api/omr/scan-archive/file-preview/', { params: { kind: 'archived', id: targetId }, responseType: 'blob' }).catch(() => null)
+    const [dResp, aResp, iResp] = await Promise.all([
+      api.get('/api/omr/archive-grading/submission-details/', { params: { submission_id: targetId } }),
+      api.get('/api/omr/archive-review/audit-logs/', { params: { submission_id: targetId } }),
+      imgReq,
+    ])
+    if (seq !== loadSeq) return
+    const nextUrl = iResp?.data ? URL.createObjectURL(new Blob([iResp.data])) : ''
+    revokeImgs()
+    if (fetchMode === 'annotated') annUrl.value = nextUrl
+    else origUrl.value = nextUrl
+    data.value = dResp.data
+    auditLogs.value = aResp.data?.results || []
+    page.value = 1
+    search.value = ''
+    qFilter.value = questions.value.some((q) => q.needs_review) ? 'review' : 'all'
+  } catch (err) {
+    if (seq === loadSeq) showAlert('errorData', { message: err?.response?.data?.message || 'تعذر تحميل بيانات الورقة.' })
+  } finally {
+    if (seq === loadSeq) { loading.value = false; switching.value = false }
+  }
+}
+const openResolve = (q) => {
+  const validSingle = ['1', '2', '3', '4', 'صح', 'خطأ'].includes(String(q.marked_choice || '')) && q.bubble_state !== 'multiple'
+  resolveTarget.value = q
+  resolveChoice.value = validSingle ? String(q.marked_choice) : 'EMPTY'
+  resolveReason.value = q.bubble_state === 'multiple' ? 'MULTIPLE_RESOLVED' : 'OTHER'
+  resolveNote.value = ''
+  resolveOpen.value = true
+}
 const submitResolve = async () => {
   if (!resolveTarget.value) return
   saving.value = true
@@ -218,8 +326,19 @@ const confirmWholeSheet = async () => {
   } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر اعتماد الورقة.' }) } finally { saving.value = false }
 }
 
-watch([activeTab, imgMode], ensureImg)
-watch(qFilter, () => { page.value = 1 })
-watch(() => [props.modelValue, props.submissionId], ([open]) => { if (open) { activeTab.value = 'questions'; qFilter.value = 'review'; zoom.value = 1; loadAll() } else revokeImgs() })
+watch(imgMode, ensureImg)
+watch([qFilter, search], () => { page.value = 1 })
+watch(() => [props.modelValue, props.submissionId], ([open]) => { if (open) { activeTab.value = 'questions'; zoom.value = 1; loadAll() } else { loadSeq++; data.value = null; revokeImgs() } })
 onBeforeUnmount(revokeImgs)
 </script>
+
+<style scoped>
+.review-shell { height: 100%; min-height: 0; transition: opacity 0.15s ease; }
+.review-shell.is-switching { opacity: 0.72; }
+.review-split { min-height: 0; }
+.pane-card { min-height: 540px; max-height: 70vh; }
+.pane-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.sheet-canvas { background: #f8fafc; }
+.pane-tabs :deep(.v-tab) { font-size: 0.8rem; min-width: auto; padding: 0 12px; }
+.leg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-left: 4px; vertical-align: middle; }
+</style>

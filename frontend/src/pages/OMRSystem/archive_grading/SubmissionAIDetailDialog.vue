@@ -49,18 +49,16 @@
 
       <!-- تبويب 1: جدول الأسئلة -->
       <div v-if="activeTab === 'questions'">
-        <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-2">
-          <div class="d-flex align-center gap-1 flex-wrap">
-            <v-chip v-for="f in filterTabs" :key="f.key" size="small" :color="qFilter === f.key ? f.color : 'default'" :variant="qFilter === f.key ? 'flat' : 'tonal'" label class="cursor-pointer font-weight-medium" @click="qFilter = f.key">
-              {{ f.label }} ({{ f.count }})
-            </v-chip>
-          </div>
-          <v-text-field v-model="search" label="ابحث برقم السؤال" prepend-inner-icon="mdi-magnify" variant="outlined" density="compact" clearable hide-details style="max-width: 190px;" />
+        <div class="d-flex align-center gap-1 flex-wrap mb-2">
+          <v-chip v-for="f in filterTabs" :key="f.key" size="small" :color="qFilter === f.key ? f.color : 'default'" :variant="qFilter === f.key ? 'flat' : 'tonal'" label class="cursor-pointer font-weight-medium" @click="qFilter = f.key">
+            {{ f.label }} ({{ f.count }})
+          </v-chip>
         </div>
         <div class="table-scroll">
           <custom-data-table
             v-bind="{ items: tableItems, getData: onTableQuery, headers: qHeaders, loading: false }"
             :hasFilter="false"
+            :actions="false"
             :log="false"
             :restore="false"
           >
@@ -74,7 +72,7 @@
                 </v-chip>
               </template>
               <template v-else-if="key === 'correct_choice'">
-                <span class="font-mono font-weight-medium text-success">{{ item.correct_choice || '—' }}</span>
+                <span class="font-mono font-weight-medium text-success">{{ displayCorrect(item) }}</span>
               </template>
               <template v-else-if="key === 'marked_col'">
                 <span class="font-mono font-weight-medium" :class="choiceClass(item)">{{ displayMarked(item) }}</span>
@@ -88,7 +86,7 @@
                 </v-chip>
               </template>
               <template v-else-if="key === 'score_col'">
-                <span class="font-mono font-weight-medium">{{ item.marks_awarded }} / {{ item.assigned_weight }}</span>
+                <span class="text-caption font-weight-medium text-no-wrap">{{ item.marks_awarded }} من {{ item.assigned_weight }}</span>
               </template>
               <template v-else-if="key === 'conf_col'">
                 <span class="font-mono text-caption">{{ item.confidence !== null ? `${item.confidence}%` : '—' }}</span>
@@ -273,11 +271,18 @@ const tableItems = computed(() => {
 })
 const onTableQuery = async (req) => {
   const q = req?.params || req || {}
+  if (Object.prototype.hasOwnProperty.call(q, 'search')) search.value = String(q.search || '')
   if (q.page_size) pageSize.value = Math.max(1, Number(q.page_size) || 10)
   if (q.page) page.value = Math.max(1, Number(q.page) || 1)
   return tableItems.value
 }
 watch([qFilter, search], () => { page.value = 1 })
+const displayCorrect = (q) => {
+  const c = String(q?.correct_choice || '').trim().toUpperCase()
+  if (!c) return '—'
+  if (q?.is_true_false) return ({ A: 'صح', B: 'خطأ', T: 'صح', F: 'خطأ', TRUE: 'صح', FALSE: 'خطأ', '1': 'صح', '2': 'خطأ' }[c] || q.correct_choice)
+  return ({ A: '1', B: '2', C: '3', D: '4', E: '5' }[c] || q.correct_choice)
+}
 const displayMarked = (q) => {
   if (!q?.marked_choice) return q?.bubble_state === 'empty' ? 'فارغ' : '—'
   if (q.bubble_state === 'half_filled') return `${q.marked_choice} (نصف مظللة)`

@@ -43,21 +43,12 @@
               {{ activeFilterLabel }}
             </v-chip>
           </div>
-          <v-text-field
-            v-model="search"
-            label="بحث برمز المظروف أو المركز"
-            prepend-inner-icon="mdi-magnify"
-            variant="outlined"
-            density="compact"
-            clearable
-            hide-details
-            style="max-width: 260px;"
-          />
         </div>
 
         <custom-data-table
           v-bind="{ items: tableItems, getData: onTableQuery, headers, loading: loadingEnvelopes }"
           :hasFilter="false"
+          :actions="false"
           :log="false"
           :restore="false"
         >
@@ -185,6 +176,7 @@ const tableItems = computed(() => {
 })
 const onTableQuery = async (req) => {
   const q = req?.params || req || {}
+  if (Object.prototype.hasOwnProperty.call(q, 'search')) search.value = String(q.search || '')
   if (q.page_size) pageSize.value = Math.max(1, Number(q.page_size) || 10)
   if (q.page) page.value = Math.max(1, Number(q.page) || 1)
   return tableItems.value

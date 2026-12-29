@@ -21,6 +21,7 @@ COL_WRONG = (38, 38, 220)       # red
 COL_MULTIPLE = (237, 58, 124)   # purple
 COL_HALF = (12, 88, 234)        # orange
 COL_CROSSED = (211, 38, 192)    # magenta
+COL_ERASED = (150, 130, 30)     # muted teal/gray
 COL_EMPTY_DOT = (180, 140, 70)  # subtle blue-gray
 COL_MARKED_NO_KEY = (210, 120, 25)  # blue for marked bubble when no answer key exists
 
@@ -52,6 +53,7 @@ def draw_annotated_sheet_jpeg(
     q_results: dict[int, Any],
     *,
     prealigned_img: np.ndarray | None = None,
+    ai_results_map: dict[int, dict[str, str]] | None = None,
 ) -> bytes | None:
     """Draw AI bubble decisions & policy rings on any image aligned to template manifest `mat`."""
     paper_w = float(mat.get("page_width_mm") or 210.0)
@@ -93,6 +95,7 @@ def draw_annotated_sheet_jpeg(
                 if float(ch_v or 0) >= 0.55:
                     marked_set.add(str(ch_k).strip())
 
+        q_ai_map = (ai_results_map or {}).get(qid) or {}
         for ch in mq.get("choices") or []:
             ch_lbl = str(ch.get("choice") or "").strip()
             br = ch.get("bubble_region") or {}
@@ -104,15 +107,18 @@ def draw_annotated_sheet_jpeg(
             is_conf_high = float(confs.get(ch_lbl, 0) or 0) >= 0.55
             norm_corr = _norm_lbl(correct_choice)
             norm_ch = _norm_lbl(ch_lbl)
+            b_cls = str(q_ai_map.get(ch_lbl) or "").lower()
 
-            if state == "multiple" and (is_marked or is_conf_high):
-                cv2.circle(canvas, (cx, cy), rad + 1, COL_MULTIPLE, 2)
-            elif state == "crossed" and is_marked:
+            if b_cls in ("crossed", "crossed_out", "scribbled", "invalid") or (state == "crossed" and is_marked):
                 cv2.rectangle(canvas, (cx - rad, cy - rad), (cx + rad, cy + rad), COL_CROSSED, 2)
                 cv2.line(canvas, (cx - rad, cy - rad), (cx + rad, cy + rad), COL_CROSSED, 1)
                 cv2.line(canvas, (cx + rad, cy - rad), (cx - rad, cy + rad), COL_CROSSED, 1)
-            elif state == "half_filled" and (is_marked or is_conf_high):
+            elif b_cls in ("erased", "smudged"):
+                cv2.circle(canvas, (cx, cy), rad + 1, COL_ERASED, 1)
+            elif b_cls in ("half_filled", "partial") or (state == "half_filled" and (is_marked or is_conf_high)):
                 cv2.circle(canvas, (cx, cy), rad + 1, COL_HALF, 2)
+            elif state == "multiple" and (is_marked or is_conf_high or b_cls == "filled"):
+                cv2.circle(canvas, (cx, cy), rad + 1, COL_MULTIPLE, 2)
             elif is_marked:
                 if is_correct is True:
                     cv2.circle(canvas, (cx, cy), rad + 1, COL_CORRECT, 2)
@@ -161,7 +167,15 @@ def render_submission_annotated_jpeg(submission: Submission) -> bytes | None:
         if latest_sr
         else {}
     )
-    return draw_annotated_sheet_jpeg(img, mat, dpi, q_results)
+    ai_results_map: dict[int, dict[str, str]] = {}
+    raw_omr = submission.omr_result
+    raw_q_list = raw_omr if isinstance(raw_omr, list) else (raw_omr.get("questions") if isinstance(raw_omr, dict) else [])
+    for q_item in raw_q_list or []:
+        if isinstance(q_item, dict) and isinstance(q_item.get("ai_results"), dict):
+            qn = int(q_item.get("question_number") or q_item.get("question_id") or 0)
+            if qn > 0:
+                ai_results_map[qn] = {str(k).strip(): str(v).strip() for k, v in q_item["ai_results"].items()}
+    return draw_annotated_sheet_jpeg(img, mat, dpi, q_results, ai_results_map=ai_results_map)
 
 
 def _norm_lbl(val: Any) -> str:
