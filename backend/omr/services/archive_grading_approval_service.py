@@ -139,9 +139,8 @@ def approve_envelope_grading(*, envelope_id: int, user: Any, notes: str = "") ->
 
 
 def approve_center_grading(*, exam: Exam, center_id: int, user: Any, notes: str = "") -> tuple[int, dict[str, Any]]:
-    """Atomically approve all remaining `graded` envelopes of a center in one exam."""
-    authed = user if (user and getattr(user, "is_authenticated", False)) else None
-    clean_notes = (notes or "").strip()[:1000]
+    """Confirm center grading approval only after every envelope inside it is already `grading_approved`."""
+    _ = (user, notes)
     envs = _center_envelopes(exam, center_id)
     if not envs:
         return 404, {"success": False, "code": "CENTER_EMPTY", "message": "لا توجد مظاريف لهذا المركز في هذا الاختبار."}
@@ -153,46 +152,27 @@ def approve_center_grading(*, exam: Exam, center_id: int, user: Any, notes: str 
             .filter(id__in=env_ids, is_deleted=False)
             .order_by("global_sequence", "envelope_number", "id")
         )
-        pending_approval = [e for e in locked if e.status != ExamPrintEnvelope.Status.GRADING_APPROVED]
-        if not pending_approval:
-            return 409, {"success": False, "code": "CENTER_ALREADY_APPROVED", "message": "جميع مظاريف هذا المركز معتمدة للتدقيق بالفعل."}
-
-        blockers: list[str] = []
-        for env in pending_approval:
-            cnt = _envelope_counts(env)
-            ok, reason = evaluate_envelope_approval_gate(
-                env,
-                archived_pending=cnt["archived"],
-                failed_count=cnt["failed"],
-                graded_total=cnt["graded"],
-                quarantine_pending=cnt["quarantine"],
-            )
-            if not ok:
-                blockers.append(f"{env.envelope_code}: {reason}")
-        if blockers:
+        not_approved = [e for e in locked if e.status != ExamPrintEnvelope.Status.GRADING_APPROVED]
+        if not_approved:
+            codes = "، ".join(e.envelope_code for e in not_approved[:5])
             return 400, {
                 "success": False,
-                "code": "CENTER_APPROVAL_BLOCKED",
-                "message": "لا يمكن اعتماد المركز قبل استكمال جميع مظاريفه: " + " | ".join(blockers[:5]),
-                "blockers": blockers,
+                "code": "ENVELOPES_NOT_APPROVED",
+                "message": (
+                    f"لا يمكن اعتماد المركز قبل اعتماد جميع المظاريف داخله أولاً "
+                    f"({len(locked) - len(not_approved)}/{len(locked)} معتمد). المظاريف المتبقية: {codes}"
+                ),
+                "approved_count": len(locked) - len(not_approved),
+                "total_count": len(locked),
+                "remaining_codes": [e.envelope_code for e in not_approved],
             }
-
-        now = timezone.now()
-        approved_codes: list[str] = []
-        for env in pending_approval:
-            env.status = ExamPrintEnvelope.Status.GRADING_APPROVED
-            env.grading_approved_at = now
-            env.grading_approved_by = authed
-            env.grading_approval_notes = clean_notes
-            env.save(update_fields=["status", "grading_approved_at", "grading_approved_by", "grading_approval_notes"])
-            approved_codes.append(env.envelope_code)
 
     return 200, {
         "success": True,
         "exam_id": exam.id,
         "center_id": int(center_id),
-        "approved_count": len(approved_codes),
+        "approved_count": len(env_ids),
         "center_total_count": len(env_ids),
-        "approved_codes": approved_codes,
-        "message": f"تم اعتماد تصحيح المركز بالكامل ({len(env_ids)}/{len(env_ids)} مظروف) وإحالته للمراجعة والتدقيق.",
+        "approved_codes": [e.envelope_code for e in envs],
+        "message": f"تم تأكيد اعتماد تصحيح المركز بالكامل ({len(env_ids)}/{len(env_ids)} مظروف) وهو مُحال للمراجعة والتدقيق.",
     }

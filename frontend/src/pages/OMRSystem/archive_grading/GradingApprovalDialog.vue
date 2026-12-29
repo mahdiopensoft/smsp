@@ -52,6 +52,15 @@
         hide-details
         placeholder="مثال: تمت مراجعة عينة الأوراق والحالات المعلقة وجاهز للتدقيق."
       />
+
+      <div class="rounded-lg border border-success bg-green-lighten-5 pa-2">
+        <custom-check-box
+          v-model="confirmed"
+          color="success"
+          :label="confirmLabel"
+          :hide-details="true"
+        />
+      </div>
     </div>
 
     <template #actions>
@@ -61,6 +70,7 @@
           color="success"
           variant="flat"
           prepend-icon="mdi-check-decagram-outline"
+          :disabled="!confirmed || submitting"
           :loading="submitting"
           @click="confirmApproval"
         >
@@ -88,9 +98,15 @@ const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
 
 const notes = ref('')
+const confirmed = ref(false)
 const submitting = ref(false)
 const dialogTitle = computed(() =>
   props.mode === 'center' ? 'اعتماد تصحيح المركز وإحالته للتدقيق' : 'تأكيد اعتماد تصحيح المظروف'
+)
+const confirmLabel = computed(() =>
+  props.mode === 'center'
+    ? 'أقرّ بأن جميع مظاريف هذا المركز معتمدة وأوافق على تأكيد اعتماد المركز وإحالته للمراجعة والتدقيق.'
+    : 'أقرّ بمراجعة نتائج هذا المظروف وأوافق على اعتماده وإقفال إعادة التصحيح.'
 )
 
 const confirmApproval = async () => {
@@ -117,5 +133,5 @@ const confirmApproval = async () => {
   }
 }
 
-watch(() => props.modelValue, (open) => { if (open) notes.value = '' })
+watch(() => props.modelValue, (open) => { if (open) { notes.value = ''; confirmed.value = false } })
 </script>

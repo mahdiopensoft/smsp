@@ -185,6 +185,7 @@ const loadDetails = async () => {
   if (!props.submissionId) return
   loading.value = true; data.value = null; revokeAll(); activeTab.value = 'questions'; zoom.value = 1; search.value = ''
   qFilter.value = props.initialFilter || 'all'
+  page.value = 1
   try {
     const resp = await api.get('/api/omr/archive-grading/submission-details/', { params: { submission_id: props.submissionId } })
     data.value = resp.data
@@ -255,12 +256,28 @@ const qHeaders = [
   { title: 'الدرجة', key: 'score_col', sortable: false, align: 'center', width: '95px' },
   { title: 'ثقة الذكاء الاصطناعي', key: 'conf_col', sortable: false, align: 'center', width: '130px' },
 ]
-const tableItems = computed(() => ({
-  results: filteredQuestions.value,
-  count: filteredQuestions.value.length,
-  pagination: { count: filteredQuestions.value.length, total: filteredQuestions.value.length, num_pages: 1, current_page: 1 },
-}))
-const onTableQuery = async () => tableItems.value
+const page = ref(1)
+const pageSize = ref(10)
+const tableItems = computed(() => {
+  const all = filteredQuestions.value
+  const total = all.length
+  const numPages = Math.max(1, Math.ceil(total / pageSize.value))
+  const curPage = Math.min(Math.max(1, page.value), numPages)
+  const start = (curPage - 1) * pageSize.value
+  const slice = all.slice(start, start + pageSize.value)
+  return {
+    results: slice,
+    count: total,
+    pagination: { count: total, total, num_pages: numPages, current_page: curPage },
+  }
+})
+const onTableQuery = async (req) => {
+  const q = req?.params || req || {}
+  if (q.page_size) pageSize.value = Math.max(1, Number(q.page_size) || 10)
+  if (q.page) page.value = Math.max(1, Number(q.page) || 1)
+  return tableItems.value
+}
+watch([qFilter, search], () => { page.value = 1 })
 const displayMarked = (q) => {
   if (!q?.marked_choice) return q?.bubble_state === 'empty' ? 'فارغ' : '—'
   if (q.bubble_state === 'half_filled') return `${q.marked_choice} (نصف مظللة)`

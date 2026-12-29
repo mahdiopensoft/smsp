@@ -68,12 +68,14 @@
           <v-btn
             v-if="centerApprovalTarget"
             size="small"
-            variant="flat"
-            color="success"
+            :variant="centerApprovalTarget.ready ? 'flat' : 'tonal'"
+            :color="centerApprovalTarget.ready ? 'success' : 'secondary'"
+            :disabled="!centerApprovalTarget.ready"
+            :title="centerApprovalTarget.ready ? 'تأكيد اعتماد المركز بالكامل' : 'يجب اعتماد جميع مظاريف المركز أولاً قبل اعتماد المركز'"
             prepend-icon="mdi-check-decagram-outline"
             @click="openCenterApproval"
           >
-            اعتماد المركز للتدقيق ({{ centerApprovalTarget.approved_count }}/{{ centerApprovalTarget.total_count }})
+            {{ centerApprovalTarget.ready ? `اعتماد المركز للتدقيق (${centerApprovalTarget.approved_count}/${centerApprovalTarget.total_count})` : `اعتماد المظاريف أولاً (${centerApprovalTarget.approved_count}/${centerApprovalTarget.total_count})` }}
           </v-btn>
           <v-select
             v-model="engineMode"
@@ -283,11 +285,10 @@ const visibleRows = computed(() => {
 })
 const centerApprovalTarget = computed(() => {
   const cids = Array.from(new Set(rows.value.map((r) => r.center_id).filter(Boolean)))
-  if (cids.length !== 1) return null
+  if (cids.length !== 1 || !rows.value.length) return null
   const envList = rows.value
-  const pending = envList.filter((r) => r.status !== 'grading_approved')
-  if (!pending.length || pending.some((r) => !r.can_approve_grading)) return null
-  return { center_id: cids[0], center_name: envList[0].center_name, approved_count: envList.length - pending.length, total_count: envList.length }
+  const approvedCnt = envList.filter((r) => r.status === 'grading_approved').length
+  return { center_id: cids[0], center_name: envList[0].center_name, approved_count: approvedCnt, total_count: envList.length, ready: approvedCnt === envList.length }
 })
 const selectableIds = computed(() => visibleRows.value.filter((r) => r.status !== 'grading_approved' && !(r.status === 'graded' && r.failed_count === 0)).map((r) => r.id))
 const allSelected = computed(() => selectableIds.value.length > 0 && selectableIds.value.every((id) => selectedIds.value.includes(id)))

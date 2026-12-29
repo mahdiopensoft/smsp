@@ -11,5 +11,7 @@
   "half_filled_policy": "FLAG_REVIEW",
   "dominant_fill_enabled": false,
   "dominant_fill_delta": 0.2,
-  "smart_review_skip_both_wrong": true
+  "smart_review_skip_both_wrong": true,
+  "require_manual_scan_approval": true,
+  "scan_to_grading_scope": "BY_ENVELOPE"
 }
