@@ -175,9 +175,17 @@ def run_parallel_scan_extraction(
 
     t_sub = time.perf_counter()
     backend_dir = str(Path(__file__).resolve().parents[2])
-    env = {**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "CUDA_VISIBLE_DEVICES": ""}
+    worker_script = str(Path(__file__).resolve().with_name("scan_parallel_worker.py"))
+    existing_pp = os.environ.get("PYTHONPATH")
+    env = {
+        **os.environ,
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "CUDA_VISIBLE_DEVICES": "",
+        "PYTHONPATH": backend_dir + (os.pathsep + existing_pp if existing_pp else ""),
+    }
     proc = subprocess.run(
-        [sys.executable, "-m", "omr.services.scan_parallel_worker", str(spec_path), str(out_path)],
+        [sys.executable, worker_script, str(spec_path), str(out_path)],
         cwd=backend_dir,
         env=env,
         capture_output=True,

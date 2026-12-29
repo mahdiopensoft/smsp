@@ -36,6 +36,18 @@ _G_LONG_MM = 210.0
 _G_DEFAULT_DPI = 220
 
 
+def _init_prep_worker(base_mat: dict[str, Any], long_mm: float, default_dpi: int) -> None:
+    """Initialize CPU prep globals inside Windows `spawn` workers without importing CUDA."""
+    global _G_ENGINE, _G_BASE_MAT, _G_LONG_MM, _G_DEFAULT_DPI
+    from omr.providers.opencv_omr import OpenCVOMREngine
+
+    cv2.setNumThreads(1)
+    _G_ENGINE = OpenCVOMREngine()
+    _G_BASE_MAT = base_mat
+    _G_LONG_MM = long_mm
+    _G_DEFAULT_DPI = default_dpi
+
+
 def _prep_one_worker(task: tuple[int, str, str]) -> dict[str, Any]:
     """Run SHA-256 check, decode, fiducial alignment, and bubble cropping in a GIL-free OS process."""
     sub_id, path_str, expected_sha = task
@@ -127,18 +139,23 @@ def execute_worker_spec(spec: dict[str, Any]) -> dict[str, Any]:
     paper_size = str(base_mat.get("paper_size", "A5")).upper()
     long_mm = 297.0 if "A4" in paper_size else 210.0
 
-    # 1. Start GIL-free fork CPU pool BEFORE importing/initializing CUDA!
+    # 1. Start GIL-free CPU pool BEFORE importing/initializing CUDA!
     global _G_ENGINE, _G_BASE_MAT, _G_LONG_MM, _G_DEFAULT_DPI
-    local_engine = OpenCVOMREngine()
-    _G_ENGINE = local_engine
-    _G_BASE_MAT = base_mat
-    _G_LONG_MM = long_mm
-    _G_DEFAULT_DPI = dpi
-    cv2.setNumThreads(1)
-    close_old_connections()
-
-    fork_ctx = mp.get_context("fork")
-    pool = fork_ctx.Pool(processes=cpu_workers)
+    if hasattr(os, "fork"):
+        _G_ENGINE = OpenCVOMREngine()
+        _G_BASE_MAT = base_mat
+        _G_LONG_MM = long_mm
+        _G_DEFAULT_DPI = dpi
+        cv2.setNumThreads(1)
+        close_old_connections()
+        pool = mp.get_context("fork").Pool(processes=cpu_workers)
+    else:
+        close_old_connections()
+        pool = mp.get_context("spawn").Pool(
+            processes=cpu_workers,
+            initializer=_init_prep_worker,
+            initargs=(base_mat, long_mm, dpi),
+        )
 
     # 2. NOW initialize CUDA/GPU safely in the parent worker process ONLY!
     from omr.providers.ai_verification import get_ai_verifier

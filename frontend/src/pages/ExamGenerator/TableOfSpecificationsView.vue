@@ -249,7 +249,7 @@
       :title="isEditing ? 'تعديل جدول المواصفات' : 'بناء جدول مواصفات جديد'"
       subTitle="تحديد النطاق الأكاديمي وتوزيع الأوزان النسبية للوحدات ومستويات بلوم (%)"
     >
-      <div class="tos-dialog-body">
+      <div :key="formRenderKey" class="tos-dialog-body">
         <!-- Sector Selector -->
         <v-btn-toggle
           v-model="formData.institution_type"
@@ -299,10 +299,10 @@
 
             <!-- Institute Hierarchy -->
             <template v-if="formData.institution_type === 'institute'">
-              <auto-list v-model="formInstituteField" name="InstituteField" placeholder="المجال المهني" cols="4" :add="false" @update:model-value="() => { formInstituteEducationSystem = null; formInstituteSpecialization = null; formInstituteCurriculum = null; formData.instituteSubject = null; matrixRows = []; }" />
-              <auto-list v-model="formInstituteEducationSystem" name="InstituteEducationSystem" :param="formInstituteField" placeholder="نظام التعليم" cols="4" :add="false" :disabled="!formInstituteField" @update:model-value="() => { formInstituteSpecialization = null; formInstituteCurriculum = null; formData.instituteSubject = null; matrixRows = []; }" />
-              <auto-list v-model="formInstituteSpecialization" name="InstituteSpecialization" :param="formInstituteSpecParam" placeholder="التخصص المهني" cols="4" :add="false" :disabled="!formInstituteEducationSystem" @update:model-value="() => { formInstituteCurriculum = null; formData.instituteSubject = null; matrixRows = []; }" />
-              <auto-list v-model="formInstituteCurriculum" name="InstituteCurriculum" :param="formInstituteSpecialization" placeholder="الخطة الدراسية" cols="6" :add="false" :disabled="!formInstituteSpecialization" @update:model-value="() => { formData.instituteSubject = null; matrixRows = []; }" />
+              <auto-list v-model="formInstituteField" name="InstituteField" placeholder="المجال المهني" cols="4" :add="false" @update:model-value="() => { if (!isLoadingEdit) { formInstituteEducationSystem = null; formInstituteSpecialization = null; formInstituteCurriculum = null; formData.instituteSubject = null; matrixRows = []; } }" />
+              <auto-list v-model="formInstituteEducationSystem" name="InstituteEducationSystem" :param="formInstituteField" placeholder="نظام التعليم" cols="4" :add="false" :disabled="!formInstituteField" @update:model-value="() => { if (!isLoadingEdit) { formInstituteSpecialization = null; formInstituteCurriculum = null; formData.instituteSubject = null; matrixRows = []; } }" />
+              <auto-list v-model="formInstituteSpecialization" name="InstituteSpecialization" :param="formInstituteSpecParam" placeholder="التخصص المهني" cols="4" :add="false" :disabled="!formInstituteEducationSystem" @update:model-value="() => { if (!isLoadingEdit) { formInstituteCurriculum = null; formData.instituteSubject = null; matrixRows = []; } }" />
+              <auto-list v-model="formInstituteCurriculum" name="InstituteCurriculum" :param="formInstituteSpecialization" placeholder="الخطة الدراسية" cols="6" :add="false" :disabled="!formInstituteSpecialization" @update:model-value="() => { if (!isLoadingEdit) { formData.instituteSubject = null; matrixRows = []; } }" />
               <auto-list v-model="formData.instituteSubject" name="InstituteSubject" :param="formInstituteCurriculum" placeholder="المادة التدريبية للمعهد *" cols="6" :add="false" :disabled="!formInstituteCurriculum" @update:model-value="onInstituteSubjectSelected" />
             </template>
           </v-row>
@@ -513,6 +513,7 @@ export default {
       tosToDelete: null,
       isEditing: false,
       isLoadingEdit: false,
+      formRenderKey: 0,
       loadingUnits: false,
       unitsRequestSeq: 0,
       bloomKeys: ['remember', 'understand', 'apply', 'analyze', 'evaluate', 'create'],
@@ -734,17 +735,20 @@ export default {
     },
 
     onFormStageChange() {
+      if (this.isLoadingEdit) return
       this.formClassTrack = null
       this.formData.subject = null
       this.matrixRows = []
     },
 
     onFormClassTrackChange() {
+      if (this.isLoadingEdit) return
       this.formData.subject = null
       this.matrixRows = []
     },
 
     onFormInstitutionTypeToggle() {
+      if (this.isLoadingEdit) return
       this.formData.subject = null
       this.formData.semesterSubject = null
       this.formData.instituteSubject = null
@@ -893,6 +897,7 @@ export default {
 
     openNewTOSDialog() {
       this.isEditing = false
+      this.isLoadingEdit = false
       this.formData = { id: null, name: '', institution_type: 'school', subject: null, semesterSubject: null, instituteSubject: null, total_questions_count: 30, total_marks: 100.0 }
       this.formStage = null
       this.formClassTrack = null
@@ -904,61 +909,55 @@ export default {
       this.formInstituteSpecialization = null
       this.formInstituteCurriculum = null
       this.matrixRows = []
+      this.formRenderKey += 1
       this.formDialog = true
     },
 
-    async editTOS(tos) {
+    editTOS(tos) {
       this.isEditing = true
       this.isLoadingEdit = true
       const instType = tos.institution_type || 'school'
 
-      // Reset parent params first so AutoList param watchers see oldVal=null when re-populating
-      this.formStage = null
-      this.formClassTrack = null
-      this.formCollege = null
-      this.formDepartment = null
-      this.formSpecialization = null
-      this.formInstituteField = null
-      this.formInstituteEducationSystem = null
-      this.formInstituteSpecialization = null
-      this.formInstituteCurriculum = null
+      // Populate all parent & child values BEFORE mounting AutoLists (via formRenderKey)
+      // so AutoList onMounted initializes lastSerializedParam to the final param and never emits null resets.
+      this.formStage = instType === 'school' ? (tos.stage_id ?? null) : null
+      this.formClassTrack = instType === 'school' ? (tos.class_track_id ?? null) : null
+      this.formCollege = instType === 'university' ? (tos.college_id ?? null) : null
+      this.formDepartment = instType === 'university' ? (tos.department_id ?? null) : null
+      this.formSpecialization = instType === 'university' ? (tos.specialization_id ?? null) : null
+      this.formInstituteField = instType === 'institute' ? (tos.institute_field_id ?? null) : null
+      this.formInstituteEducationSystem = instType === 'institute' ? (tos.institute_education_system_id ?? null) : null
+      this.formInstituteSpecialization = instType === 'institute' ? (tos.institute_specialization_id ?? null) : null
+      this.formInstituteCurriculum = instType === 'institute' ? (tos.institute_curriculum_id ?? null) : null
 
       this.formData = {
         id: tos.id,
         name: tos.name,
         institution_type: instType,
-        subject: instType === 'school' ? (tos.school_subject_id || tos.subject) : tos.subject,
-        semesterSubject: null,
-        instituteSubject: null,
+        subject: instType === 'school' ? (tos.school_subject_id || tos.subject || null) : (tos.subject || null),
+        semesterSubject: instType === 'university' ? (tos.semester_subject || null) : null,
+        instituteSubject: instType === 'institute' ? (tos.institute_subject_id || tos.subject || null) : null,
         total_questions_count: tos.total_questions_count,
         total_marks: tos.total_marks,
       }
-      this.matrixRows = JSON.parse(JSON.stringify(tos.matrix_data || []))
+      this.matrixRows = (tos.matrix_data || []).map((row) => ({
+        ...row,
+        weights: {
+          remember: 0,
+          understand: 0,
+          apply: 0,
+          analyze: 0,
+          evaluate: 0,
+          create: 0,
+          ...(row.weights || {}),
+        },
+      }))
+
+      this.formRenderKey += 1
       this.formDialog = true
-
-      await this.$nextTick()
-
-      if (instType === 'university') {
-        this.formCollege = tos.college_id || null
-        this.formDepartment = tos.department_id || null
-        this.formSpecialization = tos.specialization_id || null
-        await this.$nextTick()
-        this.formData.semesterSubject = tos.semester_subject || null
-      } else if (instType === 'school') {
-        this.formStage = tos.stage_id || null
-        this.formClassTrack = tos.class_track_id || null
-        await this.$nextTick()
-        this.formData.subject = tos.school_subject_id || tos.subject || null
-      } else if (instType === 'institute') {
-        this.formInstituteField = tos.institute_field_id || null
-        this.formInstituteEducationSystem = tos.institute_education_system_id || null
-        this.formInstituteSpecialization = tos.institute_specialization_id || null
-        this.formInstituteCurriculum = tos.institute_curriculum_id || null
-        await this.$nextTick()
-        this.formData.instituteSubject = tos.institute_subject_id || tos.subject || null
-      }
-
-      this.isLoadingEdit = false
+      this.$nextTick(() => {
+        this.isLoadingEdit = false
+      })
     },
 
     async saveTOS() {

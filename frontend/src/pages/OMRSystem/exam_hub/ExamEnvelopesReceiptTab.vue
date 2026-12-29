@@ -357,6 +357,12 @@ const onLabelFileSelected = (ev) => {
   if (file) scanLabelImageFile(file)
 }
 
+const focusBarcodeSafely = () => {
+  if (receiptDialog.value || cameraDialog.value || typeof document === 'undefined') return
+  if (document.querySelector('.universal-dialog') || document.querySelectorAll('.v-overlay--active').length > 1) return
+  barcodeInputRef.value?.focus?.()
+}
+
 const submitReceipt = async () => {
   if (!selectedEnvelope.value || !props.activeExam?.id) return
   savingReceipt.value = true
@@ -376,7 +382,7 @@ const submitReceipt = async () => {
     receiptDialog.value = false
     await fetchEnvelopes()
     emit('updated')
-    nextTick(() => barcodeInputRef.value?.focus?.())
+    nextTick(focusBarcodeSafely)
   } catch (err) {
     showAlert('errorData', { message: err?.response?.data?.message || 'تعذر تسجيل استلام المظروف.' })
   } finally {
@@ -387,6 +393,6 @@ const submitReceipt = async () => {
 watch(() => [props.activeExam?.id, props.centerId], fetchEnvelopes)
 onMounted(() => {
   fetchEnvelopes()
-  nextTick(() => barcodeInputRef.value?.focus?.())
+  nextTick(focusBarcodeSafely)
 })
 </script>
