@@ -77,9 +77,11 @@
       </div>
     </v-alert>
 
-    <!-- ═══════════════════════════════════════════════════════ -->
+    <div v-if="activeStep === null && loading" class="rounded-2xl border bg-surface pa-4 mb-4 overflow-hidden">
+      <v-skeleton-loader type="table-heading, table-row-divider@5" class="bg-transparent" />
+    </div>
+
     <!-- STEP 1: DYNAMIC PRINT & ENVELOPE SETTINGS FOR THIS EXAM -->
-    <!-- ═══════════════════════════════════════════════════════ -->
     <div v-show="activeStep === 1">
       <div class="preset-step-shell">
         <div class="preset-section-body">
@@ -287,7 +289,7 @@
           <template v-slot:item-slot="{ item, key, index }">
             <template v-if="key === 'numbering'">
               <div class="d-flex justify-center align-center">
-                <span class="font-mono font-weight-bold text-caption text-medium-emphasis">{{ ((planPagination?.current_page || 1) - 1) * (planPagination?.page_size || 15) + (index ?? 0) + 1 }}</span>
+                <span class="font-mono font-weight-bold text-caption text-medium-emphasis">{{ ((planPagination?.current_page || 1) - 1) * (planPagination?.page_size || 10) + (index ?? 0) + 1 }}</span>
               </div>
             </template>
             <template v-else-if="key === 'examCenterName'">
@@ -384,7 +386,7 @@
             label="المركز الامتحاني"
             icon="office-building-marker-outline"
             :add="false"
-            @update:model-value="applyStage3Filters"
+            @update:model-value="onCenterFilterChange"
           />
           <auto-list
             v-model="filterStatus"
@@ -394,7 +396,7 @@
             label="حالة الطباعة"
             icon="filter-variant"
             :add="false"
-            @update:model-value="applyStage3Filters"
+            @update:model-value="onStatusFilterChange"
           />
           <v-col v-if="hasActiveStage3Filters" cols="auto" class="mb-4">
             <custom-btn
@@ -442,7 +444,7 @@
         />
       </div>
       <div
-        v-else-if="hasActiveStage3Filters"
+        v-else-if="stage3LoadedMode === 'envelopes'"
         class="rounded-xl border border-primary bg-white pa-3 mb-4 d-flex align-center justify-space-between flex-wrap gap-3"
       >
         <div class="d-flex align-center gap-2 flex-wrap">
@@ -485,17 +487,22 @@
           class="bg-transparent"
         >
           <template #header-actions>
-            <custom-btn type="show" label="الطابعات" icon="mdi-cog-outline" variant="tonal" color="secondary" :click="() => { printersDialogOpen = true }" />
-            <custom-btn type="show" :label="`أغلفة الأسئلة ${activeScopeLabel}`" icon="mdi-file-document-multiple-outline" variant="tonal" color="primary" :disabled="!(summary.totalEnvelopes || stage3Envelopes.length)" :click="() => printFilteredEnvelopeLabels('A3_COVER')" />
-            <custom-btn type="show" :label="`مظاريف الإجابة ${activeScopeLabel}`" icon="mdi-email-outline" variant="tonal" color="primary" :disabled="!(summary.totalEnvelopes || stage3Envelopes.length)" :click="() => printFilteredEnvelopeLabels('ANSWER_ENV')" />
-            <custom-btn v-if="filterCenterId" type="show" label="كشف تسليم المركز" icon="mdi-clipboard-list-outline" variant="tonal" color="primary" :click="printSelectedCenterManifest" />
-            <custom-btn type="show" :label="`طباعة مباشرة / سريعة ${activeScopeLabel}`" icon="mdi-printer-wireless" color="success" variant="tonal" :disabled="!(summary.totalEnvelopes || stage3Envelopes.length)" :click="openFilteredDirectPrint" />
-            <custom-btn type="add" :label="`الطباعة المتتابعة ${activeScopeLabel}`" icon="mdi-play-circle-outline" color="primary" :disabled="!(summary.totalEnvelopes || stage3Envelopes.length)" :click="startGuidedPrint" />
+            <ActivePrintJobsStrip ref="activeJobsStripRef" :exam-id="exam?.id" @open-job="openExistingDirectPrintJob" />
+            <Stage3PrintActionsMenu
+              :scope-label="activeScopeLabel"
+              :disabled="!(summary.totalEnvelopes || stage3Envelopes.length)"
+              :show-center-manifest="Boolean(filterCenterId)"
+              @direct-print="openFilteredDirectPrint"
+              @guided-print="startGuidedPrint"
+              @print-covers="() => printFilteredEnvelopeLabels('A3_COVER')"
+              @print-answer-envelopes="() => printFilteredEnvelopeLabels('ANSWER_ENV')"
+              @print-center-manifest="printSelectedCenterManifest"
+            />
           </template>
           <template v-slot:item-slot="{ item, key, index }">
             <template v-if="key === 'numbering'">
               <div class="d-flex justify-center align-center">
-                <span class="font-mono font-weight-bold text-caption text-medium-emphasis">{{ ((stage3Pagination?.current_page || 1) - 1) * (stage3Pagination?.page_size || 15) + (index ?? 0) + 1 }}</span>
+                <span class="font-mono font-weight-bold text-caption text-medium-emphasis">{{ ((stage3Pagination?.current_page || 1) - 1) * (stage3Pagination?.page_size || 10) + (index ?? 0) + 1 }}</span>
               </div>
             </template>
 
@@ -696,8 +703,9 @@
       :envelope="directPrintEnvelope"
       :scope-filters="directPrintFilters"
       :initial-track="directPrintInitialTrack"
+      :initial-job-id="directPrintInitialJobId"
       @open-printers="printersDialogOpen = true"
-      @job-updated="refreshSummaryOnly"
+      @job-updated="onDirectJobUpdated"
       @job-confirmed="onDirectJobConfirmed"
     />
 
@@ -1097,17 +1105,14 @@ import { examsService } from '@/services/examsService'
 import EnvelopePacketPrintDialog from './EnvelopePacketPrintDialog.vue'
 import EnvelopeOfficialDocsDialog from './EnvelopeOfficialDocsDialog.vue'
 import DirectCenterPrintDialog from './DirectCenterPrintDialog.vue'
+import ActivePrintJobsStrip from './ActivePrintJobsStrip.vue'
+import Stage3PrintActionsMenu from './Stage3PrintActionsMenu.vue'
 import PrinterDevicesDialog from './print_settings/PrinterDevicesDialog.vue'
 
 export default {
   name: 'ExamPrintEnvelopesWorkspace',
 
-  components: {
-    EnvelopePacketPrintDialog,
-    EnvelopeOfficialDocsDialog,
-    DirectCenterPrintDialog,
-    PrinterDevicesDialog,
-  },
+  components: { EnvelopePacketPrintDialog, EnvelopeOfficialDocsDialog, DirectCenterPrintDialog, ActivePrintJobsStrip, Stage3PrintActionsMenu, PrinterDevicesDialog },
 
   props: {
     exam: { type: Object, required: true },
@@ -1118,11 +1123,11 @@ export default {
 
   data() {
     return {
-      loading: false,
+      loading: true,
       stage3Loading: false,
       savingSettings: false,
       generating: false,
-      activeStep: 2,
+      activeStep: null,
       hasExamOverride: false,
       availableProfiles: [],
       selectedPresetId: null,
@@ -1152,11 +1157,12 @@ export default {
       geoFacets: { governorates: [], directorates: [], centers: [] },
       // Step 2 server-paginated state (Centers Overview)
       envelopes: [],
-      planPagination: { count: 0, num_pages: 1, current_page: 1, page_size: 15 },
+      planPagination: { count: 0, num_pages: 1, current_page: 1, page_size: 10 },
       // Step 3 nationwide server-paginated & filtered state (Centers by default -> Envelopes when filtered)
       stage3Envelopes: [],
       stage3LoadedMode: 'centers',
-      stage3Pagination: { count: 0, num_pages: 1, current_page: 1, page_size: 15 },
+      stage3ShowEnvelopes: false,
+      stage3Pagination: { count: 0, num_pages: 1, current_page: 1, page_size: 10 },
       reprintEnvelopePool: [],
       filterGovId: null,
       filterDirId: null,
@@ -1177,6 +1183,7 @@ export default {
       directPrintEnvelope: null,
       directPrintFilters: {},
       directPrintInitialTrack: 'questions',
+      directPrintInitialJobId: null,
       // Official Ministerial Documents Dialog (Labels, Separators, Center Manifest)
       officialDocsDialog: false,
       officialDocsMode: 'single_label',
@@ -1436,13 +1443,11 @@ export default {
     },
 
     hasActiveStage3Filters() {
-      return Boolean(
-        this.filterGovId
-        || this.filterDirId
-        || this.filterCenterId
-        || (this.filterStatus && this.filterStatus !== 'all')
-        || (this.filterSearch && this.filterSearch.trim())
-      )
+      return Boolean(this.filterGovId || this.filterDirId || this.filterCenterId || (this.filterStatus && this.filterStatus !== 'all') || (this.filterSearch && this.filterSearch.trim()))
+    },
+
+    desiredStage3ViewMode() {
+      return (this.stage3ShowEnvelopes || this.filterStatus === 'all_envelopes') ? 'envelopes' : 'centers'
     },
 
     envelopeSelectOptions() {
@@ -1674,9 +1679,9 @@ export default {
     switchWorkflowStep(stepNum) {
       this.activeStep = stepNum
       if (stepNum === 2 && this.exam?.id && (this.summary?.totalEnvelopes || 0) > 0) {
-        this.getPlanTableData({ params: { page: this.planPagination.current_page || 1, page_size: this.planPagination.page_size || 15 } })
+        this.getPlanTableData({ params: { page: this.planPagination.current_page || 1, page_size: this.planPagination.page_size || 10 } })
       } else if (stepNum === 3 && this.exam?.id && (this.summary?.totalEnvelopes || 0) > 0) {
-        this.fetchStage3Envelopes({ params: { page: this.stage3Pagination.current_page || 1, page_size: this.stage3Pagination.page_size || 15 } })
+        this.fetchStage3Envelopes({ params: { page: this.stage3Pagination.current_page || 1, page_size: this.stage3Pagination.page_size || 10 } })
       }
     },
 
@@ -1684,7 +1689,7 @@ export default {
       if (!this.exam?.id) return this.planTableItems
       const p = tableArg?.params || {}
       const page = p.page || this.planPagination.current_page || 1
-      const pageSize = p.page_size || p.perPage || this.planPagination.page_size || 15
+      const pageSize = p.page_size || p.perPage || this.planPagination.page_size || 10
       const search = (p.search || '').trim()
       if (this.loading && !search && Number(page) === 1) return this.planTableItems
       try {
@@ -1716,7 +1721,7 @@ export default {
         this.filterSearch = (this.$refs.stage3Table.params.search || '').trim()
       }
 
-      const viewMode = this.hasActiveStage3Filters ? 'envelopes' : 'centers'
+      const viewMode = this.desiredStage3ViewMode
       const modeChanged = viewMode !== this.stage3LoadedMode
       if (modeChanged) {
         this.stage3Envelopes = []
@@ -1732,7 +1737,7 @@ export default {
           this.$refs.stage3Table.params.page = 1
         }
       }
-      const pageSize = p.page_size || p.perPage || this.stage3Pagination.page_size || 15
+      const pageSize = p.page_size || p.perPage || this.stage3Pagination.page_size || 10
 
       this.stage3Loading = true
       try {
@@ -1783,26 +1788,23 @@ export default {
     onGovernorateFilterChange() {
       this.filterDirId = null
       this.filterCenterId = null
+      this.stage3ShowEnvelopes = false
       this.applyStage3Filters()
     },
 
     onDirectorateFilterChange() {
       this.filterCenterId = null
+      this.stage3ShowEnvelopes = false
       this.applyStage3Filters()
     },
 
+    onCenterFilterChange() { this.stage3ShowEnvelopes = false; this.applyStage3Filters() },
+    onStatusFilterChange() { this.stage3ShowEnvelopes = this.filterStatus === 'all_envelopes'; this.applyStage3Filters() },
+
     applyStage3Filters() {
       this.stage3Pagination = { ...this.stage3Pagination, current_page: 1 }
-      if (this.$refs.stage3Table?.params) {
-        this.$refs.stage3Table.params.page = 1
-      }
-      this.fetchStage3Envelopes({
-        params: {
-          page: 1,
-          page_size: this.stage3Pagination.page_size || 15,
-          search: this.filterSearch,
-        },
-      })
+      if (this.$refs.stage3Table?.params) this.$refs.stage3Table.params.page = 1
+      this.fetchStage3Envelopes({ params: { page: 1, page_size: this.stage3Pagination.page_size || 10, search: this.filterSearch } })
     },
 
     resetStage3Filters() {
@@ -1811,6 +1813,7 @@ export default {
       this.filterCenterId = null
       this.filterStatus = 'all'
       this.filterSearch = ''
+      this.stage3ShowEnvelopes = false
       if (this.$refs.stage3Table?.params) {
         this.$refs.stage3Table.params.search = ''
         this.$refs.stage3Table.params.page = 1
@@ -1833,6 +1836,7 @@ export default {
       this.filterCenterId = siteKey
       this.filterStatus = siteKey ? 'all' : 'all_envelopes'
       this.filterSearch = ''
+      this.stage3ShowEnvelopes = true
       if (this.$refs.stage3Table?.params) {
         this.$refs.stage3Table.params.search = ''
         this.$refs.stage3Table.params.page = 1
@@ -1893,11 +1897,11 @@ export default {
 
     async refreshSummaryOnly() {
       if (!this.exam?.id) return
-      const viewMode = this.hasActiveStage3Filters ? 'envelopes' : 'centers'
+      const viewMode = this.desiredStage3ViewMode
       try {
         const res = await examsService.getExamEnvelopes(this.exam.id, {
           page: this.stage3Pagination.current_page || 1,
-          page_size: this.stage3Pagination.page_size || 15,
+          page_size: this.stage3Pagination.page_size || 10,
           hasPagination: true,
           view_mode: viewMode,
           ...(this.filterGovId ? { governorate_id: this.filterGovId } : {}),
@@ -1925,15 +1929,11 @@ export default {
     async loadAll() {
       if (!this.exam?.id) return
       this.loading = true
+      this.activeStep = null
       try {
         const [setRes, envRes] = await Promise.all([
           examsService.getExamPrintSettings(this.exam.id),
-          examsService.getExamEnvelopes(this.exam.id, {
-            page: 1,
-            page_size: 15,
-            hasPagination: true,
-            view_mode: 'centers',
-          }),
+          examsService.getExamEnvelopes(this.exam.id, { page: 1, page_size: 10, hasPagination: true, view_mode: 'centers' }),
         ])
         if (setRes?.effective) {
           this.settingsForm = { ...this.settingsForm, ...setRes.effective }
@@ -1941,18 +1941,15 @@ export default {
           this.availableProfiles = setRes.profiles || []
           const preferredId = setRes.effective.source_profile || setRes.effective.id
           const match = this.scopedProfiles.find(p => Number(p.id) === Number(preferredId))
-          if (match) {
-            this.selectedPresetId = match.id
-          } else if (this.scopedProfiles.length) {
-            this.applyPresetProfile(this.scopedProfiles[0].id)
-          } else {
-            this.selectedPresetId = null
-          }
+          if (match) this.selectedPresetId = match.id
+          else if (this.scopedProfiles.length) this.applyPresetProfile(this.scopedProfiles[0].id)
+          else this.selectedPresetId = null
         }
         if (envRes?.success) {
           const rows = envRes.results || envRes.centers || []
           this.envelopes = rows
           this.stage3LoadedMode = 'centers'
+          this.stage3ShowEnvelopes = false
           this.stage3Envelopes = [...rows]
           this.reprintEnvelopePool = []
           this.filterGovId = null
@@ -1968,9 +1965,12 @@ export default {
           this.geoFacets = envRes.filters || { governorates: [], directorates: [], centers: [] }
           this.reprintLogs = envRes.reprintLogs || []
           this.activeStep = (this.summary?.totalEnvelopes || rows.length) ? 3 : 1
+        } else {
+          this.activeStep = 1
         }
       } catch (err) {
         console.error('Failed loading exam envelopes workspace:', err)
+        this.activeStep = 1
       } finally {
         this.loading = false
       }
@@ -2057,36 +2057,26 @@ export default {
     },
 
     openCenterDirectPrint(centerItem, track = 'questions') {
-      this.directPrintScope = 'exam_center'
-      this.directPrintCenterItem = centerItem
-      this.directPrintEnvelope = null
-      this.directPrintFilters = {}
-      this.directPrintInitialTrack = track
-      this.directPrintDialogOpen = true
+      this.directPrintInitialJobId = null; this.directPrintScope = 'exam_center'
+      this.directPrintCenterItem = centerItem; this.directPrintEnvelope = null
+      this.directPrintFilters = {}; this.directPrintInitialTrack = track; this.directPrintDialogOpen = true
     },
 
     openEnvelopeDirectPrint(env, track = 'questions') {
-      this.directPrintScope = 'single_envelope'
-      this.directPrintEnvelope = env
-      this.directPrintCenterItem = null
-      this.directPrintFilters = {}
-      this.directPrintInitialTrack = track
-      this.directPrintDialogOpen = true
+      this.directPrintInitialJobId = null; this.directPrintScope = 'single_envelope'
+      this.directPrintEnvelope = env; this.directPrintCenterItem = null
+      this.directPrintFilters = {}; this.directPrintInitialTrack = track; this.directPrintDialogOpen = true
     },
 
     openFilteredDirectPrint() {
-      this.directPrintScope = 'filtered_batch'
-      this.directPrintCenterItem = null
-      this.directPrintEnvelope = null
-      this.directPrintFilters = {
-        governorate_id: this.filterGovId || null,
-        directorate_id: this.filterDirId || null,
-        exam_center_id: this.filterCenterId || null,
-        status_filter: this.filterStatus || 'all',
-      }
-      this.directPrintInitialTrack = 'questions'
+      this.directPrintInitialJobId = null; this.directPrintScope = 'filtered_batch'
+      this.directPrintCenterItem = null; this.directPrintEnvelope = null; this.directPrintInitialTrack = 'questions'
+      this.directPrintFilters = { governorate_id: this.filterGovId || null, directorate_id: this.filterDirId || null, exam_center_id: this.filterCenterId || null, status_filter: this.filterStatus || 'all' }
       this.directPrintDialogOpen = true
     },
+
+    openExistingDirectPrintJob(jobId) { this.directPrintInitialJobId = jobId; this.directPrintDialogOpen = true },
+    onDirectJobUpdated() { this.$refs.activeJobsStripRef?.reload?.(); this.refreshSummaryOnly() },
 
     onOpenDirectPrintFromPacket({ envelope, track }) {
       this.packetDialogOpen = false
@@ -2095,6 +2085,7 @@ export default {
 
     async onDirectJobConfirmed({ envelopes }) {
       if (Array.isArray(envelopes)) envelopes.forEach((e) => this.syncEnvelopeInLists(e))
+      this.$refs.activeJobsStripRef?.reload?.()
       await this.refreshSummaryOnly()
       this.$emit('envelopes-updated', { envelopes })
     },

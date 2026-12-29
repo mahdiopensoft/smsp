@@ -25,6 +25,8 @@ app_integration = Celery(
     backend=config('CELERY_RESULT_BACKEND', default='rpc://'),
 )
 app_integration.config_from_object('django.conf:settings', namespace='CELERY')
+PRINTING_QUEUE_NAME = f"{SYSTEM_ID}.printing"
+
 app_integration.conf.task_queues = (
     Queue(
         f"{SYSTEM_ID}.events",
@@ -34,7 +36,18 @@ app_integration.conf.task_queues = (
         exclusive=False,
         auto_delete=False,
     ),
+    Queue(
+        PRINTING_QUEUE_NAME,
+        routing_key=PRINTING_QUEUE_NAME,
+        durable=True,
+        exclusive=False,
+        auto_delete=False,
+    ),
 )
+app_integration.conf.task_routes = {
+    **(getattr(app_integration.conf, 'task_routes', None) or {}),
+    'exams.run_direct_print_job': {'queue': PRINTING_QUEUE_NAME},
+}
 app_integration.conf.task_create_missing_queues = True
 configure_gate_sync_celery(app_integration, SYSTEM_ID)
 app_integration.autodiscover_tasks()

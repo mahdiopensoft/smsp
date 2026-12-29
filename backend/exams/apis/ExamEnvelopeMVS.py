@@ -30,14 +30,7 @@ class ExamEnvelopeMVS(AllMVS):
         except Exam.DoesNotExist:
             return None
 
-    def _paginate_queryset(
-        self,
-        queryset,
-        request,
-        default_page_size=15,
-        max_page_size=200,
-        unpaginated_limit=None,
-    ):
+    def _paginate_queryset(self, queryset, request, default_page_size=10, max_page_size=200, unpaginated_limit=None):
         """
         Shared server-side pagination helper across envelope endpoints.
         Only slices as paginated when `hasPagination`, `page`, `page_size`, or `perPage` is passed,
@@ -49,7 +42,6 @@ class ExamEnvelopeMVS(AllMVS):
         has_pagination = str(qp.get('hasPagination', '')).lower() in ('true', '1', 'yes') or bool(
             qp.get('page') or qp.get('page_size') or qp.get('perPage')
         )
-
         if has_pagination:
             try:
                 page = max(1, int(qp.get('page') or 1))
@@ -64,21 +56,11 @@ class ExamEnvelopeMVS(AllMVS):
             page = min(page, num_pages)
             start = (page - 1) * page_size
             page_qs = list(queryset[start:start + page_size])
-            pagination = {
-                'count': filtered_count,
-                'num_pages': num_pages,
-                'current_page': page,
-                'page_size': page_size,
-            }
+            pagination = {'count': filtered_count, 'num_pages': num_pages, 'current_page': page, 'page_size': page_size}
             return page_qs, pagination, True
 
         rows = list(queryset[:unpaginated_limit] if unpaginated_limit is not None else queryset)
-        pagination = {
-            'count': filtered_count,
-            'num_pages': 1,
-            'current_page': 1,
-            'page_size': max(10, len(rows)),
-        }
+        pagination = {'count': filtered_count, 'num_pages': 1, 'current_page': 1, 'page_size': max(10, len(rows))}
         return rows, pagination, False
 
     def _build_geo_facets(self, base_qs):
@@ -407,28 +389,12 @@ class ExamEnvelopeMVS(AllMVS):
         view_mode = (request.query_params.get('view_mode') or 'envelopes').strip().lower()
         if view_mode == 'centers':
             center_rows = self._build_center_rows(filtered_qs)
-            page_rows, pagination, _ = self._paginate_queryset(
-                center_rows,
-                request,
-                default_page_size=15,
-                max_page_size=200,
-                unpaginated_limit=500,
-            )
-            results_payload = page_rows
-            centers_payload = page_rows
-            envelopes_payload = []
+            page_rows, pagination, _ = self._paginate_queryset(center_rows, request, default_page_size=10, max_page_size=200, unpaginated_limit=500)
+            results_payload, centers_payload, envelopes_payload = page_rows, page_rows, []
         else:
-            page_rows, pagination, _ = self._paginate_queryset(
-                filtered_qs,
-                request,
-                default_page_size=15,
-                max_page_size=200,
-                unpaginated_limit=500,
-            )
+            page_rows, pagination, _ = self._paginate_queryset(filtered_qs, request, default_page_size=10, max_page_size=200, unpaginated_limit=500)
             envelopes = [serialize_envelope(e) for e in page_rows]
-            results_payload = envelopes
-            envelopes_payload = envelopes
-            centers_payload = []
+            results_payload, envelopes_payload, centers_payload = envelopes, envelopes, []
 
         effective_profile = resolve_effective_print_profile(exam)
 

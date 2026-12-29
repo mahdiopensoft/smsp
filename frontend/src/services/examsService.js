@@ -68,6 +68,7 @@ export const examsService = {
         const { data } = await api.get(`${BASE}exam-archive/`, { params })
         return data
     },
+    async getArchivedExamById(id) { return (await api.get(`${BASE}exam-archive/${id}/`)).data },
     async getArchiveStats() {
         const { data } = await api.get(`${BASE}exam-archive/stats/`)
         return data

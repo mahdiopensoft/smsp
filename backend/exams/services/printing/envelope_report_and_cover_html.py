@@ -121,16 +121,15 @@ def build_envelope_report_sheet_html(
     )
 
 
+from exams.services.printing.official_envelope_cover_html import (
+    build_official_a3_envelope_cover_html,
+    get_official_envelope_cover_css,
+)
+
+
 def build_envelope_cover_sheet_html(env, *, exam) -> str:
-    """Build official A3 Landscape outer envelope cover HTML with vector QR."""
-    return build_envelope_report_sheet_html(
-        env,
-        exam=exam,
-        document_track="questions",
-        paper_layout="a3",
-        sheet_order="ascending",
-        position_label="غلاف خارجي رسمي —",
-    )
+    """Build exact 1:1 authentic A3 Ministry outer envelope cover HTML."""
+    return build_official_a3_envelope_cover_html(env, exam=exam)
 
 
 def build_printer_calibration_html(printer) -> str:
