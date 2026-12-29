@@ -141,8 +141,9 @@ def execute_worker_spec(spec: dict[str, Any]) -> dict[str, Any]:
 
     # 1. Start GIL-free CPU pool BEFORE importing/initializing CUDA!
     global _G_ENGINE, _G_BASE_MAT, _G_LONG_MM, _G_DEFAULT_DPI
+    local_engine = OpenCVOMREngine()
     if hasattr(os, "fork"):
-        _G_ENGINE = OpenCVOMREngine()
+        _G_ENGINE = local_engine
         _G_BASE_MAT = base_mat
         _G_LONG_MM = long_mm
         _G_DEFAULT_DPI = dpi
