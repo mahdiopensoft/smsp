@@ -19,6 +19,7 @@ from omr.apis.OMREnvelopeDiscrepancyAPI import envelope_discrepancy_api
 from omr.apis.ScanArchiveMVS import ScanArchiveMVS
 from omr.apis.ArchiveGradingMVS import ArchiveGradingMVS
 from omr.apis.ArchiveReviewMVS import ArchiveReviewMVS
+from omr.apis.GradingJobMVS import GradingJobMVS
 
 from omr.api import (
     grade_sheet, get_result, get_annotated_image, detect_template_api,
@@ -60,6 +61,9 @@ router.register(r'archive-grading', ArchiveGradingMVS, basename='archive-grading
 
 # 6.3 المراجعة والتدقيق من الأرشيف (Archive Review & Audit Screen — approved envelopes only)
 router.register(r'archive-review', ArchiveReviewMVS, basename='archive-review')
+
+# 6.4 طابور مهام التصحيح المستمرة في الخلفية (Celery/Background Grading Jobs)
+router.register(r'grading-jobs', GradingJobMVS, basename='grading-jobs')
 
 # 7. شاشة سجل الطباعة (Print Registry Screen)
 router.register(r'print-registry', OMRPrintRegistryMVS, basename='print-registry')

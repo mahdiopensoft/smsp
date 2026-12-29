@@ -128,7 +128,18 @@ def confirm_job_envelopes_printed(job: DirectPrintJob, user, *, site_key: Option
             "confirmed_at", "status",
         ])
 
-    return {"confirmed_count": len(updated_envelopes), "envelopes": updated_envelopes}
+    bound_tpl = None
+    if track == DirectPrintJob.DocumentTrack.OMR_SHEETS and job.exam_id:
+        from omr.services.archive_gpu_persist import ensure_exam_template_for_print
+
+        bound_tpl = ensure_exam_template_for_print(job.exam, paper_layout=job.paper_layout)
+
+    return {
+        "confirmed_count": len(updated_envelopes),
+        "envelopes": updated_envelopes,
+        "omr_template_id": bound_tpl.id if bound_tpl else None,
+        "omr_template_name": bound_tpl.name if bound_tpl else "",
+    }
 
 
 def delete_job_disk_artifacts(reference_code: str, artifact_rel_path: str = "") -> int:

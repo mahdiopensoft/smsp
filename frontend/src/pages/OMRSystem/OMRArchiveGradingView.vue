@@ -1,192 +1,118 @@
 <template>
-  <div class="pa-4 pa-md-6" dir="rtl">
-    <!-- الترويسة والفلاتر الثابتة (لا تقفز أبداً أثناء التحميل أو الاختيار) -->
-    <div class="rounded-2xl border bg-surface pa-4 mb-4 elevation-1">
-      <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
-        <span class="text-subtitle-2 font-weight-bold text-high-emphasis">التصحيح الآلي من الأرشيف</span>
-        <div class="d-flex align-center gap-2">
-          <v-btn prepend-icon="mdi-compare-horizontal" variant="tonal" color="primary" size="small" class="font-weight-medium" @click="compareDialog = true">
-            مقارنة الأوضاع (تجريبي)
-          </v-btn>
-          <custom-btn icon="mdi-refresh" variant="tonal" label="تحديث" :loading="loadingEnvelopes || loadingScope" :click="refreshAll" />
-        </div>
-      </div>
-      <filter-fields label="تصفية المظاريف الجاهزة للتصحيح الآلي من الأرشيف">
-        <v-row dense class="align-center">
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="filterGov" name="ExamHubGovernorate" :objects="govObjects" label="1. المحافظة" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onGovChange" />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="filterDir" name="ExamHubDirectorate" :objects="dirObjects" label="2. المديرية" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onDirChange" />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="filterCenter" name="ExamHubCenter" :objects="centerObjects" label="3. المركز الامتحاني" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onCenterChange" />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="selectedExamId" name="ExamHubModel" icon="file-document-outline" :objects="examObjects" label="4. الاختبار الجاهز *" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="loadEnvelopes" />
-          </v-col>
-        </v-row>
-      </filter-fields>
+  <div dir="rtl">
+    <filter-fields label="خيارات التصفية والبحث المتقدم" class="main-card border-0 pa-5 rounded-2xl mb-6">
+      <v-row dense class="align-center">
+        <auto-list v-model="filterGov" name="ExamHubGovernorate" :objects="govObjects" label="المحافظة" cols="2" :add="false" :loading="loadingScope" @update:model-value="onGovChange" />
+        <auto-list v-model="filterDir" name="ExamHubDirectorate" :objects="dirObjects" label="المديرية" cols="2" :add="false" :loading="loadingScope" @update:model-value="onDirChange" />
+        <auto-list v-model="filterCenter" name="ExamHubCenter" :objects="centerObjects" label="المركز الامتحاني" cols="3" :add="false" :loading="loadingScope" @update:model-value="onCenterChange" />
+        <auto-list v-model="selectedExamId" name="ExamHubModel" icon="file-document-outline" :objects="examObjects" label="الاختبار الجاهز *" cols="3" :add="false" :loading="loadingScope" @update:model-value="onExamSelected" />
+        <v-col cols="auto" class="d-flex align-center gap-2">
+          <custom-btn type="filter" label="فلترة" color="primary" class="font-weight-bold mb-6" :click="refreshAll" />
+          <custom-btn icon="filter-off" label="الغاء فلترة" variant="tonal" color="error" class="font-weight-bold mb-6" :click="resetAllFilters" />
+          <custom-btn icon="mdi-compare-horizontal" variant="tonal" color="secondary" label="مقارنة" class="mb-6" :click="() => (compareDialog = true)" />
+        </v-col>
+      </v-row>
+    </filter-fields>
 
-      <v-alert v-if="!loadingScope && !hasAnyReady" type="info" variant="tonal" density="compact" class="mt-3">
-        لا توجد اختبارات تحتوي مظاريف مغلق سحبها بعد. أغلق سحب مظروف واحد على الأقل من «مركز السحب والأرشفة» لتظهر المحافظات والمراكز والاختبارات هنا.
-      </v-alert>
-    </div>
+    <v-alert v-if="!loadingScope && !hasAnyReady" type="info" variant="tonal" density="compact" class="mb-4">
+      لا توجد اختبارات تحتوي مظاريف مغلق سحبها بعد. أغلق سحب مظروف واحد على الأقل من «مركز السحب والأرشفة» لتظهر المحافظات والمراكز والاختبارات هنا.
+    </v-alert>
 
-    <!-- شريط الإحصائيات + جدول المظاريف الجاهزة (أسفل الفلاتر لمنع القفز) -->
     <template v-if="selectedExamId">
-      <ArchiveStatsStrip
-        :cards="statCards"
-        :loading="loadingEnvelopes"
-        :selected-key="statusFilter"
-        class="mb-4"
-        @select="onStatSelect"
-      />
-      <div class="rounded-2xl border bg-surface pa-4 pa-md-5 elevation-1">
-      <div class="d-flex align-center justify-space-between flex-wrap gap-3 mb-3">
-        <div class="d-flex align-center gap-2 flex-wrap">
-          <v-chip v-if="statusFilter !== 'all'" size="small" color="primary" variant="tonal" closable @click:close="statusFilter = 'all'">
-            تصفية: {{ activeFilterLabel }}
-          </v-chip>
-          <v-btn
-            v-if="['graded', 'needs_review', 'failed'].includes(statusFilter) && visibleRows.length === 1"
-            size="small"
-            variant="tonal"
-            color="info"
-            prepend-icon="mdi-eye-outline"
-            @click="openResults(visibleRows[0], statusFilter === 'graded' ? 'completed' : statusFilter)"
-          >
-            عرض الأوراق ({{ activeStatCount }})
-          </v-btn>
-          <span class="text-body-2 font-weight-medium">
-            المحدد للتصحيح: <strong class="font-mono text-primary">{{ selectedIds.length }}</strong> مظروف
-            (<strong class="font-mono">{{ selectedPendingSheets }}</strong> ورقة بانتظار التصحيح)
-          </span>
-        </div>
+      <ArchiveStatsStrip :cards="statCards" :loading="loadingEnvelopes" :selected-key="statusFilter" class="mb-4" @select="onStatSelect" />
 
-        <div class="d-flex align-center gap-2 flex-wrap">
-          <v-btn
-            v-if="centerApprovalTarget"
-            size="small"
-            :variant="centerApprovalTarget.ready ? 'flat' : 'tonal'"
-            :color="centerApprovalTarget.ready ? 'success' : 'secondary'"
-            :disabled="!centerApprovalTarget.ready"
-            :title="centerApprovalTarget.ready ? 'تأكيد اعتماد المركز بالكامل' : 'يجب اعتماد جميع مظاريف المركز أولاً قبل اعتماد المركز'"
-            prepend-icon="mdi-check-decagram-outline"
-            @click="openCenterApproval"
-          >
-            {{ centerApprovalTarget.ready ? `اعتماد المركز للتدقيق (${centerApprovalTarget.approved_count}/${centerApprovalTarget.total_count})` : `اعتماد المظاريف أولاً (${centerApprovalTarget.approved_count}/${centerApprovalTarget.total_count})` }}
-          </v-btn>
-          <v-select
-            v-model="engineMode"
-            :items="engineModeOptions"
-            item-title="title"
-            item-value="value"
-            label="وضع التحليل"
-            variant="outlined"
-            density="compact"
-            hide-details
-            style="width: 210px;"
-          />
-          <v-select v-model="scanDpi" :items="[150, 200, 220, 300]" label="DPI" variant="outlined" density="compact" hide-details style="width: 96px;" />
-          <v-btn prepend-icon="mdi-select-all" variant="tonal" color="secondary" density="comfortable" :disabled="selectableIds.length === 0" @click="toggleSelectAll">
-            {{ allSelected ? 'إلغاء تحديد الكل' : 'تحديد الجاهزة كلها' }}
-          </v-btn>
-          <v-btn prepend-icon="mdi-play-circle-outline" variant="flat" color="primary" density="comfortable" class="px-5" :disabled="selectedIds.length === 0 || grading" :loading="grading" @click="startGrading(selectedIds)">
-            بدء التصحيح الآلي من الأرشيف
-          </v-btn>
+      <div class="main-card border-0 rounded-2xl pa-4 mb-3">
+        <div class="d-flex align-center justify-space-between flex-wrap gap-3">
+          <div class="d-flex align-center gap-2 flex-wrap">
+            <v-chip v-if="statusFilter !== 'all'" size="small" color="primary" variant="tonal" closable @click:close="statusFilter = 'all'">
+              تصفية: {{ activeFilterLabel }}
+            </v-chip>
+            <ActiveGradingJobsStrip ref="jobsStripRef" :exam-id="selectedExamId" @open-job="(id) => openJobMonitor(id, null)" />
+            <v-btn
+              v-if="centerApprovalTarget"
+              size="small"
+              :variant="centerApprovalTarget.ready ? 'flat' : 'tonal'"
+              :color="centerApprovalTarget.ready ? 'success' : 'secondary'"
+              :disabled="!centerApprovalTarget.ready"
+              prepend-icon="mdi-check-decagram-outline"
+              @click="openCenterApproval"
+            >
+              {{ centerApprovalTarget.ready ? `اعتماد المركز للتدقيق (${centerApprovalTarget.approved_count}/${centerApprovalTarget.total_count})` : `اعتماد المظاريف أولاً (${centerApprovalTarget.approved_count}/${centerApprovalTarget.total_count})` }}
+            </v-btn>
+          </div>
+
+          <div class="d-flex align-center gap-2 flex-wrap">
+            <custom-btn v-if="selectableIds.length > 0" type="show" variant="tonal" color="secondary" :label="allSelected ? 'إلغاء التحديد' : `تحديد الجاهزة (${selectableIds.length})`" icon="mdi-select-all" :click="toggleSelectAll" />
+            <custom-btn
+              type="add"
+              color="primary"
+              :label="selectedIds.length > 0 ? `إعداد وبدء التصحيح (${selectedIds.length})` : 'إعداد وبدء التصحيح الآلي'"
+              icon="mdi-play-circle-outline"
+              :disabled="readyRows.length === 0 && selectedIds.length === 0"
+              :click="openSetupDialog"
+            />
+          </div>
         </div>
       </div>
 
-      <div v-if="loadingEnvelopes" class="py-3">
-        <v-skeleton-loader type="table-heading, table-row@5" class="rounded-lg border" />
-      </div>
-
-      <v-alert v-else-if="visibleRows.length === 0" type="info" variant="tonal" density="compact">
-        لا توجد مظاريف مطابقة للفلاتر الحالية.
-      </v-alert>
-
-      <v-table v-else density="compact" hover class="border rounded-lg">
-        <thead>
-          <tr class="bg-grey-lighten-4">
-            <th style="width: 44px;" class="text-center">#</th>
-            <th>المظروف</th>
-            <th>المحافظة / المديرية</th>
-            <th>المركز الامتحاني</th>
-            <th class="text-center">المستلم</th>
-            <th class="text-center">بانتظار التصحيح</th>
-            <th class="text-center">مكتمل / مراجعة / فشل</th>
-            <th class="text-center">الحالة</th>
-            <th class="text-center">إجراءات</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in visibleRows" :key="row.id">
-            <td class="text-center">
+      <div class="main-card border-0 rounded-2xl overflow-hidden">
+        <custom-data-table
+          :headers="tableHeaders" :items="tableItems" :getData="onTableQuery" :customLoading="loadingEnvelopes"
+          :pagination="true" :numbering="false" :search="true" :hasFilter="false" :log="false" :restore="false"
+          :showSelect="false" :hasInfo="false" :ExportToExcel="false" :actions="true" :editItem="false"
+          :actionList="getRowActions" class="bg-transparent"
+        >
+          <template #item-slot="{ item, key }">
+            <template v-if="key === 'pick'">
               <v-checkbox-btn
-                :model-value="selectedIds.includes(row.id)"
-                :disabled="row.status === 'grading_approved' || (row.status === 'graded' && row.failed_count === 0)"
+                :model-value="selectedIds.includes(item.id)"
+                :disabled="item.status === 'grading_approved' || (item.status === 'graded' && item.failed_count === 0)"
                 color="primary"
                 density="compact"
-                @update:model-value="(val) => toggleRow(row.id, val)"
+                @update:model-value="(val) => toggleRow(item.id, val)"
               />
-            </td>
-            <td>
-              <div class="font-mono font-weight-medium text-primary">{{ row.envelope_code }}</div>
-              <div class="text-caption text-medium-emphasis">{{ row.school_name || '—' }}</div>
-            </td>
-            <td class="text-caption">
-              <div>{{ row.governorate_name }}</div>
-              <div class="text-medium-emphasis">{{ row.directorate_name }}</div>
-            </td>
-            <td class="text-caption font-weight-medium">{{ row.center_name }}</td>
-            <td class="text-center font-mono">{{ row.expected_sheets }}</td>
-            <td class="text-center font-mono">
-              <v-chip v-if="row.archived_pending > 0" size="x-small" color="info" variant="tonal" class="font-weight-medium">
-                {{ row.archived_pending }}
-              </v-chip>
-              <span v-else class="text-disabled">0</span>
-            </td>
-            <td class="text-center font-mono text-caption">
-              <span class="text-success font-weight-medium">{{ row.completed_count }}</span>
-              <span class="text-disabled mx-1">/</span>
-              <span class="text-warning font-weight-medium">{{ row.needs_review_count }}</span>
-              <span class="text-disabled mx-1">/</span>
-              <span :class="row.failed_count > 0 ? 'text-error font-weight-medium' : 'text-disabled'">{{ row.failed_count }}</span>
-            </td>
-            <td class="text-center">
-              <v-chip size="x-small" :color="envColor(row.status)" variant="tonal" class="font-weight-medium text-no-wrap">
-                {{ row.status_label }}
-              </v-chip>
-            </td>
-            <td class="text-center">
-              <div class="d-flex justify-center gap-1">
-                <v-btn v-if="row.status === 'graded' && row.can_approve_grading" size="x-small" variant="tonal" color="success" prepend-icon="mdi-check-decagram-outline" title="تأكيد اعتماد التصحيح للمظروف وإحالته للتدقيق" :disabled="grading" @click="openEnvelopeApproval(row)">
-                  اعتماد
-                </v-btn>
-                <v-btn v-if="row.archived_pending > 0 || row.failed_count > 0" icon size="x-small" variant="text" color="primary" title="تصحيح هذا المظروف الآن" :disabled="grading" @click="startGrading([row.id], false)">
-                  <v-icon size="18">mdi-play-circle-outline</v-icon>
-                </v-btn>
-                <v-btn v-else-if="row.status !== 'grading_approved' && (row.status === 'graded' || row.completed_count > 0 || row.needs_review_count > 0)" icon size="x-small" variant="text" color="warning" title="إعادة تصحيح هذا المظروف بالكامل من الأرشيف" :disabled="grading" @click="confirmRegrade(row)">
-                  <v-icon size="18">mdi-refresh-circle</v-icon>
-                </v-btn>
-                <v-btn icon size="x-small" variant="text" color="info" title="عرض نتائج أوراق المظروف وتفاصيل الذكاء الاصطناعي" @click="openResults(row, 'all')">
-                  <v-icon size="18">mdi-format-list-bulleted</v-icon>
-                </v-btn>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </v-table>
+            </template>
+            <template v-else-if="key === 'envelope_code'">
+              <div class="font-mono font-weight-medium text-primary">{{ item.envelope_code }}</div>
+              <div class="text-caption text-medium-emphasis">{{ item.school_name || '—' }}</div>
+            </template>
+            <template v-else-if="key === 'location'">
+              <div class="text-caption">{{ item.governorate_name }}</div>
+              <div class="text-caption text-medium-emphasis">{{ item.directorate_name }}</div>
+            </template>
+            <template v-else-if="key === 'center_name'"><span class="text-caption font-weight-medium">{{ item.center_name }}</span></template>
+            <template v-else-if="key === 'expected_sheets'"><span class="font-mono text-caption">{{ item.expected_sheets }}</span></template>
+            <template v-else-if="key === 'archived_pending'">
+              <v-chip v-if="item.archived_pending > 0" size="x-small" color="info" variant="tonal" class="font-mono font-weight-medium">{{ item.archived_pending }}</v-chip>
+              <span v-else class="text-disabled font-mono">0</span>
+            </template>
+            <template v-else-if="key === 'counts'">
+              <span class="font-mono text-caption">
+                <span class="text-success font-weight-medium">{{ item.completed_count }}</span>
+                <span class="text-disabled mx-1">/</span>
+                <span class="text-warning font-weight-medium">{{ item.needs_review_count }}</span>
+                <span class="text-disabled mx-1">/</span>
+                <span :class="item.failed_count > 0 ? 'text-error font-weight-medium' : 'text-disabled'">{{ item.failed_count }}</span>
+              </span>
+            </template>
+            <template v-else-if="key === 'status_col'">
+              <v-chip size="x-small" :color="envColor(item.status)" variant="tonal" class="font-weight-medium text-no-wrap">{{ item.status_label }}</v-chip>
+            </template>
+          </template>
+        </custom-data-table>
       </div>
     </template>
 
-    <GradingProgressDialog
-      v-model="progressDialog"
+    <GradingJobMonitorDialog
+      v-model="jobMonitorOpen"
       :exam-id="selectedExamId"
-      :running="grading"
-      :progress="liveProgress"
-      :result="lastResult"
+      :exam-title="selectedExamTitle"
+      :selected-ids="selectedIds"
+      :ready-rows="readyRows"
+      :job-id="activeJobId"
+      :initial-job="activeJobObj"
+      @started="onJobStarted"
+      @updated="onJobUpdated"
     />
     <EnvelopeResultsDialog v-model="resultsDialog" :envelope="activeEnvelope" :initial-status="resultsInitialStatus" @request-approve="openEnvelopeApproval" />
     <GradingApprovalDialog v-model="approvalOpen" :mode="approvalMode" :exam-id="selectedExamId" :envelope="approvalEnvelope" :center-meta="approvalCenter" @approved="onApprovalDone" />
@@ -206,64 +132,49 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, getCurrentInstance } from 'vue'
+import { ref, computed, watch, onMounted, getCurrentInstance } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import api from '@/services/omr/client.js'
 import ArchiveStatsStrip from './scan_archive/ArchiveStatsStrip.vue'
-import GradingProgressDialog from './archive_grading/GradingProgressDialog.vue'
+import ActiveGradingJobsStrip from './archive_grading/ActiveGradingJobsStrip.vue'
+import GradingJobMonitorDialog from './archive_grading/GradingJobMonitorDialog.vue'
 import EnvelopeResultsDialog from './archive_grading/EnvelopeResultsDialog.vue'
 import GradingApprovalDialog from './archive_grading/GradingApprovalDialog.vue'
 import CompareModesDialog from './archive_grading/CompareModesDialog.vue'
 
+const route = useRoute()
+const router = useRouter()
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
 
-const loadingScope = ref(false)
-const loadingEnvelopes = ref(false)
-const hasAnyReady = ref(false)
-const exams = ref([])
-const selectedExamId = ref(null)
-
-const filterGov = ref('all')
-const filterDir = ref('all')
-const filterCenter = ref('all')
+const loadingScope = ref(false); const loadingEnvelopes = ref(false); const hasAnyReady = ref(false)
+const exams = ref([]); const selectedExamId = ref(null)
+const filterGov = ref('all'); const filterDir = ref('all'); const filterCenter = ref('all')
 const filterMeta = ref({ governorates: [], directorates: [], centers: [] })
-const rows = ref([])
-const summary = ref({})
-const statusFilter = ref('all')
-const selectedIds = ref([])
-const scanDpi = ref(220)
-const engineMode = ref('dual')
-const engineModeOptions = [
-  { value: 'dual', title: 'مزدوج كامل (أعلى تحقّق)' },
-  { value: 'cascade', title: 'تحليل هرمي ذكي (سريع)' },
-  { value: 'cnn_only', title: 'النموذج الأول فقط (5 أصناف)' },
-  { value: 'yolo_only', title: 'النموذج الثاني فقط (3 أصناف)' },
+const rows = ref([]); const summary = ref({}); const statusFilter = ref('all'); const selectedIds = ref([])
+const search = ref(''); const page = ref(1); const pageSize = ref(10)
+const resultsDialog = ref(false); const compareDialog = ref(false); const approvalOpen = ref(false)
+const approvalMode = ref('envelope'); const approvalEnvelope = ref(null); const approvalCenter = ref(null)
+const activeEnvelope = ref(null); const resultsInitialStatus = ref('all')
+const regradeConfirmOpen = ref(false); const regradeTarget = ref(null)
+const jobsStripRef = ref(null); const jobMonitorOpen = ref(false); const activeJobId = ref(null); const activeJobObj = ref(null)
+
+const tableHeaders = [
+  { title: '', key: 'pick', sortable: false, align: 'center', width: '48px' },
+  { title: 'المظروف', key: 'envelope_code', sortable: false, width: '165px' },
+  { title: 'المحافظة / المديرية', key: 'location', sortable: false, width: '145px' },
+  { title: 'المركز الامتحاني', key: 'center_name', sortable: false, width: '215px' },
+  { title: 'المستلم', key: 'expected_sheets', sortable: false, align: 'center', width: '85px' },
+  { title: 'بانتظار', key: 'archived_pending', sortable: false, align: 'center', width: '85px' },
+  { title: 'مكتمل / مراجعة / فشل', key: 'counts', sortable: false, align: 'center', width: '175px' },
+  { title: 'الحالة', key: 'status_col', sortable: false, align: 'center', width: '130px' },
 ]
 
-const grading = ref(false)
-const progressDialog = ref(false)
-const liveProgress = ref(null)
-const lastResult = ref(null)
-let pollTimer = null
-
-const resultsDialog = ref(false)
-const compareDialog = ref(false)
-const approvalOpen = ref(false)
-const approvalMode = ref('envelope')
-const approvalEnvelope = ref(null)
-const approvalCenter = ref(null)
-const activeEnvelope = ref(null)
-const resultsInitialStatus = ref('all')
-const regradeConfirmOpen = ref(false)
-const regradeTarget = ref(null)
-
-const examObjects = computed(() =>
-  exams.value.map((e) => ({ value: e.id, title: `${e.title}${e.subject_name ? ` — ${e.subject_name}` : ''} (${e.ready_envelopes} جاهز)` }))
-)
+const examObjects = computed(() => exams.value.map((e) => ({ value: e.id, title: `${e.title}${e.subject_name ? ` — ${e.subject_name}` : ''} (${e.ready_envelopes} جاهز)` })))
+const selectedExamTitle = computed(() => exams.value.find((e) => Number(e.id) === Number(selectedExamId.value))?.title || '')
 const govObjects = computed(() => [{ value: 'all', title: 'كل المحافظات' }, ...(filterMeta.value.governorates || []).map((g) => ({ value: g.id, title: g.name }))])
 const dirObjects = computed(() => [{ value: 'all', title: 'كل المديريات' }, ...(filterMeta.value.directorates || []).map((d) => ({ value: d.id, title: d.name }))])
 const centerObjects = computed(() => [{ value: 'all', title: 'كل المراكز' }, ...(filterMeta.value.centers || []).map((c) => ({ value: c.id, title: c.name }))])
-
 const statCards = computed(() => [
   { key: 'all', title: 'المظاريف المسحوبة', count: summary.value.total_envelopes || 0, icon: 'mdi-package-variant-closed', color: '#1976D2' },
   { key: 'scanned', title: 'جاهزة للتصحيح', count: summary.value.ready_envelopes || 0, icon: 'mdi-clock-check-outline', color: '#0288D1' },
@@ -274,32 +185,73 @@ const statCards = computed(() => [
   { key: 'grading_approved', title: 'معتمد للتدقيق', count: summary.value.approved_envelopes || 0, icon: 'mdi-shield-check-outline', color: '#059669' },
 ])
 const activeFilterLabel = computed(() => statCards.value.find((c) => c.key === statusFilter.value)?.title || '')
-const activeStatCount = computed(() => statCards.value.find((c) => c.key === statusFilter.value)?.count || 0)
 const onStatSelect = (card) => { statusFilter.value = card.key === statusFilter.value ? 'all' : card.key }
 
 const visibleRows = computed(() => {
-  if (statusFilter.value === 'all' || statusFilter.value === 'pending_sheets') return statusFilter.value === 'pending_sheets' ? rows.value.filter((r) => r.archived_pending > 0) : rows.value
-  if (statusFilter.value === 'scanned') return rows.value.filter((r) => r.status === 'scanned')
-  if (statusFilter.value === 'graded') return rows.value.filter((r) => r.completed_count > 0)
-  if (statusFilter.value === 'needs_review') return rows.value.filter((r) => r.needs_review_count > 0)
-  if (statusFilter.value === 'failed') return rows.value.filter((r) => r.failed_count > 0)
-  if (statusFilter.value === 'grading_approved') return rows.value.filter((r) => r.status === 'grading_approved')
-  return rows.value
+  const q = (search.value || '').trim().toLowerCase()
+  return rows.value.filter((r) => {
+    if (statusFilter.value === 'scanned' && r.status !== 'scanned') return false
+    if (statusFilter.value === 'pending_sheets' && !((r.archived_pending || 0) > 0)) return false
+    if (statusFilter.value === 'graded' && !((r.completed_count || 0) > 0)) return false
+    if (statusFilter.value === 'needs_review' && !((r.needs_review_count || 0) > 0)) return false
+    if (statusFilter.value === 'failed' && !((r.failed_count || 0) > 0)) return false
+    if (statusFilter.value === 'grading_approved' && r.status !== 'grading_approved') return false
+    if (!q) return true
+    return [r.envelope_code, r.center_name, r.directorate_name, r.governorate_name].some((v) => String(v || '').toLowerCase().includes(q))
+  })
 })
-const centerApprovalTarget = computed(() => {
-  const cids = Array.from(new Set(rows.value.map((r) => r.center_id).filter(Boolean)))
-  if (cids.length !== 1 || !rows.value.length) return null
-  const envList = rows.value
-  const approvedCnt = envList.filter((r) => r.status === 'grading_approved').length
-  return { center_id: cids[0], center_name: envList[0].center_name, approved_count: approvedCnt, total_count: envList.length, ready: approvedCnt === envList.length }
-})
-const selectableIds = computed(() => visibleRows.value.filter((r) => r.status !== 'grading_approved' && !(r.status === 'graded' && r.failed_count === 0)).map((r) => r.id))
+const readyRows = computed(() => visibleRows.value.filter((r) => r.status !== 'grading_approved' && !(r.status === 'graded' && r.failed_count === 0)))
+const selectableIds = computed(() => readyRows.value.map((r) => r.id))
 const allSelected = computed(() => selectableIds.value.length > 0 && selectableIds.value.every((id) => selectedIds.value.includes(id)))
-const selectedPendingSheets = computed(() => rows.value.filter((r) => selectedIds.value.includes(r.id)).reduce((acc, r) => acc + (r.archived_pending || 0) + (r.failed_count || 0), 0))
 const toggleRow = (id, checked) => { selectedIds.value = checked ? Array.from(new Set([...selectedIds.value, id])) : selectedIds.value.filter((x) => x !== id) }
 const toggleSelectAll = () => { selectedIds.value = allSelected.value ? [] : [...selectableIds.value] }
 const envColor = (st) => (st === 'grading_approved' ? 'teal-darken-2' : st === 'graded' ? 'success' : st === 'grading' ? 'warning' : 'info')
 
+const tableItems = computed(() => {
+  const all = visibleRows.value; const total = all.length
+  const numPages = Math.max(1, Math.ceil(total / pageSize.value))
+  const curPage = Math.min(Math.max(1, page.value), numPages)
+  return { results: all.slice((curPage - 1) * pageSize.value, curPage * pageSize.value), pagination: { count: total, total, num_pages: numPages, current_page: curPage, page_size: pageSize.value } }
+})
+const onTableQuery = async (req) => {
+  const q = req?.params || req || {}
+  if (Object.prototype.hasOwnProperty.call(q, 'search')) search.value = String(q.search || '')
+  if (q.page_size) pageSize.value = Number(q.page_size) || 10
+  if (q.page) page.value = Number(q.page) || 1
+  return tableItems.value
+}
+watch([statusFilter, search], () => { page.value = 1 })
+
+const centerApprovalTarget = computed(() => {
+  const cidSet = new Set(rows.value.map((r) => r.center_id).filter(Boolean))
+  if (cidSet.size !== 1) return null
+  const cid = [...cidSet][0]
+  const cRows = rows.value.filter((r) => r.center_id === cid)
+  const approved = cRows.filter((r) => r.status === 'grading_approved').length
+  if (approved >= cRows.length) return null
+  return { center_id: cid, center_name: cRows[0]?.center_name || '', approved_count: approved, total_count: cRows.length, ready: approved === cRows.length && cRows.every((r) => r.status === 'graded' || r.status === 'grading_approved') }
+})
+
+const getRowActions = (row) => {
+  const acts = [{ title_ar: 'عرض نتائج الأوراق', title_en: 'View Sheet Results', click: () => openResults(row, 'all') }]
+  if (row.status === 'graded' && row.can_approve_grading) {
+    acts.push({ title_ar: 'اعتماد التصحيح للتدقيق', title_en: 'Approve Grading', click: () => openEnvelopeApproval(row) })
+  }
+  if (row.archived_pending > 0 || row.failed_count > 0) {
+    acts.push({ title_ar: 'إعداد وتصحيح المظروف', title_en: 'Setup & Grade Envelope', click: () => { selectedIds.value = [row.id]; openSetupDialog() } })
+  } else if (row.status !== 'grading_approved' && (row.status === 'graded' || row.completed_count > 0 || row.needs_review_count > 0)) {
+    acts.push({ title_ar: 'إعادة التصحيح بالكامل', title_en: 'Regrade Envelope', click: () => confirmRegrade(row) })
+  }
+  return acts
+}
+
+const clearDialogJobState = () => { activeJobId.value = null; activeJobObj.value = null; jobMonitorOpen.value = false }
+const syncExamQuery = (id) => {
+  const q = { ...route.query }
+  if (id) q.exam = String(id)
+  else delete q.exam
+  router.replace({ query: q }).catch(() => {})
+}
 const fetchScopeOptions = async () => {
   loadingScope.value = true
   try {
@@ -311,17 +263,14 @@ const fetchScopeOptions = async () => {
     hasAnyReady.value = Boolean(resp.data?.has_any_ready)
     filterMeta.value = { governorates: resp.data?.governorates || [], directorates: resp.data?.directorates || [], centers: resp.data?.centers || [] }
     exams.value = resp.data?.exams || []
-  } catch (err) {
-    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب خيارات التصفية.' })
-  } finally {
-    loadingScope.value = false
-  }
+  } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب خيارات التصفية.' }) } finally { loadingScope.value = false }
 }
-
-const onGovChange = async () => { filterDir.value = 'all'; filterCenter.value = 'all'; selectedExamId.value = null; rows.value = []; summary.value = {}; selectedIds.value = []; await fetchScopeOptions() }
-const onDirChange = async () => { filterCenter.value = 'all'; selectedExamId.value = null; rows.value = []; summary.value = {}; selectedIds.value = []; await fetchScopeOptions() }
-const onCenterChange = async () => { selectedExamId.value = null; rows.value = []; summary.value = {}; selectedIds.value = []; await fetchScopeOptions() }
+const onExamSelected = async (id) => { clearDialogJobState(); selectedIds.value = []; syncExamQuery(id); await loadEnvelopes() }
+const onGovChange = async () => { clearDialogJobState(); filterDir.value = 'all'; filterCenter.value = 'all'; selectedExamId.value = null; syncExamQuery(null); rows.value = []; summary.value = {}; selectedIds.value = []; await fetchScopeOptions() }
+const onDirChange = async () => { clearDialogJobState(); filterCenter.value = 'all'; selectedExamId.value = null; syncExamQuery(null); rows.value = []; summary.value = {}; selectedIds.value = []; await fetchScopeOptions() }
+const onCenterChange = async () => { clearDialogJobState(); selectedExamId.value = null; syncExamQuery(null); rows.value = []; summary.value = {}; selectedIds.value = []; await fetchScopeOptions() }
 const refreshAll = async () => { await fetchScopeOptions(); if (selectedExamId.value) await loadEnvelopes() }
+const resetAllFilters = async () => { clearDialogJobState(); filterGov.value = 'all'; filterDir.value = 'all'; filterCenter.value = 'all'; selectedExamId.value = null; syncExamQuery(null); statusFilter.value = 'all'; rows.value = []; summary.value = {}; selectedIds.value = []; await fetchScopeOptions() }
 
 const loadEnvelopes = async () => {
   if (!selectedExamId.value) { rows.value = []; summary.value = {}; return }
@@ -332,57 +281,51 @@ const loadEnvelopes = async () => {
     if (filterDir.value && filterDir.value !== 'all') params.directorate_id = filterDir.value
     if (filterCenter.value && filterCenter.value !== 'all') params.center_id = filterCenter.value
     const resp = await api.get('/api/omr/archive-grading/envelopes/', { params })
-    rows.value = resp.data?.results || []
-    summary.value = resp.data?.summary || {}
+    rows.value = resp.data?.results || []; summary.value = resp.data?.summary || {}
     selectedIds.value = selectedIds.value.filter((id) => rows.value.some((r) => r.id === id))
-  } catch (err) {
-    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب المظاريف الجاهزة.' })
-  } finally {
-    loadingEnvelopes.value = false
-  }
+  } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب المظاريف الجاهزة.' }) } finally { loadingEnvelopes.value = false }
 }
 
-const stopPolling = () => { if (pollTimer) { clearInterval(pollTimer); pollTimer = null } }
-const pollProgress = (token) => {
-  stopPolling()
-  pollTimer = setInterval(async () => {
-    try {
-      const resp = await api.get(`/api/omr/batch-progress/${token}/`)
-      liveProgress.value = resp.data || null
-    } catch {
-      /* Progress key may not exist yet before extraction starts */
-    }
-  }, 800)
-}
+const openSetupDialog = () => { activeJobId.value = null; activeJobObj.value = null; jobMonitorOpen.value = true }
+const openJobMonitor = (id, jobObj = null) => { activeJobId.value = id; activeJobObj.value = jobObj; jobMonitorOpen.value = true }
+const onJobStarted = (created) => { activeJobId.value = created?.id || null; activeJobObj.value = created || null; selectedIds.value = []; jobsStripRef.value?.reload?.() }
+const onJobUpdated = async () => { await loadEnvelopes(); jobsStripRef.value?.reload?.() }
 
-const startGrading = async (ids, forceRegrade = false) => {
-  if (!selectedExamId.value || !ids.length) return
-  const token = `arch_${Date.now()}_${selectedExamId.value}`
-  grading.value = true; lastResult.value = null; liveProgress.value = null; progressDialog.value = true
-  pollProgress(token)
+const startSingleRegrade = async (row) => {
+  if (!selectedExamId.value || !row?.id) return
   try {
-    const resp = await api.post('/api/omr/archive-grading/start/', {
-      exam_id: selectedExamId.value, envelope_ids: ids, progress_token: token, dpi: scanDpi.value, force_regrade: forceRegrade, engine_mode: engineMode.value,
+    const resp = await api.post('/api/omr/grading-jobs/submit/', {
+      exam_id: selectedExamId.value, job_scope: 'single_envelope', envelope_ids: [row.id],
+      dpi: 220, force_regrade: true, engine_mode: 'dual', parallel_workers: 1,
     })
-    lastResult.value = resp.data
+    const createdJob = resp.data?.job
+    if (createdJob?.id) { openJobMonitor(createdJob.id, createdJob); jobsStripRef.value?.reload?.() }
   } catch (err) {
-    lastResult.value = err?.response?.data || { success: false, message: 'تعذر تشغيل التصحيح الآلي من الأرشيف.' }
-    showAlert('errorData', { message: lastResult.value.message })
-  } finally {
-    stopPolling(); grading.value = false; await loadEnvelopes(); selectedIds.value = []
+    const existing = err?.response?.data?.existing_job
+    if (err?.response?.status === 409 && existing?.id) openJobMonitor(existing.id, existing)
+    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر بدء إعادة التصحيح الآلي.' })
   }
 }
 
 const confirmRegrade = (row) => { regradeTarget.value = row; regradeConfirmOpen.value = true }
-const executeRegrade = async () => {
-  const row = regradeTarget.value
-  regradeConfirmOpen.value = false
-  if (row?.id) await startGrading([row.id], true)
-}
+const executeRegrade = async () => { const row = regradeTarget.value; regradeConfirmOpen.value = false; if (row?.id) await startSingleRegrade(row) }
 const openResults = (row, initStatus = 'all') => { activeEnvelope.value = row; resultsInitialStatus.value = initStatus; resultsDialog.value = true }
 const openEnvelopeApproval = (row) => { approvalMode.value = 'envelope'; approvalEnvelope.value = row; approvalCenter.value = null; approvalOpen.value = true }
 const openCenterApproval = () => { if (!centerApprovalTarget.value) return; approvalMode.value = 'center'; approvalEnvelope.value = null; approvalCenter.value = centerApprovalTarget.value; approvalOpen.value = true }
 const onApprovalDone = async () => { resultsDialog.value = false; await loadEnvelopes(); await fetchScopeOptions() }
-onMounted(fetchScopeOptions)
-onBeforeUnmount(stopPolling)
+
+onMounted(async () => {
+  await fetchScopeOptions()
+  const qExam = Number(route.query.exam || route.query.exam_id || 0)
+  if (qExam && exams.value.some((e) => Number(e.id) === qExam)) { selectedExamId.value = qExam; await loadEnvelopes() }
+  else {
+    try {
+      const resp = await api.get('/api/omr/grading-jobs/', { params: { active_only: '1', limit: 1 } })
+      const active = resp.data?.results?.[0]
+      if (active?.exam_id && exams.value.some((e) => Number(e.id) === Number(active.exam_id))) {
+        selectedExamId.value = active.exam_id; syncExamQuery(active.exam_id); await loadEnvelopes()
+      }
+    } catch (err) { console.warn('Failed checking active grading job:', err) }
+  }
+})
 </script>

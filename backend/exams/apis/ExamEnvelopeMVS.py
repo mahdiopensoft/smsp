@@ -707,12 +707,20 @@ class ExamEnvelopeMVS(AllMVS):
         from omr.services.envelope_receipt_service import sync_print_order_from_envelopes
         order_sync = sync_print_order_from_envelopes(env.exam)
 
+        bound_tpl = None
+        if env.omr_printed and env.exam_id:
+            from omr.services.archive_gpu_persist import ensure_exam_template_for_print
+
+            bound_tpl = ensure_exam_template_for_print(env.exam)
+
         lbl = stream_labels.get(doc_stream, 'المظروف')
         return Response({
             'success': True,
             'message': f'تم تأكيد وتوثيق طباعة {lbl} للمظروف {env.envelope_code} بنجاح.',
             'allTracksCompleted': env.questions_printed and env.omr_printed and env.label_printed,
             'printOrderSync': order_sync,
+            'omrTemplateId': bound_tpl.id if bound_tpl else None,
+            'omrTemplateName': bound_tpl.name if bound_tpl else '',
             'envelope': serialize_envelope(env),
         })
 

@@ -1,32 +1,22 @@
 <template>
-  <div class="pa-4 pa-md-6" dir="rtl">
-    <!-- مربع الفلاتر الموحّد (ثابت الموضع تماماً — لا يقفز أثناء التحميل أو الاختيار) -->
-    <div class="rounded-2xl border bg-surface pa-4 mb-4 elevation-1">
-      <filter-fields label="تصفية المحافظات والمراكز والاختبارات المعتمدة استلامها">
-        <v-row dense class="align-center">
-          <v-col cols="12" sm="6" md="2">
-            <auto-list v-model="selectedGovId" name="ExamHubGovernorate" :objects="govObjects" label="1. المحافظة" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onGovChanged" />
-          </v-col>
-          <v-col cols="12" sm="6" md="2">
-            <auto-list v-model="selectedDirId" name="ExamHubDirectorate" :objects="dirObjects" label="2. المديرية" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onDirChanged" />
-          </v-col>
-          <v-col cols="12" sm="6" md="2">
-            <auto-list v-model="selectedCenterId" name="ExamHubCenter" :objects="centerObjects" label="3. المركز الامتحاني" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onCenterChanged" />
-          </v-col>
-          <v-col cols="12" sm="6" md="4">
-            <auto-list v-model="selectedExamId" name="ExamHubModel" icon="file-document-outline" :objects="examObjects" label="4. الاختبار المعتمد *" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onExamChanged" />
-          </v-col>
-          <v-col cols="12" md="2" class="d-flex justify-end gap-2">
-            <custom-btn icon="mdi-refresh" variant="tonal" label="تحديث" :loading="loadingTree || loadingScope" :click="refreshAll" />
-            <custom-btn icon="mdi-folder-zip-outline" variant="outlined" color="primary" label="ZIP" :disabled="!selectedExamId || !(summary.total_archived_sheets > 0)" :click="downloadFullZip" />
-          </v-col>
-        </v-row>
-      </filter-fields>
+  <div dir="rtl">
+    <filter-fields label="خيارات التصفية والبحث المتقدم" class="main-card border-0 pa-5 rounded-2xl mb-6">
+      <v-row dense class="align-center">
+        <auto-list v-model="selectedGovId" name="ExamHubGovernorate" :objects="govObjects" label="المحافظة" cols="2" :add="false" :loading="loadingScope" @update:model-value="onGovChanged" />
+        <auto-list v-model="selectedDirId" name="ExamHubDirectorate" :objects="dirObjects" label="المديرية" cols="2" :add="false" :loading="loadingScope" @update:model-value="onDirChanged" />
+        <auto-list v-model="selectedCenterId" name="ExamHubCenter" :objects="centerObjects" label="المركز الامتحاني" cols="3" :add="false" :loading="loadingScope" @update:model-value="onCenterChanged" />
+        <auto-list v-model="selectedExamId" name="ExamHubModel" icon="file-document-outline" :objects="examObjects" label="الاختبار المعتمد *" cols="3" :add="false" :loading="loadingScope" @update:model-value="onExamChanged" />
+        <v-col cols="auto" class="d-flex align-center gap-2">
+          <custom-btn type="filter" label="فلترة" color="primary" class="font-weight-bold mb-6" :click="refreshAll" />
+          <custom-btn icon="filter-off" label="الغاء فلترة" variant="tonal" color="error" class="font-weight-bold mb-6" :click="resetAllFilters" />
+          <custom-btn v-if="selectedExamId && summary.total_archived_sheets > 0" icon="mdi-folder-zip-outline" variant="outlined" color="primary" label="ZIP" class="mb-6" :click="downloadFullZip" />
+        </v-col>
+      </v-row>
+    </filter-fields>
 
-      <v-alert v-if="!loadingScope && exams.length === 0" type="info" variant="tonal" density="compact" class="mt-3">
-        لا توجد اختبارات معتمد استلام مظاريفها بعد. اعتمد استلام مركز واحد على الأقل من شاشة «استلام المظاريف للتصحيح» لتظهر هنا.
-      </v-alert>
-    </div>
+    <v-alert v-if="!loadingScope && exams.length === 0" type="info" variant="tonal" density="compact" class="mb-4">
+      لا توجد اختبارات معتمد استلام مظاريفها بعد. اعتمد استلام مركز واحد على الأقل من شاشة «استلام المظاريف للتصحيح» لتظهر هنا.
+    </v-alert>
 
     <!-- شريط الإحصائيات + التبويبات الثلاثة (تظهر أسفل الفلاتر الثابتة فلا يقفز مربع الفلاتر أبداً) -->
     <template v-if="selectedExamId">
@@ -269,10 +259,23 @@ const loadTree = async () => {
 }
 
 const refreshAll = async () => {
+  await fetchScope()
   await loadTree()
   if (quarantineTabRef.value?.fetchItems) {
     await quarantineTabRef.value.fetchItems()
   }
+}
+
+const resetAllFilters = async () => {
+  selectedGovId.value = 'all'
+  selectedDirId.value = 'all'
+  selectedCenterId.value = 'all'
+  selectedExamId.value = null
+  selectedStatKey.value = 'all'
+  allGovernorates.value = []
+  governorates.value = []
+  summary.value = {}
+  await fetchScope()
 }
 
 const downloadFullZip = async () => {

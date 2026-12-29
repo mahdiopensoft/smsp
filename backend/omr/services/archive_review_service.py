@@ -269,6 +269,8 @@ def resolve_question_review(
         ).first()
         if not qr:
             return 404, {"success": False, "code": "QUESTION_NOT_FOUND", "message": "السؤال غير موجود في نتائج الورقة."}
+        if not qr.needs_review:
+            return 403, {"success": False, "code": "QUESTION_ALREADY_APPROVED", "message": "هذا السؤال معتمد مسبقاً ولا يُسمح بتعديله."}
 
         before = _snapshot(qr)
         weight = Decimal(str(qr.assigned_weight or 1))
@@ -334,6 +336,17 @@ def confirm_sheet_review(
                 reason_code=rc, reason_text=note,
                 before_snapshot=before, after_snapshot=_snapshot(qr), ip_address=ip_address,
             )
+        if not flagged:
+            first_q = OMRQuestionResult.objects.filter(sheet_result=sr, is_deleted=False).order_by("question_number").first()
+            if first_q:
+                snap = _snapshot(first_q)
+                blank_rc = OMRReviewAuditLog.ReasonCode.BLANK_CONFIRMED if sr.answered_questions == 0 else rc
+                blank_note = note if sr.answered_questions > 0 else "تأكيد واعتماد ورقة فارغة بالكامل (0 إجابة) بعد الفحص البشري"
+                OMRReviewAuditLog.objects.create(
+                    sheet_result=sr, question_result=first_q, reviewer=authed,
+                    reason_code=blank_rc, reason_text=blank_note[:255],
+                    before_snapshot=snap, after_snapshot=snap, ip_address=ip_address,
+                )
         totals = _recalculate_sheet(sr, sub, mark_reviewed=True)
 
     return 200, {"success": True, "resolved_count": len(flagged), "message": "تم اعتماد مراجعة الورقة وتحديث سجل التدقيق.", **totals}

@@ -22,6 +22,7 @@ class ExamPrintEnvelope(SoftDeleteModel):
         GRADING = 'grading', _('قيد التصحيح الآلي')
         GRADED = 'graded', _('تم التصحيح')
         GRADING_APPROVED = 'grading_approved', _('معتمد للتدقيق')
+        REVIEW_APPROVED = 'review_approved', _('تم اعتماد التدقيق')
 
     class DocumentStream(models.TextChoices):
         QUESTIONS = 'questions', _('أوراق الأسئلة')
@@ -185,6 +186,27 @@ class ExamPrintEnvelope(SoftDeleteModel):
         verbose_name=_("اعتُمد التصحيح بواسطة"),
     )
     grading_approval_notes = models.TextField(blank=True, default='', verbose_name=_("ملاحظات اعتماد التصحيح"))
+
+    # ── بوابة اعتماد المراجعة والتدقيق قبل الإحالة إلى كشف الدرجات والرصد ──
+    review_approved_at = models.DateTimeField(null=True, blank=True, verbose_name=_("وقت اعتماد تدقيق المظروف"))
+    review_approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='review_approved_envelopes',
+        verbose_name=_("اعتمد تدقيق المظروف بواسطة"),
+    )
+    review_approval_notes = models.TextField(blank=True, default='', verbose_name=_("ملاحظات اعتماد التدقيق"))
+    center_review_approved_at = models.DateTimeField(null=True, blank=True, verbose_name=_("وقت اعتماد المركز للرصد"))
+    center_review_approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='center_review_approved_envelopes',
+        verbose_name=_("اعتمد المركز للرصد بواسطة"),
+    )
 
     class Meta:
         db_table = 'exams_print_envelope'

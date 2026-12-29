@@ -5,12 +5,14 @@ Zero modifications to legacy `ai_verification.py` or `pipeline_engine.py`.
 
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 VALID_ENGINE_MODES = ("dual", "cascade", "cnn_only", "yolo_only")
+_GPU_INFER_LOCK = threading.Lock()
 
 
-def _run_yolo_chunked(ai_verifier: Any, crops: list, chunk_size: int = 64) -> list[dict[str, Any]]:
+def _run_yolo_chunked(ai_verifier: Any, crops: list, chunk_size: int = 128) -> list[dict[str, Any]]:
     yolo = getattr(ai_verifier, "yolo_verifier", None)
     if yolo is None:
         raise RuntimeError("النموذج الثاني غير محمّل على هذا الجهاز.")
@@ -86,12 +88,20 @@ def run_batch_inference(
     *,
     engine_mode: str = "dual",
 ) -> tuple[list[dict[str, Any]], int]:
-    """Run selected inference mode over a batch of bubble crops.
-
-    Returns `(predictions, escalated_crops_count)`.
-    """
+    """Run selected inference mode over a batch of bubble crops (GPU-serialized across threads)."""
     if not crops:
         return [], 0
+    with _GPU_INFER_LOCK:
+        return _run_batch_inference_unlocked(ai_verifier, crops, engine_mode=engine_mode)
+
+
+def _run_batch_inference_unlocked(
+    ai_verifier: Any,
+    crops: list,
+    *,
+    engine_mode: str = "dual",
+) -> tuple[list[dict[str, Any]], int]:
+    """Internal inference implementation called under `_GPU_INFER_LOCK`."""
     mode = engine_mode if engine_mode in VALID_ENGINE_MODES else "dual"
 
     if mode == "cnn_only":
@@ -102,7 +112,7 @@ def run_batch_inference(
     if mode == "yolo_only":
         if not getattr(ai_verifier, "is_yolo_ready", False):
             raise RuntimeError("النموذج الثاني غير محمّل على هذا الجهاز.")
-        return _run_yolo_chunked(ai_verifier, crops, chunk_size=64), len(crops)
+        return _run_yolo_chunked(ai_verifier, crops, chunk_size=128), len(crops)
 
     if mode == "cascade":
         if not getattr(ai_verifier, "is_cnn_ready", False):
@@ -112,7 +122,7 @@ def run_batch_inference(
         if not esc_indices or not getattr(ai_verifier, "is_yolo_ready", False):
             return cnn_preds, 0
         esc_crops = [crops[i] for i in esc_indices]
-        yolo_preds = _run_yolo_chunked(ai_verifier, esc_crops, chunk_size=64)
+        yolo_preds = _run_yolo_chunked(ai_verifier, esc_crops, chunk_size=128)
         fused = list(cnn_preds)
         for orig_idx, y_res in zip(esc_indices, yolo_preds):
             fused[orig_idx] = _fuse_single_pair(orig_idx, y_res, cnn_preds[orig_idx])

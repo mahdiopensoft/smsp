@@ -53,9 +53,9 @@
             </template>
             <template v-else-if="key === 'counts'">
               <span class="font-mono text-caption">
-                <span class="text-warning font-weight-medium">{{ item.needs_review_count }} مراجعة</span>
+                <span class="text-deep-orange-darken-2 font-weight-bold">{{ item.needs_review_count }} مراجعة</span>
                 <span class="mx-1 text-disabled">/</span>
-                <span class="text-teal font-weight-medium">{{ item.reviewed_count }} مدقّق</span>
+                <span class="text-teal-darken-2 font-weight-medium">{{ item.reviewed_count }} مدقّق</span>
                 <span class="mx-1 text-disabled">/</span>
                 <span class="text-success font-weight-medium">{{ item.completed_count }} مكتمل</span>
               </span>
@@ -64,14 +64,20 @@
               <span class="font-mono text-caption">{{ item.audit_logs_count }}</span>
             </template>
             <template v-else-if="key === 'review_state'">
-              <v-chip size="x-small" :color="item.review_done ? 'success' : 'warning'" variant="tonal" class="font-weight-medium text-no-wrap">
-                {{ item.review_done ? 'مكتمل التدقيق' : `بحاجة تدقيق (${item.needs_review_count})` }}
+              <v-chip size="x-small" :color="item.review_done ? 'success' : 'deep-orange-darken-2'" variant="tonal" class="font-weight-medium text-no-wrap">
+                <span :style="!item.review_done ? 'color: #111827;' : ''">{{ item.review_done ? 'مكتمل التدقيق' : `بحاجة تدقيق (${item.needs_review_count})` }}</span>
               </v-chip>
             </template>
             <template v-else-if="key === 'actions_col'">
-              <v-btn size="x-small" :color="item.needs_review_count > 0 ? 'warning' : 'primary'" variant="tonal" prepend-icon="mdi-account-search-outline" @click="openEnvelope(item)">
-                {{ item.needs_review_count > 0 ? 'تدقيق الأوراق' : 'استعراض' }}
-              </v-btn>
+              <custom-btn
+                type="show"
+                variant="tonal"
+                :color="item.needs_review_count > 0 ? 'deep-orange-darken-2' : 'primary'"
+                :text_color="item.needs_review_count > 0 ? '#1E293B' : ''"
+                :label="item.needs_review_count > 0 ? 'تدقيق الأوراق' : 'استعراض'"
+                icon="mdi-eye-outline"
+                :click="() => openEnvelope(item)"
+              />
             </template>
           </template>
         </custom-data-table>

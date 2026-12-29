@@ -255,6 +255,8 @@ const displayedGovernorates = computed(() => {
 })
 
 const openKeys = ref(new Set())
+const hasInitializedTree = ref(false)
+const lastExamId = ref(props.examId)
 const isOpen = (k) => openKeys.value.has(k)
 const toggleKey = (k) => {
   const next = new Set(openKeys.value)
@@ -263,19 +265,12 @@ const toggleKey = (k) => {
   openKeys.value = next
 }
 const applyExpandMode = (mode) => {
-  const next = new Set()
-  const list = displayedGovernorates.value
-  if (mode === 'gov') {
-    if (list.length === 1) return applyExpandMode('env')
-    openKeys.value = next
-    return
-  }
+  const next = new Set(); const list = displayedGovernorates.value
+  if (mode === 'gov') { if (list.length === 1) return applyExpandMode('env'); openKeys.value = next; return }
   for (const g of list) {
-    next.add(`g:${g.id}:${g.name}`)
-    if (mode === 'dir') continue
+    next.add(`g:${g.id}:${g.name}`); if (mode === 'dir') continue
     for (const d of g.directorates || []) {
-      next.add(`d:${g.id}:${d.id}:${d.name}`)
-      if (mode === 'center') continue
+      next.add(`d:${g.id}:${d.id}:${d.name}`); if (mode === 'center') continue
       for (const c of d.centers || []) next.add(`c:${c.id}`)
     }
   }
@@ -284,8 +279,19 @@ const applyExpandMode = (mode) => {
 const expandAll = () => applyExpandMode('env')
 const collapseAll = () => { openKeys.value = new Set() }
 
-watch(() => [props.governorates, props.expandMode, props.expandTrigger], () => {
+watch(() => [props.expandMode, props.expandTrigger, props.examId], ([, , nextExam]) => {
+  if (nextExam !== lastExamId.value) {
+    lastExamId.value = nextExam
+    hasInitializedTree.value = false
+  }
   applyExpandMode(props.expandMode)
+  if (displayedGovernorates.value.length > 0) hasInitializedTree.value = true
+})
+watch(() => props.governorates, (list) => {
+  if (!hasInitializedTree.value && (list || []).length > 0) {
+    applyExpandMode(props.expandMode)
+    hasInitializedTree.value = true
+  }
 }, { immediate: true })
 
 const statsDialog = ref(false)

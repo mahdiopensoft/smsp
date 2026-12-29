@@ -16,7 +16,7 @@
           :color="statusFilter === opt.value ? opt.color : 'default'"
           :variant="statusFilter === opt.value ? 'flat' : 'tonal'"
           label
-          class="cursor-pointer font-weight-medium"
+          class="cursor-pointer font-weight-medium filter-pill-chip"
           @click="statusFilter = opt.value"
         >
           {{ opt.label }} ({{ opt.count }})
@@ -51,13 +51,19 @@
           </template>
           <template v-else-if="key === 'status_col'">
             <v-chip size="x-small" :color="statusColor(item.status)" variant="tonal" class="font-weight-medium text-no-wrap">
-              {{ item.status_label }}
+              <span :style="item.status === 'needs_review' ? 'color: #111827;' : ''">{{ item.status_label }}</span>
             </v-chip>
           </template>
           <template v-else-if="key === 'review_col'">
-            <v-btn size="x-small" :color="item.status === 'needs_review' ? 'warning' : 'primary'" variant="tonal" prepend-icon="mdi-file-search-outline" @click="openSheet(item)">
-              {{ item.status === 'needs_review' ? 'تدقيق' : 'عرض' }}
-            </v-btn>
+            <custom-btn
+              type="show"
+              variant="tonal"
+              :color="item.status === 'needs_review' ? 'deep-orange-darken-2' : 'primary'"
+              :text_color="item.status === 'needs_review' ? '#1E293B' : ''"
+              :label="item.status === 'needs_review' ? 'تدقيق' : 'عرض'"
+              icon="mdi-eye-outline"
+              :click="() => openSheet(item)"
+            />
           </template>
         </template>
       </custom-data-table>
@@ -118,8 +124,8 @@ const headers = [
 ]
 
 const statusChips = computed(() => [
-  { value: 'needs_review', label: 'تحتاج تدقيق', color: 'warning', count: items.value.filter((x) => x.status === 'needs_review').length },
-  { value: 'reviewed', label: 'تم تدقيقها', color: 'teal', count: items.value.filter((x) => x.status === 'reviewed').length },
+  { value: 'needs_review', label: 'تحتاج تدقيق', color: 'deep-orange-darken-2', count: items.value.filter((x) => x.status === 'needs_review').length },
+  { value: 'reviewed', label: 'تم تدقيقها', color: 'teal-darken-2', count: items.value.filter((x) => x.status === 'reviewed').length },
   { value: 'completed', label: 'مكتملة', color: 'success', count: items.value.filter((x) => x.status === 'completed').length },
   { value: 'all', label: 'الكل', color: 'primary', count: items.value.length },
 ])
@@ -148,7 +154,7 @@ const onTableQuery = async (req) => {
 }
 watch([statusFilter, search], () => { page.value = 1 })
 
-const statusColor = (st) => (st === 'reviewed' ? 'teal' : st === 'completed' ? 'success' : st === 'needs_review' ? 'warning' : 'error')
+const statusColor = (st) => (st === 'reviewed' ? 'teal-darken-2' : st === 'completed' ? 'success' : st === 'needs_review' ? 'deep-orange-darken-2' : 'error')
 
 const loadSheets = async () => {
   if (!props.envelope?.id) { items.value = []; return }
@@ -176,3 +182,8 @@ watch(() => [props.modelValue, props.envelope?.id], ([open]) => {
   if (open) { statusFilter.value = 'needs_review'; search.value = ''; page.value = 1; loadSheets() }
 })
 </script>
+
+<style scoped>
+.filter-pill-chip { height: 28px !important; padding: 0 12px !important; justify-content: center; }
+.filter-pill-chip :deep(.v-chip__content) { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+</style>

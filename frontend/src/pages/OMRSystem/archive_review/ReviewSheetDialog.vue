@@ -7,23 +7,26 @@
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <div v-if="loading && !data" class="pa-3"><v-skeleton-loader type="article, table-row@8" /></div>
-    <div v-else-if="data" dir="rtl" class="d-flex flex-column gap-3 review-shell" :class="{ 'is-switching': switching }">
-      <v-progress-linear v-if="switching" indeterminate color="primary" height="2" rounded />
+    <div v-else-if="data" dir="rtl" class="d-flex flex-column review-shell">
+      <!-- شريط تحميل ثابت المكان والارتفاع (3px دائماً — صفر اهتزاز للنافذة عند التنقل) -->
+      <div class="switch-bar-slot">
+        <v-progress-linear :active="switching" :indeterminate="switching" color="primary" height="3" rounded />
+      </div>
       <!-- شريط علوي مختصر ومنظّم -->
-      <div class="d-flex flex-wrap align-center gap-3 rounded-xl border bg-surface px-3 py-2 text-caption">
+      <div class="d-flex flex-wrap align-center gap-3 rounded-xl border bg-surface px-3 py-2 mb-3 text-caption">
         <div>جلوس: <span class="font-mono font-weight-medium text-body-2 text-primary">{{ data.seat_number }}</span></div>
         <span class="text-disabled">|</span>
         <div>النموذج: <span class="font-mono font-weight-medium">{{ data.model_code || '—' }}</span></div>
         <span class="text-disabled">|</span>
         <div>الدرجة: <span class="font-mono font-weight-medium text-body-2 text-primary">{{ data.total_score ?? '—' }} من {{ maxScore }}</span></div>
-        <v-chip size="small" :color="reviewCount > 0 ? 'warning' : 'success'" variant="tonal" label class="font-weight-medium">
-          {{ reviewCount > 0 ? `${reviewCount} سؤال يحتاج تدقيق` : 'لا توجد أسئلة معلّقة' }}
+        <v-chip size="small" :color="sheetStatusChip.color" variant="tonal" label class="font-weight-medium">
+          <span :style="sheetStatusChip.color === 'deep-orange-darken-2' ? 'color: #111827;' : ''">{{ sheetStatusChip.label }}</span>
         </v-chip>
         <v-spacer />
-        <div v-if="hasPrev || hasNext" class="d-flex align-center gap-1">
-          <v-btn size="x-small" variant="outlined" prepend-icon="mdi-chevron-right" :disabled="!hasPrev" @click="$emit('prev')">السابقة</v-btn>
-          <span v-if="positionLabel" class="font-mono text-caption text-medium-emphasis px-1">{{ positionLabel }}</span>
-          <v-btn size="x-small" variant="outlined" append-icon="mdi-chevron-left" :disabled="!hasNext" @click="$emit('next')">التالية</v-btn>
+        <div v-if="hasPrev || hasNext" class="d-flex align-center gap-2">
+          <custom-btn type="prev" variant="outlined" color="primary" label="السابقة" :disabled="!hasPrev" :click="() => $emit('prev')" />
+          <span v-if="positionLabel" class="font-mono text-caption font-weight-medium text-medium-emphasis px-1">{{ positionLabel }}</span>
+          <custom-btn type="next" variant="outlined" color="primary" label="التالية" :disabled="!hasNext" :click="() => $emit('next')" />
         </div>
       </div>
 
@@ -36,8 +39,8 @@
                 <v-tab value="questions">الأسئلة ({{ questions.length }})</v-tab>
                 <v-tab value="audit">سجل التدقيق ({{ auditLogs.length }})</v-tab>
               </v-tabs>
-              <div v-if="activeTab === 'questions'" class="d-flex align-center gap-1 flex-wrap">
-                <v-chip v-for="f in filterTabs" :key="f.key" size="x-small" :color="qFilter === f.key ? f.color : 'default'" :variant="qFilter === f.key ? 'flat' : 'tonal'" label class="cursor-pointer font-weight-medium" @click="qFilter = f.key">
+              <div v-if="activeTab === 'questions'" class="d-flex align-center gap-2 flex-wrap">
+                <v-chip v-for="f in filterTabs" :key="f.key" size="small" :color="qFilter === f.key ? f.color : 'default'" :variant="qFilter === f.key ? 'flat' : 'tonal'" label class="cursor-pointer font-weight-medium filter-pill-chip" @click="qFilter = f.key">
                   {{ f.label }} ({{ f.count }})
                 </v-chip>
               </div>
@@ -57,14 +60,22 @@
                   <template v-else-if="key === 'correct_choice'"><span class="font-mono text-success font-weight-medium">{{ displayCorrect(item) }}</span></template>
                   <template v-else-if="key === 'marked_col'"><span class="font-mono text-caption">{{ displayMarked(item) }}</span></template>
                   <template v-else-if="key === 'state_col'"><span class="text-caption">{{ detailStateLabel(item) }}</span></template>
+                  <template v-else-if="key === 'policy_col'">
+                    <span class="text-caption font-weight-medium" style="color: #111827;">
+                      {{ item.policy_reason || '—' }}
+                    </span>
+                  </template>
                   <template v-else-if="key === 'decision_col'">
-                    <v-chip size="x-small" :color="item.needs_review ? 'warning' : item.is_correct ? 'success' : 'error'" variant="tonal" label class="font-weight-medium text-no-wrap">
-                      {{ item.needs_review ? 'يحتاج تدقيق' : item.is_correct ? 'صحيحة' : item.bubble_state === 'empty' ? 'فارغ' : 'خاطئة' }}
+                    <v-chip size="x-small" :color="item.needs_review ? 'deep-orange-darken-2' : item.is_correct ? 'success' : 'error'" variant="tonal" label class="font-weight-medium text-no-wrap">
+                      <span :style="item.needs_review ? 'color: #111827;' : ''">{{ item.needs_review ? 'يحتاج تدقيق' : item.is_correct ? 'صحيحة' : item.bubble_state === 'empty' ? 'فارغ' : 'خاطئة' }}</span>
                     </v-chip>
                   </template>
                   <template v-else-if="key === 'score_col'"><span class="text-caption font-weight-medium text-no-wrap">{{ item.marks_awarded }} من {{ item.assigned_weight }}</span></template>
                   <template v-else-if="key === 'action_col'">
-                    <v-btn size="x-small" :color="item.needs_review ? 'warning' : 'primary'" variant="tonal" prepend-icon="mdi-pencil-outline" @click="openResolve(item)">حسم</v-btn>
+                    <custom-btn v-if="item.needs_review" type="ok" variant="tonal" color="deep-orange-darken-2" text_color="#1E293B" label="اعتماد" icon="mdi-check-circle-outline" :click="() => openResolve(item)" />
+                    <v-chip v-else size="small" color="success" variant="tonal" label prepend-icon="mdi-check-circle-outline" class="font-weight-medium">
+                      معتمد
+                    </v-chip>
                   </template>
                 </template>
               </custom-data-table>
@@ -96,10 +107,10 @@
                 <v-btn value="original" size="x-small">الأصلية الخام</v-btn>
               </v-btn-toggle>
               <div class="d-flex align-center gap-1">
-                <v-btn icon size="x-small" variant="tonal" title="تصغير" @click="zoom = Math.max(0.75, +(zoom - 0.25).toFixed(2))"><v-icon size="16">mdi-minus</v-icon></v-btn>
-                <span class="font-mono text-caption px-1">{{ Math.round(zoom * 100) }}%</span>
-                <v-btn icon size="x-small" variant="tonal" title="تكبير" @click="zoom = Math.min(2.5, +(zoom + 0.25).toFixed(2))"><v-icon size="16">mdi-plus</v-icon></v-btn>
-                <v-btn size="x-small" variant="text" @click="zoom = 1">إعادة</v-btn>
+                <custom-btn is-icon variant="tonal" color="secondary" icon="minus" label="تصغير" :click="() => (zoom = Math.max(0.75, +(zoom - 0.25).toFixed(2)))" />
+                <span class="font-mono text-caption font-weight-medium px-1">{{ Math.round(zoom * 100) }}%</span>
+                <custom-btn is-icon variant="tonal" color="secondary" icon="plus" label="تكبير" :click="() => (zoom = Math.min(2.5, +(zoom + 0.25).toFixed(2)))" />
+                <custom-btn type="refresh" variant="text" color="secondary" label="إعادة" :click="() => (zoom = 1)" />
               </div>
             </div>
             <div class="pane-scroll border rounded-lg pa-2 text-center sheet-canvas">
@@ -121,21 +132,26 @@
     </div>
 
     <template #actions>
-      <div dir="rtl" class="d-flex align-center justify-space-between flex-wrap gap-3 w-100">
-        <div v-if="data && !switching && reviewCount > 0" class="d-flex align-center gap-3 flex-wrap">
-          <custom-check-box v-model="confirmChecked" color="success" label="أقرّ بفحص الأسئلة المعلّقة وأوافق على اعتماد نتيجة الورقة." :hide-details="true" />
-          <v-btn color="success" variant="flat" size="small" :disabled="!confirmChecked || saving" :loading="saving" prepend-icon="mdi-check-all" @click="confirmWholeSheet">
-            اعتماد مراجعة الورقة بالكامل
-          </v-btn>
+      <div dir="rtl" class="d-flex align-center justify-space-between flex-wrap gap-3 w-100 review-footer-bar">
+        <div v-if="data && needsSheetReview" class="d-flex align-center gap-3 flex-wrap">
+          <custom-check-box
+            v-model="confirmChecked"
+            color="success"
+            :label="isBlankSheet && reviewCount === 0 ? 'أقرّ بفحص الورقة الفارغة بالكامل وأوافق على اعتماد نتيجتها (0).' : 'أقرّ بفحص الأسئلة المعلّقة وأوافق على اعتماد نتيجة الورقة.'"
+            :hide-details="true"
+          />
+          <custom-btn type="add" color="success" icon="mdi-check-all" label="اعتماد مراجعة الورقة بالكامل" :disabled="!confirmChecked || saving" :loading="saving" :click="confirmWholeSheet" />
         </div>
-        <span v-else-if="data && !switching" class="text-caption text-success font-weight-medium">لا توجد أسئلة معلّقة في هذه الورقة.</span>
+        <span v-else-if="data" class="text-caption text-success font-weight-medium">
+          {{ isBlankSheet ? 'تم فحص واعتماد هذه الورقة الفارغة.' : 'لا توجد أسئلة معلّقة في هذه الورقة.' }}
+        </span>
         <span v-else />
         <custom-btn type="cancel" variant="outlined" label="إغلاق" :click="() => $emit('update:modelValue', false)" />
       </div>
     </template>
   </custom-dialog>
 
-  <custom-dialog v-model="resolveOpen" :title="`حسم قرار السؤال س${resolveTarget?.question_number || ''}`" width="480">
+  <custom-dialog v-model="resolveOpen" :title="`اعتماد قرار السؤال س${resolveTarget?.question_number || ''}`" width="480">
     <div dir="rtl" class="d-flex flex-column gap-3">
       <v-select v-model="resolveChoice" :items="choiceOptions" label="الخيار المعتمد النهائي" variant="outlined" density="compact" hide-details />
       <v-select v-model="resolveReason" :items="reasonChoices" item-title="title" item-value="value" label="سبب القرار (إلزامي للتدقيق)" variant="outlined" density="compact" hide-details />
@@ -144,7 +160,7 @@
     <template #actions>
       <div class="d-flex justify-end gap-2 w-100">
         <custom-btn type="cancel" variant="outlined" label="إلغاء" :click="() => (resolveOpen = false)" />
-        <v-btn color="primary" variant="flat" :loading="saving" @click="submitResolve">حفظ القرار وتحديث الدرجة</v-btn>
+        <custom-btn type="add" color="primary" icon="mdi-check-circle-outline" label="اعتماد القرار وتحديث الدرجة" :loading="saving" :click="submitResolve" />
       </div>
     </template>
   </custom-dialog>
@@ -174,13 +190,14 @@ const annUrl = ref(''); const origUrl = ref(''); const confirmChecked = ref(fals
 const resolveOpen = ref(false); const resolveTarget = ref(null); const resolveChoice = ref('EMPTY'); const resolveReason = ref('OTHER'); const resolveNote = ref('')
 
 const qHeaders = [
-  { title: 'س', key: 'question_number', sortable: false, align: 'center', width: '56px' },
-  { title: 'النموذجية', key: 'correct_choice', sortable: false, align: 'center', width: '78px' },
-  { title: 'الطالب', key: 'marked_col', sortable: false, align: 'center', width: '110px' },
-  { title: 'الحالة', key: 'state_col', sortable: false, align: 'center', width: '125px' },
-  { title: 'النتيجة', key: 'decision_col', sortable: false, align: 'center', width: '98px' },
-  { title: 'الدرجة', key: 'score_col', sortable: false, align: 'center', width: '70px' },
-  { title: 'قرار', key: 'action_col', sortable: false, align: 'center', width: '80px' },
+  { title: 'س', key: 'question_number', sortable: false, align: 'center', width: '50px' },
+  { title: 'النموذجية', key: 'correct_choice', sortable: false, align: 'center', width: '74px' },
+  { title: 'الطالب', key: 'marked_col', sortable: false, align: 'center', width: '95px' },
+  { title: 'الحالة', key: 'state_col', sortable: false, align: 'center', width: '105px' },
+  { title: 'سبب القرار (السياسة)', key: 'policy_col', sortable: false, width: '215px' },
+  { title: 'النتيجة', key: 'decision_col', sortable: false, align: 'center', width: '92px' },
+  { title: 'الدرجة', key: 'score_col', sortable: false, align: 'center', width: '68px' },
+  { title: 'قرار', key: 'action_col', sortable: false, align: 'center', width: '88px' },
 ]
 const auditHeaders = [
   { title: 'السؤال', key: 'question_number', sortable: false, align: 'center', width: '70px' },
@@ -192,10 +209,18 @@ const auditHeaders = [
 
 const questions = computed(() => data.value?.questions || [])
 const reviewCount = computed(() => questions.value.filter((q) => q.needs_review).length)
+const isBlankSheet = computed(() => Boolean(data.value?.is_blank_sheet) || (questions.value.length > 0 && questions.value.every((q) => q.bubble_state === 'empty' && !q.marked_choice)))
+const needsSheetReview = computed(() => reviewCount.value > 0 || (isBlankSheet.value && data.value?.status !== 'reviewed'))
+const sheetStatusChip = computed(() => {
+  if (reviewCount.value > 0) return { color: 'deep-orange-darken-2', label: `${reviewCount.value} سؤال يحتاج تدقيق` }
+  if (isBlankSheet.value && data.value?.status !== 'reviewed') return { color: 'deep-orange-darken-2', label: 'ورقة فارغة بالكامل — تحتاج تدقيق واعتماد' }
+  if (isBlankSheet.value) return { color: 'success', label: 'تم اعتماد الورقة (فارغة)' }
+  return { color: 'success', label: 'لا توجد أسئلة معلّقة' }
+})
 const maxScore = computed(() => questions.value.reduce((s, q) => s + Number(q.assigned_weight || 0), 0))
 const filterTabs = computed(() => [
-  { key: 'review', label: 'معلّقة', color: 'warning', count: reviewCount.value },
-  { key: 'multiple', label: 'مزدوج', color: 'orange', count: questions.value.filter((q) => q.bubble_state === 'multiple').length },
+  { key: 'review', label: 'معلقة', color: 'deep-orange-darken-2', count: reviewCount.value },
+  { key: 'multiple', label: 'مزدوج', color: 'amber-darken-4', count: questions.value.filter((q) => q.bubble_state === 'multiple').length },
   { key: 'all', label: 'الكل', color: 'primary', count: questions.value.length },
 ])
 const filteredQuestions = computed(() => {
@@ -247,6 +272,13 @@ const detailStateLabel = (q) => {
 }
 const formatDate = (iso) => (iso ? String(iso).slice(0, 16).replace('T', ' ') : '—')
 const revokeImgs = () => { if (annUrl.value) URL.revokeObjectURL(annUrl.value); if (origUrl.value) URL.revokeObjectURL(origUrl.value); annUrl.value = ''; origUrl.value = '' }
+const preloadImage = (url) => new Promise((resolve) => {
+  if (!url) { resolve(); return }
+  const im = new Image()
+  im.onload = () => resolve()
+  im.onerror = () => resolve()
+  im.src = url
+})
 
 const ensureImg = async () => {
   if (!props.submissionId || !props.modelValue) return
@@ -286,6 +318,8 @@ const loadAll = async () => {
     ])
     if (seq !== loadSeq) return
     const nextUrl = iResp?.data ? URL.createObjectURL(new Blob([iResp.data])) : ''
+    await preloadImage(nextUrl)
+    if (seq !== loadSeq) { if (nextUrl) URL.revokeObjectURL(nextUrl); return }
     revokeImgs()
     if (fetchMode === 'annotated') annUrl.value = nextUrl
     else origUrl.value = nextUrl
@@ -320,7 +354,12 @@ const submitResolve = async () => {
 const confirmWholeSheet = async () => {
   saving.value = true
   try {
-    const resp = await api.post('/api/omr/archive-review/confirm-sheet/', { submission_id: props.submissionId, reason_code: 'OTHER', reason_text: 'تأكيد مراجعة الورقة واعتماد نتيجتها الحالية' })
+    const isBlankOnly = isBlankSheet.value && reviewCount.value === 0
+    const resp = await api.post('/api/omr/archive-review/confirm-sheet/', {
+      submission_id: props.submissionId,
+      reason_code: isBlankOnly ? 'BLANK_CONFIRMED' : 'OTHER',
+      reason_text: isBlankOnly ? 'تأكيد واعتماد ورقة فارغة بالكامل (0 إجابة) بعد الفحص البشري' : 'تأكيد مراجعة الورقة واعتماد نتيجتها الحالية',
+    })
     showAlert('successData', { message: resp.data?.message || 'تم اعتماد الورقة.' })
     await loadAll(); emit('updated')
   } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر اعتماد الورقة.' }) } finally { saving.value = false }
@@ -333,12 +372,15 @@ onBeforeUnmount(revokeImgs)
 </script>
 
 <style scoped>
-.review-shell { height: 100%; min-height: 0; transition: opacity 0.15s ease; }
-.review-shell.is-switching { opacity: 0.72; }
+.review-shell { height: 100%; min-height: 0; }
+.switch-bar-slot { height: 3px; flex: 0 0 3px; margin-bottom: 8px; overflow: hidden; }
+.review-footer-bar { min-height: 40px; }
 .review-split { min-height: 0; }
 .pane-card { min-height: 540px; max-height: 70vh; }
 .pane-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .sheet-canvas { background: #f8fafc; }
 .pane-tabs :deep(.v-tab) { font-size: 0.8rem; min-width: auto; padding: 0 12px; }
+.filter-pill-chip { height: 28px !important; padding: 0 12px !important; justify-content: center; }
+.filter-pill-chip :deep(.v-chip__content) { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
 .leg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-left: 4px; vertical-align: middle; }
 </style>
