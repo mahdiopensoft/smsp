@@ -1,31 +1,21 @@
 <template>
-  <div class="pa-4 pa-md-6" dir="rtl">
-    <div class="rounded-2xl border bg-surface pa-4 mb-4 elevation-1">
-      <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
-        <span class="text-subtitle-2 font-weight-bold text-high-emphasis">المراجعة والتدقيق (من الأرشيف)</span>
-        <custom-btn icon="mdi-refresh" variant="tonal" label="تحديث" :loading="loadingScope || loadingEnvelopes" :click="refreshAll" />
-      </div>
-      <filter-fields label="تصفية المظاريف المعتمدة للتدقيق فقط">
-        <v-row dense class="align-center">
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="filterGov" name="ExamHubGovernorate" :objects="govObjects" label="1. المحافظة" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onGovChange" />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="filterDir" name="ExamHubDirectorate" :objects="dirObjects" label="2. المديرية" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onDirChange" />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="filterCenter" name="ExamHubCenter" :objects="centerObjects" label="3. المركز الامتحاني" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="onCenterChange" />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <auto-list v-model="selectedExamId" name="ExamHubModel" icon="file-document-outline" :objects="examObjects" label="4. الاختبار المعتمد *" cols="12" :add="false" :hide-details="true" :loading="loadingScope" @update:model-value="loadEnvelopes" />
-          </v-col>
-        </v-row>
-      </filter-fields>
+  <div dir="rtl">
+    <filter-fields label="خيارات التصفية والبحث المتقدم" class="main-card border-0 pa-5 rounded-2xl mb-6">
+      <v-row dense class="align-center">
+        <auto-list v-model="filterGov" name="ExamHubGovernorate" :objects="govObjects" label="المحافظة" cols="2" :add="false" :loading="loadingScope" @update:model-value="onGovChange" />
+        <auto-list v-model="filterDir" name="ExamHubDirectorate" :objects="dirObjects" label="المديرية" cols="2" :add="false" :loading="loadingScope" @update:model-value="onDirChange" />
+        <auto-list v-model="filterCenter" name="ExamHubCenter" :objects="centerObjects" label="المركز الامتحاني" cols="3" :add="false" :loading="loadingScope" @update:model-value="onCenterChange" />
+        <auto-list v-model="selectedExamId" name="ExamHubModel" icon="file-document-outline" :objects="examObjects" label="الاختبار المعتمد *" cols="3" :add="false" :loading="loadingScope" @update:model-value="loadEnvelopes" />
+        <v-col cols="auto" class="d-flex align-center gap-2">
+          <custom-btn type="filter" label="فلترة" color="primary" class="font-weight-bold mb-6" :click="refreshAll" />
+          <custom-btn icon="filter-off" label="الغاء فلترة" variant="tonal" color="error" class="font-weight-bold mb-6" :click="resetAllFilters" />
+        </v-col>
+      </v-row>
+    </filter-fields>
 
-      <v-alert v-if="!loadingScope && !hasAnyReady" type="info" variant="tonal" density="compact" class="mt-3">
-        لا توجد مظاريف معتمدة للتدقيق بعد. يجب اعتماد تصحيح المظروف أولاً من شاشة «التصحيح الآلي من الأرشيف» ليظهر هنا.
-      </v-alert>
-    </div>
+    <v-alert v-if="!loadingScope && !hasAnyReady" type="info" variant="tonal" density="compact" class="mb-4">
+      لا توجد مظاريف معتمدة للتدقيق بعد. يجب اعتماد تصحيح المظروف أولاً من شاشة «التصحيح الآلي من الأرشيف» ليظهر هنا.
+    </v-alert>
 
     <template v-if="selectedExamId">
       <ArchiveStatsStrip
@@ -35,14 +25,11 @@
         class="mb-4"
         @select="onStatSelect"
       />
-      <div class="rounded-2xl border bg-surface pa-4 elevation-1">
-        <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
-          <div class="d-flex align-center gap-2">
-            <span class="text-body-2 font-weight-medium">المظاريف المعتمدة للتدقيق ({{ visibleRows.length }})</span>
-            <v-chip v-if="statusFilter !== 'all'" size="small" color="primary" variant="tonal" closable @click:close="statusFilter = 'all'">
-              {{ activeFilterLabel }}
-            </v-chip>
-          </div>
+      <div class="main-card border-0 rounded-2xl overflow-hidden">
+        <div v-if="statusFilter !== 'all'" class="px-4 pt-3">
+          <v-chip size="small" color="primary" variant="tonal" closable @click:close="statusFilter = 'all'">
+            {{ activeFilterLabel }}
+          </v-chip>
         </div>
 
         <custom-data-table
@@ -225,6 +212,7 @@ const onGovChange = async () => { filterDir.value = 'all'; filterCenter.value = 
 const onDirChange = async () => { filterCenter.value = 'all'; selectedExamId.value = null; rows.value = []; summary.value = {}; await fetchScope() }
 const onCenterChange = async () => { selectedExamId.value = null; rows.value = []; summary.value = {}; await fetchScope() }
 const refreshAll = async () => { await fetchScope(); if (selectedExamId.value) await loadEnvelopes() }
+const resetAllFilters = async () => { filterGov.value = 'all'; filterDir.value = 'all'; filterCenter.value = 'all'; selectedExamId.value = null; statusFilter.value = 'all'; rows.value = []; summary.value = {}; await fetchScope() }
 const openEnvelope = (env) => { activeEnvelope.value = env; sheetsDialog.value = true }
 
 onMounted(fetchScope)
