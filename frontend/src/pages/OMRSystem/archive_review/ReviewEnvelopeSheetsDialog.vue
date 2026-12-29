@@ -8,36 +8,25 @@
     <div v-if="loading" class="pa-2"><v-skeleton-loader type="table-heading, table-row@6" class="rounded-lg border" /></div>
     <v-alert v-else-if="items.length === 0" type="info" variant="tonal" density="compact">لا توجد أوراق في هذا المظروف.</v-alert>
     <template v-else>
-      <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
-        <div class="d-flex align-center gap-2 flex-wrap">
-          <v-chip
-            v-for="opt in statusChips"
-            :key="opt.value"
-            size="small"
-            :color="statusFilter === opt.value ? opt.color : 'default'"
-            :variant="statusFilter === opt.value ? 'flat' : 'tonal'"
-            label
-            class="cursor-pointer font-weight-medium"
-            @click="statusFilter = opt.value"
-          >
-            {{ opt.label }} ({{ opt.count }})
-          </v-chip>
-        </div>
-        <v-text-field
-          v-model="search"
-          label="بحث برقم الجلوس أو الاسم أو السري"
-          prepend-inner-icon="mdi-magnify"
-          variant="outlined"
-          density="compact"
-          clearable
-          hide-details
-          style="max-width: 280px;"
-        />
+      <div class="d-flex align-center gap-2 flex-wrap mb-3">
+        <v-chip
+          v-for="opt in statusChips"
+          :key="opt.value"
+          size="small"
+          :color="statusFilter === opt.value ? opt.color : 'default'"
+          :variant="statusFilter === opt.value ? 'flat' : 'tonal'"
+          label
+          class="cursor-pointer font-weight-medium"
+          @click="statusFilter = opt.value"
+        >
+          {{ opt.label }} ({{ opt.count }})
+        </v-chip>
       </div>
 
       <custom-data-table
         v-bind="{ items: tableItems, getData: onTableQuery, headers, loading: false }"
         :hasFilter="false"
+        :actions="false"
         :log="false"
         :restore="false"
       >
@@ -85,6 +74,11 @@
     v-model="sheetDialog"
     :submission-id="activeSubId"
     :reason-choices="reasonChoices"
+    :has-prev="activeSubIdx > 0"
+    :has-next="activeSubIdx >= 0 && activeSubIdx < filteredItems.length - 1"
+    :position-label="activeSubIdx >= 0 ? `${activeSubIdx + 1}/${filteredItems.length}` : ''"
+    @prev="stepSheet(-1)"
+    @next="stepSheet(1)"
     @updated="onSheetUpdated"
   />
 </template>
@@ -147,6 +141,7 @@ const tableItems = computed(() => {
 })
 const onTableQuery = async (req) => {
   const q = req?.params || req || {}
+  if (Object.prototype.hasOwnProperty.call(q, 'search')) search.value = String(q.search || '')
   if (q.page_size) pageSize.value = Math.max(1, Number(q.page_size) || 10)
   if (q.page) page.value = Math.max(1, Number(q.page) || 1)
   return tableItems.value
@@ -169,6 +164,11 @@ const loadSheets = async () => {
   }
 }
 
+const activeSubIdx = computed(() => filteredItems.value.findIndex((r) => r.id === activeSubId.value))
+const stepSheet = (delta) => {
+  const next = filteredItems.value[activeSubIdx.value + delta]
+  if (next) activeSubId.value = next.id
+}
 const openSheet = (row) => { activeSubId.value = row.id; sheetDialog.value = true }
 const onSheetUpdated = async () => { await loadSheets(); emit('updated') }
 

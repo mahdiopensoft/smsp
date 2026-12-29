@@ -12,40 +12,25 @@
       لا توجد أوراق مرتبطة بهذا المظروف حتى الآن.
     </v-alert>
     <template v-else>
-      <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
-        <div class="d-flex align-center gap-2 flex-wrap">
-          <v-chip
-            v-for="opt in statusChips"
-            :key="opt.value"
-            size="small"
-            :color="statusFilter === opt.value ? opt.color : 'default'"
-            :variant="statusFilter === opt.value ? 'flat' : 'tonal'"
-            label
-            class="cursor-pointer font-weight-medium"
-            @click="statusFilter = opt.value"
-          >
-            {{ opt.label }} ({{ opt.count }})
-          </v-chip>
-        </div>
-        <v-text-field
-          v-model="search"
-          label="بحث برقم الجلوس أو الاسم أو السري"
-          prepend-inner-icon="mdi-magnify"
-          variant="outlined"
-          density="compact"
-          clearable
-          hide-details
-          style="max-width: 280px;"
-        />
+      <div class="d-flex align-center gap-2 flex-wrap mb-3">
+        <v-chip
+          v-for="opt in statusChips"
+          :key="opt.value"
+          size="small"
+          :color="statusFilter === opt.value ? opt.color : 'default'"
+          :variant="statusFilter === opt.value ? 'flat' : 'tonal'"
+          label
+          class="cursor-pointer font-weight-medium"
+          @click="statusFilter = opt.value"
+        >
+          {{ opt.label }} ({{ opt.count }})
+        </v-chip>
       </div>
 
-      <v-alert v-if="filteredItems.length === 0" type="warning" variant="tonal" density="compact">
-        لا توجد أوراق مطابقة للتصفية الحالية.
-      </v-alert>
       <custom-data-table
-        v-else
         v-bind="{ items: tableItems, getData: onTableQuery, headers: envHeaders, loading: false }"
         :hasFilter="false"
+        :actions="false"
         :log="false"
         :restore="false"
       >
@@ -182,6 +167,7 @@ const tableItems = computed(() => {
 })
 const onTableQuery = async (req) => {
   const q = req?.params || req || {}
+  if (Object.prototype.hasOwnProperty.call(q, 'search')) search.value = String(q.search || '')
   if (q.page_size) pageSize.value = Math.max(1, Number(q.page_size) || 10)
   if (q.page) page.value = Math.max(1, Number(q.page) || 1)
   return tableItems.value

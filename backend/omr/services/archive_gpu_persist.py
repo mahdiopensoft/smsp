@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import logging
 from typing import Any
 
 from django.db import transaction
@@ -19,28 +20,105 @@ from submissions.models.Submission import Submission
 from submissions.models.SubmissionBatch import SubmissionBatch
 from templates_engine.models.ExamTemplate import ExamTemplate
 
+logger = logging.getLogger("omr.archive_gpu_persist")
+
+
+def _is_english_text(text: str) -> bool:
+    low = (text or "").lower()
+    return any(k in low for k in ("ltr", "english", "إنجليز", "انجليز"))
+
+
+def _tpl_counts(tpl: ExamTemplate) -> tuple[int, int, int]:
+    td = tpl.template_data if isinstance(tpl.template_data, dict) else {}
+    mqs = td.get("mcq_questions") or []
+    tf_cnt = sum(1 for q in mqs if str(q.get("question_type") or q.get("type") or "").lower() in ("true_false", "tf") or len(q.get("choices") or []) == 2)
+    return len(mqs), tf_cnt, len(mqs) - tf_cnt
+
+
+def _build_dynamic_exam_template(exam: Exam, sample_ver: Any) -> ExamTemplate | None:
+    """Auto-generate a calibrated active ExamTemplate when DB has none matching this exam."""
+    from templates_engine.builder import TemplateBuilderService
+
+    orders = list(sample_ver.question_orders.select_related("question").order_by("orderIndex")) if sample_ver else []
+    tf_idx = [int(o.orderIndex) for o in orders if "true" in str(getattr(o.question, "questionType", "") or "").lower() or "tf" in str(getattr(o.question, "questionType", "") or "").lower()]
+    mcq_idx = [int(o.orderIndex) for o in orders if int(o.orderIndex) not in tf_idx]
+    total_q = len(orders)
+    if total_q == 0:
+        return None
+    sections = []
+    if tf_idx:
+        sections.append({"id": "sec_tf", "title": "صح وخطأ", "from_q": min(tf_idx), "to_q": max(tf_idx), "type": "true_false", "choices": ["صح", "خطأ"]})
+    if mcq_idx:
+        sections.append({"id": "sec_mcq", "title": "اختيار من متعدد", "from_q": min(mcq_idx), "to_q": max(mcq_idx), "type": "mcq", "choices": ["1", "2", "3", "4"]})
+    cols_cnt = 3 if total_q <= 30 else (4 if total_q <= 120 else 5)
+    tpl_name = f"{exam.title} ({total_q} سؤال)"
+    cfg = {
+        "template_id": f"auto_exam_{exam.id}_{total_q}",
+        "template_name": tpl_name,
+        "name": tpl_name,
+        "paper_size": "A4_LANDSCAPE" if total_q > 60 else "A5_LANDSCAPE",
+        "layout_mode": "ltr" if _is_english_text(exam.title or "") else "rtl",
+        "total_questions": total_q,
+        "columns": cols_cnt,
+        "sections": sections,
+    }
+    tpl_data = TemplateBuilderService().build_template(cfg)
+    return ExamTemplate.objects.create(name=tpl_name, version="1.0", is_active=True, template_data=tpl_data)
+
 
 def resolve_exam_template(exam: Exam, submissions: list[Submission]) -> ExamTemplate | None:
-    """Resolve the active ExamTemplate once per batch from archived metadata or exam."""
+    """Resolve exact matching ExamTemplate (direction + TF/MCQ counts), with dynamic fallback."""
     for sub in submissions:
         tid = (sub.layout_result or {}).get("template_id")
         if str(tid or "").isdigit():
             tpl = ExamTemplate.objects.filter(pk=int(tid), is_deleted=False).first()
             if tpl:
                 return tpl
+
+    sample_ver = next((s.exam_version for s in submissions if s.exam_version), None)
     q_count = 0
-    for sub in submissions:
-        ver = sub.exam_version
-        qs = ((getattr(ver, "answer_key_snapshot", None) or {}).get("questions") or {}) if ver else {}
-        if qs:
-            q_count = len(qs)
-            break
-    qs_tpl = ExamTemplate.objects.filter(is_active=True, is_deleted=False).order_by("-id")
-    if q_count == 50:
-        cand = qs_tpl.filter(name__icontains="50").first()
-        if cand:
-            return cand
-    return qs_tpl.first()
+    exp_tf = -1
+    exp_mcq = -1
+    if sample_ver:
+        qs_snap = ((getattr(sample_ver, "answer_key_snapshot", None) or {}).get("questions") or {})
+        q_count = len(qs_snap)
+        orders = list(sample_ver.question_orders.select_related("question").order_by("orderIndex"))
+        if orders:
+            q_count = len(orders)
+            exp_tf = sum(1 for o in orders if "true" in str(getattr(o.question, "questionType", "") or "").lower() or "tf" in str(getattr(o.question, "questionType", "") or "").lower())
+            exp_mcq = q_count - exp_tf
+
+    subj_name = getattr(getattr(exam, "subject", None), "name", "") or ""
+    is_exam_ltr = _is_english_text(f"{exam.title or ''} {subj_name}")
+
+    all_tpls = list(ExamTemplate.objects.filter(is_active=True, is_deleted=False).order_by("-id"))
+    candidates: list[tuple[tuple[int, int, int, int, int], ExamTemplate]] = []
+    for tpl in all_tpls:
+        t_tot, t_tf, t_mcq = _tpl_counts(tpl)
+        if q_count and t_tot != q_count:
+            continue
+        t_name = tpl.name or ""
+        t_ltr = _is_english_text(t_name)
+        if t_ltr != is_exam_ltr:
+            continue
+        title_hit = 1 if (exam.title and exam.title.strip() in t_name) else 0
+        tf_hit = 1 if (exp_tf >= 0 and t_tf == exp_tf and t_mcq == exp_mcq) else 0
+        ministry_hit = 1 if any(k in t_name for k in ("وزارة التربية", "الثانوية العامة", "نموذج اختبار")) else 0
+        candidates.append(((title_hit, tf_hit, ministry_hit, 1 if t_tot == q_count else 0, tpl.id), tpl))
+
+    if candidates:
+        candidates.sort(key=lambda item: item[0], reverse=True)
+        return candidates[0][1]
+
+    if sample_ver:
+        try:
+            dyn = _build_dynamic_exam_template(exam, sample_ver)
+            if dyn:
+                return dyn
+        except Exception:
+            logger.exception("Dynamic template generation failed for exam %s", exam.id)
+            raise
+    return None
 
 
 def build_version_cache(submissions: list[Submission], scoring_pol: Any) -> dict[int, tuple]:
