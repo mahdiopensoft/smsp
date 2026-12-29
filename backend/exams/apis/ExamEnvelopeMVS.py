@@ -17,6 +17,13 @@ from exams.services.envelope_packing_service import (
     resolve_effective_print_profile,
     serialize_envelope,
 )
+from exams.services.printing.print_governance_service import (
+    COMPLETED_PRINT_ENVELOPE_STATUSES,
+    POST_DISPATCH_ENVELOPE_STATUSES,
+    POST_RECEIPT_ENVELOPE_STATUSES,
+    POST_SEAL_ENVELOPE_STATUSES,
+)
+from exams.services.printing.print_status_service import build_exam_print_status_map
 from exams.services.qr_pattern_service import format_omr_qr_value
 
 
@@ -220,6 +227,7 @@ class ExamEnvelopeMVS(AllMVS):
                     'printed_envelopes_count': 0,
                     'sealed_envelopes_count': 0,
                     'dispatched_envelopes_count': 0,
+                    'post_receipt_envelopes_count': 0,
                     'printing_envelopes_count': 0,
                     'committees_summary': [],
                     'schools_summary': [],
@@ -251,7 +259,12 @@ class ExamEnvelopeMVS(AllMVS):
                 entry['label_printed_count'] += 1
 
             st = r['status']
-            if st == ExamPrintEnvelope.Status.DISPATCHED:
+            if st in POST_RECEIPT_ENVELOPE_STATUSES:
+                entry['post_receipt_envelopes_count'] += 1
+                entry['dispatched_envelopes_count'] += 1
+                entry['sealed_envelopes_count'] += 1
+                entry['printed_envelopes_count'] += 1
+            elif st == ExamPrintEnvelope.Status.DISPATCHED:
                 entry['dispatched_envelopes_count'] += 1
                 entry['sealed_envelopes_count'] += 1
                 entry['printed_envelopes_count'] += 1
@@ -286,7 +299,9 @@ class ExamEnvelopeMVS(AllMVS):
             entry['omr_printed'] = entry['omr_printed_count'] >= n
             entry['label_printed'] = entry['label_printed_count'] >= n
 
-            if entry['dispatched_envelopes_count'] >= n:
+            if entry['post_receipt_envelopes_count'] > 0:
+                agg_status = ExamPrintEnvelope.Status.RECEIVED_FOR_GRADING
+            elif entry['dispatched_envelopes_count'] >= n:
                 agg_status = ExamPrintEnvelope.Status.DISPATCHED
             elif entry['sealed_envelopes_count'] >= n:
                 agg_status = ExamPrintEnvelope.Status.VERIFIED_SEALED
@@ -331,9 +346,9 @@ class ExamEnvelopeMVS(AllMVS):
             total_students=Sum('students_count'),
             total_reserve=Sum('reserve_count'),
             total_sheets=Sum('total_sheets'),
-            printed_envelopes=Count('id', filter=Q(status__in=['printed', 'verified_sealed', 'dispatched'])),
+            printed_envelopes=Count('id', filter=Q(status__in=COMPLETED_PRINT_ENVELOPE_STATUSES)),
             printing_envelopes=Count('id', filter=Q(status='printing')),
-            sealed_envelopes=Count('id', filter=Q(status__in=['verified_sealed', 'dispatched'])),
+            sealed_envelopes=Count('id', filter=Q(status__in=POST_SEAL_ENVELOPE_STATUSES)),
             questions_printed_count=Count('id', filter=Q(questions_printed=True)),
             omr_printed_count=Count('id', filter=Q(omr_printed=True)),
             label_printed_count=Count('id', filter=Q(label_printed=True)),
@@ -427,11 +442,14 @@ class ExamEnvelopeMVS(AllMVS):
             for r in reprints_qs[:100]
         ]
 
+        print_status_info = build_exam_print_status_map([exam.id]).get(exam.id) or {}
         return Response({
             'success': True,
             'examId': exam.id,
             'examTitle': exam.title,
             'isApproved': exam.is_approved,
+            'printStatus': print_status_info,
+            'governance': print_status_info.get('governance') or {},
             'profile': {
                 'id': effective_profile.id,
                 'name': effective_profile.name,
@@ -685,14 +703,7 @@ class ExamEnvelopeMVS(AllMVS):
             env.printed_by = user
 
             all_tracks_done = env.questions_printed and env.omr_printed and env.label_printed
-            protected_statuses = (
-                ExamPrintEnvelope.Status.VERIFIED_SEALED,
-                ExamPrintEnvelope.Status.DISPATCHED,
-                ExamPrintEnvelope.Status.RECEIVED_FOR_GRADING,
-                ExamPrintEnvelope.Status.SCANNING,
-                ExamPrintEnvelope.Status.SCANNED,
-            )
-            if env.status not in protected_statuses:
+            if env.status not in POST_SEAL_ENVELOPE_STATUSES:
                 env.status = ExamPrintEnvelope.Status.PRINTED if all_tracks_done else ExamPrintEnvelope.Status.PRINTING
             env.save()
 
@@ -722,6 +733,11 @@ class ExamEnvelopeMVS(AllMVS):
         env = ExamPrintEnvelope.objects.filter(pk=pk, is_deleted=False).first()
         if not env:
             return Response({'success': False, 'message': 'المظروف غير موجود'}, status=status.HTTP_404_NOT_FOUND)
+        if env.status in POST_DISPATCH_ENVELOPE_STATUSES:
+            return Response(
+                {'success': False, 'code': 'ENVELOPE_ALREADY_ADVANCED', 'message': 'لا يمكن إعادة ختم مظروف تم تسليمه أو استلامه لمرحلة التصحيح بالفعل.'},
+                status=status.HTTP_409_CONFLICT,
+            )
 
         missing = [
             lbl for flag, lbl in (

@@ -36,6 +36,11 @@
           <custom-btn type="show" variant="tonal" color="primary" label="العودة للمتابعة" icon="mdi-arrow-left" :click="() => attachToJob(latestExamJob.id)" />
         </div>
 
+        <div v-if="govState.isPostReceiptLocked" class="border-subtle rounded-xl px-4 py-3 mb-4 bg-surface d-flex align-center gap-2 text-error">
+          <v-icon size="20" color="error">mdi-lock-alert-outline</v-icon>
+          <span class="text-body-2 font-weight-medium">{{ govState.lockReason }}</span>
+        </div>
+
         <filter-fields label="إعدادات الطباعة والتغليف" class="pa-4 rounded-xl mb-3">
           <v-row dense class="align-center ga-y-1">
             <auto-list v-model="executionMode" name="LocalTextOption" :objects="executionModeOptions" cols="6" label="طريقة التنفيذ" icon="printer-pos-outline" :add="false" :clearable="false" hide-details="auto" />
@@ -54,6 +59,8 @@
             <auto-list v-if="executionMode === 'direct_printer'" v-model="pausePolicy" name="LocalTextOption" :objects="pauseOptions" cols="4" label="سلوك التوقف بين المظاريف" icon="pause-circle-outline" :add="false" :clearable="false" hide-details="auto" />
           </v-row>
         </filter-fields>
+
+        <DirectPrintReprintReasonBox v-if="needsReprintReason" v-model:reason="reprintReason" v-model:notes="reprintNotes" :envelopes-count="reprintEnvelopesCount || govState.estimatedCount" />
 
         <div class="d-flex align-center gap-2 text-caption text-medium-emphasis px-1">
           <v-icon size="16" color="secondary">mdi-information-outline</v-icon>
@@ -106,7 +113,7 @@
 
         <div class="d-flex align-center gap-2">
           <custom-btn type="cancel" :label="activeJob || loadingInitialJob ? 'إغلاق' : 'إلغاء'" elevation="0" :click="() => onDialogToggle(false)" />
-          <custom-btn v-if="!activeJob && !loadingInitialJob" type="add" color="primary" :icon="executionMode === 'direct_printer' ? 'mdi-printer-pos-outline' : 'mdi-folder-zip-outline'" :label="executionMode === 'direct_printer' ? 'بدء الإرسال للطابعة' : 'بدء التوليد والتغليف (ZIP)'" :loading="submitting" :disabled="isBlockingRunningJob || (executionMode === 'direct_printer' && !selectedPrinterId)" :click="startPrintJob" />
+          <custom-btn v-if="!activeJob && !loadingInitialJob" type="add" :color="needsReprintReason ? 'warning' : 'primary'" :icon="executionMode === 'direct_printer' ? 'mdi-printer-pos-outline' : 'mdi-folder-zip-outline'" :label="startButtonLabel" :loading="submitting" :disabled="isBlockingRunningJob || govState.isPostReceiptLocked || !reprintNotesValid || (executionMode === 'direct_printer' && !selectedPrinterId)" :click="startPrintJob" />
         </div>
       </div>
     </template>
@@ -120,6 +127,7 @@ import { ref, computed, watch, nextTick, onBeforeUnmount, getCurrentInstance } f
 import YemeniMinistrySheet from '@/components/omr_templates/YemeniMinistrySheet.vue'
 import YemeniOfficialQuestionPaper from '@/components/omr_templates/YemeniOfficialQuestionPaper.vue'
 import DirectPrintJobMonitor from './DirectPrintJobMonitor.vue'
+import DirectPrintReprintReasonBox from './DirectPrintReprintReasonBox.vue'
 import { directPrintService } from '@/services/directPrintService'
 import { waitForPrintReady } from '@/utils/waitForPrintReady'
 import { assembleVdpTemplatesFromCache, buildOmrLayoutSignature, extractAndCacheVdpReps, planVdpStagingReps } from '@/utils/envelopeTemplateExport'
@@ -129,46 +137,31 @@ import {
   PACKAGING_MODE_OPTIONS as packagingModeOptions, PAUSE_POLICY_OPTIONS as pauseOptions,
   REPORT_PLACEMENT_OPTIONS as reportOptions, RUNNING_JOB_STATUSES, STOPPED_REPLACEABLE_JOB_STATUSES,
   buildDirectPrintSubmitPayload, buildPaperLayoutOptions, buildPrinterOptions,
-  buildReplaceStoppedJobMessage, jobStatusColor, jobStatusLabel, persistExamActivePrintJobId,
-  resolveDirectPrintDialogHeading,
+  buildReplaceStoppedJobMessage, detectDirectPrintGovernance, jobStatusColor, jobStatusLabel,
+  persistExamActivePrintJobId, resolveDirectPrintDialogHeading,
 } from '@/utils/directPrintJobHelpers'
 
 const props = defineProps({
-  modelValue: { type: Boolean, default: false },
-  exam: { type: Object, default: null },
-  jobScope: { type: String, default: 'exam_center' },
-  centerItem: { type: Object, default: null },
-  envelope: { type: Object, default: null },
-  scopeFilters: { type: Object, default: () => ({}) },
-  initialTrack: { type: String, default: 'questions' },
-  initialJobId: { type: [Number, String], default: null },
+  modelValue: { type: Boolean, default: false }, exam: { type: Object, default: null },
+  jobScope: { type: String, default: 'exam_center' }, centerItem: { type: Object, default: null },
+  envelope: { type: Object, default: null }, scopeFilters: { type: Object, default: () => ({}) },
+  initialTrack: { type: String, default: 'questions' }, initialJobId: { type: [Number, String], default: null },
 })
 const emit = defineEmits(['update:modelValue', 'open-printers', 'job-updated', 'job-confirmed'])
 const { proxy } = getCurrentInstance()
 
-const executionMode = ref('master_pdf')
-const packagingMode = ref('zip_by_envelope')
-const documentTrack = ref('questions')
-const paperLayout = ref('a3')
-const reportPlacement = ref('end')
-const pausePolicy = ref('none')
-const selectedPrinterId = ref(null)
-const printers = ref([])
-const submitting = ref(false)
-const stagingTemplates = ref(false)
-const stagingText = ref('')
-const stagedVersions = ref([])
-const stagingHostRef = ref(null)
-const activeJob = ref(null)
-const loadingInitialJob = ref(false)
-const userChoseNewSetup = ref(false)
-const latestExamJob = ref(null)
-const replaceConfirmDialog = ref(false)
-const monitorRefreshTick = ref(0)
-const actionBusy = ref(false)
-const confirming = ref(false)
-const downloadingPdf = ref(false)
-const autoDownloadedJobId = ref(null)
+const executionMode = ref('master_pdf'); const packagingMode = ref('zip_by_envelope')
+const documentTrack = ref('questions'); const paperLayout = ref('a3')
+const reportPlacement = ref('end'); const pausePolicy = ref('none')
+const selectedPrinterId = ref(null); const printers = ref([])
+const submitting = ref(false); const stagingTemplates = ref(false); const stagingText = ref('')
+const stagedVersions = ref([]); const stagingHostRef = ref(null)
+const activeJob = ref(null); const loadingInitialJob = ref(false); const userChoseNewSetup = ref(false)
+const latestExamJob = ref(null); const replaceConfirmDialog = ref(false)
+const monitorRefreshTick = ref(0); const actionBusy = ref(false); const confirming = ref(false)
+const downloadingPdf = ref(false); const autoDownloadedJobId = ref(null)
+const reprintReason = ref('damaged'); const reprintNotes = ref('')
+const reprintRequiredFromServer = ref(false); const reprintEnvelopesCount = ref(0)
 let pollTimer = null
 
 const paperLayoutOptions = computed(() => buildPaperLayoutOptions(documentTrack.value))
@@ -176,8 +169,7 @@ const printerOptions = computed(() => buildPrinterOptions(printers.value))
 const headerMeta = computed(() => resolveExamPrintHeaderMeta(props.exam))
 const dialogHeading = computed(() => resolveDirectPrintDialogHeading({
   activeJob: activeJob.value, loadingInitialJob: loadingInitialJob.value, initialJobId: props.initialJobId,
-  userChoseNewSetup: userChoseNewSetup.value, jobScope: props.jobScope, envelope: props.envelope,
-  centerItem: props.centerItem, exam: props.exam,
+  userChoseNewSetup: userChoseNewSetup.value, jobScope: props.jobScope, envelope: props.envelope, centerItem: props.centerItem, exam: props.exam,
 }))
 const dialogTitle = computed(() => dialogHeading.value.title)
 const dialogSubtitle = computed(() => dialogHeading.value.subtitle)
@@ -185,10 +177,18 @@ const isBlockingRunningJob = computed(() => RUNNING_JOB_STATUSES.includes(latest
 const isStoppedReplaceableJob = computed(() => STOPPED_REPLACEABLE_JOB_STATUSES.includes(latestExamJob.value?.status))
 const showExistingJobStrip = computed(() => Boolean(latestExamJob.value && latestExamJob.value.status !== 'completed'))
 const replaceConfirmMessage = computed(() => buildReplaceStoppedJobMessage(latestExamJob.value))
+const govState = computed(() => detectDirectPrintGovernance({
+  exam: props.exam, jobScope: props.jobScope, envelope: props.envelope, centerItem: props.centerItem, documentTrack: documentTrack.value,
+}))
+const needsReprintReason = computed(() => !govState.value.isPostReceiptLocked && (govState.value.needsReprintReason || reprintRequiredFromServer.value))
+const reprintNotesValid = computed(() => !needsReprintReason.value || String(reprintNotes.value || '').trim().length >= 5)
+const startButtonLabel = computed(() => (needsReprintReason.value
+  ? (executionMode.value === 'direct_printer' ? 'إعادة الإرسال للطابعة (موثّقة)' : 'بدء إعادة الطباعة الموثّقة (ZIP)')
+  : (executionMode.value === 'direct_printer' ? 'بدء الإرسال للطابعة' : 'بدء التوليد والتغليف (ZIP)')))
 
 function notify(msg, type = 'success') { if (proxy?.$alert) proxy.$alert(type === 'error' ? 'errorData' : type, { message: msg }) }
 function persistActiveJobId(id) { persistExamActivePrintJobId(props.exam?.id, id) }
-function onTrackChange(val) { paperLayout.value = val === 'omr_sheets' ? 'compact_a5' : 'a3' }
+function onTrackChange(val) { paperLayout.value = val === 'omr_sheets' ? 'compact_a5' : 'a3'; reprintRequiredFromServer.value = false; reprintEnvelopesCount.value = 0 }
 function stopPolling() { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null } }
 
 async function pollSummaryOnce() {
@@ -292,8 +292,10 @@ async function executeStartPrintJob(replaceStopped = false) {
       examId: props.exam.id, executionMode: executionMode.value, packagingMode: packagingMode.value,
       jobScope: props.jobScope, documentTrack: documentTrack.value, paperLayout: paperLayout.value,
       reportPlacement: reportPlacement.value, pausePolicy: pausePolicy.value, replaceStopped,
-      selectedPrinterId: selectedPrinterId.value, tplBundle,
-      envelope: props.envelope, centerItem: props.centerItem, scopeFilters: props.scopeFilters,
+      selectedPrinterId: selectedPrinterId.value, tplBundle, envelope: props.envelope,
+      centerItem: props.centerItem, scopeFilters: props.scopeFilters,
+      reprintReason: needsReprintReason.value ? reprintReason.value : '',
+      reprintNotes: needsReprintReason.value ? reprintNotes.value : '',
     })
     const res = await directPrintService.submitPrintJob(payload)
     activeJob.value = res?.job || null
@@ -307,27 +309,29 @@ async function executeStartPrintJob(replaceStopped = false) {
     const errData = err?.response?.data || {}
     if (errData.existing_job) latestExamJob.value = errData.existing_job
     if (errData.code === 'STOPPED_JOB_CONFIRM_REQUIRED') { replaceConfirmDialog.value = true; return }
+    if (errData.code === 'REPRINT_REASON_REQUIRED') {
+      reprintRequiredFromServer.value = true
+      reprintEnvelopesCount.value = Number(errData.reprint_envelopes_count || 0)
+      notify(errData.message || 'يرجى تحديد سبب وكتابة مبرّر إعادة الطباعة للمتابعة.', 'warning')
+      return
+    }
     notify(errData.message || err.message || 'تعذّر بدء مهمة الطباعة.', 'error')
   } finally { stagingTemplates.value = false; stagingText.value = ''; submitting.value = false }
 }
 
-async function pauseJob() {
+async function runJobControl(apiCall, fallbackErr, { pausePoll = false, resumePoll = false } = {}) {
   if (!activeJob.value?.id) return
   actionBusy.value = true
   try {
-    activeJob.value = (await directPrintService.pausePrintJob(activeJob.value.id))?.job || activeJob.value
-    stopPolling(); monitorRefreshTick.value += 1; emit('job-updated', activeJob.value)
-  } catch (err) { notify(err?.response?.data?.message || 'تعذّر إيقاف المهمة مؤقتاً.', 'error') } finally { actionBusy.value = false }
+    activeJob.value = (await apiCall(activeJob.value.id))?.job || activeJob.value
+    if (pausePoll) stopPolling()
+    monitorRefreshTick.value += 1; emit('job-updated', activeJob.value)
+    if (resumePoll) pollSummaryOnce()
+  } catch (err) { notify(err?.response?.data?.message || fallbackErr, 'error') } finally { actionBusy.value = false }
 }
-
-async function resumeJob() {
-  if (!activeJob.value?.id) return
-  actionBusy.value = true
-  try {
-    activeJob.value = (await directPrintService.resumePrintJob(activeJob.value.id))?.job || activeJob.value
-    monitorRefreshTick.value += 1; emit('job-updated', activeJob.value); pollSummaryOnce()
-  } catch (err) { notify(err?.response?.data?.message || 'تعذّر استئناف المهمة.', 'error') } finally { actionBusy.value = false }
-}
+const pauseJob = () => runJobControl(directPrintService.pausePrintJob, 'تعذّر إيقاف المهمة مؤقتاً.', { pausePoll: true })
+const resumeJob = () => runJobControl(directPrintService.resumePrintJob, 'تعذّر استئناف المهمة.', { resumePoll: true })
+const cancelJob = () => runJobControl(directPrintService.cancelPrintJob, 'تعذّر إلغاء المهمة.', { pausePoll: true })
 
 async function retryOneEnvelope(envId) {
   if (!activeJob.value?.id) return
@@ -339,15 +343,6 @@ async function retryOneCenter(siteKey) {
   if (!activeJob.value?.id) return
   try { activeJob.value = (await directPrintService.retryPrintJobCenter(activeJob.value.id, siteKey))?.job || activeJob.value; pollSummaryOnce() }
   catch (err) { notify(err?.response?.data?.message || 'تعذّر إعادة محاولة المركز.', 'error') }
-}
-
-async function cancelJob() {
-  if (!activeJob.value?.id) return
-  actionBusy.value = true
-  try {
-    activeJob.value = (await directPrintService.cancelPrintJob(activeJob.value.id))?.job || activeJob.value
-    stopPolling(); monitorRefreshTick.value += 1; emit('job-updated', activeJob.value)
-  } catch (err) { notify('تعذّر إيقاف المهمة.', 'error') } finally { actionBusy.value = false }
 }
 
 async function confirmJobOutput() {
@@ -373,8 +368,9 @@ function onDialogToggle(val) { if (!val) stopPolling(); emit('update:modelValue'
 
 watch(() => props.modelValue, async (open) => {
   if (!open) { stopPolling(); loadingInitialJob.value = false; userChoseNewSetup.value = false; return }
-  userChoseNewSetup.value = false
-  activeJob.value = null
+  userChoseNewSetup.value = false; activeJob.value = null
+  reprintReason.value = 'damaged'; reprintNotes.value = ''
+  reprintRequiredFromServer.value = false; reprintEnvelopesCount.value = 0
   documentTrack.value = props.initialTrack || 'questions'
   paperLayout.value = documentTrack.value === 'omr_sheets' ? 'compact_a5' : 'a3'
   packagingMode.value = 'zip_by_envelope'

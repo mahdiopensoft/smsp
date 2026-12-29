@@ -141,6 +141,48 @@ export function buildPrinterOptions(printers) {
 
 export const RUNNING_JOB_STATUSES = ['queued', 'rendering', 'spooling']
 export const STOPPED_REPLACEABLE_JOB_STATUSES = ['paused_checkpoint', 'cancelled', 'partially_failed', 'failed']
+export const POST_RECEIPT_ENVELOPE_STATUSES = ['received_for_grading', 'scanning', 'scanned', 'grading', 'graded', 'grading_approved']
+export const PRINTED_ENVELOPE_STATUSES = ['printed', 'verified_sealed', 'dispatched', ...POST_RECEIPT_ENVELOPE_STATUSES]
+
+export const REPRINT_REASON_OPTIONS = [
+  { text: 'تلف أو تمزق أثناء التغليف', value: 'damaged' },
+  { text: 'انحشار ورق في الطابعة', value: 'paper_jam' },
+  { text: 'تلطخ حبر أو ضعف جودة', value: 'ink_smudge' },
+  { text: 'نقص ورقة عند الجرد', value: 'missing' },
+  { text: 'تحديث بيانات طالب أو مركز', value: 'data_correction' },
+  { text: 'سبب آخر', value: 'other' },
+]
+
+export function detectDirectPrintGovernance({ exam, jobScope, envelope, centerItem, documentTrack }) {
+  const gov = exam?.print_status?.governance || {}
+  const target = jobScope === 'single_envelope' ? envelope : centerItem
+  const targetStatus = target?.status || ''
+  const isPostReceiptLocked = (
+    POST_RECEIPT_ENVELOPE_STATUSES.includes(targetStatus)
+    || Number(target?.post_receipt_envelopes_count || 0) > 0
+    || Boolean(gov.is_immutable)
+  )
+  const trackPrinted = target
+    ? (
+        (documentTrack === 'questions' && Boolean(target.questions_printed || (target.questions_printed_count || 0) > 0))
+        || (documentTrack === 'omr_sheets' && Boolean(target.omr_printed || (target.omr_printed_count || 0) > 0))
+        || (documentTrack === 'envelope_covers' && Boolean(target.label_printed || (target.label_printed_count || 0) > 0))
+        || Number(target.printed_envelopes_count || 0) > 0
+        || PRINTED_ENVELOPE_STATUSES.includes(targetStatus)
+      )
+    : Boolean(gov.requires_reprint_reason)
+  const estimatedCount = target
+    ? (Number(target.printed_envelopes_count || 0) || (PRINTED_ENVELOPE_STATUSES.includes(targetStatus) ? Number(target.envelopes_count || 1) : 0))
+    : 0
+  return {
+    isPostReceiptLocked,
+    needsReprintReason: !isPostReceiptLocked && trackPrinted,
+    estimatedCount,
+    lockReason: isPostReceiptLocked
+      ? (gov.lock_reason || 'الطباعة مقفلة نهائياً بعد استلام المظاريف لمرحلة المسح والتصحيح (OMR).')
+      : '',
+  }
+}
 
 export function buildReplaceStoppedJobMessage(job) {
   return job
@@ -151,7 +193,7 @@ export function buildReplaceStoppedJobMessage(job) {
 export function buildDirectPrintSubmitPayload({
   examId, executionMode, packagingMode, jobScope, documentTrack, paperLayout,
   reportPlacement, pausePolicy, replaceStopped, selectedPrinterId, tplBundle,
-  envelope, centerItem, scopeFilters,
+  envelope, centerItem, scopeFilters, reprintReason, reprintNotes,
 }) {
   const payload = {
     exam_id: examId, execution_mode: executionMode, packaging_mode: packagingMode,
@@ -161,6 +203,10 @@ export function buildDirectPrintSubmitPayload({
     printer_id: executionMode === 'direct_printer' ? selectedPrinterId : null,
     templates: tplBundle.templates, slot_boxes: tplBundle.slot_boxes, extra_css: tplBundle.extra_css,
     width_mm: tplBundle.width_mm, height_mm: tplBundle.height_mm,
+  }
+  if (reprintNotes && String(reprintNotes).trim()) {
+    payload.reprint_reason = reprintReason || 'damaged'
+    payload.reprint_notes = String(reprintNotes).trim()
   }
   if (jobScope === 'single_envelope' && envelope?.id) payload.envelope_ids = [envelope.id]
   else if (centerItem) payload.exam_center_id = centerItem.site_key ?? centerItem.exam_center_id ?? centerItem.id

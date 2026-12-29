@@ -19,10 +19,9 @@ from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
 from exams.models.PrinterDevice import PrinterDevice
 from exams.services.printing.center_print_pipeline import _load_job_template_bundle, confirm_job_envelopes_printed, enqueue_direct_print_job, save_job_template_bundle
 from exams.services.printing.job_item_state import (
-    check_exam_print_job_submission_guard,
-    purge_previous_exam_print_jobs,
-    resolve_target_envelopes_for_job,
+    check_exam_print_job_submission_guard, purge_previous_exam_print_jobs, resolve_target_envelopes_for_job,
 )
+from exams.services.printing.print_governance_service import check_direct_print_submit_governance, record_audited_bulk_reprint
 from exams.services.printing.job_progress_queries import build_job_summary_payload, query_center_job_items, query_paginated_job_centers
 from exams.services.printing.print_packaging_service import build_envelope_pdf_filename, build_single_center_download
 
@@ -138,10 +137,14 @@ class DirectPrintJobMVS(AllMVS):
 
         envelopes, resolved_center_id = resolve_target_envelopes_for_job(exam, d)
         if not envelopes:
-            return Response(
-                {"success": False, "code": "NO_ENVELOPES", "message": "لا توجد مظاريف مطابقة للنطاق المحدد للطباعة."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return Response({"success": False, "code": "NO_ENVELOPES", "message": "لا توجد مظاريف مطابقة للنطاق المحدد للطباعة."}, status=status.HTTP_400_BAD_REQUEST)
+
+        reprint_reason, reprint_notes = str(d.get("reprint_reason") or ""), str(d.get("reprint_notes") or "")
+        gov_http, gov_err, already_printed = check_direct_print_submit_governance(
+            exam, envelopes, track, reprint_reason=reprint_reason, reprint_notes=reprint_notes,
+        )
+        if gov_err:
+            return Response(gov_err, status=gov_http)
 
         site_keys: set[str] = set()
         total_sheets = 0
@@ -199,6 +202,9 @@ class DirectPrintJobMVS(AllMVS):
 
         # Keep ONLY the latest print job per exam: purge older jobs + their DB items & disk files
         purge_previous_exam_print_jobs(exam.id, keep_job_id=job.id)
+        audited_reprints_logged = 0
+        if already_printed:
+            audited_reprints_logged = record_audited_bulk_reprint(exam, already_printed, track, reason=reprint_reason, notes=reprint_notes, user=request.user, job_ref=ref_code)
 
         run_sync = bool(d.get("run_sync", False))
         enqueue_direct_print_job(job.id, run_sync=run_sync)
@@ -207,6 +213,7 @@ class DirectPrintJobMVS(AllMVS):
         return Response({
             "success": True,
             "message": f"بدأت مهمة الطباعة السريعة ({ref_code}) لـ {len(site_keys)} مركز ({len(envelopes)} مظروف • {total_sheets} ورقة).",
+            "audited_reprints_logged": audited_reprints_logged,
             "job": build_job_summary_payload(job),
         }, status=status.HTTP_201_CREATED)
 
@@ -311,6 +318,8 @@ class DirectPrintJobMVS(AllMVS):
     @action(detail=True, methods=["post"], url_path="cancel")
     def cancel(self, request, pk=None):
         job = self.get_object()
+        if job.status == DirectPrintJob.Status.COMPLETED:
+            return Response({"success": False, "code": "JOB_ALREADY_COMPLETED", "message": "لا يمكن إلغاء مهمة طباعة مكتملة ومؤكدة."}, status=status.HTTP_409_CONFLICT)
         DirectPrintJobItem.objects.filter(job=job, status=DirectPrintJobItem.Status.PROCESSING).update(status=DirectPrintJobItem.Status.PENDING)
         job.status = DirectPrintJob.Status.CANCELLED
         job.current_envelope_code = ""

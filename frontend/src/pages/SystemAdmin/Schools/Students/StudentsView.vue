@@ -6,230 +6,199 @@
 
     <!-- ── Comprehensive Filters Bar ── -->
     <v-form ref="filterForm" @submit.prevent="applyFilters">
-    <filter-fields label="خيارات التصفية الأكاديمية والهرمية لسجلات الطلاب" class="main-card border-0 pa-5 rounded-2xl mb-6 elevation-1">
+    <filter-fields label="خيارات التصفية الأكاديمية والهرمية لسجلات الطلاب" class="main-card border-0 pa-4 rounded-2xl mb-6 elevation-1">
       <v-row dense class="align-start">
-        <!-- 1. نوع المؤسسة التعليمية (مدارس / جامعات / معاهد) -->
-        <v-col cols="12" class="mb-3 d-flex align-center">
-          <div class="segmented-control sector-segmented" role="tablist" aria-label="تصفية حسب القطاع التعليمي">
-            <button
-              type="button"
-              class="d-inline-flex align-center gap-2"
-              :class="{ active: filterInstitutionType === 'school' }"
-              @click="onInstitutionTypeChange('school')"
-            >
-              <v-icon size="20">mdi-school-outline</v-icon>
-              <span>المدارس</span>
-            </button>
-            <button
-              type="button"
-              class="d-inline-flex align-center gap-2"
-              :class="{ active: filterInstitutionType === 'university' }"
-              @click="onInstitutionTypeChange('university')"
-            >
-              <v-icon size="20">mdi-town-hall</v-icon>
-              <span>الجامعات</span>
-            </button>
-            <button
-              type="button"
-              class="d-inline-flex align-center gap-2"
-              :class="{ active: filterInstitutionType === 'institute' }"
-              @click="onInstitutionTypeChange('institute')"
-            >
-              <v-icon size="20">mdi-certificate-outline</v-icon>
-              <span>المعاهد</span>
-            </button>
-          </div>
-        </v-col>
+        <!-- 1. نوع المؤسسة التعليمية (قائمة منسدلة: مدارس / جامعات / معاهد) -->
+        <auto-list
+          v-model="filterInstitutionType"
+          name="LocalTextOption"
+          :objects="institutionTypeOptions"
+          placeholder="نوع المؤسسة التعليمية"
+          label="نوع المؤسسة التعليمية"
+          icon="domain"
+          cols="3"
+          :add="false"
+          :clearable="false"
+          :rules="[$required]"
+          hide-details="auto"
+          @update:model-value="onInstitutionTypeChange"
+        />
 
         <!-- 2. المحافظة والمديرية والمؤسسة التعليمية -->
-        <v-col cols="12" sm="6" md="3">
-          <auto-list
-            v-model="filterGovernorate"
-            name="LocalTextOption"
-            :objects="governorateOptions"
-            placeholder="المحافظة"
-            label="المحافظة"
-            icon="map-marker-outline"
-            cols="12"
-            :add="false"
-            :rules="[$required]"
-            hide-details="auto"
-            @update:model-value="onGovernorateChange"
-          />
-        </v-col>
+        <auto-list
+          v-model="filterGovernorate"
+          name="LocalTextOption"
+          :objects="governorateOptions"
+          placeholder="المحافظة"
+          label="المحافظة"
+          icon="map-marker-outline"
+          cols="3"
+          :add="false"
+          :rules="[$required]"
+          hide-details="auto"
+          @update:model-value="onGovernorateChange"
+        />
 
         <!-- المديرية: تظهر فقط للمدارس -->
-        <v-col v-if="isSchoolFilter" cols="12" sm="6" md="3">
-          <auto-list
-            v-model="filterDirectorate"
-            name="Directorate"
-            :param="isRealGovernorate ? filterGovernorate : undefined"
-            :placeholder="isRealGovernorate ? 'اختر المديرية التابعة' : 'اختر محافظة محددة أولاً'"
-            label="المديرية"
-            cols="12"
-            :add="false"
-            :disabled="!isRealGovernorate"
-            @update:model-value="onDirectorateChange"
-          />
-        </v-col>
+        <auto-list
+          v-if="isSchoolFilter"
+          v-model="filterDirectorate"
+          name="Directorate"
+          :param="isRealGovernorate ? filterGovernorate : undefined"
+          :placeholder="isRealGovernorate ? 'اختر المديرية التابعة' : 'اختر محافظة محددة أولاً'"
+          label="المديرية"
+          cols="3"
+          :add="false"
+          :disabled="!isRealGovernorate"
+          hide-details="auto"
+          @update:model-value="onDirectorateChange"
+        />
 
-        <v-col cols="12" sm="6" md="3">
-          <auto-list
-            v-model="filterOrganization"
-            name="Organization"
-            :param="orgParam"
-            :placeholder="orgPlaceholder"
-            :label="orgFieldLabel"
-            cols="12"
-            :add="false"
-            :disabled="isOrgDisabled"
-          />
-        </v-col>
+        <auto-list
+          v-model="filterOrganization"
+          name="Organization"
+          :param="orgParam"
+          :placeholder="orgPlaceholder"
+          :label="orgFieldLabel"
+          cols="3"
+          :add="false"
+          :disabled="isOrgDisabled"
+          hide-details="auto"
+        />
 
         <!-- ── 4. التصنيف الأكاديمي التخصصي المشروط ── -->
         <!-- أ. فلاتر المدارس -->
         <template v-if="filterInstitutionType === 'school'">
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterStage"
-              name="Stage"
-              placeholder="المرحلة الدراسية"
-              label="المرحلة الدراسية"
-              cols="12"
-              :add="false"
-              @update:model-value="onStageChange"
-            />
-          </v-col>
+          <auto-list
+            v-model="filterStage"
+            name="Stage"
+            placeholder="المرحلة الدراسية"
+            label="المرحلة الدراسية"
+            cols="3"
+            :add="false"
+            hide-details="auto"
+            @update:model-value="onStageChange"
+          />
 
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterClassTrack"
-              name="ClassTrackByStage"
-              :param="filterStage"
-              :placeholder="filterStage ? 'الصف والمسار' : 'اختر المرحلة أولاً'"
-              label="الصف والمسار الدراسي"
-              cols="12"
-              :add="false"
-              :disabled="!filterStage"
-            />
-          </v-col>
+          <auto-list
+            v-model="filterClassTrack"
+            name="ClassTrackByStage"
+            :param="filterStage"
+            :placeholder="filterStage ? 'الصف والمسار' : 'اختر المرحلة أولاً'"
+            label="الصف والمسار الدراسي"
+            cols="3"
+            :add="false"
+            :disabled="!filterStage"
+            hide-details="auto"
+          />
 
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterExamCenter"
-              name="ExamCenter"
-              :param="{ governorate: isRealGovernorate ? filterGovernorate : undefined, directorate: filterDirectorate || undefined }"
-              placeholder="المركز الامتحاني"
-              label="المركز الامتحاني"
-              cols="12"
-              :add="false"
-            />
-          </v-col>
+          <auto-list
+            v-model="filterExamCenter"
+            name="ExamCenter"
+            :param="{ governorate: isRealGovernorate ? filterGovernorate : undefined, directorate: filterDirectorate || undefined }"
+            placeholder="المركز الامتحاني"
+            label="المركز الامتحاني"
+            cols="3"
+            :add="false"
+            hide-details="auto"
+          />
         </template>
 
         <!-- ب. فلاتر الجامعات -->
         <template v-if="filterInstitutionType === 'university'">
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterCollege"
-              name="College"
-              placeholder="الكلية الجامعية"
-              label="الكلية الجامعية"
-              cols="12"
-              :add="false"
-              @update:model-value="onCollegeChange"
-            />
-          </v-col>
+          <auto-list
+            v-model="filterCollege"
+            name="College"
+            placeholder="الكلية الجامعية"
+            label="الكلية الجامعية"
+            cols="3"
+            :add="false"
+            hide-details="auto"
+            @update:model-value="onCollegeChange"
+          />
 
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterDepartment"
-              name="DepartmentByCollege"
-              :param="filterCollege"
-              :placeholder="filterCollege ? 'القسم الأكاديمي' : 'اختر الكلية أولاً'"
-              label="القسم الأكاديمي"
-              cols="12"
-              :add="false"
-              :disabled="!filterCollege"
-              @update:model-value="onDepartmentChange"
-            />
-          </v-col>
+          <auto-list
+            v-model="filterDepartment"
+            name="DepartmentByCollege"
+            :param="filterCollege"
+            :placeholder="filterCollege ? 'القسم الأكاديمي' : 'اختر الكلية أولاً'"
+            label="القسم الأكاديمي"
+            cols="3"
+            :add="false"
+            :disabled="!filterCollege"
+            hide-details="auto"
+            @update:model-value="onDepartmentChange"
+          />
 
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterSpecialization"
-              name="Specialization"
-              :param="filterDepartment || filterCollege"
-              :placeholder="filterCollege ? 'التخصص والبرنامج' : 'اختر الكلية أو القسم أولاً'"
-              label="التخصص والبرنامج"
-              cols="12"
-              :add="false"
-              :disabled="!filterCollege && !filterDepartment"
-            />
-          </v-col>
+          <auto-list
+            v-model="filterSpecialization"
+            name="Specialization"
+            :param="filterDepartment || filterCollege"
+            :placeholder="filterCollege ? 'التخصص والبرنامج' : 'اختر الكلية أو القسم أولاً'"
+            label="التخصص والبرنامج"
+            cols="3"
+            :add="false"
+            :disabled="!filterCollege && !filterDepartment"
+            hide-details="auto"
+          />
 
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterEducationalLevel"
-              name="EducationalLevels"
-              placeholder="المستوى والدرجة الجامعية"
-              label="المستوى والدرجة الجامعية"
-              cols="12"
-              :add="false"
-            />
-          </v-col>
+          <auto-list
+            v-model="filterEducationalLevel"
+            name="EducationalLevels"
+            placeholder="المستوى والدرجة الجامعية"
+            label="المستوى والدرجة الجامعية"
+            cols="3"
+            :add="false"
+            hide-details="auto"
+          />
         </template>
 
         <!-- ج. فلاتر المعاهد -->
         <template v-if="filterInstitutionType === 'institute'">
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterInstituteField"
-              name="InstituteField"
-              placeholder="المجال المهني / التقني"
-              label="المجال المهني / التقني"
-              cols="12"
-              :add="false"
-              @update:model-value="onInstituteFieldChange"
-            />
-          </v-col>
+          <auto-list
+            v-model="filterInstituteField"
+            name="InstituteField"
+            placeholder="المجال المهني / التقني"
+            label="المجال المهني / التقني"
+            cols="3"
+            :add="false"
+            hide-details="auto"
+            @update:model-value="onInstituteFieldChange"
+          />
 
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterInstituteEducationSystem"
-              name="InstituteEducationSystem"
-              :param="filterInstituteField"
-              placeholder="نظام التعليم والتدريب"
-              label="نظام التعليم والتدريب"
-              cols="12"
-              :add="false"
-              :disabled="!filterInstituteField"
-            />
-          </v-col>
+          <auto-list
+            v-model="filterInstituteEducationSystem"
+            name="InstituteEducationSystem"
+            :param="filterInstituteField"
+            placeholder="نظام التعليم والتدريب"
+            label="نظام التعليم والتدريب"
+            cols="3"
+            :add="false"
+            :disabled="!filterInstituteField"
+            hide-details="auto"
+          />
 
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterInstituteSpecialization"
-              name="InstituteSpecialization"
-              :param="filterInstituteEducationSystem || filterInstituteField"
-              :placeholder="filterInstituteField ? 'التخصص المهني' : 'اختر المجال أولاً'"
-              label="التخصص المهني"
-              cols="12"
-              :add="false"
-              :disabled="!filterInstituteField"
-            />
-          </v-col>
+          <auto-list
+            v-model="filterInstituteSpecialization"
+            name="InstituteSpecialization"
+            :param="filterInstituteEducationSystem || filterInstituteField"
+            :placeholder="filterInstituteField ? 'التخصص المهني' : 'اختر المجال أولاً'"
+            label="التخصص المهني"
+            cols="3"
+            :add="false"
+            :disabled="!filterInstituteField"
+            hide-details="auto"
+          />
 
-          <v-col cols="12" sm="6" md="3">
-            <auto-list
-              v-model="filterInstituteLevel"
-              name="InstituteLevel"
-              placeholder="المستوى التدريبي"
-              label="المستوى التدريبي"
-              cols="12"
-              :add="false"
-            />
-          </v-col>
+          <auto-list
+            v-model="filterInstituteLevel"
+            name="InstituteLevel"
+            placeholder="المستوى التدريبي"
+            label="المستوى التدريبي"
+            cols="3"
+            :add="false"
+            hide-details="auto"
+          />
         </template>
 
         <!-- 5. الجنس وحالة التفعيل وأزرار التحكم -->
@@ -241,6 +210,7 @@
           label="الجنس"
           icon="gender-male-female"
           :add="false"
+          hide-details="auto"
         />
 
         <auto-list
@@ -251,6 +221,7 @@
           label="حالة التفعيل"
           icon="check-circle-outline"
           :add="false"
+          hide-details="auto"
         />
 
         <!-- أزرار الإجراءات -->
@@ -565,531 +536,14 @@
       </template>
     </custom-data-table>
 
-    <!-- ══════════════════════════════════════════════════════════════ -->
     <!-- ── ديالوج الملف الشامل للطالب (زر العين - الحقول المخفية) ── -->
-    <!-- ══════════════════════════════════════════════════════════════ -->
-    <custom-dialog
+    <student-details-dialog
       v-model="detailsDialog"
-      width="1000"
-      height="auto"
-      title="الملف الشامل لبيانات الطالب"
-      :subTitle="selectedStudent ? `${selectedStudent.name_ar} (رقم القيد: ${selectedStudent.academic_number || 'غير مسجل'})` : ''"
-    >
-      <div v-if="selectedStudent" class="pa-4">
-        <!-- Profile Header Card (Zero-Gray Design) -->
-        <v-card class="pa-5 mb-5 rounded-2xl border-subtle profile-header-card" elevation="0">
-          <div class="d-flex flex-column flex-sm-row align-center gap-4">
-            <v-avatar size="84" :color="selectedStudent.gender === 2 ? 'pink-lighten-4' : 'primary-lighten-4'" class="elevation-2 border overflow-hidden">
-              <v-img
-                v-if="selectedStudent.student_image"
-                :src="getImageUrl(selectedStudent.student_image)"
-                cover
-              />
-              <v-icon v-else size="44" :color="selectedStudent.gender === 2 ? 'pink' : 'primary'">
-                {{ selectedStudent.gender === 2 ? 'mdi-account-heart-outline' : 'mdi-account-tie-outline' }}
-              </v-icon>
-            </v-avatar>
-
-            <div class="flex-grow-1 text-center text-sm-start">
-              <div class="d-flex flex-wrap align-center justify-center justify-sm-start gap-2 mb-1">
-                <h2 class="text-h6 font-weight-black text-on-surface mb-0">{{ selectedStudent.name_ar }}</h2>
-                <v-chip size="small" :color="selectedStudent.is_active ? 'success' : 'error'" variant="tonal" class="font-weight-bold">
-                  <v-icon start size="14">{{ selectedStudent.is_active ? 'mdi-check-circle' : 'mdi-close-circle' }}</v-icon>
-                  {{ selectedStudent.is_active ? 'حساب مفعل' : 'حساب غير مفعل' }}
-                </v-chip>
-                <v-chip size="small" :color="selectedStudent.gender === 2 ? 'pink' : 'primary'" variant="tonal" class="font-weight-bold">
-                  <v-icon start size="14">{{ selectedStudent.gender === 2 ? 'mdi-gender-female' : 'mdi-gender-male' }}</v-icon>
-                  {{ selectedStudent.gender_display || (selectedStudent.gender === 2 ? 'أنثى' : 'ذكر') }}
-                </v-chip>
-              </div>
-
-              <div class="text-subtitle-2 text-medium-emphasis font-mono mb-2" v-if="selectedStudent.name_en">
-                {{ selectedStudent.name_en }}
-              </div>
-
-              <div class="d-flex flex-wrap align-center justify-center justify-sm-start gap-2">
-                <v-chip size="small" color="primary" variant="outlined" class="font-weight-bold font-mono">
-                  <v-icon start size="14">mdi-card-account-details-outline</v-icon>
-                  الرقم الأكاديمي: {{ selectedStudent.academic_number || '-' }}
-                </v-chip>
-
-                <v-chip size="small" color="indigo" variant="outlined" class="font-weight-bold font-mono" v-if="selectedStudent.student_id">
-                  <v-icon start size="14">mdi-identifier</v-icon>
-                  معرف الطالب / الرقم الوطني: {{ selectedStudent.student_id }}
-                </v-chip>
-
-                <v-chip size="small" :color="getInstitutionTypeColor(selectedStudent.institution_type)" variant="outlined" class="font-weight-bold">
-                  <v-icon start size="14">{{ getInstitutionTypeIcon(selectedStudent.institution_type) }}</v-icon>
-                  {{ getInstitutionTypeLabel(selectedStudent.institution_type) }}
-                </v-chip>
-              </div>
-            </div>
-          </div>
-        </v-card>
-
-        <!-- Tabs Navigation -->
-        <v-tabs v-model="activeTab" color="primary" density="comfortable" class="mb-4 border-b">
-          <v-tab value="personal" class="font-weight-bold">
-            <v-icon start size="18">mdi-account-details</v-icon>
-            البيانات الشخصية والهوية
-          </v-tab>
-          <v-tab value="guardian" class="font-weight-bold">
-            <v-icon start size="18">mdi-account-child-circle</v-icon>
-            ولي الأمر والتواصل
-          </v-tab>
-          <v-tab value="academic" class="font-weight-bold">
-            <v-icon start size="18">mdi-school-outline</v-icon>
-            المسار الأكاديمي والتسجيل
-          </v-tab>
-          <v-tab value="system" class="font-weight-bold">
-            <v-icon start size="18">mdi-sync-circle</v-icon>
-            بيانات المزامنة والحساب
-          </v-tab>
-        </v-tabs>
-
-        <v-window v-model="activeTab">
-          <!-- ── 1. البيانات الشخصية والهوية ── -->
-          <v-window-item value="personal">
-            <v-row dense>
-              <!-- معرف الطالب / الرقم الوطني -->
-              <v-col cols="12" sm="6" md="4">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">معرف الطالب / الرقم الوطني (Student ID)</div>
-                  <div class="text-body-1 font-weight-bold font-mono text-primary mt-1">
-                    {{ selectedStudent.student_id || 'غير مسجل' }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- الرقم الأكاديمي -->
-              <v-col cols="12" sm="6" md="4">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">الرقم الأكاديمي / رقم القيد</div>
-                  <div class="text-body-1 font-weight-bold font-mono text-primary mt-1">
-                    {{ selectedStudent.academic_number || '-' }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- الجنسية -->
-              <v-col cols="12" sm="6" md="4">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">الجنسية</div>
-                  <div class="text-body-1 font-weight-bold mt-1">
-                    {{ selectedStudent.nationality_name || '-' }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- الدولة ومحل الإقامة -->
-              <v-col cols="12" sm="6" md="4">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">الدولة ومحل الإقامة</div>
-                  <div class="text-body-1 font-weight-bold mt-1">
-                    {{ selectedStudent.country_name || '-' }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- تاريخ الميلاد -->
-              <v-col cols="12" sm="6" md="4">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">تاريخ الميلاد</div>
-                  <div class="text-body-1 font-weight-bold font-mono mt-1">
-                    {{ selectedStudent.birthdate || '-' }}
-                    <span v-if="calculatedAge" class="text-caption text-medium-emphasis ms-1">({{ calculatedAge }})</span>
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- مكان الميلاد -->
-              <v-col cols="12" sm="6" md="4">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">مكان الميلاد</div>
-                  <div class="text-body-1 font-weight-bold mt-1">
-                    {{ selectedStudent.birth_place || '-' }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- الديانة -->
-              <v-col cols="12" sm="6" md="4">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">الديانة</div>
-                  <div class="text-body-1 font-weight-bold mt-1">
-                    {{ selectedStudent.religion_name || selectedStudent.religion || 'غير محدد' }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- الجنس -->
-              <v-col cols="12" sm="6" md="4">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">الجنس</div>
-                  <div class="text-body-1 font-weight-bold mt-1">
-                    {{ selectedStudent.gender_display || (selectedStudent.gender === 2 ? 'أنثى' : 'ذكر') }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- العنوان التفصيلي -->
-              <v-col cols="12" sm="12" md="4">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">العنوان السكني التفصيلي</div>
-                  <div class="text-body-1 font-weight-bold mt-1">
-                    {{ selectedStudent.address || '-' }}
-                  </div>
-                </div>
-              </v-col>
-            </v-row>
-          </v-window-item>
-
-          <!-- ── 2. بيانات ولي الأمر والتواصل ── -->
-          <v-window-item value="guardian">
-            <v-row dense>
-              <!-- اسم ولي الأمر -->
-              <v-col cols="12" sm="6" md="6">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">اسم ولي الأمر</div>
-                  <div class="text-body-1 font-weight-bold text-primary mt-1">
-                    {{ (selectedStudent.guardian_details && selectedStudent.guardian_details.name) || selectedStudent.parent_name || 'غير مسجل' }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- صلة القرابة -->
-              <v-col cols="12" sm="6" md="6">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">صلة القرابة بولي الأمر</div>
-                  <div class="text-body-1 font-weight-bold mt-1">
-                    {{ selectedStudent.parent_relation || '-' }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- هوية ووظيفة ولي الأمر (عند توفر سجل ولي الأمر المرجعي) -->
-              <template v-if="selectedStudent.guardian_details">
-                <v-col cols="12" sm="6" md="4">
-                  <div class="info-card pa-3 rounded-xl border">
-                    <div class="text-caption text-medium-emphasis">هوية ولي الأمر</div>
-                    <div class="text-body-1 font-weight-bold font-mono mt-1">
-                      {{ selectedStudent.guardian_details.identity_number || '-' }}
-                      <span v-if="selectedStudent.guardian_details.identity_type_display" class="text-caption text-medium-emphasis ms-1">
-                        ({{ selectedStudent.guardian_details.identity_type_display }})
-                      </span>
-                    </div>
-                  </div>
-                </v-col>
-                <v-col cols="12" sm="6" md="4">
-                  <div class="info-card pa-3 rounded-xl border">
-                    <div class="text-caption text-medium-emphasis">هاتف / وظيفة ولي الأمر</div>
-                    <div class="text-body-1 font-weight-bold mt-1">
-                      {{ selectedStudent.guardian_details.phone_number || '-' }}
-                      <span v-if="selectedStudent.guardian_details.job" class="text-caption text-medium-emphasis ms-1">
-                        - {{ selectedStudent.guardian_details.job }}
-                      </span>
-                    </div>
-                  </div>
-                </v-col>
-                <v-col cols="12" sm="6" md="4">
-                  <div class="info-card pa-3 rounded-xl border">
-                    <div class="text-caption text-medium-emphasis">عنوان ولي الأمر</div>
-                    <div class="text-body-1 font-weight-bold mt-1">
-                      {{ selectedStudent.guardian_details.address || '-' }}
-                    </div>
-                  </div>
-                </v-col>
-              </template>
-
-              <!-- الهاتف المحمول -->
-              <v-col cols="12" sm="6" md="6">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">رقم هاتف الطالب / الجوال</div>
-                  <div class="text-body-1 font-weight-bold font-mono mt-1 d-flex align-center gap-2" dir="ltr">
-                    <v-icon size="16" color="teal">mdi-phone</v-icon>
-                    <span>{{ selectedStudent.phone_number || '-' }}</span>
-                    <custom-btn
-                      type="show"
-                      :isIcon="true"
-                      label="نسخ الرقم"
-                      icon="mdi-content-copy"
-                      variant="text"
-                      v-if="selectedStudent.phone_number"
-                      title="نسخ الرقم"
-                      :click="() => { copyToClipboard(selectedStudent.phone_number) }"
-                    />
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- هاتف المنزل -->
-              <v-col cols="12" sm="6" md="6">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">هاتف المنزل / الثابت</div>
-                  <div class="text-body-1 font-weight-bold font-mono mt-1 d-flex align-center gap-2" dir="ltr">
-                    <v-icon size="16" color="primary">mdi-deskphone</v-icon>
-                    <span>{{ selectedStudent.home_number || '-' }}</span>
-                    <custom-btn
-                      type="show"
-                      :isIcon="true"
-                      label="نسخ الرقم"
-                      icon="mdi-content-copy"
-                      variant="text"
-                      v-if="selectedStudent.home_number"
-                      title="نسخ الرقم"
-                      :click="() => { copyToClipboard(selectedStudent.home_number) }"
-                    />
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- المحافظة -->
-              <v-col cols="12" sm="6" md="6">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">المحافظة</div>
-                  <div class="text-body-1 font-weight-bold mt-1">
-                    {{ selectedStudent.governorate_name || '-' }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- المديرية -->
-              <v-col cols="12" sm="6" md="6">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">المديرية</div>
-                  <div class="text-body-1 font-weight-bold mt-1">
-                    {{ selectedStudent.directorate_name || '-' }}
-                  </div>
-                </div>
-              </v-col>
-            </v-row>
-          </v-window-item>
-
-          <!-- ── 3. المسار الأكاديمي والتسجيل ── -->
-          <v-window-item value="academic">
-            <v-row dense>
-              <!-- نوع المؤسسة -->
-              <v-col cols="12" sm="6" md="4">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">نوع المنظومة التعليمية</div>
-                  <div class="text-body-1 font-weight-bold mt-1">
-                    {{ getInstitutionTypeLabel(selectedStudent.institution_type) }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- المؤسسة التعليمية -->
-              <v-col cols="12" sm="6" md="8">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">اسم المدرسة / المؤسسة التعليمية</div>
-                  <div class="text-body-1 font-weight-bold text-primary mt-1">
-                    {{ selectedStudent.organization_name || '-' }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- المركز الامتحاني -->
-              <v-col cols="12" sm="6" md="6">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">المركز الامتحاني</div>
-                  <div class="text-body-1 font-weight-bold text-teal mt-1">
-                    {{ selectedStudent.exam_center_name || '-' }}
-                    <span v-if="selectedStudent.exam_center_code" class="text-caption font-mono text-medium-emphasis ms-1">
-                      ({{ selectedStudent.exam_center_code }})
-                    </span>
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- رقم الجلوس واللجنة -->
-              <v-col cols="12" sm="6" md="6">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">رقم الجلوس واللجنة الحالية</div>
-                  <div class="text-body-1 font-weight-bold font-mono mt-1">
-                    {{ selectedStudent.current_seat_number || '-' }}
-                    <span v-if="selectedStudent.current_committee_name" class="text-caption text-medium-emphasis ms-2">
-                      ({{ selectedStudent.current_committee_name }})
-                    </span>
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- التصنيف والقيد الأكاديمي -->
-              <v-col cols="12" sm="12" md="12">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">القيد والتصنيف الأكاديمي التفصيلي</div>
-                  <div class="text-body-1 font-weight-bold mt-1">
-                    {{ selectedStudent.academic_info || '-' }}
-                  </div>
-                  <!-- تفاصيل تخصصية إضافية للجامعات والمعاهد -->
-                  <div class="d-flex flex-wrap gap-2 mt-2" v-if="selectedStudent.institution_type === 'university'">
-                    <v-chip size="small" variant="tonal" color="indigo" v-if="selectedStudent.university_college_name">
-                      الكلية: {{ selectedStudent.university_college_name }}
-                    </v-chip>
-                    <v-chip size="small" variant="tonal" color="indigo" v-if="selectedStudent.university_department_name">
-                      القسم: {{ selectedStudent.university_department_name }}
-                    </v-chip>
-                    <v-chip size="small" variant="tonal" color="indigo" v-if="selectedStudent.university_specialization_name">
-                      التخصص: {{ selectedStudent.university_specialization_name }}
-                    </v-chip>
-                    <v-chip size="small" variant="tonal" color="indigo" v-if="selectedStudent.university_level_name">
-                      المستوى: {{ selectedStudent.university_level_name }}
-                    </v-chip>
-                  </div>
-                  <div class="d-flex flex-wrap gap-2 mt-2" v-if="selectedStudent.institution_type === 'institute'">
-                    <v-chip size="small" variant="tonal" color="amber-darken-3" v-if="selectedStudent.institute_field_name">
-                      المجال: {{ selectedStudent.institute_field_name }}
-                    </v-chip>
-                    <v-chip size="small" variant="tonal" color="amber-darken-3" v-if="selectedStudent.institute_education_system_name">
-                      النظام: {{ selectedStudent.institute_education_system_name }}
-                    </v-chip>
-                    <v-chip size="small" variant="tonal" color="amber-darken-3" v-if="selectedStudent.institute_specialization_name">
-                      التخصص: {{ selectedStudent.institute_specialization_name }}
-                    </v-chip>
-                    <v-chip size="small" variant="tonal" color="amber-darken-3" v-if="selectedStudent.institute_level_name">
-                      المستوى: {{ selectedStudent.institute_level_name }}
-                    </v-chip>
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- سنة التسجيل -->
-              <v-col cols="12" sm="6" md="6">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">سنة / تاريخ التسجيل الأكاديمي</div>
-                  <div class="text-body-1 font-weight-bold mt-1">
-                    {{ selectedStudent.registration_year_name || 'غير محدد' }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- نموذج التسجيل -->
-              <v-col cols="12" sm="6" md="6">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">استمارة / نموذج التسجيل</div>
-                  <div class="mt-1" v-if="selectedStudent.registration_form">
-                    <v-btn
-                      size="small"
-                      color="primary"
-                      variant="tonal"
-                      prepend-icon="mdi-file-document-outline"
-                      :href="getImageUrl(selectedStudent.registration_form)"
-                      target="_blank"
-                    >
-                      عرض وتنزيل الاستمارة
-                    </v-btn>
-                  </div>
-                  <div v-else class="text-body-2 text-medium-emphasis mt-1">
-                    لم يتم إرفاق نموذج تسجيل
-                  </div>
-                </div>
-              </v-col>
-            </v-row>
-          </v-window-item>
-
-          <!-- ── 4. بيانات المزامنة والحساب ── -->
-          <v-window-item value="system">
-            <v-row dense>
-              <!-- كلمة المرور الأولية غير المشفرة -->
-              <v-col cols="12" sm="6" md="6">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis d-flex align-center justify-space-between">
-                    <span>كلمة المرور الأولية (المهيأة عبر المزامنة)</span>
-                    <v-chip size="x-small" color="warning" variant="tonal">سرية</v-chip>
-                  </div>
-                  <div class="d-flex align-center gap-2 mt-1">
-                    <span class="font-mono font-weight-bold text-body-1">
-                      {{ showPlainPassword ? (selectedStudent.plain_password || 'غير محددة') : '••••••••' }}
-                    </span>
-                    <custom-btn
-                      type="show"
-                      :isIcon="true"
-                      :label="showPlainPassword ? 'إخفاء' : 'إظهار'"
-                      :icon="showPlainPassword ? 'mdi-eye-off' : 'mdi-eye'"
-                      variant="text"
-                      :title="showPlainPassword ? 'إخفاء' : 'إظهار'"
-                      :click="() => { showPlainPassword = !showPlainPassword }"
-                    />
-                    <custom-btn
-                      type="show"
-                      :isIcon="true"
-                      label="نسخ كلمة المرور"
-                      icon="mdi-content-copy"
-                      variant="text"
-                      v-if="selectedStudent.plain_password"
-                      title="نسخ كلمة المرور"
-                      :click="() => { copyToClipboard(selectedStudent.plain_password) }"
-                    />
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- نظام المصدر -->
-              <v-col cols="12" sm="6" md="6">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">نظام المصدر / جهة المزامنة</div>
-                  <div class="text-body-1 font-weight-bold mt-1">
-                    {{ selectedStudent.source_system || 'نظام الكنترول المركزي' }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- معرّف السجل بالمصدر -->
-              <v-col cols="12" sm="6" md="4">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">معرف السجل بنظام المصدر (Portal ID)</div>
-                  <div class="text-body-1 font-weight-bold font-mono mt-1">
-                    {{ selectedStudent.portal_id || 'غير متوفر' }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- تاريخ آخر مزامنة -->
-              <v-col cols="12" sm="6" md="4">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">تاريخ آخر مزامنة</div>
-                  <div class="text-body-1 font-weight-bold font-mono mt-1">
-                    {{ selectedStudent.last_synced_at ? formatDate(selectedStudent.last_synced_at) : 'لم تتم مزامنة سابقة' }}
-                  </div>
-                </div>
-              </v-col>
-
-              <!-- تاريخ الإنشاء في النظام -->
-              <v-col cols="12" sm="6" md="4">
-                <div class="info-card pa-3 rounded-xl border">
-                  <div class="text-caption text-medium-emphasis">تاريخ إنشاء السجل</div>
-                  <div class="text-body-1 font-weight-bold font-mono mt-1">
-                    {{ selectedStudent.created_at ? formatDate(selectedStudent.created_at) : '-' }}
-                  </div>
-                </div>
-              </v-col>
-            </v-row>
-          </v-window-item>
-        </v-window>
-
-        <!-- Dialog Actions Footer -->
-        <div class="d-flex align-center justify-end gap-2 mt-6 pt-4 border-t">
-          <custom-btn
-            type="show"
-            label="تعديل بيانات الطالب"
-            icon="mdi-pencil-outline"
-            color="primary"
-            variant="tonal"
-            class="font-weight-bold px-4"
-            :click="editStudentFromDetails"
-          />
-          <custom-btn
-            type="show"
-            label="إغلاق"
-            icon="mdi-close"
-            color="secondary"
-            variant="outlined"
-            class="font-weight-bold px-4"
-            :click="() => { detailsDialog = false }"
-          />
-        </div>
-      </div>
-    </custom-dialog>
+      :student="selectedStudent"
+      :get-image-url="getImageUrl"
+      :format-date="formatDate"
+      @edit="editItem"
+    />
 
     <!-- ── ديالوج تأكيد الحذف ── -->
     <custom-dialog
@@ -1134,12 +588,14 @@
 <script>
 import AddStudents from './AddStudents.vue';
 import QuickEditStudentDialog from './QuickEditStudentDialog.vue';
+import StudentDetailsDialog from './StudentDetailsDialog.vue';
 
 export default {
   name: 'StudentsView',
   components: {
     AddStudents,
     QuickEditStudentDialog,
+    StudentDetailsDialog,
   },
   data() {
     return {
@@ -1172,7 +628,13 @@ export default {
       // ── فلاتر الهيكلية والمؤسسة ──
       hasAppliedFilter: false,
       governorateOptions: [{ id: 'all', name_ar: 'الكل', text: 'الكل', value: 'all' }],
+      institutionTypeOptions: [
+        { text: 'مدارس التعليم العام', value: 'school' },
+        { text: 'الجامعات والكليات', value: 'university' },
+        { text: 'المعاهد ومراكز التدريب', value: 'institute' },
+      ],
       filterInstitutionType: 'school',
+      lastInstitutionType: 'school',
       filterGovernorate: null,
       filterDirectorate: null,
       filterOrganization: null,
@@ -1425,7 +887,8 @@ export default {
 
     onInstitutionTypeChange(val) {
       const next = val || 'school';
-      if (this.filterInstitutionType === next) return;
+      if (this.lastInstitutionType === next) return;
+      this.lastInstitutionType = next;
       this.filterInstitutionType = next;
       this.filterOrganization = null;
       this.filterDirectorate = null;
@@ -1504,6 +967,7 @@ export default {
       if (!this.filterInstitutionType) {
         this.filterInstitutionType = 'school';
       }
+      this.lastInstitutionType = this.filterInstitutionType;
       this.filterGovernorate = null;
       this.filterDirectorate = null;
       this.filterOrganization = null;
@@ -1638,58 +1102,6 @@ export default {
   background: rgb(var(--v-theme-surface)) !important;
   border: 1px solid rgba(var(--v-border-color), 0.12);
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
-}
-
-.segmented-control {
-  display: inline-flex;
-  flex-wrap: wrap;
-  background: rgb(var(--v-theme-background));
-  border: 1px solid rgba(var(--v-border-color), 0.14);
-  padding: 4px;
-  border-radius: 10px;
-  gap: 4px;
-}
-
-.segmented-control button {
-  border: 1px solid transparent;
-  background: transparent;
-  padding: 8px 18px;
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: rgba(var(--v-theme-on-surface), 0.68);
-  border-radius: 7px;
-  cursor: pointer;
-  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.segmented-control button:not(.active):hover {
-  color: rgb(var(--v-theme-on-surface));
-  background: rgba(var(--v-theme-on-surface), 0.04);
-}
-
-.segmented-control button.active {
-  background: rgb(var(--v-theme-surface));
-  color: rgb(var(--v-theme-primary));
-  border-color: rgba(var(--v-theme-primary), 0.18);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
-}
-
-.profile-header-card {
-  background: linear-gradient(135deg, rgba(var(--v-theme-primary), 0.04) 0%, rgba(var(--v-theme-surface), 1) 100%) !important;
-  border: 1px solid rgba(var(--v-theme-primary), 0.15) !important;
-}
-
-.info-card {
-  background: rgba(var(--v-theme-surface), 0.7);
-  border-color: rgba(var(--v-border-color), 0.15) !important;
-  transition: all 0.2s ease-in-out;
-  min-height: 72px;
-}
-
-.info-card:hover {
-  background: rgba(var(--v-theme-surface), 1);
-  border-color: rgba(var(--v-theme-primary), 0.3) !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
 .gap-1 { gap: 4px; }

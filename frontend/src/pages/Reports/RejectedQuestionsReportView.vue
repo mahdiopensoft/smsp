@@ -1,19 +1,18 @@
 <template>
   <div class="rejected-questions-report-page pa-4 pa-md-6">
-    <filter-fields label="معايير التصفية والبحث في سجل الأسئلة المرفوضة" class="main-card border-0 pa-5 rounded-2xl mb-6 elevation-1">
+    <filter-fields label="معايير التصفية والبحث في سجل الأسئلة المرفوضة" class="main-card border-0 pa-4 rounded-2xl mb-6 elevation-1">
       <template #fields>
         <!-- 1. اختيار نوع المؤسسة التعليمية الموحد بنمط النظام -->
-        <v-col cols="3">
-          <auto-list
-            v-model="filterInstitutionType"
-            name="InstitutionType"
-            label="نوع المؤسسة التعليمية"
-            placeholder="نوع المؤسسة التعليمية"
-            cols="12"
-            :add="false"
-            @update:model-value="onInstitutionTypeChange"
-          />
-        </v-col>
+        <auto-list
+          v-model="filterInstitutionType"
+          name="InstitutionType"
+          label="نوع المؤسسة التعليمية"
+          placeholder="نوع المؤسسة التعليمية"
+          cols="3"
+          :add="false"
+          hide-details="auto"
+          @update:model-value="onInstitutionTypeChange"
+        />
 
         <!-- الظهور مشروط باختيار نوع المؤسسة: إما مدارس أو جامعات أو معاهد -->
         <template v-if="filterInstitutionType === 'school' || !filterInstitutionType || filterInstitutionType === 'all'">
@@ -25,6 +24,7 @@
             label="المرحلة الدراسية"
             cols="3"
             :add="false"
+            hide-details="auto"
             @update:model-value="onStageChange"
           />
           <auto-list
@@ -36,6 +36,7 @@
             cols="3"
             :add="false"
             :disabled="!filterStage"
+            hide-details="auto"
             @update:model-value="onClassTrackChange"
           />
           <auto-list
@@ -47,6 +48,7 @@
             cols="3"
             :add="false"
             :disabled="!filterClassTrack"
+            hide-details="auto"
             @update:model-value="onSubjectChange"
           />
           <auto-list
@@ -58,6 +60,7 @@
             cols="3"
             :add="false"
             :disabled="!filterSubject"
+            hide-details="auto"
           />
         </template>
 
@@ -70,6 +73,7 @@
             label="الكلية الجامعية"
             cols="3"
             :add="false"
+            hide-details="auto"
             @update:model-value="onCollegeChange"
           />
           <auto-list
@@ -81,6 +85,7 @@
             cols="3"
             :add="false"
             :disabled="!filterCollege"
+            hide-details="auto"
             @update:model-value="onDepartmentChange"
           />
           <auto-list
@@ -92,6 +97,7 @@
             cols="3"
             :add="false"
             :disabled="!filterDepartment"
+            hide-details="auto"
             @update:model-value="onSpecializationChange"
           />
           <auto-list
@@ -103,6 +109,7 @@
             cols="3"
             :add="false"
             :disabled="!filterSpecialization"
+            hide-details="auto"
             @update:model-value="onSemesterSubjectChange"
           />
           <auto-list
@@ -114,6 +121,7 @@
             cols="3"
             :add="false"
             :disabled="!filterSemesterSubject"
+            hide-details="auto"
           />
         </template>
 
@@ -126,6 +134,7 @@
             label="المجال المهني / التقني"
             cols="3"
             :add="false"
+            hide-details="auto"
             @update:model-value="onInstituteFieldChange"
           />
           <auto-list
@@ -137,6 +146,7 @@
             cols="3"
             :add="false"
             :disabled="!filterInstituteField"
+            hide-details="auto"
             @update:model-value="onInstituteEducationSystemChange"
           />
           <auto-list
@@ -148,6 +158,7 @@
             cols="3"
             :add="false"
             :disabled="!filterInstituteEducationSystem"
+            hide-details="auto"
             @update:model-value="onInstituteSpecializationChange"
           />
           <auto-list
@@ -158,6 +169,7 @@
             label="المادة الدراسية للمعهد"
             cols="3"
             :add="false"
+            hide-details="auto"
             @update:model-value="onInstituteSubjectChange"
           />
           <auto-list
@@ -169,6 +181,7 @@
             cols="3"
             :add="false"
             :disabled="!filterInstituteSubject"
+            hide-details="auto"
           />
         </template>
 
@@ -177,16 +190,18 @@
           v-model="filterDateFrom"
           label="من تاريخ"
           cols="3"
+          hide-details="auto"
         />
 
         <custom-date
           v-model="filterDateTo"
           label="إلى تاريخ"
           cols="3"
+          hide-details="auto"
         />
 
         <!-- أزرار الإجراءات الموحدة -->
-        <v-col cols="auto" class="d-flex align-center gap-2 mb-6">
+        <v-col cols="auto" class="d-flex align-center gap-2 py-2">
           <custom-btn
             type="filter"
             label="فلترة"
