@@ -141,16 +141,19 @@ def persist_predecoded_batch(
     items: list[dict[str, Any]],
     expected_envelope: ExamPrintEnvelope | None,
     mode: str,
+    on_progress: Any = None,
 ) -> dict[str, Any]:
     """Route pre-decoded worker items in memory, move files atomically & bulk-insert rows."""
     t_db = time.perf_counter()
     cache = preload_exam_routing_cache(exam, items=items)
+    total_items = len(items)
     archived_count = 0
     quarantined_count = 0
     pending_quarantined_count = 0
     cover_count = 0
     blank_count = 0
     reason_counts: dict[str, int] = {}
+    env_deltas: dict[int, dict[str, int]] = {}
     touched_envelopes: dict[int, ExamPrintEnvelope] = {}
     if expected_envelope is not None:
         touched_envelopes[expected_envelope.id] = expected_envelope
@@ -200,6 +203,8 @@ def persist_predecoded_batch(
             archived_count += 1
             if env_obj is not None:
                 touched_envelopes[env_obj.id] = env_obj
+                ed = env_deltas.setdefault(int(env_obj.id), {"archived": 0, "quarantined": 0})
+                ed["archived"] += 1
         else:
             reason = decision["reason"] or OMRQuarantineItem.Reason.UNREADABLE_QR
             is_cover = bool(decision.get("is_envelope_cover"))
@@ -243,6 +248,12 @@ def persist_predecoded_batch(
                 if reason == OMRQuarantineItem.Reason.BLANK_PAGE:
                     blank_count += 1
                 reason_counts[reason] = reason_counts.get(reason, 0) + 1
+                q_env = expected_envelope or decision["envelope"]
+                if q_env is not None:
+                    ed = env_deltas.setdefault(int(q_env.id), {"archived": 0, "quarantined": 0})
+                    ed["quarantined"] += 1
+        if on_progress and (seq_idx % 15 == 0 or seq_idx == total_items):
+            on_progress(done=seq_idx, total=total_items, archived_count=archived_count, quarantined_count=pending_quarantined_count, cover_count=cover_count, blank_count=blank_count, env_deltas=env_deltas)
 
     with transaction.atomic():
         if subs_to_create:

@@ -292,37 +292,53 @@ def build_blueprint_disk_tree(exam: Exam) -> dict[str, Any]:
         file_count += 1
         nodes.append({"key": key, "parent_key": parent, "type": "file", "name": name, "label_ar": label, "depth": depth, "size_kb": None, "files_inside": 0, "has_children": False})
 
+    year_obj = getattr(exam, "year", None)
+    year_seg = root.parent.name
+    year_label = f"السنة الدراسية: {year_obj.hijri_year}هـ" if (year_obj and getattr(year_obj, "hijri_year", None)) else (f"السنة الدراسية: {year_seg}" if year_seg != "no_year" else "بدون سنة دراسية")
+    if year_obj and getattr(year_obj, "gregorian_year", None):
+        year_label = f"{year_label} - {year_obj.gregorian_year}م"
+    subj_obj = getattr(exam, "school_subject", None) or getattr(exam, "subject", None)
+    subj_name = getattr(subj_obj, "name_ar", "") or ""
+    exam_label = f"{exam.title} — {subj_name}" if subj_name else exam.title
+    grand_total = sum(int(e.students_count or 0) + 1 for dirs in tree.values() for ctrs in dirs.values() for envs in ctrs.values() for e in envs)
+    year_key, exam_key = year_seg, f"{year_seg}/{root.name}"
+    _add_dir(year_key, "", year_seg, year_label, 0, grand_total)
+    _add_dir(exam_key, year_key, root.name, exam_label, 1, grand_total)
+
     for (g_id, g_name), dirs in sorted(tree.items()):
-        g_key = f"gov_{g_id}"
+        g_name_fs = f"gov_{g_id}"
+        g_key = f"{exam_key}/{g_name_fs}"
         g_total = sum(int(e.students_count or 0) + 1 for d in dirs.values() for c in d.values() for e in c)
-        _add_dir(g_key, "", g_key, f"محافظة: {g_name}", 0, g_total)
+        _add_dir(g_key, exam_key, g_name_fs, f"محافظة: {g_name}", 2, g_total)
         for (d_id, d_name), ctrs in sorted(dirs.items()):
             d_key = f"{g_key}/dir_{d_id}"
             d_total = sum(int(e.students_count or 0) + 1 for c in ctrs.values() for e in c)
-            _add_dir(d_key, g_key, f"dir_{d_id}", f"مديرية: {d_name}", 1, d_total)
+            _add_dir(d_key, g_key, f"dir_{d_id}", f"مديرية: {d_name}", 3, d_total)
             for (c_id, c_code, c_name), envs in sorted(ctrs.items()):
                 c_name_fs = f"ctr_{c_id}_{c_code}"
                 c_key = f"{d_key}/{c_name_fs}"
                 c_total = sum(int(e.students_count or 0) + 1 for e in envs)
-                _add_dir(c_key, d_key, c_name_fs, c_name, 2, c_total)
+                _add_dir(c_key, d_key, c_name_fs, c_name, 4, c_total)
                 for env in envs:
                     e_name_fs = f"env_{env.envelope_code}"
                     e_key = f"{c_key}/{e_name_fs}"
                     cnt = int(env.students_count or 0)
-                    _add_dir(e_key, c_key, e_name_fs, f"مظروف {env.envelope_code}", 3, cnt + 1)
+                    _add_dir(e_key, c_key, e_name_fs, f"مظروف {env.envelope_code}", 5, cnt + 1)
                     raw_key = f"{e_key}/raw"
-                    _add_dir(raw_key, e_key, "raw", f"صور أوراق الطلاب السليمة ({cnt} ورقة)", 4, cnt)
+                    _add_dir(raw_key, e_key, "raw", f"صور أوراق الطلاب السليمة ({cnt} ورقة)", 6, cnt)
                     sample_seats = sample_seats_map.get(env.id, [])
                     for seat in sample_seats:
-                        _add_file(f"{raw_key}/seat_{seat}.jpg", raw_key, f"seat_{seat}.jpg", f"ورقة الطالب {seat}", 5)
+                        _add_file(f"{raw_key}/seat_{seat}.jpg", raw_key, f"seat_{seat}.jpg", f"ورقة الطالب {seat}", 7)
                     if cnt > len(sample_seats):
-                        _add_file(f"{raw_key}/...", raw_key, f"... (+{cnt - len(sample_seats)} ورقة)", "بقية أوراق المظروف", 5)
-                    _add_file(f"{e_key}/manifest.json", e_key, "manifest.json", "فهرس المظروف الرسمي", 4)
+                        _add_file(f"{raw_key}/...", raw_key, f"... (+{cnt - len(sample_seats)} ورقة)", "بقية أوراق المظروف", 7)
+                    _add_file(f"{e_key}/manifest.json", e_key, "manifest.json", "فهرس المظروف الرسمي", 6)
 
-    _add_dir("_raw_batches", "", "_raw_batches", "النسخ الأصلية الخام (للتدقيق)", 0, 0)
-    _add_dir("_quarantine", "", "_quarantine", "صندوق العزل (أوراق بمشكلات)", 0, 0)
+    raw_batches_key = f"{exam_key}/_raw_batches"
+    quarantine_key = f"{exam_key}/_quarantine"
+    _add_dir(raw_batches_key, exam_key, "_raw_batches", "النسخ الأصلية الخام (للتدقيق)", 2, 0)
+    _add_dir(quarantine_key, exam_key, "_quarantine", "صندوق العزل (أوراق بمشكلات)", 2, 0)
     for rk in ("blank_page", "unreadable_qr", "duplicate_file", "duplicate_seat", "wrong_exam", "wrong_envelope"):
-        _add_dir(f"_quarantine/{rk}", "_quarantine", rk, STATIC_LABELS[rk], 1, 0)
+        _add_dir(f"{quarantine_key}/{rk}", quarantine_key, rk, STATIC_LABELS[rk], 3, 0)
 
     return {
         "success": True,

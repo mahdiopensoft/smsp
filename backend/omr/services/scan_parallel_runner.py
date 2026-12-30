@@ -7,7 +7,6 @@ import logging
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -20,20 +19,15 @@ from omr.services.batch.extraction import RejectedUpload, extract_multipage_tiff
 from omr.services.batch.validation import (
     ArchivePolicy,
     MAX_SINGLE_UPLOAD_BYTES,
-    MAX_TOTAL_UPLOAD_BYTES,
     UploadValidationError,
     validate_upload_file,
 )
+from omr.services.scan_staging_helpers import extract_page_number, poll_worker_subprocess, stage_disk_paths
 from omr.services.sheet_qr_router import _allowed_exam_subject_digits, _norm_digits
 
 logger = logging.getLogger("omr.scan_parallel")
-_PAGE_SUFFIX_RE = re.compile(r"_page_(\d+)\.[A-Za-z0-9]+$", re.IGNORECASE)
 _PDF_SEQ_STRIDE = 100_000
-
-
-def extract_page_number(filename: str, fallback: int) -> int:
-    match = _PAGE_SUFFIX_RE.search(filename or "")
-    return int(match.group(1)) if match else fallback
+MAX_SCAN_TOTAL_UPLOAD_BYTES: int = 2 * 1024 * 1024 * 1024  # 2 GB for full exam-center scan batches
 
 
 def move_file_atomic(src_path: Path, target_dir: Path, filename: str) -> Path:
@@ -134,64 +128,38 @@ def run_parallel_scan_extraction(
     dpi: int = 220,
     workers: int | None = None,
     work_dir: Path | None = None,
+    staged_disk_files: list[tuple[str, Path]] | None = None,
+    progress_callback: Any = None,
+    keep_temp_dir: bool = False,
     max_single_bytes: int = MAX_SINGLE_UPLOAD_BYTES,
-    max_total_bytes: int = MAX_TOTAL_UPLOAD_BYTES,
+    max_total_bytes: int = MAX_SCAN_TOTAL_UPLOAD_BYTES,
     archive_policy: ArchivePolicy = ArchivePolicy(),
 ) -> tuple[list[dict[str, Any]], list[dict[str, str]], dict[str, Any]]:
     """Stage uploads and execute isolated multi-core PDF rendering + QR pre-decoding."""
     t0 = time.perf_counter()
     owns_dir = work_dir is None
-    tmp_ctx = tempfile.TemporaryDirectory(prefix="omr_scan_") if owns_dir else None
-    root = Path(tmp_ctx.name) if tmp_ctx else Path(work_dir)  # type: ignore[arg-type]
-    in_dir = root / "in"
-    out_dir = root / "out"
-    in_dir.mkdir(parents=True, exist_ok=True)
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    pdfs, images, rejected = _stage_uploads(
-        uploaded_files,
-        in_dir,
-        max_single_bytes=max_single_bytes,
-        max_total_bytes=max_total_bytes,
-        archive_policy=archive_policy,
-    )
+    tmp_ctx = tempfile.TemporaryDirectory(prefix="omr_scan_") if (owns_dir and not keep_temp_dir) else None
+    root = Path(tmp_ctx.name) if tmp_ctx else (Path(tempfile.mkdtemp(prefix="omr_scan_")) if owns_dir else Path(work_dir))  # type: ignore[arg-type]
+    in_dir, out_dir = root / "in", root / "out"
+    in_dir.mkdir(parents=True, exist_ok=True); out_dir.mkdir(parents=True, exist_ok=True)
+    if staged_disk_files is not None:
+        pdfs, images, rejected = stage_disk_paths(staged_disk_files, in_dir, max_single_bytes=max_single_bytes, max_total_bytes=max_total_bytes, archive_policy=archive_policy)
+    else:
+        pdfs, images, rejected = _stage_uploads(uploaded_files, in_dir, max_single_bytes=max_single_bytes, max_total_bytes=max_total_bytes, archive_policy=archive_policy)
     stage_s = time.perf_counter() - t0
     if not pdfs and not images:
-        return [], [r.to_dict() for r in rejected], {
-            "workers": 0,
-            "parallel_used": False,
-            "stage_seconds": round(stage_s, 3),
-            "prep_seconds": 0.0,
-            "subprocess_seconds": 0.0,
-            "_tmp_ctx": tmp_ctx,
-        }
+        return [], [r.to_dict() for r in rejected], {"workers": 0, "parallel_used": False, "stage_seconds": round(stage_s, 3), "prep_seconds": 0.0, "subprocess_seconds": 0.0, "_tmp_ctx": tmp_ctx, "_work_root": str(root)}
 
-    cpu_half = max(2, (os.cpu_count() or 4) // 2)
-    worker_count = max(2, min(8, int(workers or cpu_half)))
-    spec_path = root / "spec.json"
-    out_path = root / "results.json"
-    spec = {"dpi": int(dpi), "workers": worker_count, "out_dir": str(out_dir), "pdfs": pdfs, "images": images}
-    spec_path.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+    worker_count = max(2, min(12, int(workers or max(2, (os.cpu_count() or 4) // 2))))
+    spec_path, out_path, progress_path = root / "spec.json", root / "results.json", root / "progress.json"
+    spec_path.write_text(json.dumps({"dpi": int(dpi), "workers": worker_count, "out_dir": str(out_dir), "pdfs": pdfs, "images": images}, ensure_ascii=False), encoding="utf-8")
 
     t_sub = time.perf_counter()
     backend_dir = str(Path(__file__).resolve().parents[2])
     worker_script = str(Path(__file__).resolve().with_name("scan_parallel_worker.py"))
     existing_pp = os.environ.get("PYTHONPATH")
-    env = {
-        **os.environ,
-        "OMP_NUM_THREADS": "1",
-        "OPENBLAS_NUM_THREADS": "1",
-        "CUDA_VISIBLE_DEVICES": "",
-        "PYTHONPATH": backend_dir + (os.pathsep + existing_pp if existing_pp else ""),
-    }
-    proc = subprocess.run(
-        [sys.executable, worker_script, str(spec_path), str(out_path)],
-        cwd=backend_dir,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=600,
-    )
+    env = {**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "CUDA_VISIBLE_DEVICES": "", "PYTHONPATH": backend_dir + (os.pathsep + existing_pp if existing_pp else "")}
+    proc = poll_worker_subprocess([sys.executable, worker_script, str(spec_path), str(out_path), str(progress_path)], cwd=backend_dir, env=env, progress_path=progress_path, progress_callback=progress_callback, timeout=600)
     sub_s = time.perf_counter() - t_sub
     if proc.returncode != 0 or not out_path.exists():
         detail = (proc.stderr or proc.stdout or "unknown worker error").strip()[-500:]
@@ -199,15 +167,7 @@ def run_parallel_scan_extraction(
 
     payload = json.loads(out_path.read_text(encoding="utf-8"))
     results = payload.get("results") or []
-    metrics = {
-        "workers": int(payload.get("workers") or worker_count),
-        "parallel_used": True,
-        "stage_seconds": round(stage_s, 3),
-        "prep_seconds": float(payload.get("prep_seconds") or 0.0),
-        "subprocess_seconds": round(sub_s, 3),
-        "_tmp_ctx": tmp_ctx,
-    }
-    return results, [r.to_dict() for r in rejected], metrics
+    return results, [r.to_dict() for r in rejected], {"workers": int(payload.get("workers") or worker_count), "parallel_used": True, "stage_seconds": round(stage_s, 3), "prep_seconds": float(payload.get("prep_seconds") or 0.0), "subprocess_seconds": round(sub_s, 3), "_tmp_ctx": tmp_ctx, "_work_root": str(root)}
 
 
 def preload_exam_routing_cache(exam, *, items: list[dict[str, Any]] | None = None) -> dict[str, Any]:

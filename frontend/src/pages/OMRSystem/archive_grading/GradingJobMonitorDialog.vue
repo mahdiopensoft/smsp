@@ -14,6 +14,8 @@
       :latest-exam-job="latestExamJob"
       :selected-ids="selectedIds"
       :ready-rows="readyRows"
+      :all-rows="allRows"
+      :regrade-row="regradeRow"
       @attach-job="attachExistingJob"
       @update:config="(cfg) => (setupConfig = cfg)"
     />
@@ -34,7 +36,7 @@
                 {{ job.parallel_workers > 1 ? `${job.parallel_workers} عمال بالتوازي` : 'عامل واحد' }}
               </v-chip>
               <v-chip size="x-small" variant="outlined" color="secondary" label>
-                {{ job.worker_mode === 'celery' ? 'Celery' : 'عامل خلفية محلي' }}
+                {{ job.worker_mode === 'celery' ? 'Celery' : (job.worker_mode === 'subprocess' ? 'عامل مستقل معزول' : 'عامل خلفية محلي') }}
               </v-chip>
             </div>
             <div class="text-caption text-medium-emphasis d-flex align-center flex-wrap gap-2">
@@ -49,6 +51,12 @@
               <template v-if="job.sheets_per_sec > 0">
                 <span>•</span>
                 <span class="font-mono">{{ job.sheets_per_sec }} ورقة/ث</span>
+              </template>
+              <template v-if="job.elapsed_ms > 0">
+                <span>•</span>
+                <span class="font-mono font-weight-bold text-primary">
+                  الزمن الكلي: {{ totalElapsedText }}
+                </span>
               </template>
               <template v-if="etaText">
                 <span>•</span>
@@ -124,7 +132,11 @@
               <span class="font-mono text-caption">{{ item.processed_sheets }} من {{ item.total_sheets }}</span>
             </template>
             <template v-else-if="key === 'total_elapsed_ms'">
-              <span class="font-mono text-caption text-medium-emphasis">{{ item.total_elapsed_ms > 0 ? `${(item.total_elapsed_ms / 1000).toFixed(1)}s` : '—' }}</span>
+              <div v-if="item.total_elapsed_ms > 0" class="font-mono text-caption text-medium-emphasis lh-sm">
+                <div>{{ (item.total_elapsed_ms / 1000).toFixed(2) }}s</div>
+                <div class="text-disabled" style="font-size: 10px;"><bdi dir="ltr">{{ formatMsRaw(item.total_elapsed_ms) }}</bdi></div>
+              </div>
+              <span v-else class="font-mono text-caption text-medium-emphasis">—</span>
             </template>
             <template v-else-if="key === 'status_col'">
               <v-chip label size="small" :color="centerColor(item.status)" variant="tonal" class="font-weight-medium">{{ item.status_label }}</v-chip>
@@ -136,8 +148,13 @@
 
     <template #actions>
       <div class="w-100 d-flex align-center justify-space-between flex-wrap gap-2">
-        <custom-btn v-if="job && !isRunning" type="refresh" label="إعداد مهمة تصحيح جديدة" :click="switchToSetup" />
-        <span v-else />
+        <div class="d-flex align-center gap-2 flex-wrap">
+          <custom-btn v-if="job && !isRunning" type="refresh" label="إعداد مهمة تصحيح جديدة" :click="switchToSetup" />
+          <v-chip v-if="job && job.elapsed_ms > 0" label size="small" color="primary" variant="tonal" class="font-mono font-weight-medium">
+            <v-icon start size="14" icon="mdi-timer-outline" />
+            مجموع الزمن الكلي: <bdi dir="ltr" class="ms-1">{{ formatMsRaw(job.elapsed_ms) }}</bdi>
+          </v-chip>
+        </div>
         <div class="d-flex align-center gap-2">
           <custom-btn type="cancel" variant="outlined" :label="inMonitorMode ? 'إغلاق' : 'إلغاء'" :click="() => onDialogToggle(false)" />
           <custom-btn
@@ -145,7 +162,7 @@
             type="add"
             color="primary"
             icon="mdi-play-circle-outline"
-            :label="setupConfig?.scopeMode === 'all_exam' ? 'بدء تصحيح الاختبار الآن' : `بدء التصحيح الآن (${setupConfig?.targetSummary?.envelopes || 0} مظروف)`"
+            :label="setupConfig?.force_regrade ? 'بدء إعادة التصحيح الآن' : (setupConfig?.scopeMode === 'all_exam' ? 'بدء تصحيح الاختبار الآن' : `بدء التصحيح الآن (${setupConfig?.targetSummary?.envelopes || 0} مظروف)`)"
             :loading="submitting"
             :disabled="!setupConfig?.canStart"
             :click="submitNewJob"
@@ -178,7 +195,13 @@
             </template>
             <template v-else-if="key === 'seat_range'"><span class="font-mono text-caption"><bdi dir="ltr">{{ item.seat_from }}</bdi> ← <bdi dir="ltr">{{ item.seat_to }}</bdi></span></template>
             <template v-else-if="key === 'sheets'"><span class="font-mono text-caption">{{ item.processed_sheets }} من {{ item.total_sheets }}</span></template>
-            <template v-else-if="key === 'elapsed_ms'"><span class="font-mono text-caption text-medium-emphasis">{{ item.elapsed_ms > 0 ? `${(item.elapsed_ms / 1000).toFixed(1)}s` : '—' }}</span></template>
+            <template v-else-if="key === 'elapsed_ms'">
+              <div v-if="item.elapsed_ms > 0" class="font-mono text-caption text-medium-emphasis lh-sm">
+                <div>{{ (item.elapsed_ms / 1000).toFixed(2) }}s</div>
+                <div class="text-disabled" style="font-size: 10px;"><bdi dir="ltr">{{ formatMsRaw(item.elapsed_ms) }}</bdi></div>
+              </div>
+              <span v-else class="font-mono text-caption text-medium-emphasis">—</span>
+            </template>
             <template v-else-if="key === 'status'"><v-chip label size="small" :color="centerColor(item.status)" variant="tonal" class="font-weight-medium">{{ item.status_label }}</v-chip></template>
           </template>
         </custom-data-table>
@@ -201,6 +224,8 @@ const props = defineProps({
   examTitle: { type: String, default: '' },
   selectedIds: { type: Array, default: () => [] },
   readyRows: { type: Array, default: () => [] },
+  allRows: { type: Array, default: () => [] },
+  regradeRow: { type: Object, default: null },
   jobId: { type: [Number, String], default: null },
   initialJob: { type: Object, default: null },
 })
@@ -218,11 +243,18 @@ const centerDlg = ref(false); const activeCenter = ref(null); const centerEnvIte
 let pollTimer = null
 
 const inMonitorMode = computed(() => Boolean(job.value || loadingJob.value))
-const dialogTitle = computed(() => (job.value ? `متابعة مهمة التصحيح الآلي — ${job.value.reference_code}` : 'إعداد وتشغيل مهمة التصحيح الآلي'))
+const dialogTitle = computed(() => (job.value ? `متابعة مهمة التصحيح الآلي — ${job.value.reference_code}` : (props.regradeRow ? `إعداد إعادة تصحيح المظروف — ${props.regradeRow.envelope_code}` : 'إعداد وتشغيل مهمة التصحيح الآلي')))
 const dialogSubTitle = computed(() => (job.value ? (job.value.exam_title || props.examTitle || '') : (props.examTitle || '')))
 const isRunning = computed(() => ['queued', 'running'].includes(job.value?.status))
 const isDrainingPause = computed(() => job.value?.status === 'paused' && String(job.value?.stage_label || '').startsWith('جاري الإيقاف'))
 const canResume = computed(() => ['paused', 'partially_failed', 'failed'].includes(job.value?.status))
+const formatMsRaw = (ms) => `${Math.round(Number(ms) || 0).toLocaleString('en-US')} ms`
+const totalElapsedText = computed(() => {
+  const raw = Math.round(Number(job.value?.elapsed_ms) || 0)
+  if (raw <= 0) return ''
+  const mins = Math.floor(raw / 60000); const secs = Math.floor((raw % 60000) / 1000); const ms = raw % 1000
+  return `${mins > 0 ? `${mins}د ` : ''}${secs}ث ${ms}م.ث (${formatMsRaw(raw)})`
+})
 const etaText = computed(() => { const s = job.value?.eta_seconds; return !s || s <= 0 ? '' : (s >= 60 ? `${Math.floor(s / 60)} د ${s % 60} ث` : `${s} ث`) })
 const statusOptions = [
   { text: 'جميع الحالات', value: 'all' }, { text: 'جاري التصحيح', value: 'processing' },
@@ -235,14 +267,14 @@ const centerHeaders = [
   { title: 'المظاريف', key: 'envelopes_count', sortable: false, align: 'center', width: '125px' },
   { title: 'نطاق الجلوس', key: 'seat_range', sortable: false, align: 'center', width: '155px' },
   { title: 'الأوراق', key: 'sheets_col', sortable: false, align: 'center', width: '115px' },
-  { title: 'الزمن', key: 'total_elapsed_ms', sortable: false, align: 'center', width: '85px' },
+  { title: 'الزمن', key: 'total_elapsed_ms', sortable: false, align: 'center', width: '112px' },
   { title: 'الحالة', key: 'status_col', sortable: false, align: 'center', width: '125px' },
 ]
 const envelopeHeaders = [
   { title: 'رمز المظروف', key: 'envelope_code', sortable: false },
   { title: 'نطاق الجلوس', key: 'seat_range', sortable: false, align: 'center', width: '155px' },
   { title: 'الأوراق', key: 'sheets', sortable: false, align: 'center', width: '115px' },
-  { title: 'الزمن', key: 'elapsed_ms', sortable: false, align: 'center', width: '85px' },
+  { title: 'الزمن', key: 'elapsed_ms', sortable: false, align: 'center', width: '112px' },
   { title: 'الحالة', key: 'status', sortable: false, align: 'center', width: '120px' },
 ]
 const getCenterActionList = (item) => [{ title_ar: `استعراض مظاريف المركز (${item.envelopes_count || 0})`, title_en: 'Inspect Center Envelopes', click: () => openCenterItems(item) }]
@@ -292,7 +324,7 @@ const tick = async (first = false) => {
   if (!props.modelValue || !activeJobId.value) return
   await Promise.all([loadJob(), fetchCenters(null, { silent: !first })])
   if (centerDlg.value && activeCenter.value) await reloadCenterItems(null, { silent: !first })
-  if (isRunning.value || isDrainingPause.value) pollTimer = setTimeout(() => tick(false), 900)
+  if (isRunning.value || isDrainingPause.value) pollTimer = setTimeout(() => tick(false), 2000)
   else emit('updated')
 }
 const attachExistingJob = async (j) => {
@@ -310,7 +342,7 @@ const submitNewJob = async () => {
     const resp = await api.post('/api/omr/grading-jobs/submit/', {
       exam_id: props.examId, job_scope: scope, envelope_ids: c.envelope_ids,
       engine_mode: c.engine_mode, dpi: c.dpi, pause_policy: c.pause_policy,
-      parallel_workers: c.parallel_workers, force_regrade: false,
+      parallel_workers: c.parallel_workers, force_regrade: Boolean(c.force_regrade),
     })
     const created = resp.data?.job
     if (created?.id) {

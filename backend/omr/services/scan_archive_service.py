@@ -196,6 +196,7 @@ def ingest_scan_batch(
     user=None,
     source_label: str = "web_scan_archive",
     replace_existing: bool = False,
+    skip_duplicates: bool = False,
 ) -> tuple[int, dict[str, Any]]:
     """Extract, QR-route, and archive scanned sheets without triggering grading."""
     if not uploaded_files:
@@ -290,6 +291,7 @@ def ingest_scan_batch(
     if mode == SubmissionBatch.IntakeMode.AUTO_QR_SORT:
         dup_err = resolve_auto_qr_duplicates(
             exam=exam, items=items, replace_existing=replace_existing,
+            skip_duplicates=skip_duplicates,
             replaced_info=replaced_info, replace_fn=replace_envelope_raw_scan,
         )
         if dup_err is not None:

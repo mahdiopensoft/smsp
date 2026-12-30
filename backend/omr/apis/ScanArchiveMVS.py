@@ -56,6 +56,19 @@ class ScanArchiveMVS(viewsets.ViewSet):
         dpi = max(120, min(dpi, 400))
 
         replace_existing = str((request.data or {}).get("replace_existing") or "").strip().lower() in ("1", "true", "yes")
+        skip_duplicates = str((request.data or {}).get("skip_duplicates") or "").strip().lower() in ("1", "true", "yes")
+        async_mode = str((request.data or {}).get("async_mode") or "").strip().lower() in ("1", "true", "yes")
+        progress_token = str((request.data or {}).get("progress_token") or "").strip()
+        if async_mode and progress_token:
+            from omr.services.scan_async_service import start_async_scan_batch
+            http_code, payload = start_async_scan_batch(
+                exam=exam, uploaded_files=files, progress_token=progress_token,
+                intake_mode=str((request.data or {}).get("intake_mode") or "auto_qr_sort"),
+                envelope=env, center_id=center_id, dpi=dpi, user=request.user,
+                replace_existing=replace_existing, skip_duplicates=skip_duplicates,
+            )
+            return Response(payload, status=http_code)
+
         http_code, payload = ingest_scan_batch(
             exam=exam,
             uploaded_files=files,
@@ -65,6 +78,25 @@ class ScanArchiveMVS(viewsets.ViewSet):
             dpi=dpi,
             user=request.user,
             replace_existing=replace_existing,
+            skip_duplicates=skip_duplicates,
+        )
+        return Response(payload, status=http_code)
+
+    @action(detail=False, methods=["post"], url_path="resume-batch")
+    def resume_batch(self, request):
+        from omr.services.scan_async_service import resume_scan_batch
+        data = request.data or {}
+        batch_id = data.get("batch_id")
+        if not str(batch_id or "").isdigit():
+            return Response({"success": False, "message": "معرّف الدفعة غير صالح."}, status=status.HTTP_400_BAD_REQUEST)
+        raw_ids = data.get("envelope_ids")
+        env_ids = [int(x) for x in raw_ids if str(x).isdigit()] if isinstance(raw_ids, list) else None
+        http_code, payload = resume_scan_batch(
+            batch_id=int(batch_id),
+            decision=str(data.get("decision") or "").strip(),
+            progress_token=str(data.get("progress_token") or "").strip(),
+            envelope_ids=env_ids,
+            user=request.user,
         )
         return Response(payload, status=http_code)
 

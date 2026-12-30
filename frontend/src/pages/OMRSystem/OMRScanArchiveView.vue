@@ -7,9 +7,9 @@
         <auto-list v-model="selectedCenterId" name="ExamHubCenter" :objects="centerObjects" label="المركز الامتحاني" cols="3" :add="false" :loading="loadingScope" @update:model-value="onCenterChanged" />
         <auto-list v-model="selectedExamId" name="ExamHubModel" icon="file-document-outline" :objects="examObjects" label="الاختبار المعتمد *" cols="3" :add="false" :loading="loadingScope" @update:model-value="onExamChanged" />
         <v-col cols="auto" class="d-flex align-center gap-2">
-          <custom-btn type="filter" label="فلترة" color="primary" class="font-weight-bold mb-6" :click="refreshAll" />
+          <custom-btn type="filter" label="فلترة" color="primary" class="font-weight-bold mb-6" :click="applyFilters" />
           <custom-btn icon="filter-off" label="الغاء فلترة" variant="tonal" color="error" class="font-weight-bold mb-6" :click="resetAllFilters" />
-          <custom-btn v-if="selectedExamId && summary.total_archived_sheets > 0" icon="mdi-folder-zip-outline" variant="outlined" color="primary" label="ZIP" class="mb-6" :click="downloadFullZip" />
+          <custom-btn v-if="appliedExamId && summary.total_archived_sheets > 0" icon="mdi-folder-zip-outline" variant="outlined" color="primary" label="ZIP" class="mb-6" :click="downloadFullZip" />
         </v-col>
       </v-row>
     </filter-fields>
@@ -19,7 +19,7 @@
     </v-alert>
 
     <!-- شريط الإحصائيات + التبويبات الثلاثة (تظهر أسفل الفلاتر الثابتة فلا يقفز مربع الفلاتر أبداً) -->
-    <template v-if="selectedExamId">
+    <template v-if="appliedExamId">
       <ArchiveStatsStrip
         :cards="headerStatCards"
         :loading="loadingTree"
@@ -79,27 +79,30 @@
       <div class="rounded-2xl border bg-surface pa-4 pa-md-5 elevation-1">
         <UploadScanTab
           v-if="activeTab === 'upload'"
-          :exam-id="selectedExamId"
-          :center-id="selectedCenterId === 'all' ? null : selectedCenterId"
+          :exam-id="appliedExamId"
+          :center-id="appliedCenterId === 'all' ? null : appliedCenterId"
           :envelopes="flatEnvelopes"
           @uploaded="refreshAll"
+          @open-tree="activeTab = 'tree'"
         />
 
         <ArchiveTreeTab
           v-else-if="activeTab === 'tree'"
-          :exam-id="selectedExamId"
+          :exam-id="appliedExamId"
           :governorates="filteredGovernorates"
           :loading="loadingTree"
           :expand-mode="treeExpandMode"
           :expand-trigger="treeExpandTrigger"
           @updated="refreshAll"
+          @open-quarantine="onOpenEnvQuarantine"
           @clear-filter="() => { selectedStatKey = ''; treeExpandMode = 'gov'; treeExpandTrigger++ }"
         />
 
         <QuarantineTab
           v-else-if="activeTab === 'quarantine'"
           ref="quarantineTabRef"
-          :exam-id="selectedExamId"
+          :exam-id="appliedExamId"
+          :initial-search="quarantineSearch"
           @updated="refreshAll"
         />
       </div>
@@ -121,6 +124,11 @@ const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
 
 const activeTab = ref('upload')
+const quarantineSearch = ref('')
+const onOpenEnvQuarantine = (code) => {
+  quarantineSearch.value = String(code || '')
+  activeTab.value = 'quarantine'
+}
 const loadingScope = ref(false)
 const loadingTree = ref(false)
 const exams = ref([])
@@ -129,14 +137,18 @@ const selectedGovId = ref('all')
 const selectedDirId = ref('all')
 const selectedCenterId = ref('all')
 const selectedExamId = ref(null)
+const appliedGovId = ref('all')
+const appliedDirId = ref('all')
+const appliedCenterId = ref('all')
+const appliedExamId = ref(null)
 const allGovernorates = ref([])
 const governorates = ref([])
 const summary = ref({})
 const quarantineTabRef = ref(null)
 
 const filteredGovernorates = computed(() => {
-  const gId = selectedGovId.value
-  const dId = selectedDirId.value
+  const gId = appliedGovId.value
+  const dId = appliedDirId.value
   return governorates.value
     .filter((g) => gId === 'all' || !gId || Number(g.id) === Number(gId))
     .map((g) => ({
@@ -222,20 +234,28 @@ const fetchScope = async () => {
   }
 }
 
-const onGovChanged = async () => { selectedDirId.value = 'all'; selectedCenterId.value = 'all'; await fetchScope(); if (selectedExamId.value) await loadTree(); else { governorates.value = []; summary.value = {} } }
-const onDirChanged = async () => { selectedCenterId.value = 'all'; await fetchScope(); if (selectedExamId.value) await loadTree(); else { governorates.value = []; summary.value = {} } }
-const onCenterChanged = async () => { await fetchScope(); if (selectedExamId.value) await loadTree(); else { governorates.value = []; summary.value = {} } }
-const onExamChanged = async () => { await loadTree() }
+const onGovChanged = async () => { selectedDirId.value = 'all'; selectedCenterId.value = 'all'; await fetchScope() }
+const onDirChanged = async () => { selectedCenterId.value = 'all'; await fetchScope() }
+const onCenterChanged = async () => { await fetchScope() }
+const onExamChanged = () => {}
+
+const applyFilters = async () => {
+  appliedGovId.value = selectedGovId.value
+  appliedDirId.value = selectedDirId.value
+  appliedCenterId.value = selectedCenterId.value
+  appliedExamId.value = selectedExamId.value
+  await refreshAll()
+}
 
 const loadExams = async () => {
   await fetchScope()
   const qExam = Number(route.query.exam || route.query.exam_id || 0)
-  if (qExam && exams.value.some((e) => Number(e.id) === qExam)) { selectedExamId.value = qExam; await loadTree() }
-  else if (!selectedExamId.value && exams.value.length === 1) { selectedExamId.value = exams.value[0].id; await loadTree() }
+  if (qExam && exams.value.some((e) => Number(e.id) === qExam)) { selectedExamId.value = qExam; await applyFilters() }
+  else if (!selectedExamId.value && exams.value.length === 1) { selectedExamId.value = exams.value[0].id; await applyFilters() }
 }
 
 const loadTree = async () => {
-  if (!selectedExamId.value) {
+  if (!appliedExamId.value) {
     allGovernorates.value = []
     governorates.value = []
     summary.value = {}
@@ -243,9 +263,9 @@ const loadTree = async () => {
   }
   loadingTree.value = true
   try {
-    const params = { exam_id: selectedExamId.value }
-    if (selectedCenterId.value && selectedCenterId.value !== 'all') {
-      params.center_id = selectedCenterId.value
+    const params = { exam_id: appliedExamId.value }
+    if (appliedCenterId.value && appliedCenterId.value !== 'all') {
+      params.center_id = appliedCenterId.value
     }
     const resp = await api.get('/api/omr/scan-archive/tree/', { params })
     governorates.value = resp.data?.governorates || []
@@ -259,7 +279,6 @@ const loadTree = async () => {
 }
 
 const refreshAll = async () => {
-  await fetchScope()
   await loadTree()
   if (quarantineTabRef.value?.fetchItems) {
     await quarantineTabRef.value.fetchItems()
@@ -271,6 +290,10 @@ const resetAllFilters = async () => {
   selectedDirId.value = 'all'
   selectedCenterId.value = 'all'
   selectedExamId.value = null
+  appliedGovId.value = 'all'
+  appliedDirId.value = 'all'
+  appliedCenterId.value = 'all'
+  appliedExamId.value = null
   selectedStatKey.value = 'all'
   allGovernorates.value = []
   governorates.value = []
@@ -279,17 +302,17 @@ const resetAllFilters = async () => {
 }
 
 const downloadFullZip = async () => {
-  if (!selectedExamId.value) return
+  if (!appliedExamId.value) return
   try {
-    const params = { exam_id: selectedExamId.value }
-    if (selectedCenterId.value && selectedCenterId.value !== 'all') {
-      params.center_id = selectedCenterId.value
+    const params = { exam_id: appliedExamId.value }
+    if (appliedCenterId.value && appliedCenterId.value !== 'all') {
+      params.center_id = appliedCenterId.value
     }
     const resp = await api.get('/api/omr/scan-archive/export-zip/', { params, responseType: 'blob' })
     const url = window.URL.createObjectURL(new Blob([resp.data]))
     const a = document.createElement('a')
     a.href = url
-    a.download = `archive_exam_${selectedExamId.value}.zip`
+    a.download = `archive_exam_${appliedExamId.value}.zip`
     document.body.appendChild(a)
     a.click()
     a.remove()

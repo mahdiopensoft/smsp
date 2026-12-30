@@ -109,25 +109,17 @@
       :exam-title="selectedExamTitle"
       :selected-ids="selectedIds"
       :ready-rows="readyRows"
+      :all-rows="visibleRows"
+      :regrade-row="regradeTarget"
       :job-id="activeJobId"
       :initial-job="activeJobObj"
+      @update:model-value="(v) => { if (!v) regradeTarget = null }"
       @started="onJobStarted"
       @updated="onJobUpdated"
     />
     <EnvelopeResultsDialog v-model="resultsDialog" :envelope="activeEnvelope" :initial-status="resultsInitialStatus" @request-approve="openEnvelopeApproval" />
     <GradingApprovalDialog v-model="approvalOpen" :mode="approvalMode" :exam-id="selectedExamId" :envelope="approvalEnvelope" :center-meta="approvalCenter" @approved="onApprovalDone" />
     <CompareModesDialog v-model="compareDialog" :exam-id="selectedExamId" />
-    <confirm-dialog
-      v-model="regradeConfirmOpen"
-      type="warning"
-      color="warning"
-      icon="alert-outline"
-      title="تأكيد إعادة التصحيح الآلي"
-      :message="`هل تريد إعادة تصحيح جميع أوراق المظروف (${regradeTarget?.envelope_code || ''}) من الأرشيف وتحديث نتائجها فعلياً عبر محرك الذكاء الاصطناعي؟`"
-      text_right="إعادة التصحيح"
-      text_left="إلغاء"
-      @confirm="executeRegrade"
-    />
   </div>
 </template>
 
@@ -156,7 +148,7 @@ const search = ref(''); const page = ref(1); const pageSize = ref(10)
 const resultsDialog = ref(false); const compareDialog = ref(false); const approvalOpen = ref(false)
 const approvalMode = ref('envelope'); const approvalEnvelope = ref(null); const approvalCenter = ref(null)
 const activeEnvelope = ref(null); const resultsInitialStatus = ref('all')
-const regradeConfirmOpen = ref(false); const regradeTarget = ref(null)
+const regradeTarget = ref(null)
 const jobsStripRef = ref(null); const jobMonitorOpen = ref(false); const activeJobId = ref(null); const activeJobObj = ref(null)
 
 const tableHeaders = [
@@ -287,29 +279,11 @@ const loadEnvelopes = async () => {
   } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب المظاريف الجاهزة.' }) } finally { loadingEnvelopes.value = false }
 }
 
-const openSetupDialog = () => { activeJobId.value = null; activeJobObj.value = null; jobMonitorOpen.value = true }
-const openJobMonitor = (id, jobObj = null) => { activeJobId.value = id; activeJobObj.value = jobObj; jobMonitorOpen.value = true }
-const onJobStarted = (created) => { activeJobId.value = created?.id || null; activeJobObj.value = created || null; selectedIds.value = []; jobsStripRef.value?.reload?.() }
+const openSetupDialog = () => { regradeTarget.value = null; activeJobId.value = null; activeJobObj.value = null; jobMonitorOpen.value = true }
+const openJobMonitor = (id, jobObj = null) => { regradeTarget.value = null; activeJobId.value = id; activeJobObj.value = jobObj; jobMonitorOpen.value = true }
+const onJobStarted = (created) => { regradeTarget.value = null; activeJobId.value = created?.id || null; activeJobObj.value = created || null; selectedIds.value = []; jobsStripRef.value?.reload?.() }
 const onJobUpdated = async () => { await loadEnvelopes(); jobsStripRef.value?.reload?.() }
-
-const startSingleRegrade = async (row) => {
-  if (!selectedExamId.value || !row?.id) return
-  try {
-    const resp = await api.post('/api/omr/grading-jobs/submit/', {
-      exam_id: selectedExamId.value, job_scope: 'single_envelope', envelope_ids: [row.id],
-      dpi: 220, force_regrade: true, engine_mode: 'dual', parallel_workers: 1,
-    })
-    const createdJob = resp.data?.job
-    if (createdJob?.id) { openJobMonitor(createdJob.id, createdJob); jobsStripRef.value?.reload?.() }
-  } catch (err) {
-    const existing = err?.response?.data?.existing_job
-    if (err?.response?.status === 409 && existing?.id) openJobMonitor(existing.id, existing)
-    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر بدء إعادة التصحيح الآلي.' })
-  }
-}
-
-const confirmRegrade = (row) => { regradeTarget.value = row; regradeConfirmOpen.value = true }
-const executeRegrade = async () => { const row = regradeTarget.value; regradeConfirmOpen.value = false; if (row?.id) await startSingleRegrade(row) }
+const confirmRegrade = (row) => { if (!row?.id) return; regradeTarget.value = row; activeJobId.value = null; activeJobObj.value = null; jobMonitorOpen.value = true }
 const openResults = (row, initStatus = 'all') => { activeEnvelope.value = row; resultsInitialStatus.value = initStatus; resultsDialog.value = true }
 const openEnvelopeApproval = (row) => { approvalMode.value = 'envelope'; approvalEnvelope.value = row; approvalCenter.value = null; approvalOpen.value = true }
 const openCenterApproval = () => { if (!centerApprovalTarget.value) return; approvalMode.value = 'center'; approvalEnvelope.value = null; approvalCenter.value = centerApprovalTarget.value; approvalOpen.value = true }
