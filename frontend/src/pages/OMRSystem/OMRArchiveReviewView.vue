@@ -26,10 +26,27 @@
         @select="onStatSelect"
       />
       <div class="main-card border-0 rounded-2xl overflow-hidden">
-        <div v-if="statusFilter !== 'all'" class="px-4 pt-3">
-          <v-chip size="small" color="primary" variant="tonal" closable @click:close="statusFilter = 'all'">
-            {{ activeFilterLabel }}
-          </v-chip>
+        <div v-if="statusFilter !== 'all' || centerApprovalTarget" class="px-4 pt-3 d-flex align-center justify-space-between flex-wrap gap-2">
+          <div>
+            <v-chip v-if="statusFilter !== 'all'" size="small" color="primary" variant="tonal" closable @click:close="statusFilter = 'all'">
+              {{ activeFilterLabel }}
+            </v-chip>
+          </div>
+          <div v-if="centerApprovalTarget" class="d-flex align-center gap-2 flex-wrap">
+            <v-chip v-if="centerApprovalTarget.allApprovedForGradebook" size="small" color="success" variant="tonal" label prepend-icon="mdi-check-decagram" class="font-weight-medium">
+              المركز معتمد بالكامل للرصد ({{ centerApprovalTarget.approved_count }}/{{ centerApprovalTarget.total_count }})
+            </v-chip>
+            <custom-btn
+              v-else
+              :type="centerApprovalTarget.ready ? 'add' : 'show'"
+              :variant="centerApprovalTarget.ready ? 'flat' : 'tonal'"
+              :color="centerApprovalTarget.ready ? 'success' : 'secondary'"
+              :disabled="!centerApprovalTarget.ready"
+              :label="centerApprovalTarget.ready ? `اعتماد المركز للرصد (${centerApprovalTarget.approved_count}/${centerApprovalTarget.total_count})` : `اعتماد المظاريف أولاً (${centerApprovalTarget.approved_count}/${centerApprovalTarget.total_count})`"
+              icon="mdi-check-decagram-outline"
+              :click="() => openCenterConfirm()"
+            />
+          </div>
         </div>
 
         <custom-data-table
@@ -64,20 +81,37 @@
               <span class="font-mono text-caption">{{ item.audit_logs_count }}</span>
             </template>
             <template v-else-if="key === 'review_state'">
-              <v-chip size="x-small" :color="item.review_done ? 'success' : 'deep-orange-darken-2'" variant="tonal" class="font-weight-medium text-no-wrap">
-                <span :style="!item.review_done ? 'color: #111827;' : ''">{{ item.review_done ? 'مكتمل التدقيق' : `بحاجة تدقيق (${item.needs_review_count})` }}</span>
+              <v-chip v-if="item.center_review_approved" size="x-small" color="success" variant="tonal" label prepend-icon="mdi-check-decagram" class="font-weight-medium text-no-wrap">
+                معتمد للرصد
+              </v-chip>
+              <v-chip v-else-if="item.review_approved" size="x-small" color="success" variant="tonal" label prepend-icon="mdi-lock-check-outline" class="font-weight-medium text-no-wrap">
+                معتمد ومقفل
+              </v-chip>
+              <v-chip v-else size="x-small" :color="item.review_done ? 'success' : 'deep-orange-darken-2'" variant="tonal" label class="font-weight-medium text-no-wrap">
+                <span :style="!item.review_done ? 'color: #111827;' : ''">{{ item.review_done ? 'جاهز للاعتماد' : `بحاجة تدقيق (${item.needs_review_count + (item.blank_unreviewed_count || 0)})` }}</span>
               </v-chip>
             </template>
             <template v-else-if="key === 'actions_col'">
-              <custom-btn
-                type="show"
-                variant="tonal"
-                :color="item.needs_review_count > 0 ? 'deep-orange-darken-2' : 'primary'"
-                :text_color="item.needs_review_count > 0 ? '#1E293B' : ''"
-                :label="item.needs_review_count > 0 ? 'تدقيق الأوراق' : 'استعراض'"
-                icon="mdi-eye-outline"
-                :click="() => openEnvelope(item)"
-              />
+              <div class="d-flex align-center justify-center gap-1">
+                <custom-btn
+                  type="show"
+                  variant="tonal"
+                  :color="item.needs_review_count > 0 || (item.blank_unreviewed_count || 0) > 0 ? 'deep-orange-darken-2' : 'primary'"
+                  :text_color="item.needs_review_count > 0 || (item.blank_unreviewed_count || 0) > 0 ? '#111827' : ''"
+                  :label="item.needs_review_count > 0 || (item.blank_unreviewed_count || 0) > 0 ? 'تدقيق' : 'عرض'"
+                  icon="mdi-eye-outline"
+                  :click="() => openEnvelope(item)"
+                />
+                <custom-btn
+                  v-if="item.can_approve_review"
+                  type="ok"
+                  variant="flat"
+                  color="success"
+                  label="اعتماد"
+                  icon="mdi-check-circle-outline"
+                  :click="() => openEnvConfirm(item)"
+                />
+              </div>
             </template>
           </template>
         </custom-data-table>
@@ -89,6 +123,28 @@
       :envelope="activeEnvelope"
       :reason-choices="reasonChoices"
       @updated="loadEnvelopes"
+    />
+    <confirm-dialog
+      v-model="envConfirmOpen"
+      type="success"
+      color="success"
+      icon="check-circle-outline"
+      title="تأكيد اعتماد تدقيق المظروف"
+      :message="`هل تؤكد اعتماد تدقيق المظروف (${confirmEnvTarget?.envelope_code || ''})؟ بعد الاعتماد سيتم قفل جميع أوراقه نهائياً ضد التعديل.`"
+      text_right="تأكيد الاعتماد"
+      text_left="إلغاء"
+      @confirm="executeApproveEnvelope"
+    />
+    <confirm-dialog
+      v-model="centerConfirmOpen"
+      type="success"
+      color="success"
+      icon="check-decagram-outline"
+      title="تأكيد اعتماد المركز بالكامل للرصد"
+      :message="`هل تؤكد اعتماد مركز (${centerApprovalTarget?.center_name || ''}) بالكامل (${centerApprovalTarget?.total_count || 0} مظروف) وإحالة درجاته إلى شاشة كشف الدرجات والرصد؟`"
+      text_right="اعتماد المركز للرصد"
+      text_left="إلغاء"
+      @confirm="executeApproveCenter"
     />
   </div>
 </template>
@@ -121,15 +177,18 @@ const pageSize = ref(10)
 
 const sheetsDialog = ref(false)
 const activeEnvelope = ref(null)
+const envConfirmOpen = ref(false)
+const confirmEnvTarget = ref(null)
+const centerConfirmOpen = ref(false)
 
 const headers = [
-  { title: 'المظروف', key: 'envelope_code', sortable: false, width: '170px' },
-  { title: 'المحافظة / المديرية', key: 'location', sortable: false, width: '150px' },
-  { title: 'المركز الامتحاني', key: 'center_name', sortable: false, width: '220px' },
-  { title: 'الأوراق (مراجعة / مدقّق / مكتمل)', key: 'counts', sortable: false, align: 'center', width: '230px' },
-  { title: 'سجلات التدقيق', key: 'audit_logs_count', sortable: false, align: 'center', width: '110px' },
-  { title: 'الحالة', key: 'review_state', sortable: false, align: 'center', width: '140px' },
-  { title: 'إجراء', key: 'actions_col', sortable: false, align: 'center', width: '130px' },
+  { title: 'المظروف', key: 'envelope_code', sortable: false, width: '165px' },
+  { title: 'المحافظة / المديرية', key: 'location', sortable: false, width: '145px' },
+  { title: 'المركز الامتحاني', key: 'center_name', sortable: false, width: '210px' },
+  { title: 'الأوراق (مراجعة / مدقّق / مكتمل)', key: 'counts', sortable: false, align: 'center', width: '220px' },
+  { title: 'سجلات التدقيق', key: 'audit_logs_count', sortable: false, align: 'center', width: '105px' },
+  { title: 'الحالة', key: 'review_state', sortable: false, align: 'center', width: '145px' },
+  { title: 'إجراء', key: 'actions_col', sortable: false, align: 'center', width: '185px' },
 ]
 
 const govObjects = computed(() => [{ value: 'all', title: 'كل المحافظات' }, ...(filterMeta.value.governorates || []).map((g) => ({ value: g.id, title: g.name }))])
@@ -219,6 +278,35 @@ const onDirChange = async () => { filterCenter.value = 'all'; selectedExamId.val
 const onCenterChange = async () => { selectedExamId.value = null; rows.value = []; summary.value = {}; await fetchScope() }
 const refreshAll = async () => { await fetchScope(); if (selectedExamId.value) await loadEnvelopes() }
 const resetAllFilters = async () => { filterGov.value = 'all'; filterDir.value = 'all'; filterCenter.value = 'all'; selectedExamId.value = null; statusFilter.value = 'all'; rows.value = []; summary.value = {}; await fetchScope() }
+const centerApprovalTarget = computed(() => {
+  const cidSet = new Set(rows.value.map((r) => r.center_id).filter(Boolean))
+  if (cidSet.size !== 1) return null
+  const cid = [...cidSet][0]
+  const cRows = rows.value.filter((r) => r.center_id === cid)
+  const approved = cRows.filter((r) => r.review_approved).length
+  const allForGb = cRows.every((r) => r.center_review_approved)
+  return { center_id: cid, center_name: cRows[0]?.center_name || '', approved_count: approved, total_count: cRows.length, ready: cRows.length > 0 && approved === cRows.length && !allForGb, allApprovedForGradebook: allForGb }
+})
+const openEnvConfirm = (env) => { confirmEnvTarget.value = env; envConfirmOpen.value = true }
+const openCenterConfirm = () => { if (centerApprovalTarget.value?.ready) centerConfirmOpen.value = true }
+const executeApproveEnvelope = async () => {
+  const env = confirmEnvTarget.value; envConfirmOpen.value = false
+  if (!env?.id) return
+  try {
+    const resp = await api.post('/api/omr/archive-review/approve-envelope/', { envelope_id: env.id })
+    showAlert('successData', { message: resp.data?.message || 'تم اعتماد تدقيق المظروف.' })
+    await loadEnvelopes()
+  } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر اعتماد تدقيق المظروف.' }) }
+}
+const executeApproveCenter = async () => {
+  const tgt = centerApprovalTarget.value; centerConfirmOpen.value = false
+  if (!tgt?.center_id || !selectedExamId.value) return
+  try {
+    const resp = await api.post('/api/omr/archive-review/approve-center/', { exam_id: selectedExamId.value, center_id: tgt.center_id })
+    showAlert('successData', { message: resp.data?.message || 'تم اعتماد المركز للرصد.' })
+    await loadEnvelopes()
+  } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر اعتماد المركز للرصد.' }) }
+}
 const openEnvelope = (env) => { activeEnvelope.value = env; sheetsDialog.value = true }
 
 onMounted(fetchScope)

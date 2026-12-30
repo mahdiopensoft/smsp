@@ -20,7 +20,8 @@ from omr.services.archive_path_service import (
     write_envelope_manifest,
 )
 from omr.services.envelope_receipt_service import RECEIVED_ENVELOPE_STATUSES
-from omr.services.scan_batch_persist import persist_predecoded_batch, replace_envelope_raw_scan
+from omr.services.scan_batch_persist import check_envelope_replaceable, persist_predecoded_batch, replace_envelope_raw_scan
+from omr.services.scan_duplicate_guard import resolve_auto_qr_duplicates
 from omr.services.scan_parallel_runner import run_parallel_scan_extraction
 from submissions.models.Submission import Submission
 from submissions.models.SubmissionBatch import SubmissionBatch
@@ -225,10 +226,9 @@ def ingest_scan_batch(
 
     replaced_info: dict[str, Any] = {"replaced_sheets": 0, "replaced_batch_ids": []}
     if replace_existing and mode == SubmissionBatch.IntakeMode.BY_ENVELOPE and envelope is not None:
-        rep_code, rep_payload = replace_envelope_raw_scan(exam, envelope)
-        if rep_code != 200:
-            return rep_code, rep_payload
-        replaced_info = rep_payload
+        locked_err = check_envelope_replaceable(envelope)
+        if locked_err is not None:
+            return locked_err
 
     center = ExamCenter.objects.filter(id=center_id).first() if center_id else (envelope.exam_center if envelope else None)
     authed = _authed_user(user)
@@ -287,6 +287,25 @@ def ingest_scan_batch(
         }
 
     tmp_ctx = scan_metrics.pop("_tmp_ctx", None)
+    if mode == SubmissionBatch.IntakeMode.AUTO_QR_SORT:
+        dup_err = resolve_auto_qr_duplicates(
+            exam=exam, items=items, replace_existing=replace_existing,
+            replaced_info=replaced_info, replace_fn=replace_envelope_raw_scan,
+        )
+        if dup_err is not None:
+            if tmp_ctx is not None:
+                tmp_ctx.cleanup()
+            batch.delete()
+            return dup_err
+    elif replace_existing and mode == SubmissionBatch.IntakeMode.BY_ENVELOPE and envelope is not None and any(it.get("ok") for it in items):
+        batch_shas = {str(it.get("sha") or "") for it in items if it.get("sha")}
+        rep_code, rep_payload = replace_envelope_raw_scan(exam, envelope, extra_shas=batch_shas)
+        if rep_code != 200:
+            if tmp_ctx is not None:
+                tmp_ctx.cleanup()
+            batch.delete()
+            return rep_code, rep_payload
+        replaced_info = rep_payload
     try:
         persisted = persist_predecoded_batch(
             exam=exam,

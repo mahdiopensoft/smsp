@@ -185,21 +185,24 @@
     <EnvelopeCameraScanDialog v-model="cameraDialog" :capturing="scanningLabel" @captured="scanLabelFile" />
     <confirm-dialog
       v-model="replaceConfirmOpen"
-      type="warning"
-      color="warning"
+      :type="dupBatchInfo && !dupBatchInfo.can_replace_all ? 'error' : 'warning'"
+      :color="dupBatchInfo && !dupBatchInfo.can_replace_all ? 'error' : 'warning'"
       icon="alert-outline"
-      title="تأكيد استبدال النسخة الخام"
-      message="يوجد لهذا المظروف نسخة مسحوبة مسبقاً — راجع التفاصيل قبل المتابعة:"
-      text_right="تأكيد الاستبدال"
-      text_left="إلغاء"
-      @confirm="() => uploadBatch(true)"
+      :title="dupBatchInfo ? (dupBatchInfo.can_replace_all ? 'تم اكتشاف مظاريف سبق أرشفتها' : 'مظاريف مكررة ومقفلة') : 'تأكيد استبدال النسخة الخام'"
+      :message="dupBatchInfo ? dupBatchInfo.message : 'يوجد لهذا المظروف نسخة مسحوبة مسبقاً — راجع التفاصيل قبل المتابعة:'"
+      :text_right="dupBatchInfo && !dupBatchInfo.can_replace_all ? 'حسناً' : 'تأكيد الاستبدال'"
+      :text_left="dupBatchInfo && !dupBatchInfo.can_replace_all ? 'إغلاق' : 'إلغاء'"
+      @confirm="() => (dupBatchInfo && !dupBatchInfo.can_replace_all ? (replaceConfirmOpen = false) : uploadBatch(true))"
     >
       <template #body>
-        <div class="replace-info-box mt-3 text-right">
-          <div v-for="(val, key) in replaceConfirmDetails" :key="key" class="replace-info-row">
-            <span class="replace-key">{{ key }}</span>
-            <span class="replace-val">{{ val }}</span>
+        <div v-if="dupBatchInfo" class="replace-info-box mt-3 text-right">
+          <div v-for="env in dupBatchInfo.duplicate_envelopes" :key="env.envelope_id" class="replace-info-row">
+            <span class="replace-key font-mono">{{ env.envelope_code }} ({{ env.duplicate_count }} ورقة)</span>
+            <span class="replace-val">{{ env.center_name }} — {{ env.is_locked ? 'مصحّح / مقفل' : 'قابل للاستبدال' }}</span>
           </div>
+        </div>
+        <div v-else class="replace-info-box mt-3 text-right">
+          <div v-for="(val, key) in replaceConfirmDetails" :key="key" class="replace-info-row"><span class="replace-key">{{ key }}</span><span class="replace-val">{{ val }}</span></div>
         </div>
       </template>
     </confirm-dialog>
@@ -237,6 +240,7 @@ const dpi = ref(220)
 const dpiOptions = [150, 220, 300]
 const uploading = ref(false)
 const replaceConfirmOpen = ref(false)
+const dupBatchInfo = ref(null)
 const lastResult = ref(null)
 const labelFileRef = ref(null)
 const folderInputRef = ref(null)
@@ -301,35 +305,22 @@ const matchEnvelopeBarcode = () => {
   barcodeError.value = ''
 }
 
-const onLabelFile = (ev) => {
-  const file = ev?.target?.files?.[0]
-  if (ev?.target) ev.target.value = ''
-  if (file) scanLabelFile(file)
-}
-
+const onLabelFile = (ev) => { const f = ev?.target?.files?.[0]; if (ev?.target) ev.target.value = ''; if (f) scanLabelFile(f) }
 const scanLabelFile = async (file) => {
   if (!file || !props.examId) return
-  scanningLabel.value = true
-  barcodeError.value = ''
+  scanningLabel.value = true; barcodeError.value = ''
   try {
-    const fd = new FormData()
-    fd.append('image', file)
-    const resp = await api.post(`/api/omr/exam-linking/${props.examId}/scan-envelope-image/`, fd, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
-    cameraDialog.value = false
-    barcodeInput.value = resp.data?.envelope_code || ''
-    matchEnvelopeBarcode()
+    const fd = new FormData(); fd.append('image', file)
+    const resp = await api.post(`/api/omr/exam-linking/${props.examId}/scan-envelope-image/`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+    cameraDialog.value = false; barcodeInput.value = resp.data?.envelope_code || ''; matchEnvelopeBarcode()
   } catch (err) {
-    cameraDialog.value = false
-    barcodeError.value = err?.response?.data?.message || 'تعذر قراءة باركود أو QR واضح من الملف.'
-  } finally {
-    scanningLabel.value = false
-  }
+    cameraDialog.value = false; barcodeError.value = err?.response?.data?.message || 'تعذر قراءة باركود أو QR واضح من الملف.'
+  } finally { scanningLabel.value = false }
 }
 
 const requestUploadBatch = () => {
   if (!canUpload.value) return
+  dupBatchInfo.value = null
   if (intakeMode.value === 'by_envelope' && selectedEnvelopeObj.value) {
     const env = selectedEnvelopeObj.value
     if (GRADED_LOCK_STATES.has(env.status)) {
@@ -363,7 +354,13 @@ const uploadBatch = async (replaceExisting = false) => {
     const resp = await api.post('/api/omr/scan-archive/upload/', fd, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
+    if (resp.data?.code === 'DUPLICATE_ENVELOPES_DETECTED') {
+      dupBatchInfo.value = resp.data
+      replaceConfirmOpen.value = true
+      return
+    }
     lastResult.value = resp.data
+    dupBatchInfo.value = null
     selectedFiles.value = []
     showAlert(resp.data?.quarantined_count > 0 ? 'warning' : 'success', {
       title: 'اكتملت الأرشفة',
@@ -371,7 +368,13 @@ const uploadBatch = async (replaceExisting = false) => {
     })
     emit('uploaded', resp.data)
   } catch (err) {
-    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر رفع وأرشفة ملفات المسح.' })
+    const ed = err?.response?.data || {}
+    if (err?.response?.status === 409 && ed.code === 'DUPLICATE_ENVELOPES_DETECTED') {
+      dupBatchInfo.value = ed
+      replaceConfirmOpen.value = true
+      return
+    }
+    showAlert('errorData', { message: ed.message || 'تعذر رفع وأرشفة ملفات المسح.' })
   } finally {
     uploading.value = false
   }

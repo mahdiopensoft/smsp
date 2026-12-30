@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import mimetypes
 
+from django.db.models import Q
 from django.http import FileResponse, HttpResponse
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -185,9 +186,24 @@ class ScanArchiveMVS(viewsets.ViewSet):
         reason = (request.query_params.get("reason") or "").strip()
         if reason and reason != "all":
             qs = qs.filter(reason=reason)
+        search_q = (request.query_params.get("search") or "").strip()
+        if search_q:
+            qs = qs.filter(
+                Q(source_filename__icontains=search_q)
+                | Q(detected_seat__icontains=search_q)
+                | Q(detected_qr__icontains=search_q)
+                | Q(details__icontains=search_q)
+                | Q(expected_envelope__envelope_code__icontains=search_q)
+            )
+
+        total_count = qs.count()
+        page_size = max(1, min(100, int(request.query_params.get("page_size") or 10)))
+        num_pages = max(1, (total_count + page_size - 1) // page_size)
+        cur_page = min(max(1, int(request.query_params.get("page") or 1)), num_pages)
+        offset = (cur_page - 1) * page_size
 
         items = []
-        for q in qs[:200]:
+        for q in qs[offset : offset + page_size]:
             can_assign, block_msg = quarantine_assign_policy(q.reason)
             det_qr = q.detected_qr
             det_seat = q.detected_seat
@@ -231,7 +247,18 @@ class ScanArchiveMVS(viewsets.ViewSet):
                     "created_at": q.created_at.isoformat() if q.created_at else None,
                 }
             )
-        return Response({"success": True, "count": len(items), "results": items})
+        return Response({
+            "success": True,
+            "count": total_count,
+            "results": items,
+            "pagination": {
+                "count": total_count,
+                "total": total_count,
+                "num_pages": num_pages,
+                "current_page": cur_page,
+                "page_size": page_size,
+            },
+        })
 
     @action(detail=False, methods=["post"], url_path=r"quarantine/(?P<item_id>\d+)/resolve")
     def quarantine_resolve(self, request, item_id=None):

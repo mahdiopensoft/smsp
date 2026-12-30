@@ -16,6 +16,10 @@ from omr.services.archive_review_service import (
     list_submission_audit_logs,
     resolve_question_review,
 )
+from omr.services.review_approval_service import (
+    approve_center_review,
+    approve_envelope_review,
+)
 
 
 def _client_ip(request) -> str | None:
@@ -101,3 +105,25 @@ class ArchiveReviewMVS(viewsets.ViewSet):
         if not str(sub_id or "").isdigit():
             return Response({"success": False, "message": "رقم الورقة غير صالح."}, status=status.HTTP_400_BAD_REQUEST)
         return Response(list_submission_audit_logs(int(sub_id)))
+
+    @action(detail=False, methods=["post"], url_path="approve-envelope")
+    def approve_envelope(self, request):
+        data = request.data or {}
+        env_id = data.get("envelope_id")
+        if not str(env_id or "").isdigit():
+            return Response({"success": False, "message": "رقم المظروف غير صالح."}, status=status.HTTP_400_BAD_REQUEST)
+        code, payload = approve_envelope_review(
+            envelope_id=int(env_id), notes=str(data.get("notes") or ""), approver=request.user,
+        )
+        return Response(payload, status=code)
+
+    @action(detail=False, methods=["post"], url_path="approve-center")
+    def approve_center(self, request):
+        data = request.data or {}
+        exam_id, center_id = data.get("exam_id"), data.get("center_id")
+        if not str(exam_id or "").isdigit() or not str(center_id or "").isdigit():
+            return Response({"success": False, "message": "بيانات الاختبار أو المركز غير صالحة."}, status=status.HTTP_400_BAD_REQUEST)
+        code, payload = approve_center_review(
+            exam_id=int(exam_id), center_id=int(center_id), notes=str(data.get("notes") or ""), approver=request.user,
+        )
+        return Response(payload, status=code)

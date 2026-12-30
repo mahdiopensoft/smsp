@@ -10,7 +10,7 @@
         density="compact"
         hide-details
         style="max-width: 210px;"
-        @update:model-value="fetchItems"
+        @update:model-value="() => { page = 1; fetchItems() }"
       />
       <v-select
         v-model="filterReason"
@@ -20,7 +20,7 @@
         density="compact"
         hide-details
         style="max-width: 250px;"
-        @update:model-value="fetchItems"
+        @update:model-value="() => { page = 1; fetchItems() }"
       />
       <custom-btn icon="mdi-refresh" variant="tonal" label="تحديث" :loading="loading" :click="fetchItems" />
     </div>
@@ -164,6 +164,10 @@ const showAlert = (type, payload) => instance?.appContext?.config?.globalPropert
 const loading = ref(false)
 const saving = ref(false)
 const items = ref([])
+const pagination = ref({ count: 0, total: 0, num_pages: 1, current_page: 1, page_size: 10 })
+const page = ref(1)
+const pageSize = ref(10)
+const search = ref('')
 const filterStatus = ref('pending')
 const filterReason = ref('all')
 
@@ -238,11 +242,18 @@ const loadPreview = async (id) => {
 
 const tableItems = computed(() => ({
   results: items.value,
-  count: items.value.length,
-  pagination: { count: items.value.length, total: items.value.length, num_pages: 1, current_page: 1 },
+  count: pagination.value.count,
+  pagination: pagination.value,
 }))
 
-const onTableQuery = async () => tableItems.value
+const onTableQuery = async (req) => {
+  const q = req?.params || req || {}
+  if (Object.prototype.hasOwnProperty.call(q, 'search')) search.value = String(q.search || '')
+  if (q.page_size) pageSize.value = Math.max(1, Number(q.page_size) || 10)
+  if (q.page) page.value = Math.max(1, Number(q.page) || 1)
+  await fetchItems()
+  return tableItems.value
+}
 
 const actionList = (item) => [
   {
@@ -263,14 +274,23 @@ const openResolve = (item) => {
 const fetchItems = async () => {
   if (!props.examId) {
     items.value = []
+    pagination.value = { count: 0, total: 0, num_pages: 1, current_page: 1, page_size: pageSize.value }
     return
   }
   loading.value = true
   try {
     const resp = await api.get('/api/omr/scan-archive/quarantine/', {
-      params: { exam_id: props.examId, status: filterStatus.value, reason: filterReason.value },
+      params: {
+        exam_id: props.examId,
+        status: filterStatus.value,
+        reason: filterReason.value,
+        page: page.value,
+        page_size: pageSize.value,
+        search: search.value,
+      },
     })
     items.value = resp.data?.results || []
+    pagination.value = resp.data?.pagination || { count: items.value.length, total: items.value.length, num_pages: 1, current_page: page.value, page_size: pageSize.value }
   } catch (err) {
     showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب صندوق العزل.' })
   } finally {
