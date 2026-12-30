@@ -120,10 +120,13 @@ class Command(BaseCommand):
         sem = UniversitySemester.objects.filter(is_deleted=False).order_by("order", "id")
         if sem.count() >= order_hint:
             return list(sem)[order_hint - 1]
+        next_sem_order = order_hint
+        if UniversitySemester.objects.filter(order=next_sem_order, is_deleted=False).exists():
+            next_sem_order = get_next_order(UniversitySemester, "order")
         return UniversitySemester.objects.create(
             name_ar=sem_cfg["name_ar"],
             name_en=sem_cfg.get("name_en") or sem_cfg["name_ar"],
-            order=order_hint,
+            order=next_sem_order,
             is_active=True,
         )
 
@@ -192,17 +195,44 @@ class Command(BaseCommand):
             )
 
         for u_cfg in data.get("units", []):
-            unit, u_created = SchoolUnit.objects.get_or_create(
+            unit_order = int(u_cfg.get("order", 1))
+            unit_name_en = (u_cfg.get("name_en") or "").strip() or None
+            unit = SchoolUnit.objects.filter(
                 class_subject=class_subject,
                 semester=sem,
                 name_ar=u_cfg["name_ar"],
-                defaults={
-                    "school_subject": school_subject,
-                    "name_en": u_cfg.get("name_en", ""),
-                    "order": int(u_cfg.get("order", 1)),
-                    "is_active": True,
-                },
-            )
+                is_deleted=False,
+            ).first()
+            u_created = False
+            if not unit:
+                if SchoolUnit.objects.filter(
+                    class_subject=class_subject,
+                    semester=sem,
+                    order=unit_order,
+                    is_deleted=False,
+                ).exists():
+                    unit_order = get_next_order(
+                        SchoolUnit,
+                        "order",
+                        scope={"class_subject_id": class_subject.id, "semester_id": sem.id},
+                    )
+                if unit_name_en and SchoolUnit.objects.filter(
+                    class_subject=class_subject,
+                    semester=sem,
+                    name_en=unit_name_en,
+                    is_deleted=False,
+                ).exists():
+                    unit_name_en = f"{unit_name_en} ({unit_order})"
+                unit = SchoolUnit.objects.create(
+                    class_subject=class_subject,
+                    semester=sem,
+                    name_ar=u_cfg["name_ar"],
+                    school_subject=school_subject,
+                    name_en=unit_name_en,
+                    order=unit_order,
+                    is_active=True,
+                )
+                u_created = True
             if u_created:
                 stats["units_created"] += 1
             elif unit.school_subject_id != school_subject.id:

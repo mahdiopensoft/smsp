@@ -4,6 +4,8 @@ djangorestframework>=3.14.0
 djangorestframework-simplejwt>=5.3.0
 django-cors-headers>=4.3.0
 django-filter>=23.5
+django-modeltranslation>=0.19.0
+captcha>=0.7.0
 drf-spectacular>=0.27.0
 drf-yasg>=1.21.7
 python-decouple>=3.8
@@ -13,29 +15,55 @@ requests>=2.31.0
 # Validation & Data Contracts
 pydantic>=2.0
 
+# OpenSoftCoreV41 Internal Core Dependencies
+# NOTE: OpenSoftCoreV41 itself is a private package (not on PyPI) and must be
+# installed/copied into the server virtualenv site-packages separately.
+cryptography>=42.0.0
+PyJWT>=2.8.0
+jwcrypto>=1.5.0
+python-keycloak>=4.0.0
+pyotp>=2.9.0
+user-agents>=2.2.0
+python-dateutil>=2.8.2
+python-magic>=0.4.27; sys_platform != "win32"
+python-magic-bin>=0.4.14; sys_platform == "win32"
+
 # Excel & Data Export
 pandas>=2.1.0
 openpyxl>=3.1.2
 xlrd>=2.0.1
 
+# PDF Generation, XObject Overlay Printing & Scan Extraction
+# NOTE: After pip install, run:
+#   playwright install chromium
+#   (and on Ubuntu/Debian Linux: playwright install-deps chromium)
+PyMuPDF>=1.24.0
+pypdf>=5.0.0
+playwright>=1.48.0
+
 # Database
 psycopg2-binary>=2.9.9
 pymysql>=1.1.0
 
-# Production WSGI / ASGI & Channels & Celery
+# Production WSGI / ASGI & Channels & Celery & Redis Cache
 gunicorn>=21.2.0
 daphne>=4.1.0
 channels>=4.0.0
 channels-redis>=4.2.0
 celery>=5.3.6
+kombu>=5.3.0
 redis>=5.0.1
+django-redis>=5.4.0
 
 # Computer Vision & Image Processing (OMR Engine)
+# NOTE: On headless Linux servers, install system packages: libgl1 libglib2.0-0 libzbar0 libmagic1
 opencv-python>=4.8.0
 numpy>=1.26.0
 Pillow>=10.0.0
 
 # Deep Learning & AI Verification (CNN & YOLO OMR Engine)
+# NOTE: On CPU-only servers, you may install PyTorch CPU wheel first to save disk/RAM:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
 torch>=2.0.0
 ultralytics>=8.0.0
 
