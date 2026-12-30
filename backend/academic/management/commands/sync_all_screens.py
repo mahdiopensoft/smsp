@@ -1568,19 +1568,23 @@ class Command(BaseCommand):
         _SKIP_EXISTING = bool(options.get("skip_existing"))
         self.stdout.write(self.style.MIGRATE_HEADING("Unified Platform Screens & Sync Bootstrapper (sync_all_screens)"))
 
-        self.stdout.write("[1/7] Syncing Academic, Schools, Universities, Institutes & Common (System 8)...")
+        from academic.services.systems_screens_fixture_seed import load_systems_and_base_screens_from_json
+        fx = load_systems_and_base_screens_from_json(skip_existing=_SKIP_EXISTING)
+        self.stdout.write(f"[0/8] Systems & Base Screens JSON fixtures: {fx}")
+
+        self.stdout.write("[1/8] Syncing Academic, Schools, Universities, Institutes & Common (System 8)...")
         _sync_academic_screens()
 
-        self.stdout.write("[2/7] Syncing OMR Engine screens + External Calibrator & Telemetry (System 4)...")
+        self.stdout.write("[2/8] Syncing OMR Engine screens + External Calibrator & Telemetry (System 4)...")
         _sync_omr_screens()
 
-        self.stdout.write("[3/7] Syncing Exams, Printing, Ready Archive, Dispatch & Exclusions (System 3)...")
+        self.stdout.write("[3/8] Syncing Exams, Printing, Ready Archive, Dispatch & Exclusions (System 3)...")
         _sync_exam_screens()
 
-        self.stdout.write("[4/7] Syncing Approval Workflow screen & default workflow (System 2)...")
+        self.stdout.write("[4/8] Syncing Approval Workflow screen & default workflow (System 2)...")
         _sync_approval_workflow()
 
-        self.stdout.write("[5/7] Syncing Reports screens (System 5)...")
+        self.stdout.write("[5/8] Syncing Reports screens (System 5)...")
         _sync_report_screens()
 
         self.stdout.write("[6/8] Syncing Results & Gradebook System (System 10 — 4 screens)...")
