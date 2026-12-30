@@ -1,5 +1,5 @@
 <template>
-  <div class="qb-print-key-v4" :class="dialogMode ? 'pa-2' : 'pa-4 pa-md-8'">
+  <div class="qb-print-key-v4" :class="dialogMode ? '' : 'pa-4 pa-md-8'">
     <!-- Non-printable Standalone Action Header -->
     <div
       v-if="!dialogMode"
@@ -46,56 +46,33 @@
       </div>
     </div>
 
-    <!-- Unified Controls Bar (Compact 1-Page Grid vs Detailed Table + Print in Dialog Mode) -->
-    <div
-      class="d-print-none mb-4 d-flex align-center justify-space-between flex-wrap gap-3 pa-3 px-4 rounded-xl main-card"
-    >
-      <div class="d-flex align-center gap-3 flex-wrap">
+    <!-- Unified Controls Bar (Teleports into merged dialog card when toolbarTarget is provided) -->
+    <Teleport :to="toolbarTarget || 'body'" :disabled="!isMergedToolbar">
+      <div
+        class="d-print-none d-flex align-center justify-space-between flex-wrap gap-3"
+        :class="isMergedToolbar ? 'w-100' : 'mb-4 pa-3 px-4 rounded-xl main-card'"
+      >
         <div class="segmented-mode-bar pa-1 rounded-xl">
-          <button
-            type="button"
-            class="segmented-mode-btn font-weight-bold"
-            :class="{ 'is-active': viewMode === 'compact' }"
-            @click="viewMode = 'compact'"
-          >
+          <button type="button" class="segmented-mode-btn font-weight-bold" :class="{ 'is-active': viewMode === 'compact' }" @click="viewMode = 'compact'">
             <v-icon start size="16">mdi-grid</v-icon>
             الوثيقة المختصرة (صفحة واحدة)
           </button>
-          <button
-            type="button"
-            class="segmented-mode-btn font-weight-bold"
-            :class="{ 'is-active': viewMode === 'detailed' }"
-            @click="viewMode = 'detailed'"
-          >
+          <button type="button" class="segmented-mode-btn font-weight-bold" :class="{ 'is-active': viewMode === 'detailed' }" @click="viewMode = 'detailed'">
             <v-icon start size="16">mdi-format-list-numbered</v-icon>
             الجدول التفصيلي (مع النص)
           </button>
         </div>
 
-        <div v-if="!loading && enrichedQuestions.length" class="d-flex align-center gap-2 text-caption">
-          <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold font-mono">
-            {{ modelCode }}
-          </v-chip>
-          <v-chip size="x-small" color="secondary" variant="tonal" class="font-weight-bold">
-            {{ enrichedQuestions.length }} سؤال
-          </v-chip>
-          <v-chip size="x-small" color="success" variant="tonal" class="font-weight-bold">
-            {{ totalMarksDisplay }} درجة
-          </v-chip>
+        <div class="d-flex align-center gap-2 flex-wrap">
+          <div v-if="!loading && enrichedQuestions.length" class="d-flex align-center gap-2 text-caption">
+            <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-medium font-mono">{{ modelCode }}</v-chip>
+            <v-chip size="x-small" color="secondary" variant="tonal" class="font-weight-medium">{{ enrichedQuestions.length }} سؤال</v-chip>
+            <v-chip size="x-small" color="success" variant="tonal" class="font-weight-medium">{{ totalMarksDisplay }} درجة</v-chip>
+          </div>
+          <custom-btn v-if="dialogMode && !previewOnly && !hidePrint" type="add" label="طباعة مفتاح الإجابة" icon="mdi-printer" color="primary" class="font-weight-bold px-5" :disabled="loading || !exam" :click="print" />
         </div>
       </div>
-
-      <custom-btn
-        v-if="dialogMode && !previewOnly && !hidePrint"
-        type="add"
-        label="طباعة مفتاح الإجابة"
-        icon="mdi-printer"
-        color="primary"
-        class="font-weight-bold px-5"
-        :disabled="loading || !exam"
-        :click="print"
-      />
-    </div>
+    </Teleport>
 
     <!-- Loading State -->
     <div v-if="loading" class="text-center py-12 main-card rounded-2xl">
@@ -174,7 +151,7 @@
         <!-- 3A. COMPACT 1-PAGE MINISTERIAL MATRIX VIEW -->
         <div v-if="viewMode === 'compact'" class="compact-sections-wrap">
           <div
-            v-for="(sec, sIdx) in groupedSections"
+            v-for="sec in groupedSections"
             :key="sec.id"
             class="key-section-block"
           >
@@ -306,6 +283,7 @@ import { getBloomLabel } from '@/utils/bloomConstants'
 
 const props = defineProps({
   dialogMode: { type: Boolean, default: false },
+  toolbarTarget: { type: [String, Object], default: null },
   previewOnly: { type: Boolean, default: false },
   hidePrint: { type: Boolean, default: false },
   examId: { type: [Number, String], default: null },
@@ -313,21 +291,36 @@ const props = defineProps({
   examData: { type: Object, default: null },
   versionData: { type: Object, default: null },
 })
+const isMergedToolbar = computed(() => Boolean(props.dialogMode && props.toolbarTarget))
 
 const router = useRouter()
 const route = useRoute()
 const store = useDataStore()
 
-const loading = ref(true)
-const exam = ref(null)
-const versionsList = ref([])
-const selectedVersionId = ref(null)
-const activeVersion = ref(null)
-const enrichedQuestions = ref([])
-const modelLabel = ref('')
-const modelCode = ref('')
-const subjectName = ref('')
-const levelName = ref('')
+const hasPreloadedDialogData = Boolean(
+  props.dialogMode && props.examData?.id && props.versionData?.id
+  && (props.versionData.questions_loaded || (Array.isArray(props.versionData.questions) && props.versionData.questions.length > 0))
+)
+const loading = ref(!hasPreloadedDialogData)
+const exam = ref(hasPreloadedDialogData ? props.examData : null)
+const versionsList = ref(hasPreloadedDialogData ? (props.examData.versions || props.examData.versions_list || [props.versionData]) : [])
+const selectedVersionId = ref(hasPreloadedDialogData ? props.versionData.id : null)
+const activeVersion = ref(hasPreloadedDialogData ? props.versionData : null)
+const enrichedQuestions = ref(hasPreloadedDialogData ? (props.versionData.questions || []).map(q => ({
+  ...q,
+  assignedMark: q.assignedMark ?? q.defaultMark ?? 1,
+  answers: q.options || q.answers || [],
+  options: q.options || q.answers || [],
+})) : [])
+const initialCode = hasPreloadedDialogData ? String(props.versionData?.versionCode || props.versionData?.display_label || '01').trim() : ''
+const modelLabel = ref(hasPreloadedDialogData ? (props.versionData?.display_label || `نموذج ${initialCode}`) : '')
+const modelCode = ref(initialCode)
+const subjectName = ref(hasPreloadedDialogData ? (props.examData.subjectName || props.examData.subject_name || 'المادة الدراسية') : '')
+const levelName = ref(hasPreloadedDialogData ? (
+  props.examData.institution_type === 'institute'
+    ? (props.examData.specialization_name || props.examData.curriculum_name || 'التخصص المهني')
+    : (props.examData.classTrackName || props.examData.class_track_name || props.examData.level_name || 'الصف العام')
+) : '')
 const viewMode = ref('compact') // 'compact' | 'detailed'
 const qrDataUrl = ref('')
 const paperSheetRef = ref(null)
@@ -642,7 +635,13 @@ const print = async () => {
   window.print()
 }
 
-onMounted(loadKeyData)
+onMounted(() => {
+  if (hasPreloadedDialogData) {
+    regenerateQr()
+    return
+  }
+  loadKeyData()
+})
 
 watch(
   () => [props.examId, props.versionId, props.versionData?.id],

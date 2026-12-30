@@ -1,215 +1,124 @@
 <template>
-  <div class="qb-print-questions-v4" :class="dialogMode ? 'pa-1 is-dialog-mode' : 'pa-4 pa-md-6'">
-    <!-- Non-printable Compact Grouped Action Header -->
-    <div
-      class="d-print-none main-card"
-      :class="dialogMode ? 'sticky-dialog-toolbar mb-2 pa-2 px-3 rounded-xl' : 'mb-4 pa-3 px-4 rounded-2xl'"
-    >
-      <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-        <!-- Right Side: Title (Standalone) or Compact Meta (Dialog) -->
-        <div v-if="!dialogMode" class="d-flex align-center">
-          <back-to class="me-2" @click="router.back()" />
-          <v-avatar size="40" color="primary" variant="tonal" class="me-3 rounded-xl">
-            <v-icon size="22">mdi-file-document-edit-outline</v-icon>
-          </v-avatar>
-          <div>
-            <h1 class="text-h6 font-weight-black mb-0">معاينة وطباعة ورقة الأسئلة الرسمية</h1>
-            <span class="text-caption text-medium-emphasis">
-              {{ exam?.title || 'ورقة الاختبار الوزارية المعتمدة بالمليمتر' }}
-              <template v-if="activeVersionLabel"> • {{ activeVersionLabel }}</template>
-            </span>
-          </div>
-        </div>
-        <div v-else class="d-flex align-center gap-2 text-body-2">
-          <v-chip size="small" color="primary" variant="tonal" class="font-weight-black font-mono">
-            {{ activeVersionCode }}
-          </v-chip>
-          <span class="font-weight-bold">{{ activeVersionLabel || activeVersionCode }}</span>
-          <span v-if="enrichedQuestions.length" class="text-caption text-medium-emphasis">
-            • {{ enrichedQuestions.length }} سؤالاً • {{ totalScore }} درجة
-          </span>
-        </div>
-
-        <!-- Left Side: Grouped Controls by Function (Layout • Settings • Export • Print) -->
-        <div class="d-flex align-center gap-2 flex-wrap">
-          <!-- Model Switcher (standalone page mode only) -->
-          <div v-if="!dialogMode && allVersions.length > 1" class="d-flex align-center gap-1">
-            <custom-btn
-              type="show"
-              :isIcon="true"
-              label="النموذج السابق"
-              icon="mdi-chevron-right"
-              color="primary"
-              variant="tonal"
-              :disabled="activeVersionIdx <= 0"
-              title="النموذج السابق"
-              :click="() => { stepVersion(-1) }"
-            />
-            <v-select
-              v-model="activeVersionId"
-              :items="versionSelectItems"
-              item-title="title"
-              item-value="value"
-              density="compact"
-              variant="outlined"
-              hide-details
-              style="min-width: 150px;"
-            />
-            <custom-btn
-              type="show"
-              :isIcon="true"
-              label="النموذج التالي"
-              icon="mdi-chevron-left"
-              color="primary"
-              variant="tonal"
-              :disabled="activeVersionIdx >= allVersions.length - 1"
-              title="النموذج التالي"
-              :click="() => { stepVersion(1) }"
-            />
+  <div class="qb-print-questions-v4" :class="dialogMode ? 'is-dialog-mode' : 'pa-4 pa-md-6'">
+    <!-- Non-printable Compact Grouped Action Header (Teleports cleanly into unified dialog card when merged) -->
+    <Teleport :to="toolbarTarget || 'body'" :disabled="!isMergedToolbar">
+      <div
+        class="d-print-none"
+        :class="isMergedToolbar ? 'w-100' : (dialogMode ? 'main-card sticky-dialog-toolbar mb-2 pa-2 px-3 rounded-xl' : 'main-card mb-4 pa-3 px-4 rounded-2xl')"
+      >
+        <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+          <!-- Standalone Title (Page mode) OR Layout Toggles (Merged Dialog mode) -->
+          <div v-if="!dialogMode" class="d-flex align-center">
+            <back-to class="me-2" @click="router.back()" />
+            <v-avatar size="40" color="primary" variant="tonal" class="me-3 rounded-xl">
+              <v-icon size="22">mdi-file-document-edit-outline</v-icon>
+            </v-avatar>
+            <div>
+              <h1 class="text-h6 font-weight-black mb-0">معاينة وطباعة ورقة الأسئلة الرسمية</h1>
+              <span class="text-caption text-medium-emphasis">
+                {{ exam?.title || 'ورقة الاختبار الوزارية المعتمدة بالمليمتر' }}
+                <template v-if="activeVersionLabel"> • {{ activeVersionLabel }}</template>
+              </span>
+            </div>
           </div>
 
-          <!-- Group 1: Paper Layout Mode (A3 / A4 Only) -->
-          <v-btn-toggle
-            v-model="viewMode"
-            mandatory
-            density="compact"
-            color="primary"
-            variant="outlined"
-            rounded="lg"
-          >
-            <v-btn value="official_a3" size="small" class="font-weight-bold" prepend-icon="mdi-book-open-page-variant-outline">
-              A3 وزاري
-            </v-btn>
-            <v-btn value="official_a4" size="small" class="font-weight-bold" prepend-icon="mdi-file-outline">
-              A4 صفحتان
-            </v-btn>
-          </v-btn-toggle>
+          <div v-else class="d-flex align-center gap-2 flex-wrap">
+            <!-- Group 1: Paper Layout Mode (Unified Segmented Bar matching Key & OMR tabs) -->
+            <div class="segmented-mode-bar pa-1 rounded-xl">
+              <button type="button" class="segmented-mode-btn font-weight-bold" :class="{ 'is-active': viewMode === 'official_a3' }" @click="viewMode = 'official_a3'">
+                <v-icon size="15">mdi-book-open-page-variant-outline</v-icon>
+                <span>A3 وزاري</span>
+              </button>
+              <button type="button" class="segmented-mode-btn font-weight-bold" :class="{ 'is-active': viewMode === 'official_a4' }" @click="viewMode = 'official_a4'">
+                <v-icon size="15">mdi-file-outline</v-icon>
+                <span>A4 صفحتان</span>
+              </button>
+            </div>
 
-          <!-- Group 2: Paper Display Settings Menu (Student Bar, Watermark, Calculator, Line Density) -->
-          <v-menu
-            v-if="exam"
-            v-model="settingsMenuOpen"
-            :close-on-content-click="false"
-            location="bottom end"
-            offset="6"
-          >
-            <template #activator="{ props: menuProps }">
-              <v-btn
-                v-bind="menuProps"
-                size="small"
-                variant="tonal"
-                color="secondary"
-                rounded="lg"
-                prepend-icon="mdi-tune-variant"
-                append-icon="mdi-chevron-down"
-                class="font-weight-bold px-3 toolbar-action-btn"
-              >
-                إعدادات الورقة
-              </v-btn>
+            <!-- Group 2: Paper Display Settings Menu (only when printing/editing, hidden in previewOnly) -->
+            <v-menu v-if="exam && !previewOnly" v-model="settingsMenuOpen" :close-on-content-click="false" location="bottom end" offset="6">
+              <template #activator="{ props: menuProps }">
+                <v-btn v-bind="menuProps" size="small" variant="tonal" color="secondary" rounded="lg" prepend-icon="mdi-tune-variant" append-icon="mdi-chevron-down" class="font-weight-bold px-3 toolbar-action-btn">
+                  إعدادات الورقة
+                </v-btn>
+              </template>
+              <v-card rounded="xl" elevation="8" class="border-subtle pa-4" min-width="320" max-width="360">
+                <div class="d-flex align-center gap-2 mb-3 pb-2 border-b">
+                  <v-icon size="18" color="primary">mdi-tune-variant</v-icon>
+                  <span class="text-subtitle-2 font-weight-black">خيارات عرض وتنسيق الورقة</span>
+                </div>
+                <div class="d-flex flex-column gap-3">
+                  <div class="d-flex align-center justify-space-between">
+                    <span class="text-body-2 font-weight-medium">سطر بيانات الطالب</span>
+                    <v-switch v-model="showStudentBar" density="compact" color="primary" hide-details inset />
+                  </div>
+                  <div class="d-flex align-center justify-space-between">
+                    <span class="text-body-2 font-weight-medium">العلامة المائية</span>
+                    <v-switch v-model="showWatermark" density="compact" color="primary" hide-details inset />
+                  </div>
+                  <v-divider />
+                  <div>
+                    <div class="text-caption font-weight-bold text-medium-emphasis mb-2">الآلة الحاسبة</div>
+                    <v-btn-toggle v-model="calculatorPolicy" mandatory density="compact" color="primary" variant="outlined" rounded="lg" class="w-100">
+                      <v-btn value="none" size="small" class="flex-grow-1 font-weight-bold">بدون</v-btn>
+                      <v-btn value="allowed" size="small" class="flex-grow-1 font-weight-bold">يُسمح</v-btn>
+                      <v-btn value="prohibited" size="small" class="flex-grow-1 font-weight-bold">يُمنع</v-btn>
+                    </v-btn-toggle>
+                  </div>
+                  <div>
+                    <div class="text-caption font-weight-bold text-medium-emphasis mb-2">كثافة الأسطر</div>
+                    <v-btn-toggle v-model="densityMode" mandatory density="compact" color="teal" variant="outlined" rounded="lg" class="w-100">
+                      <v-btn value="auto" size="small" class="flex-grow-1 font-weight-bold">تلقائي</v-btn>
+                      <v-btn value="normal" size="small" class="flex-grow-1 font-weight-bold">عادي</v-btn>
+                      <v-btn value="compact" size="small" class="flex-grow-1 font-weight-bold">مضغوط</v-btn>
+                      <v-btn value="ultra" size="small" class="flex-grow-1 font-weight-bold">فائق</v-btn>
+                    </v-btn-toggle>
+                  </div>
+                </div>
+              </v-card>
+            </v-menu>
+          </div>
+
+          <!-- Left Side: Meta Chips (Dialog) + Standalone Controls + Export/Print Actions -->
+          <div class="d-flex align-center gap-2 flex-wrap">
+            <!-- Model Switcher & Layout (standalone page mode only) -->
+            <template v-if="!dialogMode">
+              <div v-if="allVersions.length > 1" class="d-flex align-center gap-1">
+                <custom-btn type="show" :isIcon="true" label="النموذج السابق" icon="mdi-chevron-right" color="primary" variant="tonal" :disabled="activeVersionIdx <= 0" title="النموذج السابق" :click="() => { stepVersion(-1) }" />
+                <v-select v-model="activeVersionId" :items="versionSelectItems" item-title="title" item-value="value" density="compact" variant="outlined" hide-details style="min-width: 150px;" />
+                <custom-btn type="show" :isIcon="true" label="النموذج التالي" icon="mdi-chevron-left" color="primary" variant="tonal" :disabled="activeVersionIdx >= allVersions.length - 1" title="النموذج التالي" :click="() => { stepVersion(1) }" />
+              </div>
+              <div class="segmented-mode-bar pa-1 rounded-xl">
+                <button type="button" class="segmented-mode-btn font-weight-bold" :class="{ 'is-active': viewMode === 'official_a3' }" @click="viewMode = 'official_a3'">
+                  <v-icon size="15">mdi-book-open-page-variant-outline</v-icon>
+                  <span>A3 وزاري</span>
+                </button>
+                <button type="button" class="segmented-mode-btn font-weight-bold" :class="{ 'is-active': viewMode === 'official_a4' }" @click="viewMode = 'official_a4'">
+                  <v-icon size="15">mdi-file-outline</v-icon>
+                  <span>A4 صفحتان</span>
+                </button>
+              </div>
             </template>
 
-            <v-card rounded="xl" elevation="8" class="border-subtle pa-4" min-width="320" max-width="360">
-              <div class="d-flex align-center gap-2 mb-3 pb-2 border-b">
-                <v-icon size="18" color="primary">mdi-tune-variant</v-icon>
-                <span class="text-subtitle-2 font-weight-black">خيارات عرض وتنسيق الورقة</span>
-              </div>
+            <div v-else class="d-flex align-center gap-2 text-caption">
+              <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-medium font-mono">{{ activeVersionCode }}</v-chip>
+              <v-chip v-if="enrichedQuestions.length" size="x-small" color="secondary" variant="tonal" class="font-weight-medium">{{ enrichedQuestions.length }} سؤال</v-chip>
+              <v-chip v-if="enrichedQuestions.length" size="x-small" color="success" variant="tonal" class="font-weight-medium">{{ totalScore }} درجة</v-chip>
+            </div>
 
-              <div class="d-flex flex-column gap-3">
-                <div class="d-flex align-center justify-space-between">
-                  <span class="text-body-2 font-weight-medium">سطر بيانات الطالب</span>
-                  <v-switch
-                    v-model="showStudentBar"
-                    density="compact"
-                    color="primary"
-                    hide-details
-                    inset
-                  />
-                </div>
+            <!-- Group 3: Direct PDF Download Action -->
+            <v-btn v-if="exam && !previewOnly" size="small" variant="tonal" color="primary" rounded="lg" prepend-icon="mdi-file-pdf-box" class="font-weight-bold px-3 toolbar-action-btn" :loading="exportingPdf" :disabled="loading" @click="downloadOfficialPdf">
+              تنزيل ملف PDF
+            </v-btn>
 
-                <div class="d-flex align-center justify-space-between">
-                  <span class="text-body-2 font-weight-medium">العلامة المائية</span>
-                  <v-switch
-                    v-model="showWatermark"
-                    density="compact"
-                    color="primary"
-                    hide-details
-                    inset
-                  />
-                </div>
-
-                <v-divider />
-
-                <div>
-                  <div class="text-caption font-weight-bold text-medium-emphasis mb-2">الآلة الحاسبة</div>
-                  <v-btn-toggle
-                    v-model="calculatorPolicy"
-                    mandatory
-                    density="compact"
-                    color="primary"
-                    variant="outlined"
-                    rounded="lg"
-                    class="w-100"
-                  >
-                    <v-btn value="none" size="small" class="flex-grow-1 font-weight-bold">بدون</v-btn>
-                    <v-btn value="allowed" size="small" class="flex-grow-1 font-weight-bold">يُسمح</v-btn>
-                    <v-btn value="prohibited" size="small" class="flex-grow-1 font-weight-bold">يُمنع</v-btn>
-                  </v-btn-toggle>
-                </div>
-
-                <div>
-                  <div class="text-caption font-weight-bold text-medium-emphasis mb-2">كثافة الأسطر</div>
-                  <v-btn-toggle
-                    v-model="densityMode"
-                    mandatory
-                    density="compact"
-                    color="teal"
-                    variant="outlined"
-                    rounded="lg"
-                    class="w-100"
-                  >
-                    <v-btn value="auto" size="small" class="flex-grow-1 font-weight-bold">تلقائي</v-btn>
-                    <v-btn value="normal" size="small" class="flex-grow-1 font-weight-bold">عادي</v-btn>
-                    <v-btn value="compact" size="small" class="flex-grow-1 font-weight-bold">مضغوط</v-btn>
-                    <v-btn value="ultra" size="small" class="flex-grow-1 font-weight-bold">فائق</v-btn>
-                  </v-btn-toggle>
-                </div>
-              </div>
-            </v-card>
-          </v-menu>
-
-          <!-- Group 3: Direct PDF Download Action -->
-          <v-btn
-            v-if="exam && !previewOnly"
-            size="small"
-            variant="tonal"
-            color="primary"
-            rounded="lg"
-            prepend-icon="mdi-file-pdf-box"
-            class="font-weight-bold px-3 toolbar-action-btn"
-            :loading="exportingPdf"
-            :disabled="loading"
-            @click="downloadOfficialPdf"
-          >
-            تنزيل ملف PDF
-          </v-btn>
-
-          <!-- Group 4: Primary Print Action -->
-          <v-btn
-            v-if="!previewOnly && !hidePrint"
-            size="small"
-            color="primary"
-            variant="flat"
-            rounded="lg"
-            prepend-icon="mdi-printer"
-            class="font-weight-bold px-4 toolbar-action-btn"
-            :disabled="loading || !exam"
-            @click="print"
-          >
-            طباعة الورقة
-          </v-btn>
+            <!-- Group 4: Primary Print Action -->
+            <v-btn v-if="!previewOnly && !hidePrint" size="small" color="primary" variant="flat" rounded="lg" prepend-icon="mdi-printer" class="font-weight-bold px-4 toolbar-action-btn" :disabled="loading || !exam" @click="print">
+              طباعة الورقة
+            </v-btn>
+          </div>
         </div>
       </div>
-    </div>
+    </Teleport>
 
     <!-- Loading State -->
     <div v-if="loading" class="text-center py-12 main-card rounded-2xl">
@@ -269,6 +178,7 @@ import YemeniOfficialQuestionPaper from '@/components/omr_templates/YemeniOffici
 
 const props = defineProps({
   dialogMode: { type: Boolean, default: false },
+  toolbarTarget: { type: [String, Object], default: null },
   previewOnly: { type: Boolean, default: false },
   hidePrint: { type: Boolean, default: false },
   examId: { type: [Number, String], default: null },
@@ -276,17 +186,22 @@ const props = defineProps({
   examData: { type: Object, default: null },
   versionData: { type: Object, default: null },
 })
+const isMergedToolbar = computed(() => Boolean(props.dialogMode && props.toolbarTarget))
 
 const router = useRouter()
 const route = useRoute()
 const store = useDataStore()
 
-const loading = ref(true)
-const exam = ref(null)
-const allVersions = ref([])
-const activeVersionId = ref(null)
-const auxiliaryAssets = ref([])
-const subjectName = ref('')
+const hasPreloadedDialogData = Boolean(
+  props.dialogMode && props.examData?.id && props.versionData?.id
+  && (props.versionData.questions_loaded || (Array.isArray(props.versionData.questions) && props.versionData.questions.length > 0))
+)
+const loading = ref(!hasPreloadedDialogData)
+const exam = ref(hasPreloadedDialogData ? props.examData : null)
+const allVersions = ref(hasPreloadedDialogData ? [props.versionData] : [])
+const activeVersionId = ref(hasPreloadedDialogData ? props.versionData.id : null)
+const auxiliaryAssets = ref(hasPreloadedDialogData && Array.isArray(props.examData.auxiliary_assets) ? props.examData.auxiliary_assets : [])
+const subjectName = ref(hasPreloadedDialogData ? (props.examData.subjectName || props.examData.subject_name || 'المادة الدراسية') : '')
 
 // Print layout controls
 const officialPaperRef = ref(null)
@@ -452,7 +367,13 @@ async function loadQuestionsPrintData() {
   }
 }
 
-onMounted(loadQuestionsPrintData)
+onMounted(() => {
+  if (hasPreloadedDialogData) {
+    detectCalculatorPolicy(subjectName.value, exam.value?.title)
+    return
+  }
+  loadQuestionsPrintData()
+})
 
 watch(
   () => [props.examId, props.versionId, props.versionData?.id],
@@ -544,5 +465,33 @@ const downloadOfficialPdf = async () => {
 
 .border-subtle {
   border: 1px solid rgba(var(--v-border-color), 0.15);
+}
+
+.segmented-mode-bar {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  border: 1px solid rgba(var(--v-border-color), 0.14);
+  gap: 4px;
+}
+
+.segmented-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  color: rgba(var(--v-theme-on-surface), 0.72);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.segmented-mode-btn.is-active {
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-primary));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 </style>

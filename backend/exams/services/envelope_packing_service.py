@@ -227,24 +227,12 @@ def plan_or_generate_envelopes(exam, profile=None, user=None, dry_run=False, for
             'summary': {},
         }
 
-    # Check if envelopes already printed when regenerating
-    if not dry_run and not force:
-        locked_exists = ExamPrintEnvelope.objects.filter(
-            exam=exam,
-            is_deleted=False,
-            status__in=[
-                ExamPrintEnvelope.Status.PRINTING,
-                ExamPrintEnvelope.Status.PRINTED,
-                ExamPrintEnvelope.Status.VERIFIED_SEALED,
-                ExamPrintEnvelope.Status.DISPATCHED,
-            ],
-        ).exists()
-        if locked_exists:
-            return {
-                'success': False,
-                'message': 'توجد مظاريف مطبوعة أو مغلفة بالفعل لهذا الاختبار. استخدم خيار إعادة التوليد الإجباري فقط عند الضرورة.',
-                'requires_force': True,
-            }
+    # Enforce print lifecycle immutability & regeneration guard
+    if not dry_run:
+        from exams.services.printing.print_governance_service import check_envelope_regeneration_guard
+        guard_err = check_envelope_regeneration_guard(exam, force=force)
+        if guard_err:
+            return guard_err
 
     regs.sort(key=_reg_sort_key)
 

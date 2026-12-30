@@ -13,6 +13,8 @@
 </template>
 
 <script>
+import { strictIntRangeRule } from '@/utils/screenFieldLimits';
+
 export default {
   name: 'AddExamTypes',
   props: {
@@ -30,14 +32,10 @@ export default {
         },
         order: {
           inputmode: 'numeric',
-          rules: [
-            this.$numeric,
-            (v) =>
-              v === null ||
-              v === '' ||
-              (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 9999) ||
-              'الترتيب يجب أن يكون رقماً صحيحاً بين 0 و 9999',
-          ],
+          maxLength: 4,
+          maxlength: 4,
+          counter: 4,
+          rules: [strictIntRangeRule({ min: 0, max: 9999, required: false })],
         },
         is_active: {
           default: true,

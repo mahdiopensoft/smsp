@@ -64,7 +64,6 @@
                   <v-icon start size="12">{{ item.creation_mode === 'imported_models' ? 'mdi-file-excel-outline' : 'mdi-database-check-outline' }}</v-icon>
                   {{ item.creation_mode === 'imported_models' ? 'نماذج جاهزة' : 'بنك الأسئلة' }}
                 </v-chip>
-                <span class="text-caption font-mono text-medium-emphasis">{{ item.uniqueCode || `#${item.id}` }}</span>
               </div>
             </div>
           </template>
@@ -123,7 +122,7 @@
       v-model="officialPrintDialog"
       :exam="printDialogExam"
       :initial-type="printDialogType"
-      :preview-only="false"
+      :preview-only="printDialogPreviewOnly"
     />
   </div>
 </template>
@@ -145,6 +144,7 @@ export default {
       officialPrintDialog: false,
       printDialogExam: null,
       printDialogType: 'questions',
+      printDialogPreviewOnly: false,
       filterCreationMode: 'all',
       appliedCreationMode: 'all',
       creationModeOptions: [
@@ -229,9 +229,22 @@ export default {
     },
 
     getRowActions(item) {
+      const code = item.printStatus?.code || 'pending'
+      const gov = item.printStatus?.governance || {}
+      const primaryLabels = {
+        pending: 'توليد المظاريف وبدء الطباعة',
+        awaiting_confirmation: 'متابعة وتأكيد خروج الأوراق',
+        failed: 'متابعة وإعادة محاولة الطباعة',
+        printing: 'متابعة سير الطباعة',
+        paused: 'استئناف مهمة الطباعة',
+        printed: 'استعراض المظاريف / إعادة طباعة بسبب',
+        sealed: 'استعراض المظاريف المختومة / إعادة طباعة',
+        dispatched: 'استعراض المظاريف المُسلّمة / إعادة طباعة',
+      }
+      const isReadOnlyMaster = Boolean(gov.is_immutable) || ['printed', 'sealed', 'dispatched'].includes(code)
       return [
         {
-          title_ar: 'فتح المظاريف والطباعة',
+          title_ar: gov.is_immutable ? 'استعراض سجل المظاريف (للقراءة فقط)' : (primaryLabels[code] || 'فتح المظاريف والطباعة'),
           title_en: 'Open Envelopes & Print',
           click: (blank = false) => {
             const target = { name: 'omr-print-envelopes', query: { examId: String(item.id) } }
@@ -244,17 +257,18 @@ export default {
           },
         },
         {
-          title_ar: 'طباعة الأسئلة والمفتاح وOMR',
+          title_ar: isReadOnlyMaster ? 'معاينة النماذج والمفتاح (للقراءة فقط)' : 'طباعة الأسئلة والمفتاح وOMR',
           title_en: 'Print Questions, Key & OMR',
-          click: () => this.openOfficialPrint(item, 'questions'),
+          click: () => this.openOfficialPrint(item, 'questions', isReadOnlyMaster),
         },
       ]
     },
 
-    openOfficialPrint(exam, type = 'questions') {
+    openOfficialPrint(exam, type = 'questions', previewOnly = false) {
       if (!exam?.id) return
       this.printDialogExam = exam
       this.printDialogType = type
+      this.printDialogPreviewOnly = Boolean(previewOnly)
       this.officialPrintDialog = true
     },
   },

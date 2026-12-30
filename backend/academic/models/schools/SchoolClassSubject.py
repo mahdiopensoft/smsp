@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import F, Q
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils.translation import gettext_lazy as _
@@ -51,6 +52,7 @@ class SchoolClassSubject(BaseSyncModel):
     )
     priority_weight = models.PositiveSmallIntegerField(
         default=1,
+        validators=[MinValueValidator(1), MaxValueValidator(100)],
         verbose_name=_("وزن الأولوية للرأفة"),
         help_text=_("يُستخدم للمفاضلة بين المواد عند توزيع درجات الرأفة (الأعلى وزناً يوزع له أولاً).")
     )
@@ -85,7 +87,13 @@ class SchoolClassSubject(BaseSyncModel):
     )
     is_active = models.BooleanField(default=True, db_index=True, verbose_name=_("نشط"))
     note = models.TextField(max_length=250, null=True, blank=True, verbose_name=_("الملاحظة"))
-    control_id = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("معرف الكنترول"))
+    control_id = models.BigIntegerField(
+        null=True,
+        blank=True,
+        db_index=True,
+        validators=[MinValueValidator(1)],
+        verbose_name=_("معرف الكنترول"),
+    )
 
     class Meta:
         db_table = 'schools_class_subject'
@@ -108,12 +116,22 @@ class SchoolClassSubject(BaseSyncModel):
                 condition=models.Q(is_deleted=False, control_id__isnull=False),
                 name='unique_school_class_subject_control_id_no_deleted',
             ),
+            models.CheckConstraint(
+                condition=Q(min_score__isnull=True) | Q(max_score__isnull=True) | Q(min_score__lt=F('max_score')),
+                name='check_school_class_subject_min_lt_max',
+            ),
         ]
 
     def clean(self):
         super().clean()
         if isinstance(self.note, str):
             self.note = self.note.strip() or None
+        if self.note and len(self.note) > 250:
+            raise ValidationError({'note': _("الملاحظة يجب ألا تتجاوز 250 حرفاً.")})
+        if self.control_id is not None and self.control_id < 1:
+            raise ValidationError({'control_id': _("معرف الكنترول يجب أن يكون رقماً موجباً أكبر من الصفر.")})
+        if self.priority_weight is not None and (self.priority_weight < 1 or self.priority_weight > 100):
+            raise ValidationError({'priority_weight': _("وزن الأولوية يجب أن يكون بين 1 و 100.")})
 
         validate_unique_sync_field(self, 'control_id', _("معرف الكنترول مسجل مسبقاً لمادة مسار صف أخرى."))
 
@@ -131,8 +149,19 @@ class SchoolClassSubject(BaseSyncModel):
             if qs.exists():
                 raise ValidationError({'school_subject': _("هذه المادة مضافة مسبقاً لمسار هذا الصف.")})
 
-        if self.min_score is not None and self.max_score is not None and self.min_score > self.max_score:
-            raise ValidationError({'min_score': _("الدرجة الصغرى يجب أن لا تتجاوز الدرجة الكبرى.")})
+        if self.class_track_id and self.subject_id:
+            qs_legacy = SchoolClassSubject.objects.filter(
+                class_track_id=self.class_track_id,
+                subject_id=self.subject_id,
+                is_deleted=False,
+            )
+            if self.pk:
+                qs_legacy = qs_legacy.exclude(pk=self.pk)
+            if qs_legacy.exists():
+                raise ValidationError({'subject': _("هذه المادة مضافة مسبقاً لمسار هذا الصف.")})
+
+        if self.min_score is not None and self.max_score is not None and self.min_score >= self.max_score:
+            raise ValidationError({'min_score': _("الدرجة الصغرى يجب أن تكون أقل من الدرجة الكبرى.")})
 
     @property
     def active(self):

@@ -5,6 +5,7 @@ from django.db.models import Count, Q
 
 from exams.models.DirectPrintJob import DirectPrintJob
 from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
+from exams.services.printing.print_governance_service import build_governance_flags
 from omr.models.OMRPrintOrder import OMRPrintOrder
 
 PRINTED_OR_BEYOND = (
@@ -58,6 +59,7 @@ def _make_payload(
         'received_envelopes': c.get('received', 0),
         'latest_job_status': latest_job['status'] if latest_job else None,
         'print_order_status': order_status,
+        'governance': build_governance_flags(code, c),
     }
 
 

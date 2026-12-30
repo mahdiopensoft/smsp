@@ -250,6 +250,13 @@ class StudentMVS(AllMVS):
             return warning_resp
         return super().update(request, *args, **kwargs)
 
+    def partial_update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        warning_resp = self._check_duplication_before_write(request, instance=instance)
+        if warning_resp is not None:
+            return warning_resp
+        return super().partial_update(request, *args, **kwargs)
+
     @action(detail=True, methods=['get'], url_path='approval-details')
     def approval_details(self, request, pk=None):
         student = self.get_object()

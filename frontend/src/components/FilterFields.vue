@@ -39,7 +39,7 @@
       </div>
     </slot>
     <slot v-else>
-      <v-row class="align-center">
+      <v-row dense class="align-center">
         <slot name="fields"> </slot>
       </v-row>
     </slot>
@@ -48,7 +48,7 @@
 <script>
 export default {
   props: {
-    label: { type: String, default: false },
+    label: { type: String, default: "" },
     table: { type: Boolean, default: false },
     form_ref: String,
 

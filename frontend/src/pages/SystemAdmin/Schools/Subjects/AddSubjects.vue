@@ -20,6 +20,10 @@
               v-model="data.subject_order"
               label="ترتيب المادة"
               type="number"
+              min="1"
+              max="1000"
+              step="1"
+              :maxLength="4"
               icon="sort-numeric-ascending"
               cols="12"
               placeholder="تلقائي (آخر رقم متاح)"
@@ -42,6 +46,8 @@
 </template>
 
 <script>
+import { strictIntRangeRule } from '@/utils/screenFieldLimits';
+
 export default {
   name: 'AddSubjects',
   props: {
@@ -57,15 +63,18 @@ export default {
         is_active: { default: true },
         subject_order: { depend: false },
       },
-      orderRules: [
-        (v) =>
-          v === null ||
-          v === undefined ||
-          v === '' ||
-          (Number(v) >= 1 && Number(v) <= 1000) ||
-          'ترتيب المادة يجب أن يكون بين 1 و 1000.',
-      ],
     };
+  },
+  computed: {
+    orderRules() {
+      return [
+        strictIntRangeRule({
+          min: 1,
+          max: 1000,
+          required: Boolean(this.data?.id),
+        }),
+      ];
+    },
   },
   methods: {
     async saveSubject() {

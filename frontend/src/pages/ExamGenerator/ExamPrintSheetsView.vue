@@ -1,5 +1,5 @@
 <template>
-  <div class="qb-print-sheets-v4" :class="dialogMode ? 'pa-1' : 'pa-4 pa-md-8'">
+  <div class="qb-print-sheets-v4" :class="dialogMode ? '' : 'pa-4 pa-md-8'">
     <!-- Non-printable Standalone Action Header -->
     <div
       v-if="!dialogMode"
@@ -67,98 +67,53 @@
       </div>
     </div>
 
-    <!-- Unified Compact Grouped Toolbar (Display & Size Group + Export & Print Group) -->
-    <div
-      class="d-print-none d-flex align-center justify-space-between flex-wrap gap-2 rounded-xl main-card"
-      :class="dialogMode ? 'sticky-dialog-toolbar mb-3 pa-2 px-3' : 'mb-4 pa-3 px-4'"
-    >
-      <!-- Group 1: Sheet Type & Paper Size -->
-      <div class="d-flex align-center gap-2 flex-wrap">
-        <!-- Blank Sheet vs Filled Answer Key -->
-        <div class="segmented-mode-bar pa-1 rounded-xl">
-          <button
-            type="button"
-            class="segmented-mode-btn font-weight-bold"
-            :class="{ 'is-active': sheetMode === 'blank' }"
-            @click="sheetMode = 'blank'"
-          >
-            <v-icon size="15">mdi-file-outline</v-icon>
-            <span>ورقة الطالب</span>
-          </button>
-          <button
-            type="button"
-            class="segmented-mode-btn font-weight-bold"
-            :class="{ 'is-active': sheetMode === 'key' }"
-            @click="sheetMode = 'key'"
-          >
-            <v-icon size="15">mdi-key</v-icon>
-            <span>مفتاح الإجابة</span>
-          </button>
+    <!-- Unified Compact Grouped Toolbar (Teleports into merged dialog card when toolbarTarget is provided) -->
+    <Teleport :to="toolbarTarget || 'body'" :disabled="!isMergedToolbar">
+      <div
+        class="d-print-none d-flex align-center justify-space-between flex-wrap gap-2"
+        :class="isMergedToolbar ? 'w-100' : (dialogMode ? 'rounded-xl main-card sticky-dialog-toolbar mb-3 pa-2 px-3' : 'rounded-xl main-card mb-4 pa-3 px-4')"
+      >
+        <!-- Group 1: Sheet Type & Paper Size -->
+        <div class="d-flex align-center gap-2 flex-wrap">
+          <div class="segmented-mode-bar pa-1 rounded-xl">
+            <button type="button" class="segmented-mode-btn font-weight-bold" :class="{ 'is-active': sheetMode === 'blank' }" @click="sheetMode = 'blank'">
+              <v-icon size="15">mdi-file-outline</v-icon>
+              <span>ورقة الطالب</span>
+            </button>
+            <button type="button" class="segmented-mode-btn font-weight-bold" :class="{ 'is-active': sheetMode === 'key' }" @click="sheetMode = 'key'">
+              <v-icon size="15">mdi-key</v-icon>
+              <span>مفتاح الإجابة</span>
+            </button>
+          </div>
+          <div class="segmented-mode-bar pa-1 rounded-xl">
+            <button type="button" class="segmented-mode-btn font-weight-bold" :class="{ 'is-active': sheetLayout === 'compact_a5' }" @click="sheetLayout = 'compact_a5'">
+              <v-icon size="15">mdi-card-outline</v-icon>
+              <span>A5 وزاري</span>
+            </button>
+            <button type="button" class="segmented-mode-btn font-weight-bold" :class="{ 'is-active': sheetLayout === 'full_a4' }" @click="sheetLayout = 'full_a4'">
+              <v-icon size="15">mdi-file-document-outline</v-icon>
+              <span>A4 مكبّر</span>
+            </button>
+          </div>
         </div>
 
-        <!-- A5 vs A4 Paper Size Switcher -->
-        <div class="segmented-mode-bar pa-1 rounded-xl">
-          <button
-            type="button"
-            class="segmented-mode-btn font-weight-bold"
-            :class="{ 'is-active': sheetLayout === 'compact_a5' }"
-            @click="sheetLayout = 'compact_a5'"
-          >
-            <v-icon size="15">mdi-card-outline</v-icon>
-            <span>A5 وزاري</span>
-          </button>
-          <button
-            type="button"
-            class="segmented-mode-btn font-weight-bold"
-            :class="{ 'is-active': sheetLayout === 'full_a4' }"
-            @click="sheetLayout = 'full_a4'"
-          >
-            <v-icon size="15">mdi-file-document-outline</v-icon>
-            <span>A4 مكبّر</span>
-          </button>
+        <!-- Group 2: Meta Chips + Optional Export & Print Buttons -->
+        <div class="d-flex align-center gap-2 flex-wrap">
+          <div class="d-flex align-center gap-2 text-caption text-medium-emphasis">
+            <v-chip v-if="modelCode" size="x-small" color="primary" variant="tonal" class="font-weight-medium font-mono">{{ modelCode }}</v-chip>
+            <v-chip size="x-small" color="secondary" variant="tonal" class="font-weight-medium font-mono">{{ totalQuestionsCount }} سؤال</v-chip>
+          </div>
+          <template v-if="dialogMode && !previewOnly">
+            <v-btn size="small" variant="tonal" color="primary" rounded="lg" prepend-icon="mdi-file-pdf-box" class="font-weight-bold px-3 toolbar-action-btn" :loading="exportingPdf" :disabled="loading || !exam" @click="exportPdf">
+              تنزيل ملف PDF ({{ sheetLayout === 'full_a4' ? 'A4' : 'A5' }})
+            </v-btn>
+            <v-btn v-if="!hidePrint" size="small" color="primary" variant="flat" rounded="lg" prepend-icon="mdi-printer" class="font-weight-bold px-4 toolbar-action-btn" :disabled="loading || !exam" @click="print">
+              طباعة الورقة
+            </v-btn>
+          </template>
         </div>
       </div>
-
-      <!-- Group 2: Direct PDF Download + Primary Print Button (Dialog Mode) -->
-      <div v-if="dialogMode && !previewOnly" class="d-flex align-center gap-2 flex-wrap">
-        <v-btn
-          size="small"
-          variant="tonal"
-          color="primary"
-          rounded="lg"
-          prepend-icon="mdi-file-pdf-box"
-          class="font-weight-bold px-3 toolbar-action-btn"
-          :loading="exportingPdf"
-          :disabled="loading || !exam"
-          @click="exportPdf"
-        >
-          تنزيل ملف PDF ({{ sheetLayout === 'full_a4' ? 'A4' : 'A5' }})
-        </v-btn>
-
-        <v-btn
-          v-if="!hidePrint"
-          size="small"
-          color="primary"
-          variant="flat"
-          rounded="lg"
-          prepend-icon="mdi-printer"
-          class="font-weight-bold px-4 toolbar-action-btn"
-          :disabled="loading || !exam"
-          @click="print"
-        >
-          طباعة الورقة
-        </v-btn>
-      </div>
-
-      <div v-else class="d-flex align-center gap-2 text-caption text-medium-emphasis">
-        <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-medium font-mono">
-          {{ totalQuestionsCount }} سؤال
-        </v-chip>
-        <v-chip v-if="modelCode" size="x-small" color="info" variant="tonal" class="font-weight-medium font-mono">
-          نموذج {{ modelCode }}
-        </v-chip>
-      </div>
-    </div>
+    </Teleport>
 
     <!-- Loading State -->
     <div v-if="loading" class="text-center py-12 main-card rounded-2xl">
@@ -222,6 +177,7 @@ import { printElementInIframe } from './utils/dialogPrintHelper'
 
 const props = defineProps({
   dialogMode: { type: Boolean, default: false },
+  toolbarTarget: { type: [String, Object], default: null },
   previewOnly: { type: Boolean, default: false },
   hidePrint: { type: Boolean, default: false },
   examId: { type: [Number, String], default: null },
@@ -230,18 +186,23 @@ const props = defineProps({
   versionData: { type: Object, default: null },
   initialSheetMode: { type: String, default: 'blank' }, // 'blank' | 'key'
 })
+const isMergedToolbar = computed(() => Boolean(props.dialogMode && props.toolbarTarget))
 
 const router = useRouter()
 const route = useRoute()
 const store = useDataStore()
 
-const loading = ref(true)
+const hasPreloadedDialogData = Boolean(
+  props.dialogMode && props.examData?.id && props.versionData?.id
+  && (props.versionData.questions_loaded || (Array.isArray(props.versionData.questions) && props.versionData.questions.length > 0))
+)
+const loading = ref(!hasPreloadedDialogData)
 const exportingPdf = ref(false)
-const exam = ref(null)
-const versionsList = ref([])
-const selectedVersionId = ref(null)
-const activeVersion = ref(null)
-const rawQuestions = ref([])
+const exam = ref(hasPreloadedDialogData ? props.examData : null)
+const versionsList = ref(hasPreloadedDialogData ? (props.examData.versions || props.examData.versions_list || [props.versionData]) : [])
+const selectedVersionId = ref(hasPreloadedDialogData ? props.versionData.id : null)
+const activeVersion = ref(hasPreloadedDialogData ? props.versionData : null)
+const rawQuestions = ref(hasPreloadedDialogData ? (props.versionData.questions || []) : [])
 const sheetMode = ref(props.initialSheetMode === 'key' ? 'key' : 'blank')
 const sheetLayout = ref('compact_a5') // 'compact_a5' | 'full_a4'
 const paperSheetRef = ref(null)
@@ -649,7 +610,9 @@ const print = async () => {
   window.print()
 }
 
-onMounted(loadSheetData)
+onMounted(() => {
+  if (!hasPreloadedDialogData) loadSheetData()
+})
 
 watch(
   () => [props.examId, props.versionId, props.versionData?.id],

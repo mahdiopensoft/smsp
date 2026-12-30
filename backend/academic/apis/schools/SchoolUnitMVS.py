@@ -2,7 +2,7 @@ from OpenSoftCoreV41.utils.helpers.exceptions.response_handler import ResponseHa
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from academic.choices.school_choices import normalize_stage_value
 from academic.models.schools.SchoolUnit import SchoolUnit
-from academic.serializers.schools.SchoolUnit import SchoolUnitSerializer, get_next_unit_order
+from academic.serializers.schools.SchoolUnit import SchoolUnitSerializer, _resolve_class_subject, get_next_unit_order
 from django.db.models import Q
 from rest_framework.decorators import action
 
@@ -67,5 +67,20 @@ class SchoolUnitMVS(AllMVS):
 
     @action(detail=False, methods=['get'], url_path='next-order')
     def next_order(self, request):
-        """Return the next globally unique unit order across active school units."""
-        return ResponseHandler.success(data={"next_order": get_next_unit_order()})
+        """Return the next available unit order scoped by (class_subject, semester)."""
+        def _int_param(*names):
+            for k in names:
+                v = request.query_params.get(k)
+                if v and str(v).strip().isdigit():
+                    return int(str(v).strip())
+            return None
+
+        cs_id = _int_param('class_subject', 'class_subject_id')
+        if not cs_id:
+            ct_id = _int_param('class_track', 'class_track_id')
+            subj_id = _int_param('school_subject', 'subject', 'subject_id')
+            if ct_id and subj_id:
+                cs = _resolve_class_subject(ct_id, subj_id)
+                cs_id = cs.id if cs else None
+        sem_id = _int_param('semester', 'semester_id')
+        return ResponseHandler.success(data={"next_order": get_next_unit_order(class_subject_id=cs_id, semester_id=sem_id)})

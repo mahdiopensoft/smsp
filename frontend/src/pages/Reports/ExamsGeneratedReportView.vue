@@ -1,19 +1,20 @@
 <template>
   <div class="exams-generated-report-page pa-4 pa-md-6">
-    <filter-fields label="معايير التصفية والبحث في سجل الاختبارات المولدة" class="main-card border-0 pa-5 rounded-2xl mb-6 elevation-1">
+    <report-page-skeleton v-if="initialLoading" :filter-cols="8" />
+    <div v-show="!initialLoading">
+    <filter-fields label="معايير التصفية والبحث في سجل الاختبارات المولدة" class="main-card border-0 pa-4 rounded-2xl mb-6 elevation-1">
       <template #fields>
         <!-- 1. اختيار نوع المؤسسة التعليمية الموحد -->
-        <v-col cols="3">
-          <auto-list
-            v-model="filterInstitutionType"
-            name="InstitutionType"
-            label="نوع المؤسسة التعليمية"
-            placeholder="نوع المؤسسة التعليمية"
-            cols="12"
-            :add="false"
-            @update:model-value="onInstitutionTypeChange"
-          />
-        </v-col>
+        <auto-list
+          v-model="filterInstitutionType"
+          name="InstitutionType"
+          label="نوع المؤسسة التعليمية"
+          placeholder="نوع المؤسسة التعليمية"
+          cols="3"
+          :add="false"
+          hide-details="auto"
+          @update:model-value="onInstitutionTypeChange"
+        />
 
         <auto-list
           v-model="filterYear"
@@ -21,124 +22,135 @@
           placeholder="العام الدراسي"
           cols="3"
           :add="false"
+          hide-details="auto"
         />
 
         <!-- الظهور مشروط باختيار نوع المؤسسة -->
-        <!-- الظهور مشروط باختيار نوع المؤسسة -->
         <template v-if="filterInstitutionType === 'school' || !filterInstitutionType || filterInstitutionType === 'all'">
           <!-- 🏫 فلاتر المدارس -->
-            <auto-list
-              v-model="filterStage"
-              name="Stage"
-              placeholder="المرحلة الدراسية"
-              cols="3"
-              :add="false"
-              @update:model-value="onStageChange"
-            />
-            <auto-list
-              v-model="filterClassTrack"
-              name="ClassTrackByStage"
-              :param="filterStage"
-              placeholder="الصف والمسار"
-              cols="3"
-              :add="false"
-              :disabled="!filterStage"
-              @update:model-value="onClassTrackChange"
-            />
-            <auto-list
-              v-model="filterSubject"
-              name="Subject"
-              :param="subjectFilterParam"
-              placeholder="المادة الدراسية"
-              cols="3"
-              :add="false"
-              :disabled="!filterClassTrack"
-              @update:model-value="onSubjectChange"
-            />
-          </template>
+          <auto-list
+            v-model="filterStage"
+            name="Stage"
+            placeholder="المرحلة الدراسية"
+            cols="3"
+            :add="false"
+            hide-details="auto"
+            @update:model-value="onStageChange"
+          />
+          <auto-list
+            v-model="filterClassTrack"
+            name="ClassTrackByStage"
+            :param="filterStage"
+            placeholder="الصف والمسار"
+            cols="3"
+            :add="false"
+            :disabled="!filterStage"
+            hide-details="auto"
+            @update:model-value="onClassTrackChange"
+          />
+          <auto-list
+            v-model="filterSubject"
+            name="Subject"
+            :param="subjectFilterParam"
+            placeholder="المادة الدراسية"
+            cols="3"
+            :add="false"
+            :disabled="!filterClassTrack"
+            hide-details="auto"
+            @update:model-value="onSubjectChange"
+          />
+        </template>
 
-          <!-- 🎓 فلاتر الجامعات -->
-          <template v-if="filterInstitutionType === 'university'">
-            <auto-list
-              v-model="filterCollege"
-              name="College"
-              placeholder="الكلية الجامعية"
-              cols="3"
-              :add="false"
-              @update:model-value="onCollegeChange"
-            />
-            <auto-list
-              v-model="filterDepartment"
-              name="DepartmentByCollege"
-              :param="filterCollege"
-              placeholder="القسم الأكاديمي"
-              cols="3"
-              :add="false"
-              :disabled="!filterCollege"
-              @update:model-value="onDepartmentChange"
-            />
-            <auto-list
-              v-model="filterSpecialization"
-              name="Specialization"
-              :param="filterDepartment"
-              placeholder="التخصص والبرنامج"
-              cols="3"
-              :add="false"
-              :disabled="!filterDepartment"
-              @update:model-value="onSpecializationChange"
-            />
-            <auto-list
-              v-model="filterSemesterSubject"
-              name="SemesterSubject"
-              :param="filterSpecialization"
-              placeholder="المقرر الجامعي"
-              cols="3"
-              :add="false"
-              :disabled="!filterSpecialization"
-              @update:model-value="onSemesterSubjectChange"
-            />
-          </template>
+        <!-- 🎓 فلاتر الجامعات -->
+        <template v-if="filterInstitutionType === 'university'">
+          <auto-list
+            v-model="filterCollege"
+            name="College"
+            placeholder="الكلية الجامعية"
+            cols="3"
+            :add="false"
+            hide-details="auto"
+            @update:model-value="onCollegeChange"
+          />
+          <auto-list
+            v-model="filterDepartment"
+            name="DepartmentByCollege"
+            :param="filterCollege"
+            placeholder="القسم الأكاديمي"
+            cols="3"
+            :add="false"
+            :disabled="!filterCollege"
+            hide-details="auto"
+            @update:model-value="onDepartmentChange"
+          />
+          <auto-list
+            v-model="filterSpecialization"
+            name="Specialization"
+            :param="filterDepartment"
+            placeholder="التخصص والبرنامج"
+            cols="3"
+            :add="false"
+            :disabled="!filterDepartment"
+            hide-details="auto"
+            @update:model-value="onSpecializationChange"
+          />
+          <auto-list
+            v-model="filterSemesterSubject"
+            name="SemesterSubject"
+            :param="filterSpecialization"
+            placeholder="المقرر الجامعي"
+            cols="3"
+            :add="false"
+            :disabled="!filterSpecialization"
+            hide-details="auto"
+            @update:model-value="onSemesterSubjectChange"
+          />
+        </template>
 
-          <!-- 🏢 فلاتر المعاهد والتدريب المهني -->
-          <template v-if="filterInstitutionType === 'institute'">
-            <auto-list
-              v-model="filterInstituteField"
-              name="InstituteField"
-              placeholder="المجال المهني / التقني"
-              cols="3"
-              :add="false"
-              @update:model-value="onInstituteFieldChange"
-            />
-            <auto-list
-              v-model="filterInstituteEducationSystem"
-              name="InstituteEducationSystem"
-              :param="filterInstituteField"
-              placeholder="نظام التعليم والتدريب"
-              cols="3"
-              :add="false"
-              :disabled="!filterInstituteField"
-              @update:model-value="onInstituteEducationSystemChange"
-            />
-            <auto-list
-              v-model="filterInstituteSpecialization"
-              name="InstituteSpecialization"
-              :param="instituteSpecParam"
-              placeholder="التخصص المهني"
-              cols="3"
-              :add="false"
-              :disabled="!filterInstituteEducationSystem"
-              @update:model-value="onInstituteSpecializationChange"
-            />
-            <auto-list
-              v-model="filterInstituteSubject"
-              name="InstituteSubject"
-              :param="instituteSubjectParam"
-              placeholder="المادة الدراسية للمعهد"
-              cols="3"
-              :add="false"
-              @update:model-value="onInstituteSubjectChange"
-            />
-          </template>
+        <!-- 🏢 فلاتر المعاهد والتدريب المهني -->
+        <template v-if="filterInstitutionType === 'institute'">
+          <auto-list
+            v-model="filterInstituteField"
+            name="InstituteField"
+            placeholder="المجال المهني / التقني"
+            cols="3"
+            :add="false"
+            hide-details="auto"
+            @update:model-value="onInstituteFieldChange"
+          />
+          <auto-list
+            v-model="filterInstituteEducationSystem"
+            name="InstituteEducationSystem"
+            :param="filterInstituteField"
+            placeholder="نظام التعليم والتدريب"
+            cols="3"
+            :add="false"
+            :disabled="!filterInstituteField"
+            hide-details="auto"
+            @update:model-value="onInstituteEducationSystemChange"
+          />
+          <auto-list
+            v-model="filterInstituteSpecialization"
+            name="InstituteSpecialization"
+            :param="instituteSpecParam"
+            placeholder="التخصص المهني"
+            cols="3"
+            :add="false"
+            :disabled="!filterInstituteEducationSystem"
+            hide-details="auto"
+            @update:model-value="onInstituteSpecializationChange"
+          />
+          <auto-list
+            v-model="filterInstituteSubject"
+            name="InstituteSubject"
+            :param="instituteSubjectParam"
+            placeholder="المادة الدراسية للمعهد"
+            cols="3"
+            :add="false"
+            hide-details="auto"
+            @update:model-value="onInstituteSubjectChange"
+          />
+        </template>
 
         <auto-list
           v-model="filterIsApproved"
@@ -152,6 +164,7 @@
           label="حالة الاعتماد"
           icon="check-decagram-outline"
           :add="false"
+          hide-details="auto"
         />
 
         <!-- فلاتر التواريخ باستخدام CustomDate الموحد -->
@@ -159,15 +172,17 @@
           v-model="filterDateFrom"
           label="من تاريخ"
           cols="3"
+          hide-details="auto"
         />
 
         <custom-date
           v-model="filterDateTo"
           label="إلى تاريخ"
           cols="3"
+          hide-details="auto"
         />
 
-        <v-col cols="auto" class="d-flex align-center gap-2 mb-6">
+        <v-col cols="auto" class="d-flex align-center gap-2 py-2">
           <custom-btn type="filter" label="فلترة" color="primary" class="font-weight-bold px-5" :loading="loading" :click="applyFilters" />
           <custom-btn
             icon="filter-off"
@@ -193,6 +208,7 @@
         :actions="false"
         :search="true"
         :numbering="true"
+        :canPrintReport="true"
         class="bg-transparent"
       >
         <template v-slot:item-slot="{ item, key, index }">
@@ -213,6 +229,7 @@
         </template>
       </custom-data-table>
     </div>
+    </div>
   </div>
 </template>
 
@@ -220,13 +237,14 @@
 import { ref, computed, onMounted, getCurrentInstance } from 'vue'
 import { reportsService } from '@/services/reportsService'
 import { useReportPagination } from '@/composables/useReportPagination'
+import ReportPageSkeleton from '@/components/common/ReportPageSkeleton.vue'
 
 const instance = getCurrentInstance()
 const coreAlert = (type, payload = {}) => {
   const fn = instance?.appContext?.config?.globalProperties?.$alert
   if (typeof fn === 'function') fn(type, payload)
 }
-const { loading, items, extractParams, setResponse, resetPagination } = useReportPagination(20)
+const { loading, initialLoading, items, extractParams, setResponse, resetPagination } = useReportPagination(20)
 
 const filterInstitutionType = ref('school')
 const filterStage = ref(null)

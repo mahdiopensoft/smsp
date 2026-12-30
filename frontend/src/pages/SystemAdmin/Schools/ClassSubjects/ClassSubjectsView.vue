@@ -172,17 +172,13 @@
               v-if="isTableEditing"
               v-model.number="item[key]"
               type="number"
-              min="0"
+              :min="key === 'min_score' ? 0 : 1"
+              :max="key === 'priority_weight' ? 100 : 500"
+              step="1"
               density="compact"
               variant="outlined"
               hide-details="auto"
-              :rules="
-                key === 'min_score' && item.is_assigned
-                  ? [$min_value(0), $max_value(item.max_score)]
-                  : key === 'max_score' && item.is_assigned
-                  ? [$min_value(1)]
-                  : [$min_value(0)]
-              "
+              :rules="getNumericRules(key, item)"
               class="matrix-num-input my-1"
             />
             <span v-else class="text-body-2">
@@ -254,6 +250,12 @@
 </template>
 
 <script>
+import { strictIntRangeRule } from "@/utils/screenFieldLimits";
+
+const MIN_SCORE_RULE = strictIntRangeRule({ min: 0, max: 500 });
+const MAX_SCORE_RULE = strictIntRangeRule({ min: 1, max: 500 });
+const WEIGHT_RULE = strictIntRangeRule({ min: 1, max: 100 });
+
 export default {
   name: "ClassSubjectsView",
   data() {
@@ -322,6 +324,22 @@ export default {
     await this.fetchMarksSystems();
   },
   methods: {
+    getNumericRules(key, item) {
+      if (!item.is_assigned) return [];
+      if (key === "min_score") {
+        return [
+          MIN_SCORE_RULE,
+          (v) => (v === null || v === "" || item.max_score == null || item.max_score === "" || Number(v) < Number(item.max_score)) || "يجب أن تقل عن أعلى درجة",
+        ];
+      }
+      if (key === "max_score") {
+        return [
+          MAX_SCORE_RULE,
+          (v) => (v === null || v === "" || item.min_score == null || item.min_score === "" || Number(v) > Number(item.min_score)) || "يجب أن تفوق درجة الرسوب",
+        ];
+      }
+      return [WEIGHT_RULE];
+    },
     getMarksSystemName(id) {
       if (id == null || id === "") return "—";
       const sys = this.marksSystemMap[id];
@@ -523,27 +541,8 @@ export default {
 .default-ms-select { min-width: 240px; max-width: 290px; }
 .matrix-select { min-width: 210px; }
 .matrix-num-input { min-width: 115px; max-width: 150px; width: 100%; margin-inline: auto; }
-.matrix-num-input :deep(.v-input__details) {
-  padding-inline: 2px;
-  padding-top: 4px;
-  min-height: auto;
-  overflow: visible !important;
-}
-.matrix-num-input :deep(.v-messages),
-.matrix-num-input :deep(.v-messages__message) {
-  white-space: normal !important;
-  overflow: visible !important;
-  text-overflow: unset !important;
-  word-break: break-word;
-  line-height: 1.35;
-  text-align: center;
-}
-.table-container :deep(tbody td:has(.matrix-num-input)) {
-  white-space: normal !important;
-  overflow: visible !important;
-  vertical-align: top;
-  padding-top: 8px;
-  padding-bottom: 8px;
-}
+.matrix-num-input :deep(.v-input__details) { padding-inline: 2px; padding-top: 4px; min-height: auto; overflow: visible !important; }
+.matrix-num-input :deep(.v-messages), .matrix-num-input :deep(.v-messages__message) { white-space: normal !important; overflow: visible !important; text-overflow: unset !important; word-break: break-word; line-height: 1.35; text-align: center; }
+.table-container :deep(tbody td:has(.matrix-num-input)) { white-space: normal !important; overflow: visible !important; vertical-align: top; padding-top: 8px; padding-bottom: 8px; }
 .matrix-note-input { min-width: 150px; }
 </style>

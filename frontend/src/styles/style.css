@@ -220,62 +220,107 @@ div:has(> .v-col.export) {
   }
 } */
 
-/* Print Styles */
+/* Print Styles — aligned with shared.App (.print-page-wrapper & #printView) */
 @media print {
-    #printView {
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: center !important;
-    }
-
     .no_print,
     .print-btn,
     .print,
-    footer,
+    footer:not(.print-footer),
     #footer,
     #sidebar,
     #toolbar,
     .v-toolbar,
     #printbtn,
     .v-data-table__footer,
-    .v-data-footer {
+    .v-data-table-footer,
+    .v-data-footer,
+    .hide-item {
         display: none !important;
     }
 
     html,
     body {
-        background-color: white !important;
+        background-color: #ffffff !important;
+        color: #111827 !important;
     }
 
     body {
         font-family: 'Tajawal', sans-serif !important;
     }
 
-    .v-table__wrapper,
-    .v-table--fixed-height>.v-table__wrapper {
-        overflow: hidden !important;
-    }
-
-    .v-data-table {
-        direction: rtl;
-        font-size: 1px !important;
-    }
-
-    .hide-item {
-        display: none;
-    }
-
     .show-item {
-        display: block;
+        display: block !important;
     }
 
-    .v-table__wrapper {
-        font-size: 1px !important;
-        color: black !important;
+    #printView {
+        direction: rtl;
+        color: #111827 !important;
+        background-color: #ffffff !important;
     }
 
-    @page {
-        margin: 10px !important;
+    #printView .v-table__wrapper,
+    #printView .v-table--fixed-height > .v-table__wrapper {
+        overflow: visible !important;
+        max-height: none !important;
+        height: auto !important;
+        color: #111827 !important;
+    }
+
+    #printView .custom-data-table table thead th:last-child,
+    #printView .custom-data-table table tbody td:last-child {
+        position: static !important;
+        box-shadow: none !important;
+        background: transparent !important;
+    }
+
+    #printView .v-data-table {
+        direction: rtl;
+        background-color: #ffffff !important;
+        color: #111827 !important;
+    }
+
+    #printView .v-data-table table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 12px !important;
+        color: #111827 !important;
+    }
+
+    #printView .v-data-table thead {
+        display: table-header-group !important;
+    }
+
+    #printView .v-data-table thead th {
+        background-color: #f1f5f9 !important;
+        color: #0f172a !important;
+        font-weight: 700 !important;
+        border: 1px solid #cbd5e1 !important;
+        padding: 6px 8px !important;
+        font-size: 12px !important;
+        line-height: 1.4 !important;
+        white-space: normal !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    #printView .v-data-table tbody td {
+        border: 1px solid #cbd5e1 !important;
+        padding: 6px 8px !important;
+        font-size: 12px !important;
+        line-height: 1.45 !important;
+        color: #111827 !important;
+        white-space: normal !important;
+        word-break: break-word !important;
+    }
+
+    #printView .v-data-table tbody tr {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+
+    #printView .v-chip {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
     }
 }
 

@@ -1196,6 +1196,8 @@ def _sync_academic_screens() -> None:
         order=5,
         company_level=20,
     )
+    from academic.services.report_config_screens_seed import sync_report_config_screens
+    sync_report_config_screens()
 
     ref_school = Screen.objects.filter(id=41, is_deleted=False).first() or school_folder
 

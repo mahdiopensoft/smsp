@@ -40,3 +40,27 @@ class SchoolMarksSystemMVS(AllMVS):
         if search:
             qs = qs.filter(Q(name__icontains=search))
         return qs.order_by('name', 'id')
+
+    def _attach_distribution_warning(self, instance, prev_tuple, response):
+        if response.status_code in (200, 201) and isinstance(response.data, dict):
+            instance.refresh_from_db()
+            new_tuple = (instance.num_number, instance.max_grade, instance.min_grade)
+            active_plans_count = instance.plans.filter(is_deleted=False).count()
+            if active_plans_count > 0 and new_tuple != prev_tuple:
+                response.data['warning'] = (
+                    f"تم حفظ تعديلات النظام، ولكن يوجد ({active_plans_count}) بنود توزيع درجات مرتبطة به؛ "
+                    "يرجى مراجعة خطة التوزيع وإعادة مطابقتها مع القيم الجديدة."
+                )
+        return response
+
+    def update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        prev_tuple = (instance.num_number, instance.max_grade, instance.min_grade)
+        response = super().update(request, *args, **kwargs)
+        return self._attach_distribution_warning(instance, prev_tuple, response)
+
+    def partial_update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        prev_tuple = (instance.num_number, instance.max_grade, instance.min_grade)
+        response = super().partial_update(request, *args, **kwargs)
+        return self._attach_distribution_warning(instance, prev_tuple, response)

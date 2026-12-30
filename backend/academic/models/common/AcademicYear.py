@@ -1,12 +1,13 @@
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
+from django.core.validators import MinValueValidator
 from django.utils.translation import gettext_lazy as _
 from django.core.exceptions import ValidationError
 from .BaseSyncModel import BaseSyncModel
 
 class AcademicYear(BaseSyncModel):
-    hijri_year = models.CharField(max_length=50, verbose_name=_("السنة الهجرية"))
-    gregorian_year = models.CharField(max_length=50, verbose_name=_("السنة الميلادية"))
+    hijri_year = models.CharField(max_length=20, verbose_name=_("السنة الهجرية"))
+    gregorian_year = models.CharField(max_length=20, verbose_name=_("السنة الميلادية"))
     is_active = models.BooleanField(default=True, verbose_name=_("مفعل"))
     is_current = models.BooleanField(default=False, verbose_name=_("السنة الحالية"))
     is_closed = models.BooleanField(default=False, verbose_name=_("مغلقة"))
@@ -14,6 +15,7 @@ class AcademicYear(BaseSyncModel):
         null=True,
         blank=True,
         db_index=True,
+        validators=[MinValueValidator(1)],
         verbose_name=_("معرف الكنترول"),
     )
 
@@ -61,6 +63,11 @@ class AcademicYear(BaseSyncModel):
             if qs.exists():
                 raise ValidationError({'control_id': _("معرف الكنترول مسجل مسبقاً لسنة دراسية أخرى.")})
 
+        if self.is_current and self.is_closed:
+            raise ValidationError({
+                'is_closed': _("لا يمكن أن يكون العام الدراسي حالياً ومغلقاً في الوقت نفسه.")
+            })
+
         # Prevent deactivating the only current academic year directly
         if self.id and not self.is_current:
             old = AcademicYear.objects.filter(id=self.id).first()
@@ -72,21 +79,22 @@ class AcademicYear(BaseSyncModel):
                     })
 
     def save(self, *args, **kwargs):
-        # Auto-set as current if this is the only active year in the database
-        existing_qs = AcademicYear.objects.filter(is_deleted=False)
-        if self.id:
-            existing_qs = existing_qs.exclude(id=self.id)
-
-        if not self.is_current and not existing_qs.exists():
-            self.is_current = True
-
-        if self.is_current:
-            update_qs = AcademicYear.objects.filter(is_current=True, is_deleted=False)
+        with transaction.atomic():
+            # Auto-set as current if this is the only active year in the database
+            existing_qs = AcademicYear.objects.filter(is_deleted=False)
             if self.id:
-                update_qs = update_qs.exclude(id=self.id)
-            update_qs.update(is_current=False)
+                existing_qs = existing_qs.exclude(id=self.id)
 
-        super().save(*args, **kwargs)
+            if not self.is_current and not existing_qs.exists():
+                self.is_current = True
+
+            if self.is_current:
+                update_qs = AcademicYear.objects.filter(is_current=True, is_deleted=False)
+                if self.id:
+                    update_qs = update_qs.exclude(id=self.id)
+                update_qs.update(is_current=False)
+
+            super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
         if self.is_current:

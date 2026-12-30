@@ -4,6 +4,16 @@ from django.utils.translation import gettext_lazy as _
 from academic.choices.school_choices import get_stage_name
 from academic.models.common.Student import Student
 from academic.utils.sync_validators import strip_sync_unique_validators, validate_drf_unique_sync_field
+from academic.validators import (
+    normalize_optional_str,
+    validate_arabic_person_name,
+    validate_arabic_text,
+    validate_code_format,
+    validate_english_text,
+    validate_phone_number,
+    validate_student_birthdate,
+    validate_uploaded_file,
+)
 
 class StudentSerializer(DynamicFieldsModelSerializer):
     country_name = serializers.CharField(source='country.name_ar', read_only=True)
@@ -43,7 +53,10 @@ class StudentSerializer(DynamicFieldsModelSerializer):
     class Meta:
         model = Student
         fields = '__all__'
-        read_only_fields = ['id', 'created_at', 'updated_at', 'deleted_at', 'is_deleted']
+        read_only_fields = [
+            'id', 'created_at', 'updated_at', 'deleted_at', 'is_deleted',
+            'user', 'is_approved', 'approved_at', 'approved_by',
+        ]
 
     def get_stage_id(self, obj):
         if obj.class_track and getattr(obj.class_track, 'level', None):
@@ -80,13 +93,86 @@ class StudentSerializer(DynamicFieldsModelSerializer):
                 return g.name_ar
         return None
 
+    def validate_name_ar(self, value):
+        return validate_arabic_person_name(value, label="اسم الطالب (عربي)", required=True, min_words=4)
+
+    def validate_name_en(self, value):
+        return validate_english_text(value, label="اسم الطالب (إنجليزي)", required=False)
+
+    def validate_academic_number(self, value):
+        if value is None:
+            return None
+        if value < 1 or value > 999999999999999999:
+            raise serializers.ValidationError(_("الرقم الأكاديمي يجب أن يكون رقماً موجباً صالحاً (حتى 18 رقماً)."))
+        return value
+
+    def validate_student_id(self, value):
+        clean = validate_code_format(value, label="معرف الطالب / الرقم الوطني", required=False, max_length=50)
+        if clean:
+            qs = Student.objects.filter(student_id__iexact=clean, is_deleted=False)
+            if self.instance:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError(_("معرف الطالب / الرقم الوطني مسجل مسبقاً لطالب آخر."))
+        return clean
+
+    def validate_birthdate(self, value):
+        return validate_student_birthdate(value)
+
+    def validate_birth_place(self, value):
+        return validate_arabic_text(value, label="مكان الميلاد", required=False, min_arabic_chars=2)
+
+    def validate_religion(self, value):
+        return validate_arabic_person_name(value, label="الديانة", required=False, min_words=1)
+
+    def validate_parent_name(self, value):
+        return validate_arabic_person_name(value, label="اسم ولي الأمر", required=False, min_words=1)
+
+    def validate_parent_relation(self, value):
+        return validate_arabic_person_name(value, label="صلة القرابة", required=False, min_words=1)
+
+    def validate_phone_number(self, value):
+        return validate_phone_number(value, label="رقم الهاتف")
+
+    def validate_home_number(self, value):
+        return validate_phone_number(value, label="رقم المنزل")
+
+    def validate_student_image(self, value):
+        validate_uploaded_file(value, label="صورة الطالب", max_mb=2, allowed_exts=(".jpg", ".jpeg", ".png", ".webp"))
+        return value
+
+    def validate_registration_form(self, value):
+        validate_uploaded_file(value, label="نموذج التسجيل", max_mb=5, allowed_exts=(".pdf", ".jpg", ".jpeg", ".png"))
+        return value
+
     def validate(self, attrs):
         attrs = super().validate(attrs)
-        if 'name_ar' in attrs and isinstance(attrs['name_ar'], str):
-            attrs['name_ar'] = attrs['name_ar'].strip()
         validate_drf_unique_sync_field(Student, self.instance, attrs, 'academic_number', _("الرقم الأكاديمي مسجل مسبقاً لطالب آخر."))
         validate_drf_unique_sync_field(Student, self.instance, attrs, 'control_id', _("معرف الكنترول مسجل مسبقاً لطالب آخر."))
         validate_drf_unique_sync_field(Student, self.instance, attrs, 'ex_id', _("المعرف الخارجي (UUID) مسجل مسبقاً لطالب آخر."))
+
+        # Geographic consistency: directorate must belong to selected governorate
+        gov = attrs.get('governorate', getattr(self.instance, 'governorate', None))
+        dir_obj = attrs.get('directorate', getattr(self.instance, 'directorate', None))
+        if gov and dir_obj and getattr(dir_obj, 'fk_governorate_id', None) and dir_obj.fk_governorate_id != gov.id:
+            raise serializers.ValidationError({
+                'directorate': _("المديرية المختارة لا تتبع المحافظة المحددة.")
+            })
+
+        # Sector exclusivity: prevent mixing school, university, and institute links
+        has_school = bool(attrs.get('class_track', getattr(self.instance, 'class_track_id', None)))
+        has_univ = any(
+            attrs.get(f, getattr(self.instance, f'{f}_id', None))
+            for f in ('university_college', 'university_department', 'university_specialization', 'university_level')
+        )
+        has_inst = any(
+            attrs.get(f, getattr(self.instance, f'{f}_id', None))
+            for f in ('institute_field', 'institute_education_system', 'institute_specialization', 'institute_level')
+        )
+        if sum([has_school, has_univ, has_inst]) > 1:
+            raise serializers.ValidationError(
+                _("لا يمكن ربط الطالب بأكثر من قطاع تعليمي واحد (مدرسة / جامعة / معهد) في السجل نفسه.")
+            )
 
         from django.core.exceptions import ValidationError as DjangoValidationError
         from academic.services.common.student_duplication_service import validate_student_triple_identity
@@ -131,9 +217,13 @@ class StudentSerializer(DynamicFieldsModelSerializer):
     def to_internal_value(self, data):
         payload = data.copy() if hasattr(data, 'copy') else dict(data)
         self._raw_sync_payload = payload.copy() if hasattr(payload, 'copy') else dict(payload)
-        for nullable_key in ('academic_number', 'birthdate'):
-            if nullable_key in payload and payload.get(nullable_key) == '':
-                payload[nullable_key] = None
+        for nullable_key in (
+            'academic_number', 'birthdate', 'name_en', 'student_id', 'birth_place',
+            'religion', 'phone_number', 'home_number', 'parent_name', 'parent_relation',
+            'address', 'plain_password',
+        ):
+            if nullable_key in payload and isinstance(payload.get(nullable_key), str):
+                payload[nullable_key] = normalize_optional_str(payload.get(nullable_key))
         return super().to_internal_value(payload)
 
     @staticmethod

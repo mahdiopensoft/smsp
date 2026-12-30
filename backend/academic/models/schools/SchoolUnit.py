@@ -1,4 +1,5 @@
 from django.db import models
+from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils.translation import gettext_lazy as _
 from django.core.exceptions import ValidationError
 from academic.models.common.BaseSyncModel import BaseSyncModel
@@ -30,7 +31,11 @@ class SchoolUnit(BaseSyncModel):
         related_name='school_units', 
         verbose_name=_("الفصل الدراسي")
     )
-    order = models.IntegerField(default=1, verbose_name=_("الترتيب"))
+    order = models.IntegerField(
+        default=1,
+        validators=[MinValueValidator(1), MaxValueValidator(1000)],
+        verbose_name=_("الترتيب"),
+    )
     is_active = models.BooleanField(default=True, verbose_name=_("مفعل"))
 
     class Meta:
@@ -47,7 +52,7 @@ class SchoolUnit(BaseSyncModel):
             ),
             models.UniqueConstraint(
                 fields=['class_subject', 'semester', 'name_en'],
-                condition=models.Q(is_deleted=False, class_subject__isnull=False, semester__isnull=False, name_en__isnull=False),
+                condition=models.Q(is_deleted=False, class_subject__isnull=False, semester__isnull=False, name_en__isnull=False) & ~models.Q(name_en=''),
                 name='unique_unit_class_sub_sem_name_en',
             ),
             models.UniqueConstraint(
@@ -63,7 +68,7 @@ class SchoolUnit(BaseSyncModel):
             ),
             models.UniqueConstraint(
                 fields=['class_subject', 'name_en'],
-                condition=models.Q(is_deleted=False, class_subject__isnull=False, semester__isnull=True, name_en__isnull=False),
+                condition=models.Q(is_deleted=False, class_subject__isnull=False, semester__isnull=True, name_en__isnull=False) & ~models.Q(name_en=''),
                 name='unique_unit_class_sub_nullsem_name_en',
             ),
             models.UniqueConstraint(
@@ -75,6 +80,18 @@ class SchoolUnit(BaseSyncModel):
 
     def clean(self):
         super().clean()
+        if isinstance(self.name_ar, str):
+            self.name_ar = self.name_ar.strip()
+        if isinstance(self.name_en, str):
+            self.name_en = self.name_en.strip() or None
+
+        if not self.name_ar:
+            raise ValidationError({'name_ar': _("اسم الوحدة (عربي) مطلوب.")})
+        if not self.class_subject_id:
+            raise ValidationError({'class_subject': _("يجب ربط الوحدة بمادة مسار صف دراسي.")})
+        if self.order is not None and (self.order < 1 or self.order > 1000):
+            raise ValidationError({'order': _("ترتيب الوحدة يجب أن يكون بين 1 و 1000.")})
+
         if self.class_subject_id:
             if self.order is not None:
                 qs_order = SchoolUnit.objects.filter(
@@ -90,18 +107,31 @@ class SchoolUnit(BaseSyncModel):
                         'order': _('ترتيب الوحدة رقم (%s) مستخدم بالفعل لهذا الصف والمسار والمادة والفصل الدراسي.') % self.order
                     })
 
-            if self.name_ar:
-                qs_name = SchoolUnit.objects.filter(
+            qs_name = SchoolUnit.objects.filter(
+                class_subject_id=self.class_subject_id,
+                semester_id=self.semester_id,
+                name_ar__iexact=self.name_ar,
+                is_deleted=False
+            )
+            if self.pk:
+                qs_name = qs_name.exclude(pk=self.pk)
+            if qs_name.exists():
+                raise ValidationError({
+                    'name_ar': _('الوحدة الدراسية بهذا الاسم موجودة مسبقاً لهذا الصف والمسار والمادة والفصل الدراسي.')
+                })
+
+            if self.name_en:
+                qs_en = SchoolUnit.objects.filter(
                     class_subject_id=self.class_subject_id,
                     semester_id=self.semester_id,
-                    name_ar=self.name_ar,
+                    name_en__iexact=self.name_en,
                     is_deleted=False
                 )
                 if self.pk:
-                    qs_name = qs_name.exclude(pk=self.pk)
-                if qs_name.exists():
+                    qs_en = qs_en.exclude(pk=self.pk)
+                if qs_en.exists():
                     raise ValidationError({
-                        'name_ar': _('الوحدة الدراسية بهذا الاسم موجودة مسبقاً لهذا الصف والمسار والمادة والفصل الدراسي.')
+                        'name_en': _('اسم الوحدة باللغة الإنجليزية موجود مسبقاً لهذا الصف والمسار والمادة والفصل الدراسي.')
                     })
 
     def __str__(self):

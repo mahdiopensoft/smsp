@@ -12,6 +12,7 @@
             },
             track: {
               name_list: 'SchoolTrack',
+              add: false,
             },
             is_default: {
               default: false,

@@ -64,17 +64,12 @@
     </div>
 
     <!-- Alert if exam not yet approved -->
-    <v-alert
-      v-if="exam && !exam.is_approved"
-      type="warning"
-      variant="tonal"
-      class="rounded-xl mb-4"
-      icon="mdi-alert-outline"
-    >
+    <v-alert v-if="exam && !exam.is_approved" type="warning" variant="tonal" class="rounded-xl mb-4" icon="mdi-alert-outline">
       <div class="font-weight-bold">الاختبار لا يزال مسوّدة غير معتمدة</div>
-      <div class="text-caption">
-        يجب اعتماد الاختبار وتسكين الطلاب أولاً قبل توليد المظاريف والطباعة الرسمية.
-      </div>
+      <div class="text-caption">يجب اعتماد الاختبار وتسكين الطلاب أولاً قبل توليد المظاريف والطباعة الرسمية.</div>
+    </v-alert>
+    <v-alert v-if="governance?.lock_reason" :type="governance.is_immutable ? 'error' : 'info'" variant="tonal" density="compact" class="rounded-xl mb-4" :icon="governance.is_immutable ? 'mdi-lock-alert-outline' : 'mdi-shield-lock-outline'">
+      <span class="text-body-2 font-weight-medium">{{ governance.lock_reason }}</span>
     </v-alert>
 
     <div v-if="activeStep === null && loading" class="rounded-2xl border bg-surface pa-4 mb-4 overflow-hidden">
@@ -96,9 +91,10 @@
               icon="printer-settings"
               :add="false"
               :clearable="false"
+              :disabled="isSettingsLocked"
               @update:model-value="applyPresetProfile"
             />
-            <v-col v-if="hasExamOverride" cols="auto" class="mb-4">
+            <v-col v-if="hasExamOverride && !isSettingsLocked" cols="auto" class="mb-4">
               <custom-btn
                 type="cancel_filter"
                 label="إعادة للافتراضي العام"
@@ -148,9 +144,17 @@
                   {{ selectedPresetProfile.scope_mode_display || selectedPresetProfile.scope_mode }}
                 </v-chip>
               </div>
-              <small class="selected-preset-hint">
-                لتعديل هذه القيم أو إنشاء قالب جديد انتقل إلى شاشة إعدادات الطباعة والمظاريف
-              </small>
+              <custom-btn
+                type="show"
+                :label="isSettingsLocked ? 'الإعداد مقفل بعد الطباعة' : 'اعتماد هذا الإعداد للاختبار'"
+                :icon="isSettingsLocked ? 'mdi-lock-outline' : 'mdi-content-save-outline'"
+                :variant="isSettingsLocked ? 'tonal' : 'outlined'"
+                :color="isSettingsLocked ? 'secondary' : 'primary'"
+                class="font-weight-bold"
+                :loading="savingSettings"
+                :disabled="isSettingsLocked || !selectedPresetId"
+                :click="saveExamSettings"
+              />
             </div>
 
             <div class="preset-specs-grid">
@@ -173,24 +177,12 @@
           <div class="preset-actions-footer">
             <custom-btn
               type="show"
-              label="اعتماد هذا الإعداد للاختبار"
-              icon="mdi-content-save-outline"
-              variant="outlined"
-              color="primary"
-              class="font-weight-bold"
-              :loading="savingSettings"
-              :disabled="!selectedPresetId"
-              :click="saveExamSettings"
-            />
-            <custom-btn
-              type="add"
-              label="اعتماد والانتقال لخطة المظاريف"
+              label="الانتقال لخطة المظاريف"
               icon="mdi-arrow-left"
+              variant="flat"
               color="primary"
               class="font-weight-bold"
-              :loading="savingSettings || generating"
-              :disabled="!exam?.is_approved || !selectedPresetId"
-              :click="saveAndGoToPlan"
+              :click="goToPlanStep"
             />
           </div>
         </div>
@@ -228,7 +220,7 @@
             <v-icon size="20">mdi-file-document-multiple-outline</v-icon>
           </div>
           <div>
-            <div class="kpi-value text-slate-900">{{ summary.totalStudents || 0 }}</div>
+            <div class="kpi-value text-high-emphasis">{{ summary.totalStudents || 0 }}</div>
             <div class="kpi-label">الأوراق الأساسية</div>
           </div>
         </div>
@@ -277,12 +269,12 @@
           <template #header-actions>
             <custom-btn
               type="add"
-              :label="(summary.totalEnvelopes || envelopes.length) ? 'إعادة توليد واعتماد المظاريف' : 'اعتماد وتوليد المظاريف الآن'"
-              icon="mdi-package-variant-closed-plus"
-              color="success"
+              :label="isRegenLocked ? (hasEnvelopes ? 'إعادة التوليد مقفلة بعد الطباعة' : 'توليد المظاريف مقفل') : (hasEnvelopes ? 'إعادة توليد واعتماد المظاريف' : 'اعتماد وتوليد المظاريف الآن')"
+              :icon="isRegenLocked ? 'mdi-lock-outline' : 'mdi-package-variant-closed-plus'"
+              :color="isRegenLocked ? 'secondary' : 'success'"
               class="font-weight-bold"
               :loading="generating"
-              :disabled="!exam?.is_approved"
+              :disabled="!exam?.is_approved || isRegenLocked"
               :click="() => generateEnvelopes(false)"
             />
           </template>
@@ -295,7 +287,7 @@
             <template v-else-if="key === 'examCenterName'">
               <div>
                 <div class="text-body-2">
-                  <span class="font-weight-medium text-slate-900">{{ item.examCenterName }}</span>
+                  <span class="font-weight-medium text-high-emphasis">{{ item.examCenterName }}</span>
                   <span v-if="item.examCenterCode" class="text-caption font-mono text-medium-emphasis ms-1">({{ item.examCenterCode }})</span>
                 </div>
                 <div class="text-caption text-medium-emphasis">
@@ -318,7 +310,7 @@
             </template>
             <template v-else-if="key === 'total_sheets'">
               <span class="font-mono">
-                <strong class="text-slate-900">{{ item.students_count }}</strong>
+                <strong class="text-high-emphasis">{{ item.students_count }}</strong>
                 <span class="text-teal-darken-1 font-weight-bold"> + {{ item.reserve_count }}</span>
                 <span class="text-medium-emphasis"> = {{ item.total_sheets }}</span>
               </span>
@@ -356,71 +348,27 @@
     <!-- ═══════════════════════════════════════════════════════ -->
     <div v-show="activeStep === 3">
       <!-- Nationwide Cascading Geographic & Status Filters -->
-      <div class="rounded-2xl border border-slate-200 bg-white pa-3 mb-4">
-        <v-row dense align="center">
-          <auto-list
-            v-model="filterGovId"
-            name="LocalTextOption"
-            :objects="governorateFilterOptions"
-            cols="3"
-            label="المحافظة"
-            icon="map-marker-radius-outline"
-            :add="false"
-            @update:model-value="onGovernorateFilterChange"
-          />
-          <auto-list
-            v-model="filterDirId"
-            name="LocalTextOption"
-            :objects="directorateFilterOptions"
-            cols="3"
-            label="المديرية"
-            icon="map-marker-outline"
-            :add="false"
-            @update:model-value="onDirectorateFilterChange"
-          />
-          <auto-list
-            v-model="filterCenterId"
-            name="LocalTextOption"
-            :objects="centerFilterOptions"
-            cols="3"
-            label="المركز الامتحاني"
-            icon="office-building-marker-outline"
-            :add="false"
-            @update:model-value="onCenterFilterChange"
-          />
-          <auto-list
-            v-model="filterStatus"
-            name="LocalTextOption"
-            :objects="statusFilterOptions"
-            :cols="hasActiveStage3Filters ? '2' : '3'"
-            label="حالة الطباعة"
-            icon="filter-variant"
-            :add="false"
-            @update:model-value="onStatusFilterChange"
-          />
-          <v-col v-if="hasActiveStage3Filters" cols="auto" class="mb-4">
-            <custom-btn
-              type="show"
-              :isIcon="true"
-              label="الغاء فلترة"
-              icon="mdi-filter-off-outline"
-              color="secondary"
-              variant="tonal"
-              title="الغاء فلترة"
-              :click="resetStage3Filters"
-            />
+      <filter-fields label="خيارات تصفية المراكز الامتحانية والمظاريف" class="main-card border-0 pa-4 rounded-2xl mb-4">
+        <v-row dense class="align-center">
+          <auto-list v-model="filterGovId" name="LocalTextOption" :objects="governorateFilterOptions" cols="3" label="المحافظة" icon="map-marker-radius-outline" :add="false" hide-details="auto" @update:model-value="onGovernorateFilterChange" />
+          <auto-list v-model="filterDirId" name="LocalTextOption" :objects="directorateFilterOptions" cols="3" label="المديرية" icon="map-marker-outline" :add="false" hide-details="auto" @update:model-value="onDirectorateFilterChange" />
+          <auto-list v-model="filterCenterId" name="LocalTextOption" :objects="centerFilterOptions" cols="3" label="المركز الامتحاني" icon="office-building-marker-outline" :add="false" hide-details="auto" @update:model-value="onCenterFilterChange" />
+          <auto-list v-model="filterStatus" name="LocalTextOption" :objects="statusFilterOptions" cols="3" label="حالة الطباعة" icon="filter-variant" :add="false" hide-details="auto" @update:model-value="onStatusFilterChange" />
+          <v-col cols="12" class="d-flex align-center justify-end gap-2 pt-2">
+            <custom-btn type="filter" label="فلترة" color="primary" class="px-6" :click="applyStage3Filters" />
+            <custom-btn type="cancel_filter" icon="filter-off" label="الغاء فلترة" variant="tonal" color="error" :disabled="!hasActiveStage3Filters" :click="resetStage3Filters" />
           </v-col>
         </v-row>
-      </div>
+      </filter-fields>
 
       <!-- Focused Envelopes Drilldown Context Bar (only visible when filtered into Envelopes view) -->
       <div
         v-if="selectedCenterSummary"
-        class="rounded-xl border border-primary bg-white pa-3 mb-4 d-flex align-center justify-space-between flex-wrap gap-3"
+        class="rounded-xl border border-primary bg-surface pa-3 mb-4 d-flex align-center justify-space-between flex-wrap gap-3"
       >
         <div class="d-flex align-center gap-2 flex-wrap">
           <v-icon color="primary" size="20">mdi-office-building-marker-outline</v-icon>
-          <span class="text-body-2 font-weight-medium text-slate-900">
+          <span class="text-body-2 font-weight-medium text-high-emphasis">
             مظاريف المركز: {{ selectedCenterSummary.name }}
             <span v-if="selectedCenterSummary.code" class="text-caption font-mono text-primary">({{ selectedCenterSummary.code }})</span>
           </span>
@@ -445,11 +393,11 @@
       </div>
       <div
         v-else-if="stage3LoadedMode === 'envelopes'"
-        class="rounded-xl border border-primary bg-white pa-3 mb-4 d-flex align-center justify-space-between flex-wrap gap-3"
+        class="rounded-xl border border-primary bg-surface pa-3 mb-4 d-flex align-center justify-space-between flex-wrap gap-3"
       >
         <div class="d-flex align-center gap-2 flex-wrap">
           <v-icon color="primary" size="20">mdi-package-variant-closed</v-icon>
-          <span class="text-body-2 font-weight-medium text-slate-900">
+          <span class="text-body-2 font-weight-medium text-high-emphasis">
             عرض المظاريف حسب الفلترة
           </span>
           <v-chip label size="small" color="primary" variant="tonal" class="font-mono">
@@ -523,7 +471,7 @@
 
             <template v-else-if="key === 'examCenterName'">
               <div>
-                <div class="text-body-2 text-slate-900">
+                <div class="text-body-2 text-high-emphasis">
                   <span class="font-weight-medium">{{ item.examCenterName }}</span>
                   <span v-if="item.examCenterCode" class="text-caption font-mono text-medium-emphasis ms-1">({{ item.examCenterCode }})</span>
                 </div>
@@ -554,7 +502,7 @@
 
             <template v-else-if="key === 'total_sheets'">
               <span class="font-mono">
-                <strong class="text-slate-900">{{ item.students_count }}</strong>
+                <strong class="text-high-emphasis">{{ item.students_count }}</strong>
                 <span class="text-teal-darken-1 font-weight-bold"> + {{ item.reserve_count }}</span>
                 <span class="text-medium-emphasis"> = {{ item.total_sheets }}</span>
               </span>
@@ -697,7 +645,7 @@
     <DirectCenterPrintDialog
       ref="directPrintDialogRef"
       v-model="directPrintDialogOpen"
-      :exam="exam"
+      :exam="examWithGovernance"
       :job-scope="directPrintScope"
       :center-item="directPrintCenterItem"
       :envelope="directPrintEnvelope"
@@ -714,16 +662,7 @@
       @printers-updated="() => $refs.directPrintDialogRef?.reloadPrinters?.()"
     />
 
-    <confirm-dialog
-      v-model="forceRegenConfirm"
-      type="warning"
-      color="warning"
-      title="تأكيد إعادة توليد المظاريف"
-      message="توجد مظاريف مطبوعة مسبقاً. هل تريد إعادة توليد المظاريف بشكل إجباري؟"
-      text_right="نعم، أعد التوليد"
-      text_left="إلغاء"
-      :confirmBtn="() => generateEnvelopes(true)"
-    />
+    <confirm-dialog v-model="forceRegenConfirm" type="warning" color="warning" title="تأكيد إعادة توليد المظاريف" message="توجد مظاريف قيد التجهيز لم تُؤكّد طباعتها بعد. هل تريد إعادة توليد المظاريف بشكل إجباري؟" text_right="نعم، أعد التوليد" text_left="إلغاء" :confirmBtn="() => generateEnvelopes(true)" />
 
     <!-- DIALOG: OFFICIAL MINISTERIAL LABELS, SEPARATORS & CENTER MANIFEST -->
     <EnvelopeOfficialDocsDialog
@@ -1153,7 +1092,7 @@ export default {
         header_line_2: 'وزارة التربية والتعليم والبحث العلمي',
         header_line_3: 'اللجنة العليا للاختبارات — لجنة المطبعة السرية المركزية',
       },
-      summary: {},
+      summary: {}, governance: {}, printStatus: null,
       geoFacets: { governorates: [], directorates: [], centers: [] },
       // Step 2 server-paginated state (Centers Overview)
       envelopes: [],
@@ -1619,6 +1558,26 @@ export default {
       }
     },
 
+    examWithGovernance() { return this.exam ? { ...this.exam, print_status: this.printStatus || this.exam.print_status } : this.exam },
+    hasEnvelopes() { return Number(this.summary?.totalEnvelopes || this.envelopes.length || 0) > 0 },
+    isSettingsLocked() {
+      return (
+        this.governance?.can_change_print_settings === false
+        || Boolean(this.governance?.is_immutable)
+        || Boolean(this.governance?.is_running)
+        || Number(this.summary?.printedEnvelopes || 0) > 0
+        || Number(this.summary?.printingEnvelopes || 0) > 0
+        || Number(this.summary?.questionsPrintedEnvelopes || 0) > 0
+        || Number(this.summary?.omrPrintedEnvelopes || 0) > 0
+        || Number(this.summary?.labelPrintedEnvelopes || 0) > 0
+      )
+    },
+    isRegenLocked() {
+      if (!this.hasEnvelopes) {
+        return this.governance?.can_generate_envelopes === false || Boolean(this.governance?.is_immutable)
+      }
+      return this.governance?.can_regenerate_envelopes === false || Number(this.summary?.printedEnvelopes || 0) > 0
+    },
     printMeta() {
       return {
         examTitle: this.exam?.title || '',
@@ -1652,8 +1611,10 @@ export default {
     getStage3RowActionList(item) {
       if (!item?.id) return []
       if (item.is_center_row) {
+        const centerReprint = Number(item.printed_envelopes_count || 0) > 0 || ['printed', 'verified_sealed', 'dispatched'].includes(item.status)
+        const lockedCenter = Boolean(this.governance?.is_immutable) || Number(item.post_receipt_envelopes_count || 0) > 0
         return [
-          { title_ar: `طباعة المركز بالكامل — مباشر / PDF سريع (${item.total_sheets || 0} ورقة)`, title_en: 'Direct Print Full Center', click: () => this.openCenterDirectPrint(item, 'questions') },
+          ...(!lockedCenter ? [{ title_ar: centerReprint ? `إعادة طباعة المركز بالكامل (بسبب موثّق • ${item.total_sheets || 0} ورقة)` : `طباعة المركز بالكامل — مباشر / PDF سريع (${item.total_sheets || 0} ورقة)`, title_en: 'Direct Print Full Center', click: () => this.openCenterDirectPrint(item, 'questions') }] : []),
           { title_ar: `عرض مظاريف المركز (${item.envelopes_count || 1})`, title_en: 'View Center Envelopes', click: () => this.openCenterEnvelopes(item) },
           { title_ar: 'طباعة أغلفة أسئلة المركز (A3)', title_en: 'Print Center Question Covers', click: () => this.printCenterLabels(item, 'A3_COVER') },
           { title_ar: 'طباعة مظاريف إجابة المركز', title_en: 'Print Center Answer Envelopes', click: () => this.printCenterLabels(item, 'ANSWER_ENV') },
@@ -1669,7 +1630,7 @@ export default {
         { title_ar: `استعراض طلاب المظروف (${item.students_count || 0})`, title_en: 'Inspect Students', click: () => this.inspectEnvelopeStudents(item) },
         { title_ar: 'كشف تسليم المركز', title_en: 'Center Manifest', click: () => this.printCenterManifestForEnvelope(item) },
       ]
-      if (item.status !== 'verified_sealed' && item.status !== 'dispatched') {
+      if (!['verified_sealed', 'dispatched', 'received_for_grading', 'scanning', 'scanned', 'grading', 'graded', 'grading_approved'].includes(item.status)) {
         list.push({ title_ar: 'اعتماد التغليف والختم', title_en: 'Mark Sealed', click: () => this.confirmSealed(item) })
       }
       list.push({ title_ar: 'إعادة طباعة تالف / مفقود', title_en: 'Log Reprint', click: () => this.openReprintDialog(item) })
@@ -1704,6 +1665,7 @@ export default {
           this.envelopes = res.results || res.centers || []
           if (res.pagination) this.planPagination = res.pagination
           if (res.summary) this.summary = res.summary
+          if (res.governance) { this.governance = res.governance; this.printStatus = res.printStatus || null }
           if (res.filters) this.geoFacets = res.filters
         }
       } catch (err) {
@@ -1774,6 +1736,7 @@ export default {
             }
           }
           if (res.summary) this.summary = res.summary
+          if (res.governance) { this.governance = res.governance; this.printStatus = res.printStatus || null }
           if (res.filters) this.geoFacets = res.filters
           if (res.reprintLogs) this.reprintLogs = res.reprintLogs
         }
@@ -1785,21 +1748,10 @@ export default {
       return this.stage3TableItems
     },
 
-    onGovernorateFilterChange() {
-      this.filterDirId = null
-      this.filterCenterId = null
-      this.stage3ShowEnvelopes = false
-      this.applyStage3Filters()
-    },
-
-    onDirectorateFilterChange() {
-      this.filterCenterId = null
-      this.stage3ShowEnvelopes = false
-      this.applyStage3Filters()
-    },
-
-    onCenterFilterChange() { this.stage3ShowEnvelopes = false; this.applyStage3Filters() },
-    onStatusFilterChange() { this.stage3ShowEnvelopes = this.filterStatus === 'all_envelopes'; this.applyStage3Filters() },
+    onGovernorateFilterChange() { this.filterDirId = null; this.filterCenterId = null; this.stage3ShowEnvelopes = false },
+    onDirectorateFilterChange() { this.filterCenterId = null; this.stage3ShowEnvelopes = false },
+    onCenterFilterChange() { this.stage3ShowEnvelopes = false },
+    onStatusFilterChange() { this.stage3ShowEnvelopes = this.filterStatus === 'all_envelopes' },
 
     applyStage3Filters() {
       this.stage3Pagination = { ...this.stage3Pagination, current_page: 1 }
@@ -1918,6 +1870,7 @@ export default {
           }
           if (res.pagination) this.stage3Pagination = res.pagination
           if (res.summary) this.summary = res.summary
+          if (res.governance) { this.governance = res.governance; this.printStatus = res.printStatus || null }
           if (res.filters) this.geoFacets = res.filters
           if (res.reprintLogs) this.reprintLogs = res.reprintLogs
         }
@@ -1961,7 +1914,7 @@ export default {
             this.planPagination = { ...envRes.pagination }
             this.stage3Pagination = { ...envRes.pagination }
           }
-          this.summary = envRes.summary || {}
+          this.summary = envRes.summary || {}; this.governance = envRes.governance || {}; this.printStatus = envRes.printStatus || null
           this.geoFacets = envRes.filters || { governorates: [], directorates: [], centers: [] }
           this.reprintLogs = envRes.reprintLogs || []
           this.activeStep = (this.summary?.totalEnvelopes || rows.length) ? 3 : 1
@@ -1977,6 +1930,7 @@ export default {
     },
 
     applyPresetProfile(profileId) {
+      if (this.isSettingsLocked) return
       const prof = this.scopedProfiles.find(p => Number(p.id) === Number(profileId))
       if (prof) {
         this.selectedPresetId = prof.id
@@ -1985,7 +1939,7 @@ export default {
     },
 
     async saveExamSettings() {
-      if (!this.exam?.id) return
+      if (!this.exam?.id || this.isSettingsLocked) return
       this.savingSettings = true
       try {
         const res = await examsService.saveExamPrintSettings(this.exam.id, this.settingsForm)
@@ -2004,7 +1958,7 @@ export default {
     },
 
     async resetToDefaultProfile() {
-      if (!this.exam?.id) return
+      if (!this.exam?.id || this.isSettingsLocked) return
       this.savingSettings = true
       try {
         const res = await examsService.saveExamPrintSettings(this.exam.id, { reset_to_default: true })
@@ -2019,8 +1973,7 @@ export default {
       }
     },
 
-    async saveAndGoToPlan() {
-      await this.saveExamSettings()
+    goToPlanStep() {
       this.activeStep = 2
     },
 
@@ -2869,9 +2822,9 @@ export default {
   gap: 12px;
   padding: 12px 14px;
   border-radius: 12px;
-  background: #ffffff;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(var(--v-border-color), 0.16);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
 .kpi-icon-box {
@@ -2917,8 +2870,8 @@ export default {
   justify-content: space-between;
   padding: 8px 12px;
   border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(var(--v-border-color), 0.16);
 }
 
 .guided-shell {
@@ -3128,10 +3081,10 @@ export default {
   transition: all 0.15s ease;
 }
 
-.track-pill.is-pending { background: #f8fafc; color: #475569; border-color: #cbd5e1; }
-.track-pill.is-pending:hover { background: rgba(var(--v-theme-primary), 0.08); color: rgb(var(--v-theme-primary)); border-color: rgba(var(--v-theme-primary), 0.4); }
-.track-pill.is-done { background: #dcfce7; color: #15803d; border-color: #86efac; }
-.track-pill.is-done:hover { background: #bbf7d0; }
+.track-pill.is-pending { background: rgba(var(--v-theme-on-surface), 0.06); color: rgba(var(--v-theme-on-surface), 0.72); border-color: rgba(var(--v-border-color), 0.24); }
+.track-pill.is-pending:hover { background: rgba(var(--v-theme-primary), 0.12); color: rgb(var(--v-theme-primary)); border-color: rgba(var(--v-theme-primary), 0.45); }
+.track-pill.is-done { background: rgba(var(--v-theme-success), 0.16); color: rgb(var(--v-theme-success)); border-color: rgba(var(--v-theme-success), 0.36); }
+.track-pill.is-done:hover { background: rgba(var(--v-theme-success), 0.24); }
 .track-pill.is-static { cursor: default; }
 .track-pill.is-static:hover { opacity: 0.95; }
 @media (max-width: 1100px) { .envelope-kpi-grid, .track-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

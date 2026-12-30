@@ -84,10 +84,12 @@ export default {
       return [
         () => Boolean(this.data?.end_at) || 'وقت النهاية مطلوب.',
         () => {
-          const s = this.data?.start_at;
-          const e = this.data?.end_at;
-          if (!s || !e) return true;
-          return String(s).slice(0, 5) < String(e).slice(0, 5) || 'يجب أن يكون وقت النهاية بعد وقت البداية.';
+          const s = this.toMinutes(this.data?.start_at);
+          const e = this.toMinutes(this.data?.end_at);
+          if (s === null || e === null) return true;
+          if (e <= s) return 'يجب أن يكون وقت النهاية بعد وقت البداية.';
+          if (e - s < 15) return 'مدة الفترة الامتحانية يجب أن لا تقل عن 15 دقيقة.';
+          return true;
         },
       ];
     },
@@ -103,11 +105,18 @@ export default {
     },
   },
   methods: {
+    toMinutes(val) {
+      if (!val) return null;
+      const m = String(val).trim().match(/^(\d{1,2}):(\d{2})/);
+      if (!m) return null;
+      return Number(m[1]) * 60 + Number(m[2]);
+    },
     async saveExamPeriod() {
       const url = 'api/academic/school-exam-periods/';
       const isEdit = Boolean(this.data?.id);
+      const rawPeriod = this.data?.period;
       const payload = {
-        period: this.data?.period != null ? Number(this.data.period) : null,
+        period: rawPeriod !== null && rawPeriod !== undefined && rawPeriod !== '' ? Number(rawPeriod) : null,
         start_at: this.data?.start_at || null,
         end_at: this.data?.end_at || null,
       };

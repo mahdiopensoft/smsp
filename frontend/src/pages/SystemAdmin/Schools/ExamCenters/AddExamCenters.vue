@@ -21,6 +21,7 @@
 
 <script>
 import { createCascadeMixin } from "@/utils/cascadingForm";
+import { strictIntRangeRule } from "@/utils/screenFieldLimits";
 
 export default {
   name: "AddExamCenters",
@@ -90,32 +91,55 @@ export default {
           placeholder: "الاسم الكامل لمدير المركز",
         },
         students_capacity: {
+          type: "number",
           min: 0,
           max: 50000,
-          rules: [(v) => v === null || v === "" || (Number(v) >= 0 && Number(v) <= 50000) || "سعة الطلاب يجب أن تكون بين 0 و 50000"],
+          step: 1,
+          maxLength: 5,
+          rules: [strictIntRangeRule({ min: 0, max: 50000 })],
         },
         reserve_capacity: {
+          type: "number",
           min: 0,
           max: 10000,
-          rules: [(v) => v === null || v === "" || (Number(v) >= 0 && Number(v) <= 10000) || "السعة الاحتياطية يجب أن تكون بين 0 و 10000"],
+          step: 1,
+          maxLength: 5,
+          rules: [
+            strictIntRangeRule({ min: 0, max: 10000 }),
+            (v) =>
+              !this.data?.use_reserve_capacity ||
+              (v !== null && v !== undefined && v !== "" && Number(v) > 0) ||
+              "عند تفعيل السعة الاحتياطية يجب إدخال سعة احتياطية أكبر من الصفر",
+          ],
         },
         committees_num: {
+          type: "number",
           min: 0,
           max: 2000,
-          rules: [(v) => v === null || v === "" || (Number(v) >= 0 && Number(v) <= 2000) || "عدد اللجان يجب أن يكون بين 0 و 2000"],
+          step: 1,
+          maxLength: 4,
+          rules: [strictIntRangeRule({ min: 0, max: 2000 })],
         },
         teacher_committee_capacity: {
+          type: "number",
           min: 0,
           max: 10000,
-          rules: [(v) => v === null || v === "" || (Number(v) >= 0 && Number(v) <= 10000) || "عدد المراقبين يجب أن يكون بين 0 و 10000"],
+          step: 1,
+          maxLength: 5,
+          rules: [strictIntRangeRule({ min: 0, max: 10000 })],
         },
-        is_active: { default: true },
+        is_active: { default: true, disabled: Boolean(this.data?.is_backup) },
         is_backup: { default: false },
         use_reserve_capacity: { default: false },
       };
     },
   },
   watch: {
+    "data.is_backup"(isBackup) {
+      if (isBackup && this.data) {
+        Object.assign(this.data, { is_active: false });
+      }
+    },
     data: {
       immediate: true,
       handler(val) {

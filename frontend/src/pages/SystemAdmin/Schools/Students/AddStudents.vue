@@ -56,8 +56,8 @@
                 <custom-text-field v-model="data.name_en" label="اسم الطالب (إنجليزي)" placeholder="Full Name in English" icon="alphabetical" cols="6" dir="ltr" hideDetails="auto" :max-length="150" :counter="150" :rules="[$en, $max_length(150)]" />
               </v-row>
               <v-row dense>
-                <custom-text-field v-model="data.academic_number" label="الرقم الأكاديمي / رقم القيد" placeholder="مثال: 20261001" icon="card-account-details-outline" type="text" inputmode="numeric" cols="4" hideDetails="auto" :max-length="18" :counter="18" :rules="[$numeric, $max_length(18)]" />
-                <custom-text-field v-model="data.student_id" label="معرف الطالب / الرقم الوطني" placeholder="مثال: 0101002345" icon="identifier" cols="4" hideDetails="auto" :max-length="50" :counter="50" :rules="[$max_length(50)]" />
+                <custom-text-field v-model="data.academic_number" label="الرقم الأكاديمي / رقم القيد" placeholder="مثال: 20261001" icon="card-account-details-outline" type="text" inputmode="numeric" cols="4" hideDetails="auto" :max-length="18" :counter="18" :rules="[digitsOnlyRule, $max_length(18)]" />
+                <custom-text-field v-model="data.student_id" label="معرف الطالب / الرقم الوطني" placeholder="مثال: 0101002345" icon="identifier" cols="4" hideDetails="auto" :max-length="50" :counter="50" :rules="[codeFormatRule, $max_length(50)]" />
                 <auto-list v-model="data.gender" name="LocalTextOption" :objects="genderChoices" label="الجنس" placeholder="اختر الجنس" cols="4" :add="false" :clearable="false" hideDetails="auto" :rules="[$required]" />
               </v-row>
               <v-row dense>
@@ -82,8 +82,8 @@
             <custom-text-field v-model="data.parent_relation" label="صلة القرابة" placeholder="أب / أم / أخ / عم..." icon="account-switch-outline" cols="4" hideDetails="auto" :max-length="100" :counter="100" :rules="[$ar_person_name, $max_length(100)]" />
           </v-row>
           <v-row dense class="mt-1">
-            <custom-text-field v-model="data.phone_number" label="رقم الهاتف / الجوال" placeholder="05XXXXXXXX" icon="phone-outline" cols="4" dir="ltr" hideDetails="auto" :max-length="20" :counter="20" :rules="[$numeric, $max_length(20)]" />
-            <custom-text-field v-model="data.home_number" label="هاتف المنزل / الثابت" placeholder="01XXXXXX" icon="deskphone" cols="4" dir="ltr" hideDetails="auto" :max-length="20" :counter="20" :rules="[$numeric, $max_length(20)]" />
+            <custom-text-field v-model="data.phone_number" label="رقم الهاتف / الجوال" placeholder="05XXXXXXXX" icon="phone-outline" cols="4" dir="ltr" hideDetails="auto" :max-length="15" :counter="15" :rules="[phoneRule, $max_length(15)]" />
+            <custom-text-field v-model="data.home_number" label="هاتف المنزل / الثابت" placeholder="01XXXXXX" icon="deskphone" cols="4" dir="ltr" hideDetails="auto" :max-length="15" :counter="15" :rules="[phoneRule, $max_length(15)]" />
             <custom-text-field v-model="data.address" label="العنوان ومحل السكن" placeholder="المدينة - الحي - الشارع" icon="home-outline" cols="4" hideDetails="auto" :max-length="255" :counter="255" :rules="[$max_length(255)]" />
           </v-row>
         </div>
@@ -133,7 +133,7 @@
           <div class="panel-title"><v-icon size="16" color="primary">mdi-card-account-details-outline</v-icon><span>بيانات التسجيل والحساب</span></div>
           <v-row dense class="align-center">
             <auto-list v-model="data.registration_date" name="AcademicYear" placeholder="سنة التسجيل الأكاديمية" label="سنة التسجيل الأكاديمية" cols="4" :add="false" hideDetails="auto" :rules="[$required]" />
-            <custom-text-field v-model="data.plain_password" label="كلمة المرور الأولية (للمزامنة)" placeholder="كلمة مرور الحساب المبدئية" icon="lock-outline" cols="4" hideDetails="auto" />
+            <custom-text-field v-model="data.plain_password" label="كلمة المرور الأولية (للمزامنة)" placeholder="كلمة مرور الحساب المبدئية" icon="lock-outline" cols="4" hideDetails="auto" :max-length="50" :counter="50" :rules="[$max_length(50)]" />
             <custom-check-box v-model="data.is_active" label="تفعيل سجل الطالب في النظام" cols="4" hide-details />
           </v-row>
           <v-row dense class="mt-1">
@@ -173,6 +173,7 @@
 
 <script>
 import { createCascadeMixin } from '@/utils/cascadingForm';
+import { codeFormatRule, digitsOnlyRule, phoneRule } from '@/utils/screenFieldLimits';
 
 export default {
   name: 'AddStudents',
@@ -368,8 +369,11 @@ export default {
       }
       this.dialogOpen = false;
     },
+    digitsOnlyRule,
+    codeFormatRule,
+    phoneRule,
     buildRequest(ignoreDuplicationWarning = false) {
-      const payload = { ...this.data };
+      const payload = { ...this.data, governorate: this.selectedGovernorate ?? this.data?.governorate ?? null };
       if (payload.academic_number === '' || payload.academic_number === undefined) payload.academic_number = null;
       if (payload.birthdate === '' || payload.birthdate === undefined) payload.birthdate = null;
       if (ignoreDuplicationWarning) {

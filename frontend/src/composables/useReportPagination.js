@@ -1,7 +1,24 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 export function useReportPagination(defaultPageSize = 20) {
-  const loading = ref(false)
+  const initialPending = ref(true)
+  const hasLoadedOnce = ref(false)
+  const activeRequests = ref(0)
+  const loading = computed({
+    get: () => initialPending.value || activeRequests.value > 0,
+    set: (val) => {
+      initialPending.value = false
+      if (val) {
+        activeRequests.value += 1
+      } else {
+        activeRequests.value = Math.max(0, activeRequests.value - 1)
+        if (activeRequests.value === 0) {
+          hasLoadedOnce.value = true
+        }
+      }
+    },
+  })
+  const initialLoading = computed(() => !hasLoadedOnce.value && loading.value)
   const items = ref({
     results: [],
     count: 0,
@@ -79,6 +96,7 @@ export function useReportPagination(defaultPageSize = 20) {
 
   return {
     loading,
+    initialLoading,
     items,
     currentTableParams,
     extractParams,

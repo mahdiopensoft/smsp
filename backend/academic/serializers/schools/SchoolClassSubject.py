@@ -4,6 +4,7 @@ from django.utils.translation import gettext_lazy as _
 from academic.models.schools.SchoolClassSubject import SchoolClassSubject
 from academic.models.schools.SchoolSubject import SchoolSubject
 from academic.utils.sync_validators import strip_sync_unique_validators, validate_drf_unique_sync_field
+from academic.validators import validate_note_length, validate_strict_int
 from config.imports.viewmodel_core import DynamicFieldsModelSerializer
 
 
@@ -128,18 +129,60 @@ class SchoolClassSubjectSerializer(DynamicFieldsModelSerializer):
                     "school_subject": _("هذه المادة مضافة مسبقاً لمسار هذا الصف.")
                 })
 
-        min_score = attrs.get('min_score', getattr(self.instance, 'min_score', None))
-        max_score = attrs.get('max_score', getattr(self.instance, 'max_score', None))
-        if min_score is not None and max_score is not None and min_score > max_score:
+        if ct_id and subj_id:
+            qs_legacy = SchoolClassSubject.objects.filter(
+                class_track_id=ct_id,
+                subject_id=subj_id,
+                is_deleted=False,
+            )
+            if instance_id:
+                qs_legacy = qs_legacy.exclude(id=instance_id)
+            if qs_legacy.exists():
+                raise serializers.ValidationError({
+                    "subject": _("هذه المادة مضافة مسبقاً لمسار هذا الصف.")
+                })
+
+        raw_min = attrs.get('min_score') if 'min_score' in attrs else getattr(self.instance, 'min_score', None)
+        raw_max = attrs.get('max_score') if 'max_score' in attrs else getattr(self.instance, 'max_score', None)
+        try:
+            min_score = validate_strict_int(raw_min, label=_("درجة الرسوب"), min_value=0, max_value=500, allow_null=True)
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({"min_score": exc.detail})
+        try:
+            max_score = validate_strict_int(raw_max, label=_("الدرجة الكبرى"), min_value=1, max_value=500, allow_null=True)
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({"max_score": exc.detail})
+        if 'min_score' in attrs:
+            attrs['min_score'] = min_score
+        if 'max_score' in attrs:
+            attrs['max_score'] = max_score
+        if min_score is not None and max_score is not None and min_score >= max_score:
             raise serializers.ValidationError({
-                "min_score": _("الدرجة الصغرى يجب أن لا تتجاوز الدرجة الكبرى.")
+                "min_score": _("الدرجة الصغرى يجب أن تكون أقل من الدرجة الكبرى.")
             })
 
-        priority_weight = attrs.get('priority_weight', getattr(self.instance, 'priority_weight', 1))
-        if priority_weight is not None and priority_weight < 1:
-            raise serializers.ValidationError({
-                "priority_weight": _("وزن الأولوية يجب أن يكون 1 أو أكثر.")
-            })
+        raw_weight = attrs.get('priority_weight') if 'priority_weight' in attrs else getattr(self.instance, 'priority_weight', 1)
+        if raw_weight is not None:
+            try:
+                priority_weight = validate_strict_int(
+                    raw_weight, label=_("وزن الأولوية للرأفة"), min_value=1, max_value=100, allow_null=False
+                )
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({"priority_weight": exc.detail})
+            if 'priority_weight' in attrs:
+                attrs['priority_weight'] = priority_weight
+
+        if 'note' in attrs:
+            try:
+                attrs['note'] = validate_note_length(attrs.get('note'), label=_("الملاحظة"), max_length=250)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({"note": exc.detail})
+
+        if 'control_id' in attrs and attrs['control_id'] is not None:
+            try:
+                attrs['control_id'] = validate_strict_int(attrs['control_id'], label=_("معرف الكنترول"), min_value=1)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({"control_id": exc.detail})
 
         validate_drf_unique_sync_field(SchoolClassSubject, self.instance, attrs, 'control_id', _("معرف الكنترول مسجل مسبقاً لمادة مسار صف أخرى."))
         return attrs

@@ -9,7 +9,7 @@ from academic.utils.sync_validators import validate_unique_sync_field
 class SchoolSubject(BaseSyncModel):
     name_ar = models.CharField(max_length=150, verbose_name=_("اسم المادة (عربي)"))
     name_en = models.CharField(max_length=150, null=True, blank=True, verbose_name=_("اسم المادة (إنجليزي)"))
-    subject_code = models.CharField(max_length=50, null=True, blank=True, verbose_name=_("كود المادة الوزاري/المدرسي"))
+    subject_code = models.CharField(max_length=20, null=True, blank=True, verbose_name=_("كود المادة الوزاري/المدرسي"))
     is_ministerial = models.BooleanField(default=True, db_index=True, verbose_name=_("مادة وزارية"))
     is_detailed = models.BooleanField(default=True, db_index=True, verbose_name=_("تفصيلي (تُفصّل درجاته)"))
     subject_order = models.PositiveIntegerField(
@@ -19,7 +19,13 @@ class SchoolSubject(BaseSyncModel):
     )
     note = models.TextField(max_length=250, null=True, blank=True, verbose_name=_("الملاحظة"))
     is_active = models.BooleanField(default=True, verbose_name=_("مفعل"))
-    control_id = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("معرف الكنترول"))
+    control_id = models.BigIntegerField(
+        null=True,
+        blank=True,
+        db_index=True,
+        validators=[MinValueValidator(1)],
+        verbose_name=_("معرف الكنترول"),
+    )
 
     class Meta:
         db_table = 'schools_subject'
@@ -56,6 +62,8 @@ class SchoolSubject(BaseSyncModel):
 
     def clean(self):
         super().clean()
+        if isinstance(self.name_ar, str):
+            self.name_ar = self.name_ar.strip()
         if isinstance(self.subject_code, str):
             self.subject_code = self.subject_code.strip() or None
         if isinstance(self.name_en, str):
@@ -63,14 +71,20 @@ class SchoolSubject(BaseSyncModel):
         if isinstance(self.note, str):
             self.note = self.note.strip() or None
 
+        if not self.name_ar:
+            raise ValidationError({'name_ar': _("اسم المادة باللغة العربية مطلوب.")})
+        if self.note and len(self.note) > 250:
+            raise ValidationError({'note': _("الملاحظة يجب ألا تتجاوز 250 حرفاً.")})
+        if self.control_id is not None and self.control_id < 1:
+            raise ValidationError({'control_id': _("معرف الكنترول يجب أن يكون رقماً موجباً أكبر من الصفر.")})
+
         validate_unique_sync_field(self, 'control_id', _("معرف الكنترول مسجل مسبقاً لمادة أخرى."))
 
-        if self.name_ar and self.name_ar.strip():
-            qs_ar = SchoolSubject.objects.filter(name_ar__iexact=self.name_ar.strip(), is_deleted=False)
-            if self.pk:
-                qs_ar = qs_ar.exclude(pk=self.pk)
-            if qs_ar.exists():
-                raise ValidationError({'name_ar': _("اسم المادة باللغة العربية مسجل مسبقاً، يرجى إدخال اسم فريد.")})
+        qs_ar = SchoolSubject.objects.filter(name_ar__iexact=self.name_ar, is_deleted=False)
+        if self.pk:
+            qs_ar = qs_ar.exclude(pk=self.pk)
+        if qs_ar.exists():
+            raise ValidationError({'name_ar': _("اسم المادة باللغة العربية مسجل مسبقاً، يرجى إدخال اسم فريد.")})
 
         if self.name_en:
             qs_en = SchoolSubject.objects.filter(name_en__iexact=self.name_en, is_deleted=False)

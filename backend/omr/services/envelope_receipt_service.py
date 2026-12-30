@@ -341,17 +341,8 @@ def receive_exam_envelope(
     }
 
 
-COMPLETED_ENVELOPE_STATUSES = (
-    ExamPrintEnvelope.Status.PRINTED,
-    ExamPrintEnvelope.Status.VERIFIED_SEALED,
-    ExamPrintEnvelope.Status.DISPATCHED,
-    ExamPrintEnvelope.Status.RECEIVED_FOR_GRADING,
-    ExamPrintEnvelope.Status.SCANNING,
-    ExamPrintEnvelope.Status.SCANNED,
-    ExamPrintEnvelope.Status.GRADING,
-    ExamPrintEnvelope.Status.GRADED,
-    ExamPrintEnvelope.Status.GRADING_APPROVED,
-    ExamPrintEnvelope.Status.REVIEW_APPROVED,
+from exams.services.printing.print_governance_service import (
+    COMPLETED_PRINT_ENVELOPE_STATUSES as COMPLETED_ENVELOPE_STATUSES,
 )
 
 

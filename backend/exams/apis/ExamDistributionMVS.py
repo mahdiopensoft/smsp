@@ -1,3 +1,4 @@
+import logging
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -10,6 +11,8 @@ from exams.models.ExamDistribution import ExamDistribution
 from exams.models.ExamSchoolDispatchStatus import ExamSchoolDispatchStatus
 from exams.serializers.ExamDistribution import ExamDistributionSerializer, ExamSchoolDispatchStatusSerializer
 from OpenSoftCoreV41.common.models.Branch import Organization
+
+logger = logging.getLogger(__name__)
 
 class ExamDistributionMVS(AllMVS):
     """
@@ -78,8 +81,8 @@ class ExamDistributionMVS(AllMVS):
                 exam_obj = Exam.objects.filter(id=exam_id).first()
                 if exam_obj and getattr(exam_obj, 'institution_type', None):
                     inst_type = exam_obj.institution_type
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed resolving institution_type for exam %s: %s", exam_id, exc)
 
         from academic.utils.organization_helpers import filter_core_orgs_by_institution_type
         schools_qs = Organization.objects.filter(is_deleted=False, company_level__in=[50, 60])
@@ -526,24 +529,11 @@ class ExamDistributionMVS(AllMVS):
         if dist.status == ExamDistribution.Status.COMPLETED:
             return Response({"success": False, "message": "لا يمكن إلغاء مهمة توزيع مكتملة بالفعل"}, status=status.HTTP_400_BAD_REQUEST)
 
-        # بوابة الأمان العكسية: منع إلغاء التوزيع بعد بدء الطباعة الفعلية أو المسح الضوئي
-        from omr.models.OMRPrintOrder import OMRPrintOrder
-        if OMRPrintOrder.objects.filter(
-            exam=dist.exam,
-            is_deleted=False,
-            status__in=[OMRPrintOrder.Status.PRINTING, OMRPrintOrder.Status.COMPLETED]
-        ).exists():
-            return Response({
-                "success": False,
-                "message": "لا يمكن إلغاء مهمة التوزيع بعد بدء أو اكتمال طباعة الاختبار في المطبعة السرية."
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-        from omr.models.OMRSheetResult import OMRSheetResult
-        if OMRSheetResult.objects.filter(submission__exam=dist.exam, is_deleted=False).exists():
-            return Response({
-                "success": False,
-                "message": "لا يمكن إلغاء مهمة التوزيع بعد بدء المسح والتصحيح الضوئي لأوراق الطلاب."
-            }, status=status.HTTP_400_BAD_REQUEST)
+        # بوابة الأمان العكسية: منع إلغاء التوزيع بعد بدء الطباعة/المظاريف أو المسح والأرشفة
+        from exams.services.printing.print_governance_service import check_cancel_dispatch_guard
+        guard_err = check_cancel_dispatch_guard(dist.exam)
+        if guard_err:
+            return Response(guard_err, status=status.HTTP_400_BAD_REQUEST)
 
         reason = request.data.get('reason', '')
         dist.status = ExamDistribution.Status.CANCELLED
@@ -659,8 +649,8 @@ class ExamDistributionMVS(AllMVS):
                 for a in (rep.get("shared_auxiliary_assets") or []):
                     if isinstance(a, dict) and a.get("image"):
                         auxiliary_assets.append(a)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed collecting auxiliary assets for exam %s: %s", exam.id, exc)
 
         package_data = {
             "distribution_id": dist.id,
@@ -897,8 +887,8 @@ class ExamDistributionMVS(AllMVS):
                     for a in (rep.get("shared_auxiliary_assets") or []):
                         if isinstance(a, dict) and a.get("image"):
                             auxiliary_assets.append(a)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed collecting auxiliary assets for exam %s: %s", exam.id, exc)
 
             pkg = {
                 "distribution_id": dist.id,

@@ -62,6 +62,7 @@
 
 <script>
 import { createCascadeMixin } from '@/utils/cascadingForm';
+import { strictIntRangeRule } from '@/utils/screenFieldLimits';
 
 export default {
   name: 'AddLessons',
@@ -86,12 +87,11 @@ export default {
     },
     orderRules() {
       return [
-        (v) =>
-          v === null ||
-          v === undefined ||
-          v === '' ||
-          (Number(v) >= 1 && Number(v) <= 1000) ||
-          'ترتيب الدرس يجب أن يكون بين 1 و 1000.',
+        strictIntRangeRule({
+          min: 1,
+          max: 1000,
+          required: Boolean(this.data?.id),
+        }),
       ];
     },
     fieldsAttr() {
@@ -118,6 +118,11 @@ export default {
         },
         order: {
           null: true,
+          type: 'number',
+          min: 1,
+          max: 1000,
+          step: 1,
+          maxLength: 4,
           placeholder: 'تلقائي (آخر رقم متاح)',
           rules: this.orderRules,
         },

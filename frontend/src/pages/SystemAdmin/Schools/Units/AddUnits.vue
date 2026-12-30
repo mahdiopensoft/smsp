@@ -39,6 +39,7 @@
 
 <script>
 import { createCascadeMixin } from '@/utils/cascadingForm';
+import { strictIntRangeRule } from '@/utils/screenFieldLimits';
 
 export default {
   name: 'AddUnits',
@@ -53,19 +54,16 @@ export default {
     items: [Array, Object],
     getData: Function,
   },
-  data() {
-    return {
-      orderRules: [
-        (v) =>
-          v === null ||
-          v === undefined ||
-          v === '' ||
-          (Number(v) >= 1 && Number(v) <= 1000) ||
-          'ترتيب الوحدة يجب أن يكون بين 1 و 1000.',
-      ],
-    };
-  },
   computed: {
+    orderRules() {
+      return [
+        strictIntRangeRule({
+          min: 1,
+          max: 1000,
+          required: Boolean(this.data?.id),
+        }),
+      ];
+    },
     fieldsAttr() {
       return {
         school_subject: {
@@ -86,6 +84,11 @@ export default {
         },
         order: {
           null: true,
+          type: 'number',
+          min: 1,
+          max: 1000,
+          step: 1,
+          maxLength: 4,
           placeholder: 'تلقائي (آخر رقم متاح)',
           rules: this.orderRules,
         },

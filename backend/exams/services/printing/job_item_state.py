@@ -21,6 +21,7 @@ from exams.models.DirectPrintJobItem import DirectPrintJobItem
 from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
 from exams.models.StudentExamRegistration import StudentExamRegistration
 from exams.services.envelope_packing_service import serialize_envelope
+from exams.services.printing.print_governance_service import POST_SEAL_ENVELOPE_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +106,7 @@ def confirm_job_envelopes_printed(job: DirectPrintJob, user, *, site_key: Option
             elif track == DirectPrintJob.DocumentTrack.ENVELOPE_COVERS:
                 env.label_printed = True
             all_done = env.questions_printed and env.omr_printed and env.label_printed
-            if env.status not in (ExamPrintEnvelope.Status.VERIFIED_SEALED, ExamPrintEnvelope.Status.DISPATCHED):
+            if env.status not in POST_SEAL_ENVELOPE_STATUSES:
                 env.status = ExamPrintEnvelope.Status.PRINTED if all_done else ExamPrintEnvelope.Status.PRINTING
             env.printed_at = now
             if user and getattr(user, "is_authenticated", False):
@@ -128,18 +129,9 @@ def confirm_job_envelopes_printed(job: DirectPrintJob, user, *, site_key: Option
             "confirmed_at", "status",
         ])
 
-    bound_tpl = None
-    if track == DirectPrintJob.DocumentTrack.OMR_SHEETS and job.exam_id:
-        from omr.services.archive_gpu_persist import ensure_exam_template_for_print
-
-        bound_tpl = ensure_exam_template_for_print(job.exam, paper_layout=job.paper_layout)
-
-    return {
-        "confirmed_count": len(updated_envelopes),
-        "envelopes": updated_envelopes,
-        "omr_template_id": bound_tpl.id if bound_tpl else None,
-        "omr_template_name": bound_tpl.name if bound_tpl else "",
-    }
+    from omr.services.envelope_receipt_service import sync_print_order_from_envelopes
+    order_sync = sync_print_order_from_envelopes(job.exam)
+    return {"confirmed_count": len(updated_envelopes), "envelopes": updated_envelopes, "print_order_sync": order_sync}
 
 
 def delete_job_disk_artifacts(reference_code: str, artifact_rel_path: str = "") -> int:
