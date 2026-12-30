@@ -44,3 +44,20 @@ def run_direct_print_job_task(
         target_site_key=target_site_key,
     )
     return {"job_id": job_id, "task_id": self.request.id}
+
+
+@shared_task(
+    bind=True,
+    name="exams.run_exam_approval_job",
+    acks_late=True,
+    reject_on_worker_lost=True,
+    soft_time_limit=7200,
+    time_limit=7500,
+)
+def run_exam_approval_job_task(self, job_id: int) -> dict:
+    """Execute official exam approval, SHA-256 freezing, and high-scale COPY student seating."""
+    from exams.services.exam_approval_job_service import execute_exam_approval_job
+
+    logger.info("Celery worker started ExamApprovalJob id=%s (task_id=%s)", job_id, self.request.id)
+    result = execute_exam_approval_job(job_id)
+    return {"job_id": job_id, "task_id": self.request.id, "success": bool(result.get("success"))}

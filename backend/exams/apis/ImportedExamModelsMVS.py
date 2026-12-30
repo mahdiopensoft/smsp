@@ -776,6 +776,9 @@ class ImportedExamModelsMVS(AllMVS):
 
         if exam.is_approved:
             return Response({"success": False, "message": "الاختبار معتمد ومجمّد؛ لا يمكن إضافة نماذج جديدة بعد الاعتماد."}, status=status.HTTP_400_BAD_REQUEST)
+        from exams.services.exam_approval_job_service import check_active_approval_job_guard
+        if (lock_err := check_active_approval_job_guard(exam.id)):
+            return Response(lock_err, status=status.HTTP_409_CONFLICT)
         if getattr(exam, "creation_mode", "bank_generated") != "imported_models":
             return Response({"success": False, "message": "هذا الإجراء متاح فقط للاختبارات المستوردة كنماذج جاهزة."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -899,6 +902,9 @@ class ImportedExamModelsMVS(AllMVS):
 
         if exam.is_approved or version.key_status == ExamVersion.KeyStatus.FROZEN:
             return Response({"success": False, "message": "لا يمكن استبدال نموذج بعد اعتماد الاختبار وتجميد المفاتيح."}, status=status.HTTP_400_BAD_REQUEST)
+        from exams.services.exam_approval_job_service import check_active_approval_job_guard
+        if (lock_err := check_active_approval_job_guard(exam.id)):
+            return Response(lock_err, status=status.HTTP_409_CONFLICT)
 
         files = request.FILES.getlist("files") or ([request.FILES["file"]] if "file" in request.FILES else [])
         raw_rel_paths = request.POST.getlist("relative_paths")
@@ -940,6 +946,9 @@ class ImportedExamModelsMVS(AllMVS):
 
         if exam.is_approved or version.key_status == ExamVersion.KeyStatus.FROZEN:
             return Response({"success": False, "message": "لا يمكن حذف نموذج بعد اعتماد الاختبار وتجميد المفاتيح."}, status=status.HTTP_400_BAD_REQUEST)
+        from exams.services.exam_approval_job_service import check_active_approval_job_guard
+        if (lock_err := check_active_approval_job_guard(exam.id)):
+            return Response(lock_err, status=status.HTTP_409_CONFLICT)
 
         user = request.user if request.user.is_authenticated else None
         with transaction.atomic():
@@ -961,41 +970,8 @@ class ImportedExamModelsMVS(AllMVS):
 
     @action(detail=True, methods=["post"], url_path=r"rollback-batch/(?P<batch_id>\d+)")
     def rollback_batch(self, request, pk=None, batch_id=None):
-        """Safely rolls back an entire imported batch (before exam approval only)."""
-        try:
-            exam = Exam.objects.get(pk=pk, is_deleted=False)
-            batch = ExamModelImportBatch.objects.get(pk=batch_id, exam=exam, is_deleted=False)
-        except (Exam.DoesNotExist, ExamModelImportBatch.DoesNotExist):
-            return Response({"success": False, "message": "الاختبار أو الدفعة غير موجودة."}, status=status.HTTP_404_NOT_FOUND)
+        """Safely rolls back an entire imported batch (blocked during/after approval)."""
+        from exams.services.import_batch_rollback_service import rollback_imported_models_batch
 
-        if exam.is_approved:
-            return Response({"success": False, "message": "لا يمكن التراجع عن دفعة بعد اعتماد الاختبار وتجميد المفاتيح."}, status=status.HTTP_400_BAD_REQUEST)
-        if batch.status == ExamModelImportBatch.StatusChoices.ROLLED_BACK:
-            return Response({"success": False, "message": "تم التراجع عن هذه الدفعة مسبقاً."}, status=status.HTTP_400_BAD_REQUEST)
-
-        user = request.user if request.user.is_authenticated else None
-        with transaction.atomic():
-            versions_qs = ExamVersion.objects.filter(exam=exam, import_batch=batch, is_deleted=False)
-            version_ids = list(versions_qs.values_list("id", flat=True))
-            q_ids = list(ExamQuestionOrder.objects.filter(examVersion_id__in=version_ids, is_deleted=False).values_list("question_id", flat=True))
-
-            ExamQuestionOrder.objects.filter(examVersion_id__in=version_ids, is_deleted=False).update(is_deleted=True)
-            Question.objects.filter(id__in=q_ids, source_origin=Question.SourceOriginChoices.IMPORTED_MODEL).update(is_deleted=True)
-            versions_qs.update(is_deleted=True)
-
-            batch.status = ExamModelImportBatch.StatusChoices.ROLLED_BACK
-            batch.save(update_fields=["status"])
-
-            AuditLog.objects.create(
-                user=user,
-                action=AuditLog.ActionChoices.DELETE,
-                resource_type="ExamModelImportBatch",
-                resource_id=str(batch.id),
-                description=f"التراجع عن دفعة النماذج #{batch.id} ({len(version_ids)} نموذجاً) من مسودة الاختبار '{exam.title}'.",
-            )
-
-        return Response({
-            "success": True,
-            "removed_models_count": len(version_ids),
-            "message": f"تم التراجع عن الدفعة #{batch.id} وحذف ({len(version_ids)}) نموذجاً بنجاح.",
-        })
+        payload, status_code = rollback_imported_models_batch(int(pk), int(batch_id), user=request.user)
+        return Response(payload, status=status_code)

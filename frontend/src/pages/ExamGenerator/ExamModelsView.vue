@@ -142,8 +142,9 @@
               />
             </template>
 
-            <!-- Exam Selector -->
+            <!-- Exam Selector (shown only after narrowing by subject/course so thousands of exams aren't loaded upfront) -->
             <auto-list
+              v-if="canSelectExam"
               v-model="selectedExamId"
               name="Exam"
               :param="examFilterParam"
@@ -214,7 +215,7 @@
           icon="mdi-information-outline"
           class="mb-4 rounded-xl text-body-2"
         >
-          حدّد <strong>نوع المؤسسة التعليمية</strong> واختر <strong>الاختبار</strong> ثم اضغط <strong>«فلترة»</strong> لعرض وإدارة نماذجه.
+          حدّد <strong>نوع المؤسسة التعليمية</strong> ومعايير الفلترة (المرحلة والصف والمادة) ثم اختر <strong>الاختبار</strong> واضغط <strong>«فلترة»</strong> لعرض وإدارة نماذجه.
         </v-alert>
         <div class="main-card rounded-2xl overflow-hidden">
           <custom-data-table
@@ -251,7 +252,7 @@
             icon="mdi-file-excel-box"
             color="teal-darken-1"
             variant="flat"
-            v-if="isImportedModels"
+            v-if="isImportedModels && !isApprovalLocked"
             class="font-weight-bold px-4 text-white"
             :click="goToAppendModels"
           />
@@ -356,7 +357,7 @@
             <template v-if="!exam.is_approved" #header-actions>
               <div class="d-flex align-center gap-2 flex-wrap">
                 <custom-btn
-                  v-if="isImportedModels"
+                  v-if="isImportedModels && !isApprovalLocked"
                   type="show"
                   label="إضافة نماذج"
                   icon="mdi-file-excel-box"
@@ -367,11 +368,10 @@
                 />
                 <custom-btn
                   type="add"
-                  label="اعتماد وتسكين الطلاب"
-                  icon="mdi-check-decagram"
+                  :label="activeApprovalJob?.is_active ? `متابعة التسكين (${activeApprovalJob.progress_percent || 0}%)` : 'اعتماد وتسكين الطلاب'"
+                  :icon="activeApprovalJob?.is_active ? 'mdi-progress-clock' : 'mdi-check-decagram'"
                   color="primary"
                   class="font-weight-bold"
-                  :loading="approvingExam"
                   :click="() => approveConfirmDialog = true"
                 />
               </div>
@@ -451,7 +451,7 @@
               <h3 class="text-subtitle-2 font-weight-black mb-0">سجل دفعات الاستيراد</h3>
             </div>
             <span class="text-caption text-medium-emphasis">
-              يمكن التراجع عن أي دفعة قبل اعتماد الاختبار
+              {{ activeApprovalJob?.is_active ? 'مقفل مؤقتاً أثناء تنفيذ الاعتماد والتسكين في الخلفية' : 'يمكن التراجع عن أي دفعة قبل اعتماد الاختبار' }}
             </span>
           </div>
 
@@ -466,8 +466,8 @@
             :restore="false"
             :showSelect="false"
             :editItem="false"
-            :actions="!exam.is_approved"
-            :actionList="(batch) => (!exam.is_approved && batch.status === 'committed') ? [
+            :actions="!isApprovalLocked"
+            :actionList="(batch) => (!isApprovalLocked && batch.status === 'committed') ? [
               { title_ar: 'التراجع عن الدفعة', title_en: 'Rollback Batch', click: () => openRollbackBatchDialog(batch) }
             ] : []"
           >
@@ -507,7 +507,7 @@
               <template v-else-if="key === 'actions'">
                 <div class="d-flex align-center justify-center">
                   <custom-btn
-                    v-if="!exam.is_approved && item.status === 'committed'"
+                    v-if="!isApprovalLocked && item.status === 'committed'"
                     type="show"
                     label="تراجع"
                     icon="mdi-close"
@@ -982,34 +982,13 @@
       />
     </CustomDialog>
 
-    <!-- Approve, Seat & Freeze Confirmation Dialog -->
-    <v-dialog v-model="approveConfirmDialog" max-width="540">
-      <v-card rounded="xl" class="pa-5">
-        <div class="d-flex align-center gap-3 mb-3">
-          <v-avatar size="40" color="success" variant="tonal" rounded="lg">
-            <v-icon size="22" color="success">mdi-check-decagram</v-icon>
-          </v-avatar>
-          <div>
-            <div class="text-subtitle-1 font-weight-black">اعتماد الاختبار وتسكين الطلاب</div>
-            <div class="text-caption text-medium-emphasis">تسكين الطلاب على النماذج وتجميد مفاتيح الإجابة (SHA-256)</div>
-          </div>
-        </div>
-        <p class="text-body-2 mb-3">
-          هل أنت متأكد من اعتماد اختبار <strong>{{ exam?.title }}</strong> وتسكين الطلاب بالتناوب على جميع نماذجه ({{ exam?.versions?.length || 0 }} نموذجاً)؟
-        </p>
-        <v-alert type="info" variant="tonal" density="compact" class="rounded-xl text-caption mb-4">
-          <ul class="ps-4 mb-0">
-            <li>حصر وتسكين الطلاب النشطين وفق الصف/المسار والنطاق الجغرافي (لا يتم الاعتماد دون وجود طلاب للتسكين).</li>
-            <li>توزيع النماذج دورياً بالتسلسل وتوليد أرقام الجلوس والأرقام السرية.</li>
-            <li>تجميد مفاتيح الإجابة ببصمة SHA-256 وقفل النماذج والأسئلة ضد أي تعديل أو حذف إلا بعد إلغاء الاعتماد.</li>
-          </ul>
-        </v-alert>
-        <div class="d-flex align-center justify-end gap-2 pt-2 border-t">
-          <custom-btn type="cancel" label="إلغاء" variant="text" class="font-weight-bold" :click="() => approveConfirmDialog = false" />
-          <custom-btn type="add" label="تأكيد الاعتماد وتسكين الطلاب" color="success" :loading="approvingExam" class="font-weight-bold" :click="performApproveExam" />
-        </div>
-      </v-card>
-    </v-dialog>
+    <!-- Async Celery Approve, Seat & Freeze Progress Dialog -->
+    <ExamApproveSeatingDialog
+      v-model="approveConfirmDialog"
+      :exam="exam"
+      @approved="onExamApprovedByJob"
+      @job-updated="onApprovalJobUpdated"
+    />
 
     <!-- Rollback Batch Confirmation Dialog -->
     <v-dialog v-model="rollbackBatchDialog" max-width="480">
@@ -1084,12 +1063,14 @@
 
 <script>
 import { examsService } from '@/services/examsService'
+import { examApprovalJobService } from '@/services/examApprovalJobService'
 import { cleanRelativePath, triggerWebkitDirectoryInput } from '@/utils/directoryPicker'
 import { parseScientificMarkup, ensureKaTeXLoaded } from '@/utils/scientificRenderer'
 import settings from '../../../settings'
 import ExamPrintQuestionsView from './ExamPrintQuestionsView.vue'
 import ExamPrintKeyView from './ExamPrintKeyView.vue'
 import ExamPrintSheetsView from './ExamPrintSheetsView.vue'
+import ExamApproveSeatingDialog from './components/ExamApproveSeatingDialog.vue'
 
 export default {
   name: 'ExamModelsView',
@@ -1097,6 +1078,7 @@ export default {
     ExamPrintQuestionsView,
     ExamPrintKeyView,
     ExamPrintSheetsView,
+    ExamApproveSeatingDialog,
   },
 
   data() {
@@ -1152,7 +1134,7 @@ export default {
 
       // Approve & Freeze state
       approveConfirmDialog: false,
-      approvingExam: false,
+      activeApprovalJob: null,
 
       // Rollback Batch state
       rollbackBatchDialog: false,
@@ -1195,6 +1177,10 @@ export default {
         { title: 'الأسئلة', key: 'total_questions_count', align: 'center', sortable: false },
         { title: 'الحالة', key: 'status', align: 'center', sortable: false },
       ]
+    },
+
+    isApprovalLocked() {
+      return Boolean(this.exam?.is_approved || this.activeApprovalJob?.is_active)
     },
 
     importBatchesTableItems() {
@@ -1371,6 +1357,13 @@ export default {
       return (this.exam?.versions || []).filter(v => v.key_status === 'FROZEN').length
     },
 
+    canSelectExam() {
+      if (this.filterInstitutionType === 'school') return Boolean(this.filterSubject)
+      if (this.filterInstitutionType === 'university') return Boolean(this.filterSemesterSubject)
+      if (this.filterInstitutionType === 'institute') return Boolean(this.filterInstituteSubject)
+      return false
+    },
+
     examFilterParam() {
       const p = {}
       if (this.filterInstitutionType && this.filterInstitutionType !== 'all') {
@@ -1417,6 +1410,10 @@ export default {
 
   async created() {
     await this.loadData()
+  },
+
+  beforeUnmount() {
+    if (this._approvalBgTimer) clearInterval(this._approvalBgTimer)
   },
 
   mounted() {
@@ -1496,7 +1493,7 @@ export default {
         { title_ar: 'معاينة مفتاح الإجابة', title_en: 'Preview Answer Key', click: () => this.openPrintKeyDialog(item) },
         { title_ar: 'معاينة أوراق OMR', title_en: 'Preview OMR Sheet', click: () => this.openPrintSheetsDialog(item) },
       ]
-      if (!this.exam?.is_approved) {
+      if (!this.isApprovalLocked) {
         if (this.isImportedModels) {
           actions.push({
             title_ar: 'استبدال النموذج (ملف Excel / ZIP)',
@@ -1713,29 +1710,65 @@ export default {
       await this.submitReplaceFormData(fd, this.targetReplaceVersion)
     },
 
-    // ── APPROVE & FREEZE SHA-256 ─────────────────────
-    async performApproveExam() {
-      if (!this.exam?.id) return
-      this.approvingExam = true
+    // ── APPROVE & FREEZE SHA-256 (CELERY BACKGROUND) ─
+    stopApprovalBgPoll() {
+      if (this._approvalBgTimer) {
+        clearInterval(this._approvalBgTimer)
+        this._approvalBgTimer = null
+      }
+    },
+
+    syncApprovalBgPoll() {
+      if (this.activeApprovalJob?.is_active && this.exam?.id && !this.exam?.is_approved) {
+        if (!this._approvalBgTimer) {
+          this._approvalBgTimer = setInterval(() => {
+            if (!this.approveConfirmDialog && this.exam?.id) this.checkActiveApprovalJob(this.exam.id)
+          }, 3000)
+        }
+      } else {
+        this.stopApprovalBgPoll()
+      }
+    },
+
+    onApprovalJobUpdated({ job }) {
+      this.activeApprovalJob = job?.is_active ? job : null
+      this.syncApprovalBgPoll()
+    },
+
+    async onExamApprovedByJob() {
+      this.activeApprovalJob = null
+      this.stopApprovalBgPoll()
+      await this.refreshExamDetails()
+    },
+
+    async checkActiveApprovalJob(examId) {
+      if (!examId || this.exam?.is_approved) {
+        this.activeApprovalJob = null
+        this.stopApprovalBgPoll()
+        return
+      }
       try {
-        const res = await examsService.approveExam(this.exam.id)
-        await this.refreshExamDetails()
-        this.approveConfirmDialog = false
-        if (this.$alert) {
-          this.$alert('success', { message: res?.message || `تم اعتماد الاختبار وتسكين (${res?.studentsCount || 0}) طالب وتجميد المفاتيح بـ SHA-256 بنجاح` })
+        const res = await examApprovalJobService.getStatus(examId, { includeEligible: false })
+        this.activeApprovalJob = res?.active_job || null
+        if (res?.is_approved && !this.exam?.is_approved) {
+          this.stopApprovalBgPoll()
+          await this.refreshExamDetails()
+          return
         }
+        this.syncApprovalBgPoll()
       } catch (err) {
-        const msg = err?.response?.data?.message || err?.response?.data?.error || err?.response?.data?.detail || 'فشل اعتماد الاختبار'
-        if (this.$alert) {
-          this.$alert('errorData', { message: msg })
-        }
-      } finally {
-        this.approvingExam = false
+        console.warn('تعذر التحقق من مهمة الاعتماد الخلفية:', err)
       }
     },
 
     // ── ROLLBACK IMPORT BATCH ────────────────────────
     openRollbackBatchDialog(batch) {
+      if (this.isApprovalLocked) {
+        if (this.$alert) {
+          this.$alert('warning', { message: 'لا يمكن التراجع عن الدفعة أثناء تنفيذ مهمة الاعتماد أو بعد اكتمالها.' })
+        }
+        return
+      }
       this.targetBatch = batch
       this.rollbackBatchDialog = true
     },
@@ -1745,8 +1778,19 @@ export default {
       this.rollbackLoading = true
       try {
         const res = await examsService.rollbackReadyModelsBatch(this.exam.id, this.targetBatch.id)
-        await this.refreshExamDetails()
         this.rollbackBatchDialog = false
+        if (res?.exam_deleted) {
+          this.activeApprovalJob = null
+          this.stopApprovalBgPoll()
+          this.exam = null
+          this.selectedExamId = null
+          const q = { ...this.$route.query }
+          delete q.examId
+          delete q.id
+          this.$router.replace({ query: q }).catch(() => {})
+        } else {
+          await this.refreshExamDetails()
+        }
         if (this.$alert) {
           this.$alert('success', { message: res?.message || 'تم التراجع عن الدفعة وحذف نماذجها بنجاح' })
         }
@@ -1876,6 +1920,7 @@ export default {
         if (this.$refs.modelsTableRef?.resetPagination) {
           this.$refs.modelsTableRef.resetPagination()
         }
+        this.checkActiveApprovalJob(examId)
       } catch (err) {
         console.error('فشل تحميل بيانات النماذج:', err)
         this.error = 'فشل تحميل بيانات الاختبار. تأكد من صحة الرابط وأن الاختبار موجود.'

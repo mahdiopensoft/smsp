@@ -387,6 +387,28 @@ class ExamArchiveMVS(AllMVS):
             "studentsCount": registered_count,
         })
 
+    @action(detail=True, methods=['post'], url_path='start-approval-job')
+    def start_approval_job(self, request, pk=None):
+        """Launch asynchronous Celery approval, SHA-256 freezing & COPY seating job."""
+        exam = Exam.objects.filter(pk=pk, is_deleted=False).first()
+        if not exam:
+            return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
+        from exams.services.exam_approval_job_service import start_exam_approval_job
+
+        payload, code = start_exam_approval_job(exam, user=request.user)
+        return Response(payload, status=code)
+
+    @action(detail=True, methods=['get'], url_path='approval-job-status')
+    def approval_job_status(self, request, pk=None):
+        """Fetch live Celery approval/seating job progress + pre-flight eligible student count."""
+        exam = Exam.objects.filter(pk=pk, is_deleted=False).first()
+        if not exam:
+            return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
+        from exams.services.exam_approval_job_service import get_approval_status_payload
+
+        include_eligible = str(request.query_params.get('include_eligible', 'true')).lower() not in ('0', 'false', 'no')
+        return Response(get_approval_status_payload(exam, include_eligible_count=include_eligible))
+
     @action(detail=True, methods=['get'], url_path='load-for-edit')
     def load_for_edit(self, request, pk=None):
         """Proxy to ExamCreateMVS.load_for_edit to provide unified access."""
@@ -407,6 +429,16 @@ class ExamArchiveMVS(AllMVS):
             return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
 
         force = bool(request.data.get('force', False))
+
+        from exams.models.ExamApprovalJob import ExamApprovalJob
+        if ExamApprovalJob.objects.filter(
+            exam=exam, is_deleted=False, status__in=ExamApprovalJob.ACTIVE_STATUSES
+        ).exists():
+            return Response({
+                "success": False,
+                "code": "APPROVAL_JOB_RUNNING",
+                "message": "توجد مهمة اعتماد وتسكين جارية حالياً في الخلفية؛ يُرجى الانتظار حتى اكتمالها.",
+            }, status=status.HTTP_409_CONFLICT)
 
         from exams.services.printing.print_governance_service import check_exam_unapprove_guard
         guard_err = check_exam_unapprove_guard(exam, force=force)
