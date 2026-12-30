@@ -20,6 +20,7 @@ CLOSED_SCAN_STATUSES = (
     ExamPrintEnvelope.Status.GRADING,
     ExamPrintEnvelope.Status.GRADED,
     ExamPrintEnvelope.Status.GRADING_APPROVED,
+    ExamPrintEnvelope.Status.REVIEW_APPROVED,
 )
 
 

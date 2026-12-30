@@ -12,24 +12,17 @@
       <div class="switch-bar-slot">
         <v-progress-linear :active="switching" :indeterminate="switching" color="primary" height="3" rounded />
       </div>
-      <!-- شريط علوي مختصر ومنظّم -->
-      <div class="d-flex flex-wrap align-center gap-3 rounded-xl border bg-surface px-3 py-2 mb-3 text-caption">
-        <div>جلوس: <span class="font-mono font-weight-medium text-body-2 text-primary">{{ data.seat_number }}</span></div>
-        <span class="text-disabled">|</span>
-        <div>النموذج: <span class="font-mono font-weight-medium">{{ data.model_code || '—' }}</span></div>
-        <span class="text-disabled">|</span>
-        <div>الدرجة: <span class="font-mono font-weight-medium text-body-2 text-primary">{{ data.total_score ?? '—' }} من {{ maxScore }}</span></div>
-        <v-chip size="small" :color="sheetStatusChip.color" variant="tonal" label class="font-weight-medium">
-          <span :style="sheetStatusChip.color === 'deep-orange-darken-2' ? 'color: #111827;' : ''">{{ sheetStatusChip.label }}</span>
-        </v-chip>
-        <v-spacer />
-        <div v-if="hasPrev || hasNext" class="d-flex align-center gap-2">
-          <custom-btn type="prev" variant="outlined" color="primary" label="السابقة" :disabled="!hasPrev" :click="() => $emit('prev')" />
-          <span v-if="positionLabel" class="font-mono text-caption font-weight-medium text-medium-emphasis px-1">{{ positionLabel }}</span>
-          <custom-btn type="next" variant="outlined" color="primary" label="التالية" :disabled="!hasNext" :click="() => $emit('next')" />
+      <!-- شريط علوي ثابت الارتفاع (صفر اهتزاز عند الاعتماد أو التنقل) -->
+      <div class="d-flex align-center justify-space-between gap-2 rounded-xl border px-3 py-2 mb-2 text-caption review-topbar" :class="isBlankSheet && data.status !== 'reviewed' ? 'bg-amber-lighten-5 border-warning' : 'bg-surface'">
+        <div class="d-flex align-center gap-3 flex-wrap">
+          <div>جلوس: <span class="font-mono font-weight-medium text-body-2 text-primary">{{ data.seat_number }}</span></div><span class="text-disabled">|</span>
+          <div>النموذج: <span class="font-mono font-weight-medium">{{ data.model_code || '—' }}</span></div><span class="text-disabled">|</span>
+          <div>الدرجة: <span class="font-mono font-weight-medium text-body-2 text-primary">{{ data.total_score ?? '—' }} من {{ maxScore }}</span></div>
+          <v-chip size="small" :color="sheetStatusChip.color" variant="tonal" label class="font-weight-medium"><span :style="sheetStatusChip.color === 'deep-orange-darken-2' ? 'color: #111827;' : ''">{{ sheetStatusChip.label }}</span></v-chip>
+          <span v-if="isBlankSheet && data.status !== 'reviewed'" style="color: #111827;" class="font-weight-medium">— ورقة غير مظلّلة بالكامل (0 إجابة)، راجع الصورة قبل الاعتماد</span>
         </div>
+        <span v-if="positionLabel" class="font-mono text-caption font-weight-medium text-medium-emphasis px-1 flex-shrink-0">{{ positionLabel }}</span>
       </div>
-
       <!-- تقسيم نظيف إلى نصفين: يمين (الأسئلة / سجل التدقيق) + يسار (الورقة الممسوحة دائماً ظاهرة) -->
       <v-row dense class="flex-grow-1 review-split">
         <v-col cols="12" lg="6" class="d-flex flex-column">
@@ -132,21 +125,26 @@
     </div>
 
     <template #actions>
-      <div dir="rtl" class="d-flex align-center justify-space-between flex-wrap gap-3 w-100 review-footer-bar">
+      <div dir="rtl" class="d-flex align-center justify-space-between flex-wrap gap-2 w-100 review-footer-bar">
         <div v-if="data && needsSheetReview" class="d-flex align-center gap-3 flex-wrap">
-          <custom-check-box
-            v-model="confirmChecked"
-            color="success"
-            :label="isBlankSheet && reviewCount === 0 ? 'أقرّ بفحص الورقة الفارغة بالكامل وأوافق على اعتماد نتيجتها (0).' : 'أقرّ بفحص الأسئلة المعلّقة وأوافق على اعتماد نتيجة الورقة.'"
-            :hide-details="true"
-          />
-          <custom-btn type="add" color="success" icon="mdi-check-all" label="اعتماد مراجعة الورقة بالكامل" :disabled="!confirmChecked || saving" :loading="saving" :click="confirmWholeSheet" />
+          <custom-check-box v-model="confirmChecked" color="success" :label="isBlankSheet && reviewCount === 0 ? 'أقرّ بفحص الورقة غير المظلّلة (0).' : 'أقرّ بفحص الأسئلة المعلّقة.'" :hide-details="true" class="flex-shrink-0" />
+          <div class="d-flex align-center gap-2 flex-shrink-0">
+            <custom-btn v-if="hasNext" type="add" color="success" variant="flat" icon="mdi-check-all" label="اعتماد وانتقال للتالية" :disabled="!confirmChecked || saving" :loading="saving" :click="() => confirmWholeSheet(true)" />
+            <custom-btn type="add" :variant="hasNext ? 'tonal' : 'flat'" :color="hasNext ? 'primary' : 'success'" icon="mdi-check" :label="hasNext ? 'اعتماد فقط' : 'اعتماد مراجعة الورقة بالكامل'" :disabled="!confirmChecked || saving" :loading="saving" :click="() => confirmWholeSheet(false)" />
+          </div>
         </div>
         <span v-else-if="data" class="text-caption text-success font-weight-medium">
-          {{ isBlankSheet ? 'تم فحص واعتماد هذه الورقة الفارغة.' : 'لا توجد أسئلة معلّقة في هذه الورقة.' }}
+          <v-icon start size="15">mdi-check-decagram</v-icon>{{ isBlankSheet ? 'تم فحص واعتماد هذه الورقة غير المظلّلة.' : 'لا توجد أسئلة معلّقة في هذه الورقة.' }}
         </span>
         <span v-else />
-        <custom-btn type="cancel" variant="outlined" label="إغلاق" :click="() => $emit('update:modelValue', false)" />
+        <div class="d-flex align-center gap-2">
+          <template v-if="hasPrev || hasNext">
+            <custom-btn type="prev" variant="outlined" color="primary" label="السابقة" :disabled="!hasPrev || saving" :click="() => $emit('prev')" />
+            <span v-if="positionLabel" class="font-mono text-caption font-weight-medium text-medium-emphasis px-1">{{ positionLabel }}</span>
+            <custom-btn type="next" variant="outlined" color="primary" label="التالية" :disabled="!hasNext || saving" :click="() => $emit('next')" />
+          </template>
+          <custom-btn type="cancel" variant="outlined" label="إغلاق" :click="() => $emit('update:modelValue', false)" />
+        </div>
       </div>
     </template>
   </custom-dialog>
@@ -181,6 +179,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'updated', 'prev', 'next'])
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
+const showSnack = (type, payload) => (instance?.appContext?.config?.globalProperties?.$snack || showAlert)(type, payload)
 
 const loading = ref(false); const switching = ref(false); const saving = ref(false); const data = ref(null); const auditLogs = ref([])
 let loadSeq = 0
@@ -320,48 +319,58 @@ const loadAll = async () => {
     const nextUrl = iResp?.data ? URL.createObjectURL(new Blob([iResp.data])) : ''
     await preloadImage(nextUrl)
     if (seq !== loadSeq) { if (nextUrl) URL.revokeObjectURL(nextUrl); return }
-    revokeImgs()
-    if (fetchMode === 'annotated') annUrl.value = nextUrl
-    else origUrl.value = nextUrl
-    data.value = dResp.data
-    auditLogs.value = aResp.data?.results || []
-    page.value = 1
-    search.value = ''
+    revokeImgs(); if (fetchMode === 'annotated') annUrl.value = nextUrl; else origUrl.value = nextUrl
+    data.value = dResp.data; auditLogs.value = aResp.data?.results || []; page.value = 1; search.value = ''
     qFilter.value = questions.value.some((q) => q.needs_review) ? 'review' : 'all'
   } catch (err) {
     if (seq === loadSeq) showAlert('errorData', { message: err?.response?.data?.message || 'تعذر تحميل بيانات الورقة.' })
-  } finally {
-    if (seq === loadSeq) { loading.value = false; switching.value = false }
-  }
+  } finally { if (seq === loadSeq) { loading.value = false; switching.value = false } }
 }
 const openResolve = (q) => {
   const validSingle = ['1', '2', '3', '4', 'صح', 'خطأ'].includes(String(q.marked_choice || '')) && q.bubble_state !== 'multiple'
-  resolveTarget.value = q
-  resolveChoice.value = validSingle ? String(q.marked_choice) : 'EMPTY'
-  resolveReason.value = q.bubble_state === 'multiple' ? 'MULTIPLE_RESOLVED' : 'OTHER'
-  resolveNote.value = ''
-  resolveOpen.value = true
+  resolveTarget.value = q; resolveChoice.value = validSingle ? String(q.marked_choice) : 'EMPTY'
+  resolveReason.value = q.bubble_state === 'multiple' ? 'MULTIPLE_RESOLVED' : 'OTHER'; resolveNote.value = ''; resolveOpen.value = true
+}
+const loadMetaOnly = async (refreshAnnotated = false) => {
+  if (!props.submissionId) return
+  const targetId = props.submissionId
+  try {
+    const reqs = [
+      api.get('/api/omr/archive-grading/submission-details/', { params: { submission_id: targetId } }),
+      api.get('/api/omr/archive-review/audit-logs/', { params: { submission_id: targetId } }),
+    ]
+    if (refreshAnnotated && imgMode.value === 'annotated') {
+      reqs.push(api.get('/api/omr/archive-grading/annotated-preview/', { params: { submission_id: targetId }, responseType: 'blob' }).catch(() => null))
+    }
+    const [dResp, aResp, iResp] = await Promise.all(reqs)
+    if (targetId !== props.submissionId) return
+    if (iResp?.data) {
+      const nextUrl = URL.createObjectURL(new Blob([iResp.data]))
+      await preloadImage(nextUrl)
+      if (targetId === props.submissionId) { if (annUrl.value) URL.revokeObjectURL(annUrl.value); annUrl.value = nextUrl }
+      else URL.revokeObjectURL(nextUrl)
+    }
+    data.value = dResp.data; auditLogs.value = aResp.data?.results || []; confirmChecked.value = false
+  } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر تحديث بيانات الورقة.' }) }
 }
 const submitResolve = async () => {
   if (!resolveTarget.value) return
   saving.value = true
   try {
     const resp = await api.post('/api/omr/archive-review/resolve-question/', { submission_id: props.submissionId, question_number: resolveTarget.value.question_number, final_choice: resolveChoice.value, reason_code: resolveReason.value, reason_text: resolveNote.value })
-    showAlert('successData', { message: resp.data?.message || 'تم حفظ القرار.' })
-    resolveOpen.value = false; await loadAll(); emit('updated')
+    showSnack('success', { message: resp.data?.message || 'تم حفظ القرار.' })
+    resolveOpen.value = false; await loadMetaOnly(true); emit('updated', { submissionId: props.submissionId, status: data.value?.status })
   } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر حفظ القرار.' }) } finally { saving.value = false }
 }
-const confirmWholeSheet = async () => {
+const confirmWholeSheet = async (goNext = false) => {
   saving.value = true
   try {
     const isBlankOnly = isBlankSheet.value && reviewCount.value === 0
-    const resp = await api.post('/api/omr/archive-review/confirm-sheet/', {
-      submission_id: props.submissionId,
-      reason_code: isBlankOnly ? 'BLANK_CONFIRMED' : 'OTHER',
-      reason_text: isBlankOnly ? 'تأكيد واعتماد ورقة فارغة بالكامل (0 إجابة) بعد الفحص البشري' : 'تأكيد مراجعة الورقة واعتماد نتيجتها الحالية',
-    })
-    showAlert('successData', { message: resp.data?.message || 'تم اعتماد الورقة.' })
-    await loadAll(); emit('updated')
+    const resp = await api.post('/api/omr/archive-review/confirm-sheet/', { submission_id: props.submissionId, reason_code: isBlankOnly ? 'BLANK_CONFIRMED' : 'OTHER', reason_text: isBlankOnly ? 'تأكيد واعتماد ورقة فارغة بالكامل (0 إجابة) بعد الفحص البشري' : 'تأكيد مراجعة الورقة واعتماد نتيجتها الحالية' })
+    showSnack('success', { message: resp.data?.message || 'تم اعتماد الورقة.' })
+    emit('updated', { submissionId: props.submissionId, status: 'reviewed' })
+    if (goNext && props.hasNext) emit('next')
+    else await loadMetaOnly(false)
   } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر اعتماد الورقة.' }) } finally { saving.value = false }
 }
 
@@ -374,9 +383,10 @@ onBeforeUnmount(revokeImgs)
 <style scoped>
 .review-shell { height: 100%; min-height: 0; }
 .switch-bar-slot { height: 3px; flex: 0 0 3px; margin-bottom: 8px; overflow: hidden; }
-.review-footer-bar { min-height: 40px; }
+.review-topbar { min-height: 44px; flex: 0 0 auto; }
+.review-footer-bar { min-height: 44px; flex: 0 0 auto; }
 .review-split { min-height: 0; }
-.pane-card { min-height: 540px; max-height: 70vh; }
+.pane-card { height: 68vh; min-height: 500px; max-height: 68vh; }
 .pane-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .sheet-canvas { background: #f8fafc; }
 .pane-tabs :deep(.v-tab) { font-size: 0.8rem; min-width: auto; padding: 0 12px; }

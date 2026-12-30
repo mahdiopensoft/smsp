@@ -235,6 +235,7 @@ const props = defineProps({
 const emit = defineEmits(['updated', 'clear-filter'])
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
+const showSnack = (type, payload) => (instance?.appContext?.config?.globalProperties?.$snack || showAlert)(type, payload)
 
 const onlyArchived = computed(() => props.expandMode === 'archived')
 const displayedGovernorates = computed(() => {
@@ -333,7 +334,7 @@ const activeEnvRemaining = computed(() => Math.max(0, Number(activeEnv.value?.ex
 const canCloseActiveEnv = computed(() => Boolean(activeEnv.value) && activeEnvRemaining.value === 0 && Number(activeEnv.value?.quarantine_pending || 0) === 0)
 const diskDialog = ref(false); const openDiskTree = () => { if (props.examId) diskDialog.value = true }
 
-const envStatusColor = (st) => (st === 'scanned' ? 'success' : st === 'scanning' ? 'info' : st === 'received_for_grading' ? 'primary' : 'warning')
+const envStatusColor = (st) => (['scanned', 'grading', 'graded', 'grading_approved', 'review_approved'].includes(st) ? 'success' : st === 'scanning' ? 'info' : st === 'received_for_grading' ? 'primary' : 'warning')
 const revokeAllBlobs = () => { Object.values(blobUrls.value).forEach((u) => { if (u) window.URL.revokeObjectURL(u) }); blobUrls.value = {} }
 const fetchArchivedPreview = async (id) => {
   try { const resp = await api.get('/api/omr/scan-archive/file-preview/', { params: { kind: 'archived', id }, responseType: 'blob' }); blobUrls.value = { ...blobUrls.value, [id]: window.URL.createObjectURL(new Blob([resp.data])) } }
@@ -353,7 +354,7 @@ const openFilesDialog = async (env) => {
   catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب صور المظروف.' }) }
   finally { loadingFiles.value = false }
 }
-const CLOSED_SCAN = new Set(['scanned', 'grading', 'graded', 'grading_approved'])
+const CLOSED_SCAN = new Set(['scanned', 'grading', 'graded', 'grading_approved', 'review_approved'])
 const isCenterScanClosed = (ctr) => (ctr.envelopes || []).length > 0 && (ctr.envelopes || []).every((e) => CLOSED_SCAN.has(e.status))
 const canCloseCenter = (ctr) => (ctr.envelopes || []).length > 0 && !isCenterScanClosed(ctr) && (ctr.envelopes || []).every((e) => (e.expected_sheets || 0) > 0 && (e.archived_count || 0) >= (e.expected_sheets || 0) && (e.quarantine_pending || 0) === 0)
 const centerCloseOpen = ref(false)
@@ -365,7 +366,7 @@ const confirmCloseCenter = async () => {
   if (!ctr?.id) return
   try {
     const resp = await api.post('/api/omr/scan-archive/close-center/', { exam_id: props.examId, center_id: ctr.id })
-    showAlert('success', { title: 'تم اعتماد المركز', message: resp.data?.message || 'أصبح المركز جاهزاً للتصحيح الآلي.' })
+    showSnack('success', { title: 'تم اعتماد المركز', message: resp.data?.message || 'أصبح المركز جاهزاً للتصحيح الآلي.' })
     emit('updated')
   } catch (err) {
     showAlert('errorData', { message: err?.response?.data?.message || 'تعذر اعتماد سحب المركز.' })
@@ -377,7 +378,7 @@ const confirmCloseEnvelope = async () => {
   closing.value = true
   try {
     const resp = await api.post('/api/omr/scan-archive/close-envelope/', { envelope_id: activeEnv.value.id, notes: closeNotes.value || '' })
-    showAlert('success', { title: 'تم إغلاق السحب', message: resp.data?.message || 'المظروف جاهز للتصحيح.' })
+    showSnack('success', { title: 'تم إغلاق السحب', message: resp.data?.message || 'المظروف جاهز للتصحيح.' })
     closeDialog.value = false; emit('updated')
   } catch (err) {
     showAlert('errorData', { message: err?.response?.data?.message || 'تعذر إغلاق سحب المظروف.' })

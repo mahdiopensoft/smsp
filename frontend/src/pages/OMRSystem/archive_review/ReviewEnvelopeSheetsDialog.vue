@@ -8,19 +8,31 @@
     <div v-if="loading" class="pa-2"><v-skeleton-loader type="table-heading, table-row@6" class="rounded-lg border" /></div>
     <v-alert v-else-if="items.length === 0" type="info" variant="tonal" density="compact">لا توجد أوراق في هذا المظروف.</v-alert>
     <template v-else>
-      <div class="d-flex align-center gap-2 flex-wrap mb-3">
-        <v-chip
-          v-for="opt in statusChips"
-          :key="opt.value"
-          size="small"
-          :color="statusFilter === opt.value ? opt.color : 'default'"
-          :variant="statusFilter === opt.value ? 'flat' : 'tonal'"
-          label
-          class="cursor-pointer font-weight-medium filter-pill-chip"
-          @click="statusFilter = opt.value"
-        >
-          {{ opt.label }} ({{ opt.count }})
-        </v-chip>
+      <div class="d-flex align-center justify-space-between gap-2 flex-wrap mb-3">
+        <div class="d-flex align-center gap-2 flex-wrap">
+          <v-chip
+            v-for="opt in statusChips"
+            :key="opt.value"
+            size="small"
+            :color="statusFilter === opt.value ? opt.color : 'default'"
+            :variant="statusFilter === opt.value ? 'flat' : 'tonal'"
+            label
+            class="cursor-pointer font-weight-medium filter-pill-chip"
+            @click="statusFilter = opt.value"
+          >
+            {{ opt.label }} ({{ opt.count }})
+          </v-chip>
+        </div>
+        <custom-btn
+          v-if="blankPendingCount > 0 && envelope?.status !== 'review_approved'"
+          type="add"
+          color="primary"
+          variant="tonal"
+          icon="mdi-check-decagram-outline"
+          :label="`اعتماد غير المظلّلة دفعة واحدة (${blankPendingCount})`"
+          :loading="bulkSaving"
+          :click="() => (bulkConfirmOpen = true)"
+        />
       </div>
 
       <custom-data-table
@@ -50,17 +62,17 @@
             <span class="font-mono text-caption">{{ item.confidence !== null ? `${item.confidence}%` : '—' }}</span>
           </template>
           <template v-else-if="key === 'status_col'">
-            <v-chip size="x-small" :color="statusColor(item.status)" variant="tonal" class="font-weight-medium text-no-wrap">
-              <span :style="item.status === 'needs_review' ? 'color: #111827;' : ''">{{ item.status_label }}</span>
+            <v-chip size="x-small" :color="rowNeedsReview(item) ? 'deep-orange-darken-2' : statusColor(item.status)" variant="tonal" class="font-weight-medium text-no-wrap">
+              <span :style="rowNeedsReview(item) ? 'color: #111827;' : ''">{{ item.status_label }}</span>
             </v-chip>
           </template>
           <template v-else-if="key === 'review_col'">
             <custom-btn
               type="show"
               variant="tonal"
-              :color="item.status === 'needs_review' ? 'deep-orange-darken-2' : 'primary'"
-              :text_color="item.status === 'needs_review' ? '#1E293B' : ''"
-              :label="item.status === 'needs_review' ? 'تدقيق' : 'عرض'"
+              :color="rowNeedsReview(item) ? 'deep-orange-darken-2' : 'primary'"
+              :text_color="rowNeedsReview(item) ? '#1E293B' : ''"
+              :label="rowNeedsReview(item) ? 'تدقيق' : 'عرض'"
               icon="mdi-eye-outline"
               :click="() => openSheet(item)"
             />
@@ -76,13 +88,25 @@
     </template>
   </custom-dialog>
 
+  <confirm-dialog
+    v-model="bulkConfirmOpen"
+    type="info"
+    title="تأكيد اعتماد الأوراق غير المظلّلة دفعة واحدة"
+    :message="`سيتم اعتماد (${blankPendingCount}) ورقة غير مظلّلة بالكامل (0 إجابة وبدون أسئلة معلّقة) بدرجة (0)، مع تسجيل سجل تدقيق مستقل لكل ورقة باسمك والوقت. هل أنت متأكد؟`"
+    text_right="تأكيد الاعتماد"
+    text_left="إلغاء"
+    color="primary"
+    icon="check-decagram-outline"
+    :loading="bulkSaving"
+    @confirm="executeBulkBlankConfirm"
+  />
   <ReviewSheetDialog
     v-model="sheetDialog"
     :submission-id="activeSubId"
     :reason-choices="reasonChoices"
-    :has-prev="activeSubIdx > 0"
-    :has-next="activeSubIdx >= 0 && activeSubIdx < filteredItems.length - 1"
-    :position-label="activeSubIdx >= 0 ? `${activeSubIdx + 1}/${filteredItems.length}` : ''"
+    :has-prev="activeNavIdx > 0"
+    :has-next="activeNavIdx >= 0 && activeNavIdx < navIds.length - 1"
+    :position-label="activeNavIdx >= 0 ? `${activeNavIdx + 1}/${navIds.length}` : ''"
     @prev="stepSheet(-1)"
     @next="stepSheet(1)"
     @updated="onSheetUpdated"
@@ -102,8 +126,11 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'updated'])
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
+const showSnack = (type, payload) => (instance?.appContext?.config?.globalProperties?.$snack || showAlert)(type, payload)
 
 const loading = ref(false)
+const bulkSaving = ref(false)
+const bulkConfirmOpen = ref(false)
 const items = ref([])
 const statusFilter = ref('needs_review')
 const search = ref('')
@@ -111,6 +138,7 @@ const page = ref(1)
 const pageSize = ref(10)
 const sheetDialog = ref(false)
 const activeSubId = ref(null)
+const navIds = ref([])
 
 const headers = [
   { title: 'السري', key: 'secret_number', sortable: false, align: 'center', width: '100px' },
@@ -119,20 +147,24 @@ const headers = [
   { title: 'النموذج', key: 'model_code', sortable: false, align: 'center', width: '90px' },
   { title: 'الدرجة', key: 'total_score', sortable: false, align: 'center', width: '85px' },
   { title: 'الثقة', key: 'confidence', sortable: false, align: 'center', width: '85px' },
-  { title: 'الحالة', key: 'status_col', sortable: false, align: 'center', width: '130px' },
+  { title: 'الحالة', key: 'status_col', sortable: false, align: 'center', width: '185px' },
   { title: 'إجراء', key: 'review_col', sortable: false, align: 'center', width: '105px' },
 ]
 
+const rowNeedsReview = (s) => s?.status === 'needs_review' || (Boolean(s?.is_blank_sheet) && s?.status !== 'reviewed')
+const blankPendingCount = computed(() => items.value.filter((x) => Boolean(x.is_blank_sheet) && x.status !== 'reviewed').length)
 const statusChips = computed(() => [
-  { value: 'needs_review', label: 'تحتاج تدقيق', color: 'deep-orange-darken-2', count: items.value.filter((x) => x.status === 'needs_review').length },
+  { value: 'needs_review', label: 'تحتاج تدقيق', color: 'deep-orange-darken-2', count: items.value.filter(rowNeedsReview).length },
   { value: 'reviewed', label: 'تم تدقيقها', color: 'teal-darken-2', count: items.value.filter((x) => x.status === 'reviewed').length },
-  { value: 'completed', label: 'مكتملة', color: 'success', count: items.value.filter((x) => x.status === 'completed').length },
+  { value: 'completed', label: 'مكتملة', color: 'success', count: items.value.filter((x) => x.status === 'completed' && !x.is_blank_sheet).length },
   { value: 'all', label: 'الكل', color: 'primary', count: items.value.length },
 ])
 const filteredItems = computed(() => {
   const q = (search.value || '').trim().toLowerCase()
   return items.value.filter((s) => {
-    if (statusFilter.value !== 'all' && s.status !== statusFilter.value) return false
+    if (statusFilter.value === 'needs_review' && !rowNeedsReview(s)) return false
+    else if (statusFilter.value === 'completed' && (s.status !== 'completed' || s.is_blank_sheet)) return false
+    else if (statusFilter.value !== 'all' && statusFilter.value !== 'needs_review' && statusFilter.value !== 'completed' && s.status !== statusFilter.value) return false
     if (!q) return true
     return [s.seat_number, s.secret_number, s.student_name, s.model_code].some((v) => String(v || '').toLowerCase().includes(q))
   })
@@ -156,27 +188,59 @@ watch([statusFilter, search], () => { page.value = 1 })
 
 const statusColor = (st) => (st === 'reviewed' ? 'teal-darken-2' : st === 'completed' ? 'success' : st === 'needs_review' ? 'deep-orange-darken-2' : 'error')
 
-const loadSheets = async () => {
+const loadSheets = async (silent = false) => {
   if (!props.envelope?.id) { items.value = []; return }
-  loading.value = true
+  if (!silent) loading.value = true
   try {
     const resp = await api.get('/api/omr/archive-review/sheets/', { params: { envelope_id: props.envelope.id } })
     items.value = resp.data?.results || []
-    if (statusFilter.value === 'needs_review' && !items.value.some((x) => x.status === 'needs_review')) statusFilter.value = 'all'
+    if (!sheetDialog.value && statusFilter.value === 'needs_review' && !items.value.some(rowNeedsReview)) statusFilter.value = 'all'
   } catch (err) {
     showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب أوراق المظروف للتدقيق.' })
   } finally {
-    loading.value = false
+    if (!silent) loading.value = false
   }
 }
 
-const activeSubIdx = computed(() => filteredItems.value.findIndex((r) => r.id === activeSubId.value))
+const activeNavIdx = computed(() => navIds.value.indexOf(activeSubId.value))
 const stepSheet = (delta) => {
-  const next = filteredItems.value[activeSubIdx.value + delta]
-  if (next) activeSubId.value = next.id
+  const nextId = navIds.value[activeNavIdx.value + delta]
+  if (nextId) activeSubId.value = nextId
 }
-const openSheet = (row) => { activeSubId.value = row.id; sheetDialog.value = true }
-const onSheetUpdated = async () => { await loadSheets(); emit('updated') }
+const executeBulkBlankConfirm = async () => {
+  if (!props.envelope?.id) return
+  bulkSaving.value = true
+  try {
+    const resp = await api.post('/api/omr/archive-review/confirm-blank-bulk/', { envelope_id: props.envelope.id })
+    bulkConfirmOpen.value = false
+    showSnack('success', { message: resp.data?.message || 'تم اعتماد الأوراق غير المظلّلة.' })
+    await loadSheets(true)
+    emit('updated')
+  } catch (err) {
+    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر الاعتماد الجماعي للأوراق غير المظلّلة.' })
+  } finally {
+    bulkSaving.value = false
+  }
+}
+const openSheet = (row) => {
+  // Snapshot the ordered sheet IDs so approving one sheet never hides Prev/Next or jumps position
+  navIds.value = filteredItems.value.map((r) => r.id)
+  activeSubId.value = row.id
+  sheetDialog.value = true
+}
+const onSheetUpdated = async (payload) => {
+  const sid = payload?.submissionId
+  const newStatus = payload?.status
+  if (sid && newStatus) {
+    const row = items.value.find((r) => r.id === sid)
+    if (row) {
+      row.status = newStatus
+      if (newStatus === 'reviewed') row.status_label = row.is_blank_sheet ? 'معتمدة (غير مظلّلة)' : 'تم تدقيقها'
+    }
+  }
+  await loadSheets(true)
+  emit('updated')
+}
 
 watch(() => [props.modelValue, props.envelope?.id], ([open]) => {
   if (open) { statusFilter.value = 'needs_review'; search.value = ''; page.value = 1; loadSheets() }

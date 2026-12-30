@@ -1,60 +1,48 @@
 """
-ExamGradebookMVS.py — شاشة سجل درجات الاختبارات وترحيلها لنظام الكنترول
+ExamGradebookMVS.py — شاشة كشف الدرجات والرصد والترحيل لنظام الكنترول
 ======================================================================
 Endpoint: /api/omr/gradebook/
-يربط بين نتائج التصحيح الضوئي (OMR Submissions) ونظام الكنترول الأكاديمي،
-ويتيح استعراض كشوفات الرصد، تدقيق الدرجات، وترحيلها رسمياً لسجلات الطلاب.
+يعرض فقط المراكز المعتمدة بالكامل بعد المراجعة والتدقيق، ويوفر الترحيل الرسمي
+وإلغاء الترحيل الموثق (GradeDispatchBatch) والتصدير السري/الكامل والتحليل الإحصائي.
 """
 
+from OpenSoftCoreV41.common.models.Branch import Organization as CoreOrg
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
+from django.db.models import Count, Q
+from rest_framework import permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework import status, permissions
-from exams.serializers.Exam import ExamSerializer
-from django.db.models import Count, Avg, Max, Min, Q
-from django.utils import timezone
-from django.db import transaction
-import uuid, hashlib
 
 from exams.models.Exam import Exam
-from exams.models.ExamVersion import ExamVersion
+from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
 from exams.models.StudentExamRegistration import StudentExamRegistration
+from exams.serializers.Exam import ExamSerializer
 from omr.services.exam_linking_filters import apply_exam_linking_filters, resolve_subject_filter
+from omr.services.gradebook_dispatch_service import dispatch_approved_grades, rollback_dispatch_batch
+from omr.services.gradebook_export_service import build_control_csv_response, build_psychometrics_payload
+from omr.services.gradebook_helpers import (
+    calculate_grade_letter,
+    is_submission_dispatched,
+    parse_int_list,
+    resolve_exam_max_score,
+)
+from omr.services.gradebook_queries import (
+    build_dispatch_receipts_list,
+    build_exam_gradebook_centers,
+    build_gradebook_roster_payload,
+)
+from omr.services.review_approval_service import gradebook_submission_q
 from omr.utils.center_helpers import (
     build_registration_center_q,
-    extract_reg_center_info,
     parse_center_filters,
 )
 from submissions.models.Submission import Submission
-from omr.services.review_approval_service import GRADEBOOK_READY_STATUSES, gradebook_submission_q
-from bank.models.AuditLog import AuditLog
-from OpenSoftCoreV41.common.models.Branch import Organization as CoreOrg
 
-
-def _calculate_grade_letter(percent: float) -> dict:
-    """حساب التقدير المعياري الأكاديمي بناء على النسبة المئوية."""
-    if percent >= 90:
-        return {"code": "A+", "name_ar": "ممتاز مرتفع", "color": "success"}
-    elif percent >= 85:
-        return {"code": "A", "name_ar": "ممتاز", "color": "success"}
-    elif percent >= 80:
-        return {"code": "B+", "name_ar": "جيد جداً مرتفع", "color": "primary"}
-    elif percent >= 75:
-        return {"code": "B", "name_ar": "جيد جداً", "color": "primary"}
-    elif percent >= 70:
-        return {"code": "C+", "name_ar": "جيد مرتفع", "color": "info"}
-    elif percent >= 65:
-        return {"code": "C", "name_ar": "جيد", "color": "info"}
-    elif percent >= 60:
-        return {"code": "D+", "name_ar": "مقبول مرتفع", "color": "warning"}
-    elif percent >= 50:
-        return {"code": "D", "name_ar": "مقبول", "color": "warning"}
-    else:
-        return {"code": "F", "name_ar": "راسب", "color": "error"}
+_calculate_grade_letter = calculate_grade_letter
 
 
 class ExamGradebookMVS(AllMVS):
-    """سجل درجات الاختبارات والترحيل لنظام الكنترول المركزي."""
+    """سجل درجات الاختبارات والترحيل الرسمي لنظام الكنترول المركزي."""
     from omr.permissions import IsControlOfficer
     permission_classes = [permissions.IsAuthenticated, IsControlOfficer]
     queryset = Exam.objects.all()
@@ -66,151 +54,142 @@ class ExamGradebookMVS(AllMVS):
         return list(set(univ_ids + school_ids)), list(set(exact_names + text_names))
 
     def list(self, request):
-        """
-        قائمة الاختبارات مع ملخص إحصائيات التصحيح والترحيل للكنترول.
-        """
+        """قائمة الاختبارات مع مؤشرات حقيقية للمراكز المعتمدة والترحيل ونسبة النجاح (بلا N+1)."""
         qs = Exam.objects.filter(is_deleted=False).select_related(
             'subject', 'school_subject', 'year', 'governorate', 'directorate', 'examSchedule'
-        ).prefetch_related('versions').order_by('-created_at')
+        ).order_by('-created_at')
         qs, _, _ = apply_exam_linking_filters(qs, request)
+        approved_only = str(request.query_params.get('approved_only') or '').lower() in ('1', 'true', 'yes')
+        if approved_only:
+            approved_exam_ids = list(
+                ExamPrintEnvelope.objects.filter(
+                    is_deleted=False,
+                    status=ExamPrintEnvelope.Status.REVIEW_APPROVED,
+                    center_review_approved_at__isnull=False,
+                ).values_list('exam_id', flat=True).distinct()
+            )
+            qs = qs.filter(id__in=approved_exam_ids)
         exams = list(qs[:100])
         exam_ids = [e.id for e in exams]
 
-        # 1. تجميع عدد الطلاب المسجلين والمدارس لكل اختبار بدفعة واحدة
         reg_counts = dict(
-            StudentExamRegistration.objects.filter(
-                examVersion__exam_id__in=exam_ids, is_deleted=False
-            ).values('examVersion__exam_id')
-            .annotate(cnt=Count('id'))
-            .values_list('examVersion__exam_id', 'cnt')
+            StudentExamRegistration.objects.filter(examVersion__exam_id__in=exam_ids, is_deleted=False)
+            .values('examVersion__exam_id').annotate(cnt=Count('id')).values_list('examVersion__exam_id', 'cnt')
         )
-
+        printed_counts = dict(
+            StudentExamRegistration.objects.filter(examVersion__exam_id__in=exam_ids, is_deleted=False, is_printed=True)
+            .values('examVersion__exam_id').annotate(cnt=Count('id')).values_list('examVersion__exam_id', 'cnt')
+        )
         schools_counts = dict(
+            StudentExamRegistration.objects.filter(examVersion__exam_id__in=exam_ids, is_deleted=False, exam_center_id__isnull=False)
+            .values('examVersion__exam_id').annotate(cnt=Count('exam_center_id', distinct=True)).values_list('examVersion__exam_id', 'cnt')
+        )
+        env_totals = dict(
+            ExamPrintEnvelope.objects.filter(exam_id__in=exam_ids, is_deleted=False)
+            .values('exam_id').annotate(cnt=Count('id')).values_list('exam_id', 'cnt')
+        )
+        approved_env_counts = dict(
+            ExamPrintEnvelope.objects.filter(
+                exam_id__in=exam_ids, is_deleted=False,
+                status=ExamPrintEnvelope.Status.REVIEW_APPROVED,
+                center_review_approved_at__isnull=False,
+            ).values('exam_id').annotate(cnt=Count('id')).values_list('exam_id', 'cnt')
+        )
+        approved_center_counts = dict(
+            ExamPrintEnvelope.objects.filter(
+                exam_id__in=exam_ids, is_deleted=False,
+                status=ExamPrintEnvelope.Status.REVIEW_APPROVED,
+                center_review_approved_at__isnull=False,
+                exam_center_id__isnull=False,
+            ).values('exam_id').annotate(cnt=Count('exam_center_id', distinct=True)).values_list('exam_id', 'cnt')
+        )
+        approved_reg_counts = dict(
             StudentExamRegistration.objects.filter(
-                examVersion__exam_id__in=exam_ids, is_deleted=False, student_profile__organization__isnull=False
-            ).values('examVersion__exam_id')
-            .annotate(cnt=Count('student_profile__organization_id', distinct=True))
-            .values_list('examVersion__exam_id', 'cnt')
+                examVersion__exam_id__in=exam_ids, is_deleted=False,
+                envelope__status=ExamPrintEnvelope.Status.REVIEW_APPROVED,
+                envelope__center_review_approved_at__isnull=False,
+            ).values('examVersion__exam_id').annotate(cnt=Count('id')).values_list('examVersion__exam_id', 'cnt')
         )
 
-        # 2. تجميع إحصائيات التسليمات لكل اختبار بدفعة واحدة (استعلام واحد)
-        sub_counts = {}
-        completed_counts = {}
-        needs_review_counts = {}
-        dispatched_counts = {}
-        for row in (
+        sub_by_exam: dict[int, list[Submission]] = {}
+        for s in (
             Submission.objects.filter(exam_id__in=exam_ids, is_deleted=False)
             .filter(gradebook_submission_q())
-            .values('exam_id', 'status').annotate(cnt=Count('id'))
+            .only('id', 'exam_id', 'status', 'total_score', 'layout_result')
         ):
-            eid, st, cnt = row['exam_id'], row['status'], row['cnt']
-            sub_counts[eid] = sub_counts.get(eid, 0) + cnt
-            if st in GRADEBOOK_READY_STATUSES:
-                completed_counts[eid] = completed_counts.get(eid, 0) + cnt
-
-        # 3. تجميع متوسطات ودرجات التسليمات المعتمدة بالكامل (مركز معتمد للرصد)
-        score_aggregates = {}
-        for row in (
-            Submission.objects.filter(exam_id__in=exam_ids, is_deleted=False)
-            .filter(gradebook_submission_q())
-            .values('exam_id')
-            .annotate(
-                avg_score=Avg('total_score'),
-                max_score=Max('total_score'),
-                min_score=Min('total_score'),
-            )
-        ):
-            score_aggregates[row['exam_id']] = row
-
-        from omr.models.OMRPrintOrder import OMRPrintOrder
-        print_orders_map = {
-            po.exam_id: po 
-            for po in OMRPrintOrder.objects.filter(exam_id__in=exam_ids, is_deleted=False)
-        }
+            sub_by_exam.setdefault(s.exam_id, []).append(s)
 
         gov_to_office_map = {
-            o.fk_governorate_id: o.id 
+            o.fk_governorate_id: o.id
             for o in CoreOrg.objects.filter(company_level=30, fk_governorate__isnull=False, is_deleted=False)
         }
 
         exams_list = []
         for exam in exams:
-            total_registered = reg_counts.get(exam.id, 0)
-            total_submissions = sub_counts.get(exam.id, 0)
-            completed_subs = completed_counts.get(exam.id, 0)
-            needs_review_subs = needs_review_counts.get(exam.id, 0)
-            schools_cnt = schools_counts.get(exam.id, 0)
-            exam_max_score = float(getattr(exam, 'total_score', 100) or 100)
+            total_reg = int(reg_counts.get(exam.id, 0))
+            approved_reg = int(approved_reg_counts.get(exam.id, 0))
+            subs = sub_by_exam.get(exam.id, [])
+            completed_subs = len(subs)
+            dispatched_cnt = sum(1 for s in subs if is_submission_dispatched(s))
+            exam_max = resolve_exam_max_score(exam, subs)
+            scores = [float(s.total_score or 0.0) for s in subs]
+            avg_val = round(sum(scores) / len(scores), 2) if scores else 0.0
+            passed_cnt = sum(1 for v in scores if v >= exam_max * 0.5)
+            pass_rate = round((passed_cnt / len(scores)) * 100.0, 1) if scores else 0.0
+            prn_cnt = int(printed_counts.get(exam.id, 0))
+            app_centers = int(approved_center_counts.get(exam.id, 0))
+            app_envs = int(approved_env_counts.get(exam.id, 0))
+            tot_envs = int(env_totals.get(exam.id, 0))
 
-            aggr = score_aggregates.get(exam.id, {})
-            avg_val = float(aggr.get('avg_score') or 0.0)
-            highest_sc = float(aggr.get('max_score') or 0.0)
-            lowest_sc = float(aggr.get('min_score') or 0.0)
-
-            completion_rate = round((completed_subs / max(1, total_registered)) * 100, 1) if total_registered > 0 else 0.0
-
-            prn_cnt = StudentExamRegistration.objects.filter(is_deleted=False, examVersion__exam=exam, is_printed=True).count()
-            prn_rate = round((prn_cnt / max(1, total_registered)) * 100, 1) if total_registered > 0 else 0.0
-
-            po = print_orders_map.get(exam.id)
-            sched_date_str = ""
-            if po and po.scheduled_print_date:
-                sched_date_str = po.scheduled_print_date.strftime("%Y-%m-%d")
-            elif exam.examSchedule and exam.examSchedule.date:
-                sched_date_str = exam.examSchedule.date.strftime("%Y-%m-%d")
+            if completed_subs == 0:
+                disp_status = 'none'
+            elif dispatched_cnt >= completed_subs:
+                disp_status = 'dispatched'
+            elif dispatched_cnt > 0:
+                disp_status = 'partial'
+            else:
+                disp_status = 'none'
 
             exams_list.append({
-                "id": exam.id,
-                "title": exam.title,
-                "uniqueCode": exam.uniqueCode,
-                "exam_date": exam.examSchedule.date.strftime("%Y-%m-%d") if (exam.examSchedule and exam.examSchedule.date) else "",
-                "order_number": po.order_number if po else f"PRN-REQ-{exam.uniqueCode or exam.id}",
-                "order_status": po.status if po else "pending",
-                "scheduled_print_date": sched_date_str,
-                "press_name": po.press_name if po else "المطبعة السرية المركزية (ديوان الوزارة)",
-                "return_reason": po.return_reason if po else "",
-                "return_notes": po.return_notes if po else "",
-                "advance_reason": po.advance_reason if po else "",
-                "advance_auth_doc": po.advance_auth_doc if po else "",
-                "order_batch_id": po.batch_id if po else "",
-                "order_printed_at": po.printed_at.strftime("%Y-%m-%d %H:%M:%S") if (po and po.printed_at) else "",
-                "institution_type": exam.institution_type,
-                "institution_type_display": "مدرسي" if exam.institution_type == 'school' else ("جامعي" if exam.institution_type == 'university' else "معاهد"),
-                "subject_name": getattr(exam.subject, 'name_ar', str(exam.subject)) if exam.subject else "غير محدد",
-                "year_name": exam.year.gregorian_year if (exam.year and hasattr(exam.year, 'gregorian_year')) else (str(exam.year) if exam.year else "العام الحالي"),
-                "office_id": gov_to_office_map.get(exam.governorate_id) or exam.governorate_id,
-                "governorate_id": exam.governorate_id,
-                "governorate_name": getattr(exam.governorate, 'name_ar', str(exam.governorate)) if exam.governorate else "",
-                "directorate_id": exam.directorate_id,
-                "directorate_name": getattr(exam.directorate, 'name_ar', str(exam.directorate)) if exam.directorate else "",
-                "schools": list(StudentExamRegistration.objects.filter(examVersion__exam=exam, is_deleted=False).values_list('student_profile__organization_id', flat=True).distinct()),
-                "school_id": getattr(exam, 'school_id', None),
-                "schools_count": schools_cnt,
-                "max_score": exam_max_score,
-                "total_registered": total_registered,
-                "total_students": total_registered,
-                "total_submissions": total_submissions,
-                "completed_count": completed_subs,
-                "needs_review_count": needs_review_subs,
-                "absent_count": max(0, total_registered - total_submissions),
-                "completion_rate": completion_rate,
-                "printed_count": prn_cnt,
-                "printed_rate": prn_rate,
-                "print_status": "printed" if (prn_cnt > 0 and prn_cnt == total_registered) else ("partial" if prn_cnt > 0 else "none"),
-                "dispatched_count": 0,
-                "dispatch_status": "dispatched" if (completed_subs > 0 and completed_subs == total_submissions) else ("partial" if completed_subs > 0 else "none"),
-                "average_score": round(avg_val, 2),
-                "highest_score": highest_sc,
-                "lowest_score": lowest_sc,
-                "pass_rate": 0.0 if completed_subs == 0 else round((avg_val / exam_max_score) * 100, 1),
-                "created_at": exam.created_at.strftime("%Y-%m-%d %H:%M") if exam.created_at else "",
+                'id': exam.id,
+                'title': exam.title,
+                'uniqueCode': exam.uniqueCode,
+                'exam_date': exam.examSchedule.date.strftime('%Y-%m-%d') if (exam.examSchedule and exam.examSchedule.date) else '',
+                'institution_type': exam.institution_type,
+                'institution_type_display': 'مدرسي' if exam.institution_type == 'school' else ('جامعي' if exam.institution_type == 'university' else 'معاهد'),
+                'subject_name': getattr(exam.subject, 'name_ar', str(exam.subject)) if exam.subject else 'غير محدد',
+                'year_name': exam.year.gregorian_year if (exam.year and hasattr(exam.year, 'gregorian_year')) else (str(exam.year) if exam.year else 'العام الحالي'),
+                'office_id': gov_to_office_map.get(exam.governorate_id) or exam.governorate_id,
+                'governorate_id': exam.governorate_id,
+                'governorate_name': getattr(exam.governorate, 'name_ar', str(exam.governorate)) if exam.governorate else '',
+                'directorate_id': exam.directorate_id,
+                'directorate_name': getattr(exam.directorate, 'name_ar', str(exam.directorate)) if exam.directorate else '',
+                'schools_count': int(schools_counts.get(exam.id, 0)),
+                'approved_centers_count': app_centers,
+                'approved_envelopes_count': app_envs,
+                'envelopes_total': tot_envs,
+                'max_score': exam_max,
+                'total_registered': total_reg,
+                'total_students': total_reg,
+                'approved_registered': approved_reg,
+                'total_submissions': completed_subs,
+                'completed_count': completed_subs,
+                'needs_review_count': 0,
+                'absent_count': max(0, approved_reg - completed_subs) if app_envs > 0 else 0,
+                'completion_rate': round((completed_subs / max(1, approved_reg)) * 100, 1) if approved_reg > 0 else 0.0,
+                'printed_count': prn_cnt,
+                'printed_rate': round((prn_cnt / max(1, total_reg)) * 100, 1) if total_reg > 0 else 0.0,
+                'print_status': 'printed' if (prn_cnt > 0 and prn_cnt == total_reg) else ('partial' if prn_cnt > 0 else 'none'),
+                'dispatched_count': dispatched_cnt,
+                'dispatch_status': disp_status,
+                'average_score': avg_val,
+                'highest_score': round(max(scores), 2) if scores else 0.0,
+                'lowest_score': round(min(scores), 2) if scores else 0.0,
+                'pass_rate': pass_rate,
+                'created_at': exam.created_at.strftime('%Y-%m-%d %H:%M') if exam.created_at else '',
             })
 
-        return Response({
-            "success": True,
-            "count": len(exams_list),
-            "results": exams_list
-        })
+        return Response({'success': True, 'count': len(exams_list), 'results': exams_list})
 
     @action(detail=False, methods=['get'], url_path='by-office')
     def by_office(self, request):
@@ -390,7 +369,6 @@ class ExamGradebookMVS(AllMVS):
         قائمة المواد الدراسية المعتمدة بالاختبارات المصدرة لفلترة شاشات الطباعة والرصد،
         مع دعم التصفية الدقيقة حسب نوع المؤسسة (مدرسي / جامعي / معاهد) والمحافظات والمديريات.
         """
-        from academic.choices.school_choices import normalize_stage_value
         from exams.models.Exam import Exam
         institution_type = request.query_params.get('institution_type')
         office_id = request.query_params.get('office_id')
@@ -481,8 +459,9 @@ class ExamGradebookMVS(AllMVS):
                                 "name_en": getattr(ss, 'name_en', '')
                             })
                             seen_ids.add(ss.id)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    import logging
+                    logging.getLogger('omr.gradebook').warning('SchoolSubject lookup failed for %s: %s', name_ar, exc)
                 try:
                     from academic.models.universities.UniversitySubject import UniversitySubject
                     for us in UniversitySubject.objects.filter(name_ar=name_ar, is_deleted=False):
@@ -494,835 +473,67 @@ class ExamGradebookMVS(AllMVS):
                                 "name_en": getattr(us, 'name_en', '')
                             })
                             seen_ids.add(us.id)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    import logging
+                    logging.getLogger('omr.gradebook').warning('UniversitySubject lookup failed for %s: %s', name_ar, exc)
 
         return Response({"success": True, "results": results})
 
+
     def retrieve(self, request, pk=None):
-        """
-        جلب كشف درجات الطلاب التفصيلي لاختبار محدد تمهيداً للرصد والترحيل للكنترول،
-        مع دعم البجنشن من الباك إند (Server-Side Pagination) والبحث والتصفية.
-        """
-        try:
-            exam = Exam.objects.select_related('subject', 'year', 'governorate', 'directorate').get(pk=pk, is_deleted=False)
-        except Exam.DoesNotExist:
-            return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
+        """كشف درجات الطلاب للمراكز المعتمدة فقط (Server-side Pagination + غياب حقيقي)."""
+        exam = Exam.objects.select_related('subject', 'year', 'governorate', 'directorate').filter(pk=pk, is_deleted=False).first()
+        if not exam:
+            return Response({'success': False, 'message': 'الاختبار غير موجود'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(build_gradebook_roster_payload(exam, request.query_params))
 
-        exam_max_score = float(getattr(exam, 'total_score', 100) or 100)
+    @action(detail=True, methods=['get'], url_path='centers')
+    def centers(self, request, pk=None):
+        """قائمة مراكز الاختبار مع جاهزية الاعتماد للرصد وحالة الترحيل."""
+        exam = Exam.objects.select_related('governorate', 'directorate').filter(pk=pk, is_deleted=False).first()
+        if not exam:
+            return Response({'success': False, 'message': 'الاختبار غير موجود'}, status=status.HTTP_404_NOT_FOUND)
+        center_ids = parse_int_list(request.query_params.get('center_id') or request.query_params.get('center_ids'))
+        return Response(build_exam_gradebook_centers(exam, center_ids=center_ids))
 
-        # 1. جلب أوراق الإجابات والتسليمات المرتبطة للاختبار لبناء خريطة التسليمات وحساب الإحصائيات العامة
-        submissions_qs = Submission.objects.filter(exam=exam, is_deleted=False).filter(gradebook_submission_q())
-        submissions_map = {}
-        completed_reg_ids = set()
-        completed_seat_numbers = set()
-        needs_review_reg_ids = set()
-        needs_review_seat_numbers = set()
-        all_sub_reg_ids = set()
-        all_sub_seat_numbers = set()
-        dispatched_reg_ids = set()
-        dispatched_seat_numbers = set()
-
-        completed_subs_count = 0
-        sum_completed_score = 0.0
-        pass_subs_count = 0
-        needs_review_count = 0
-        dispatched_count = 0
-
-        for sub in submissions_qs:
-            reg_id = sub.registration_id
-            seat_num = str(sub.layout_result.get("seat_number", "")).strip() if sub.layout_result else ""
-            if reg_id:
-                submissions_map[reg_id] = sub
-                all_sub_reg_ids.add(reg_id)
-            if seat_num:
-                submissions_map[seat_num] = sub
-                all_sub_seat_numbers.add(seat_num)
-
-            lr = sub.layout_result or {}
-            is_disp = lr.get("dispatched_to_control") is True or lr.get("dispatched_to_control") == "true"
-            if is_disp:
-                dispatched_count += 1
-                if reg_id:
-                    dispatched_reg_ids.add(reg_id)
-                if seat_num:
-                    dispatched_seat_numbers.add(seat_num)
-
-            if sub.status in GRADEBOOK_READY_STATUSES:
-                completed_subs_count += 1
-                score_val = float(sub.total_score or 0.0)
-                sum_completed_score += score_val
-                if score_val >= (exam_max_score * 0.5):
-                    pass_subs_count += 1
-                if reg_id:
-                    completed_reg_ids.add(reg_id)
-                if seat_num:
-                    completed_seat_numbers.add(seat_num)
-            elif sub.status == Submission.Status.NEEDS_REVIEW:
-                needs_review_count += 1
-                if reg_id:
-                    needs_review_reg_ids.add(reg_id)
-                if seat_num:
-                    needs_review_seat_numbers.add(seat_num)
-
-        # 2. الاستعلام الأساسي لتسجيلات الطلاب
-        base_registrations = StudentExamRegistration.objects.filter(
-            examVersion__exam=exam, is_deleted=False
-        )
-        total_registered_count = base_registrations.count()
-
-        # قراءة رقم الصفحة لتجنب تكرار استعلامات الفلاتر الثقيلة عند التنقل بين الصفحات
-        try:
-            req_page = int(request.query_params.get('page', 1) or 1)
-        except (ValueError, TypeError):
-            req_page = 1
-
-        schools_list = []
-        directorates_list = []
-        governorates_list = []
-        versions_list = []
-
-        # استخراج خيارات التصفية فقط عند أول تحميل (الصفحة 1) لضمان سرعة فائقة في التنقل بين الصفحات
-        if req_page == 1:
-            schools_list = list(
-                base_registrations
-                .order_by()
-                .values_list('student_profile__organization__name_ar', flat=True)
-                .exclude(student_profile__organization__name_ar__isnull=True)
-                .exclude(student_profile__organization__name_ar__exact='')
-                .distinct()
-            )
-
-            directorates_list = list(
-                base_registrations
-                .order_by()
-                .values_list('student_profile__directorate__name_ar', flat=True)
-                .exclude(student_profile__directorate__name_ar__isnull=True)
-                .exclude(student_profile__directorate__name_ar__exact='')
-                .distinct()
-            )
-            if exam.directorate and exam.directorate.name_ar and exam.directorate.name_ar not in directorates_list:
-                directorates_list.append(exam.directorate.name_ar)
-
-            governorates_list = list(
-                base_registrations
-                .order_by()
-                .values_list('student_profile__directorate__fk_governorate__name_ar', flat=True)
-                .exclude(student_profile__directorate__fk_governorate__name_ar__isnull=True)
-                .exclude(student_profile__directorate__fk_governorate__name_ar__exact='')
-                .distinct()
-            )
-            if exam.governorate and exam.governorate.name_ar and exam.governorate.name_ar not in governorates_list:
-                governorates_list.append(exam.governorate.name_ar)
-
-            versions_list = list(
-                exam.versions.filter(is_deleted=False).values_list('versionCode', flat=True).distinct()
-            )
-
-        # إحصائيات عامة للاختبار
-        absent_count = max(0, total_registered_count - len(all_sub_reg_ids | all_sub_seat_numbers))
-        avg_score = round(sum_completed_score / max(1, completed_subs_count), 2) if completed_subs_count > 0 else 0.0
-        pass_rate = round((pass_subs_count / max(1, completed_subs_count)) * 100.0, 1) if completed_subs_count > 0 else 0.0
-        is_fully_dispatched = dispatched_count >= completed_subs_count and completed_subs_count > 0
-
-        exam_stats = {
-            "total_students": total_registered_count,
-            "completed_count": completed_subs_count,
-            "needs_review_count": needs_review_count,
-            "absent_count": absent_count,
-            "average_score": avg_score,
-            "pass_rate": pass_rate,
-            "dispatched_count": dispatched_count,
-            "is_fully_dispatched": is_fully_dispatched,
-        }
-
-        # 3. تطبيق الفلاتر على تسجيلات الطلاب
-        registrations = base_registrations.select_related(
-            'student',
-            'student_profile',
-            'student_profile__organization',
-            'student_profile__exam_center',
-            'student_profile__directorate',
-            'student_profile__directorate__fk_governorate',
-            'exam_center',
-            'committee',
-            'examVersion'
-        )
-
-        # 3.0 فلتر مكتب التربية والتعليم بالمحافظة (المستوى 30)
-        office_id = request.query_params.get('office_id')
-        if office_id and str(office_id).isdigit():
-            child_dirs = CoreOrg.objects.filter(company_level=40, fk_parent_organization=int(office_id), is_deleted=False)
-            child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization__in=child_dirs.values_list('id', flat=True), is_deleted=False)
-            school_names = list(child_schools.values_list('name_ar', flat=True))
-            dir_names = list(child_dirs.values_list('name_ar', flat=True))
-            clean_dir_names = [d.replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip() for d in dir_names]
-            registrations = registrations.filter(
-                Q(student_profile__organization__name_ar__in=school_names) |
-                Q(student_profile__directorate__name_ar__in=clean_dir_names) |
-                Q(student_profile__directorate__name_ar__in=dir_names)
-            )
-
-        # 3.0.1 فلتر إدارة التربية والتعليم بالمديرية (المستوى 40)
-        dir_id = request.query_params.get('directorate_id')
-        if dir_id and str(dir_id).isdigit():
-            try:
-                dir_org = CoreOrg.objects.get(id=int(dir_id), is_deleted=False)
-                clean_name = dir_org.name_ar.replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip()
-                child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization=int(dir_id), is_deleted=False)
-                school_names = list(child_schools.values_list('name_ar', flat=True))
-                registrations = registrations.filter(
-                    Q(student_profile__directorate__name_ar__icontains=clean_name) |
-                    Q(student_profile__directorate__name_ar__icontains=dir_org.name_ar) |
-                    Q(student_profile__organization__name_ar__in=school_names)
-                )
-            except CoreOrg.DoesNotExist:
-                pass
-
-        # 3.1 فلتر المحافظة (يدعم تحديد مفرد أو متعدد عبر المعرفات الرقمية والأسماء)
-        gov_raw = request.query_params.getlist('governorate') or [request.query_params.get('governorate') or request.query_params.get('governorate_name') or '']
-        gov_list = [p.strip() for item in gov_raw for p in str(item).split(',') if p.strip() and p != 'all']
-        if gov_list:
-            gov_ids = [int(p) for p in gov_list if p.isdigit()]
-            gov_names = [p for p in gov_list if not p.isdigit()]
-            gov_q = Q()
-            if gov_ids:
-                gov_q |= (
-                    Q(student_profile__directorate__fk_governorate_id__in=gov_ids) |
-                    Q(student__student_profile__directorate__fk_governorate_id__in=gov_ids) |
-                    Q(examVersion__exam__governorate_id__in=gov_ids)
-                )
-            if gov_names:
-                for g_name in gov_names:
-                    gov_q |= (
-                        Q(student_profile__directorate__fk_governorate__name_ar__icontains=g_name) |
-                        Q(student_profile__directorate__fk_governorate__name_en__icontains=g_name) |
-                        Q(student__student_profile__directorate__fk_governorate__name_ar__icontains=g_name) |
-                        Q(examVersion__exam__governorate__name_ar__icontains=g_name)
-                    )
-            registrations = registrations.filter(gov_q)
-
-        # 3.2 فلتر المديرية (يدعم تحديد مفرد أو متعدد عبر المعرفات والأسماء)
-        dir_raw = request.query_params.getlist('directorate') or [request.query_params.get('directorate') or request.query_params.get('directorate_name') or '']
-        dir_list = [p.strip() for item in dir_raw for p in str(item).split(',') if p.strip() and p != 'all']
-        if dir_list:
-            dir_ids = [int(p) for p in dir_list if p.isdigit()]
-            dir_names = [p for p in dir_list if not p.isdigit()]
-            dir_q = Q()
-            if dir_ids:
-                dir_q |= (
-                    Q(student_profile__directorate_id__in=dir_ids) |
-                    Q(student__student_profile__directorate_id__in=dir_ids) |
-                    Q(examVersion__exam__directorate_id__in=dir_ids)
-                )
-            if dir_names:
-                for d_name in dir_names:
-                    dir_q |= (
-                        Q(student_profile__directorate__name_ar__icontains=d_name) |
-                        Q(student_profile__directorate__name_en__icontains=d_name) |
-                        Q(student__student_profile__directorate__name_ar__icontains=d_name) |
-                        Q(examVersion__exam__directorate__name_ar__icontains=d_name)
-                    )
-            registrations = registrations.filter(dir_q)
-
-        # 3.3 فلتر المدرسة والمركز الامتحاني (يدعم تحديد مفرد أو متعدد)
-        center_ids, center_tokens = parse_center_filters(request)
-        if center_ids or center_tokens:
-            registrations = registrations.filter(build_registration_center_q(center_ids, center_tokens))
-
-        sch_raw = request.query_params.getlist('school') or [request.query_params.get('school') or request.query_params.get('school_name') or request.query_params.get('organization') or '']
-        req_school_id = request.query_params.get('school_id')
-        if req_school_id and str(req_school_id).strip():
-            sch_raw.append(str(req_school_id).strip())
-        sch_list = [p.strip() for item in sch_raw for p in str(item).split(',') if p.strip() and p != 'all']
-        if sch_list:
-            sch_ids = [int(p) for p in sch_list if p.isdigit()]
-            sch_names = [p for p in sch_list if not p.isdigit()]
-            sch_q = Q()
-            if sch_ids:
-                sch_q |= (
-                    Q(student_profile__organization_id__in=sch_ids) |
-                    Q(student__student_profile__organization_id__in=sch_ids)
-                )
-            if sch_names:
-                for s_name in sch_names:
-                    sch_q |= (
-                        Q(student_profile__organization__name_ar__icontains=s_name) |
-                        Q(student_profile__organization__name_en__icontains=s_name) |
-                        Q(student__student_profile__organization__name_ar__icontains=s_name)
-                    )
-            registrations = registrations.filter(sch_q)
-
-        # 3.4 فلتر النموذج
-        version = request.query_params.get('version') or request.query_params.get('model_code') or request.query_params.get('version_code')
-        if version and version != 'all':
-            registrations = registrations.filter(examVersion__versionCode=version)
-
-        # 3.5 فلتر التقدير الأكاديمي (A+, A, B+, B, C+, C, D+, D, F)
-        filter_grade = request.query_params.get('grade') or request.query_params.get('grade_code')
-        if filter_grade and filter_grade != 'all':
-            grade_reg_ids = set()
-            grade_seat_numbers = set()
-            for sub in submissions_qs:
-                if sub.status in GRADEBOOK_READY_STATUSES:
-                    pct = round((float(sub.total_score or 0) / max(1.0, exam_max_score)) * 100.0, 1)
-                    if _calculate_grade_letter(pct)["code"] == filter_grade:
-                        if sub.registration_id: grade_reg_ids.add(sub.registration_id)
-                        s_num = str(sub.layout_result.get("seat_number", "")).strip() if sub.layout_result else ""
-                        if s_num: grade_seat_numbers.add(s_num)
-            registrations = registrations.filter(
-                Q(id__in=grade_reg_ids) | Q(seatNumber__in=grade_seat_numbers)
-            )
-
-        # 3.6 فلتر حالة النتيجة (ناجح / راسب)
-        result_status = request.query_params.get('result_status')
-        if result_status and result_status != 'all':
-            res_reg_ids = set()
-            res_seat_numbers = set()
-            pass_threshold = exam_max_score * 0.5
-            for sub in submissions_qs:
-                if sub.status in GRADEBOOK_READY_STATUSES:
-                    sc = float(sub.total_score or 0.0)
-                    is_pass = (sc >= pass_threshold)
-                    if (result_status == 'passed' and is_pass) or (result_status == 'failed' and not is_pass):
-                        if sub.registration_id: res_reg_ids.add(sub.registration_id)
-                        s_num = str(sub.layout_result.get("seat_number", "")).strip() if sub.layout_result else ""
-                        if s_num: res_seat_numbers.add(s_num)
-            registrations = registrations.filter(
-                Q(id__in=res_reg_ids) | Q(seatNumber__in=res_seat_numbers)
-            )
-
-        # 3.7 فلتر البحث السريع
-        search = request.query_params.get('search', '').strip()
-        if search:
-            registrations = registrations.filter(
-                Q(seatNumber__icontains=search) |
-                Q(secretNumber__icontains=search) |
-                Q(student_profile__name_ar__icontains=search) |
-                Q(student_profile__name_en__icontains=search) |
-                Q(student_profile__academic_number__icontains=search) |
-                Q(student_profile__organization__name_ar__icontains=search) |
-                Q(student_profile__directorate__name_ar__icontains=search) |
-                Q(student_profile__directorate__fk_governorate__name_ar__icontains=search)
-            )
-
-        # 3.8 فلتر الحالة (completed, needs_review, absent)
-        filter_status = request.query_params.get('status')
-        if filter_status and filter_status != 'all':
-            if filter_status == 'completed':
-                registrations = registrations.filter(
-                    Q(id__in=completed_reg_ids) | Q(seatNumber__in=completed_seat_numbers)
-                )
-            elif filter_status == 'needs_review':
-                registrations = registrations.filter(
-                    Q(id__in=needs_review_reg_ids) | Q(seatNumber__in=needs_review_seat_numbers)
-                )
-            elif filter_status == 'absent':
-                registrations = registrations.exclude(
-                    id__in=all_sub_reg_ids
-                ).exclude(
-                    seatNumber__in=all_sub_seat_numbers
-                )
-
-        # 3.9 فلتر حالة الترحيل للكنترول
-        filter_dispatch = request.query_params.get('dispatch') or request.query_params.get('filterDispatch')
-        if filter_dispatch and filter_dispatch != 'all':
-            if filter_dispatch == 'dispatched':
-                registrations = registrations.filter(
-                    Q(id__in=dispatched_reg_ids) | Q(seatNumber__in=dispatched_seat_numbers)
-                )
-            elif filter_dispatch == 'not_dispatched':
-                registrations = registrations.exclude(
-                    id__in=dispatched_reg_ids
-                ).exclude(
-                    seatNumber__in=dispatched_seat_numbers
-                )
-
-        # الترتيب
-        registrations = registrations.order_by('examVersion__versionCode', 'seatNumber')
-        filtered_count = registrations.count()
-
-        # 4. التقسيم (Pagination)
-        is_fetch_all = request.query_params.get('all') == 'true' or request.query_params.get('page_size') == 'all'
-        try:
-            page_num = int(request.query_params.get('page', 1) or 1)
-        except (ValueError, TypeError):
-            page_num = 1
-
-        try:
-            page_size = int(request.query_params.get('page_size', request.query_params.get('perPage', 10)) or 10)
-        except (ValueError, TypeError):
-            page_size = 10
-
-        if is_fetch_all:
-            paged_regs = registrations[:5000]
-            page_size = filtered_count
-            num_pages = 1
-            page_num = 1
-        else:
-            page_size = max(1, min(page_size, 100))
-            page_num = max(1, page_num)
-            start = (page_num - 1) * page_size
-            end = start + page_size
-            paged_regs = registrations[start:end]
-            num_pages = max(1, (filtered_count // page_size) + (1 if filtered_count % page_size else 0))
-
-        # 5. بناء السجلات للصفحة المطلوبة
-        students_records = []
-        exam_gov_name = exam.governorate.name_ar if exam.governorate else ""
-        for reg in paged_regs:
-            profile = reg.student_profile
-            if profile and profile.name_ar:
-                s_name = profile.name_ar
-            elif reg.student:
-                st = reg.student
-                s_name = getattr(st, 'get_full_name', lambda: '')() or f"{st.first_name or ''} {st.last_name or ''}".strip() or st.username
-            else:
-                s_name = f"طالب ({reg.seatNumber})"
-
-            inst_name = profile.organization.name_ar if (profile and profile.organization) else ""
-            dir_name = profile.directorate.name_ar if (profile and profile.directorate) else (exam.directorate.name_ar if exam.directorate else "")
-            gov_name = (profile.directorate.fk_governorate.name_ar if (profile and profile.directorate and profile.directorate.fk_governorate) else exam_gov_name) or "المحافظة"
-
-            sub = submissions_map.get(reg.id) or submissions_map.get(str(reg.seatNumber))
-            score_val = 0.0
-            percent_val = 0.0
-            grading_status = "absent"
-            is_dispatched = False
-            dispatched_at_str = ""
-            confidence_val = 0.0
-            sub_id = None
-
-            if sub:
-                sub_id = sub.id
-                score_val = float(sub.total_score or 0.0)
-                percent_val = round((score_val / max(1.0, exam_max_score)) * 100.0, 1)
-                grading_status = sub.status
-                confidence_val = float(sub.overall_confidence or 0.95)
-
-                lr = sub.layout_result or {}
-                if lr.get("dispatched_to_control") is True or lr.get("dispatched_to_control") == "true":
-                    is_dispatched = True
-                    dispatched_at_str = lr.get("dispatched_at", "")
-
-            grade_info = _calculate_grade_letter(percent_val) if sub else {"code": "—", "name_ar": "غائب", "color": "grey"}
-
-            c_info = extract_reg_center_info(reg)
-            students_records.append({
-                "id": reg.id,
-                "registration_id": reg.id,
-                "submission_id": sub_id,
-                "student_id": reg.student_id,
-                "student_name": s_name,
-                "seat_number": reg.seatNumber,
-                "secret_number": reg.secretNumber or "—",
-                "version_code": reg.examVersion.versionCode if reg.examVersion else "A",
-                "school_name": inst_name or "المدرسة الرئيسية",
-                "exam_center_id": c_info["exam_center_id"],
-                "center_name": c_info["center_name"],
-                "center_code": c_info["center_code"],
-                "committee_name": c_info["committee_name"],
-                "directorate_name": dir_name or "المديرية",
-                "governorate_name": gov_name,
-                "score": score_val,
-                "max_score": exam_max_score,
-                "percentage": percent_val,
-                "grade_code": grade_info["code"],
-                "grade_name_ar": grade_info["name_ar"],
-                "grade_color": grade_info["color"],
-                "status": grading_status,
-                "is_dispatched": is_dispatched,
-                "dispatched_at": dispatched_at_str,
-                "confidence": confidence_val,
-                "is_present": sub is not None or reg.isPresent,
-            })
-
-        return Response({
-            "success": True,
-            "exam": {
-                "id": exam.id,
-                "title": exam.title,
-                "uniqueCode": exam.uniqueCode,
-                "exam_date": exam.examSchedule.date.strftime("%Y-%m-%d") if (exam.examSchedule and exam.examSchedule.date) else "",
-                "institution_type": exam.institution_type,
-                "subject_name": getattr(exam.subject, 'name_ar', str(exam.subject)) if exam.subject else "",
-                "year_name": exam.year.gregorian_year if (exam.year and hasattr(exam.year, 'gregorian_year')) else (str(exam.year) if exam.year else ""),
-                "max_score": exam_max_score,
-                "total_students": total_registered_count,
-                "completed_count": completed_subs_count,
-                "dispatched_count": dispatched_count,
-                "is_fully_dispatched": is_fully_dispatched,
-            },
-            "stats": exam_stats,
-            "results": students_records,
-            "records": students_records,
-            "count": filtered_count,
-            "schools": schools_list,
-            "directorates": directorates_list,
-            "governorates": governorates_list,
-            "versions": versions_list,
-            "filter_options": {
-                "schools": schools_list,
-                "directorates": directorates_list,
-                "governorates": governorates_list,
-                "versions": versions_list,
-                "grades": [
-                    {"value": "A+", "title": "ممتاز مرتفع (A+)"},
-                    {"value": "A", "title": "ممتاز (A)"},
-                    {"value": "B+", "title": "جيد جداً مرتفع (B+)"},
-                    {"value": "B", "title": "جيد جداً (B)"},
-                    {"value": "C+", "title": "جيد مرتفع (C+)"},
-                    {"value": "C", "title": "جيد (C)"},
-                    {"value": "D+", "title": "مقبول مرتفع (D+)"},
-                    {"value": "D", "title": "مقبول (D)"},
-                    {"value": "F", "title": "راسب (F)"},
-                ],
-                "result_statuses": [
-                    {"value": "passed", "title": "ناجح (50% فأكثر)"},
-                    {"value": "failed", "title": "راسب (أقل من 50%)"},
-                ],
-            },
-            "pagination": {
-                "count": filtered_count,
-                "num_pages": num_pages,
-                "current_page": page_num,
-                "page_size": page_size,
-                "per_page": page_size,
-                "total": filtered_count,
-            }
-        })
+    @action(detail=True, methods=['get'], url_path='receipts')
+    def receipts(self, request, pk=None):
+        """سجل دفعات وإيصالات الترحيل الرسمية للكنترول (GradeDispatchBatch)."""
+        exam = Exam.objects.filter(pk=pk, is_deleted=False).first()
+        if not exam:
+            return Response({'success': False, 'message': 'الاختبار غير موجود'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(build_dispatch_receipts_list(exam))
 
     @action(detail=True, methods=['post'], url_path='dispatch-to-control')
     def dispatch_to_control(self, request, pk=None):
-        """
-        ترحيل الدرجات المعتمدة رسمياً إلى نظام الكنترول المركزي وقفل السجلات.
-        """
-        try:
-            exam = Exam.objects.get(pk=pk, is_deleted=False)
-        except Exam.DoesNotExist:
-            return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
-
-        target_reg_ids = request.data.get('registration_ids') or request.data.get('selected_ids') or request.data.get('ids')
-        subs_qs = Submission.objects.filter(exam=exam, is_deleted=False).filter(gradebook_submission_q())
-
-        if target_reg_ids and isinstance(target_reg_ids, list) and len(target_reg_ids) > 0:
-            target_seat_numbers = list(StudentExamRegistration.objects.filter(id__in=target_reg_ids).values_list('seatNumber', flat=True))
-            subs_qs = subs_qs.filter(
-                Q(registration_id__in=target_reg_ids) |
-                Q(layout_result__seat_number__in=[str(s) for s in target_seat_numbers])
-            )
-
-        if not subs_qs.exists():
-            return Response({
-                "success": False,
-                "message": "لا توجد أوراق إجابة معتمدة ومكتملة التصحيح جاهزة للترحيل حالياً."
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-        now_str = timezone.now().strftime("%Y-%m-%d %H:%M:%S")
-        user_name = request.user.username if request.user and request.user.is_authenticated else "مستخدم الكنترول"
-        receipt_code = f"CTL-{str(exam.id)[:8].upper()}-{uuid.uuid4().hex[:8].upper()}"
-
-        dispatched_count = 0
-        with transaction.atomic():
-            for sub in subs_qs:
-                lr = sub.layout_result or {}
-                lr["dispatched_to_control"] = True
-                lr["dispatched_at"] = now_str
-                lr["dispatched_by"] = user_name
-                lr["control_receipt_code"] = receipt_code
-                lr["tamper_seal"] = hashlib.sha256(f"{sub.id}:{sub.total_score}:{sub.mcq_score}:{now_str}".encode()).hexdigest()[:16]
-                sub.layout_result = lr
-
-                if not sub.registration_id and lr.get("seat_number"):
-                    matching_reg = StudentExamRegistration.objects.filter(
-                        examVersion__exam=exam, seatNumber=lr.get("seat_number"), is_deleted=False
-                    ).first()
-                    if matching_reg:
-                        sub.registration = matching_reg
-
-                sub.save(update_fields=['layout_result', 'registration'] if sub.registration_id else ['layout_result'])
-
-                if sub.registration:
-                    sub.registration.isPresent = True
-                    sub.registration.save(update_fields=['isPresent'])
-
-                dispatched_count += 1
-
-            AuditLog.objects.create(
-                user=request.user if request.user and request.user.is_authenticated else None,
-                action=AuditLog.ActionChoices.UPDATE,
-                resource_type='ExamGradebook',
-                resource_id=str(exam.id),
-                description=f"ترحيل رسمي لـ ({dispatched_count}) درجة في اختبار '{exam.title}' إلى نظام الكنترول الأكاديمي (إيصال: {receipt_code})."
-            )
-
-        return Response({
-            "success": True,
-            "message": f"تم ترحيل {dispatched_count} درجة بنجاح إلى نظام الكنترول المركزي وقفل السجلات (رقم الإيصال: {receipt_code}).",
-            "dispatched_count": dispatched_count,
-            "dispatched_at": now_str,
-            "control_receipt_code": receipt_code,
-        }, status=status.HTTP_200_OK)
+        """ترحيل الدرجات المعتمدة رسمياً للكنترول مع إيصال متسلسل وبصمة SHA-256."""
+        exam = Exam.objects.filter(pk=pk, is_deleted=False).first()
+        if not exam:
+            return Response({'success': False, 'message': 'الاختبار غير موجود'}, status=status.HTTP_404_NOT_FOUND)
+        code, payload = dispatch_approved_grades(exam, request.data or {}, user=request.user)
+        return Response(payload, status=code)
 
     @action(detail=True, methods=['post'], url_path='rollback-dispatch')
     def rollback_dispatch(self, request, pk=None):
-        """
-        إلغاء ترحيل الدرجات لإتاحة فرصة التدقيق أو التعديل بطلب من إدارة الكنترول.
-        """
-        try:
-            exam = Exam.objects.get(pk=pk, is_deleted=False)
-        except Exam.DoesNotExist:
-            return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
-
-        subs = Submission.objects.filter(exam=exam, is_deleted=False)
-        count = 0
-        with transaction.atomic():
-            for s in subs:
-                lr = s.layout_result or {}
-                if lr.get("dispatched_to_control"):
-                    lr["dispatched_to_control"] = False
-                    lr["dispatched_at"] = None
-                    lr["dispatched_by"] = None
-                    s.layout_result = lr
-                    s.save(update_fields=['layout_result'])
-                    count += 1
-
-            AuditLog.objects.create(
-                user=request.user if request.user and request.user.is_authenticated else None,
-                action=AuditLog.ActionChoices.UPDATE,
-                resource_type='ExamGradebook',
-                resource_id=str(exam.id),
-                description=f"إلغاء ترحيل درجات اختبار '{exam.title}' لإعادة التدقيق من الكنترول."
-            )
-
-        return Response({
-            "success": True,
-            "message": f"تم إلغاء ترحيل {count} سجل وإعادتها لوضع المراجعة والتدقيق.",
-            "count": count
-        })
+        """إلغاء ترحيل إيصال أو مركز محدد مع سبب إلزامي وتوثيق كامل."""
+        exam = Exam.objects.filter(pk=pk, is_deleted=False).first()
+        if not exam:
+            return Response({'success': False, 'message': 'الاختبار غير موجود'}, status=status.HTTP_404_NOT_FOUND)
+        code, payload = rollback_dispatch_batch(exam, request.data or {}, user=request.user)
+        return Response(payload, status=code)
 
     @action(detail=True, methods=['get'], url_path='export-control-sheet')
     def export_control_sheet(self, request, pk=None):
-        """
-        تصدير كشف درجات الكنترول المعتمد بصيغة CSV المتوافقة مع برامج الكنترول المركزي (UTF-8 BOM).
-        """
-        import io
-        import csv
-        from django.http import HttpResponse
-
-        try:
-            exam = Exam.objects.select_related('subject', 'year', 'governorate', 'directorate').get(pk=pk, is_deleted=False)
-        except Exam.DoesNotExist:
-            return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
-
-        # Gate 8 & P1: جلب كافة بيانات الطلاب (100%) بدون التقيد ببجنشن العرض (10 طلاب)
-        req_params = request.query_params.copy()
-        req_params['all'] = 'true'
-        if hasattr(request, '_request'):
-            request._request.GET = req_params
-        roster_response = self.retrieve(request, pk=pk)
-        records = roster_response.data.get('records', []) if hasattr(roster_response, 'data') else []
-
-        output = io.StringIO()
-        output.write('\ufeff')  # UTF-8 BOM for Microsoft Excel Arabic support
-        writer = csv.writer(output)
-
-        # ترويسة الكشف الرسمي
-        writer.writerow(["وزارة التربية والتعليم / وزارة التعليم العالي والبحث العلمي"])
-        writer.writerow(["الإدارة العامة للامتحانات وشؤون الكنترول المركزي"])
-        writer.writerow([f"كشف رصد ودرجات اختبار: {exam.title} - الرمز: {exam.uniqueCode}"])
-        writer.writerow([f"المادة: {getattr(exam.subject, 'name_ar', str(exam.subject))} | العام الدراسي: {exam.year or ''}"])
-        writer.writerow([])
-
-        # عناوين الأعمدة
-        writer.writerow([
-            "م",
-            "رقم الجلوس",
-            "الرقم السري",
-            "اسم الطالب الرباعي",
-            "المركز الامتحاني",
-            "اللجنة",
-            "المدرسة / الكلية",
-            "المديرية",
-            "المحافظة",
-            "النموذج",
-            "الدرجة المحرزة",
-            "الدرجة العظمى",
-            "النسبة المئوية %",
-            "التقدير",
-            "حالة الحضور والتصحيح",
-            "حالة الترحيل للكنترول"
-        ])
-
-        for idx, r in enumerate(records):
-            writer.writerow([
-                idx + 1,
-                r.get('seat_number', ''),
-                r.get('secret_number') or '—',
-                r.get('student_name', ''),
-                r.get('center_name') or '—',
-                r.get('committee_name') or '—',
-                r.get('school_name', ''),
-                r.get('directorate_name', ''),
-                r.get('governorate_name', ''),
-                r.get('version_code', 'A'),
-                'غائب' if r.get('status') == 'absent' else r.get('score', 0),
-                r.get('max_score', 100),
-                0 if r.get('status') == 'absent' else r.get('percentage', 0),
-                f"{r.get('grade_code', '')} ({r.get('grade_name_ar', '')})",
-                r.get('status_display', r.get('status', '')),
-                "مرحل رسمياً" if r.get('is_dispatched') else "قيد المراجعة"
-            ])
-
-        response = HttpResponse(output.getvalue(), content_type='text/csv; charset=utf-8-sig')
-        filename = f"Control_Sheet_{exam.uniqueCode}.csv"
-        response['Content-Disposition'] = f'attachment; filename="{filename}"'
-        return response
+        """تصدير كشف درجات الكنترول المعتمد (UTF-8 BOM — كامل أو سري أعمى)."""
+        exam = Exam.objects.select_related('subject', 'year', 'governorate', 'directorate').filter(pk=pk, is_deleted=False).first()
+        if not exam:
+            return Response({'success': False, 'message': 'الاختبار غير موجود'}, status=status.HTTP_404_NOT_FOUND)
+        return build_control_csv_response(exam, request.query_params)
 
     @action(detail=True, methods=['get'], url_path='psychometrics')
     def psychometrics(self, request, pk=None):
-        """
-        تقرير التحليل السيكومتري وتحليل الفقرات (Item Analysis & Reliability):
-        - معامل الصعوبة (Difficulty Index P)
-        - معامل التمييز (Discrimination Index D)
-        - معامل ثبات الاختبار (Cronbach's Alpha)
-        - توزيع المشتتات والخيارات (Distractor Analysis)
-        """
-        import numpy as np
-        from omr.models.OMRSheetResult import OMRSheetResult
-        from omr.models.OMRQuestionResult import OMRQuestionResult
-
-        try:
-            exam = Exam.objects.get(pk=pk, is_deleted=False)
-        except Exam.DoesNotExist:
-            return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
-
-        subs = list(Submission.objects.filter(exam=exam, is_deleted=False).filter(gradebook_submission_q()).select_related('omr_detail').order_by('-total_score'))
-
-        n_students = len(subs)
-        if n_students < 2:
-            return Response({
-                "success": True,
-                "message": "عدد الأوراق المكتملة غير كافٍ لإجراء تحليل سيكومتري (يتطلب على الأقل ورقتين)",
-                "sample_size": n_students,
-                "items": [],
-                "cronbach_alpha": None,
-                "exam_title": exam.title
-            })
-
-        # تقسيم الطلاب إلى فئة عليا وفئة دنيا (أعلى 27% وأدنى 27%)
-        k_split = max(1, int(round(n_students * 0.27)))
-        upper_subs = subs[:k_split]
-        lower_subs = subs[-k_split:]
-
-        upper_sheet_ids = [s.omr_detail.id for s in upper_subs if hasattr(s, 'omr_detail') and s.omr_detail]
-        lower_sheet_ids = [s.omr_detail.id for s in lower_subs if hasattr(s, 'omr_detail') and s.omr_detail]
-        all_sheet_ids = [s.omr_detail.id for s in subs if hasattr(s, 'omr_detail') and s.omr_detail]
-
-        # جلب كافة الأسئلة وإجاباتها
-        all_q_results = OMRQuestionResult.objects.filter(
-            sheet_result_id__in=all_sheet_ids
-        ).values('sheet_result_id', 'question_number', 'marked_choice', 'correct_choice', 'is_correct')
-
-        # تجميع الإحصائيات حسب رقم السؤال
-        questions_stats = {}
-        for r in all_q_results:
-            q_num = r['question_number']
-            if q_num not in questions_stats:
-                questions_stats[q_num] = {
-                    "question_number": q_num,
-                    "correct_choice": r['correct_choice'],
-                    "total_correct": 0,
-                    "upper_correct": 0,
-                    "lower_correct": 0,
-                    "distractors": {"A": 0, "B": 0, "C": 0, "D": 0, "empty": 0},
-                    "total_responses": 0
-                }
-
-            stat = questions_stats[q_num]
-            stat["total_responses"] += 1
-            choice = r['marked_choice']
-            if choice in stat["distractors"]:
-                stat["distractors"][choice] += 1
-            elif not choice:
-                stat["distractors"]["empty"] += 1
-
-            if r['is_correct']:
-                stat["total_correct"] += 1
-                if r['sheet_result_id'] in upper_sheet_ids:
-                    stat["upper_correct"] += 1
-                elif r['sheet_result_id'] in lower_sheet_ids:
-                    stat["lower_correct"] += 1
-
-        items_analysis = []
-        p_values = []
-
-        for q_num in sorted(questions_stats.keys()):
-            stat = questions_stats[q_num]
-            p_val = round(stat["total_correct"] / float(max(1, stat["total_responses"])), 3)
-            p_values.append(p_val)
-
-            # Discrimination Index D = (Upper_correct - Lower_correct) / k_split
-            d_val = round((stat["upper_correct"] - stat["lower_correct"]) / float(k_split), 3)
-
-            # تصنيف جودة السؤال
-            if 0.30 <= p_val <= 0.70 and d_val >= 0.35:
-                quality_badge = "ممتاز"
-                quality_color = "success"
-                status_note = "سؤال معياري متوازن وقوة تمييز ممتازة"
-            elif 0.20 <= p_val <= 0.85 and d_val >= 0.20:
-                quality_badge = "جيد ومقبول"
-                quality_color = "primary"
-                status_note = "سؤال مقبول ومناسب لبنك الأسئلة"
-            elif p_val > 0.85:
-                quality_badge = "سهل جداً"
-                quality_color = "warning"
-                status_note = "معظم الطلاب أجابوا صواباً - قدرة التمييز منخفضة"
-            elif p_val < 0.20:
-                quality_badge = "صعب جداً"
-                quality_color = "error"
-                status_note = "نسبة نجاح متدنية جداً - يوصى بمراجعة الصياغة"
-            elif d_val < 0.15:
-                quality_badge = "تمييز ضعيف"
-                quality_color = "error"
-                status_note = "السؤال لا يميز بين المتفوقين والضعاف"
-            else:
-                quality_badge = "يحتاج مراجعة"
-                quality_color = "warning"
-                status_note = "يوصى بمراجعة السؤال أو المشتتات"
-
-            # كشف المشتتات غير الفعالة (خيارات لم يخترها أحد)
-            zero_distractors = [c for c, cnt in stat["distractors"].items() if c not in [stat["correct_choice"], "empty"] and cnt == 0]
-
-            items_analysis.append({
-                "question_number": q_num,
-                "correct_choice": stat["correct_choice"],
-                "difficulty_index": p_val,
-                "discrimination_index": d_val,
-                "quality_badge": quality_badge,
-                "quality_color": quality_color,
-                "status_note": status_note,
-                "zero_distractors": zero_distractors,
-                "choices_distribution": stat["distractors"]
-            })
-
-        # حساب معامل كرونباخ ألفا (Cronbach's Alpha) لقياس ثبات واتساق الاختبار
-        scores_arr = [float(s.total_score or 0) for s in subs]
-        variance_total = float(np.var(scores_arr, ddof=1)) if len(scores_arr) > 1 else 0.0
-
-        num_items = len(p_values)
-        cronbach_alpha = None
-        if num_items > 1 and variance_total > 0:
-            sum_item_variances = sum(p * (1.0 - p) for p in p_values)
-            alpha_calc = (num_items / (num_items - 1.0)) * (1.0 - (sum_item_variances / variance_total))
-            cronbach_alpha = round(max(0.0, min(1.0, alpha_calc)), 3)
-
-        return Response({
-            "success": True,
-            "sample_size": n_students,
-            "k_split": k_split,
-            "cronbach_alpha": cronbach_alpha,
-            "cronbach_quality": "موثوقية عالية جداً" if (cronbach_alpha and cronbach_alpha >= 0.8) else ("موثوقية مقبولة" if (cronbach_alpha and cronbach_alpha >= 0.7) else "موثوقية منخفضة"),
-            "items_count": len(items_analysis),
-            "items": items_analysis
-        })
+        """التحليل الإحصائي والسيكومتري للمراكز المعتمدة فقط."""
+        exam = Exam.objects.filter(pk=pk, is_deleted=False).first()
+        if not exam:
+            return Response({'success': False, 'message': 'الاختبار غير موجود'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(build_psychometrics_payload(exam, request.query_params))

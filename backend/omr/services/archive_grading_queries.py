@@ -18,6 +18,7 @@ GRADING_ALLOWED_STATUSES = (
     ExamPrintEnvelope.Status.GRADING,
     ExamPrintEnvelope.Status.GRADED,
     ExamPrintEnvelope.Status.GRADING_APPROVED,
+    ExamPrintEnvelope.Status.REVIEW_APPROVED,
 )
 
 REVIEW_ALLOWED_STATUSES = (
@@ -211,7 +212,7 @@ def list_grading_ready_envelopes(
     for env in envelopes:
         st = ctr_totals.setdefault(hier[env.id]["ctr_id"], {"total": 0, "approved": 0})
         st["total"] += 1
-        if env.status == ExamPrintEnvelope.Status.GRADING_APPROVED:
+        if env.status in REVIEW_ALLOWED_STATUSES:
             st["approved"] += 1
     totals = {"pending": 0, "graded": 0, "needs_review": 0, "failed": 0, "ready_envs": 0, "awaiting_approval": 0, "approved_envs": 0}
 
@@ -245,7 +246,7 @@ def list_grading_ready_envelopes(
             totals["ready_envs"] += 1
         elif env.status == ExamPrintEnvelope.Status.GRADED:
             totals["awaiting_approval"] += 1
-        elif env.status == ExamPrintEnvelope.Status.GRADING_APPROVED:
+        elif env.status in REVIEW_ALLOWED_STATUSES:
             totals["approved_envs"] += 1
         approver = getattr(env, "grading_approved_by", None)
         approver_name = ((getattr(approver, "get_full_name", lambda: "")() or "").strip() or getattr(approver, "username", "")) if approver else ""

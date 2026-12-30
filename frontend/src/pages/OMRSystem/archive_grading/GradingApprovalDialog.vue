@@ -96,6 +96,7 @@ const emit = defineEmits(['update:modelValue', 'approved'])
 
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
+const showSnack = (type, payload) => (instance?.appContext?.config?.globalProperties?.$snack || showAlert)(type, payload)
 
 const notes = ref('')
 const confirmed = ref(false)
@@ -123,7 +124,7 @@ const confirmApproval = async () => {
             envelope_id: props.envelope?.id,
             notes: notes.value,
           })
-    showAlert('successData', { message: resp.data?.message || 'تم اعتماد التصحيح بنجاح.' })
+    showSnack('success', { message: resp.data?.message || 'تم اعتماد التصحيح بنجاح.' })
     emit('approved', resp.data)
     emit('update:modelValue', false)
   } catch (err) {

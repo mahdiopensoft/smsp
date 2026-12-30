@@ -160,6 +160,7 @@ const props = defineProps({
 const emit = defineEmits(['updated'])
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
+const showSnack = (type, payload) => (instance?.appContext?.config?.globalProperties?.$snack || showAlert)(type, payload)
 
 const loading = ref(false)
 const saving = ref(false)
@@ -307,7 +308,7 @@ const submitResolve = async (action) => {
       seat_number: assignSeat.value.trim(),
       notes: resolutionNotes.value.trim(),
     })
-    showAlert('success', { title: 'تمت المعالجة', message: resp.data?.message || 'تم تحديث حالة الورقة.' })
+    showSnack('success', { title: 'تمت المعالجة', message: resp.data?.message || 'تم تحديث حالة الورقة.' })
     resolveDialog.value = false
     await fetchItems()
     emit('updated')

@@ -72,7 +72,7 @@
 
     <template #actions>
       <div class="d-flex justify-space-between align-center flex-wrap gap-2 w-100">
-        <span v-if="envelope?.status === 'grading_approved'" class="text-caption text-success font-weight-medium">
+        <span v-if="['grading_approved', 'review_approved'].includes(envelope?.status)" class="text-caption text-success font-weight-medium">
           <v-icon start size="16">mdi-check-decagram</v-icon>
           معتمد للتدقيق{{ envelope.grading_approved_by_name ? ` — ${envelope.grading_approved_by_name}` : '' }}
         </span>

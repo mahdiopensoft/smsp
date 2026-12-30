@@ -167,7 +167,9 @@ def build_exam_center_display_map(
 
     center_rows = {
         c["id"]: c
-        for c in ExamCenter.objects.filter(id__in=all_cids).values("id", "name_ar", "directorate__name_ar")
+        for c in ExamCenter.objects.filter(id__in=all_cids).values(
+            "id", "name_ar", "directorate__name_ar", "directorate__fk_governorate__name_ar"
+        )
     }
     out: dict[int, dict[str, Any]] = {}
     for eid in exam_ids:
@@ -178,6 +180,7 @@ def build_exam_center_display_map(
         out[eid] = {
             "exam_center_name": active_row["name_ar"] if active_row else "",
             "exam_center_directorate": (active_row["directorate__name_ar"] or "") if active_row else "",
+            "exam_center_governorate": (active_row["directorate__fk_governorate__name_ar"] or "") if active_row else "",
             "exam_centers_list": names,
             "exam_centers_count": len(names),
         }

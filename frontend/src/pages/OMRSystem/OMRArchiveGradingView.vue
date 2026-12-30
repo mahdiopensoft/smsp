@@ -66,7 +66,7 @@
             <template v-if="key === 'pick'">
               <v-checkbox-btn
                 :model-value="selectedIds.includes(item.id)"
-                :disabled="item.status === 'grading_approved' || (item.status === 'graded' && item.failed_count === 0)"
+                :disabled="isGradingApproved(item.status) || (item.status === 'graded' && item.failed_count === 0)"
                 color="primary"
                 density="compact"
                 @update:model-value="(val) => toggleRow(item.id, val)"
@@ -195,17 +195,18 @@ const visibleRows = computed(() => {
     if (statusFilter.value === 'graded' && !((r.completed_count || 0) > 0)) return false
     if (statusFilter.value === 'needs_review' && !((r.needs_review_count || 0) > 0)) return false
     if (statusFilter.value === 'failed' && !((r.failed_count || 0) > 0)) return false
-    if (statusFilter.value === 'grading_approved' && r.status !== 'grading_approved') return false
+    if (statusFilter.value === 'grading_approved' && !isGradingApproved(r.status)) return false
     if (!q) return true
     return [r.envelope_code, r.center_name, r.directorate_name, r.governorate_name].some((v) => String(v || '').toLowerCase().includes(q))
   })
 })
-const readyRows = computed(() => visibleRows.value.filter((r) => r.status !== 'grading_approved' && !(r.status === 'graded' && r.failed_count === 0)))
+const isGradingApproved = (st) => st === 'grading_approved' || st === 'review_approved'
+const readyRows = computed(() => visibleRows.value.filter((r) => !isGradingApproved(r.status) && !(r.status === 'graded' && r.failed_count === 0)))
 const selectableIds = computed(() => readyRows.value.map((r) => r.id))
 const allSelected = computed(() => selectableIds.value.length > 0 && selectableIds.value.every((id) => selectedIds.value.includes(id)))
 const toggleRow = (id, checked) => { selectedIds.value = checked ? Array.from(new Set([...selectedIds.value, id])) : selectedIds.value.filter((x) => x !== id) }
 const toggleSelectAll = () => { selectedIds.value = allSelected.value ? [] : [...selectableIds.value] }
-const envColor = (st) => (st === 'grading_approved' ? 'teal-darken-2' : st === 'graded' ? 'success' : st === 'grading' ? 'warning' : 'info')
+const envColor = (st) => (isGradingApproved(st) ? 'teal-darken-2' : st === 'graded' ? 'success' : st === 'grading' ? 'warning' : 'info')
 
 const tableItems = computed(() => {
   const all = visibleRows.value; const total = all.length
@@ -227,9 +228,9 @@ const centerApprovalTarget = computed(() => {
   if (cidSet.size !== 1) return null
   const cid = [...cidSet][0]
   const cRows = rows.value.filter((r) => r.center_id === cid)
-  const approved = cRows.filter((r) => r.status === 'grading_approved').length
+  const approved = cRows.filter((r) => isGradingApproved(r.status)).length
   if (approved >= cRows.length) return null
-  return { center_id: cid, center_name: cRows[0]?.center_name || '', approved_count: approved, total_count: cRows.length, ready: approved === cRows.length && cRows.every((r) => r.status === 'graded' || r.status === 'grading_approved') }
+  return { center_id: cid, center_name: cRows[0]?.center_name || '', approved_count: approved, total_count: cRows.length, ready: approved === cRows.length && cRows.every((r) => r.status === 'graded' || isGradingApproved(r.status)) }
 })
 
 const getRowActions = (row) => {
@@ -239,7 +240,7 @@ const getRowActions = (row) => {
   }
   if (row.archived_pending > 0 || row.failed_count > 0) {
     acts.push({ title_ar: 'إعداد وتصحيح المظروف', title_en: 'Setup & Grade Envelope', click: () => { selectedIds.value = [row.id]; openSetupDialog() } })
-  } else if (row.status !== 'grading_approved' && (row.status === 'graded' || row.completed_count > 0 || row.needs_review_count > 0)) {
+  } else if (!isGradingApproved(row.status) && (row.status === 'graded' || row.completed_count > 0 || row.needs_review_count > 0)) {
     acts.push({ title_ar: 'إعادة التصحيح بالكامل', title_en: 'Regrade Envelope', click: () => confirmRegrade(row) })
   }
   return acts

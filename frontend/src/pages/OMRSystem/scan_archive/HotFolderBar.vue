@@ -98,6 +98,7 @@ const props = defineProps({
 const emit = defineEmits(['swept'])
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
+const showSnack = (type, payload) => (instance?.appContext?.config?.globalProperties?.$snack || showAlert)(type, payload)
 
 const expanded = ref(false)
 const loadingHf = ref(false)
@@ -111,7 +112,7 @@ const inboxDisplayPath = computed(() => 'omr_hotfolder/inbox/')
 const copyInboxPath = async () => {
   try {
     await navigator.clipboard.writeText(fullInboxPath.value)
-    showAlert('success', { title: 'تم النسخ', message: `تم نسخ المسار: ${fullInboxPath.value}` })
+    showSnack('success', { title: 'تم النسخ', message: `تم نسخ المسار: ${fullInboxPath.value}` })
   } catch (err) {
     showAlert('errorData', { message: 'تعذر نسخ المسار تلقائياً.' })
   }
@@ -126,7 +127,7 @@ const copyItGuide = async () => {
   ].join('\n')
   try {
     await navigator.clipboard.writeText(guide)
-    showAlert('success', { title: 'تم نسخ الدليل', message: 'يمكنك لصقه وإرساله مباشرة لفني الشبكة (IT).' })
+    showSnack('success', { title: 'تم نسخ الدليل', message: 'يمكنك لصقه وإرساله مباشرة لفني الشبكة (IT).' })
   } catch (err) {
     showAlert('errorData', { message: 'تعذر نسخ التعليمات تلقائياً.' })
   }
@@ -155,7 +156,7 @@ const sweepHotfolder = async () => {
     })
     if (resp.data?.hotfolder) hfStatus.value = resp.data.hotfolder
     const sweep = resp.data?.sweep || {}
-    showAlert('success', {
+    showSnack('success', {
       title: 'تم فحص مجلد السحب',
       message: `ملفات موجودة: ${sweep.files_found ?? 0} — معالجة: ${(sweep.processed || []).length} — مكررة: ${(sweep.duplicates || []).length}`,
     })

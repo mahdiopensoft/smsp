@@ -77,7 +77,7 @@ def grade_archived_envelopes(
                     ),
                 }
 
-    locked_approved = [e.envelope_code for e in envelopes if e.status == ExamPrintEnvelope.Status.GRADING_APPROVED]
+    locked_approved = [e.envelope_code for e in envelopes if e.status in (ExamPrintEnvelope.Status.GRADING_APPROVED, ExamPrintEnvelope.Status.REVIEW_APPROVED)]
     if locked_approved:
         return 403, {
             "success": False,

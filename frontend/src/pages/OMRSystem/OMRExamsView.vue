@@ -126,7 +126,7 @@
 
           <!-- 3. المحافظة -->
           <template v-else-if="key === 'governorate'">
-            <span class="text-body-2 font-weight-medium">{{ item.governorate || '—' }}</span>
+            <span class="text-body-2 font-weight-medium">{{ item.exam_center_governorate || item.governorate || '—' }}</span>
           </template>
 
           <!-- 4. المديرية -->
@@ -408,6 +408,7 @@ const router = useRouter()
 const route = useRoute()
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
+const showSnack = (type, payload) => (instance?.appContext?.config?.globalProperties?.$snack || showAlert)(type, payload)
 
 const loading = ref(false)
 const hasAppliedFilter = ref(false)
@@ -786,7 +787,7 @@ const runQuickEnvelopeLookup = async (file) => {
     const matchedExam = exams.value[0]
     if (matchedExam) {
       quickEnvelopeCode.value = data.envelope_code || ''
-      showAlert('success', { title: 'تم التعرف على المظروف', message: `${data.envelope_code} — ${data.exam_title}` })
+      showSnack('success', { title: 'تم التعرف على المظروف', message: `${data.envelope_code} — ${data.exam_title}` })
       await openExamHub(matchedExam, 'envelopes', true)
     } else {
       showAlert('warning', { title: 'المظروف موجود', message: `تم قراءة ${data.envelope_code} لكن تعذر مطابقته مع قائمة الاختبارات المكتمل طبعها.` })

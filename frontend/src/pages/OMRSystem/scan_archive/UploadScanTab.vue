@@ -224,6 +224,7 @@ const props = defineProps({
 const emit = defineEmits(['uploaded'])
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
+const showSnack = (type, payload) => (instance?.appContext?.config?.globalProperties?.$snack || showAlert)(type, payload)
 
 const intakeMode = ref('by_envelope')
 const barcodeInput = ref('')
@@ -256,11 +257,11 @@ const onFolderPicked = (ev) => {
     return
   }
   selectedFiles.value = picked
-  showAlert('success', { title: 'تم اختيار المجلد', message: `تم تحميل (${picked.length}) ملف جاهز للفرز والأرشفة.` })
+  showSnack('success', { title: 'تم اختيار المجلد', message: `تم تحميل (${picked.length}) ملف جاهز للفرز والأرشفة.` })
 }
 
-const RECEIVED_STATES = new Set(['received_for_grading', 'scanning', 'scanned', 'grading', 'graded'])
-const GRADED_LOCK_STATES = new Set(['grading', 'graded', 'grading_approved'])
+const RECEIVED_STATES = new Set(['received_for_grading', 'scanning', 'scanned', 'grading', 'graded', 'grading_approved', 'review_approved'])
+const GRADED_LOCK_STATES = new Set(['grading', 'graded', 'grading_approved', 'review_approved'])
 const receivedEnvelopes = computed(() => props.envelopes.filter((e) => RECEIVED_STATES.has(e.status)))
 const selectedEnvelopeObj = computed(() =>
   receivedEnvelopes.value.find((e) => Number(e.id) === Number(selectedEnvelopeId.value)) || null

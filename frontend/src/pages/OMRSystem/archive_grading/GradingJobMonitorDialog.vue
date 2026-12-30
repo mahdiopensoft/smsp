@@ -207,6 +207,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'updated', 'started'])
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
+const showSnack = (type, payload) => (instance?.appContext?.config?.globalProperties?.$snack || showAlert)(type, payload)
 
 const loadingJob = ref(false); const loadingCenters = ref(false); const busyAction = ref(null); const submitting = ref(false)
 const job = ref(null); const activeJobId = ref(null); const latestExamJob = ref(null); const setupConfig = ref(null)
@@ -327,7 +328,7 @@ const doAction = async (act) => {
   try {
     const resp = await api.post(`/api/omr/grading-jobs/${activeJobId.value}/${act}/`)
     if (resp.data?.job) job.value = resp.data.job
-    showAlert('successData', { message: resp.data?.message || 'تم تنفيذ الإجراء.' })
+    showSnack('success', { message: resp.data?.message || 'تم تنفيذ الإجراء.' })
     emit('updated'); tick(false)
   } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر تنفيذ الإجراء.' }) } finally { busyAction.value = null }
 }

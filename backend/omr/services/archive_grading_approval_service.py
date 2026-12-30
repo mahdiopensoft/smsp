@@ -29,7 +29,7 @@ def evaluate_envelope_approval_gate(
     quarantine_pending: int,
 ) -> tuple[bool, str]:
     """Return `(can_approve, block_reason)` for one envelope."""
-    if envelope.status == ExamPrintEnvelope.Status.GRADING_APPROVED:
+    if envelope.status in (ExamPrintEnvelope.Status.GRADING_APPROVED, ExamPrintEnvelope.Status.REVIEW_APPROVED):
         return False, "تم اعتماد تصحيح هذا المظروف مسبقاً."
     if envelope.status != ExamPrintEnvelope.Status.GRADED:
         return False, "يجب اكتمال تصحيح المظروف أولاً قبل اعتماده."
@@ -93,7 +93,7 @@ def approve_envelope_grading(*, envelope_id: int, user: Any, notes: str = "") ->
         )
         if not env:
             return 404, {"success": False, "code": "ENVELOPE_NOT_FOUND", "message": "المظروف غير موجود."}
-        if env.status == ExamPrintEnvelope.Status.GRADING_APPROVED:
+        if env.status in (ExamPrintEnvelope.Status.GRADING_APPROVED, ExamPrintEnvelope.Status.REVIEW_APPROVED):
             return 409, {"success": False, "code": "ALREADY_APPROVED", "message": "تم اعتماد تصحيح هذا المظروف مسبقاً."}
 
         cnt = _envelope_counts(env)
@@ -117,7 +117,7 @@ def approve_envelope_grading(*, envelope_id: int, user: Any, notes: str = "") ->
     fallback = resolve_envelope_centers([env.id]) if not env.exam_center_id else {}
     center_id = env.exam_center_id or (fallback.get(env.id, (0,))[0] if fallback.get(env.id) else 0)
     center_envs = _center_envelopes(env.exam, center_id) if center_id else [env]
-    approved_cnt = sum(1 for e in center_envs if e.status == ExamPrintEnvelope.Status.GRADING_APPROVED)
+    approved_cnt = sum(1 for e in center_envs if e.status in (ExamPrintEnvelope.Status.GRADING_APPROVED, ExamPrintEnvelope.Status.REVIEW_APPROVED))
 
     return 200, {
         "success": True,
@@ -152,7 +152,7 @@ def approve_center_grading(*, exam: Exam, center_id: int, user: Any, notes: str 
             .filter(id__in=env_ids, is_deleted=False)
             .order_by("global_sequence", "envelope_number", "id")
         )
-        not_approved = [e for e in locked if e.status != ExamPrintEnvelope.Status.GRADING_APPROVED]
+        not_approved = [e for e in locked if e.status not in (ExamPrintEnvelope.Status.GRADING_APPROVED, ExamPrintEnvelope.Status.REVIEW_APPROVED)]
         if not_approved:
             codes = "، ".join(e.envelope_code for e in not_approved[:5])
             return 400, {

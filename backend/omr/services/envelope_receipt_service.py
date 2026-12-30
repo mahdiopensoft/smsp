@@ -26,6 +26,16 @@ RECEIVED_ENVELOPE_STATUSES = (
     ExamPrintEnvelope.Status.SCANNED,
     ExamPrintEnvelope.Status.GRADING,
     ExamPrintEnvelope.Status.GRADED,
+    ExamPrintEnvelope.Status.GRADING_APPROVED,
+    ExamPrintEnvelope.Status.REVIEW_APPROVED,
+)
+
+SCANNED_OR_BEYOND_STATUSES = (
+    ExamPrintEnvelope.Status.SCANNED,
+    ExamPrintEnvelope.Status.GRADING,
+    ExamPrintEnvelope.Status.GRADED,
+    ExamPrintEnvelope.Status.GRADING_APPROVED,
+    ExamPrintEnvelope.Status.REVIEW_APPROVED,
 )
 
 RECEIPT_STATUS_LABELS = {
@@ -119,7 +129,7 @@ def build_exam_envelope_summary_map(exam_ids: list[int], center_id: Any = None) 
         total=Count("id"),
         received=Count("id", filter=Q(status__in=RECEIVED_ENVELOPE_STATUSES)),
         scanning=Count("id", filter=Q(status=ExamPrintEnvelope.Status.SCANNING)),
-        scanned=Count("id", filter=Q(status=ExamPrintEnvelope.Status.SCANNED)),
+        scanned=Count("id", filter=Q(status__in=SCANNED_OR_BEYOND_STATUSES)),
         expected_students=Sum("students_count"), reserve_total=Sum("reserve_count"),
         received_sheets=Sum("received_sheets_count"), absent_total=Sum("absent_count"), damaged_total=Sum("damaged_count"),
     )
@@ -338,6 +348,10 @@ COMPLETED_ENVELOPE_STATUSES = (
     ExamPrintEnvelope.Status.RECEIVED_FOR_GRADING,
     ExamPrintEnvelope.Status.SCANNING,
     ExamPrintEnvelope.Status.SCANNED,
+    ExamPrintEnvelope.Status.GRADING,
+    ExamPrintEnvelope.Status.GRADED,
+    ExamPrintEnvelope.Status.GRADING_APPROVED,
+    ExamPrintEnvelope.Status.REVIEW_APPROVED,
 )
 
 

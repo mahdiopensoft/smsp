@@ -68,14 +68,14 @@
             <template v-else-if="key === 'center_name'">
               <span class="text-caption font-weight-medium">{{ item.center_name }}</span>
             </template>
-            <template v-else-if="key === 'counts'">
-              <span class="font-mono text-caption">
-                <span class="text-deep-orange-darken-2 font-weight-bold">{{ item.needs_review_count }} مراجعة</span>
-                <span class="mx-1 text-disabled">/</span>
-                <span class="text-teal-darken-2 font-weight-medium">{{ item.reviewed_count }} مدقّق</span>
-                <span class="mx-1 text-disabled">/</span>
-                <span class="text-success font-weight-medium">{{ item.completed_count }} مكتمل</span>
-              </span>
+            <template v-else-if="key === 'needs_review_count'">
+              <span :class="['font-mono text-caption font-weight-medium', item.needs_review_count > 0 ? 'text-deep-orange-darken-2' : 'text-medium-emphasis']">{{ item.needs_review_count }}</span>
+            </template>
+            <template v-else-if="key === 'reviewed_count'">
+              <span class="font-mono text-caption font-weight-medium text-teal-darken-2">{{ item.reviewed_count }}</span>
+            </template>
+            <template v-else-if="key === 'completed_count'">
+              <span class="font-mono text-caption font-weight-medium text-success">{{ item.completed_count }}</span>
             </template>
             <template v-else-if="key === 'audit_logs_count'">
               <span class="font-mono text-caption">{{ item.audit_logs_count }}</span>
@@ -88,7 +88,7 @@
                 معتمد ومقفل
               </v-chip>
               <v-chip v-else size="x-small" :color="item.review_done ? 'success' : 'deep-orange-darken-2'" variant="tonal" label class="font-weight-medium text-no-wrap">
-                <span :style="!item.review_done ? 'color: #111827;' : ''">{{ item.review_done ? 'جاهز للاعتماد' : `بحاجة تدقيق (${item.needs_review_count + (item.blank_unreviewed_count || 0)})` }}</span>
+                <span :style="!item.review_done ? 'color: #111827;' : ''">{{ item.review_done ? 'جاهز للاعتماد' : `بحاجة تدقيق (${Math.max(item.needs_review_count || 0, item.blank_unreviewed_count || 0)})` }}</span>
               </v-chip>
             </template>
             <template v-else-if="key === 'actions_col'">
@@ -157,6 +157,11 @@ import ReviewEnvelopeSheetsDialog from './archive_review/ReviewEnvelopeSheetsDia
 
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
+const showSnack = (type, payload) => {
+  const gp = instance?.appContext?.config?.globalProperties
+  if (gp?.$snack) gp.$snack(type, payload)
+  else gp?.$alert?.(type, payload)
+}
 
 const loadingScope = ref(false)
 const loadingEnvelopes = ref(false)
@@ -185,7 +190,9 @@ const headers = [
   { title: 'المظروف', key: 'envelope_code', sortable: false, width: '165px' },
   { title: 'المحافظة / المديرية', key: 'location', sortable: false, width: '145px' },
   { title: 'المركز الامتحاني', key: 'center_name', sortable: false, width: '210px' },
-  { title: 'الأوراق (مراجعة / مدقّق / مكتمل)', key: 'counts', sortable: false, align: 'center', width: '220px' },
+  { title: 'بحاجة مراجعة', key: 'needs_review_count', sortable: false, align: 'center', width: '105px' },
+  { title: 'مدقّقة', key: 'reviewed_count', sortable: false, align: 'center', width: '85px' },
+  { title: 'مكتملة', key: 'completed_count', sortable: false, align: 'center', width: '85px' },
   { title: 'سجلات التدقيق', key: 'audit_logs_count', sortable: false, align: 'center', width: '105px' },
   { title: 'الحالة', key: 'review_state', sortable: false, align: 'center', width: '145px' },
   { title: 'إجراء', key: 'actions_col', sortable: false, align: 'center', width: '185px' },
@@ -210,7 +217,7 @@ const onStatSelect = (card) => { if (card.key !== 'audits') statusFilter.value =
 const visibleRows = computed(() => {
   const q = (search.value || '').trim().toLowerCase()
   return rows.value.filter((r) => {
-    if (statusFilter.value === 'needs_review' && !(r.needs_review_count > 0)) return false
+    if (statusFilter.value === 'needs_review' && !(r.needs_review_count > 0 || (r.blank_unreviewed_count || 0) > 0)) return false
     if (statusFilter.value === 'reviewed' && !(r.reviewed_count > 0)) return false
     if (statusFilter.value === 'completed' && !(r.completed_count > 0)) return false
     if (statusFilter.value === 'done' && !r.review_done) return false
@@ -294,7 +301,7 @@ const executeApproveEnvelope = async () => {
   if (!env?.id) return
   try {
     const resp = await api.post('/api/omr/archive-review/approve-envelope/', { envelope_id: env.id })
-    showAlert('successData', { message: resp.data?.message || 'تم اعتماد تدقيق المظروف.' })
+    showSnack('success', { message: resp.data?.message || 'تم اعتماد تدقيق المظروف.' })
     await loadEnvelopes()
   } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر اعتماد تدقيق المظروف.' }) }
 }
@@ -303,7 +310,7 @@ const executeApproveCenter = async () => {
   if (!tgt?.center_id || !selectedExamId.value) return
   try {
     const resp = await api.post('/api/omr/archive-review/approve-center/', { exam_id: selectedExamId.value, center_id: tgt.center_id })
-    showAlert('successData', { message: resp.data?.message || 'تم اعتماد المركز للرصد.' })
+    showSnack('success', { message: resp.data?.message || 'تم اعتماد المركز للرصد.' })
     await loadEnvelopes()
   } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر اعتماد المركز للرصد.' }) }
 }

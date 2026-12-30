@@ -177,6 +177,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'approved'])
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
+const showSnack = (type, payload) => (instance?.appContext?.config?.globalProperties?.$snack || showAlert)(type, payload)
 
 const loading = ref(false)
 const saving = ref(false)
@@ -275,7 +276,7 @@ const submitBulkApprove = async () => {
       confirm_all_received: Boolean(confirmed.value),
       notes: notes.value || '',
     })
-    showAlert('success', {
+    showSnack('success', {
       title: 'تم اعتماد الاستلام السريع',
       message: resp.data?.message || 'تم اعتماد استلام المظاريف وإتاحتها للمسح الآلي.',
     })

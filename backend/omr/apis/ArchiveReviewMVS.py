@@ -19,6 +19,7 @@ from omr.services.archive_review_service import (
 from omr.services.review_approval_service import (
     approve_center_review,
     approve_envelope_review,
+    confirm_blank_sheets_bulk,
 )
 
 
@@ -114,6 +115,18 @@ class ArchiveReviewMVS(viewsets.ViewSet):
             return Response({"success": False, "message": "رقم المظروف غير صالح."}, status=status.HTTP_400_BAD_REQUEST)
         code, payload = approve_envelope_review(
             envelope_id=int(env_id), notes=str(data.get("notes") or ""), approver=request.user,
+        )
+        return Response(payload, status=code)
+
+    @action(detail=False, methods=["post"], url_path="confirm-blank-bulk")
+    def confirm_blank_bulk(self, request):
+        data = request.data or {}
+        env_id = data.get("envelope_id")
+        if not str(env_id or "").isdigit():
+            return Response({"success": False, "message": "رقم المظروف غير صالح."}, status=status.HTTP_400_BAD_REQUEST)
+        code, payload = confirm_blank_sheets_bulk(
+            envelope_id=int(env_id), reason_text=str(data.get("reason_text") or ""),
+            reviewer=request.user, ip_address=_client_ip(request),
         )
         return Response(payload, status=code)
 

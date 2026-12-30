@@ -225,7 +225,7 @@ const headers = [
 ]
 
 const statusColor = (st) => {
-  if (st === 'scanned' || st === 'received_for_grading') return 'success'
+  if (['scanned', 'received_for_grading', 'grading', 'graded', 'grading_approved', 'review_approved'].includes(st)) return 'success'
   if (st === 'scanning') return 'info'
   if (st === 'dispatched') return 'primary'
   return 'warning'

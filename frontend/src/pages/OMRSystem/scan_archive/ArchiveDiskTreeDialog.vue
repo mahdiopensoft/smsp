@@ -151,6 +151,7 @@ const props = defineProps({
 defineEmits(['update:modelValue'])
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
+const showSnack = (type, payload) => (instance?.appContext?.config?.globalProperties?.$snack || showAlert)(type, payload)
 
 const loading = ref(false)
 const loadingFull = ref(false)
@@ -341,7 +342,7 @@ const formatSize = (kb) => (kb >= 1024 ? `${(kb / 1024).toFixed(2)} MB` : `${kb}
 const copyPath = async () => {
   try {
     await navigator.clipboard.writeText(rootPath.value || relativeRoot.value)
-    showAlert('success', { title: 'تم النسخ', message: 'تم نسخ مسار المجلد إلى الحافظة.' })
+    showSnack('success', { title: 'تم النسخ', message: 'تم نسخ مسار المجلد إلى الحافظة.' })
   } catch (err) {
     showAlert('errorData', { message: 'تعذر نسخ المسار تلقائياً.' })
   }

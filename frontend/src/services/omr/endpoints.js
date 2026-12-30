@@ -151,10 +151,12 @@ export const gradebookAPI = {
   getBySchool: (params, config = {}) => api.get('/api/omr/gradebook/by-school/', { params, skipInterceptor: true, ...config }),
   getByDirectorate: (params, config = {}) => api.get('/api/omr/gradebook/by-directorate/', { params, skipInterceptor: true, ...config }),
   getRoster: (examId, params, config = {}) => api.get(`/api/omr/gradebook/${examId}/`, { params, skipInterceptor: true, ...config }),
+  getCenters: (examId, params, config = {}) => api.get(`/api/omr/gradebook/${examId}/centers/`, { params, skipInterceptor: true, ...config }),
+  getReceipts: (examId, params, config = {}) => api.get(`/api/omr/gradebook/${examId}/receipts/`, { params, skipInterceptor: true, ...config }),
   getSubjects: (params, config = {}) => api.get('/api/omr/gradebook/subjects/', { params, skipInterceptor: true, ...config }),
   dispatchToControl: (examId, data, config = {}) => api.post(`/api/omr/gradebook/${examId}/dispatch-to-control/`, data, config),
   rollbackDispatch: (examId, data, config = {}) => api.post(`/api/omr/gradebook/${examId}/rollback-dispatch/`, data, config),
-  getPsychometrics: (examId, config = {}) => api.get(`/api/omr/gradebook/${examId}/psychometrics/`, { skipInterceptor: true, ...config }),
+  getPsychometrics: (examId, params, config = {}) => api.get(`/api/omr/gradebook/${examId}/psychometrics/`, { params, skipInterceptor: true, ...config }),
   exportControlSheetUrl: (examId) => `/api/omr/gradebook/${examId}/export-control-sheet/`,
 }
 

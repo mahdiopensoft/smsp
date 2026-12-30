@@ -162,24 +162,28 @@ def list_review_sheets(envelope: ExamPrintEnvelope) -> tuple[int, dict[str, Any]
             "code": "ENVELOPE_NOT_APPROVED",
             "message": "ممنوع عرض هذا المظروف في شاشة التدقيق قبل اعتماد تصحيحه من شاشة التصحيح.",
         }
-    subs = (
+    subs = list(
         Submission.objects.filter(envelope=envelope, is_deleted=False)
         .select_related("registration", "registration__student_profile", "exam_version")
         .order_by("registration__envelope_serial", "registration__seatNumber", "id")
     )
+    zero_ids = set(
+        OMRSheetResult.objects.filter(submission_id__in=[s.id for s in subs], is_deleted=False, total_questions__gt=0, answered_questions=0)
+        .values_list("submission_id", flat=True)
+    ) if subs else set()
     items = []
     for idx, s in enumerate(subs, start=1):
         sp = getattr(s.registration, "student_profile", None) if s.registration else None
+        is_blank = bool((s.layout_result or {}).get("is_blank_sheet") or s.id in zero_ids)
+        lbl = ("غير مظلّلة — تحتاج تدقيق" if (is_blank and s.status != Submission.Status.REVIEWED) else ("معتمدة (غير مظلّلة)" if is_blank else s.get_status_display()))
         items.append({
-            "id": s.id,
-            "row_number": idx,
+            "id": s.id, "row_number": idx, "is_blank_sheet": is_blank,
             "envelope_serial": getattr(s.registration, "envelope_serial", None) if s.registration else None,
             "secret_number": getattr(s.registration, "secretNumber", "") if s.registration else "",
             "seat_number": getattr(s.registration, "seatNumber", "") if s.registration else "",
             "student_name": getattr(sp, "name_ar", "") if sp else "",
             "model_code": getattr(s.exam_version, "versionCode", "") if s.exam_version else "",
-            "status": s.status,
-            "status_label": s.get_status_display(),
+            "status": s.status, "status_label": lbl,
             "total_score": float(s.total_score) if s.total_score is not None else None,
             "confidence": round(float(s.overall_confidence) * 100, 1) if s.overall_confidence is not None else None,
         })

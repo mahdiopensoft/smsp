@@ -36,18 +36,27 @@ def gradebook_submission_q() -> Q:
 
 
 def count_blank_unreviewed_by_envelope(env_ids: list[int]) -> dict[int, int]:
-    """Count blank sheets (`answered_questions == 0` / `is_blank_sheet`) not yet marked `reviewed`."""
+    """Count unshaded sheets (`is_blank_sheet` or `answered_questions == 0`) not yet marked `reviewed`."""
     if not env_ids:
         return {}
-    out: dict[int, int] = {}
-    subs = (
+    from omr.models.OMRSheetResult import OMRSheetResult
+
+    subs = list(
         Submission.objects.filter(envelope_id__in=env_ids, is_deleted=False)
         .exclude(status=Submission.Status.REVIEWED)
         .only("id", "envelope_id", "layout_result", "status")
     )
+    if not subs:
+        return {}
+    sub_ids = [s.id for s in subs]
+    sr_zero_ids = set(
+        OMRSheetResult.objects.filter(submission_id__in=sub_ids, is_deleted=False, total_questions__gt=0, answered_questions=0)
+        .values_list("submission_id", flat=True)
+    )
+    out: dict[int, int] = {}
     for s in subs:
         lr = s.layout_result or {}
-        if lr.get("is_blank_sheet"):
+        if lr.get("is_blank_sheet") or s.id in sr_zero_ids:
             out[s.envelope_id] = out.get(s.envelope_id, 0) + 1
     return out
 
@@ -183,4 +192,96 @@ def approve_center_review(
         "center_name": center_name,
         "approved_envelopes_count": len(center_envs),
         "message": f"تم اعتماد تدقيق المركز ({center_name}) بالكامل ({len(center_envs)} مظروف) وترحيل درجاته إلى شاشة كشف الدرجات والرصد.",
+    }
+
+
+def confirm_blank_sheets_bulk(
+    *,
+    envelope_id: int,
+    reason_text: str = "",
+    reviewer: Any = None,
+    ip_address: str | None = None,
+) -> tuple[int, dict[str, Any]]:
+    """Bulk-confirm completely unshaded sheets (0 answers, 0 flagged Qs) with per-sheet audit logs."""
+    from omr.models.OMRQuestionResult import OMRQuestionResult
+    from omr.models.OMRReviewAuditLog import OMRReviewAuditLog
+    from omr.models.OMRSheetResult import OMRSheetResult
+
+    authed = reviewer if (reviewer and getattr(reviewer, "is_authenticated", False)) else None
+    note = (reason_text or "").strip()[:255] or "اعتماد جماعي موثّق لأوراق غير مظلّلة بالكامل (0 إجابة) بعد التحقق البشري"
+
+    with transaction.atomic():
+        env = ExamPrintEnvelope.objects.select_for_update().filter(pk=envelope_id, is_deleted=False).first()
+        if not env:
+            return 404, {"success": False, "code": "ENVELOPE_NOT_FOUND", "message": "المظروف غير موجود."}
+        if env.status == ExamPrintEnvelope.Status.REVIEW_APPROVED:
+            return 403, {"success": False, "code": "ENVELOPE_REVIEW_LOCKED", "message": "تم اعتماد تدقيق هذا المظروف وإقفاله مسبقاً."}
+        if env.status != ExamPrintEnvelope.Status.GRADING_APPROVED:
+            return 403, {"success": False, "code": "ENVELOPE_NOT_GRADING_APPROVED", "message": "المظروف غير معتمد من شاشة التصحيح بعد."}
+
+        candidates = list(
+            Submission.objects.select_for_update()
+            .filter(envelope=env, is_deleted=False)
+            .exclude(status=Submission.Status.REVIEWED)
+            .only("id", "status", "total_score", "layout_result")
+        )
+        if not candidates:
+            return 200, {"success": True, "confirmed_count": 0, "message": "لا توجد أوراق غير مظلّلة بانتظار الاعتماد."}
+
+        sub_ids = [s.id for s in candidates]
+        sr_by_sub: dict[int, OMRSheetResult] = {}
+        for sr in OMRSheetResult.objects.filter(submission_id__in=sub_ids, is_deleted=False).order_by("id"):
+            sr_by_sub[sr.submission_id] = sr
+        sr_ids = [sr.id for sr in sr_by_sub.values()]
+        flagged_sr_ids = set(
+            OMRQuestionResult.objects.filter(sheet_result_id__in=sr_ids, is_deleted=False, needs_review=True)
+            .values_list("sheet_result_id", flat=True).distinct()
+        ) if sr_ids else set()
+
+        first_q_by_sr: dict[int, OMRQuestionResult] = {}
+        if sr_ids:
+            for qr in OMRQuestionResult.objects.filter(sheet_result_id__in=sr_ids, is_deleted=False).order_by("sheet_result_id", "question_number"):
+                first_q_by_sr.setdefault(qr.sheet_result_id, qr)
+
+        logs: list[OMRReviewAuditLog] = []
+        to_update_ids: list[int] = []
+        for s in candidates:
+            sr = sr_by_sub.get(s.id)
+            if not sr or sr.id in flagged_sr_ids:
+                continue
+            is_blank = bool((s.layout_result or {}).get("is_blank_sheet")) or (sr.total_questions > 0 and sr.answered_questions == 0)
+            if not is_blank:
+                continue
+            first_q = first_q_by_sr.get(sr.id)
+            if not first_q:
+                continue
+            to_update_ids.append(s.id)
+            snap = {"status": s.status, "total_score": float(s.total_score or 0)}
+            logs.append(
+                OMRReviewAuditLog(
+                    sheet_result=sr,
+                    question_result=first_q,
+                    reviewer=authed,
+                    ip_address=ip_address,
+                    reason_code=OMRReviewAuditLog.ReasonCode.BLANK_CONFIRMED,
+                    reason_text=note,
+                    before_snapshot=snap,
+                    after_snapshot={**snap, "status": Submission.Status.REVIEWED},
+                )
+            )
+
+        if not to_update_ids:
+            return 400, {
+                "success": False,
+                "code": "NO_PURE_BLANK_SHEETS",
+                "message": "لا توجد أوراق غير مظلّلة خالية من الأسئلة المعلّقة لاعتمادها دفعة واحدة.",
+            }
+
+        Submission.objects.filter(id__in=to_update_ids).update(status=Submission.Status.REVIEWED)
+        OMRReviewAuditLog.objects.bulk_create(logs, batch_size=500)
+
+    return 200, {
+        "success": True,
+        "confirmed_count": len(to_update_ids),
+        "message": f"تم اعتماد ({len(to_update_ids)}) ورقة غير مظلّلة بالكامل بدرجة (0) مع تسجيل سجل تدقيق مستقل لكل ورقة.",
     }
