@@ -45,6 +45,8 @@ def validate_and_normalize_year(raw_val: str, year_type: str = 'hijri') -> str:
         if len(y2_str) == 2:
             century = (y1 // 100) * 100
             y2 = century + int(y2_str)
+            if y2 < y1:
+                y2 += 100
         else:
             y2 = int(y2_str)
 
@@ -158,6 +160,8 @@ class AcademicYearSerializer(DynamicFieldsModelSerializer):
     def validate_control_id(self, value):
         if value is None:
             return None
+        if value < 1:
+            raise serializers.ValidationError(_("معرف الكنترول يجب أن يكون رقماً موجباً أكبر من الصفر."))
         qs = AcademicYear.objects.filter(control_id=value, is_deleted=False)
         if self.instance:
             qs = qs.exclude(id=self.instance.id)
@@ -167,6 +171,29 @@ class AcademicYearSerializer(DynamicFieldsModelSerializer):
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
+
+        is_current_eff = attrs.get('is_current', getattr(self.instance, 'is_current', False))
+        is_closed_eff = attrs.get('is_closed', getattr(self.instance, 'is_closed', False))
+        if is_current_eff and is_closed_eff:
+            raise serializers.ValidationError({
+                "is_closed": _("لا يمكن أن يكون العام الدراسي حالياً ومغلقاً في الوقت نفسه.")
+            })
+
+        # Logical correspondence between Hijri and Gregorian year (~ H ≈ (G - 622) * 1.030684)
+        hijri_val = attrs.get('hijri_year', getattr(self.instance, 'hijri_year', None))
+        greg_val = attrs.get('gregorian_year', getattr(self.instance, 'gregorian_year', None))
+        if hijri_val and greg_val:
+            h_match = re.search(r'(\d{4})', str(hijri_val))
+            g_match = re.search(r'(\d{4})', str(greg_val))
+            if h_match and g_match:
+                h_start, g_start = int(h_match.group(1)), int(g_match.group(1))
+                expected_h = (g_start - 622) * 1.030684
+                if abs(expected_h - h_start) > 3.5:
+                    raise serializers.ValidationError({
+                        "gregorian_year": _(
+                            f"السنة الميلادية ({greg_val}) لا تتوافق تقويمياً مع السنة الهجرية ({hijri_val})."
+                        )
+                    })
 
         # Prevent deactivating the only current academic year directly
         if self.instance and self.instance.is_current:

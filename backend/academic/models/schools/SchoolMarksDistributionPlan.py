@@ -4,6 +4,8 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils.translation import gettext_lazy as _
 from academic.models.common.BaseSyncModel import BaseSyncModel
+from academic.utils.sync_validators import validate_unique_sync_field
+from academic.validators import validate_django_numeric_order
 
 
 class SchoolMarksDistributionPlan(BaseSyncModel):
@@ -30,8 +32,20 @@ class SchoolMarksDistributionPlan(BaseSyncModel):
         verbose_name=_("الدرجة الصغرى للبند"),
     )
     code = models.CharField(max_length=20, null=True, blank=True, verbose_name=_("الرمز"))
-    order = models.CharField(max_length=10, null=True, blank=True, verbose_name=_("الترتيب"))
-    control_id = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("معرف الكنترول"))
+    order = models.CharField(
+        max_length=10,
+        null=True,
+        blank=True,
+        validators=[validate_django_numeric_order],
+        verbose_name=_("الترتيب"),
+    )
+    control_id = models.BigIntegerField(
+        null=True,
+        blank=True,
+        db_index=True,
+        validators=[MinValueValidator(1)],
+        verbose_name=_("معرف الكنترول"),
+    )
 
     class Meta:
         db_table = 'schools_marks_distribution_plan'
@@ -49,6 +63,11 @@ class SchoolMarksDistributionPlan(BaseSyncModel):
                 condition=Q(is_deleted=False) & Q(code__isnull=False) & ~Q(code=''),
                 name='unique_school_plan_code_per_system_active',
             ),
+            models.UniqueConstraint(
+                fields=['control_id'],
+                condition=Q(is_deleted=False, control_id__isnull=False),
+                name='unique_school_plan_control_id_active',
+            ),
             models.CheckConstraint(
                 condition=Q(fail_grade__lte=F('grade')),
                 name='check_school_plan_fail_lte_grade',
@@ -61,8 +80,17 @@ class SchoolMarksDistributionPlan(BaseSyncModel):
             self.code = self.code.strip() or None
         if isinstance(self.order, str):
             self.order = self.order.strip() or None
+        if self.order is not None:
+            validate_django_numeric_order(self.order)
+        if self.grade is not None and (self.grade < 1 or self.grade > 500):
+            raise ValidationError({'grade': _("الدرجة الكبرى للبند يجب أن تكون بين 1 و 500.")})
+        if self.fail_grade is not None and (self.fail_grade < 0 or self.fail_grade > 500):
+            raise ValidationError({'fail_grade': _("الدرجة الصغرى للبند يجب أن تكون بين 0 و 500.")})
         if self.fail_grade is not None and self.grade is not None and self.fail_grade > self.grade:
             raise ValidationError({'fail_grade': _("الدرجة الصغرى للبند لا يمكن أن تتجاوز الدرجة الكبرى.")})
+        if self.control_id is not None and self.control_id < 1:
+            raise ValidationError({'control_id': _("معرف الكنترول يجب أن يكون رقماً موجباً أكبر من الصفر.")})
+        validate_unique_sync_field(self, 'control_id', _("معرف الكنترول مسجل مسبقاً لبند توزيع آخر."))
 
     def __str__(self):
         sys_name = self.fk_marks_system.name if self.fk_marks_system_id else ''

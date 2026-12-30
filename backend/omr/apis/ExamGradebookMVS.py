@@ -26,6 +26,7 @@ from omr.utils.center_helpers import (
     parse_center_filters,
 )
 from submissions.models.Submission import Submission
+from omr.services.review_approval_service import GRADEBOOK_READY_STATUSES, gradebook_submission_q
 from bank.models.AuditLog import AuditLog
 from OpenSoftCoreV41.common.models.Branch import Organization as CoreOrg
 
@@ -99,20 +100,19 @@ class ExamGradebookMVS(AllMVS):
         dispatched_counts = {}
         for row in (
             Submission.objects.filter(exam_id__in=exam_ids, is_deleted=False)
-            .values('exam_id', 'status')
-            .annotate(cnt=Count('id'))
+            .filter(gradebook_submission_q())
+            .values('exam_id', 'status').annotate(cnt=Count('id'))
         ):
             eid, st, cnt = row['exam_id'], row['status'], row['cnt']
             sub_counts[eid] = sub_counts.get(eid, 0) + cnt
-            if st == Submission.Status.COMPLETED:
-                completed_counts[eid] = cnt
-            elif st == Submission.Status.NEEDS_REVIEW:
-                needs_review_counts[eid] = cnt
+            if st in GRADEBOOK_READY_STATUSES:
+                completed_counts[eid] = completed_counts.get(eid, 0) + cnt
 
-        # 3. تجميع متوسطات ودرجات التسليمات المكتملة (استعلام واحد)
+        # 3. تجميع متوسطات ودرجات التسليمات المعتمدة بالكامل (مركز معتمد للرصد)
         score_aggregates = {}
         for row in (
-            Submission.objects.filter(exam_id__in=exam_ids, status=Submission.Status.COMPLETED, is_deleted=False)
+            Submission.objects.filter(exam_id__in=exam_ids, is_deleted=False)
+            .filter(gradebook_submission_q())
             .values('exam_id')
             .annotate(
                 avg_score=Avg('total_score'),
@@ -252,11 +252,7 @@ class ExamGradebookMVS(AllMVS):
             tot = regs.count()
             exams_cnt = regs.values('examVersion__exam_id').distinct().count()
             subjs = [s for s in regs.values_list('examVersion__exam__subject__name_ar', flat=True).distinct() if s]
-            comp = Submission.objects.filter(
-                is_deleted=False, 
-                status=Submission.Status.COMPLETED, 
-                registration__in=regs
-            ).count()
+            comp = Submission.objects.filter(is_deleted=False, registration__in=regs).filter(gradebook_submission_q()).count()
 
             printed = regs.filter(is_printed=True).count()
 
@@ -331,11 +327,7 @@ class ExamGradebookMVS(AllMVS):
             tot = regs.count()
             exams_cnt = regs.values('examVersion__exam_id').distinct().count()
             subjs = [s for s in regs.values_list('examVersion__exam__subject__name_ar', flat=True).distinct() if s]
-            comp = Submission.objects.filter(
-                is_deleted=False, 
-                status=Submission.Status.COMPLETED, 
-                registration__in=regs
-            ).count()
+            comp = Submission.objects.filter(is_deleted=False, registration__in=regs).filter(gradebook_submission_q()).count()
 
             printed = regs.filter(is_printed=True).count()
 
@@ -520,7 +512,7 @@ class ExamGradebookMVS(AllMVS):
         exam_max_score = float(getattr(exam, 'total_score', 100) or 100)
 
         # 1. جلب أوراق الإجابات والتسليمات المرتبطة للاختبار لبناء خريطة التسليمات وحساب الإحصائيات العامة
-        submissions_qs = Submission.objects.filter(exam=exam, is_deleted=False)
+        submissions_qs = Submission.objects.filter(exam=exam, is_deleted=False).filter(gradebook_submission_q())
         submissions_map = {}
         completed_reg_ids = set()
         completed_seat_numbers = set()
@@ -556,7 +548,7 @@ class ExamGradebookMVS(AllMVS):
                 if seat_num:
                     dispatched_seat_numbers.add(seat_num)
 
-            if sub.status == Submission.Status.COMPLETED:
+            if sub.status in GRADEBOOK_READY_STATUSES:
                 completed_subs_count += 1
                 score_val = float(sub.total_score or 0.0)
                 sum_completed_score += score_val
@@ -772,7 +764,7 @@ class ExamGradebookMVS(AllMVS):
             grade_reg_ids = set()
             grade_seat_numbers = set()
             for sub in submissions_qs:
-                if sub.status == Submission.Status.COMPLETED:
+                if sub.status in GRADEBOOK_READY_STATUSES:
                     pct = round((float(sub.total_score or 0) / max(1.0, exam_max_score)) * 100.0, 1)
                     if _calculate_grade_letter(pct)["code"] == filter_grade:
                         if sub.registration_id: grade_reg_ids.add(sub.registration_id)
@@ -789,7 +781,7 @@ class ExamGradebookMVS(AllMVS):
             res_seat_numbers = set()
             pass_threshold = exam_max_score * 0.5
             for sub in submissions_qs:
-                if sub.status == Submission.Status.COMPLETED:
+                if sub.status in GRADEBOOK_READY_STATUSES:
                     sc = float(sub.total_score or 0.0)
                     is_pass = (sc >= pass_threshold)
                     if (result_status == 'passed' and is_pass) or (result_status == 'failed' and not is_pass):
@@ -1011,7 +1003,7 @@ class ExamGradebookMVS(AllMVS):
             return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
 
         target_reg_ids = request.data.get('registration_ids') or request.data.get('selected_ids') or request.data.get('ids')
-        subs_qs = Submission.objects.filter(exam=exam, status=Submission.Status.COMPLETED, is_deleted=False)
+        subs_qs = Submission.objects.filter(exam=exam, is_deleted=False).filter(gradebook_submission_q())
 
         if target_reg_ids and isinstance(target_reg_ids, list) and len(target_reg_ids) > 0:
             target_seat_numbers = list(StudentExamRegistration.objects.filter(id__in=target_reg_ids).values_list('seatNumber', flat=True))
@@ -1205,11 +1197,7 @@ class ExamGradebookMVS(AllMVS):
         except Exam.DoesNotExist:
             return Response({"success": False, "message": "الاختبار غير موجود"}, status=status.HTTP_404_NOT_FOUND)
 
-        subs = list(Submission.objects.filter(
-            exam=exam,
-            status=Submission.Status.COMPLETED,
-            is_deleted=False
-        ).select_related('omr_detail').order_by('-total_score'))
+        subs = list(Submission.objects.filter(exam=exam, is_deleted=False).filter(gradebook_submission_q()).select_related('omr_detail').order_by('-total_score'))
 
         n_students = len(subs)
         if n_students < 2:

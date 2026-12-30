@@ -31,6 +31,8 @@ export default {
     fieldsAttr() {
       return {
         hijri_year: {
+          maxLength: 11,
+          counter: 11,
           placeholder: 'مثال: 1446 أو 1445-1446',
           hint: 'أدخل السنة الهجرية بأرقام صحيحة (مثال: 1446 أو 1445-1446)',
           persistentHint: true,
@@ -49,6 +51,8 @@ export default {
           },
         },
         gregorian_year: {
+          maxLength: 11,
+          counter: 11,
           placeholder: 'مثال: 2024-2025 أو 2025',
           hint: 'أدخل السنة الميلادية بأرقام صحيحة (مثال: 2024-2025 أو 2025)',
           persistentHint: true,
@@ -123,9 +127,13 @@ export default {
         .replace(/\//g, '-')
         .replace(/\s+/g, '');
       const parts = normalized.split('-');
-      if (parts.length === 2 && /^\d{4}$/.test(parts[0]) && /^\d{4}$/.test(parts[1])) {
+      if (parts.length === 2 && /^\d{4}$/.test(parts[0]) && /^\d{2,4}$/.test(parts[1])) {
         const y1 = parseInt(parts[0], 10);
-        const y2 = parseInt(parts[1], 10);
+        let y2 = parseInt(parts[1], 10);
+        if (parts[1].length === 2) {
+          y2 = Math.floor(y1 / 100) * 100 + y2;
+          if (y2 < y1) y2 += 100;
+        }
         if (Math.abs(y2 - y1) === 1) {
           return `${Math.min(y1, y2)}-${Math.max(y1, y2)}`;
         }
@@ -152,6 +160,7 @@ export default {
         if (splitMatch[2].length === 2) {
           const century = Math.floor(y1 / 100) * 100;
           y2 = century + y2;
+          if (y2 < y1) y2 += 100;
         }
 
         const startY = Math.min(y1, y2);

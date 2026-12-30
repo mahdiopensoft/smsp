@@ -613,24 +613,12 @@ const onQuickApproveDone = async () => {
 }
 
 const examActionList = (item) => {
-  const actions = [
-    {
-      title_ar: 'فتح نافذة الاستلام والتجهيز',
-      title_en: 'Open Intake & Readiness',
-      click: () => openExamHub(item, 'envelopes'),
-    },
-    {
-      title_ar: 'اعتماد استلام سريع للمركز',
-      title_en: 'Quick Approve Receipt',
-      click: () => openQuickApproveDialog(item),
-    },
-  ]
+  const actions = [{ title_ar: 'فتح نافذة الاستلام والتجهيز', title_en: 'Open Intake & Readiness', click: () => openExamHub(item, 'envelopes') }]
+  if (Number(item?.envelopes_total || 0) > Number(item?.envelopes_received || 0)) {
+    actions.push({ title_ar: 'اعتماد استلام سريع للمركز', title_en: 'Quick Approve Receipt', click: () => openQuickApproveDialog(item) })
+  }
   if (isReceiptApproved(item)) {
-    actions.push({
-      title_ar: 'الانتقال للمسح الآلي',
-      title_en: 'Go to Scanner',
-      click: () => goToScanner(item),
-    })
+    actions.push({ title_ar: 'الانتقال للمسح الآلي', title_en: 'Go to Scanner', click: () => goToScanner(item) })
   }
   return actions
 }

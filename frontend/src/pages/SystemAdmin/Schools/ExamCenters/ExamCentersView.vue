@@ -124,110 +124,23 @@
         </template>
 
         <template v-else-if="key === 'is_active'">
-          <v-chip size="small" :color="item.is_active ? 'success' : 'error'" variant="tonal" class="font-weight-bold">
+          <v-chip size="small" :color="item.is_active ? 'success' : 'error'" variant="tonal" label class="font-weight-medium">
             {{ item.is_active ? 'مفعل' : 'غير مفعل' }}
           </v-chip>
         </template>
       </template>
     </custom-data-table>
 
-    <custom-dialog
-      v-model="detailsDialog"
-      width="980"
-      height="82vh"
-      title="اللجان الامتحانية"
-      :subTitle="selectedCenter ? `${selectedCenter.name_ar} (${selectedCenter.code})` : ''"
-    >
-      <div v-if="selectedCenter" class="pa-4 committees-dialog-body">
-        <custom-data-table
-          ref="committeesTable"
-          v-bind="{
-            headers: committeeHeaders,
-            items: committeesItems,
-            getData: getCommitteesData,
-            create: openAddCommitteeDialog,
-            editItem: openEditCommitteeDialog,
-            delItem: 'api/academic/exam-committees/',
-          }"
-          :customLoading="loadingCommittees"
-          :search="true"
-          :hasFilter="false"
-          :log="false"
-          :showSelect="false"
-          :hasInfo="false"
-          :ExportToExcel="false"
-          :delRefresh="true"
-        >
-          <template v-slot:item-slot="{ item, key }">
-            <template v-if="key === 'name'">
-              <span class="font-weight-regular">{{ item.name || '-' }}</span>
-            </template>
-            <template v-else-if="key === 'num_students'">
-              <v-chip size="small" color="primary" variant="tonal">
-                {{ item.num_students ?? 0 }}
-              </v-chip>
-            </template>
-          </template>
-        </custom-data-table>
-      </div>
-    </custom-dialog>
-
-    <!-- Add / Edit Committee Sub-Dialog -->
-    <custom-dialog
-      v-model="committeeFormDialog"
-      width="480"
-      height="auto"
-      :title="committeeForm.id ? 'تعديل اللجنة الامتحانية' : 'إضافة لجنة امتحانية'"
-      :subTitle="selectedCenter ? `${selectedCenter.name_ar} (${selectedCenter.code})` : ''"
-    >
-      <div class="pa-4">
-        <v-row dense>
-          <v-col cols="12" class="mb-2">
-            <v-text-field
-              v-model="committeeForm.name"
-              label="اسم اللجنة (مثال: لجنة 1) *" :maxlength="100" :counter="100" :rules="[$required, $max_length(100)]"
-              density="compact"
-              variant="outlined"
-              hide-details="auto"
-              autofocus
-            />
-          </v-col>
-          <v-col cols="12">
-            <v-text-field
-              v-model.number="committeeForm.num_students"
-              label="عدد الطلاب"
-              type="number"
-              min="0"
-              density="compact"
-              variant="outlined"
-              hide-details
-            />
-          </v-col>
-        </v-row>
-      </div>
-      <template #actions>
-        <custom-btn
-          label="إلغاء"
-          variant="outlined"
-          color="primary"
-          :click="() => committeeFormDialog = false"
-        />
-        <custom-btn
-          type="add"
-          :label="committeeForm.id ? 'حفظ التعديلات' : 'إضافة اللجنة'"
-          color="primary"
-          variant="flat"
-          :loading="savingSubItem"
-          :click="saveCommittee"
-        />
-      </template>
-    </custom-dialog>
+    <exam-committees-dialog v-model="detailsDialog" :center="selectedCenter" />
   </div>
 </template>
 
 <script>
+import ExamCommitteesDialog from "./ExamCommitteesDialog.vue";
+
 export default {
   name: "ExamCentersView",
+  components: { ExamCommitteesDialog },
   data() {
     return {
       url: "api/academic/exam-centers/",
@@ -248,11 +161,6 @@ export default {
       ],
       detailsDialog: false,
       selectedCenter: null,
-      committeesItems: { count: 0, results: [], pagination: { count: 0, current_page: 1, num_pages: 0 } },
-      loadingCommittees: false,
-      savingSubItem: false,
-      committeeFormDialog: false,
-      committeeForm: { id: null, name: "", num_students: 25 },
     };
   },
   computed: {
@@ -272,12 +180,6 @@ export default {
         { title: "السعة", key: "students_capacity", align: "center" },
         { title: "اللجان", key: "committees_num", align: "center" },
         { title: "الحالة", key: "is_active", align: "center" },
-      ];
-    },
-    committeeHeaders() {
-      return [
-        { title: "اسم اللجنة", key: "name", sortable: true },
-        { title: "عدد الطلاب", key: "num_students", align: "center", sortable: true },
       ];
     },
   },
@@ -318,6 +220,7 @@ export default {
         const res = await this.$axios.get(this.url, { params: queryParams });
         this.items = res.data;
       } catch (err) {
+        console.error("Failed to load exam centers:", err);
         this.items = { count: 0, results: [] };
       } finally {
         this.loading = false;
@@ -363,99 +266,10 @@ export default {
       this.data = { ...item };
       this.drawer = true;
     },
-    async openDetailsDialog(center) {
+    openDetailsDialog(center) {
       this.selectedCenter = center;
-      this.committeesItems = { count: 0, results: [], pagination: { count: 0, current_page: 1, num_pages: 0 } };
       this.detailsDialog = true;
-      await this.getCommitteesData();
-    },
-    normalizeTablePayload(res) {
-      const d = res?.data;
-      if (d && Array.isArray(d.results)) {
-        return {
-          ...d,
-          pagination: d.pagination || { count: d.count ?? d.results.length, current_page: 1, num_pages: d.results.length ? 1 : 0 },
-        };
-      }
-      if (d?.data && Array.isArray(d.data.results)) {
-        return {
-          ...d.data,
-          pagination: d.data.pagination || { count: d.data.count ?? d.data.results.length, current_page: 1, num_pages: d.data.results.length ? 1 : 0 },
-        };
-      }
-      const arr = Array.isArray(d) ? d : (Array.isArray(d?.data) ? d.data : []);
-      return {
-        count: arr.length,
-        results: arr,
-        pagination: { count: arr.length, current_page: 1, num_pages: arr.length ? 1 : 0 },
-      };
-    },
-    async getCommitteesData(params = null) {
-      if (!this.selectedCenter?.id) return;
-      this.loadingCommittees = true;
-      const queryParams = {
-        page: 1,
-        page_size: 10,
-        hasPagination: true,
-        ...(params?.params || params || {}),
-        exam_center: this.selectedCenter.id,
-      };
-      try {
-        const res = await this.$axios.get("api/academic/exam-committees/", { params: queryParams });
-        this.committeesItems = this.normalizeTablePayload(res);
-      } catch (err) {
-        this.committeesItems = { count: 0, results: [], pagination: { count: 0, current_page: 1, num_pages: 0 } };
-      } finally {
-        this.loadingCommittees = false;
-      }
-    },
-    openAddCommitteeDialog() {
-      this.committeeForm = { id: null, name: "", num_students: 25 };
-      this.committeeFormDialog = true;
-    },
-    openEditCommitteeDialog(item) {
-      if (!item?.id) return;
-      this.committeeForm = {
-        id: item.id,
-        name: item.name || "",
-        num_students: item.num_students ?? 0,
-      };
-      this.committeeFormDialog = true;
-    },
-    async saveCommittee() {
-      if (!this.committeeForm.name || !this.selectedCenter?.id) return;
-      this.savingSubItem = true;
-      const payload = {
-        name: this.committeeForm.name,
-        num_students: this.committeeForm.num_students || 0,
-        exam_center: this.selectedCenter.id,
-        academic_year: this.selectedCenter.academic_year,
-      };
-      try {
-        if (this.committeeForm.id) {
-          await this.$axios.patch(`api/academic/exam-committees/${this.committeeForm.id}/`, payload);
-        } else {
-          await this.$axios.post("api/academic/exam-committees/", payload);
-        }
-        this.committeeFormDialog = false;
-        if (this.$refs.committeesTable?.fetchData) {
-          await this.$refs.committeesTable.fetchData();
-        } else {
-          await this.getCommitteesData();
-        }
-      } catch (err) {
-        const msg = err?.response?.data?.message || err?.response?.data?.name?.[0] || "تعذر حفظ بيانات اللجنة";
-        this.$alert?.("errorData", { message: msg, title: "خطأ" });
-      } finally {
-        this.savingSubItem = false;
-      }
     },
   },
 };
 </script>
-<style scoped>
-.committees-dialog-body :deep(.custom-data-table .v-data-table__th),
-.committees-dialog-body :deep(.custom-data-table .v-data-table__th *),
-.committees-dialog-body :deep(.custom-data-table tbody td),
-.committees-dialog-body :deep(.custom-data-table tbody td span) { font-weight: 400 !important; }
-</style>

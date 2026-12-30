@@ -3,11 +3,21 @@ from django.db import transaction
 from django.db.models import Q
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
+from rest_framework import serializers as drf_serializers
 
 from academic.choices.school_choices import GradeCategoryChoice
 from academic.models.schools.SchoolTypeOfGrade import SchoolTypeOfGrade
 from academic.models.schools.SchoolMarksSystem import SchoolMarksSystem
 from academic.models.schools.SchoolMarksDistributionPlan import SchoolMarksDistributionPlan
+from academic.validators import (
+    validate_arabic_text,
+    validate_code_format,
+    validate_english_text,
+    validate_note_length,
+    validate_numeric_order_str,
+    validate_strict_int,
+    validate_uploaded_file,
+)
 
 
 class MarksDistributionValidationError(Exception):
@@ -19,18 +29,26 @@ class MarksDistributionValidationError(Exception):
         self.details = details or {}
 
 
+def _fmt_err(exc) -> str:
+    detail = getattr(exc, 'detail', exc)
+    if isinstance(detail, list):
+        return ' '.join(str(x) for x in detail)
+    if isinstance(detail, dict):
+        return ' '.join(str(v[0] if isinstance(v, list) else v) for v in detail.values())
+    return str(detail)
+
+
 def _parse_int(val, field_label, allow_zero=False):
-    if val is None or val == '':
-        raise MarksDistributionValidationError(f"حقل {field_label} مطلوب.")
     try:
-        num = int(val)
-    except (TypeError, ValueError):
-        raise MarksDistributionValidationError(f"حقل {field_label} يجب أن يكون رقماً صحيحاً.")
-    if allow_zero and num < 0:
-        raise MarksDistributionValidationError(f"حقل {field_label} يجب أن يكون صفراً أو أكبر.")
-    if not allow_zero and num <= 0:
-        raise MarksDistributionValidationError(f"حقل {field_label} يجب أن يكون أكبر من الصفر.")
-    return num
+        return validate_strict_int(
+            val,
+            label=field_label,
+            min_value=0 if allow_zero else 1,
+            max_value=500,
+            allow_null=False,
+        )
+    except drf_serializers.ValidationError as exc:
+        raise MarksDistributionValidationError(_fmt_err(exc))
 
 
 @transaction.atomic
@@ -74,14 +92,24 @@ def save_distribution_plans(marks_system: SchoolMarksSystem, type_of_grade_list:
                 f"الدرجة الصغرى ({fail_grade}) لا يمكن أن تتجاوز الدرجة الكبرى ({grade}) في الصف رقم ({idx})."
             )
 
-        code = str(raw.get('code') or '').strip() or None
+        try:
+            code = validate_code_format(raw.get('code'), label=f"رمز البند في الصف ({idx})", required=False, max_length=20)
+        except drf_serializers.ValidationError as exc:
+            raise MarksDistributionValidationError(_fmt_err(exc))
         if code:
             code_key = code.lower()
             if code_key in seen_codes:
                 raise MarksDistributionValidationError(f"رمز البند ({code}) مكرر داخل نفس النظام.")
             seen_codes.add(code_key)
 
-        order = str(raw.get('order') or '').strip() or str(idx)
+        raw_order = raw.get('order')
+        if raw_order in (None, ''):
+            order = str(idx)
+        else:
+            try:
+                order = validate_numeric_order_str(raw_order, label=f"الترتيب في الصف ({idx})", min_value=0, max_value=9999) or str(idx)
+            except drf_serializers.ValidationError as exc:
+                raise MarksDistributionValidationError(_fmt_err(exc))
         raw_id = raw.get('id')
         plan_id = int(raw_id) if (isinstance(raw_id, int) or (isinstance(raw_id, str) and raw_id.isdigit())) else None
 
@@ -109,6 +137,10 @@ def save_distribution_plans(marks_system: SchoolMarksSystem, type_of_grade_list:
         )
 
     target_min = int(marks_system.min_grade or 0)
+    if target_min == 0 and total_fail_grade != 0:
+        raise MarksDistributionValidationError(
+            "النهاية الصغرى للنظام تساوي 0؛ يجب أن تكون الدرجة الصغرى لجميع البنود صفراً."
+        )
     if target_min > 0 and total_fail_grade != target_min:
         raise MarksDistributionValidationError(
             f"مجموع الدرجات الصغرى ({total_fail_grade}) يجب أن يساوي النهاية الصغرى للنظام ({target_min})."
@@ -188,12 +220,14 @@ def _normalize_category(raw_val):
     if key in _CATEGORY_MAP:
         return int(_CATEGORY_MAP[key])
     try:
-        ival = int(float(key))
-        if ival in GradeCategoryChoice.values:
-            return ival
+        fval = float(key)
+        if fval.is_integer() and int(fval) in GradeCategoryChoice.values:
+            return int(fval)
     except (TypeError, ValueError):
         pass
-    return GradeCategoryChoice.FINAL_EXAM
+    raise MarksDistributionValidationError(
+        f"قيمة التصنيف ({raw_val}) غير صالحة؛ القيم المسموحة: 1 (محصلة أعمال سنة)، 2 (امتحان نهائي)، 3 (أنشطة)."
+    )
 
 
 def _resolve_header_map(raw_headers):
@@ -218,6 +252,10 @@ def import_type_of_grades_from_excel(excel_file):
     """Import or update SchoolTypeOfGrade rows from an uploaded .xlsx file."""
     if not excel_file:
         raise MarksDistributionValidationError("يرجى إرفاق ملف Excel أولاً.")
+    try:
+        validate_uploaded_file(excel_file, label="ملف الاستيراد", max_mb=5, allowed_exts=('.xlsx',))
+    except drf_serializers.ValidationError as exc:
+        raise MarksDistributionValidationError(_fmt_err(exc))
     filename = str(getattr(excel_file, 'name', '') or '').lower()
     if not filename.endswith('.xlsx'):
         raise MarksDistributionValidationError("الملف يجب أن يكون بصيغة Excel (.xlsx).")
@@ -258,18 +296,23 @@ def import_type_of_grades_from_excel(excel_file):
                 return str(int(val))
             return str(val).strip()
 
-        code = _cell('code')
-        name_ar = _cell('name_ar')
-        name_en = _cell('name_en') or None
-        category = _normalize_category(_cell('category'))
-        order = _cell('order') or None
-        description = _cell('description') or None
+        raw_code = _cell('code')
+        raw_name_ar = _cell('name_ar')
+        raw_name_en = _cell('name_en') or None
+        raw_category = _cell('category')
+        raw_order = _cell('order') or None
+        raw_description = _cell('description') or None
 
-        if not name_ar:
-            errors.append({'row': row_num, 'code': code, 'error': 'اسم نوع الدرجة (عربي) إلزامي.'})
-            continue
-        if not code:
-            errors.append({'row': row_num, 'name_ar': name_ar, 'error': 'رمز/كود نوع الدرجة إلزامي.'})
+        try:
+            name_ar = validate_arabic_text(raw_name_ar, label="اسم نوع الدرجة (عربي)", required=True)
+            code = validate_code_format(raw_code, label="رمز/كود نوع الدرجة", required=True, max_length=20)
+            name_en = validate_english_text(raw_name_en, label="الاسم بالإنجليزي", required=False)
+            category = _normalize_category(raw_category)
+            order = validate_numeric_order_str(raw_order, label="الترتيب", min_value=0, max_value=9999) if raw_order else None
+            description = validate_note_length(raw_description, label="الوصف", max_length=250)
+        except (drf_serializers.ValidationError, MarksDistributionValidationError) as exc:
+            err_msg = exc.message if isinstance(exc, MarksDistributionValidationError) else _fmt_err(exc)
+            errors.append({'row': row_num, 'code': raw_code, 'name_ar': raw_name_ar, 'error': err_msg})
             continue
 
         try:

@@ -23,6 +23,7 @@ from omr.services.archive_grading_queries import (
     _resolve_env_hierarchy,
     list_grading_scope_options,
 )
+from omr.services.review_approval_service import count_blank_unreviewed_by_envelope
 from submissions.models.Submission import Submission
 
 REASON_CHOICES = [
@@ -87,13 +88,14 @@ def list_review_envelopes(
         .annotate(c=Count("id"))
         .values_list("sheet_result__submission__envelope_id", "c")
     )
+    blank_map = count_blank_unreviewed_by_envelope(env_ids)
 
     gid = int(governorate_id) if str(governorate_id or "").isdigit() else None
     did = int(directorate_id) if str(directorate_id or "").isdigit() else None
     cid = int(center_id) if str(center_id or "").isdigit() else None
 
     rows: list[dict[str, Any]] = []
-    totals = {"needs_review": 0, "reviewed": 0, "completed": 0, "done_envs": 0, "audits": 0}
+    totals = {"needs_review": 0, "reviewed": 0, "completed": 0, "done_envs": 0, "audits": 0, "approved_envs": 0}
     for env in envelopes:
         h = hier[env.id]
         if gid is not None and h["gov_id"] != gid:
@@ -104,29 +106,35 @@ def list_review_envelopes(
             continue
         sc = sub_map.get(env.id, {})
         nr, rv, cp = int(sc.get("needs_review", 0)), int(sc.get("reviewed", 0)), int(sc.get("completed", 0))
-        ac = int(audit_map.get(env.id, 0))
+        ac, bu = int(audit_map.get(env.id, 0)), int(blank_map.get(env.id, 0))
+        is_rev_approved = env.status == ExamPrintEnvelope.Status.REVIEW_APPROVED
+        is_ctr_approved = env.center_review_approved_at is not None
         totals["needs_review"] += nr
         totals["reviewed"] += rv
         totals["completed"] += cp
         totals["audits"] += ac
-        if nr == 0 and (rv + cp) > 0:
+        if is_rev_approved:
+            totals["approved_envs"] += 1
+        if nr == 0 and bu == 0 and (rv + cp) > 0:
             totals["done_envs"] += 1
         rows.append({
             "id": env.id,
             "envelope_code": env.envelope_code,
+            "status": env.status,
+            "status_label": env.get_status_display(),
             "school_name": env.organization.name_ar if env.organization else "",
-            "governorate_id": h["gov_id"],
-            "governorate_name": h["gov_name"],
-            "directorate_id": h["dir_id"],
-            "directorate_name": h["dir_name"],
-            "center_id": h["ctr_id"],
-            "center_name": h["ctr_name"],
+            "governorate_id": h["gov_id"], "governorate_name": h["gov_name"],
+            "directorate_id": h["dir_id"], "directorate_name": h["dir_name"],
+            "center_id": h["ctr_id"], "center_name": h["ctr_name"],
             "total_sheets": int(sc.get("total", 0)),
-            "needs_review_count": nr,
-            "reviewed_count": rv,
-            "completed_count": cp,
-            "audit_logs_count": ac,
-            "review_done": nr == 0 and (rv + cp) > 0,
+            "needs_review_count": nr, "reviewed_count": rv, "completed_count": cp,
+            "blank_unreviewed_count": bu, "audit_logs_count": ac,
+            "review_done": nr == 0 and bu == 0 and (rv + cp) > 0,
+            "review_approved": is_rev_approved,
+            "center_review_approved": is_ctr_approved,
+            "can_approve_review": (env.status == ExamPrintEnvelope.Status.GRADING_APPROVED and nr == 0 and bu == 0 and (rv + cp) > 0),
+            "review_approved_at": env.review_approved_at.isoformat() if env.review_approved_at else None,
+            "review_approved_by_name": _user_label(env.review_approved_by) if hasattr(env, "review_approved_by") else "",
             "grading_approved_at": env.grading_approved_at.isoformat() if env.grading_approved_at else None,
             "grading_approved_by_name": _user_label(env.grading_approved_by),
         })
@@ -136,12 +144,10 @@ def list_review_envelopes(
         "exam_id": exam.id,
         "exam_title": exam.title,
         "summary": {
-            "total_envelopes": len(rows),
-            "done_envelopes": totals["done_envs"],
-            "needs_review_sheets": totals["needs_review"],
-            "reviewed_sheets": totals["reviewed"],
-            "completed_sheets": totals["completed"],
-            "audit_logs_count": totals["audits"],
+            "total_envelopes": len(rows), "done_envelopes": totals["done_envs"],
+            "approved_envelopes": totals["approved_envs"],
+            "needs_review_sheets": totals["needs_review"], "reviewed_sheets": totals["reviewed"],
+            "completed_sheets": totals["completed"], "audit_logs_count": totals["audits"],
         },
         "reason_choices": REASON_CHOICES,
         "results": rows,
@@ -261,6 +267,8 @@ def resolve_question_review(
         )
         if not sub or not sub.envelope or sub.envelope.status not in REVIEW_ALLOWED_STATUSES:
             return 403, {"success": False, "code": "NOT_APPROVED_FOR_REVIEW", "message": "هذه الورقة ليست ضمن مظروف معتمد للتدقيق."}
+        if sub.envelope.status == ExamPrintEnvelope.Status.REVIEW_APPROVED:
+            return 403, {"success": False, "code": "ENVELOPE_REVIEW_LOCKED", "message": "تم اعتماد تدقيق هذا المظروف نهائياً وقفل أوراقه ضد التعديل."}
         sr = OMRSheetResult.objects.filter(submission=sub, is_deleted=False).order_by("-id").first()
         if not sr:
             return 404, {"success": False, "code": "NO_SHEET_RESULT", "message": "لا توجد نتائج تصحيح لهذه الورقة."}
@@ -322,6 +330,8 @@ def confirm_sheet_review(
         )
         if not sub or not sub.envelope or sub.envelope.status not in REVIEW_ALLOWED_STATUSES:
             return 403, {"success": False, "code": "NOT_APPROVED_FOR_REVIEW", "message": "هذه الورقة ليست ضمن مظروف معتمد للتدقيق."}
+        if sub.envelope.status == ExamPrintEnvelope.Status.REVIEW_APPROVED:
+            return 403, {"success": False, "code": "ENVELOPE_REVIEW_LOCKED", "message": "تم اعتماد تدقيق هذا المظروف نهائياً وقفل أوراقه ضد التعديل."}
         sr = OMRSheetResult.objects.filter(submission=sub, is_deleted=False).order_by("-id").first()
         if not sr:
             return 404, {"success": False, "code": "NO_SHEET_RESULT", "message": "لا توجد نتائج تصحيح لهذه الورقة."}

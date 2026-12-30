@@ -4,7 +4,7 @@
       <div v-if="loadingDetails" class="d-flex justify-center align-center py-12">
         <v-progress-circular indeterminate color="primary" />
       </div>
-      <div v-else-if="localStudent" class="edit-body">
+      <v-form v-else-if="localStudent" ref="quickFormRef" class="edit-body" @submit.prevent="submitQuickUpdate">
         <v-alert v-if="justBecameReady && canApproveNow" type="success" variant="tonal" density="compact" icon="mdi-check-circle-outline" class="text-body-2">
           تم استيفاء البيانات الأساسية — يمكنك اعتماد الطالب الآن.
         </v-alert>
@@ -58,24 +58,24 @@
         <!-- حقول بيانات الطالب -->
         <div class="form-panel">
           <v-row dense>
-            <custom-text-field :model-value="formState.name_ar" cols="6" label="اسم الطالب (عربي)" icon="account-outline" clearable hideDetails="auto" :max-length="150" :counter="150" :rules="[$max_length(150)]" @update:model-value="onNameArInput" />
-            <custom-text-field v-model="formState.name_en" cols="6" label="اسم الطالب (إنجليزي)" icon="translate" dir="ltr" clearable hideDetails="auto" :max-length="150" :counter="150" :rules="[$max_length(150)]" />
+            <custom-text-field :model-value="formState.name_ar" cols="6" label="اسم الطالب (عربي)" icon="account-outline" clearable hideDetails="auto" :max-length="150" :counter="150" :rules="[$required, arPersonNameRule, $wordCount(4), $max_length(150)]" @update:model-value="onNameArInput" />
+            <custom-text-field v-model="formState.name_en" cols="6" label="اسم الطالب (إنجليزي)" icon="translate" dir="ltr" clearable hideDetails="auto" :max-length="150" :counter="150" :rules="[enTextRule, $max_length(150)]" />
           </v-row>
           <v-row dense>
-            <auto-list v-model="formState.gender" name="LocalTextOption" :objects="genderChoices" cols="3" label="الجنس" clearable :add="false" hide-details="auto" />
+            <auto-list v-model="formState.gender" name="LocalTextOption" :objects="genderChoices" cols="3" label="الجنس" :clearable="false" :add="false" :rules="[$required]" hide-details="auto" />
             <custom-date v-model="formState.birthdate" cols="3" label="تاريخ الميلاد" :language="$i18n.locale" hideDetails="auto" />
             <auto-list v-model="formState.nationality" name="Country" cols="3" label="الجنسية" clearable :add="false" hide-details="auto" />
-            <custom-text-field v-model="formState.religion" cols="3" label="الديانة" icon="book-open-variant" clearable hideDetails="auto" :max-length="50" :counter="50" :rules="[$max_length(50)]" />
+            <custom-text-field v-model="formState.religion" cols="3" label="الديانة" icon="book-open-variant" clearable hideDetails="auto" :max-length="50" :counter="50" :rules="[arPersonNameRule, $max_length(50)]" />
           </v-row>
           <v-row dense>
             <auto-list :model-value="formState.fk_country" name="Country" cols="3" label="الدولة" clearable :add="false" hide-details="auto" @update:model-value="onCountryChanged" />
             <auto-list :model-value="birthGovernorateId" name="GovernorateByCountry" :param="formState.fk_country" :depend="true" cols="3" label="المحافظة" clearable :add="false" hide-details="auto" @update:model-value="onGovernorateChanged" />
             <auto-list v-model="formState.fk_directorate" name="Directorate" :param="birthGovernorateId" :depend="true" cols="3" label="مديرية الميلاد" clearable :add="false" hide-details="auto" />
-            <custom-text-field v-model="formState.birth_place" cols="3" label="مكان الميلاد" icon="map-marker-outline" clearable hideDetails="auto" :max-length="100" :counter="100" :rules="[$max_length(100)]" />
+            <custom-text-field v-model="formState.birth_place" cols="3" label="مكان الميلاد" icon="map-marker-outline" clearable hideDetails="auto" :max-length="100" :counter="100" :rules="[arTextRule, $max_length(100)]" />
           </v-row>
           <v-row dense>
-            <custom-text-field v-model="formState.phone_number" cols="4" label="رقم الهاتف" icon="phone-outline" dir="ltr" clearable hideDetails="auto" :max-length="20" :counter="20" :rules="[$max_length(20)]" />
-            <custom-text-field v-model="formState.home_number" cols="4" label="رقم المنزل" icon="phone-classic" dir="ltr" clearable hideDetails="auto" :max-length="20" :counter="20" :rules="[$max_length(20)]" />
+            <custom-text-field v-model="formState.phone_number" cols="4" label="رقم الهاتف" icon="phone-outline" dir="ltr" clearable hideDetails="auto" :max-length="15" :counter="15" :rules="[phoneRule, $max_length(15)]" />
+            <custom-text-field v-model="formState.home_number" cols="4" label="رقم المنزل" icon="phone-classic" dir="ltr" clearable hideDetails="auto" :max-length="15" :counter="15" :rules="[phoneRule, $max_length(15)]" />
             <custom-text-field v-model="formState.address" cols="4" label="العنوان" icon="home-outline" clearable hideDetails="auto" :max-length="255" :counter="255" :rules="[$max_length(255)]" />
           </v-row>
         </div>
@@ -103,7 +103,7 @@
             <custom-btn v-if="selectedDocUrl" is-icon icon="open-in-new" color="primary" variant="text" label="فتح المرفق" :click="() => openExternal(selectedDocUrl)" />
           </div>
         </div>
-      </div>
+      </v-form>
     </template>
 
     <template #actions>
@@ -133,11 +133,12 @@
 <script setup>
 import { ref, reactive, computed, watch, onBeforeUnmount, getCurrentInstance } from "vue";
 import { normalizeHamze, translateArabicName } from "@/utils/arabicNameTranslator";
+import { arPersonNameRule, arTextRule, enTextRule, phoneRule } from "@/utils/screenFieldLimits";
 
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const MAX_FORM_BYTES = 5 * 1024 * 1024;
 const SCALAR_FIELDS = [
-  "name_ar", "name_en", "gender", "birthdate", "birth_place", "fk_directorate",
+  "name_ar", "name_en", "gender", "birthdate", "birth_place", "fk_governorate", "fk_directorate",
   "nationality", "fk_country", "religion", "phone_number", "home_number", "address",
 ];
 const genderChoices = [
@@ -158,25 +159,18 @@ const $snack = gp?.$snack;
 const $alert = gp?.$alert;
 const $fixImageUrl = gp?.$fix_image_url;
 
-const loadingDetails = ref(false);
-const saving = ref(false);
-const savingApproval = ref(false);
-const photoFailed = ref(false);
-const photoInputRef = ref(null);
-const regFormInputRef = ref(null);
-const docFileInputRef = ref(null);
-const localPhotoObjectUrl = ref("");
-const initialSnapshot = ref({});
-const localStudent = ref(null);
-const justBecameReady = ref(false);
-const birthGovernorateId = ref(null);
+const loadingDetails = ref(false); const saving = ref(false); const savingApproval = ref(false)
+const photoFailed = ref(false); const quickFormRef = ref(null)
+const photoInputRef = ref(null); const regFormInputRef = ref(null); const docFileInputRef = ref(null)
+const localPhotoObjectUrl = ref(""); const initialSnapshot = ref({}); const localStudent = ref(null)
+const justBecameReady = ref(false); const birthGovernorateId = ref(null)
 let nameDebounceTimer = null;
 
 const docForm = reactive({ class_document_id: null, document_acquired: false, document_issuer: "", document_released_date: null, document_image: null });
 const docInitialSnapshot = ref({ document_acquired: false, document_issuer: "", document_released_date: null });
 const formState = reactive({
   student_image: null, remove_student_image: false, registration_form: null, remove_registration_form: false,
-  name_ar: "", name_en: "", gender: null, birthdate: null, birth_place: "", fk_directorate: null,
+  name_ar: "", name_en: "", gender: null, birthdate: null, birth_place: "", fk_governorate: null, fk_directorate: null,
   nationality: null, fk_country: null, religion: "", phone_number: "", home_number: "", address: "",
 });
 
@@ -199,6 +193,7 @@ const hydrateForm = (d) => {
   const snap = {
     name_ar: d?.name_ar ?? "", name_en: d?.name_en ?? "", gender: d?.gender ?? null,
     birthdate: d?.birthdate ?? null, birth_place: d?.birth_place ?? "",
+    fk_governorate: birthGovernorateId.value,
     fk_directorate: p.fk_directorate ?? d?.birth_directorate_id ?? toId(d?.directorate) ?? null,
     nationality: p.nationality_id ?? toId(d?.nationality) ?? null,
     fk_country: p.fk_country ?? toId(d?.country) ?? null,
@@ -267,8 +262,8 @@ const onNameArInput = (val) => {
   clearNameDebounce();
   nameDebounceTimer = setTimeout(() => { nameDebounceTimer = null; formState.name_en = norm.trim() ? translateArabicName(norm) : ""; }, 350);
 };
-const onCountryChanged = (val) => { if (val !== formState.fk_country) { formState.fk_country = val ?? null; birthGovernorateId.value = null; formState.fk_directorate = null; } };
-const onGovernorateChanged = (val) => { if (val !== birthGovernorateId.value) { birthGovernorateId.value = val ?? null; formState.fk_directorate = null; } };
+const onCountryChanged = (val) => { if (val !== formState.fk_country) { formState.fk_country = val ?? null; birthGovernorateId.value = null; formState.fk_governorate = null; formState.fk_directorate = null; } };
+const onGovernorateChanged = (val) => { if (val !== birthGovernorateId.value) { birthGovernorateId.value = val ?? null; formState.fk_governorate = val ?? null; formState.fk_directorate = null; } };
 const onSelectDocument = (docId) => {
   docForm.class_document_id = docId ?? null;
   docForm.document_image = null;
@@ -315,6 +310,7 @@ const submitQuickUpdate = async () => {
   if (nameDebounceTimer) { clearNameDebounce(); formState.name_en = formState.name_ar?.trim() ? translateArabicName(formState.name_ar) : ""; }
   const id = localStudent.value?.id;
   if (!id || !$axios || !hasDirtyChanges.value) return;
+  if (quickFormRef.value && !(await quickFormRef.value.validate()).valid) return;
   const hasFiles = Boolean(formState.student_image || formState.registration_form || docForm.document_image);
   let payload;
   if (hasFiles) {

@@ -1,5 +1,7 @@
 <template>
   <div class="bank-status-report-page pa-4 pa-md-6">
+    <report-page-skeleton v-if="initialLoading" />
+    <div v-show="!initialLoading">
     <filter-fields label="تصفية بيانات بنك الأسئلة" class="main-card border-0 pa-4 rounded-2xl mb-6 elevation-1">
       <template #fields>
         <!-- 1. اختيار نوع المؤسسة التعليمية الموحد -->
@@ -170,6 +172,7 @@
         :actions="false"
         :search="true"
         :numbering="true"
+        :canPrintReport="true"
         class="bg-transparent"
       >
         <template v-slot:item-slot="{ item, key, index }">
@@ -190,6 +193,7 @@
         </template>
       </custom-data-table>
     </div>
+    </div>
   </div>
 </template>
 
@@ -197,6 +201,7 @@
 import { ref, computed, onMounted, getCurrentInstance } from 'vue'
 import { reportsService } from '@/services/reportsService'
 import { useReportPagination } from '@/composables/useReportPagination'
+import ReportPageSkeleton from '@/components/common/ReportPageSkeleton.vue'
 
 const instance = getCurrentInstance()
 const coreAlert = (type, payload = {}) => {
@@ -206,6 +211,7 @@ const coreAlert = (type, payload = {}) => {
 
 const {
   loading,
+  initialLoading,
   items,
   extractParams,
   setResponse,

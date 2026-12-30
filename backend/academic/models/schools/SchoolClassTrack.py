@@ -1,6 +1,7 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from academic.models.common.BaseSyncModel import BaseSyncModel
 from academic.utils.sync_validators import validate_unique_sync_field
 
@@ -20,7 +21,13 @@ class SchoolClassTrack(BaseSyncModel):
     is_default = models.BooleanField(default=False, db_index=True, verbose_name=_("مسار افتراضي"))
     is_active = models.BooleanField(default=True, db_index=True, verbose_name=_("نشط"))
     note = models.TextField(max_length=250, null=True, blank=True, verbose_name=_("الملاحظة"))
-    control_id = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("معرف الكنترول"))
+    control_id = models.BigIntegerField(
+        null=True,
+        blank=True,
+        db_index=True,
+        validators=[MinValueValidator(1)],
+        verbose_name=_("معرف الكنترول"),
+    )
 
     class Meta:
         db_table = 'schools_class_track'
@@ -48,6 +55,12 @@ class SchoolClassTrack(BaseSyncModel):
         super().clean()
         if isinstance(self.note, str):
             self.note = self.note.strip() or None
+        if self.note and len(self.note) > 250:
+            raise ValidationError({'note': _("الملاحظة يجب ألا تتجاوز 250 حرفاً.")})
+        if self.control_id is not None and self.control_id < 1:
+            raise ValidationError({'control_id': _("معرف الكنترول يجب أن يكون رقماً موجباً أكبر من الصفر.")})
+        if self.is_default and not self.is_active:
+            raise ValidationError({'is_default': _("لا يمكن تعيين مسار صف غير نشط كمسار افتراضي.")})
 
         validate_unique_sync_field(self, 'control_id', _("معرف الكنترول مسجل مسبقاً لمسار صف آخر."))
         if self.level_id and self.track_id:

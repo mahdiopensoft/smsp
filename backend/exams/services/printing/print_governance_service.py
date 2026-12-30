@@ -342,14 +342,35 @@ def record_audited_bulk_reprint(exam, envelopes: Iterable[ExamPrintEnvelope], do
     return len(logs)
 
 
+def check_print_settings_change_guard(exam) -> Optional[dict[str, Any]]:
+    """Block changing or resetting exam print settings once printing started/completed or OMR began."""
+    if DirectPrintJob.objects.filter(
+        exam=exam, is_deleted=False,
+        status__in=ACTIVE_PRINT_JOB_STATUSES + (DirectPrintJob.Status.AWAITING_CONFIRMATION,),
+    ).exists():
+        return {"success": False, "code": "PRINT_JOB_ACTIVE", "message": "لا يمكن تغيير أو اعتماد إعدادات طباعة جديدة أثناء وجود مهمة طباعة جارية أو بانتظار التأكيد على هذا الاختبار."}
+    if _has_archived_submissions(exam) or _has_omr_results(exam):
+        return {"success": False, "code": "OMR_DATA_EXISTS", "message": "لا يمكن تغيير إعدادات الطباعة والمظاريف بعد بدء سحب وأرشفة أو تصحيح أوراق الاختبار."}
+    from omr.models.OMRPrintOrder import OMRPrintOrder
+    if (
+        ExamPrintEnvelope.objects.filter(exam=exam, is_deleted=False).filter(_printed_envelopes_q()).exists()
+        or OMRPrintOrder.objects.filter(exam=exam, is_deleted=False, status__in=[OMRPrintOrder.Status.PRINTING, OMRPrintOrder.Status.COMPLETED]).exists()
+    ):
+        return {"success": False, "code": "PRINT_SETTINGS_LOCKED_AFTER_PRINT", "message": "تم قفل تغيير أو اعتماد إعدادات الطباعة والمظاريف بعد بدء أو تأكيد طباعة الاختبار؛ الإعداد الحالي للقراءة فقط."}
+    return None
+
+
 def build_governance_flags(status_code: str, counts: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     """Compute UI-ready governance capability flags directly from authoritative print status."""
     c = counts or {}
     total, printed, received = int(c.get("total", 0)), int(c.get("printed", 0)), int(c.get("received", 0))
+    printing, any_track = int(c.get("printing", 0)), int(c.get("any_track", 0))
     is_immutable = status_code == "received_for_grading" or (total > 0 and received >= total)
     is_running = status_code in ("queued", "printing")
     is_paused = status_code == "paused"
-    can_regenerate = not is_immutable and not is_running and not is_paused and printed == 0 and total > 0
+    locked_statuses = ("printed", "partially_printed", "sealed", "dispatched", "awaiting_confirmation")
+    can_change_settings = not is_immutable and not is_running and not is_paused and status_code not in locked_statuses and printed == 0 and printing == 0 and any_track == 0
+    can_regenerate = can_change_settings and total > 0
 
     lock_reason = ""
     if is_immutable:
@@ -357,10 +378,11 @@ def build_governance_flags(status_code: str, counts: Optional[dict[str, Any]] = 
     elif is_running:
         lock_reason = "توجد مهمة طباعة جارية حالياً — يرجى انتظار اكتمالها أو إيقافها مؤقتاً."
     elif printed > 0:
-        lock_reason = "تم تأكيد الطباعة؛ إعادة توليد المظاريف مقفلة، ويُسمح بإعادة الطباعة الكاملة للمركز بشرط كتابة سبب."
+        lock_reason = "تم تأكيد الطباعة؛ تغيير إعدادات الطباعة وإعادة توليد المظاريف مقفلة، ويُسمح بإعادة الطباعة الكاملة للمركز بشرط كتابة سبب."
 
     return {
         "can_unapprove": not is_immutable and not is_running and printed == 0,
+        "can_change_print_settings": can_change_settings,
         "can_generate_envelopes": not is_immutable and total == 0,
         "can_regenerate_envelopes": can_regenerate,
         "can_start_print": not is_immutable and total > 0 and not is_running,

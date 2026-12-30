@@ -1,9 +1,15 @@
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.utils.translation import gettext_lazy as _
 from academic.choices.school_choices import ExamPeriodChoice
 from academic.models.common.BaseSyncModel import BaseSyncModel
 from academic.utils.sync_validators import validate_unique_sync_field
+
+
+def _time_to_minutes(t) -> int:
+    return int(t.hour) * 60 + int(t.minute)
 
 
 class SchoolExamPeriod(BaseSyncModel):
@@ -25,7 +31,13 @@ class SchoolExamPeriod(BaseSyncModel):
     )
     start_at = models.TimeField(verbose_name=_("وقت البداية"))
     end_at = models.TimeField(verbose_name=_("وقت النهاية"))
-    control_id = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("معرف الكنترول"))
+    control_id = models.BigIntegerField(
+        null=True,
+        blank=True,
+        db_index=True,
+        validators=[MinValueValidator(1)],
+        verbose_name=_("معرف الكنترول"),
+    )
 
     class Meta:
         db_table = 'schools_examperiod'
@@ -48,6 +60,10 @@ class SchoolExamPeriod(BaseSyncModel):
                 condition=Q(is_deleted=False, academic_year__isnull=True),
                 name='unique_school_exam_period_global_period_no_deleted',
             ),
+            models.CheckConstraint(
+                condition=Q(start_at__lt=F('end_at')),
+                name='check_school_exam_period_start_lt_end',
+            ),
         ]
 
     @property
@@ -60,7 +76,47 @@ class SchoolExamPeriod(BaseSyncModel):
 
     def clean(self):
         super().clean()
+        if self.control_id is not None and self.control_id < 1:
+            raise ValidationError({'control_id': _("معرف الكنترول يجب أن يكون رقماً موجباً أكبر من الصفر.")})
         validate_unique_sync_field(self, 'control_id', _("معرف الكنترول مسجل مسبقاً لفترة امتحانية أخرى."))
+
+        if self.start_at and self.end_at:
+            if self.start_at >= self.end_at:
+                raise ValidationError({'end_at': _("يجب أن يكون وقت النهاية بعد وقت البداية.")})
+            duration_min = _time_to_minutes(self.end_at) - _time_to_minutes(self.start_at)
+            if duration_min < 15:
+                raise ValidationError({'end_at': _("مدة الفترة الامتحانية يجب أن لا تقل عن 15 دقيقة.")})
+
+            base_qs = SchoolExamPeriod.objects.filter(is_deleted=False, academic_year_id=self.academic_year_id)
+            if self.pk:
+                base_qs = base_qs.exclude(pk=self.pk)
+
+            overlap = base_qs.filter(start_at__lt=self.end_at, end_at__gt=self.start_at).first()
+            if overlap:
+                raise ValidationError({
+                    'start_at': _("يوجد تداخل زمني مع فترة امتحانية أخرى (%s: %s - %s).") % (
+                        overlap.period_display,
+                        overlap.start_at.strftime('%H:%M'),
+                        overlap.end_at.strftime('%H:%M'),
+                    )
+                })
+            if self.period:
+                earlier_after = base_qs.filter(period__lt=self.period, end_at__gt=self.start_at).first()
+                if earlier_after:
+                    raise ValidationError({
+                        'start_at': _("وقت بداية هذه الفترة يجب أن يكون بعد أو عند انتهاء الفترة السابقة (%s: %s).") % (
+                            earlier_after.period_display,
+                            earlier_after.end_at.strftime('%H:%M'),
+                        )
+                    })
+                later_before = base_qs.filter(period__gt=self.period, start_at__lt=self.end_at).first()
+                if later_before:
+                    raise ValidationError({
+                        'end_at': _("وقت نهاية هذه الفترة يجب أن يكون قبل أو عند بداية الفترة اللاحقة (%s: %s).") % (
+                            later_before.period_display,
+                            later_before.start_at.strftime('%H:%M'),
+                        )
+                    })
 
     def __str__(self):
         base = self.get_period_display() or str(self.period or '')

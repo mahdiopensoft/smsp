@@ -1,6 +1,7 @@
 from django.db import models
 from django.db.models import Q
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.utils.translation import gettext_lazy as _
 from .BaseSyncModel import BaseSyncModel
 from academic.utils.sync_validators import validate_unique_sync_field
@@ -18,9 +19,17 @@ class Student(BaseSyncModel):
         null=True, 
         blank=True
     )
-    academic_number = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("الرقم الأكاديمي / رقم القيد"))
+    academic_number = models.BigIntegerField(
+        null=True, blank=True, db_index=True,
+        validators=[MinValueValidator(1)],
+        verbose_name=_("الرقم الأكاديمي / رقم القيد"),
+    )
     student_id = models.CharField(max_length=50, null=True, blank=True, db_index=True, verbose_name=_("معرف الطالب / الرقم الوطني"))
-    control_id = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("معرف الكنترول"))
+    control_id = models.BigIntegerField(
+        null=True, blank=True, db_index=True,
+        validators=[MinValueValidator(1)],
+        verbose_name=_("معرف الكنترول"),
+    )
     name_ar = models.CharField(max_length=150, db_index=True, verbose_name=_("اسم الطالب (عربي)"))
     name_en = models.CharField(max_length=150, null=True, blank=True, verbose_name=_("اسم الطالب (إنجليزي)"))
     gender = models.PositiveSmallIntegerField(choices=GenderChoices.choices, default=GenderChoices.MALE, db_index=True, verbose_name=_("الجنس"))

@@ -5,6 +5,7 @@ from rest_framework.validators import UniqueValidator
 from academic.models.schools.SchoolLesson import SchoolLesson
 from academic.utils.ordering import get_next_order, move_to_order, shift_for_insert
 from academic.utils.sync_validators import strip_sync_unique_validators
+from academic.validators import validate_arabic_text, validate_english_text, validate_strict_int
 from config.imports.viewmodel_core import DynamicFieldsModelSerializer
 
 
@@ -57,15 +58,17 @@ class SchoolLessonSerializer(DynamicFieldsModelSerializer):
     def get_validators(self):
         return strip_sync_unique_validators(
             super().get_validators(),
-            excluded_fields=('unit', 'order'),
+            excluded_fields=('unit', 'order', 'name_ar'),
         )
 
     def to_internal_value(self, data):
         data = data.copy() if hasattr(data, 'copy') else dict(data)
         if 'subject' in data and not data.get('school_subject'):
             data['school_subject'] = data.get('subject')
-        if 'order' in data and data.get('order') in ('', None):
+        if (not self.instance and 'order' not in data) or ('order' in data and data.get('order') in ('', None)):
             data['order'] = None
+        if 'name_en' in data and isinstance(data.get('name_en'), str):
+            data['name_en'] = data['name_en'].strip() or None
         return super().to_internal_value(data)
 
     def validate(self, attrs):
@@ -77,18 +80,51 @@ class SchoolLessonSerializer(DynamicFieldsModelSerializer):
         if not unit_id:
             raise serializers.ValidationError({'unit': _("الوحدة الدراسية مطلوبة.")})
 
-        name_ar = attrs.get('name_ar') if 'name_ar' in attrs else getattr(self.instance, 'name_ar', None)
-        if not name_ar or not str(name_ar).strip():
-            raise serializers.ValidationError({'name_ar': _("اسم الدرس (عربي) مطلوب.")})
-        clean_name = str(name_ar).strip()
-        if 'name_ar' in attrs:
-            attrs['name_ar'] = clean_name
+        unit_subj_id = None
+        unit_subj_obj = None
+        if hasattr(unit, 'school_subject_id'):
+            if unit.school_subject_id:
+                unit_subj_id = unit.school_subject_id
+                unit_subj_obj = unit.school_subject
+            elif getattr(unit, 'class_subject', None) and unit.class_subject.school_subject_id:
+                unit_subj_id = unit.class_subject.school_subject_id
+                unit_subj_obj = unit.class_subject.school_subject
+
+        if unit_subj_id:
+            if 'school_subject' in attrs and attrs.get('school_subject') is not None:
+                ss = attrs['school_subject']
+                ss_id = ss.id if hasattr(ss, 'id') else ss
+                if ss_id != unit_subj_id:
+                    raise serializers.ValidationError({'school_subject': _("المادة الدراسية لا تطابق مادة الوحدة المختارة.")})
+            elif unit_subj_obj is not None and ('unit' in attrs or not getattr(self.instance, 'school_subject_id', None)):
+                attrs['school_subject'] = unit_subj_obj
+
+        raw_name_ar = attrs.get('name_ar') if 'name_ar' in attrs else getattr(self.instance, 'name_ar', None)
+        try:
+            clean_name = validate_arabic_text(raw_name_ar, label=_("اسم الدرس (عربي)"), required=True)
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({'name_ar': exc.detail})
+        attrs['name_ar'] = clean_name
 
         qs_name = SchoolLesson.objects.filter(unit_id=unit_id, name_ar__iexact=clean_name, is_deleted=False)
         if instance_id:
             qs_name = qs_name.exclude(id=instance_id)
         if qs_name.exists():
             raise serializers.ValidationError({'name_ar': _("هذا الدرس مسجل مسبقاً في نفس الوحدة الدراسية.")})
+
+        raw_name_en = attrs.get('name_en') if 'name_en' in attrs else getattr(self.instance, 'name_en', None)
+        try:
+            clean_name_en = validate_english_text(raw_name_en, label=_("اسم الدرس (إنجليزي)"), required=False)
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({'name_en': exc.detail})
+        if 'name_en' in attrs:
+            attrs['name_en'] = clean_name_en
+        if clean_name_en:
+            qs_en = SchoolLesson.objects.filter(unit_id=unit_id, name_en__iexact=clean_name_en, is_deleted=False)
+            if instance_id:
+                qs_en = qs_en.exclude(id=instance_id)
+            if qs_en.exists():
+                raise serializers.ValidationError({'name_en': _("الاسم الإنجليزي للدرس مسجل مسبقاً في نفس الوحدة الدراسية.")})
 
         if 'order' in attrs:
             order = attrs.get('order')
@@ -102,8 +138,12 @@ class SchoolLessonSerializer(DynamicFieldsModelSerializer):
                 attrs['order'] = get_next_lesson_order(unit_id)
             else:
                 raise serializers.ValidationError({'order': _("ترتيب الدرس مطلوب عند التعديل.")})
-        elif order < 1 or order > 1000:
-            raise serializers.ValidationError({'order': _("ترتيب الدرس يجب أن يكون بين 1 و 1000.")})
+        else:
+            try:
+                order = validate_strict_int(order, label=_("ترتيب الدرس"), min_value=1, max_value=1000, allow_null=False)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({'order': exc.detail})
+            attrs['order'] = order
 
         return attrs
 

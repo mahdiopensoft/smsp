@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import status
 from rest_framework.response import Response
 from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
@@ -63,6 +64,12 @@ class SchoolMarksDistributionPlanMVS(AllMVS):
         except MarksDistributionValidationError as exc:
             return Response(
                 {'success': False, 'message': exc.message, 'details': exc.details},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except DjangoValidationError as exc:
+            msg = '; '.join(exc.messages) if hasattr(exc, 'messages') else str(exc)
+            return Response(
+                {'success': False, 'message': msg, 'details': getattr(exc, 'message_dict', {})},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

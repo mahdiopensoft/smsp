@@ -8,7 +8,7 @@ from academic.utils.sync_validators import validate_unique_sync_field
 
 
 class SchoolLevel(BaseSyncModel):
-    code = models.CharField(max_length=50, null=True, blank=True, db_index=True, verbose_name=_("رمز الصف"))
+    code = models.CharField(max_length=20, null=True, blank=True, db_index=True, verbose_name=_("رمز الصف"))
     name_ar = models.CharField(max_length=255, verbose_name=_("الاسم (عربي)"), null=True, blank=True)
     name_en = models.CharField(max_length=255, verbose_name=_("الاسم (إنجليزي)"), null=True, blank=True)
     stage = models.PositiveSmallIntegerField(
@@ -31,7 +31,13 @@ class SchoolLevel(BaseSyncModel):
     )
     note = models.TextField(max_length=250, null=True, blank=True, verbose_name=_("ملاحظات"))
     is_active = models.BooleanField(default=True, verbose_name=_("مفعل"))
-    control_id = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("معرف الكنترول"))
+    control_id = models.BigIntegerField(
+        null=True,
+        blank=True,
+        db_index=True,
+        validators=[MinValueValidator(1)],
+        verbose_name=_("معرف الكنترول"),
+    )
 
     class Meta:
         db_table = 'schools_level'
@@ -70,8 +76,19 @@ class SchoolLevel(BaseSyncModel):
         super().clean()
         if isinstance(self.code, str):
             self.code = self.code.strip() or None
+        if isinstance(self.name_ar, str):
+            self.name_ar = self.name_ar.strip()
         if isinstance(self.name_en, str):
             self.name_en = self.name_en.strip() or None
+        if isinstance(self.note, str):
+            self.note = self.note.strip() or None
+
+        if not self.name_ar:
+            raise ValidationError({'name_ar': _("اسم الصف الدراسي باللغة العربية مطلوب.")})
+        if self.note and len(self.note) > 250:
+            raise ValidationError({'note': _("الملاحظات يجب ألا تتجاوز 250 حرفاً.")})
+        if self.control_id is not None and self.control_id < 1:
+            raise ValidationError({'control_id': _("معرف الكنترول يجب أن يكون رقماً موجباً أكبر من الصفر.")})
 
         validate_unique_sync_field(self, 'control_id', _("معرف الكنترول مسجل مسبقاً لصف آخر."))
 
@@ -82,12 +99,11 @@ class SchoolLevel(BaseSyncModel):
             if qs_code.exists():
                 raise ValidationError({'code': _("رمز الصف الدراسي مسجل مسبقاً، يرجى إدخال رمز فريد.")})
 
-        if self.name_ar and self.name_ar.strip():
-            qs_ar = SchoolLevel.objects.filter(name_ar__iexact=self.name_ar.strip(), is_deleted=False)
-            if self.pk:
-                qs_ar = qs_ar.exclude(pk=self.pk)
-            if qs_ar.exists():
-                raise ValidationError({'name_ar': _("اسم الصف الدراسي باللغة العربية مسجل مسبقاً، يرجى إدخال اسم فريد.")})
+        qs_ar = SchoolLevel.objects.filter(name_ar__iexact=self.name_ar, is_deleted=False)
+        if self.pk:
+            qs_ar = qs_ar.exclude(pk=self.pk)
+        if qs_ar.exists():
+            raise ValidationError({'name_ar': _("اسم الصف الدراسي باللغة العربية مسجل مسبقاً، يرجى إدخال اسم فريد.")})
 
         if self.name_en:
             qs_en = SchoolLevel.objects.filter(name_en__iexact=self.name_en, is_deleted=False)

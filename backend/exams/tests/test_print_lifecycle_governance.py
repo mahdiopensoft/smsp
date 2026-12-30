@@ -104,13 +104,35 @@ class PrintLifecycleGovernanceTests(unittest.TestCase):
             self.assertFalse(r_regen.data.get("requires_force"))
             self.assertEqual(r_regen.data.get("code"), "ENVELOPES_LOCKED_AFTER_PRINT")
 
-            # 3) by-exam exposes governance flags
+            # 3) save-for-exam print settings locked with HTTP 409 after print
+            r_set = client.post(f"/api/exams/print-settings/save-for-exam/{exam.id}/", {"name": "تعديل محظور", "envelope_capacity": 80}, format="json")
+            self.assertEqual(r_set.status_code, 409)
+            self.assertEqual(r_set.data.get("code"), "PRINT_SETTINGS_LOCKED_AFTER_PRINT")
+            r_rst = client.post(f"/api/exams/print-settings/save-for-exam/{exam.id}/", {"reset_to_default": True}, format="json")
+            self.assertEqual(r_rst.status_code, 409)
+            self.assertEqual(r_rst.data.get("code"), "PRINT_SETTINGS_LOCKED_AFTER_PRINT")
+
+            # 4) by-exam exposes governance flags
             r_by = client.get(f"/api/exams/envelopes/by-exam/{exam.id}/?view_mode=centers")
             self.assertEqual(r_by.status_code, 200)
             gov = r_by.data.get("governance") or {}
             self.assertFalse(gov.get("can_unapprove"))
+            self.assertFalse(gov.get("can_change_print_settings"))
             self.assertFalse(gov.get("can_regenerate_envelopes"))
             self.assertTrue(gov.get("requires_reprint_reason"))
+            self.assertFalse(gov.get("is_immutable"))
+            transaction.set_rollback(True)
+
+    def test_pending_exam_allows_print_settings_and_initial_envelope_generation(self):
+        client, exam, _ = self._setup()
+        with transaction.atomic():
+            self._clear_exam_print_state(exam)
+            r_by = client.get(f"/api/exams/envelopes/by-exam/{exam.id}/?view_mode=centers")
+            self.assertEqual(r_by.status_code, 200)
+            gov = r_by.data.get("governance") or {}
+            self.assertTrue(gov.get("can_generate_envelopes"))
+            self.assertTrue(gov.get("can_change_print_settings"))
+            self.assertFalse(gov.get("can_regenerate_envelopes"))
             self.assertFalse(gov.get("is_immutable"))
             transaction.set_rollback(True)
 
@@ -152,6 +174,10 @@ class PrintLifecycleGovernanceTests(unittest.TestCase):
             r_cancel_dist = client.post(f"/api/exams/distributions/{dist.id}/cancel-dispatch/", {"reason": "test"}, format="json")
             self.assertEqual(r_cancel_dist.status_code, 400)
             self.assertEqual(r_cancel_dist.data.get("code"), "PRINT_JOB_ACTIVE")
+
+            r_set_run = client.post(f"/api/exams/print-settings/save-for-exam/{exam.id}/", {"name": "تعديل أثناء الطباعة"}, format="json")
+            self.assertEqual(r_set_run.status_code, 409)
+            self.assertEqual(r_set_run.data.get("code"), "PRINT_JOB_ACTIVE")
             transaction.set_rollback(True)
 
     def test_forward_only_seal_confirm_and_completed_job_cancel(self):

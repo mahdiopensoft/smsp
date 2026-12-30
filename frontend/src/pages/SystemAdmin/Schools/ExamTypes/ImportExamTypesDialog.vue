@@ -149,6 +149,14 @@ export default {
         this.$alert('errorData', { message: 'يرجى اختيار ملف Excel (.xlsx) أولاً.' })
         return
       }
+      if (!String(file.name || '').toLowerCase().endsWith('.xlsx')) {
+        this.$alert('errorData', { message: 'الملف يجب أن يكون بصيغة Excel (.xlsx) فقط.' })
+        return
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        this.$alert('errorData', { message: 'حجم الملف يتجاوز الحد المسموح (5 ميجابايت).' })
+        return
+      }
       this.uploading = true
       this.importResult = null
       try {

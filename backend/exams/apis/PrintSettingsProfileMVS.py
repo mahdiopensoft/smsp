@@ -177,6 +177,11 @@ class PrintSettingsProfileMVS(AllMVS):
         except Exam.DoesNotExist:
             return Response({'success': False, 'message': 'الاختبار غير موجود'}, status=status.HTTP_404_NOT_FOUND)
 
+        from exams.services.printing.print_governance_service import check_print_settings_change_guard
+        guard_err = check_print_settings_change_guard(exam)
+        if guard_err:
+            return Response(guard_err, status=status.HTTP_409_CONFLICT)
+
         # Option A: Reset back to global profile
         if request.data.get('reset_to_default'):
             PrintSettingsProfile.objects.filter(exam=exam, is_deleted=False).update(is_deleted=True)

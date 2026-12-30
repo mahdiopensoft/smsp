@@ -19,9 +19,9 @@
         </v-chip>
       </div>
       <div class="d-flex align-center gap-2 flex-wrap">
-        <v-btn prepend-icon="mdi-unfold-more-horizontal" variant="tonal" color="primary" density="comfortable" @click="expandAll">فتح الكل</v-btn>
-        <v-btn prepend-icon="mdi-unfold-less-horizontal" variant="tonal" color="secondary" density="comfortable" @click="collapseAll">طي الكل</v-btn>
-        <v-btn prepend-icon="mdi-folder-eye-outline" variant="flat" color="primary" density="comfortable" @click="openDiskTree">
+        <v-btn size="small" prepend-icon="mdi-unfold-more-horizontal" variant="outlined" color="secondary" class="tree-act-btn" @click="expandAll">فتح الكل</v-btn>
+        <v-btn size="small" prepend-icon="mdi-unfold-less-horizontal" variant="outlined" color="secondary" class="tree-act-btn" @click="collapseAll">طي الكل</v-btn>
+        <v-btn size="small" prepend-icon="mdi-folder-eye-outline" variant="flat" color="primary" class="tree-act-btn" @click="openDiskTree">
           معاينة مجلدات السيرفر الفعلية
         </v-btn>
       </div>
@@ -37,13 +37,13 @@
           <v-chip size="x-small" color="primary" variant="tonal" label class="font-weight-medium font-mono">{{ gov.directorates.length }} مديرية</v-chip>
         </div>
         <div class="d-flex align-center gap-2">
-          <v-chip size="x-small" color="info" variant="tonal" label class="font-weight-medium font-mono">
+          <v-chip size="small" color="primary" variant="tonal" label class="font-weight-medium font-mono tree-meta-chip">
             المؤرشف: {{ gov.archived_count ?? 0 }} / {{ gov.expected_count ?? 0 }}
           </v-chip>
-          <v-chip v-if="(gov.quarantine_pending || 0) > 0" size="x-small" color="warning" variant="tonal" label class="font-weight-medium font-mono">
+          <v-chip v-if="(gov.quarantine_pending || 0) > 0" size="small" color="warning" variant="tonal" label class="font-weight-medium font-mono tree-meta-chip">
             عزل: {{ gov.quarantine_pending }}
           </v-chip>
-          <v-btn icon size="x-small" variant="tonal" color="purple" title="إحصائيات المحافظة" @click.stop="openStats('gov', gov.id, `محافظة ${gov.name}`)">
+          <v-btn icon size="small" variant="outlined" color="secondary" class="tree-icon-btn" title="إحصائيات المحافظة" @click.stop="openStats('gov', gov.id, `محافظة ${gov.name}`)">
             <v-icon size="16">mdi-chart-box-outline</v-icon>
           </v-btn>
         </div>
@@ -59,10 +59,10 @@
               <v-chip size="x-small" color="secondary" variant="tonal" label class="font-weight-medium font-mono">{{ dir.centers.length }} مركز</v-chip>
             </div>
             <div class="d-flex align-center gap-2">
-              <v-chip size="x-small" color="info" variant="tonal" label class="font-weight-medium font-mono">
+              <v-chip size="small" color="primary" variant="tonal" label class="font-weight-medium font-mono tree-meta-chip">
                 المؤرشف: {{ dir.archived_count ?? 0 }} / {{ dir.expected_count ?? 0 }}
               </v-chip>
-              <v-btn icon size="x-small" variant="tonal" color="purple" title="إحصائيات المديرية" @click.stop="openStats('dir', dir.id, `مديرية ${dir.name}`)">
+              <v-btn icon size="small" variant="outlined" color="secondary" class="tree-icon-btn" title="إحصائيات المديرية" @click.stop="openStats('dir', dir.id, `مديرية ${dir.name}`)">
                 <v-icon size="16">mdi-chart-box-outline</v-icon>
               </v-btn>
             </div>
@@ -77,21 +77,21 @@
                   <span>{{ ctr.name }}</span>
                   <span v-if="ctr.code" class="text-caption font-mono text-medium-emphasis">({{ ctr.code }})</span>
                 </div>
-                <div class="d-flex align-center gap-2">
-                  <v-chip size="x-small" color="info" variant="tonal" label class="font-weight-medium font-mono">
+                <div class="d-flex align-center gap-2 flex-wrap">
+                  <v-chip size="small" color="primary" variant="tonal" label class="font-weight-medium font-mono tree-meta-chip">
                     المؤرشف: {{ ctr.archived_count }} / {{ ctr.expected_count }}
                   </v-chip>
-                  <v-btn icon size="x-small" variant="tonal" color="purple" title="إحصائيات المركز" @click.stop="openStats('center', ctr.id, ctr.name, ctr.code)">
+                  <v-btn icon size="small" variant="outlined" color="secondary" class="tree-icon-btn" title="إحصائيات المركز" @click.stop="openStats('center', ctr.id, ctr.name, ctr.code)">
                     <v-icon size="16">mdi-chart-box-outline</v-icon>
                   </v-btn>
-                  <v-btn v-if="isCenterScanClosed(ctr)" size="x-small" variant="flat" color="success" prepend-icon="mdi-play-circle-outline" @click.stop="$router.push(`/omr-archive-grading?exam=${examId}`)">
+                  <v-btn size="small" prepend-icon="mdi-folder-zip-outline" variant="outlined" color="primary" class="tree-act-btn" @click.stop="() => downloadZip({ center_id: ctr.id })">
+                    ZIP للمركز
+                  </v-btn>
+                  <v-btn v-if="isCenterScanClosed(ctr)" size="small" variant="flat" color="success" class="tree-act-btn" prepend-icon="mdi-play-circle-outline" @click.stop="$router.push(`/omr-archive-grading?exam=${examId}`)">
                     الانتقال للتصحيح
                   </v-btn>
-                  <v-btn v-else-if="canCloseCenter(ctr)" size="x-small" variant="flat" color="success" prepend-icon="mdi-check-decagram-outline" @click.stop="promptCloseCenter(ctr)">
+                  <v-btn v-else-if="canCloseCenter(ctr)" size="small" variant="flat" color="success" class="tree-act-btn" prepend-icon="mdi-check-decagram-outline" @click.stop="promptCloseCenter(ctr)">
                     اعتماد سحب المركز
-                  </v-btn>
-                  <v-btn prepend-icon="mdi-folder-zip-outline" variant="tonal" color="primary" density="comfortable" class="px-3" @click.stop="() => downloadZip({ center_id: ctr.id })">
-                    ZIP للمركز
                   </v-btn>
                 </div>
               </div>
@@ -122,21 +122,21 @@
                     </td>
                     <td class="font-mono text-caption text-medium-emphasis">{{ env.archive_dir }}</td>
                     <td class="text-center">
-                      <div class="d-flex justify-center gap-1">
-                        <v-btn icon size="x-small" variant="text" color="purple" title="إحصائيات المظروف" @click="openStats('env', env.id, env.envelope_code, ctr.name)">
+                      <div class="d-flex align-center justify-center gap-1">
+                        <v-btn icon size="small" variant="text" color="secondary" class="tree-icon-btn" title="إحصائيات المظروف" @click="openStats('env', env.id, env.envelope_code, ctr.name)">
                           <v-icon size="17">mdi-chart-box-outline</v-icon>
                         </v-btn>
-                        <v-btn icon size="x-small" variant="text" color="primary" title="معاينة الصور" @click="openFilesDialog(env)">
-                          <v-icon size="18">mdi-image-multiple-outline</v-icon>
+                        <v-btn icon size="small" variant="text" color="primary" class="tree-icon-btn" title="معاينة الصور" @click="openFilesDialog(env)">
+                          <v-icon size="17">mdi-image-multiple-outline</v-icon>
                         </v-btn>
-                        <v-btn icon size="x-small" variant="text" color="info" title="تنزيل ZIP" @click="downloadZip({ envelope_id: env.id })">
-                          <v-icon size="18">mdi-download-outline</v-icon>
+                        <v-btn icon size="small" variant="text" color="primary" class="tree-icon-btn" title="تنزيل ZIP" @click="downloadZip({ envelope_id: env.id })">
+                          <v-icon size="17">mdi-download-outline</v-icon>
                         </v-btn>
-                        <v-btn v-if="env.status === 'scanning' && env.archived_count > 0" size="x-small" variant="tonal" color="success" prepend-icon="mdi-check-circle-outline" title="إغلاق السحب واعتماد المظروف" @click="openCloseDialog(env)">
+                        <v-btn v-if="env.status === 'scanning' && env.archived_count > 0" size="small" variant="tonal" color="success" class="tree-act-btn" prepend-icon="mdi-check-circle-outline" title="إغلاق السحب واعتماد المظروف" @click="openCloseDialog(env)">
                           اعتماد المسح
                         </v-btn>
-                        <v-btn v-if="env.status === 'scanned'" icon size="x-small" variant="text" color="success" title="الانتقال للتصحيح الآلي من الأرشيف" @click="$router.push(`/omr-archive-grading?exam=${examId}`)">
-                          <v-icon size="18">mdi-play-circle-outline</v-icon>
+                        <v-btn v-if="env.status === 'scanned'" icon size="small" variant="text" color="success" class="tree-icon-btn" title="الانتقال للتصحيح الآلي من الأرشيف" @click="$router.push(`/omr-archive-grading?exam=${examId}`)">
+                          <v-icon size="17">mdi-play-circle-outline</v-icon>
                         </v-btn>
                       </div>
                     </td>
@@ -392,4 +392,7 @@ onBeforeUnmount(revokeAllBlobs)
 <style scoped>
 .node-header { cursor: pointer; transition: background 0.15s ease; }
 .node-header:hover { filter: brightness(0.97); }
+.tree-act-btn { height: 30px !important; border-radius: 8px !important; font-weight: 500; text-transform: none; }
+.tree-icon-btn { width: 30px !important; height: 30px !important; min-width: 30px !important; border-radius: 8px !important; }
+.tree-meta-chip { height: 30px !important; padding: 0 10px !important; border-radius: 8px !important; }
 </style>

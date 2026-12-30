@@ -1,7 +1,15 @@
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
+from academic.models.common.AcademicYear import AcademicYear
 from academic.models.schools.ExamCenter import ExamCenter
+from academic.utils.organization_helpers import resolve_core_org_geo_ids
 from academic.utils.sync_validators import strip_sync_unique_validators, validate_drf_unique_sync_field
+from academic.validators import (
+    validate_arabic_person_name,
+    validate_arabic_text,
+    validate_code_format,
+    validate_strict_int,
+)
 from config.imports.viewmodel_core import DynamicFieldsModelSerializer
 
 
@@ -84,35 +92,108 @@ class ExamCenterSerializer(DynamicFieldsModelSerializer):
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
+        errors = {}
+
+        if 'control_id' in attrs and attrs['control_id'] is not None:
+            try:
+                attrs['control_id'] = validate_strict_int(attrs['control_id'], label=_("معرف الكنترول"), min_value=1)
+            except serializers.ValidationError as exc:
+                errors['control_id'] = exc.detail
         validate_drf_unique_sync_field(ExamCenter, self.instance, attrs, 'control_id', _("معرف الكنترول مسجل مسبقاً لمركز امتحاني آخر."))
-        code = attrs.get('code') if 'code' in attrs else getattr(self.instance, 'code', None)
-        if not code or not str(code).strip():
-            raise serializers.ValidationError({'code': _("رمز المركز الامتحاني مطلوب.")})
-        clean_code = str(code).strip()
-        if 'code' in attrs:
+
+        raw_code = attrs.get('code') if 'code' in attrs else getattr(self.instance, 'code', None)
+        clean_code = None
+        try:
+            clean_code = validate_code_format(raw_code, label=_("رمز المركز الامتحاني"), required=True, max_length=20)
+        except serializers.ValidationError as exc:
+            errors['code'] = exc.detail
+        if clean_code and 'code' in attrs:
             attrs['code'] = clean_code
 
         year = attrs.get('academic_year') if 'academic_year' in attrs else getattr(self.instance, 'academic_year', None)
+        if year is None:
+            if self.instance is None:
+                current_year = AcademicYear.objects.filter(is_current=True, is_deleted=False).first()
+                if current_year is None:
+                    errors['academic_year'] = _("العام الدراسي مطلوب للمركز الامتحاني.")
+                else:
+                    year = current_year
+                    attrs['academic_year'] = current_year
+            elif self.instance.academic_year_id:
+                errors['academic_year'] = _("لا يمكن إلغاء ربط المركز الامتحاني بالعام الدراسي.")
         year_id = year.id if hasattr(year, 'id') else year
 
-        name_ar = attrs.get('name_ar') if 'name_ar' in attrs else getattr(self.instance, 'name_ar', None)
-        clean_name = str(name_ar).strip() if name_ar and str(name_ar).strip() else ''
-        org = attrs.get('organization') if 'organization' in attrs else getattr(self.instance, 'organization', None)
-        effective_name = clean_name
-        if not effective_name and org and getattr(org, 'name_ar', None):
-            effective_name = f"مركز {org.name_ar}"
+        raw_name_ar = attrs.get('name_ar') if 'name_ar' in attrs else getattr(self.instance, 'name_ar', None)
+        clean_name = ''
+        if raw_name_ar and str(raw_name_ar).strip():
+            try:
+                clean_name = validate_arabic_text(raw_name_ar, label=_("اسم المركز الامتحاني"), required=False) or ''
+            except serializers.ValidationError as exc:
+                errors['name_ar'] = exc.detail
         if 'name_ar' in attrs:
             attrs['name_ar'] = clean_name
 
-        base_qs = ExamCenter.objects.filter(academic_year_id=year_id, is_deleted=False)
-        if self.instance and self.instance.pk:
-            base_qs = base_qs.exclude(pk=self.instance.pk)
+        if 'manager_name' in attrs:
+            try:
+                attrs['manager_name'] = validate_arabic_person_name(
+                    attrs.get('manager_name'),
+                    label=_("اسم مدير المركز"),
+                    required=False,
+                    min_words=1,
+                )
+            except serializers.ValidationError as exc:
+                errors['manager_name'] = exc.detail
 
-        errors = {}
-        if base_qs.filter(code__iexact=clean_code).exists():
-            errors['code'] = _("رمز المركز الامتحاني مسجل مسبقاً في نفس السنة الدراسية.")
-        if effective_name and base_qs.filter(name_ar__iexact=effective_name).exists():
-            errors['name_ar'] = _("اسم المركز الامتحاني مسجل مسبقاً في نفس السنة الدراسية.")
+        for field_name, max_v, label in (
+            ('students_capacity', 50000, _("سعة المركز")),
+            ('reserve_capacity', 10000, _("السعة الاحتياطية")),
+            ('committees_num', 2000, _("عدد اللجان")),
+            ('teacher_committee_capacity', 10000, _("عدد المراقبين")),
+        ):
+            if field_name in attrs and attrs[field_name] is not None:
+                try:
+                    attrs[field_name] = validate_strict_int(
+                        attrs[field_name], label=label, min_value=0, max_value=max_v, allow_null=True
+                    )
+                except serializers.ValidationError as exc:
+                    errors[field_name] = exc.detail
+
+        use_reserve = attrs.get('use_reserve_capacity', getattr(self.instance, 'use_reserve_capacity', False))
+        reserve_cap = attrs.get('reserve_capacity', getattr(self.instance, 'reserve_capacity', 0))
+        if use_reserve and (reserve_cap is None or int(reserve_cap) <= 0):
+            errors['reserve_capacity'] = _("عند تفعيل السعة الاحتياطية يجب إدخال سعة احتياطية أكبر من الصفر.")
+
+        gov = attrs.get('governorate', getattr(self.instance, 'governorate', None))
+        direc = attrs.get('directorate', getattr(self.instance, 'directorate', None))
+        org = attrs.get('organization', getattr(self.instance, 'organization', None))
+        gov_id = gov.id if hasattr(gov, 'id') else gov
+        dir_id = direc.id if hasattr(direc, 'id') else direc
+
+        if direc is not None and gov_id:
+            dir_gov_id = getattr(direc, 'fk_governorate_id', None) or getattr(direc, 'governorate_id', None)
+            if dir_gov_id and dir_gov_id != gov_id:
+                errors['directorate'] = _("المديرية المختارة لا تنتمي إلى المحافظة المحددة.")
+
+        if org is not None:
+            org_gov_id, org_dir_id = resolve_core_org_geo_ids(org)
+            if gov_id and org_gov_id and gov_id != org_gov_id:
+                errors['organization'] = _("المدرسة المستضيفة لا تنتمي إلى المحافظة المختارة.")
+            if dir_id and org_dir_id and dir_id != org_dir_id:
+                errors['organization'] = _("المدرسة المستضيفة لا تنتمي إلى المديرية المختارة.")
+
+        effective_name = clean_name
+        if not effective_name and org and getattr(org, 'name_ar', None):
+            effective_name = f"مركز {org.name_ar}"[:150]
+
+        if clean_code:
+            base_qs = ExamCenter.objects.filter(academic_year_id=year_id, is_deleted=False)
+            if self.instance and self.instance.pk:
+                base_qs = base_qs.exclude(pk=self.instance.pk)
+            if base_qs.filter(code__iexact=clean_code).exists():
+                errors['code'] = _("رمز المركز الامتحاني مسجل مسبقاً في نفس السنة الدراسية.")
+            if effective_name and base_qs.filter(name_ar__iexact=effective_name).exists():
+                errors['name_ar'] = _("اسم المركز الامتحاني مسجل مسبقاً في نفس السنة الدراسية.")
+
         if errors:
             raise serializers.ValidationError(errors)
         return attrs

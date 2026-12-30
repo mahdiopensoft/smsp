@@ -9,6 +9,7 @@ from typing import Any
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 
 from exams.models.Exam import Exam
 from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
@@ -29,7 +30,7 @@ from omr.services.scan_parallel_runner import (
 from submissions.models.Submission import Submission
 from submissions.models.SubmissionBatch import SubmissionBatch
 
-_LOCKED_REPLACE_ENV_STATUSES = ("grading", "graded", "grading_approved")
+_LOCKED_REPLACE_ENV_STATUSES = ("grading", "graded", "grading_approved", "review_approved")
 _LOCKED_REPLACE_SUB_STATUSES = (
     Submission.Status.COMPLETED,
     Submission.Status.NEEDS_REVIEW,
@@ -53,18 +54,14 @@ def _safe_unlink_relative(rel_path: str) -> None:
             continue
 
 
-def replace_envelope_raw_scan(
-    exam: Exam,
-    envelope: ExamPrintEnvelope,
-) -> tuple[int, dict[str, Any]]:
-    """Safely clear an ungraded envelope's previous raw archive & rows before re-upload."""
+def check_envelope_replaceable(envelope: ExamPrintEnvelope) -> tuple[int, dict[str, Any]] | None:
+    """Return `(409, error_payload)` if envelope is graded/approved and cannot be replaced."""
     if envelope.status in _LOCKED_REPLACE_ENV_STATUSES:
         return 409, {
             "success": False,
             "code": "ENVELOPE_ALREADY_GRADED",
             "message": "لا يمكن استبدال النسخة الخام لمظروف تم تصحيحه أو اعتماده — يجب الرجوع للجهة المختصة أولاً.",
         }
-
     existing_subs = Submission._base_manager.filter(envelope=envelope)
     if existing_subs.filter(status__in=_LOCKED_REPLACE_SUB_STATUSES).exists() or existing_subs.filter(total_score__isnull=False).exists():
         return 409, {
@@ -72,21 +69,35 @@ def replace_envelope_raw_scan(
             "code": "ENVELOPE_ALREADY_GRADED",
             "message": "يحتوي هذا المظروف على أوراق مصححة بالفعل — لا يُسمح باستبدال النسخة الخام فوق نتائج التصحيح.",
         }
+    return None
 
+
+def replace_envelope_raw_scan(
+    exam: Exam,
+    envelope: ExamPrintEnvelope,
+    *,
+    extra_shas: set[str] | None = None,
+) -> tuple[int, dict[str, Any]]:
+    """Safely clear an ungraded envelope's previous raw archive & stale duplicate rows before re-upload."""
+    locked_err = check_envelope_replaceable(envelope)
+    if locked_err is not None:
+        return locked_err
+
+    existing_subs = Submission._base_manager.filter(envelope=envelope)
     old_sub_paths = list(existing_subs.values_list("archive_path", flat=True))
+    stale_shas = {s for s in existing_subs.values_list("file_sha256", flat=True) if s}
+    if extra_shas:
+        stale_shas.update(s for s in extra_shas if s)
+
+    q_filter = Q(expected_envelope=envelope) | Q(resolved_registration__envelope_id=envelope.id)
+    if stale_shas:
+        q_filter |= Q(exam=exam, reason=OMRQuarantineItem.Reason.DUPLICATE_FILE, file_sha256__in=stale_shas)
+    old_q_qs = OMRQuarantineItem._base_manager.filter(q_filter)
+
     old_batch_ids = sorted(
-        {
-            int(bid)
-            for bid in existing_subs.values_list("batch_id", flat=True)
-            if bid is not None
-        }
-        | {
-            int(bid)
-            for bid in OMRQuarantineItem._base_manager.filter(expected_envelope=envelope).values_list("batch_id", flat=True)
-            if bid is not None
-        }
+        {int(bid) for bid in existing_subs.values_list("batch_id", flat=True) if bid is not None}
+        | {int(bid) for bid in old_q_qs.values_list("batch_id", flat=True) if bid is not None}
     )
-    old_q_qs = OMRQuarantineItem._base_manager.filter(expected_envelope=envelope)
     old_q_paths = list(old_q_qs.values_list("stored_path", flat=True))
     replaced_sheets = existing_subs.filter(is_deleted=False).count()
 

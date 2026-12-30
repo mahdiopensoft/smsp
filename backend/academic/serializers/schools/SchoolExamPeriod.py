@@ -4,6 +4,7 @@ from academic.choices.school_choices import ExamPeriodChoice, normalize_exam_per
 from academic.models.common.AcademicYear import AcademicYear
 from academic.models.schools.SchoolExamPeriod import SchoolExamPeriod
 from academic.utils.sync_validators import strip_sync_unique_validators, validate_drf_unique_sync_field
+from academic.validators import validate_strict_int
 from config.imports.viewmodel_core import DynamicFieldsModelSerializer
 
 
@@ -28,10 +29,9 @@ class SchoolExamPeriodSerializer(DynamicFieldsModelSerializer):
             'source_system',
             'last_synced_at',
             'created_at',
-            'updated_at',
             'is_deleted',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at', 'is_deleted']
+        read_only_fields = ['id', 'created_at', 'is_deleted']
 
     def get_academic_year_name(self, obj):
         if obj.academic_year_id and obj.academic_year:
@@ -79,8 +79,13 @@ class SchoolExamPeriodSerializer(DynamicFieldsModelSerializer):
             errors['start_at'] = _("وقت البداية مطلوب.")
         if not end_at:
             errors['end_at'] = _("وقت النهاية مطلوب.")
-        if start_at and end_at and start_at >= end_at:
-            errors['end_at'] = _("يجب أن يكون وقت النهاية بعد وقت البداية.")
+        if start_at and end_at:
+            if start_at >= end_at:
+                errors['end_at'] = _("يجب أن يكون وقت النهاية بعد وقت البداية.")
+            else:
+                duration_min = (int(end_at.hour) * 60 + int(end_at.minute)) - (int(start_at.hour) * 60 + int(start_at.minute))
+                if duration_min < 15:
+                    errors['end_at'] = _("مدة الفترة الامتحانية يجب أن لا تقل عن 15 دقيقة.")
 
         academic_year = attrs.get('academic_year') if 'academic_year' in attrs else getattr(self.instance, 'academic_year', None)
         if academic_year is None and self.instance is None:
@@ -90,6 +95,14 @@ class SchoolExamPeriodSerializer(DynamicFieldsModelSerializer):
             else:
                 academic_year = current_year
                 attrs['academic_year'] = current_year
+        elif academic_year is None and self.instance is not None and self.instance.academic_year_id:
+            errors['academic_year'] = _("لا يمكن إلغاء ربط الفترة الامتحانية بالسنة الدراسية.")
+
+        if 'control_id' in attrs and attrs['control_id'] is not None:
+            try:
+                attrs['control_id'] = validate_strict_int(attrs['control_id'], label=_("معرف الكنترول"), min_value=1)
+            except serializers.ValidationError as exc:
+                errors['control_id'] = exc.detail
 
         if errors:
             raise serializers.ValidationError(errors)
@@ -116,6 +129,17 @@ class SchoolExamPeriodSerializer(DynamicFieldsModelSerializer):
                 overlap_period.start_at.strftime('%H:%M'),
                 overlap_period.end_at.strftime('%H:%M'),
             )
+        else:
+            earlier_after = base_qs.filter(period__lt=period, end_at__gt=start_at).first()
+            if earlier_after:
+                dup_errors['start_at'] = _(
+                    "وقت بداية هذه الفترة يجب أن يكون بعد أو عند انتهاء الفترة السابقة (%s: %s)."
+                ) % (earlier_after.period_display, earlier_after.end_at.strftime('%H:%M'))
+            later_before = base_qs.filter(period__gt=period, start_at__lt=end_at).first()
+            if later_before:
+                dup_errors['end_at'] = _(
+                    "وقت نهاية هذه الفترة يجب أن يكون قبل أو عند بداية الفترة اللاحقة (%s: %s)."
+                ) % (later_before.period_display, later_before.start_at.strftime('%H:%M'))
 
         if dup_errors:
             raise serializers.ValidationError(dup_errors)

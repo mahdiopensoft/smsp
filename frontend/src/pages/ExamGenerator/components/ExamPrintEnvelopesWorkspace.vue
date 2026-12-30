@@ -91,9 +91,10 @@
               icon="printer-settings"
               :add="false"
               :clearable="false"
+              :disabled="isSettingsLocked"
               @update:model-value="applyPresetProfile"
             />
-            <v-col v-if="hasExamOverride" cols="auto" class="mb-4">
+            <v-col v-if="hasExamOverride && !isSettingsLocked" cols="auto" class="mb-4">
               <custom-btn
                 type="cancel_filter"
                 label="إعادة للافتراضي العام"
@@ -143,9 +144,17 @@
                   {{ selectedPresetProfile.scope_mode_display || selectedPresetProfile.scope_mode }}
                 </v-chip>
               </div>
-              <small class="selected-preset-hint">
-                لتعديل هذه القيم أو إنشاء قالب جديد انتقل إلى شاشة إعدادات الطباعة والمظاريف
-              </small>
+              <custom-btn
+                type="show"
+                :label="isSettingsLocked ? 'الإعداد مقفل بعد الطباعة' : 'اعتماد هذا الإعداد للاختبار'"
+                :icon="isSettingsLocked ? 'mdi-lock-outline' : 'mdi-content-save-outline'"
+                :variant="isSettingsLocked ? 'tonal' : 'outlined'"
+                :color="isSettingsLocked ? 'secondary' : 'primary'"
+                class="font-weight-bold"
+                :loading="savingSettings"
+                :disabled="isSettingsLocked || !selectedPresetId"
+                :click="saveExamSettings"
+              />
             </div>
 
             <div class="preset-specs-grid">
@@ -168,24 +177,12 @@
           <div class="preset-actions-footer">
             <custom-btn
               type="show"
-              label="اعتماد هذا الإعداد للاختبار"
-              icon="mdi-content-save-outline"
-              variant="outlined"
-              color="primary"
-              class="font-weight-bold"
-              :loading="savingSettings"
-              :disabled="!selectedPresetId"
-              :click="saveExamSettings"
-            />
-            <custom-btn
-              type="add"
-              label="اعتماد والانتقال لخطة المظاريف"
+              label="الانتقال لخطة المظاريف"
               icon="mdi-arrow-left"
+              variant="flat"
               color="primary"
               class="font-weight-bold"
-              :loading="savingSettings || generating"
-              :disabled="!exam?.is_approved || !selectedPresetId"
-              :click="saveAndGoToPlan"
+              :click="goToPlanStep"
             />
           </div>
         </div>
@@ -272,7 +269,7 @@
           <template #header-actions>
             <custom-btn
               type="add"
-              :label="isRegenLocked ? 'إعادة التوليد مقفلة بعد الطباعة' : ((summary.totalEnvelopes || envelopes.length) ? 'إعادة توليد واعتماد المظاريف' : 'اعتماد وتوليد المظاريف الآن')"
+              :label="isRegenLocked ? (hasEnvelopes ? 'إعادة التوليد مقفلة بعد الطباعة' : 'توليد المظاريف مقفل') : (hasEnvelopes ? 'إعادة توليد واعتماد المظاريف' : 'اعتماد وتوليد المظاريف الآن')"
               :icon="isRegenLocked ? 'mdi-lock-outline' : 'mdi-package-variant-closed-plus'"
               :color="isRegenLocked ? 'secondary' : 'success'"
               class="font-weight-bold"
@@ -1562,7 +1559,25 @@ export default {
     },
 
     examWithGovernance() { return this.exam ? { ...this.exam, print_status: this.printStatus || this.exam.print_status } : this.exam },
-    isRegenLocked() { return this.governance?.can_regenerate_envelopes === false || Number(this.summary?.printedEnvelopes || 0) > 0 },
+    hasEnvelopes() { return Number(this.summary?.totalEnvelopes || this.envelopes.length || 0) > 0 },
+    isSettingsLocked() {
+      return (
+        this.governance?.can_change_print_settings === false
+        || Boolean(this.governance?.is_immutable)
+        || Boolean(this.governance?.is_running)
+        || Number(this.summary?.printedEnvelopes || 0) > 0
+        || Number(this.summary?.printingEnvelopes || 0) > 0
+        || Number(this.summary?.questionsPrintedEnvelopes || 0) > 0
+        || Number(this.summary?.omrPrintedEnvelopes || 0) > 0
+        || Number(this.summary?.labelPrintedEnvelopes || 0) > 0
+      )
+    },
+    isRegenLocked() {
+      if (!this.hasEnvelopes) {
+        return this.governance?.can_generate_envelopes === false || Boolean(this.governance?.is_immutable)
+      }
+      return this.governance?.can_regenerate_envelopes === false || Number(this.summary?.printedEnvelopes || 0) > 0
+    },
     printMeta() {
       return {
         examTitle: this.exam?.title || '',
@@ -1915,6 +1930,7 @@ export default {
     },
 
     applyPresetProfile(profileId) {
+      if (this.isSettingsLocked) return
       const prof = this.scopedProfiles.find(p => Number(p.id) === Number(profileId))
       if (prof) {
         this.selectedPresetId = prof.id
@@ -1923,7 +1939,7 @@ export default {
     },
 
     async saveExamSettings() {
-      if (!this.exam?.id) return
+      if (!this.exam?.id || this.isSettingsLocked) return
       this.savingSettings = true
       try {
         const res = await examsService.saveExamPrintSettings(this.exam.id, this.settingsForm)
@@ -1942,7 +1958,7 @@ export default {
     },
 
     async resetToDefaultProfile() {
-      if (!this.exam?.id) return
+      if (!this.exam?.id || this.isSettingsLocked) return
       this.savingSettings = true
       try {
         const res = await examsService.saveExamPrintSettings(this.exam.id, { reset_to_default: true })
@@ -1957,8 +1973,7 @@ export default {
       }
     },
 
-    async saveAndGoToPlan() {
-      await this.saveExamSettings()
+    goToPlanStep() {
       this.activeStep = 2
     },
 

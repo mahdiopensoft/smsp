@@ -2,8 +2,8 @@ from OpenSoftCoreV41.utils.model_view_set.__all__ import AllMVS
 from academic.choices.school_choices import normalize_stage_value
 from academic.models.schools.SchoolClassSubject import SchoolClassSubject
 from academic.serializers.schools.SchoolClassSubject import SchoolClassSubjectSerializer
-from django.db.models import Q, PROTECT
-from django.db import transaction
+from academic.services.schools.class_subject_service import ClassSubjectBulkError, bulk_save_class_subjects
+from django.db.models import Q
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import status
@@ -11,16 +11,6 @@ from academic.models.schools.SchoolSubject import SchoolSubject
 from academic.models.universities.UniversitySubject import UniversitySubject as Subject
 from academic.models.schools.SchoolClassTrack import SchoolClassTrack
 from academic.models.schools.SchoolMarksSystem import SchoolMarksSystem
-from academic.models.universities.UniversityGradingSystem import UniversityGradingSystem
-
-
-def _parse_optional_int(val):
-    if val in (None, ''):
-        return None
-    try:
-        return int(val)
-    except (TypeError, ValueError):
-        return None
 
 
 def _parse_bool_param(val):
@@ -29,19 +19,6 @@ def _parse_bool_param(val):
     if val in (False, 'false', 'False', 0, '0'):
         return False
     return None
-
-
-def _get_class_subject_blockers(rec):
-    """Return Arabic descriptions of linked records that prevent unassigning/deleting."""
-    blockers = []
-    for rel in SchoolClassSubject._meta.related_objects:
-        on_delete = getattr(rel.field.remote_field, 'on_delete', None)
-        if on_delete is PROTECT or rel.name in ('school_units', 'exams', 'specification_tables'):
-            cnt = rel.related_model._base_manager.filter(**{rel.field.name: rec.pk}).count()
-            if cnt > 0:
-                label = str(rel.related_model._meta.verbose_name_plural)
-                blockers.append(f"{label} ({cnt})")
-    return blockers
 
 
 class SchoolClassSubjectMVS(AllMVS):
@@ -233,162 +210,23 @@ class SchoolClassSubjectMVS(AllMVS):
         )
         items = request.data.get('items', [])
 
-        if not class_track_id:
+        if not class_track_id or not str(class_track_id).strip().isdigit():
             return Response(
                 {'success': False, 'message': 'مسار الصف مطلوب'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        try:
-            class_track = SchoolClassTrack.objects.get(id=class_track_id, is_deleted=False)
-        except SchoolClassTrack.DoesNotExist:
+        class_track = SchoolClassTrack.objects.filter(id=int(str(class_track_id).strip()), is_deleted=False).first()
+        if not class_track:
             return Response(
                 {'success': False, 'message': 'مسار الصف المحدد غير موجود'},
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        with transaction.atomic():
-            for item in items:
-                raw_rec_id = item.get('id')
-                rec_id = raw_rec_id if (isinstance(raw_rec_id, int) or (isinstance(raw_rec_id, str) and raw_rec_id.isdigit())) else None
-                if rec_id is not None:
-                    rec_id = int(rec_id)
-                is_assigned = item.get('is_assigned', False)
-                school_sub_id = item.get('school_subject_id') or item.get('school_subject') or item.get('fk_subject')
-                sub_id = item.get('subject_id') or item.get('subject')
-
-                if is_assigned:
-                    min_score = _parse_optional_int(item.get('min_score'))
-                    max_score = _parse_optional_int(item.get('max_score'))
-                    if min_score is not None and max_score is not None and min_score > max_score:
-                        transaction.set_rollback(True)
-                        return Response(
-                            {'success': False, 'message': f"الدرجة الصغرى ({min_score}) لا يمكن أن تتجاوز الكبرى ({max_score})"},
-                            status=status.HTTP_400_BAD_REQUEST
-                        )
-
-                    added_to_total = bool(item.get('added_to_total', True))
-                    optional = bool(item.get('optional', False))
-                    is_core_subject = bool(item.get('is_core_subject', False))
-                    raw_weight = _parse_optional_int(item.get('priority_weight'))
-                    priority_weight = raw_weight if (raw_weight is not None and raw_weight >= 1) else 1
-                    raw_double = item.get('requires_double_entry')
-                    requires_double_entry = None if raw_double in (None, '') else bool(raw_double)
-                    ms_id = _parse_optional_int(
-                        item.get('marks_system_id') or item.get('marks_system') or item.get('fk_marks_system')
-                    )
-                    ms_obj = SchoolMarksSystem.objects.filter(id=ms_id, is_deleted=False).first() if ms_id else None
-                    gs_id = _parse_optional_int(item.get('grading_system_id') or item.get('grading_system'))
-                    gs_obj = UniversityGradingSystem.objects.filter(id=gs_id, is_deleted=False).first() if gs_id else None
-                    is_active = bool(item.get('is_active', item.get('active', True)))
-                    note = (item.get('note') or '').strip() or None
-
-                    # Resolve school_subject first (and optional legacy Subject only if already exists)
-                    school_sub_obj = SchoolSubject.objects.filter(id=school_sub_id, is_deleted=False).first() if school_sub_id else None
-                    sub_obj = Subject.objects.filter(id=sub_id, is_deleted=False).first() if sub_id else None
-
-                    if not school_sub_obj and sub_obj:
-                        school_sub_obj = SchoolSubject.objects.filter(
-                            Q(name_ar=sub_obj.name_ar) | Q(subject_code=sub_obj.subject_code),
-                            is_deleted=False,
-                        ).first()
-
-                    if not sub_obj and school_sub_obj:
-                        sub_obj = Subject.objects.filter(
-                            Q(name_ar=school_sub_obj.name_ar) | (Q(subject_code=school_sub_obj.subject_code) if school_sub_obj.subject_code else Q(pk__isnull=True)),
-                            is_deleted=False,
-                        ).first()
-
-                    if rec_id:
-                        rec = SchoolClassSubject.objects.filter(id=rec_id).first()
-                        if rec:
-                            rec.min_score = min_score
-                            rec.max_score = max_score
-                            rec.added_to_total = added_to_total
-                            rec.optional = optional
-                            rec.is_core_subject = is_core_subject
-                            rec.priority_weight = priority_weight
-                            rec.requires_double_entry = requires_double_entry
-                            rec.marks_system = ms_obj
-                            if ms_obj and ms_obj.control_id:
-                                rec.marks_system_control_id = ms_obj.control_id
-                            rec.grading_system = gs_obj
-                            rec.is_active = is_active
-                            rec.note = note
-                            rec.is_deleted = False
-                            if school_sub_obj:
-                                rec.school_subject = school_sub_obj
-                            if sub_obj:
-                                rec.subject = sub_obj
-                            rec.save()
-                            continue
-
-                    obj = None
-                    if school_sub_obj:
-                        obj = SchoolClassSubject.objects.filter(class_track=class_track, school_subject=school_sub_obj).first()
-                    if obj is None and sub_obj:
-                        obj = SchoolClassSubject.objects.filter(class_track=class_track, subject=sub_obj).first()
-
-                    if obj:
-                        obj.min_score = min_score
-                        obj.max_score = max_score
-                        obj.added_to_total = added_to_total
-                        obj.optional = optional
-                        obj.is_core_subject = is_core_subject
-                        obj.priority_weight = priority_weight
-                        obj.requires_double_entry = requires_double_entry
-                        obj.marks_system = ms_obj
-                        if ms_obj and ms_obj.control_id:
-                            obj.marks_system_control_id = ms_obj.control_id
-                        obj.grading_system = gs_obj
-                        obj.is_active = is_active
-                        obj.note = note
-                        obj.is_deleted = False
-                        if school_sub_obj:
-                            obj.school_subject = school_sub_obj
-                        if sub_obj:
-                            obj.subject = sub_obj
-                        obj.save()
-                    else:
-                        SchoolClassSubject.objects.create(
-                            class_track=class_track,
-                            school_subject=school_sub_obj,
-                            subject=sub_obj,
-                            min_score=min_score,
-                            max_score=max_score,
-                            added_to_total=added_to_total,
-                            optional=optional,
-                            is_core_subject=is_core_subject,
-                            priority_weight=priority_weight,
-                            requires_double_entry=requires_double_entry,
-                            marks_system=ms_obj,
-                            marks_system_control_id=ms_obj.control_id if ms_obj and ms_obj.control_id else None,
-                            grading_system=gs_obj,
-                            is_active=is_active,
-                            note=note
-                        )
-                else:
-                    if rec_id:
-                        to_remove = SchoolClassSubject.objects.select_related('school_subject', 'subject').filter(id=rec_id)
-                    elif school_sub_id:
-                        to_remove = SchoolClassSubject.objects.select_related('school_subject', 'subject').filter(class_track=class_track, school_subject_id=school_sub_id)
-                    elif sub_id:
-                        to_remove = SchoolClassSubject.objects.select_related('school_subject', 'subject').filter(class_track=class_track, subject_id=sub_id)
-                    else:
-                        continue
-                    for rec in to_remove:
-                        blockers = _get_class_subject_blockers(rec)
-                        if blockers:
-                            sub_name = (rec.school_subject.name_ar if rec.school_subject else (rec.subject.name_ar if rec.subject else f"#{rec.id}"))
-                            transaction.set_rollback(True)
-                            return Response({
-                                'success': False,
-                                'message': (
-                                    f"لا يمكن إلغاء إسناد مادة ({sub_name}) لارتباطها بسجلات قائمة: "
-                                    f"{'، '.join(blockers)}. يمكنك تعطيلها عبر إلغاء خيار «مفعّل» بدلاً من حذفها."
-                                ),
-                            }, status=status.HTTP_409_CONFLICT)
-                        rec.delete()
+        try:
+            bulk_save_class_subjects(class_track, items)
+        except ClassSubjectBulkError as exc:
+            return Response({'success': False, 'message': exc.message}, status=exc.status_code)
 
         return Response({
             'success': True,

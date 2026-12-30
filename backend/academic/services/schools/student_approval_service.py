@@ -1,11 +1,25 @@
 """Business logic for Student Quick-Update, Class Documents, Readiness, and Approval (Control Parity)."""
+from datetime import date
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from academic.models.common.Student import Student
 from academic.models.schools.SchoolClassDocument import SchoolClassDocument
 from academic.models.schools.StudentDocument import StudentDocument
+from academic.services.common.student_duplication_service import validate_student_triple_identity
+from academic.validators import (
+    normalize_optional_str,
+    validate_arabic_person_name,
+    validate_arabic_text,
+    validate_english_text,
+    validate_phone_number,
+    validate_strict_int,
+    validate_student_birthdate,
+    validate_uploaded_file,
+)
 
 MAX_PHOTO_BYTES = 2 * 1024 * 1024
 MAX_FORM_BYTES = 5 * 1024 * 1024
@@ -144,27 +158,73 @@ def _validate_file_size(fobj, max_bytes, label):
         raise ValidationError({label: f'حجم الملف يتجاوز الحد المسموح ({limit_mb}MB).'})
 
 
+def _validate_quick_scalar(req_key, attr, val):
+    """Validate and normalize a single quick-update scalar field."""
+    if isinstance(val, str):
+        val = normalize_optional_str(val)
+    if req_key == 'name_ar':
+        val = validate_arabic_person_name(val, label="اسم الطالب (عربي)", required=True, min_words=4)
+        if len(val) > 150:
+            raise ValidationError({'name_ar': 'اسم الطالب يجب ألا يتجاوز 150 حرفاً.'})
+        return val
+    if req_key == 'name_en':
+        val = validate_english_text(val, label="اسم الطالب (إنجليزي)", required=False)
+        if val and len(val) > 150:
+            raise ValidationError({'name_en': 'الاسم الإنجليزي يجب ألا يتجاوز 150 حرفاً.'})
+        return val
+    if req_key == 'gender':
+        g = validate_strict_int(val, label="الجنس", min_value=1, max_value=2, allow_null=False)
+        if g not in Student.GenderChoices.values:
+            raise ValidationError({'gender': 'قيمة الجنس غير صحيحة (ذكر أو أنثى فقط).'})
+        return g
+    if req_key == 'birthdate':
+        return validate_student_birthdate(val)
+    if req_key == 'birth_place':
+        val = validate_arabic_text(val, label="مكان الميلاد", required=False, min_arabic_chars=2)
+        if val and len(val) > 100:
+            raise ValidationError({'birth_place': 'مكان الميلاد يجب ألا يتجاوز 100 حرف.'})
+        return val
+    if req_key == 'religion':
+        val = validate_arabic_person_name(val, label="الديانة", required=False, min_words=1)
+        if val and len(val) > 50:
+            raise ValidationError({'religion': 'الديانة يجب ألا تتجاوز 50 حرفاً.'})
+        return val
+    if req_key in ('phone_number', 'home_number'):
+        lbl = 'رقم الهاتف' if req_key == 'phone_number' else 'رقم المنزل'
+        return validate_phone_number(val, label=lbl)
+    if req_key == 'address':
+        if val and len(val) > 255:
+            raise ValidationError({'address': 'العنوان يجب ألا يتجاوز 255 حرفاً.'})
+        return val
+    if attr.endswith('_id') and val is not None:
+        return validate_strict_int(val, label=req_key, min_value=1, allow_null=True)
+    return val
+
+
 def apply_student_quick_update(student, data, files, request=None):
     with transaction.atomic():
         update_fields = []
         for req_key, attr in SCALAR_FIELD_MAP.items():
             if req_key not in data:
                 continue
-            val = data.get(req_key)
-            if val == '':
-                val = None
-            if attr.endswith('_id') and val is not None:
-                val = int(val)
-            if req_key == 'gender' and val is not None:
-                val = int(val)
-            if req_key == 'name_ar' and not (val and str(val).strip()):
-                raise ValidationError({'name_ar': 'اسم الطالب بالعربية حقل إلزامي.'})
+            try:
+                val = _validate_quick_scalar(req_key, attr, data.get(req_key))
+            except ValidationError as exc:
+                detail = exc.detail
+                raise ValidationError(detail if isinstance(detail, dict) else {req_key: detail})
             setattr(student, attr, val)
             if attr not in update_fields:
                 update_fields.append(attr)
 
+        # Verify geographic consistency when governorate & directorate are both set
+        if student.governorate_id and student.directorate_id:
+            from OpenSoftCoreV41.common.models.Directorate import Directorate
+            dir_gov = Directorate.objects.filter(id=student.directorate_id).values_list('fk_governorate_id', flat=True).first()
+            if dir_gov and dir_gov != student.governorate_id:
+                raise ValidationError({'directorate': 'المديرية المختارة لا تتبع المحافظة المحددة.'})
+
         if 'student_image' in files:
-            _validate_file_size(files['student_image'], MAX_PHOTO_BYTES, 'student_image')
+            validate_uploaded_file(files['student_image'], label="صورة الطالب", max_mb=2, allowed_exts=(".jpg", ".jpeg", ".png", ".webp"))
             student.student_image = files['student_image']
             update_fields.append('student_image')
         elif _to_bool(data.get('remove_student_image', False)):
@@ -176,7 +236,7 @@ def apply_student_quick_update(student, data, files, request=None):
             update_fields.append('student_image')
 
         if 'registration_form' in files:
-            _validate_file_size(files['registration_form'], MAX_FORM_BYTES, 'registration_form')
+            validate_uploaded_file(files['registration_form'], label="استمارة التقدم", max_mb=5, allowed_exts=(".pdf", ".jpg", ".jpeg", ".png"))
             student.registration_form = files['registration_form']
             update_fields.append('registration_form')
         elif _to_bool(data.get('remove_registration_form', False)):
@@ -186,11 +246,35 @@ def apply_student_quick_update(student, data, files, request=None):
             update_fields.append('registration_form')
 
         if update_fields:
+            try:
+                validate_student_triple_identity(
+                    Student, student.name_ar, student.directorate_id, student.birthdate, exclude_pk=student.pk
+                )
+            except DjangoValidationError as exc:
+                raise ValidationError(exc.message_dict if hasattr(exc, 'message_dict') else exc.messages)
             student.save(update_fields=list(dict.fromkeys(update_fields)))
+
+        parsed_issuer = None
+        if 'document_issuer' in data:
+            parsed_issuer = normalize_optional_str(data.get('document_issuer'))
+            if parsed_issuer and len(parsed_issuer) > 150:
+                raise ValidationError({'document_issuer': 'جهة الإصدار يجب ألا تتجاوز 150 حرفاً.'})
+
+        parsed_rel_dt = None
+        if 'document_released_date' in data:
+            raw_rel = normalize_optional_str(data.get('document_released_date'))
+            if raw_rel:
+                try:
+                    parsed_rel_dt = date.fromisoformat(raw_rel[:10])
+                except ValueError:
+                    raise ValidationError({'document_released_date': 'صيغة تاريخ الإصدار غير صحيحة.'})
+                if parsed_rel_dt > date.today():
+                    raise ValidationError({'document_released_date': 'تاريخ إصدار الوثيقة لا يمكن أن يكون في المستقبل.'})
 
         raw_doc_id = data.get('class_document_id')
         if raw_doc_id not in (None, ''):
-            class_doc = SchoolClassDocument.objects.filter(id=int(raw_doc_id), is_deleted=False).first()
+            doc_pk = validate_strict_int(raw_doc_id, label="الوثيقة الصفية", min_value=1, allow_null=False)
+            class_doc = SchoolClassDocument.objects.filter(id=doc_pk, is_deleted=False).first()
             if not class_doc:
                 raise ValidationError({'class_document_id': 'الوثيقة الصفية المحددة غير موجودة.'})
             sdoc, _ = StudentDocument.objects.get_or_create(
@@ -203,13 +287,13 @@ def apply_student_quick_update(student, data, files, request=None):
                 sdoc.acquired = _to_bool(data.get('document_acquired'))
                 doc_updates.append('acquired')
             if 'document_issuer' in data:
-                sdoc.issuer = (data.get('document_issuer') or '').strip() or None
+                sdoc.issuer = parsed_issuer
                 doc_updates.append('issuer')
             if 'document_released_date' in data:
-                sdoc.released_date = data.get('document_released_date') or None
+                sdoc.released_date = parsed_rel_dt
                 doc_updates.append('released_date')
             if 'document_image' in files:
-                _validate_file_size(files['document_image'], MAX_FORM_BYTES, 'document_image')
+                validate_uploaded_file(files['document_image'], label="صورة الوثيقة", max_mb=5, allowed_exts=(".pdf", ".jpg", ".jpeg", ".png"))
                 sdoc.document_image = files['document_image']
                 doc_updates.append('document_image')
             if doc_updates:

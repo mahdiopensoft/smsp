@@ -41,7 +41,7 @@ class SchoolLessonMVS(AllMVS):
 
         semester_id = self.request.query_params.get('semester') or self.request.query_params.get('semester_id')
         if semester_id:
-            qs = qs.filter(unit__semester_id=semester_id)
+            qs = qs.filter(Q(unit__semester_id=semester_id) | Q(unit__semester__isnull=True))
 
         unit_id = self.request.query_params.get('unit') or self.request.query_params.get('unit_id')
         if unit_id:

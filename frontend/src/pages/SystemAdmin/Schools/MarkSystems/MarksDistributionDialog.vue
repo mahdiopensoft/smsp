@@ -75,6 +75,9 @@
               v-model.number="item.grade"
               type="number"
               min="1"
+              max="500"
+              step="1"
+              :max-length="3"
               cols="12"
               :clearable="false"
               :rules="[gradeRule]"
@@ -88,6 +91,9 @@
               v-model.number="item.fail_grade"
               type="number"
               min="0"
+              max="500"
+              step="1"
+              :max-length="3"
               cols="12"
               :clearable="false"
               :rules="[failGradeRule(item)]"
@@ -98,7 +104,10 @@
 
           <template v-else-if="key === 'code'">
             <custom-text-field
-              v-model="item.code" :max-length="20" :counter="20" :rules="[$max_length(20)]"
+              v-model="item.code"
+              :max-length="20"
+              :counter="20"
+              :rules="[$max_length(20), codeRule()]"
               cols="12"
               hide-details="auto"
               style="min-width: 130px"
@@ -111,7 +120,7 @@
               type="text"
               inputmode="numeric"
               :max-length="4"
-              :rules="[$numeric, v => v === null || v === '' || (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 9999) || 'الترتيب يجب أن يكون رقماً صحيحاً بين 0 و 9999']"
+              :rules="[orderIntRule]"
               cols="12"
               hide-details="auto"
               style="min-width: 90px"
@@ -124,6 +133,10 @@
 </template>
 
 <script>
+import { codeFormatRule, strictIntRangeRule } from '@/utils/screenFieldLimits'
+
+const orderIntRule = strictIntRangeRule({ min: 0, max: 9999, required: false })
+
 export default {
   name: 'MarksDistributionDialog',
   props: {
@@ -136,6 +149,7 @@ export default {
       rows: [],
       loading: false,
       saving: false,
+      orderIntRule,
     }
   },
   computed: {
@@ -214,7 +228,7 @@ export default {
     resolveTypeId(val) {
       return val && typeof val === 'object' ? val.id : val
     },
-    typeRule(item) {
+    typeRule(_item) {
       return (v) => {
         const id = this.resolveTypeId(v)
         if (!id) return 'هذا الحقل مطلوب'
@@ -224,7 +238,8 @@ export default {
     },
     gradeRule(v) {
       if (v === null || v === undefined || v === '' || isNaN(Number(v))) return 'هذا الحقل مطلوب'
-      if (Number(v) <= 0) return 'يجب أن تكون أكبر من الصفر'
+      if (!Number.isInteger(Number(v))) return 'يجب إدخال عدد صحيح بدون كسور'
+      if (Number(v) <= 0 || Number(v) > 500) return 'يجب أن تكون بين 1 و 500'
       if (this.totalGrade > this.targetMax) return `تجاوز الحد الأقصى (${this.targetMax})`
       return true
     },
@@ -232,10 +247,21 @@ export default {
       return (v) => {
         if (v === null || v === undefined || v === '') return true
         const val = Number(v)
-        if (isNaN(val) || val < 0) return 'يجب أن تكون 0 أو أكبر'
+        if (isNaN(val) || !Number.isInteger(val) || val < 0) return 'يجب أن تكون عدداً صحيحاً 0 أو أكبر'
         if (val > Number(item.grade || 0)) return 'لا يمكن أن تتجاوز الكبرى'
+        if (this.targetMin === 0 && val > 0) return 'يجب أن تكون صفراً لأن صغرى النظام 0'
         if (this.targetMin > 0 && this.totalFailGrade > this.targetMin) return `تجاوز الصغرى (${this.targetMin})`
         return true
+      }
+    },
+    codeRule() {
+      return (v) => {
+        if (!v || !String(v).trim()) return true
+        const fmt = codeFormatRule(v)
+        if (fmt !== true) return fmt
+        const key = String(v).trim().toLowerCase()
+        const dup = this.rows.filter((r) => String(r.code || '').trim().toLowerCase() === key).length > 1
+        return dup ? 'رمز البند مكرر داخل نفس النظام' : true
       }
     },
     async loadPlans() {
@@ -275,6 +301,15 @@ export default {
         this.$alert('errorData', { message: 'لا يمكن تكرار نفس نوع الدرجة في أكثر من صف.' })
         return
       }
+      if (this.rows.some((r) => !Number.isInteger(Number(r.grade)) || !Number.isInteger(Number(r.fail_grade || 0)))) {
+        this.$alert('errorData', { message: 'الدرجات الكبرى والصغرى يجب أن تكون أعداداً صحيحة بدون كسور.' })
+        return
+      }
+      const normCodes = this.rows.map((r) => String(r.code || '').trim().toLowerCase()).filter(Boolean)
+      if (new Set(normCodes).size !== normCodes.length) {
+        this.$alert('errorData', { message: 'لا يمكن تكرار رمز البند داخل نفس نظام الدرجات.' })
+        return
+      }
       if (this.rows.some((r) => Number(r.fail_grade || 0) > Number(r.grade || 0))) {
         this.$alert('errorData', { message: 'الدرجة الصغرى لأحد البنود تتجاوز درجته الكبرى.' })
         return
@@ -283,6 +318,10 @@ export default {
         this.$alert('errorData', {
           message: `مجموع الدرجات الكبرى (${this.totalGrade}) يجب أن يساوي النهاية العظمى للنظام (${this.targetMax}).`,
         })
+        return
+      }
+      if (this.targetMin === 0 && this.totalFailGrade !== 0) {
+        this.$alert('errorData', { message: 'النهاية الصغرى للنظام تساوي 0؛ يجب أن تكون الدرجة الصغرى لجميع البنود صفراً.' })
         return
       }
       if (this.targetMin > 0 && this.totalFailGrade !== this.targetMin) {

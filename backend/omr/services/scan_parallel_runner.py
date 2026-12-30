@@ -269,7 +269,10 @@ def preload_exam_routing_cache(exam, *, items: list[dict[str, Any]] | None = Non
 
     q_shas: dict[str, dict[str, str]] = {}
     if items is None or batch_shas:
-        q_qs = OMRQuarantineItem.objects.filter(exam=exam, status=OMRQuarantineItem.Status.PENDING, is_deleted=False)
+        q_qs = (
+            OMRQuarantineItem.objects.filter(exam=exam, status=OMRQuarantineItem.Status.PENDING, is_deleted=False)
+            .exclude(reason=OMRQuarantineItem.Reason.DUPLICATE_FILE)
+        )
         if items is not None:
             q_qs = q_qs.filter(file_sha256__in=batch_shas)
         for q in q_qs.only("batch_id", "file_sha256", "detected_qr", "detected_seat"):

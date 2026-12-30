@@ -31,7 +31,13 @@ class SchoolMarksSystem(BaseSyncModel):
         help_text=_("تحديد ما إذا كانت المواد المرتبطة بهذا النظام تتطلب إدخال درجات مزدوج ومطابقة."),
     )
     is_active = models.BooleanField(default=True, db_index=True, verbose_name=_("نشط"))
-    control_id = models.BigIntegerField(null=True, blank=True, db_index=True, verbose_name=_("معرف الكنترول"))
+    control_id = models.BigIntegerField(
+        null=True,
+        blank=True,
+        db_index=True,
+        validators=[MinValueValidator(1)],
+        verbose_name=_("معرف الكنترول"),
+    )
 
     class Meta:
         db_table = 'schools_marks_system'
@@ -59,8 +65,23 @@ class SchoolMarksSystem(BaseSyncModel):
         super().clean()
         if isinstance(self.name, str):
             self.name = self.name.strip()
+        if not self.name or len(self.name) < 2:
+            raise ValidationError({'name': _("اسم نظام الدرجات مطلوب (حرفان على الأقل).")})
+        if self.num_number is not None and (self.num_number < 1 or self.num_number > 20):
+            raise ValidationError({'num_number': _("عدد بنود التوزيع يجب أن يكون بين 1 و 20.")})
+        if self.max_grade is not None and (self.max_grade < 1 or self.max_grade > 500):
+            raise ValidationError({'max_grade': _("النهاية العظمى يجب أن تكون بين 1 و 500.")})
+        if self.min_grade is not None and (self.min_grade < 0 or self.min_grade > 500):
+            raise ValidationError({'min_grade': _("النهاية الصغرى يجب أن تكون بين 0 و 500.")})
         if self.min_grade is not None and self.max_grade is not None and self.min_grade >= self.max_grade:
             raise ValidationError({'min_grade': _("النهاية الصغرى يجب أن تكون أقل من النهاية العظمى.")})
+        if self.control_id is not None and self.control_id < 1:
+            raise ValidationError({'control_id': _("معرف الكنترول يجب أن يكون رقماً موجباً أكبر من الصفر.")})
+        qs = SchoolMarksSystem.objects.filter(name__iexact=self.name, is_deleted=False)
+        if self.pk:
+            qs = qs.exclude(pk=self.pk)
+        if qs.exists():
+            raise ValidationError({'name': _("اسم نظام الدرجات مسجل مسبقاً.")})
         validate_unique_sync_field(self, 'control_id', _("معرف الكنترول مسجل مسبقاً لنظام درجات آخر."))
 
     @property
