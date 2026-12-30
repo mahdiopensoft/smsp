@@ -16,12 +16,21 @@ from omr.models.OMREnvelopeDiscrepancyReport import OMREnvelopeDiscrepancyReport
 from omr.models.OMRPrintOrder import OMRPrintOrder
 from omr.services.envelope_lookup_service import (
     env_ids_for_center,
-    parse_center_id,
+    parse_center_ids,
     resolve_envelope_centers,
 )
 
 RECEIVED_ENVELOPE_STATUSES = (
     ExamPrintEnvelope.Status.RECEIVED_FOR_GRADING,
+    ExamPrintEnvelope.Status.SCANNING,
+    ExamPrintEnvelope.Status.SCANNED,
+    ExamPrintEnvelope.Status.GRADING,
+    ExamPrintEnvelope.Status.GRADED,
+    ExamPrintEnvelope.Status.GRADING_APPROVED,
+    ExamPrintEnvelope.Status.REVIEW_APPROVED,
+)
+
+RECEIPT_LOCKED_STATUSES = (
     ExamPrintEnvelope.Status.SCANNING,
     ExamPrintEnvelope.Status.SCANNED,
     ExamPrintEnvelope.Status.GRADING,
@@ -119,12 +128,12 @@ def build_exam_envelope_summary_map(exam_ids: list[int], center_id: Any = None) 
     disc_qs = OMREnvelopeDiscrepancyReport.objects.filter(
         exam_id__in=exam_ids, is_deleted=False, status=OMREnvelopeDiscrepancyReport.Status.OPEN
     )
-    cid = parse_center_id(center_id)
-    if cid is not None:
-        reg_env_ids = env_ids_for_center(cid, exam_ids=exam_ids)
-        scope_q = Q(exam_center_id=cid) | Q(exam_center_id__isnull=True, id__in=reg_env_ids)
+    cids = parse_center_ids(center_id)
+    if cids:
+        reg_env_ids = env_ids_for_center(cids, exam_ids=exam_ids)
+        scope_q = Q(exam_center_id__in=cids) | Q(exam_center_id__isnull=True, id__in=reg_env_ids)
         env_qs = env_qs.filter(scope_q)
-        disc_qs = disc_qs.filter(Q(envelope__exam_center_id=cid) | Q(envelope_id__in=reg_env_ids))
+        disc_qs = disc_qs.filter(Q(envelope__exam_center_id__in=cids) | Q(envelope_id__in=reg_env_ids))
     env_stats = env_qs.values("exam_id").annotate(
         total=Count("id"),
         received=Count("id", filter=Q(status__in=RECEIVED_ENVELOPE_STATUSES)),
@@ -201,7 +210,8 @@ def serialize_envelope(
         "models_summary": env.models_summary or {}, "committees_summary": env.committees_summary or [],
         "schools_summary": env.schools_summary or [], "received_sheets_count": received,
         "absent_count": absent, "damaged_count": damaged, "discrepancy_amount": discrepancy,
-        "received_at": env.received_at.isoformat() if env.received_at else None,
+        "received_at": timezone.localtime(env.received_at).isoformat() if env.received_at else None,
+        "is_receipt_locked": env.status in RECEIPT_LOCKED_STATUSES,
         "received_by_name": _user_display_name(env.received_by),
         "receipt_notes": env.receipt_notes or "", "discrepancy_reports": reports_by_env.get(env.id, []),
     }
@@ -214,13 +224,13 @@ def list_exam_envelopes_payload(exam: Exam, center_id: int | str | None = None, 
         .select_related("governorate", "directorate", "exam_center", "organization", "received_by")
         .order_by("global_sequence", "envelope_number", "id")
     )
-    cid = parse_center_id(center_id)
+    cids = parse_center_ids(center_id)
     active_center_name = ""
-    if cid is not None:
-        reg_env_ids = env_ids_for_center(cid, exam_ids=[exam.id])
-        qs = qs.filter(Q(exam_center_id=cid) | Q(exam_center_id__isnull=True, id__in=reg_env_ids))
-        ec = ExamCenter.objects.filter(id=cid).values_list("name_ar", flat=True).first()
-        active_center_name = ec or ""
+    if cids:
+        reg_env_ids = env_ids_for_center(cids, exam_ids=[exam.id])
+        qs = qs.filter(Q(exam_center_id__in=cids) | Q(exam_center_id__isnull=True, id__in=reg_env_ids))
+        ec_names = list(ExamCenter.objects.filter(id__in=cids).values_list("name_ar", flat=True))
+        active_center_name = "، ".join(ec_names)
     if search and str(search).strip():
         q = str(search).strip()
         qs = qs.filter(
@@ -250,7 +260,7 @@ def list_exam_envelopes_payload(exam: Exam, center_id: int | str | None = None, 
 
     return {
         "success": True, "exam_id": exam.id, "exam_title": exam.title,
-        "filtered_center_id": cid, "filtered_center_name": active_center_name,
+        "filtered_center_id": (",".join(str(x) for x in cids) if cids else None), "filtered_center_name": active_center_name,
         "summary": {
             "total": total, "received": received_cnt, "pending": max(0, total - received_cnt),
             "expected_students": sum(x["students_count"] for x in items),
@@ -265,14 +275,8 @@ def list_exam_envelopes_payload(exam: Exam, center_id: int | str | None = None, 
 
 
 def receive_exam_envelope(
-    exam: Exam,
-    envelope_code: str,
-    received_sheets_count: int,
-    absent_count: int = 0,
-    damaged_count: int = 0,
-    notes: str = "",
-    user=None,
-    allow_update: bool = False,
+    exam: Exam, envelope_code: str, received_sheets_count: int, absent_count: int = 0,
+    damaged_count: int = 0, notes: str = "", user=None, allow_update: bool = False,
 ) -> tuple[int, dict[str, Any]]:
     """Record physical receipt of a returned envelope via QR/barcode and auto-report discrepancies."""
     order = OMRPrintOrder.objects.filter(exam=exam, is_deleted=False).first()
@@ -291,9 +295,15 @@ def receive_exam_envelope(
         return 404, {"success": False, "code": "ENVELOPE_NOT_FOUND", "message": f"لم يتم العثور على مظروف بالرمز ({code})."}
     if env.exam_id != exam.id:
         return 400, {"success": False, "code": "WRONG_EXAM_ENVELOPE", "message": f"هذا المظروف يتبع اختباراً آخر: «{env.exam.title}»."}
+    if env.status in RECEIPT_LOCKED_STATUSES:
+        return 409, {
+            "success": False, "code": "RECEIPT_LOCKED_AFTER_SCAN",
+            "message": f"لا يمكن تعديل استلام المظروف ({env.envelope_code}) لأنه دخل مرحلة «{env.get_status_display()}» — بيانات الاستلام مقفلة.",
+            "envelope": serialize_envelope(env, {}),
+        }
     if env.status in RECEIVED_ENVELOPE_STATUSES and not allow_update:
         who = _user_display_name(env.received_by) or "مستخدم غير محدد"
-        when = env.received_at.strftime("%Y-%m-%d %H:%M") if env.received_at else "—"
+        when = timezone.localtime(env.received_at).strftime("%Y-%m-%d %H:%M") if env.received_at else "—"
         return 409, {
             "success": False, "code": "ALREADY_RECEIVED",
             "message": f"المظروف ({env.envelope_code}) مسجّل استلامه مسبقاً بواسطة ({who}) بتاريخ ({when}).",

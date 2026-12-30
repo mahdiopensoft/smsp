@@ -23,6 +23,10 @@ from omr.services.archive_grading_queries import (
     _resolve_env_hierarchy,
     list_grading_scope_options,
 )
+from omr.services.admin_status_service import (
+    ADMIN_STATUS_CHOICES, apply_admin_status_dict, get_admin_status_label,
+    get_submission_admin_status, normalize_admin_status, sync_registration_presence,
+)
 from omr.services.review_approval_service import count_blank_unreviewed_by_envelope
 from submissions.models.Submission import Submission
 
@@ -175,9 +179,11 @@ def list_review_sheets(envelope: ExamPrintEnvelope) -> tuple[int, dict[str, Any]
     for idx, s in enumerate(subs, start=1):
         sp = getattr(s.registration, "student_profile", None) if s.registration else None
         is_blank = bool((s.layout_result or {}).get("is_blank_sheet") or s.id in zero_ids)
-        lbl = ("غير مظلّلة — تحتاج تدقيق" if (is_blank and s.status != Submission.Status.REVIEWED) else ("معتمدة (غير مظلّلة)" if is_blank else s.get_status_display()))
+        ast = get_submission_admin_status(s)
+        ast_lbl = get_admin_status_label(ast)
+        lbl = (ast_lbl if ast != "regular" else ("غير مظلّلة — تحتاج تدقيق" if (is_blank and s.status != Submission.Status.REVIEWED) else ("معتمدة (غير مظلّلة)" if is_blank else s.get_status_display())))
         items.append({
-            "id": s.id, "row_number": idx, "is_blank_sheet": is_blank,
+            "id": s.id, "row_number": idx, "is_blank_sheet": is_blank, "admin_status": ast, "admin_status_label": ast_lbl,
             "envelope_serial": getattr(s.registration, "envelope_serial", None) if s.registration else None,
             "secret_number": getattr(s.registration, "secretNumber", "") if s.registration else "",
             "seat_number": getattr(s.registration, "seatNumber", "") if s.registration else "",
@@ -188,11 +194,8 @@ def list_review_sheets(envelope: ExamPrintEnvelope) -> tuple[int, dict[str, Any]
             "confidence": round(float(s.overall_confidence) * 100, 1) if s.overall_confidence is not None else None,
         })
     return 200, {
-        "success": True,
-        "envelope_id": envelope.id,
-        "envelope_code": envelope.envelope_code,
-        "count": len(items),
-        "results": items,
+        "success": True, "envelope_id": envelope.id, "envelope_code": envelope.envelope_code,
+        "count": len(items), "admin_status_choices": ADMIN_STATUS_CHOICES, "results": items,
     }
 
 
@@ -317,13 +320,15 @@ def resolve_question_review(
 
 
 def confirm_sheet_review(
-    *, submission_id: int, reason_code: str, reason_text: str, reviewer: Any, ip_address: str | None = None
+    *, submission_id: int, reason_code: str, reason_text: str, reviewer: Any, ip_address: str | None = None, admin_status: str = "regular"
 ) -> tuple[int, dict[str, Any]]:
-    """Confirm all remaining `needs_review` questions on one sheet as-is with audit log."""
+    """Confirm all remaining `needs_review` questions on one sheet and record official admin status."""
     authed = reviewer if (reviewer and getattr(reviewer, "is_authenticated", False)) else None
     valid_reasons = {c for c, _ in OMRReviewAuditLog.ReasonCode.choices}
     rc = reason_code if reason_code in valid_reasons else OMRReviewAuditLog.ReasonCode.OTHER
-    note = (reason_text or "اعتماد نتيجة القراءة الآلية بعد الفحص البشري").strip()[:255]
+    norm_ast = normalize_admin_status(admin_status)
+    ast_lbl = get_admin_status_label(norm_ast)
+    note = (reason_text or ("اعتماد نتيجة القراءة الآلية بعد الفحص البشري" if norm_ast == "regular" else f"توثيق حالة الورقة: {ast_lbl}")).strip()[:255]
 
     with transaction.atomic():
         sub = (
@@ -355,15 +360,17 @@ def confirm_sheet_review(
             if first_q:
                 snap = _snapshot(first_q)
                 blank_rc = OMRReviewAuditLog.ReasonCode.BLANK_CONFIRMED if sr.answered_questions == 0 else rc
-                blank_note = note if sr.answered_questions > 0 else "تأكيد واعتماد ورقة فارغة بالكامل (0 إجابة) بعد الفحص البشري"
+                blank_note = note if (sr.answered_questions > 0 or norm_ast != "regular") else "تأكيد واعتماد ورقة فارغة بالكامل (0 إجابة) بعد الفحص البشري"
                 OMRReviewAuditLog.objects.create(
-                    sheet_result=sr, question_result=first_q, reviewer=authed,
-                    reason_code=blank_rc, reason_text=blank_note[:255],
-                    before_snapshot=snap, after_snapshot=snap, ip_address=ip_address,
+                    sheet_result=sr, question_result=first_q, reviewer=authed, reason_code=blank_rc,
+                    reason_text=blank_note[:255], before_snapshot=snap, after_snapshot={**snap, "admin_status": norm_ast}, ip_address=ip_address,
                 )
+        apply_admin_status_dict(sub, norm_ast, note=note, reviewer_label=_user_label(authed))
+        sub.save(update_fields=["layout_result"])
+        if sub.registration_id:
+            sync_registration_presence([sub.registration_id], norm_ast)
         totals = _recalculate_sheet(sr, sub, mark_reviewed=True)
-
-    return 200, {"success": True, "resolved_count": len(flagged), "message": "تم اعتماد مراجعة الورقة وتحديث سجل التدقيق.", **totals}
+    return 200, {"success": True, "resolved_count": len(flagged), "admin_status": norm_ast, "admin_status_label": ast_lbl, "message": f"تم اعتماد الورقة ({ast_lbl}) وتحديث سجل التدقيق.", **totals}
 
 
 def list_submission_audit_logs(submission_id: int) -> dict[str, Any]:

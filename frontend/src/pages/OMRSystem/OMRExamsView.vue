@@ -14,13 +14,13 @@
             <auto-list v-model="filterDirectorate" name="Directorate" :param="filterGovernorate" :placeholder="filterGovernorate ? 'المديرية' : 'اختر المحافظة أولاً'" label="المديرية *" cols="12" :add="false" :disabled="!filterGovernorate" :hide-details="!fieldError('directorate')" :error-messages="fieldError('directorate')" @update:model-value="onDirectorateChange" />
           </v-col>
           <v-col cols="12" sm="6" md="3">
-            <auto-list v-if="isSchoolFilter" v-model="filterExamCenter" name="ExamCenter" :param="centerFilterParam" :placeholder="filterDirectorate ? 'المركز الامتحاني' : 'اختر المديرية أولاً'" label="المركز الامتحاني *" cols="12" :add="false" :disabled="!filterDirectorate" :hide-details="!fieldError('center')" :error-messages="fieldError('center')" @update:model-value="hasAppliedFilter = false; exams = []" />
+            <auto-list v-if="isSchoolFilter" v-model="filterExamCenter" name="ExamCenter" :param="centerFilterParam" :placeholder="filterDirectorate ? 'كل مراكز المديرية (أو اختر مركزاً أو أكثر)' : 'اختر المديرية أولاً'" label="المركز الامتحاني (الكل أو متعدد)" cols="12" multiple :add="false" :disabled="!filterDirectorate" :hide-details="true" @update:model-value="hasAppliedFilter = false; exams = []" />
             <auto-list v-else v-model="filterOrganization" name="Organization" :param="orgParam" :placeholder="filterGovernorate ? orgFieldLabel : 'اختر المحافظة أولاً'" :label="`${orgFieldLabel} *`" cols="12" :add="false" :disabled="!filterGovernorate" :hide-details="!fieldError('organization')" :error-messages="fieldError('organization')" />
           </v-col>
 
           <template v-if="filterInstitutionType === 'school'">
             <v-col cols="12" sm="6" md="3">
-              <auto-list v-model="filterStage" name="Stage" label="المرحلة الدراسية *" placeholder="المرحلة الدراسية" cols="12" :add="false" :disabled="!filterExamCenter" :hide-details="!fieldError('stage')" :error-messages="fieldError('stage')" @update:model-value="onStageChange" />
+              <auto-list v-model="filterStage" name="Stage" label="المرحلة الدراسية *" placeholder="المرحلة الدراسية" cols="12" :add="false" :disabled="!filterDirectorate" :hide-details="!fieldError('stage')" :error-messages="fieldError('stage')" @update:model-value="onStageChange" />
             </v-col>
             <v-col cols="12" sm="6" md="3">
               <auto-list v-model="filterClassTrack" name="ClassTrackByStage" :param="filterStage" label="الصف والمسار المدرسي *" placeholder="الصف والمسار المدرسي" cols="12" :add="false" :disabled="!filterStage" :hide-details="!fieldError('classTrack')" :error-messages="fieldError('classTrack')" @update:model-value="onClassTrackChange" />
@@ -81,7 +81,7 @@
         حدّد الفلاتر الإلزامية حتى <strong>{{ isSchoolFilter ? 'المركز الامتحاني والصف والمسار' : 'المؤسسة والتخصص' }}</strong> ثم اضغط «فلترة» لعرض كل مواد الاختبارات <strong>المكتمل طباعتها رسمياً</strong> في النظام 3 (المادة اختيارية).
       </template>
       <template v-else>
-        يُعرض هنا <strong>{{ exams.length }}</strong> اختبار مكتمل الطباعة فقط.
+        يُعرض هنا <strong>{{ exams.length }}</strong> سجل (اختبار / مركز) مكتمل الطباعة.
         <span v-if="hiddenUnprintedCount > 0">
           (تم حجب <strong>{{ hiddenUnprintedCount }}</strong> اختبار ما زال قيد الجدولة أو الطباعة في النظام 3.)
         </span>
@@ -138,7 +138,7 @@
           <template v-else-if="key === 'school_center'">
             <div>
               <span class="font-weight-bold text-body-2">{{ item.exam_center_name || item.school_center || '—' }}</span>
-              <v-tooltip v-if="(item.exam_centers_count || 0) > 1 && !filterExamCenter" location="top">
+              <v-tooltip v-if="(item.exam_centers_count || 0) > 1" location="top">
                 <template #activator="{ props: tProps }">
                   <span v-bind="tProps" class="text-caption text-primary font-weight-bold ms-1 cursor-pointer">
                     (+{{ item.exam_centers_count - 1 }})
@@ -210,10 +210,10 @@
               {{ activeExam?.subject_name || '—' }}
             </span>
             <span class="text-disabled">•</span>
-            <span>{{ activeExam?.governorate || '—' }}{{ (activeExam?.exam_center_directorate || activeExam?.directorate) ? ` — ${activeExam.exam_center_directorate || activeExam.directorate}` : '' }}</span>
+            <span>{{ activeExam?.exam_center_governorate || activeExam?.governorate || '—' }}{{ (activeExam?.exam_center_directorate || activeExam?.directorate) ? ` — ${activeExam.exam_center_directorate || activeExam.directorate}` : '' }}</span>
             <template v-if="activeExam?.exam_center_name || activeExam?.school_center">
               <span class="text-disabled">•</span>
-              <span>{{ activeExam.exam_center_name || activeExam.school_center }}</span>
+              <span>{{ (activeExam?.exam_centers_count || 0) > 1 ? (activeExam.exam_centers_list || []).join('، ') : (activeExam.exam_center_name || activeExam.school_center) }}</span>
             </template>
             <template v-if="activeExam?.order_number">
               <span class="text-disabled">•</span>
@@ -309,7 +309,7 @@
               v-if="visitedTabs.has('envelopes')"
               v-show="hubActiveTab === 'envelopes'"
               :active-exam="activeExam"
-              :center-id="filterExamCenter"
+              :center-id="activeCenterId"
               :initial-envelope-code="quickEnvelopeCode"
               @initial-code-consumed="quickEnvelopeCode = ''"
               @updated="onEnvelopesUpdated"
@@ -336,7 +336,7 @@
               ref="rosterTabRef"
               :active-exam="activeExam"
               :exam-details="examDetails"
-              :center-id="filterExamCenter"
+              :center-id="activeCenterId"
               :directorate-id="filterDirectorate"
             />
           </div>
@@ -387,7 +387,7 @@
     <QuickApproveReceiptDialog
       v-model="quickApproveDialog"
       :exam="quickApproveExam"
-      :center-id="filterExamCenter"
+      :center-id="quickApproveCenterId"
       @approved="onQuickApproveDone"
     />
   </div>
@@ -421,7 +421,12 @@ const searchQuery = ref('')
 const filterInstitutionType = ref(null)
 const filterGovernorate = ref(null)
 const filterDirectorate = ref(null)
-const filterExamCenter = ref(null)
+const filterExamCenter = ref([])
+const centerParamValue = computed(() => {
+  const arr = Array.isArray(filterExamCenter.value) ? filterExamCenter.value : (filterExamCenter.value ? [filterExamCenter.value] : [])
+  const clean = arr.map((x) => (typeof x === 'object' ? x?.id ?? x?.value : x)).filter((x) => x !== null && x !== undefined && x !== '' && x !== 'all')
+  return clean.length ? clean.join(',') : null
+})
 const filterOrganization = ref(null)
 
 const filterStage = ref(null)
@@ -477,7 +482,6 @@ const fieldError = (key) => {
     institution: !filterInstitutionType.value && 'مطلوب',
     governorate: !filterGovernorate.value && 'مطلوب',
     directorate: isSchoolFilter.value && !filterDirectorate.value && 'مطلوب',
-    center: isSchoolFilter.value && !filterExamCenter.value && 'مطلوب',
     organization: !isSchoolFilter.value && !filterOrganization.value && 'مطلوب',
     stage: filterInstitutionType.value === 'school' && !filterStage.value && 'مطلوب',
     classTrack: filterInstitutionType.value === 'school' && !filterClassTrack.value && 'مطلوب',
@@ -494,7 +498,7 @@ const fieldError = (key) => {
 const isFilterComplete = computed(() => {
   if (!filterInstitutionType.value || !filterGovernorate.value) return false
   if (filterInstitutionType.value === 'school') {
-    return Boolean(filterDirectorate.value && filterExamCenter.value && filterStage.value && filterClassTrack.value)
+    return Boolean(filterDirectorate.value && filterStage.value && filterClassTrack.value)
   }
   if (filterInstitutionType.value === 'university') {
     return Boolean(filterOrganization.value && filterCollege.value && filterDepartment.value && filterSpecialization.value)
@@ -509,7 +513,7 @@ const isFilterComplete = computed(() => {
 const onInstitutionTypeChange = () => {
   filterGovernorate.value = null
   filterDirectorate.value = null
-  filterExamCenter.value = null
+  filterExamCenter.value = []
   filterOrganization.value = null
   filterStage.value = null
   filterClassTrack.value = null
@@ -527,13 +531,13 @@ const onInstitutionTypeChange = () => {
 }
 const onGovernorateChange = () => {
   filterDirectorate.value = null
-  filterExamCenter.value = null
+  filterExamCenter.value = []
   filterOrganization.value = null
   hasAppliedFilter.value = false
   exams.value = []
 }
 const onDirectorateChange = () => {
-  filterExamCenter.value = null
+  filterExamCenter.value = []
   hasAppliedFilter.value = false
   exams.value = []
 }
@@ -599,16 +603,23 @@ const activePendingCount = computed(() =>
   Math.max(0, Number(activeExam.value?.envelopes_total || 0) - Number(activeExam.value?.envelopes_received || 0))
 )
 
+const activeCenterId = computed(() => activeExam.value?.exam_center_id || centerParamValue.value || null)
 const quickApproveDialog = ref(false)
 const quickApproveExam = ref(null)
+const quickApproveCenterId = computed(() => quickApproveExam.value?.exam_center_id || centerParamValue.value || null)
 const openQuickApproveDialog = (exam) => {
   quickApproveExam.value = exam
   quickApproveDialog.value = true
 }
+const rowMatchesActive = (e, refItem) => {
+  if (!e || !refItem) return false
+  if (refItem.row_key && e.row_key) return e.row_key === refItem.row_key
+  return Number(e.id) === Number(refItem.id)
+}
 const onQuickApproveDone = async () => {
   if (hasAppliedFilter.value) await fetchExams()
   if (activeExam.value?.id) {
-    const updated = exams.value.find((e) => Number(e.id) === Number(activeExam.value.id))
+    const updated = exams.value.find((e) => rowMatchesActive(e, activeExam.value))
     if (updated) activeExam.value = { ...activeExam.value, ...updated }
   }
 }
@@ -693,10 +704,11 @@ const fetchExams = async () => {
     const params = {
       institution_type: filterInstitutionType.value,
       governorate: filterGovernorate.value,
+      split_by_center: 1,
     }
     if (filterInstitutionType.value === 'school') {
       params.directorate = filterDirectorate.value
-      params.center_id = filterExamCenter.value
+      if (centerParamValue.value) params.center_id = centerParamValue.value
       params.stage = filterStage.value
       params.class_track = filterClassTrack.value
       if (filterSubject.value) params.subject = filterSubject.value
@@ -764,7 +776,7 @@ const runQuickEnvelopeLookup = async (file) => {
     if (filterInstitutionType.value === 'school') {
       filterDirectorate.value = f.directorate || null
       await nextTick()
-      filterExamCenter.value = f.center_id || null
+      filterExamCenter.value = f.center_id ? [f.center_id] : []
       filterStage.value = f.stage || null
       await nextTick()
       filterClassTrack.value = f.class_track || null
@@ -780,9 +792,12 @@ const runQuickEnvelopeLookup = async (file) => {
         governorate: f.governorate || undefined,
         directorate: f.directorate || undefined,
         center_id: f.center_id || undefined,
+        split_by_center: 1,
       },
     })
-    exams.value = (examResp.data?.results || []).filter((e) => Number(e.id) === Number(data.exam_id))
+    exams.value = (examResp.data?.results || []).filter(
+      (e) => Number(e.id) === Number(data.exam_id) && (!f.center_id || Number(e.exam_center_id) === Number(f.center_id))
+    )
     hiddenUnprintedCount.value = Number(examResp.data?.hidden_unprinted_count || 0)
     const matchedExam = exams.value[0]
     if (matchedExam) {
@@ -825,7 +840,7 @@ const openExamHub = async (exam, tab = 'envelopes', fromQuickLookup = false) => 
 
 const onEnvelopesUpdated = async () => {
   if (hasAppliedFilter.value) await fetchExams()
-  const updated = exams.value.find((e) => e.id === activeExam.value?.id)
+  const updated = exams.value.find((e) => rowMatchesActive(e, activeExam.value))
   if (updated) activeExam.value = { ...activeExam.value, ...updated }
 }
 

@@ -11,7 +11,7 @@ from django.utils import timezone
 from exams.models.Exam import Exam
 from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
 from omr.models.OMRPrintOrder import OMRPrintOrder
-from omr.services.envelope_lookup_service import env_ids_for_center, parse_center_id, resolve_envelope_centers
+from omr.services.envelope_lookup_service import env_ids_for_center, parse_center_ids, resolve_envelope_centers
 from omr.services.envelope_receipt_service import (
     RECEIVED_ENVELOPE_STATUSES,
     compute_receipt_status,
@@ -81,10 +81,10 @@ def bulk_receive_exam_envelopes(
         }
 
     scope_qs = ExamPrintEnvelope.objects.filter(exam=exam, is_deleted=False)
-    cid = parse_center_id(center_id)
-    if cid is not None:
-        reg_env_ids = env_ids_for_center(cid, exam_ids=[exam.id])
-        scope_qs = scope_qs.filter(Q(exam_center_id=cid) | Q(exam_center_id__isnull=True, id__in=reg_env_ids))
+    cids = parse_center_ids(center_id)
+    if cids:
+        reg_env_ids = env_ids_for_center(cids, exam_ids=[exam.id])
+        scope_qs = scope_qs.filter(Q(exam_center_id__in=cids) | Q(exam_center_id__isnull=True, id__in=reg_env_ids))
 
     target_envelopes = list(scope_qs.filter(id__in=clean_ids).order_by("global_sequence", "envelope_number", "id"))
     if len(target_envelopes) != len(set(clean_ids)):

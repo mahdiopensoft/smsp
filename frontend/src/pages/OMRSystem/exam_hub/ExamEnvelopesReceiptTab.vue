@@ -101,7 +101,7 @@
 
         <template v-else-if="key === 'received_meta'">
           <div v-if="item.is_received" class="text-caption">
-            <div class="font-weight-bold">{{ item.received_by_name || '—' }}</div>
+            <div class="font-weight-bold">{{ item.received_by_name || 'غير مسجّل' }}</div>
             <div class="text-medium-emphasis font-mono">{{ formatDateTime(item.received_at) }}</div>
           </div>
           <span v-else class="text-disabled">—</span>
@@ -124,16 +124,18 @@
           <div><strong>الاحتياط:</strong> <span class="font-mono">{{ selectedEnvelope.reserve_count }}</span></div>
         </div>
 
-        <v-alert v-if="selectedEnvelope.is_received" type="warning" variant="tonal" density="compact" class="mb-3">
-          هذا المظروف مُستلَم مسبقاً بواسطة <strong>{{ selectedEnvelope.received_by_name }}</strong>
-          ({{ formatDateTime(selectedEnvelope.received_at) }}). الحفظ سيُحدّث بيانات الاستلام.
+        <v-alert v-if="isSelectedLocked" color="blue-grey-darken-2" border="start" border-color="blue-grey-darken-4" variant="tonal" density="compact" icon="mdi-lock-outline" class="mb-3">
+          <span style="color: #111827;">هذا المظروف دخل مرحلة <strong>«{{ selectedEnvelope.status_label }}»</strong> — بيانات الاستلام مقفلة للعرض فقط ولا يمكن تعديلها.</span>
+        </v-alert>
+        <v-alert v-else-if="selectedEnvelope.is_received" color="amber-darken-3" border="start" border-color="amber-darken-4" variant="tonal" density="compact" icon="mdi-information-outline" class="mb-3">
+          <span style="color: #111827;">هذا المظروف مُستلَم مسبقاً بواسطة <strong>{{ selectedEnvelope.received_by_name || 'مستخدم النظام' }}</strong> ({{ formatDateTime(selectedEnvelope.received_at) }}). الحفظ سيُحدّث بيانات الاستلام.</span>
         </v-alert>
 
       <v-row dense>
-        <v-col cols="12" sm="4"><v-text-field v-model.number="form.received_sheets_count" type="number" min="0" label="المستلم فعلياً *" variant="outlined" density="compact" /></v-col>
-        <v-col cols="12" sm="4"><v-text-field v-model.number="form.absent_count" type="number" min="0" label="عدد الغائبين" variant="outlined" density="compact" /></v-col>
-        <v-col cols="12" sm="4"><v-text-field v-model.number="form.damaged_count" type="number" min="0" label="تالف / غير مستخدم" variant="outlined" density="compact" /></v-col>
-        <v-col cols="12"><v-textarea v-model="form.notes" label="ملاحظات الاستلام أو مبرر العجز/الفائض" rows="2" variant="outlined" density="compact" hide-details="auto" /></v-col>
+        <v-col cols="12" sm="4"><v-text-field v-model.number="form.received_sheets_count" type="number" min="0" label="المستلم فعلياً *" variant="outlined" density="compact" :readonly="isSelectedLocked" /></v-col>
+        <v-col cols="12" sm="4"><v-text-field v-model.number="form.absent_count" type="number" min="0" label="عدد الغائبين" variant="outlined" density="compact" :readonly="isSelectedLocked" /></v-col>
+        <v-col cols="12" sm="4"><v-text-field v-model.number="form.damaged_count" type="number" min="0" label="تالف / غير مستخدم" variant="outlined" density="compact" :readonly="isSelectedLocked" /></v-col>
+        <v-col cols="12"><v-textarea v-model="form.notes" label="ملاحظات الاستلام أو مبرر العجز/الفائض" rows="2" variant="outlined" density="compact" hide-details="auto" :readonly="isSelectedLocked" /></v-col>
       </v-row>
 
         <v-alert
@@ -156,14 +158,8 @@
 
       <template #actions>
         <div class="d-flex justify-end gap-2 w-100">
-          <custom-btn type="cancel" variant="outlined" label="إلغاء" :click="() => (receiptDialog = false)" />
-          <custom-btn
-            icon="mdi-check-circle-outline"
-            :color="computedDiscrepancy === 0 ? 'success' : 'error'"
-            :label="computedDiscrepancy === 0 ? 'تأكيد الاستلام (مطابق)' : 'استلام وتحرير محضر'"
-            :loading="savingReceipt"
-            :click="submitReceipt"
-          />
+          <custom-btn type="cancel" variant="outlined" :label="isSelectedLocked ? 'إغلاق' : 'إلغاء'" :click="() => (receiptDialog = false)" />
+          <custom-btn v-if="!isSelectedLocked" icon="mdi-check-circle-outline" :color="computedDiscrepancy === 0 ? 'success' : 'error'" :label="computedDiscrepancy === 0 ? 'تأكيد الاستلام (مطابق)' : 'استلام وتحرير محضر'" :loading="savingReceipt" :click="submitReceipt" />
         </div>
       </template>
     </custom-dialog>
@@ -236,6 +232,7 @@ const formatDateTime = (iso) => {
   return String(iso).replace('T', ' ').slice(0, 16)
 }
 
+const isSelectedLocked = computed(() => Boolean(selectedEnvelope.value?.is_receipt_locked))
 const computedDiscrepancy = computed(() => {
   if (!selectedEnvelope.value) return 0
   return Number(selectedEnvelope.value.students_count || 0) - (Number(form.value.received_sheets_count || 0) + Number(form.value.absent_count || 0))
@@ -268,8 +265,8 @@ const onTableQuery = async (params = {}) => {
 
 const envelopeActions = (item) => [
   {
-    title_ar: item.is_received ? 'مراجعة / تعديل الاستلام' : 'مطابقة وتأكيد الاستلام',
-    title_en: item.is_received ? 'Edit Receipt' : 'Receive Envelope',
+    title_ar: item.is_receipt_locked ? 'عرض بيانات الاستلام (مقفل)' : (item.is_received ? 'مراجعة / تعديل الاستلام' : 'مطابقة وتأكيد الاستلام'),
+    title_en: item.is_receipt_locked ? 'View Receipt (Locked)' : (item.is_received ? 'Edit Receipt' : 'Receive Envelope'),
     click: () => openReceiptDialog(item),
   },
 ]

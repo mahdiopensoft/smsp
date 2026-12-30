@@ -126,8 +126,9 @@
 
     <template #actions>
       <div dir="rtl" class="d-flex align-center justify-space-between flex-wrap gap-2 w-100 review-footer-bar">
-        <div v-if="data && needsSheetReview" class="d-flex align-center gap-3 flex-wrap">
-          <custom-check-box v-model="confirmChecked" color="success" :label="isBlankSheet && reviewCount === 0 ? 'أقرّ بفحص الورقة غير المظلّلة (0).' : 'أقرّ بفحص الأسئلة المعلّقة.'" :hide-details="true" class="flex-shrink-0" />
+        <div v-if="data && needsSheetReview" class="d-flex align-center gap-2 flex-wrap">
+          <v-select v-model="adminStatus" :items="adminStatusOptions" item-title="title" item-value="value" label="حالة الورقة" variant="outlined" density="compact" hide-details style="min-width: 150px; max-width: 165px;" />
+          <custom-check-box v-model="confirmChecked" color="success" :label="isBlankSheet && reviewCount === 0 ? 'أقرّ بفحص الورقة (0).' : 'أقرّ بفحص المعلّقات.'" :hide-details="true" class="flex-shrink-0" />
           <div class="d-flex align-center gap-2 flex-shrink-0">
             <custom-btn v-if="hasNext" type="add" color="success" variant="flat" icon="mdi-check-all" label="اعتماد وانتقال للتالية" :disabled="!confirmChecked || saving" :loading="saving" :click="() => confirmWholeSheet(true)" />
             <custom-btn type="add" :variant="hasNext ? 'tonal' : 'flat'" :color="hasNext ? 'primary' : 'success'" icon="mdi-check" :label="hasNext ? 'اعتماد فقط' : 'اعتماد مراجعة الورقة بالكامل'" :disabled="!confirmChecked || saving" :loading="saving" :click="() => confirmWholeSheet(false)" />
@@ -186,7 +187,8 @@ let loadSeq = 0
 const activeTab = ref('questions'); const qFilter = ref('review'); const search = ref(''); const page = ref(1); const pageSize = ref(10)
 const imgMode = ref('annotated'); const imgLoading = ref(false); const zoom = ref(1)
 const annUrl = ref(''); const origUrl = ref(''); const confirmChecked = ref(false)
-const resolveOpen = ref(false); const resolveTarget = ref(null); const resolveChoice = ref('EMPTY'); const resolveReason = ref('OTHER'); const resolveNote = ref('')
+const resolveOpen = ref(false); const resolveTarget = ref(null); const resolveChoice = ref('EMPTY'); const resolveReason = ref('OTHER'); const resolveNote = ref(''); const adminStatus = ref('regular')
+const adminStatusOptions = computed(() => data.value?.admin_status_choices || [{ value: 'regular', title: 'منتظم (حاضر)' }, { value: 'absent', title: 'غائب' }, { value: 'cheating', title: 'غش' }, { value: 'disruption', title: 'شغب / حرمان' }, { value: 'phone', title: 'تلفون / محجوب' }, { value: 'other', title: 'أخرى' }])
 
 const qHeaders = [
   { title: 'س', key: 'question_number', sortable: false, align: 'center', width: '50px' },
@@ -213,6 +215,7 @@ const needsSheetReview = computed(() => reviewCount.value > 0 || (isBlankSheet.v
 const sheetStatusChip = computed(() => {
   if (reviewCount.value > 0) return { color: 'deep-orange-darken-2', label: `${reviewCount.value} سؤال يحتاج تدقيق` }
   if (isBlankSheet.value && data.value?.status !== 'reviewed') return { color: 'deep-orange-darken-2', label: 'ورقة فارغة بالكامل — تحتاج تدقيق واعتماد' }
+  if (data.value?.admin_status && data.value.admin_status !== 'regular') return { color: data.value.admin_status === 'absent' || data.value.admin_status === 'cheating' ? 'error' : 'amber-darken-3', label: `معتمدة (${data.value.admin_status_label})` }
   if (isBlankSheet.value) return { color: 'success', label: 'تم اعتماد الورقة (فارغة)' }
   return { color: 'success', label: 'لا توجد أسئلة معلّقة' }
 })
@@ -320,7 +323,7 @@ const loadAll = async () => {
     await preloadImage(nextUrl)
     if (seq !== loadSeq) { if (nextUrl) URL.revokeObjectURL(nextUrl); return }
     revokeImgs(); if (fetchMode === 'annotated') annUrl.value = nextUrl; else origUrl.value = nextUrl
-    data.value = dResp.data; auditLogs.value = aResp.data?.results || []; page.value = 1; search.value = ''
+    data.value = dResp.data; auditLogs.value = aResp.data?.results || []; adminStatus.value = dResp.data?.admin_status || 'regular'; page.value = 1; search.value = ''
     qFilter.value = questions.value.some((q) => q.needs_review) ? 'review' : 'all'
   } catch (err) {
     if (seq === loadSeq) showAlert('errorData', { message: err?.response?.data?.message || 'تعذر تحميل بيانات الورقة.' })
@@ -350,7 +353,7 @@ const loadMetaOnly = async (refreshAnnotated = false) => {
       if (targetId === props.submissionId) { if (annUrl.value) URL.revokeObjectURL(annUrl.value); annUrl.value = nextUrl }
       else URL.revokeObjectURL(nextUrl)
     }
-    data.value = dResp.data; auditLogs.value = aResp.data?.results || []; confirmChecked.value = false
+    data.value = dResp.data; auditLogs.value = aResp.data?.results || []; adminStatus.value = dResp.data?.admin_status || 'regular'; confirmChecked.value = false
   } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر تحديث بيانات الورقة.' }) }
 }
 const submitResolve = async () => {
@@ -366,9 +369,9 @@ const confirmWholeSheet = async (goNext = false) => {
   saving.value = true
   try {
     const isBlankOnly = isBlankSheet.value && reviewCount.value === 0
-    const resp = await api.post('/api/omr/archive-review/confirm-sheet/', { submission_id: props.submissionId, reason_code: isBlankOnly ? 'BLANK_CONFIRMED' : 'OTHER', reason_text: isBlankOnly ? 'تأكيد واعتماد ورقة فارغة بالكامل (0 إجابة) بعد الفحص البشري' : 'تأكيد مراجعة الورقة واعتماد نتيجتها الحالية' })
+    const resp = await api.post('/api/omr/archive-review/confirm-sheet/', { submission_id: props.submissionId, admin_status: adminStatus.value, reason_code: isBlankOnly ? 'BLANK_CONFIRMED' : 'OTHER', reason_text: isBlankOnly ? `تأكيد ورقة غير مظلّلة (${adminStatus.value})` : 'تأكيد مراجعة الورقة واعتماد نتيجتها الحالية' })
     showSnack('success', { message: resp.data?.message || 'تم اعتماد الورقة.' })
-    emit('updated', { submissionId: props.submissionId, status: 'reviewed' })
+    emit('updated', { submissionId: props.submissionId, status: 'reviewed', adminStatus: adminStatus.value, adminStatusLabel: resp.data?.admin_status_label })
     if (goNext && props.hasNext) emit('next')
     else await loadMetaOnly(false)
   } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر اعتماد الورقة.' }) } finally { saving.value = false }

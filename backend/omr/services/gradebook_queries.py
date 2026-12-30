@@ -10,6 +10,12 @@ from django.db.models import Count
 from exams.models.Exam import Exam
 from exams.models.ExamPrintEnvelope import ExamPrintEnvelope
 from exams.models.StudentExamRegistration import StudentExamRegistration
+from omr.services.admin_status_service import (
+    ADMIN_STATUS_ABSENT,
+    ADMIN_STATUS_REGULAR,
+    get_admin_status_label,
+    get_submission_admin_status,
+)
 from omr.services.gradebook_helpers import (
     approved_envelopes_for_scope,
     approved_registrations_q,
@@ -83,12 +89,16 @@ def build_exam_gradebook_centers(exam: Exam, *, center_ids: list[int] | None = N
         if cid not in groups:
             continue
         g = groups[cid]
-        g["present_count"] += 1
         lr = s.layout_result or {}
-        if lr.get("is_blank_sheet"):
-            g["blank_count"] += 1
-        if s.total_score is not None:
-            g["scores"].append(float(s.total_score))
+        ast = get_submission_admin_status(s)
+        if ast == ADMIN_STATUS_ABSENT:
+            g["absent_count"] += 1
+        else:
+            g["present_count"] += 1
+            if lr.get("is_blank_sheet"):
+                g["blank_count"] += 1
+            if s.total_score is not None:
+                g["scores"].append(float(s.total_score))
         if is_submission_dispatched(s):
             g["dispatched_count"] += 1
             rc = str(lr.get("control_receipt_code") or "")
@@ -103,7 +113,7 @@ def build_exam_gradebook_centers(exam: Exam, *, center_ids: list[int] | None = N
         g["approved_for_gradebook"] = approved
         scores = g.pop("scores")
         if approved:
-            g["absent_count"] = max(0, g["registered_count"] - g["present_count"])
+            g["absent_count"] = max(g["absent_count"], g["registered_count"] - g["present_count"])
             g["avg_score"] = round(sum(scores) / len(scores), 2) if scores else 0.0
             passed = sum(1 for v in scores if v >= pass_threshold)
             g["pass_rate"] = round((passed / len(scores)) * 100.0, 1) if scores else 0.0
@@ -196,18 +206,21 @@ def build_gradebook_roster_payload(exam: Exam, query_params: Any) -> dict[str, A
         seat = str(reg.seatNumber or "")
         secret = str(reg.secretNumber or "")
 
-        if sub is None:
+        ast = ADMIN_STATUS_ABSENT if sub is None else get_submission_admin_status(sub)
+        if sub is None or ast == ADMIN_STATUS_ABSENT:
             absent_cnt += 1
-            row_status = "absent"
-            row_status_label = "غائب"
-            score_val = None
-            pct = 0.0
+            row_status, row_status_label = "absent", ("غائب (معتمد بالورقة)" if sub is not None else "غائب")
+            score_val, pct = None, 0.0
             grade = {"code": "غ", "name_ar": "غائب", "color": "error"}
-            dispatched = False
-            receipt_code = ""
-            dispatched_at = ""
-            seal_ok = None
-            is_blank = False
+            dispatched = is_submission_dispatched(sub) if sub is not None else False
+            if dispatched:
+                dispatched_cnt += 1
+            lr = (sub.layout_result or {}) if sub is not None else {}
+            receipt_code, dispatched_at = str(lr.get("control_receipt_code") or ""), str(lr.get("dispatched_at") or "")
+            seal_ok = verify_submission_seal(sub) if sub is not None else None
+            if seal_ok is False:
+                tampered_cnt += 1
+            is_blank = bool(lr.get("is_blank_sheet")) if sub is not None else False
         else:
             present_cnt += 1
             lr = sub.layout_result or {}
@@ -223,23 +236,20 @@ def build_gradebook_roster_payload(exam: Exam, query_params: Any) -> dict[str, A
             dispatched = is_submission_dispatched(sub)
             if dispatched:
                 dispatched_cnt += 1
-            receipt_code = str(lr.get("control_receipt_code") or "")
-            dispatched_at = str(lr.get("dispatched_at") or "")
+            receipt_code, dispatched_at = str(lr.get("control_receipt_code") or ""), str(lr.get("dispatched_at") or "")
             seal_ok = verify_submission_seal(sub)
             if seal_ok is False:
                 tampered_cnt += 1
-            if is_blank:
-                row_status = "blank_reviewed"
-                row_status_label = "حاضر (ورقة غير مظلّلة)"
+            if ast != ADMIN_STATUS_REGULAR:
+                row_status, row_status_label = ast, get_admin_status_label(ast)
+            elif is_blank:
+                row_status, row_status_label = "blank_reviewed", "حاضر (ورقة غير مظلّلة)"
             elif sub.status == Submission.Status.REVIEWED:
-                row_status = "reviewed"
-                row_status_label = "معتمد بعد التدقيق"
+                row_status, row_status_label = "reviewed", "معتمد بعد التدقيق"
             elif sub.status in GRADEBOOK_READY_STATUSES:
-                row_status = "present"
-                row_status_label = "حاضر ومصحّح"
+                row_status, row_status_label = "present", "حاضر ومصحّح"
             else:
-                row_status = sub.status
-                row_status_label = sub.get_status_display()
+                row_status, row_status_label = sub.status, sub.get_status_display()
 
         if st_filter == "present" and row_status == "absent":
             continue

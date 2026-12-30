@@ -88,18 +88,42 @@
     </template>
   </custom-dialog>
 
-  <confirm-dialog
-    v-model="bulkConfirmOpen"
-    type="info"
-    title="تأكيد اعتماد الأوراق غير المظلّلة دفعة واحدة"
-    :message="`سيتم اعتماد (${blankPendingCount}) ورقة غير مظلّلة بالكامل (0 إجابة وبدون أسئلة معلّقة) بدرجة (0)، مع تسجيل سجل تدقيق مستقل لكل ورقة باسمك والوقت. هل أنت متأكد؟`"
-    text_right="تأكيد الاعتماد"
-    text_left="إلغاء"
-    color="primary"
-    icon="check-decagram-outline"
-    :loading="bulkSaving"
-    @confirm="executeBulkBlankConfirm"
-  />
+  <custom-dialog v-model="bulkConfirmOpen" title="اعتماد الأوراق غير المظلّلة دفعة واحدة" width="520">
+    <div dir="rtl" class="d-flex flex-column gap-3 pa-2">
+      <v-alert type="info" variant="tonal" density="compact">
+        سيتم اعتماد <strong>({{ blankPendingCount }})</strong> ورقة غير مظلّلة بالكامل (0 إجابة وبدون أسئلة معلّقة) مع تسجيل سجل تدقيق مستقل لكل ورقة باسمك والوقت.
+      </v-alert>
+      <v-select
+        v-model="bulkAdminStatus"
+        :items="adminStatusChoices"
+        item-title="title"
+        item-value="value"
+        label="التصنيف الإداري المعتمد للأوراق"
+        variant="outlined"
+        density="compact"
+        hide-details
+      />
+      <custom-text-note
+        v-model="bulkNote"
+        :label="bulkRequiresNote ? 'مبرّر إلزامي لهذا التصنيف' : 'ملاحظة توثيقية (اختياري — مثلاً: حسب كشف الحضور والغياب)'"
+        :rows="2"
+      />
+    </div>
+    <template #actions>
+      <div class="d-flex justify-end gap-2 w-100">
+        <custom-btn type="cancel" variant="outlined" label="إلغاء" :click="() => (bulkConfirmOpen = false)" />
+        <custom-btn
+          type="add"
+          :color="bulkAdminStatus === 'absent' || bulkAdminStatus === 'cheating' ? 'error' : 'primary'"
+          icon="mdi-check-decagram-outline"
+          label="تأكيد الاعتماد"
+          :loading="bulkSaving"
+          :disabled="bulkRequiresNote && bulkNote.trim().length < 3"
+          :click="executeBulkBlankConfirm"
+        />
+      </div>
+    </template>
+  </custom-dialog>
   <ReviewSheetDialog
     v-model="sheetDialog"
     :submission-id="activeSubId"
@@ -131,6 +155,17 @@ const showSnack = (type, payload) => (instance?.appContext?.config?.globalProper
 const loading = ref(false)
 const bulkSaving = ref(false)
 const bulkConfirmOpen = ref(false)
+const bulkAdminStatus = ref('regular')
+const bulkNote = ref('')
+const adminStatusChoices = ref([
+  { value: 'regular', title: 'منتظم (حاضر — درجة 0)', requires_note: false },
+  { value: 'absent', title: 'غائب (0.1)', requires_note: false },
+  { value: 'cheating', title: 'غش (0.3)', requires_note: true },
+  { value: 'disruption', title: 'شغب / حرمان (0.4)', requires_note: true },
+  { value: 'phone', title: 'تلفون / محجوب (0.8)', requires_note: true },
+  { value: 'other', title: 'أخرى (0.8)', requires_note: true },
+])
+const bulkRequiresNote = computed(() => Boolean(adminStatusChoices.value.find((c) => c.value === bulkAdminStatus.value)?.requires_note))
 const items = ref([])
 const statusFilter = ref('needs_review')
 const search = ref('')
@@ -194,6 +229,9 @@ const loadSheets = async (silent = false) => {
   try {
     const resp = await api.get('/api/omr/archive-review/sheets/', { params: { envelope_id: props.envelope.id } })
     items.value = resp.data?.results || []
+    if (Array.isArray(resp.data?.admin_status_choices) && resp.data.admin_status_choices.length) {
+      adminStatusChoices.value = resp.data.admin_status_choices
+    }
     if (!sheetDialog.value && statusFilter.value === 'needs_review' && !items.value.some(rowNeedsReview)) statusFilter.value = 'all'
   } catch (err) {
     showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب أوراق المظروف للتدقيق.' })
@@ -211,8 +249,13 @@ const executeBulkBlankConfirm = async () => {
   if (!props.envelope?.id) return
   bulkSaving.value = true
   try {
-    const resp = await api.post('/api/omr/archive-review/confirm-blank-bulk/', { envelope_id: props.envelope.id })
+    const resp = await api.post('/api/omr/archive-review/confirm-blank-bulk/', {
+      envelope_id: props.envelope.id,
+      admin_status: bulkAdminStatus.value,
+      reason_text: bulkNote.value.trim(),
+    })
     bulkConfirmOpen.value = false
+    bulkNote.value = ''
     showSnack('success', { message: resp.data?.message || 'تم اعتماد الأوراق غير المظلّلة.' })
     await loadSheets(true)
     emit('updated')
@@ -235,7 +278,7 @@ const onSheetUpdated = async (payload) => {
     const row = items.value.find((r) => r.id === sid)
     if (row) {
       row.status = newStatus
-      if (newStatus === 'reviewed') row.status_label = row.is_blank_sheet ? 'معتمدة (غير مظلّلة)' : 'تم تدقيقها'
+      if (newStatus === 'reviewed') row.status_label = payload?.adminStatusLabel && payload.adminStatus !== 'regular' ? payload.adminStatusLabel : (row.is_blank_sheet ? 'معتمدة (غير مظلّلة)' : 'تم تدقيقها')
     }
   }
   await loadSheets(true)

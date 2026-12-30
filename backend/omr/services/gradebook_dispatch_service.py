@@ -131,7 +131,10 @@ def dispatch_approved_grades(exam: Exam, data: dict[str, Any], user: Any = None)
             notes=json.dumps(meta, ensure_ascii=False),
         )
 
-        reg_ids_to_mark_present: list[int] = []
+        from omr.services.admin_status_service import ADMIN_STATUS_ABSENT, get_submission_admin_status
+
+        reg_ids_present: list[int] = []
+        reg_ids_absent: list[int] = []
         for s in pending_subs:
             lr = dict(s.layout_result or {})
             seal = compute_tamper_seal(s.id, s.total_score, s.mcq_score, now_str)
@@ -144,10 +147,15 @@ def dispatch_approved_grades(exam: Exam, data: dict[str, Any], user: Any = None)
             s.layout_result = lr
             s.save(update_fields=["layout_result"])
             if s.registration_id:
-                reg_ids_to_mark_present.append(s.registration_id)
+                if get_submission_admin_status(s) == ADMIN_STATUS_ABSENT:
+                    reg_ids_absent.append(s.registration_id)
+                else:
+                    reg_ids_present.append(s.registration_id)
 
-        if reg_ids_to_mark_present:
-            StudentExamRegistration.objects.filter(id__in=reg_ids_to_mark_present).update(isPresent=True)
+        if reg_ids_present:
+            StudentExamRegistration.objects.filter(id__in=reg_ids_present).update(isPresent=True)
+        if reg_ids_absent:
+            StudentExamRegistration.objects.filter(id__in=reg_ids_absent).update(isPresent=False)
 
         AuditLog.objects.create(
             user=authed,

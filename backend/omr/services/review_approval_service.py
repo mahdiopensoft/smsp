@@ -198,17 +198,32 @@ def approve_center_review(
 def confirm_blank_sheets_bulk(
     *,
     envelope_id: int,
+    admin_status: str = "regular",
+    submission_ids: list[int] | None = None,
     reason_text: str = "",
     reviewer: Any = None,
     ip_address: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
-    """Bulk-confirm completely unshaded sheets (0 answers, 0 flagged Qs) with per-sheet audit logs."""
+    """Bulk-confirm completely unshaded sheets (0 answers, 0 flagged Qs) with official admin status & audit logs."""
     from omr.models.OMRQuestionResult import OMRQuestionResult
     from omr.models.OMRReviewAuditLog import OMRReviewAuditLog
     from omr.models.OMRSheetResult import OMRSheetResult
+    from omr.services.admin_status_service import (
+        ADMIN_STATUS_META,
+        apply_admin_status_dict,
+        normalize_admin_status,
+        sync_registration_presence,
+    )
 
     authed = reviewer if (reviewer and getattr(reviewer, "is_authenticated", False)) else None
-    note = (reason_text or "").strip()[:255] or "اعتماد جماعي موثّق لأوراق غير مظلّلة بالكامل (0 إجابة) بعد التحقق البشري"
+    norm_ast = normalize_admin_status(admin_status)
+    meta = ADMIN_STATUS_META[norm_ast]
+    ast_lbl = str(meta["label"])
+    reviewer_label = getattr(authed, "username", "") or ""
+    clean_note = (reason_text or "").strip()[:255]
+    if meta["requires_note"] and len(clean_note) < 3:
+        return 400, {"success": False, "code": "NOTE_REQUIRED", "message": f"يرجى إدخال مبرّر عند اختيار الحالة ({ast_lbl})."}
+    note = clean_note or f"اعتماد جماعي موثّق لأوراق غير مظلّلة بالحالة: {ast_lbl}"
 
     with transaction.atomic():
         env = ExamPrintEnvelope.objects.select_for_update().filter(pk=envelope_id, is_deleted=False).first()
@@ -219,12 +234,15 @@ def confirm_blank_sheets_bulk(
         if env.status != ExamPrintEnvelope.Status.GRADING_APPROVED:
             return 403, {"success": False, "code": "ENVELOPE_NOT_GRADING_APPROVED", "message": "المظروف غير معتمد من شاشة التصحيح بعد."}
 
-        candidates = list(
+        cand_qs = (
             Submission.objects.select_for_update()
             .filter(envelope=env, is_deleted=False)
             .exclude(status=Submission.Status.REVIEWED)
-            .only("id", "status", "total_score", "layout_result")
+            .only("id", "registration_id", "status", "total_score", "layout_result")
         )
+        if submission_ids:
+            cand_qs = cand_qs.filter(id__in=[int(i) for i in submission_ids if str(i).isdigit()])
+        candidates = list(cand_qs)
         if not candidates:
             return 200, {"success": True, "confirmed_count": 0, "message": "لا توجد أوراق غير مظلّلة بانتظار الاعتماد."}
 
@@ -237,14 +255,14 @@ def confirm_blank_sheets_bulk(
             OMRQuestionResult.objects.filter(sheet_result_id__in=sr_ids, is_deleted=False, needs_review=True)
             .values_list("sheet_result_id", flat=True).distinct()
         ) if sr_ids else set()
-
         first_q_by_sr: dict[int, OMRQuestionResult] = {}
         if sr_ids:
             for qr in OMRQuestionResult.objects.filter(sheet_result_id__in=sr_ids, is_deleted=False).order_by("sheet_result_id", "question_number"):
                 first_q_by_sr.setdefault(qr.sheet_result_id, qr)
 
         logs: list[OMRReviewAuditLog] = []
-        to_update_ids: list[int] = []
+        to_update_subs: list[Submission] = []
+        reg_ids: list[int] = []
         for s in candidates:
             sr = sr_by_sub.get(s.id)
             if not sr or sr.id in flagged_sr_ids:
@@ -255,33 +273,32 @@ def confirm_blank_sheets_bulk(
             first_q = first_q_by_sr.get(sr.id)
             if not first_q:
                 continue
-            to_update_ids.append(s.id)
+            apply_admin_status_dict(s, norm_ast, note=note, reviewer_label=reviewer_label)
+            s.status = Submission.Status.REVIEWED
+            to_update_subs.append(s)
+            if s.registration_id:
+                reg_ids.append(s.registration_id)
             snap = {"status": s.status, "total_score": float(s.total_score or 0)}
             logs.append(
                 OMRReviewAuditLog(
-                    sheet_result=sr,
-                    question_result=first_q,
-                    reviewer=authed,
-                    ip_address=ip_address,
-                    reason_code=OMRReviewAuditLog.ReasonCode.BLANK_CONFIRMED,
-                    reason_text=note,
-                    before_snapshot=snap,
-                    after_snapshot={**snap, "status": Submission.Status.REVIEWED},
+                    sheet_result=sr, question_result=first_q, reviewer=authed, ip_address=ip_address,
+                    reason_code=OMRReviewAuditLog.ReasonCode.BLANK_CONFIRMED, reason_text=note,
+                    before_snapshot={**snap, "status": Submission.Status.NEEDS_REVIEW},
+                    after_snapshot={**snap, "admin_status": norm_ast, "admin_status_label": ast_lbl},
                 )
             )
 
-        if not to_update_ids:
-            return 400, {
-                "success": False,
-                "code": "NO_PURE_BLANK_SHEETS",
-                "message": "لا توجد أوراق غير مظلّلة خالية من الأسئلة المعلّقة لاعتمادها دفعة واحدة.",
-            }
+        if not to_update_subs:
+            return 400, {"success": False, "code": "NO_PURE_BLANK_SHEETS", "message": "لا توجد أوراق غير مظلّلة خالية من الأسئلة المعلّقة لاعتمادها دفعة واحدة."}
 
-        Submission.objects.filter(id__in=to_update_ids).update(status=Submission.Status.REVIEWED)
+        Submission.objects.bulk_update(to_update_subs, ["status", "layout_result"], batch_size=500)
+        sync_registration_presence(reg_ids, norm_ast)
         OMRReviewAuditLog.objects.bulk_create(logs, batch_size=500)
 
     return 200, {
         "success": True,
-        "confirmed_count": len(to_update_ids),
-        "message": f"تم اعتماد ({len(to_update_ids)}) ورقة غير مظلّلة بالكامل بدرجة (0) مع تسجيل سجل تدقيق مستقل لكل ورقة.",
+        "confirmed_count": len(to_update_subs),
+        "admin_status": norm_ast,
+        "admin_status_label": ast_lbl,
+        "message": f"تم اعتماد ({len(to_update_subs)}) ورقة غير مظلّلة بالحالة ({ast_lbl}) مع تسجيل سجل تدقيق مستقل لكل ورقة.",
     }

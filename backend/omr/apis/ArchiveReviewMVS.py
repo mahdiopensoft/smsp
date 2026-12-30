@@ -95,6 +95,7 @@ class ArchiveReviewMVS(viewsets.ViewSet):
             submission_id=int(sub_id),
             reason_code=str(data.get("reason_code") or "OTHER"),
             reason_text=str(data.get("reason_text") or ""),
+            admin_status=str(data.get("admin_status") or "regular"),
             reviewer=request.user,
             ip_address=_client_ip(request),
         )
@@ -124,8 +125,12 @@ class ArchiveReviewMVS(viewsets.ViewSet):
         env_id = data.get("envelope_id")
         if not str(env_id or "").isdigit():
             return Response({"success": False, "message": "رقم المظروف غير صالح."}, status=status.HTTP_400_BAD_REQUEST)
+        sub_ids = data.get("submission_ids")
         code, payload = confirm_blank_sheets_bulk(
-            envelope_id=int(env_id), reason_text=str(data.get("reason_text") or ""),
+            envelope_id=int(env_id),
+            admin_status=str(data.get("admin_status") or "regular"),
+            submission_ids=sub_ids if isinstance(sub_ids, list) else None,
+            reason_text=str(data.get("reason_text") or ""),
             reviewer=request.user, ip_address=_client_ip(request),
         )
         return Response(payload, status=code)

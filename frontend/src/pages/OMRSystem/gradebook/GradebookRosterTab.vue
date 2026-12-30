@@ -47,37 +47,49 @@
           <v-icon v-else-if="item.is_dispatched" size="16" color="success">mdi-lock-check-outline</v-icon>
           <span v-else class="text-disabled">—</span>
         </template>
-        <template v-else-if="key === 'env_info'">
-          <div class="font-mono text-caption text-primary">{{ item.envelope_code || '—' }}</div>
-          <div class="font-mono text-caption text-medium-emphasis">م {{ item.envelope_serial ?? '—' }}</div>
+        <template v-else-if="key === 'envelope_code'">
+          <div class="text-center w-100 font-mono text-caption text-primary">{{ item.envelope_code || '—' }}</div>
         </template>
-        <template v-else-if="key === 'ids'">
-          <div class="font-mono text-caption font-weight-medium">{{ item.seat_number }}</div>
-          <div class="font-mono text-caption text-medium-emphasis">سري: {{ item.secret_number || '—' }}</div>
+        <template v-else-if="key === 'envelope_serial'">
+          <div class="text-center w-100 font-mono text-caption">{{ item.envelope_serial ?? '—' }}</div>
+        </template>
+        <template v-else-if="key === 'seat_number'">
+          <div class="text-center w-100 font-mono text-caption font-weight-medium">{{ item.seat_number || '—' }}</div>
+        </template>
+        <template v-else-if="key === 'secret_number'">
+          <div class="text-center w-100 font-mono text-caption">{{ item.secret_number || '—' }}</div>
         </template>
         <template v-else-if="key === 'student_name'">
           <div class="text-caption font-weight-medium">{{ item.student_name || '—' }}</div>
-          <div class="text-caption text-medium-emphasis">{{ item.center_name }}</div>
+        </template>
+        <template v-else-if="key === 'center_name'">
+          <div class="text-caption">{{ item.center_name || '—' }}</div>
         </template>
         <template v-else-if="key === 'model_code'">
-          <span class="font-mono text-caption">{{ item.model_code || '—' }}</span>
+          <div class="text-center w-100 font-mono text-caption">{{ item.model_code || '—' }}</div>
         </template>
         <template v-else-if="key === 'status_col'">
-          <v-chip size="x-small" :color="rowStatusColor(item)" variant="tonal" label class="font-weight-medium text-no-wrap">
-            <span :style="item.is_blank_sheet ? 'color: #111827;' : ''">{{ item.status_label }}</span>
-          </v-chip>
+          <div class="text-center w-100">
+            <v-chip size="x-small" :color="rowStatusColor(item)" variant="tonal" label class="font-weight-medium text-no-wrap">
+              <span :style="item.is_blank_sheet ? 'color: #111827;' : ''">{{ item.status_label }}</span>
+            </v-chip>
+          </div>
         </template>
         <template v-else-if="key === 'score_col'">
-          <span v-if="item.status === 'absent'" class="text-error font-weight-medium">غ</span>
-          <span v-else class="font-mono font-weight-medium">{{ item.score }} <span class="text-caption text-medium-emphasis">/ {{ item.max_score }}</span></span>
+          <div class="text-center w-100">
+            <span v-if="item.status === 'absent'" class="text-error font-weight-medium">غ</span>
+            <span v-else class="font-mono font-weight-medium">{{ item.score }} <span class="text-caption text-medium-emphasis">/ {{ item.max_score }}</span></span>
+          </div>
         </template>
         <template v-else-if="key === 'grade_col'">
-          <v-chip size="x-small" :color="item.grade?.color || 'grey'" variant="tonal" label class="font-weight-medium">
-            {{ item.grade?.code }} — {{ item.grade?.name_ar }}
-          </v-chip>
+          <div class="text-center w-100">
+            <v-chip size="x-small" :color="item.grade?.color || 'grey'" variant="tonal" label class="font-weight-medium">
+              {{ item.grade?.code }} — {{ item.grade?.name_ar }}
+            </v-chip>
+          </div>
         </template>
         <template v-else-if="key === 'dispatch_col'">
-          <div v-if="item.is_dispatched" class="text-center">
+          <div v-if="item.is_dispatched" class="text-center w-100">
             <v-chip size="x-small" :color="item.tamper_seal_ok === false ? 'error' : 'success'" variant="tonal" label class="font-weight-medium">
               <v-icon start size="13">{{ item.tamper_seal_ok === false ? 'mdi-alert-octagon' : 'mdi-shield-check' }}</v-icon>
               {{ item.tamper_seal_ok === false ? 'تحذير: تغيّر الختم!' : 'مرحّل ومقفل' }}
@@ -115,15 +127,18 @@ const selectedRegIds = ref([])
 const tableItems = ref({ results: [], count: 0, pagination: { count: 0, total: 0, num_pages: 1, current_page: 1 } })
 
 const headers = [
-  { title: '', key: 'select_col', sortable: false, align: 'center', width: '48px' },
-  { title: 'المظروف', key: 'env_info', sortable: false, width: '125px' },
-  { title: 'الجلوس / السري', key: 'ids', sortable: false, width: '125px' },
-  { title: 'الطالب والمركز', key: 'student_name', sortable: false, width: '215px' },
-  { title: 'النموذج', key: 'model_code', sortable: false, align: 'center', width: '80px' },
-  { title: 'الحالة', key: 'status_col', sortable: false, align: 'center', width: '150px' },
-  { title: 'الدرجة', key: 'score_col', sortable: false, align: 'center', width: '105px' },
-  { title: 'التقدير', key: 'grade_col', sortable: false, align: 'center', width: '120px' },
-  { title: 'الترحيل والختم', key: 'dispatch_col', sortable: false, align: 'center', width: '160px' },
+  { title: '', key: 'select_col', sortable: false, align: 'center', width: '40px' },
+  { title: 'المظروف', key: 'envelope_code', sortable: false, align: 'center', width: '108px' },
+  { title: 'التسلسل', key: 'envelope_serial', sortable: false, align: 'center', width: '58px' },
+  { title: 'رقم الجلوس', key: 'seat_number', sortable: false, align: 'center', width: '88px' },
+  { title: 'الرقم السري', key: 'secret_number', sortable: false, align: 'center', width: '82px' },
+  { title: 'اسم الطالب', key: 'student_name', sortable: false, width: '165px' },
+  { title: 'المركز الامتحاني', key: 'center_name', sortable: false, width: '165px' },
+  { title: 'النموذج', key: 'model_code', sortable: false, align: 'center', width: '66px' },
+  { title: 'الحالة', key: 'status_col', sortable: false, align: 'center', width: '128px' },
+  { title: 'الدرجة', key: 'score_col', sortable: false, align: 'center', width: '78px' },
+  { title: 'التقدير', key: 'grade_col', sortable: false, align: 'center', width: '98px' },
+  { title: 'الترحيل والختم', key: 'dispatch_col', sortable: false, align: 'center', width: '132px' },
 ]
 
 const statusChips = computed(() => [
@@ -136,8 +151,8 @@ const statusChips = computed(() => [
 ])
 
 const rowStatusColor = (item) => {
-  if (item.status === 'absent') return 'error'
-  if (item.is_blank_sheet) return 'amber-darken-3'
+  if (item.status === 'absent' || item.status === 'cheating') return 'error'
+  if (['disruption', 'phone', 'other'].includes(item.status) || item.is_blank_sheet) return 'amber-darken-3'
   if (item.status === 'reviewed') return 'teal-darken-2'
   return 'success'
 }

@@ -3,6 +3,11 @@
 Zero changes to legacy `pipeline_engine.py` / `omr-scanner`.
 Reuses pre-verified DB metadata (registration, exam_version, envelope, sha256) from
 `omr-scan-archive` so grading skips redundant QR/barcode decoding and temp-file I/O.
+
+NOTE / غير مفعّل حالياً:
+كشف الـ 5 دوائر الإدارية المطبوعة على الورقة (غائب / غش / شغب / تلفون / أخرى) غير مربوط
+وغير شغال داخل هذا المسار السريع حتى الآن (`detect_admin_status_bubbles` مفعّل في
+`opencv_omr.py` القديم فقط). يتم توثيق الحالات الإدارية يدوياً في شاشة المراجعة والتدقيق.
 """
 
 from __future__ import annotations

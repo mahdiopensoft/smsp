@@ -384,16 +384,16 @@ def get_submission_question_breakdown(submission: Submission) -> dict[str, Any]:
         (submission.layout_result or {}).get("is_blank_sheet")
         or (len(questions) > 0 and all(q["bubble_state"] == "empty" and not q["marked_choice"] for q in questions))
     )
+    from omr.services.admin_status_service import ADMIN_STATUS_CHOICES, get_admin_status_label, get_submission_admin_status
+    ast = get_submission_admin_status(submission)
     return {
-        "success": True,
-        "submission_id": submission.id,
+        "success": True, "submission_id": submission.id,
         "seat_number": getattr(submission.registration, "seatNumber", "") if submission.registration else "",
         "student_name": getattr(sp, "name_ar", "") if sp else "",
         "model_code": getattr(submission.exam_version, "versionCode", "") if submission.exam_version else "",
-        "source_filename": submission.source_filename or "",
-        "envelope_code": env_obj.envelope_code if env_obj else "",
-        "is_blank_sheet": is_blank_sheet,
+        "source_filename": submission.source_filename or "", "envelope_code": env_obj.envelope_code if env_obj else "",
+        "is_blank_sheet": is_blank_sheet, "admin_status": ast, "admin_status_label": get_admin_status_label(ast),
+        "admin_status_choices": ADMIN_STATUS_CHOICES,
         "total_score": float(submission.total_score) if submission.total_score is not None else None,
-        "status": submission.status,
-        "questions": questions,
+        "status": submission.status, "questions": questions,
     }

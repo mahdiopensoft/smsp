@@ -402,6 +402,14 @@ class ExamLinkingMVS(AllMVS):
                 "return_notes": print_orders_map[exam.id]["return_notes"] if exam.id in print_orders_map else "",
             })
 
+        if str(request.query_params.get('split_by_center', '')).strip().lower() in ('1', 'true', 'yes'):
+            from omr.services.exam_linking_center_rows import expand_exam_results_by_center
+            results = expand_exam_results_by_center(
+                results, center_param,
+                directorate_param=request.query_params.get('directorate') or request.query_params.get('directorate_id'),
+                governorate_param=request.query_params.get('governorate') or request.query_params.get('governorate_id'),
+            )
+
         return Response({
             "success": True,
             "count": len(results),
@@ -992,7 +1000,12 @@ class ExamLinkingMVS(AllMVS):
 
         start = (page_num - 1) * page_size
         end = start + page_size
-        paged_regs = registrations[start:end]
+        paged_regs = list(registrations[start:end])
+        paged_reg_ids = [r.id for r in paged_regs]
+        scanned_reg_ids = set(
+            Submission.objects.filter(registration_id__in=paged_reg_ids, is_deleted=False)
+            .values_list('registration_id', flat=True)
+        ) if paged_reg_ids else set()
 
         students_data = []
         gov_name = exam.governorate.name_ar if exam.governorate else ""
@@ -1013,6 +1026,11 @@ class ExamLinkingMVS(AllMVS):
             st_photo = None
             c_info = extract_reg_center_info(reg)
 
+            att_code, att_label, att_color = resolve_attendance_meta(
+                reg.isPresent,
+                is_printed=bool(reg.is_printed or (reg.envelope and reg.envelope.omr_printed)),
+                has_submission=(reg.id in scanned_reg_ids),
+            )
             students_data.append({
                 "id": reg.id,
                 "student_name": s_name,
@@ -1032,10 +1050,10 @@ class ExamLinkingMVS(AllMVS):
                 "governorate": gov_name or None,
                 "directorate": dir_name,
                 "is_present": reg.isPresent,
-                "attendance_status": resolve_attendance_meta(reg.isPresent, is_printed=reg.is_printed)[0],
-                "attendance_label": resolve_attendance_meta(reg.isPresent, is_printed=reg.is_printed)[1],
-                "attendance_color": resolve_attendance_meta(reg.isPresent, is_printed=reg.is_printed)[2],
-                "is_printed": reg.is_printed,
+                "attendance_status": att_code,
+                "attendance_label": att_label,
+                "attendance_color": att_color,
+                "is_printed": bool(reg.is_printed or (reg.envelope and reg.envelope.omr_printed)),
                 "printed_at": reg.printed_at.strftime("%Y-%m-%d %H:%M:%S") if reg.printed_at else None,
                 "print_batch": reg.print_batch,
                 "barcode_value": f"EXAM_{exam.id}_VER_{v_code}_SEAT_{reg.seatNumber}",
