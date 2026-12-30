@@ -1,7 +1,9 @@
+import logging
 import re
-import uuid
 from django.db.models import Q
 from exams.models.StudentExamRegistration import StudentExamRegistration
+
+logger = logging.getLogger("exams.registration")
 
 _NATURAL_CHUNK_RE = re.compile(r'(\d+)')
 
@@ -113,7 +115,7 @@ def get_eligible_students_queryset(exam, respect_control_exclusions=True):
                 if first_ss and getattr(first_ss, 'fk_specialization_id', None):
                     student_qs = student_qs.filter(university_specialization_id=first_ss.fk_specialization_id)
         except Exception:
-            pass
+            logger.warning("Could not resolve university specialization filter for exam=%s", exam.id, exc_info=True)
 
     # Apply Geographic Scope filtering
     target_scope_level = exam.target_scope_level or 'all'
@@ -303,7 +305,7 @@ def _freeze_versions_keys(versions, user=None):
             if v.key_status != v.KeyStatus.FROZEN:
                 v.freeze_key(user=user)
         except Exception:
-            pass
+            logger.warning("Failed to freeze key for exam version=%s", getattr(v, "id", None), exc_info=True)
 
 
 def register_students_for_exam(exam, user=None):
@@ -333,103 +335,6 @@ def register_students_for_exam(exam, user=None):
         _freeze_versions_keys(created_versions, user=user)
         return existing_count
 
-    student_qs = get_eligible_students_queryset(exam)
-    students = list(
-        student_qs.select_related(
-            'directorate',
-            'directorate__fk_governorate',
-            'organization',
-            'organization__fk_parent_organization',
-            'organization__fk_parent_organization__fk_parent_organization',
-            'exam_center',
-            'exam_center__governorate',
-            'exam_center__directorate',
-        )
-    )
-    if not students:
-        _freeze_versions_keys(created_versions, user=user)
-        return 0
+    from exams.services.fast_exam_seating import register_students_for_exam_fast
 
-    exam_year_id = getattr(exam, 'year_id', None)
-    seat_map = resolve_student_seat_assignment_map([s.id for s in students], exam_year_id)
-
-    # Assemble enriched records and sort strictly by Center -> Committee -> SeatNumber
-    entries = []
-    for student in students:
-        assignment = seat_map.get(student.id)
-        gov_id, dir_id, exam_center, committee = _resolve_student_geo_and_center(
-            student, assignment
-        )
-        seat_sort_value = (
-            str(assignment.seat_number).strip()
-            if assignment and assignment.seat_number
-            else str(student.academic_number or student.id)
-        )
-        entries.append({
-            'student': student,
-            'assignment': assignment,
-            'gov_id': gov_id,
-            'dir_id': dir_id,
-            'exam_center': exam_center,
-            'committee': committee,
-            'seat_sort_value': seat_sort_value,
-        })
-
-    entries.sort(key=_build_distribution_sort_key)
-
-    _ensure_student_user_ids([e['student'] for e in entries])
-
-    # Build group index -> ordered versions mapping
-    group_versions_map = {}
-    for v in created_versions:
-        g_idx = getattr(v, 'model_group_index', 0)
-        group_versions_map.setdefault(g_idx, []).append(v)
-
-    group_counters = {g_idx: 0 for g_idx in group_versions_map}
-    global_counter = 0
-    num_versions = len(created_versions)
-    model_region_assignments = list(exam.model_region_assignments.filter(is_deleted=False))
-
-    registrations_to_create = []
-    for idx, entry in enumerate(entries):
-        student = entry['student']
-        assigned_group_idx = _match_model_region_group(entry, model_region_assignments)
-
-        if assigned_group_idx is not None and group_versions_map.get(assigned_group_idx):
-            vers = group_versions_map[assigned_group_idx]
-            c = group_counters[assigned_group_idx]
-            version = vers[c % len(vers)]
-            group_counters[assigned_group_idx] += 1
-        else:
-            version = created_versions[global_counter % num_versions]
-            global_counter += 1
-
-        fallback_seat = f"{exam.uniqueCode}-{str(idx + 1).zfill(4)}"
-        fallback_secret = f"S{uuid.uuid4().hex[:6].upper()}"
-        seat_number, secret_number, exam_center_id, committee_id = resolve_registration_seat_and_center(
-            student,
-            assignment=entry['assignment'],
-            fallback_seat=fallback_seat,
-            fallback_secret=fallback_secret,
-        )
-
-        registrations_to_create.append(StudentExamRegistration(
-            student_id=student.user_id,
-            student_profile=student,
-            examVersion=version,
-            exam_center_id=exam_center_id,
-            committee_id=committee_id,
-            seatNumber=seat_number,
-            secretNumber=secret_number,
-            isPresent=None,
-        ))
-
-    if registrations_to_create:
-        StudentExamRegistration.objects.bulk_create(
-            registrations_to_create,
-            batch_size=1000,
-            ignore_conflicts=True,
-        )
-
-    _freeze_versions_keys(created_versions, user=user)
-    return len(registrations_to_create)
+    return register_students_for_exam_fast(exam, created_versions, user=user)
