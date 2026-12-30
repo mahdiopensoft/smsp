@@ -12,7 +12,6 @@ NOTE / غير مفعّل حالياً:
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import queue
 import threading
@@ -20,7 +19,6 @@ import time
 from typing import Any
 
 import cv2
-import numpy as np
 from django.db import close_old_connections
 from django.utils import timezone
 
@@ -28,6 +26,7 @@ from exams.models.Exam import Exam
 from omr.config import OMRConfig
 from omr.models.OMRProcessingJob import OMRProcessingJob
 from omr.services.archive_ai_runner import VALID_ENGINE_MODES, run_batch_inference
+from omr.services.archive_prep_pool import SHEET_PREP_ERRORS, get_prep_pool, prepare_sheet, prep_sheet_task
 from omr.services.archive_export_service import resolve_stored_file_path
 from omr.services.archive_gpu_persist import (
     build_version_cache,
@@ -71,8 +70,9 @@ def run_archive_gpu_batched_grading(
     env_progress: list[dict[str, Any]],
     env_order_map: dict[int, int],
     dpi: int = 220,
-    cpu_workers: int = 6,
-    db_workers: int = 2,
+    cpu_workers: int = 2,
+    prep_workers: int | None = 0,
+    db_workers: int = 1,
     gpu_batch_max_crops: int = 512,
     gpu_batch_wait_ms: float = 20.0,
     engine_mode: str = "dual",
@@ -98,6 +98,11 @@ def run_archive_gpu_batched_grading(
 
     ai_verifier = get_ai_verifier()
     engine = OpenCVOMREngine()
+    # prep_workers: 0 = legacy in-process threads, None = auto-size process pool, N = fixed pool size.
+    prep_pool, prep_plan = (None, {}) if prep_workers == 0 else get_prep_pool(prep_workers)
+    if prep_pool is not None:
+        cpu_workers = int(prep_plan["workers"]) + 2  # lightweight dispatcher threads feeding the pool
+        logger.info("Archive grading using %s prep processes (%s)", prep_plan["workers"], prep_plan)
     _acquire_single_cv_thread()
 
     in_q: queue.Queue = queue.Queue()
@@ -183,37 +188,18 @@ def run_archive_gpu_batched_grading(
                     if disk_path is None:
                         _record_fail(sub, "ملف الصورة غير موجود على السيرفر في مسار الأرشيف.")
                         continue
-                    t_io_0 = time.perf_counter()
-                    raw_bytes = disk_path.read_bytes()
-                    actual_sha = hashlib.sha256(raw_bytes).hexdigest()
-                    if sub.file_sha256 and actual_sha != sub.file_sha256:
-                        _record_fail(sub, "فشل التحقق من بصمة الملف (SHA-256) — الصورة تغيّرت بعد الأرشفة.", actual_sha)
+                    if prep_pool is not None:
+                        res = prep_pool.submit(prep_sheet_task, str(disk_path), sub.file_sha256 or "", base_mat, dpi, long_mm).result()
+                    else:
+                        res = prepare_sheet(engine, str(disk_path), sub.file_sha256 or "", base_mat, dpi, long_mm)
+                    if not res["ok"]:
+                        _record_fail(sub, SHEET_PREP_ERRORS.get(res["code"], res["code"]), res.get("sha", ""))
                         continue
-                    img = cv2.imdecode(np.frombuffer(raw_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
-                    if img is None:
-                        _record_fail(sub, "تعذر فك ترميز الصورة المؤرشفة.", actual_sha)
-                        continue
-                    io_ms = (time.perf_counter() - t_io_0) * 1000.0
-                    t_prep_0 = time.perf_counter()
-                    h, w = img.shape[:2]
-                    calc_dpi = int(round(max(h, w) / (long_mm / 25.4)))
-                    eff_dpi = calc_dpi if (72 <= calc_dpi <= 2400) else (dpi or 220)
-                    tpl_dict = dict(base_mat)
-                    tpl_dict["expected_scan_dpi"] = eff_dpi
-                    prep = engine.prepare_sheet_candidates(
-                        input_data={"image": img},
-                        context={
-                            "template": tpl_dict,
-                            "dpi": eff_dpi,
-                            "include_choice_crops": "none",
-                            "answer_key": {"mcq_answers": {}, "marks_by_question": {}, "mcq_marks_per_question": 1.0},
-                        },
-                    )
-                    prep_ms = (time.perf_counter() - t_prep_0) * 1000.0
+                    prep, actual_sha, eff_dpi = res["prep"], res["sha"], res["eff_dpi"]
                     with lock:
-                        stage_ms["extract"] += io_ms
+                        stage_ms["extract"] += res["io_ms"]
                         stage_cnt["extract"] += 1
-                        stage_ms["align"] += prep_ms
+                        stage_ms["align"] += res["prep_ms"]
                         stage_cnt["align"] += 1
                     ai_q.put((seq_idx, sub, prep, actual_sha, eff_dpi, t0))
                 except Exception as exc:
@@ -296,13 +282,8 @@ def run_archive_gpu_batched_grading(
                 if gpu_err is not None:
                     _record_fail(sub, f"خطأ أثناء التحليل على GPU: {gpu_err}", sha)
                     continue
-                try:
-                    share_ms = round(gpu_ms * ((s1 - s0) / denom), 2) if mega_crops else 0.0
-                    eng_res = engine.finalize_sheet_from_ai_preds(prep, preds[s0:s1], ai_ms=share_ms)
-                    db_q.put((seq_idx, sub, eng_res, sha, eff_dpi, t0))
-                except Exception as exc:
-                    logger.exception("Archive finalize failed for sub=%s", sub.id)
-                    _record_fail(sub, str(exc), sha)
+                share_ms = round(gpu_ms * ((s1 - s0) / denom), 2) if mega_crops else 0.0
+                db_q.put((seq_idx, sub, prep, preds[s0:s1], share_ms, sha, eff_dpi, t0))
             for _ in micro:
                 ai_q.task_done()
 
@@ -313,8 +294,9 @@ def run_archive_gpu_batched_grading(
                 if item is _SENTINEL:
                     db_q.task_done()
                     break
-                _, sub, eng_res, sha, eff_dpi, t0 = item
+                _, sub, prep, sheet_preds, share_ms, sha, eff_dpi, t0 = item
                 try:
+                    eng_res = engine.finalize_sheet_from_ai_preds(prep, sheet_preds, ai_ms=share_ms)
                     t_db_0 = time.perf_counter()
                     elapsed_ms = (time.perf_counter() - t0) * 1000.0
                     st, err_msg = score_and_persist_sheet(
@@ -385,6 +367,8 @@ def run_archive_gpu_batched_grading(
             "stage_totals_ms": {k: round(v, 1) for k, v in stage_ms.items()},
             "stage_counts": dict(stage_cnt),
             "cpu_workers": cpu_workers,
+            "prep_processes": int(prep_plan.get("workers", 0)) if prep_pool is not None else 0,
+            "prep_plan": prep_plan,
             "db_workers": db_workers,
         },
     }

@@ -18,6 +18,7 @@ from omr.models.OMRGradingJob import OMRGradingJob
 from omr.models.OMRGradingJobItem import OMRGradingJobItem
 from omr.services.archive_grading_queries import GRADING_ALLOWED_STATUSES, _resolve_env_hierarchy
 from omr.services.archive_gpu_pipeline import run_archive_gpu_batched_grading
+from omr.services.archive_prep_pool import shutdown_prep_pool
 from omr.services.grading_job_queries import ACTIVE_JOB_STATUSES, build_grading_job_summary
 from omr.services.grading_job_tracker import (
     JOB_SYNC_LOCK,
@@ -26,6 +27,7 @@ from omr.services.grading_job_tracker import (
     interleave_sheet_lists,
     load_item_submissions,
     reconcile_item_counts,
+    spawn_grading_subprocess,
     sync_job_counters,
 )
 from submissions.models.Submission import Submission
@@ -48,6 +50,12 @@ def _dispatch_grading_job(job_id: int, *, run_sync: bool = False) -> str:
         OMRGradingJob.objects.filter(pk=job_id).update(celery_task_id=str(res.id or ""), worker_mode="celery")
         return "celery"
     except Exception as exc:
+        if getattr(settings, "OMR_GRADING_USE_SUBPROCESS", True):
+            try:
+                if spawn_grading_subprocess(job_id):
+                    return "subprocess"
+            except Exception as sub_exc:
+                logger.warning("Isolated subprocess spawn failed for job %s (%s).", job_id, sub_exc)
         if not getattr(settings, "OMR_GRADING_ALLOW_THREAD_FALLBACK", True):
             raise
         logger.warning("Celery grading broker unavailable (%s) — launching warm local thread for job %s.", exc, job_id)
@@ -209,7 +217,7 @@ def _run_wave(job: OMRGradingJob, wave_items: list[OMRGradingJobItem], *, cpu_wo
         outcome = run_archive_gpu_batched_grading(
             exam=job.exam, submissions=all_subs, batch=first_batch, tracker=tracker,
             env_progress=env_prog, env_order_map=env_order, dpi=job.dpi,
-            cpu_workers=cpu_workers, db_workers=2, gpu_batch_max_crops=512, gpu_batch_wait_ms=20.0,
+            cpu_workers=cpu_workers, prep_workers=None, db_workers=1, gpu_batch_max_crops=512, gpu_batch_wait_ms=20.0,
             engine_mode=job.engine_mode, should_stop=tracker.check_stop,
             batch_by_envelope=batches, on_sheet_finished=tracker.finish_sheet_for_env,
         )
@@ -223,7 +231,7 @@ def _run_wave(job: OMRGradingJob, wave_items: list[OMRGradingJobItem], *, cpu_wo
             it = meta["item"]
             batch = batches[env_id]
             reconcile_item_counts(job, it)
-            it.elapsed_ms = meta["base_el"] + wave_ms
+            it.elapsed_ms = int(meta.get("done_el_ms", meta["base_el"] + wave_ms))
             if is_paused:
                 it.status = OMRGradingJobItem.Status.PAUSED if it.processed_sheets < it.total_sheets else OMRGradingJobItem.Status.COMPLETED
                 it.save()
@@ -257,7 +265,7 @@ def _run_wave(job: OMRGradingJob, wave_items: list[OMRGradingJobItem], *, cpu_wo
             it = meta["item"]
             it.status = OMRGradingJobItem.Status.FAILED
             it.error_message = str(wave_exc)[:500]
-            it.elapsed_ms = meta["base_el"] + wave_ms
+            it.elapsed_ms = int(meta.get("done_el_ms", meta["base_el"] + wave_ms))
             it.save(update_fields=["status", "error_message", "elapsed_ms"])
             b = batches[env_id]
             b.status = SubmissionBatch.Status.FAILED
@@ -297,7 +305,7 @@ def run_grading_job_sync(job_id: int) -> None:
             .order_by("sequence", "id")
         )
         ordered = interleave_by_center(pending_items) if (workers > 1 and len(pending_items) > 1) else pending_items
-        cpu_threads = min(8, 4 + workers)
+        cpu_threads = 2  # in-process fallback only; the prep process pool auto-sizes itself (archive_prep_pool)
         for i in range(0, len(ordered), workers):
             job.refresh_from_db(fields=["status"])
             if job.status in (OMRGradingJob.Status.PAUSED, OMRGradingJob.Status.CANCELLED):
@@ -345,12 +353,12 @@ def run_grading_job_sync(job_id: int) -> None:
             job.save()
     except Exception as exc:
         logger.exception("Fatal error inside OMRGradingJob id=%s", job_id)
-        job.status = OMRGradingJob.Status.FAILED
-        job.error_message = str(exc)[:500]
+        job.status = OMRGradingJob.Status.FAILED; job.error_message = str(exc)[:500]
         job.stage_label = "حدث خطأ غير متوقع أثناء التصحيح."
         job.finished_at = timezone.now()
         job.save(update_fields=["status", "error_message", "stage_label", "finished_at"])
     finally:
+        shutdown_prep_pool()
         close_old_connections()
 
 

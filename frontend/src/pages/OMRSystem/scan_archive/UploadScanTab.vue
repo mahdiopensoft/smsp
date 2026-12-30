@@ -43,39 +43,14 @@
     <filter-fields v-if="intakeMode === 'by_envelope'" label="2. حدّد المظروف الذي تريد رفع أوراقه الآن" class="mb-3">
       <v-row dense class="align-center">
         <v-col cols="12" md="5">
-          <auto-list
-            v-model="selectedEnvelopeId"
-            name="ExamHubModel"
-            icon="email-outline"
-            :objects="envelopeObjects"
-            label="المظروف المعتمد استلامه *"
-            cols="12"
-            :add="false"
-            :hide-details="true"
-          />
+          <auto-list v-model="selectedEnvelopeId" name="ExamHubModel" icon="email-outline" :objects="envelopeObjects" label="المظروف المعتمد استلامه *" cols="12" :add="false" :hide-details="true" />
         </v-col>
         <v-col cols="12" md="4">
-          <v-text-field
-            v-model="barcodeInput"
-            label="قارئ باركود USB (اختياري)"
-            placeholder="امسح ملصق المظروف واضغط Enter"
-            prepend-inner-icon="mdi-barcode-scan"
-            variant="outlined"
-            density="compact"
-            :hide-details="!barcodeError"
-            clearable
-            :error-messages="barcodeError"
-            @keyup.enter="matchEnvelopeBarcode"
-            @update:model-value="barcodeError = ''"
-          />
+          <v-text-field v-model="barcodeInput" label="قارئ باركود USB (اختياري)" placeholder="امسح ملصق المظروف واضغط Enter" prepend-inner-icon="mdi-barcode-scan" variant="outlined" density="compact" :hide-details="!barcodeError" clearable :error-messages="barcodeError" @keyup.enter="matchEnvelopeBarcode" @update:model-value="barcodeError = ''" />
         </v-col>
         <v-col cols="12" md="3" class="d-flex align-center gap-2">
-          <v-btn variant="tonal" color="primary" class="control-btn flex-grow-1" prepend-icon="mdi-image-search-outline" :loading="scanningLabel" @click="() => labelFileRef?.click()">
-            رفع ملصق
-          </v-btn>
-          <v-btn variant="tonal" color="info" class="control-btn flex-grow-1" prepend-icon="mdi-camera-outline" @click="cameraDialog = true">
-            كاميرا
-          </v-btn>
+          <v-btn variant="tonal" color="primary" class="control-btn flex-grow-1" prepend-icon="mdi-image-search-outline" :loading="scanningLabel" @click="() => labelFileRef?.click()">رفع ملصق</v-btn>
+          <v-btn variant="tonal" color="info" class="control-btn flex-grow-1" prepend-icon="mdi-camera-outline" @click="cameraDialog = true">كاميرا</v-btn>
           <input ref="labelFileRef" type="file" accept="image/*,.pdf,application/pdf" class="d-none" @change="onLabelFile" />
         </v-col>
       </v-row>
@@ -91,40 +66,19 @@
     <filter-fields :label="`${intakeMode === 'by_envelope' ? '3' : '2'}. ارفع ملفات المسح الضوئي (الخارجة من الماسحة)`" class="mb-3">
       <v-row dense class="align-center">
         <v-col cols="12" md="5">
-          <v-file-input
-            v-model="selectedFiles"
-            label="اختر ملف PDF أو صور أو ZIP"
-            placeholder="مثال: batch_01.pdf أو صور أوراق الطلاب"
-            prepend-icon=""
-            prepend-inner-icon="mdi-paperclip"
-            variant="outlined"
-            density="compact"
-            multiple
-            clearable
-            accept=".pdf,.tif,.tiff,.zip,.jpg,.jpeg,.png,.bmp,.webp"
-            hide-details
-            class="compact-file-input"
-          >
+          <v-file-input v-model="selectedFiles" label="اختر ملف PDF أو صور أو ZIP" placeholder="مثال: batch_01.pdf أو صور أوراق الطلاب" prepend-icon="" prepend-inner-icon="mdi-paperclip" variant="outlined" density="compact" multiple clearable accept=".pdf,.tif,.tiff,.zip,.jpg,.jpeg,.png,.bmp,.webp" hide-details class="compact-file-input">
             <template #selection="{ fileNames }">
-              <v-chip size="small" color="primary" variant="tonal" label class="font-weight-medium">
-                {{ fileNames.length === 1 ? fileNames[0] : `${fileNames.length} ملف محدد (${selectedSizeLabel})` }}
-              </v-chip>
+              <v-chip size="small" color="primary" variant="tonal" label class="font-weight-medium">{{ fileNames.length === 1 ? fileNames[0] : `${fileNames.length} ملف محدد (${selectedSizeLabel})` }}</v-chip>
             </template>
           </v-file-input>
         </v-col>
         <v-col cols="6" md="2">
-          <v-btn variant="tonal" color="secondary" class="control-btn w-100" prepend-icon="mdi-folder-open-outline" @click="() => folderInputRef?.click()">
-            اختيار مجلد
-          </v-btn>
+          <v-btn variant="tonal" color="secondary" class="control-btn w-100" prepend-icon="mdi-folder-open-outline" @click="() => folderInputRef?.click()">اختيار مجلد</v-btn>
           <input ref="folderInputRef" type="file" webkitdirectory directory multiple class="d-none" @change="onFolderPicked" />
         </v-col>
-        <v-col cols="6" md="2">
-          <v-select v-model="dpi" :items="dpiOptions" label="الدقة (DPI)" variant="outlined" density="compact" hide-details />
-        </v-col>
+        <v-col cols="6" md="2"><v-select v-model="dpi" :items="dpiOptions" label="الدقة (DPI)" variant="outlined" density="compact" hide-details /></v-col>
         <v-col cols="12" md="3">
-          <v-btn color="primary" variant="flat" class="control-btn w-100 font-weight-medium" prepend-icon="mdi-folder-arrow-up-outline" :loading="uploading" :disabled="!canUpload" @click="requestUploadBatch">
-            فرز وأرشفة الدفعة
-          </v-btn>
+          <v-btn color="primary" variant="flat" class="control-btn w-100 font-weight-medium" prepend-icon="mdi-folder-arrow-up-outline" :loading="uploading" :disabled="!canUpload" @click="requestUploadBatch">فرز وأرشفة الدفعة</v-btn>
         </v-col>
       </v-row>
       <div class="text-caption text-medium-emphasis mt-2">
@@ -132,48 +86,44 @@
       </div>
     </filter-fields>
 
+    <!-- شريط مصغّر فقط إذا تم تصغير نافذة السحب أثناء العمل -->
+    <div v-if="liveProgress && !progressDialogOpen" class="section-block mb-3 py-2 px-3 d-flex align-center justify-space-between flex-wrap gap-2">
+      <div class="d-flex align-center gap-2 text-caption" style="color: #111827;">
+        <v-progress-circular v-if="uploadingHttp || liveProgress.status === 'running'" indeterminate size="14" width="2" color="primary" />
+        <v-icon v-else size="16" :color="liveProgress.status === 'failed' ? 'error' : (liveProgress.status === 'needs_confirmation' ? 'warning' : 'success')">mdi-file-tree-outline</v-icon>
+        <strong>{{ liveProgress.stage_label || 'متابعة السحب والأرشفة' }}</strong>
+        <span class="font-mono text-medium-emphasis">{{ liveProgress.done_sheets || 0 }} / {{ liveProgress.total_sheets || '—' }}</span>
+      </div>
+      <div class="d-flex align-center gap-2">
+        <v-btn size="x-small" color="primary" variant="tonal" prepend-icon="mdi-open-in-new" @click="progressDialogOpen = true">عرض النافذة</v-btn>
+        <v-btn v-if="!uploadingHttp && liveProgress.status !== 'running'" icon="mdi-close" size="x-small" variant="text" @click="liveProgress = null" />
+      </div>
+    </div>
+
     <!-- نتيجة آخر دفعة -->
-    <div v-if="lastResult" class="section-block mb-4">
+    <div v-if="lastResult && !liveProgress" class="section-block mb-4">
       <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-2">
         <div class="font-weight-bold text-body-2">نتيجة آخر دفعة (دفعة #{{ lastResult.batch_id }})</div>
         <div class="d-flex flex-wrap gap-2">
           <v-chip label size="small" color="success" variant="tonal">تمت الأرشفة: {{ lastResult.archived_count }}</v-chip>
+          <v-chip v-if="(lastResult.skipped_count || 0) > 0" label size="small" color="warning" variant="tonal"><span style="color: #111827;">متخطّى: {{ lastResult.skipped_count }}</span></v-chip>
           <v-chip v-if="(lastResult.cover_count || 0) > 0" label size="small" color="info" variant="tonal">غلاف مفصول تلقائياً: {{ lastResult.cover_count }}</v-chip>
           <v-chip v-if="(lastResult.quarantined_count || 0) > 0" label size="small" color="warning" variant="tonal">معزول للمراجعة: {{ lastResult.quarantined_count }}</v-chip>
           <v-chip v-if="(lastResult.blank_count || 0) > 0" label size="small" color="secondary" variant="tonal">فارغة: {{ lastResult.blank_count }}</v-chip>
           <v-chip v-if="(lastResult.rejected_files || []).length > 0" label size="small" color="error" variant="tonal">مرفوضة: {{ lastResult.rejected_files.length }}</v-chip>
         </div>
       </div>
-
-      <v-alert :type="lastResult.quarantined_count > 0 ? 'warning' : 'success'" variant="tonal" density="compact" class="mb-3">
-        {{ lastResult.message }}
-      </v-alert>
-
+      <v-alert :type="lastResult.quarantined_count > 0 ? 'warning' : 'success'" variant="tonal" density="compact" class="mb-3">{{ lastResult.message }}</v-alert>
       <v-table v-if="(lastResult.envelopes || []).length" density="compact" class="border rounded">
-        <thead>
-          <tr>
-            <th>رمز المظروف</th>
-            <th class="text-center">المؤرشف</th>
-            <th class="text-center">المستلم</th>
-            <th class="text-center">المتبقي</th>
-            <th class="text-center">عزل معلّق</th>
-            <th class="text-center">الحالة</th>
-          </tr>
-        </thead>
+        <thead><tr><th>رمز المظروف</th><th class="text-center">المؤرشف</th><th class="text-center">المستلم</th><th class="text-center">المتبقي</th><th class="text-center">عزل معلّق</th><th class="text-center">الحالة</th></tr></thead>
         <tbody>
           <tr v-for="env in lastResult.envelopes" :key="env.envelope_id">
             <td class="font-mono">{{ env.envelope_code }}</td>
             <td class="text-center font-mono">{{ env.archived_count }}</td>
             <td class="text-center font-mono">{{ env.expected_sheets }}</td>
-            <td class="text-center font-mono font-weight-bold" :class="Math.max(0, (env.expected_sheets || 0) - (env.archived_count || 0)) > 0 ? 'text-warning' : 'text-success'">
-              {{ Math.max(0, (env.expected_sheets || 0) - (env.archived_count || 0)) }}
-            </td>
+            <td class="text-center font-mono font-weight-bold" :class="Math.max(0, (env.expected_sheets || 0) - (env.archived_count || 0)) > 0 ? 'text-warning' : 'text-success'">{{ Math.max(0, (env.expected_sheets || 0) - (env.archived_count || 0)) }}</td>
             <td class="text-center font-mono">{{ env.pending_quarantine }}</td>
-            <td class="text-center">
-              <v-chip size="x-small" :color="env.status === 'scanned' ? 'success' : 'info'" variant="tonal" label class="font-weight-medium">
-                {{ env.status === 'scanned' ? 'مكتمل السحب' : 'قيد السحب' }}
-              </v-chip>
-            </td>
+            <td class="text-center"><v-chip size="x-small" :color="env.status === 'scanned' ? 'success' : 'info'" variant="tonal" label class="font-weight-medium">{{ env.status === 'scanned' ? 'مكتمل السحب' : 'قيد السحب' }}</v-chip></td>
           </tr>
         </tbody>
       </v-table>
@@ -183,25 +133,18 @@
     <HotFolderBar :exam-id="examId" :dpi="dpi" @swept="(res) => emit('uploaded', res)" />
 
     <EnvelopeCameraScanDialog v-model="cameraDialog" :capturing="scanningLabel" @captured="scanLabelFile" />
-    <confirm-dialog
-      v-model="replaceConfirmOpen"
-      :type="dupBatchInfo && !dupBatchInfo.can_replace_all ? 'error' : 'warning'"
-      :color="dupBatchInfo && !dupBatchInfo.can_replace_all ? 'error' : 'warning'"
-      icon="alert-outline"
-      :title="dupBatchInfo ? (dupBatchInfo.can_replace_all ? 'تم اكتشاف مظاريف سبق أرشفتها' : 'مظاريف مكررة ومقفلة') : 'تأكيد استبدال النسخة الخام'"
-      :message="dupBatchInfo ? dupBatchInfo.message : 'يوجد لهذا المظروف نسخة مسحوبة مسبقاً — راجع التفاصيل قبل المتابعة:'"
-      :text_right="dupBatchInfo && !dupBatchInfo.can_replace_all ? 'حسناً' : 'تأكيد الاستبدال'"
-      :text_left="dupBatchInfo && !dupBatchInfo.can_replace_all ? 'إغلاق' : 'إلغاء'"
-      @confirm="() => (dupBatchInfo && !dupBatchInfo.can_replace_all ? (replaceConfirmOpen = false) : uploadBatch(true))"
-    >
+    <ScanLiveProgressDialog
+      v-model="progressDialogOpen"
+      :state="liveProgress || {}"
+      :upload-percent="uploadPercent"
+      :uploading-http="uploadingHttp"
+      :busy="resuming"
+      @decide="onDuplicateDecision"
+      @open-tree="() => { progressDialogOpen = false; emit('open-tree') }"
+    />
+    <confirm-dialog v-model="replaceConfirmOpen" type="warning" color="warning" icon="alert-outline" title="تأكيد استبدال النسخة الخام" message="يوجد لهذا المظروف نسخة مسحوبة مسبقاً — راجع التفاصيل قبل المتابعة:" text_right="تأكيد الاستبدال" text_left="إلغاء" @confirm="() => uploadBatch(true)">
       <template #body>
-        <div v-if="dupBatchInfo" class="replace-info-box mt-3 text-right">
-          <div v-for="env in dupBatchInfo.duplicate_envelopes" :key="env.envelope_id" class="replace-info-row">
-            <span class="replace-key font-mono">{{ env.envelope_code }} ({{ env.duplicate_count }} ورقة)</span>
-            <span class="replace-val">{{ env.center_name }} — {{ env.is_locked ? 'مصحّح / مقفل' : 'قابل للاستبدال' }}</span>
-          </div>
-        </div>
-        <div v-else class="replace-info-box mt-3 text-right">
+        <div class="replace-info-box mt-3 text-right">
           <div v-for="(val, key) in replaceConfirmDetails" :key="key" class="replace-info-row"><span class="replace-key">{{ key }}</span><span class="replace-val">{{ val }}</span></div>
         </div>
       </template>
@@ -210,10 +153,11 @@
 </template>
 
 <script setup>
-import { ref, computed, getCurrentInstance } from 'vue'
+import { ref, computed, onBeforeUnmount, getCurrentInstance } from 'vue'
 import api from '@/services/omr/client.js'
 import EnvelopeCameraScanDialog from '../exam_hub/EnvelopeCameraScanDialog.vue'
 import HotFolderBar from './HotFolderBar.vue'
+import ScanLiveProgressDialog from './ScanLiveProgressDialog.vue'
 
 const props = defineProps({
   examId: { type: [Number, String], default: null },
@@ -221,7 +165,7 @@ const props = defineProps({
   envelopes: { type: Array, default: () => [] },
 })
 
-const emit = defineEmits(['uploaded'])
+const emit = defineEmits(['uploaded', 'open-tree'])
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
 const showSnack = (type, payload) => (instance?.appContext?.config?.globalProperties?.$snack || showAlert)(type, payload)
@@ -240,8 +184,15 @@ const selectedSizeLabel = computed(() => {
 const dpi = ref(220)
 const dpiOptions = [150, 220, 300]
 const uploading = ref(false)
+const uploadingHttp = ref(false)
+const uploadPercent = ref(0)
+const resuming = ref(false)
+const liveProgress = ref(null)
+const progressDialogOpen = ref(false)
+const pendingBatchId = ref(null)
+const activeToken = ref('')
+let pollTimer = null
 const replaceConfirmOpen = ref(false)
-const dupBatchInfo = ref(null)
 const lastResult = ref(null)
 const labelFileRef = ref(null)
 const folderInputRef = ref(null)
@@ -321,7 +272,6 @@ const scanLabelFile = async (file) => {
 
 const requestUploadBatch = () => {
   if (!canUpload.value) return
-  dupBatchInfo.value = null
   if (intakeMode.value === 'by_envelope' && selectedEnvelopeObj.value) {
     const env = selectedEnvelopeObj.value
     if (GRADED_LOCK_STATES.has(env.status)) {
@@ -336,48 +286,98 @@ const requestUploadBatch = () => {
   uploadBatch(false)
 }
 
+const stopPolling = () => { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null } }
+let uploadClockTimer = null
+const stopUploadClock = () => { if (uploadClockTimer) { clearTimeout(uploadClockTimer); uploadClockTimer = null } }
+const tickUploadClock = (startedAt) => {
+  if (!uploadingHttp.value || !liveProgress.value) return
+  liveProgress.value = { ...liveProgress.value, elapsed_ms: Date.now() - startedAt }
+  uploadClockTimer = setTimeout(() => tickUploadClock(startedAt), 1000)
+}
+onBeforeUnmount(() => { stopPolling(); stopUploadClock() })
+
+const makeToken = () => (typeof globalThis.crypto?.randomUUID === 'function' ? `scan_${globalThis.crypto.randomUUID().replace(/-/g, '')}` : `scan_${Array.from(globalThis.crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('')}`)
+
+const pollProgress = async (token) => {
+  if (!token || token !== activeToken.value) return
+  try {
+    const resp = await api.get(`/api/omr/batch-progress/${encodeURIComponent(token)}/`)
+    const d = resp.data || {}
+    if (d.found) liveProgress.value = d
+    if (d.status === 'needs_confirmation') {
+      stopPolling(); uploading.value = false
+      pendingBatchId.value = d.batch_id || null
+      progressDialogOpen.value = true
+      return
+    }
+    if (['completed', 'partially_completed', 'failed'].includes(d.status)) {
+      stopPolling(); uploading.value = false
+      if (d.result) { lastResult.value = d.result; selectedFiles.value = []; emit('uploaded', d.result) }
+      if (d.status === 'failed') showAlert('errorData', { message: d.message || 'تعذر أرشفة الدفعة.' })
+      else showSnack(d.quarantined_count > 0 ? 'warning' : 'success', { title: 'اكتملت الأرشفة', message: d.message || 'تم فرز وأرشفة الدفعة.' })
+      return
+    }
+  } catch (err) {
+    console.warn('scan progress poll warning:', err?.message)
+  }
+  pollTimer = setTimeout(() => pollProgress(token), 500)
+}
+
+const onDuplicateDecision = async (decision, envelopeIds = null) => {
+  if (!pendingBatchId.value) return
+  resuming.value = true
+  try {
+    const token = makeToken()
+    activeToken.value = token
+    const body = { batch_id: pendingBatchId.value, decision, progress_token: token }
+    if (Array.isArray(envelopeIds) && envelopeIds.length) body.envelope_ids = envelopeIds
+    const resp = await api.post('/api/omr/scan-archive/resume-batch/', body)
+    if (decision === 'cancel') {
+      pendingBatchId.value = null; liveProgress.value = null; progressDialogOpen.value = false
+      showSnack('info', { message: resp.data?.message || 'تم إلغاء الدفعة.' })
+      return
+    }
+    pendingBatchId.value = null; uploading.value = true
+    liveProgress.value = { ...(liveProgress.value || {}), status: 'running', duplicate_info: null, phase: 'archiving', phase_index: 3, stage_label: 'جاري أرشفة الأوراق الجديدة...' }
+    pollProgress(token)
+  } catch (err) {
+    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر استكمال الدفعة.' })
+  } finally { resuming.value = false }
+}
+
 const uploadBatch = async (replaceExisting = false) => {
   if (!canUpload.value) return
-  uploading.value = true
+  stopPolling()
+  const token = makeToken()
+  activeToken.value = token
+  uploading.value = true; uploadingHttp.value = true; uploadPercent.value = 0; progressDialogOpen.value = true
+  const uploadStartedAt = Date.now()
+  liveProgress.value = { status: 'running', phase: 'saving_raw', phase_index: 0, stage_label: 'جاري رفع الملفات إلى السيرفر...', total_sheets: 0, done_sheets: 0, archived_count: 0, skipped_count: 0, quarantined_count: 0, elapsed_ms: 0, live_tree: [] }
+  stopUploadClock(); tickUploadClock(uploadStartedAt)
   try {
     const fd = new FormData()
     fd.append('exam_id', String(props.examId))
     fd.append('intake_mode', intakeMode.value)
     fd.append('dpi', String(dpi.value))
+    fd.append('async_mode', '1')
+    fd.append('progress_token', token)
     if (replaceExisting) fd.append('replace_existing', 'true')
     if (props.centerId) fd.append('center_id', String(props.centerId))
-    if (intakeMode.value === 'by_envelope' && selectedEnvelopeId.value) {
-      fd.append('envelope_id', String(selectedEnvelopeId.value))
-    }
+    if (intakeMode.value === 'by_envelope' && selectedEnvelopeId.value) fd.append('envelope_id', String(selectedEnvelopeId.value))
     const list = Array.isArray(selectedFiles.value) ? selectedFiles.value : [selectedFiles.value]
     list.forEach((f) => fd.append('files', f))
 
-    const resp = await api.post('/api/omr/scan-archive/upload/', fd, {
+    await api.post('/api/omr/scan-archive/upload/', fd, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (ev) => {
+        if (ev.total) uploadPercent.value = Math.round((ev.loaded / ev.total) * 100)
+      },
     })
-    if (resp.data?.code === 'DUPLICATE_ENVELOPES_DETECTED') {
-      dupBatchInfo.value = resp.data
-      replaceConfirmOpen.value = true
-      return
-    }
-    lastResult.value = resp.data
-    dupBatchInfo.value = null
-    selectedFiles.value = []
-    showAlert(resp.data?.quarantined_count > 0 ? 'warning' : 'success', {
-      title: 'اكتملت الأرشفة',
-      message: resp.data?.message || 'تم فرز وأرشفة الدفعة.',
-    })
-    emit('uploaded', resp.data)
+    stopUploadClock(); uploadingHttp.value = false; uploadPercent.value = 100
+    pollProgress(token)
   } catch (err) {
-    const ed = err?.response?.data || {}
-    if (err?.response?.status === 409 && ed.code === 'DUPLICATE_ENVELOPES_DETECTED') {
-      dupBatchInfo.value = ed
-      replaceConfirmOpen.value = true
-      return
-    }
-    showAlert('errorData', { message: ed.message || 'تعذر رفع وأرشفة ملفات المسح.' })
-  } finally {
-    uploading.value = false
+    stopUploadClock(); uploadingHttp.value = false; uploading.value = false; liveProgress.value = null
+    showAlert('errorData', { message: err?.response?.data?.message || 'تعذر رفع وأرشفة ملفات المسح.' })
   }
 }
 </script>

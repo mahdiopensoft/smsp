@@ -150,42 +150,95 @@ def _process_pdf_chunk(args: tuple[str, str, int, list[int], int, str]) -> list[
     return out
 
 
-def run_spec(spec: dict[str, Any]) -> dict[str, Any]:
+def _write_progress(progress_path: str | None, data: dict[str, Any]) -> None:
+    if not progress_path:
+        return
+    try:
+        tmp = f"{progress_path}.{os.getpid()}.tmp"
+        Path(tmp).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, progress_path)
+    except OSError:
+        pass
+
+
+def run_spec(spec: dict[str, Any], progress_path: str | None = None) -> dict[str, Any]:
     import fitz
 
     t0 = time.perf_counter()
-    workers = max(2, min(8, int(spec.get("workers") or (os.cpu_count() or 4) // 2)))
+    workers = max(2, min(12, int(spec.get("workers") or (os.cpu_count() or 4) // 2)))
     dpi = int(spec.get("dpi") or 220)
     out_dir = spec["out_dir"]
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     ctx = mp.get_context("fork" if hasattr(os, "fork") else "spawn")
 
+    pdf_chunks: list[tuple[str, str, int, list[int], int, str]] = []
+    total_pages = 0
+    for pdf_job in spec.get("pdfs") or []:
+        doc = fitz.open(pdf_job["path"])
+        n_pages = len(doc)
+        doc.close()
+        total_pages += n_pages
+        if n_pages == 0:
+            continue
+        chunk_size = max(4, min(12, (n_pages + workers - 1) // workers))
+        for start in range(0, n_pages, chunk_size):
+            indices = list(range(start, min(n_pages, start + chunk_size)))
+            pdf_chunks.append((pdf_job["path"], out_dir, dpi, indices, pdf_job["seq_offset"], pdf_job["stem"]))
+
+    img_jobs = spec.get("images") or []
+    total_pages += len(img_jobs)
+    done = 0
+    blank = 0
+    qr_ok = 0
+    qr_fail = 0
+    last_emit = 0.0
+
+    def _emit(force: bool = False) -> None:
+        nonlocal last_emit
+        now = time.perf_counter()
+        if not force and (now - last_emit) < 0.2:
+            return
+        last_emit = now
+        _write_progress(
+            progress_path,
+            {"done": done, "total": total_pages, "blank": blank, "qr_ok": qr_ok, "qr_fail": qr_fail},
+        )
+
+    def _tally(item: dict[str, Any]) -> None:
+        nonlocal done, blank, qr_ok, qr_fail
+        done += 1
+        if item.get("is_blank"):
+            blank += 1
+        elif item.get("ok") and (item.get("parsed") or {}).get("seat_number"):
+            qr_ok += 1
+        elif item.get("ok"):
+            qr_fail += 1
+
+    _emit(force=True)
     results: list[dict[str, Any]] = []
     with ctx.Pool(processes=workers) as pool:
-        for pdf_job in spec.get("pdfs") or []:
-            doc = fitz.open(pdf_job["path"])
-            n_pages = len(doc)
-            doc.close()
-            if n_pages == 0:
-                continue
-            chunks = [
-                (pdf_job["path"], out_dir, dpi, list(range(w, n_pages, workers)), pdf_job["seq_offset"], pdf_job["stem"])
-                for w in range(min(workers, n_pages))
-            ]
-            for part in pool.map(_process_pdf_chunk, chunks):
-                results.extend(part)
-        img_jobs = spec.get("images") or []
+        if pdf_chunks:
+            for part in pool.imap_unordered(_process_pdf_chunk, pdf_chunks):
+                for item in part:
+                    results.append(item)
+                    _tally(item)
+                _emit()
         if img_jobs:
-            results.extend(pool.map(_process_image_job, img_jobs))
+            for item in pool.imap_unordered(_process_image_job, img_jobs, chunksize=8):
+                results.append(item)
+                _tally(item)
+                _emit()
 
+    _emit(force=True)
     results.sort(key=lambda r: int(r.get("seq") or 0))
     return {"ok": True, "workers": workers, "prep_seconds": round(time.perf_counter() - t0, 3), "results": results}
 
 
 def main() -> None:
     spec_path, out_path = Path(sys.argv[1]), Path(sys.argv[2])
+    progress_path = sys.argv[3] if len(sys.argv) > 3 else None
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
-    payload = run_spec(spec)
+    payload = run_spec(spec, progress_path=progress_path)
     out_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
 

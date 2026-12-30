@@ -3,11 +3,19 @@
 from __future__ import annotations
 
 from collections import defaultdict, deque
+import logging
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import threading
 import time
 from typing import Any
 
+from django.conf import settings
 from django.db.models import Count, Q, Sum
+from django.utils import timezone
 
 from omr.models.OMRGradingJob import OMRGradingJob
 from omr.models.OMRGradingJobItem import OMRGradingJobItem
@@ -15,6 +23,28 @@ from omr.models.OMRProcessingJob import OMRProcessingJob
 from submissions.models.Submission import Submission
 
 JOB_SYNC_LOCK = threading.Lock()
+_TRACKER_LOG = logging.getLogger("omr.grading_job_tracker")
+
+
+def spawn_grading_subprocess(job_id: int) -> bool:
+    """Launch grading in an isolated OS process so Daphne's GIL/polling never stalls grading."""
+    manage_py = Path(settings.BASE_DIR) / "manage.py"
+    if not manage_py.is_file():
+        return False
+    log_path = Path(tempfile.gettempdir()) / f"omr_grading_job_{job_id}.log"
+    child_env = {k: v for k, v in os.environ.items() if k != "RUN_MAIN"}
+    with open(log_path, "ab") as log_fh:
+        proc = subprocess.Popen(
+            [sys.executable, str(manage_py), "run_grading_job", str(job_id)],
+            cwd=str(settings.BASE_DIR), stdin=subprocess.DEVNULL, env=child_env,
+            stdout=log_fh, stderr=subprocess.STDOUT, start_new_session=True, close_fds=True,
+        )
+    OMRGradingJob.objects.filter(pk=job_id).update(
+        celery_task_id=f"pid:{proc.pid}", worker_mode="subprocess",
+        stage_label="تم تشغيل عامل مستقل (معزول عن الخادم) — جاري تهيئة النماذج...",
+    )
+    _TRACKER_LOG.info("Spawned isolated grading subprocess pid=%s for job=%s (log=%s)", proc.pid, job_id, log_path)
+    return True
 
 
 def reconcile_item_counts(job: OMRGradingJob, item: OMRGradingJobItem) -> None:
@@ -116,7 +146,11 @@ def sync_job_counters(job: OMRGradingJob) -> None:
     job.completed_sheets = int(agg["comp_s"] or 0)
     job.needs_review_sheets = int(agg["rev_s"] or 0)
     job.failed_sheets = int(agg["fail_s"] or 0)
-    job.elapsed_ms = int(agg["el_ms"] or 0)
+    if job.started_at:
+        end_ts = job.finished_at or timezone.now()
+        job.elapsed_ms = max(0, int((end_ts - job.started_at).total_seconds() * 1000.0))
+    else:
+        job.elapsed_ms = int(agg["el_ms"] or 0)
     if active_codes:
         job.current_envelope_code = " + ".join(active_codes)[:80]
 
@@ -134,6 +168,7 @@ class DbLiveTracker:
         self.failed = int(item.failed_sheets or 0)
         self.lock = threading.Lock()
         self.last_flush = 0.0
+        self.last_stage_label = ""
         self.last_stop_check = 0.0
         self.cached_stop: str | None = None
 
@@ -153,7 +188,7 @@ class DbLiveTracker:
 
     def _flush(self, *, force: bool = False, stage_label: str | None = None) -> None:
         now = time.perf_counter()
-        if not force and (now - self.last_flush) < 0.25:
+        if not force and (now - self.last_flush) < 0.5:
             return
         self.last_flush = now
         proc = self.completed + self.needs_review + self.failed
@@ -183,7 +218,7 @@ class DbLiveTracker:
         lbl = kwargs.get("stage_label")
         if lbl:
             with self.lock:
-                self._flush(force=True, stage_label=str(lbl))
+                self._flush(force=False, stage_label=str(lbl))
 
     def finish_sheet(self, outcome: str) -> None:
         with self.lock:
@@ -206,6 +241,7 @@ class MultiEnvelopeLiveTracker:
         self.dirty_envs: set[int] = set()
         self.lock = threading.Lock()
         self.last_flush = 0.0
+        self.last_stage_label = ""
         self.last_stop_check = 0.0
         self.cached_stop: str | None = None
 
@@ -225,7 +261,7 @@ class MultiEnvelopeLiveTracker:
 
     def _flush(self, *, force: bool = False, stage_label: str | None = None) -> None:
         now = time.perf_counter()
-        if not force and (now - self.last_flush) < 0.25:
+        if not force and (now - self.last_flush) < 0.5:
             return
         self.last_flush = now
         to_write = list(self.dirty_envs) if not force else list(self.items_meta.keys())
@@ -233,18 +269,20 @@ class MultiEnvelopeLiveTracker:
         el_delta = int((now - self.started_perf) * 1000.0)
         for env_id in to_write:
             m = self.items_meta.get(env_id)
-            if not m:
+            if not m or m.get("marked_done"):
                 continue
             proc = m["completed"] + m["needs_review"] + m["failed"]
+            el_val = m["base_el"] + el_delta
             update_kw: dict[str, Any] = {
                 "processed_sheets": proc,
                 "completed_sheets": m["completed"],
                 "needs_review_sheets": m["needs_review"],
                 "failed_sheets": m["failed"],
-                "elapsed_ms": m["base_el"] + el_delta,
+                "elapsed_ms": el_val,
             }
-            if proc >= m["target"] and not m.get("marked_done"):
+            if proc >= m["target"]:
                 m["marked_done"] = True
+                m["done_el_ms"] = el_val
                 update_kw["status"] = OMRGradingJobItem.Status.COMPLETED if m["failed"] == 0 else OMRGradingJobItem.Status.FAILED
             OMRGradingJobItem.objects.filter(pk=m["item"].id).update(**update_kw)
         with JOB_SYNC_LOCK:
@@ -268,8 +306,12 @@ class MultiEnvelopeLiveTracker:
     def set_extra(self, **kwargs) -> None:
         lbl = kwargs.get("stage_label")
         if lbl:
+            lbl_s = str(lbl)
             with self.lock:
-                self._flush(force=True, stage_label=str(lbl))
+                changed = lbl_s != self.last_stage_label
+                if changed or (time.perf_counter() - self.last_flush) >= 0.5:
+                    self.last_stage_label = lbl_s
+                    self._flush(force=False, stage_label=lbl_s)
 
     def finish_sheet_for_env(self, env_id: int, outcome: str) -> None:
         with self.lock:

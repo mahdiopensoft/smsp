@@ -37,7 +37,7 @@ async function loadJobs() {
   try {
     const resp = await api.get('/api/omr/grading-jobs/', { params: { exam_id: props.examId, limit: 6 } })
     jobs.value = resp.data?.results || []
-    if (jobs.value.some(isActive)) pollTimer = setTimeout(loadJobs, 2000)
+    if (jobs.value.some(isActive)) pollTimer = setTimeout(loadJobs, 4000)
   } catch (err) {
     console.warn('Failed loading grading jobs status:', err)
   }

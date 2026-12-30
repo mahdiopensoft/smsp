@@ -22,12 +22,14 @@ def build_grading_job_summary(job: OMRGradingJob) -> dict[str, Any]:
     done_s = int(job.processed_sheets or 0)
     pct = round((done_s / total_s) * 100.0, 1) if total_s > 0 else (100.0 if job.status == OMRGradingJob.Status.COMPLETED else 0.0)
     pct = min(100.0, max(0.0, pct))
-    elapsed_s = (int(job.elapsed_ms or 0)) / 1000.0
+    elapsed_ms = int(job.elapsed_ms or 0)
+    elapsed_s = elapsed_ms / 1000.0
     if job.started_at:
         end_ts = job.finished_at or timezone.now()
         wall_s = max(0.0, (end_ts - job.started_at).total_seconds())
         if int(job.parallel_workers or 1) > 1 and wall_s > 0.2:
             elapsed_s = wall_s
+            elapsed_ms = int(round(wall_s * 1000.0))
     sps = round(done_s / elapsed_s, 2) if (done_s > 0 and elapsed_s > 0.2) else 0.0
     eta_s = int(round((total_s - done_s) / sps)) if (sps > 0 and done_s < total_s and job.status == OMRGradingJob.Status.RUNNING) else None
 
@@ -59,7 +61,7 @@ def build_grading_job_summary(job: OMRGradingJob) -> dict[str, Any]:
         "needs_review_sheets": int(job.needs_review_sheets or 0),
         "failed_sheets": int(job.failed_sheets or 0),
         "progress_pct": pct,
-        "elapsed_ms": int(job.elapsed_ms or 0),
+        "elapsed_ms": elapsed_ms,
         "sheets_per_sec": sps,
         "eta_seconds": eta_s,
         "error_message": job.error_message or "",
@@ -146,7 +148,6 @@ def query_paginated_grading_centers(
     offset = (cur_page - 1) * size
     page_rows = list(grouped[offset : offset + size])
 
-    pw = max(1, int(job.parallel_workers or 1))
     results = []
     for r in page_rows:
         if r["processing_count"] > 0:
@@ -159,9 +160,8 @@ def query_paginated_grading_centers(
             c_status, c_label = "pending", "بالانتظار"
         env_c = int(r["envelopes_count"] or 0)
         sum_el = int(r["total_elapsed_ms"] or 0)
-        max_el = int(r["max_elapsed_ms"] or 0)
-        # Avoid inflating center elapsed time by summing concurrent wave durations
-        eff_el = max_el if (pw > 1 and env_c <= pw) else (int(round(sum_el / min(pw, max(1, env_c)))) if pw > 1 else sum_el)
+        # interleave_by_center schedules 1 envelope per center per wave, so a center's envelopes run sequentially
+        eff_el = sum_el
         results.append({
             "site_key": r["site_key"],
             "center_code": r["center_code"] or "",

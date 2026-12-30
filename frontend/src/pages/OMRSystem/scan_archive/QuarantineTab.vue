@@ -155,6 +155,7 @@ import api from '@/services/omr/client.js'
 
 const props = defineProps({
   examId: { type: [Number, String], default: null },
+  initialSearch: { type: String, default: '' },
 })
 
 const emit = defineEmits(['updated'])
@@ -168,7 +169,16 @@ const items = ref([])
 const pagination = ref({ count: 0, total: 0, num_pages: 1, current_page: 1, page_size: 10 })
 const page = ref(1)
 const pageSize = ref(10)
-const search = ref('')
+const search = ref(props.initialSearch || '')
+let preserveInitialOnce = Boolean(props.initialSearch)
+watch(() => props.initialSearch, (val) => {
+  if (val !== undefined && val !== search.value) {
+    search.value = val || ''
+    preserveInitialOnce = Boolean(val)
+    page.value = 1
+    if (props.examId) fetchItems()
+  }
+})
 const filterStatus = ref('pending')
 const filterReason = ref('all')
 
@@ -249,7 +259,10 @@ const tableItems = computed(() => ({
 
 const onTableQuery = async (req) => {
   const q = req?.params || req || {}
-  if (Object.prototype.hasOwnProperty.call(q, 'search')) search.value = String(q.search || '')
+  if (Object.prototype.hasOwnProperty.call(q, 'search')) {
+    if (preserveInitialOnce && !String(q.search || '').trim()) preserveInitialOnce = false
+    else { preserveInitialOnce = false; search.value = String(q.search || '') }
+  }
   if (q.page_size) pageSize.value = Math.max(1, Number(q.page_size) || 10)
   if (q.page) page.value = Math.max(1, Number(q.page) || 1)
   await fetchItems()

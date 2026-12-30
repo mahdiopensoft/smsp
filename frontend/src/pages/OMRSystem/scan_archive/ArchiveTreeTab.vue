@@ -211,6 +211,7 @@
       <template #actions>
         <div class="d-flex justify-end gap-2 w-100">
           <custom-btn type="cancel" variant="outlined" label="إلغاء" :click="() => (closeDialog = false)" />
+          <custom-btn v-if="(activeEnv?.quarantine_pending || 0) > 0" icon="mdi-alert-circle-outline" color="primary" variant="tonal" :label="`عرض المعزول (${activeEnv.quarantine_pending})`" :click="openEnvQuarantine" />
           <custom-btn icon="mdi-check-circle-outline" color="success" label="تأكيد الإغلاق" :disabled="!canCloseActiveEnv" :loading="closing" :click="confirmCloseEnvelope" />
         </div>
       </template>
@@ -232,7 +233,12 @@ const props = defineProps({
   expandMode: { type: String, default: 'gov' },
   expandTrigger: { type: Number, default: 0 },
 })
-const emit = defineEmits(['updated', 'clear-filter'])
+const emit = defineEmits(['updated', 'clear-filter', 'open-quarantine'])
+const openEnvQuarantine = () => {
+  const code = activeEnv.value?.envelope_code || ''
+  closeDialog.value = false
+  if (code) emit('open-quarantine', code)
+}
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
 const showSnack = (type, payload) => (instance?.appContext?.config?.globalProperties?.$snack || showAlert)(type, payload)
@@ -241,17 +247,7 @@ const onlyArchived = computed(() => props.expandMode === 'archived')
 const displayedGovernorates = computed(() => {
   if (!onlyArchived.value) return props.governorates
   return props.governorates
-    .map((g) => ({
-      ...g,
-      directorates: (g.directorates || [])
-        .map((d) => ({
-          ...d,
-          centers: (d.centers || [])
-            .map((c) => ({ ...c, envelopes: (c.envelopes || []).filter((e) => (e.archived_count || 0) > 0) }))
-            .filter((c) => c.envelopes.length > 0),
-        }))
-        .filter((d) => d.centers.length > 0),
-    }))
+    .map((g) => ({ ...g, directorates: (g.directorates || []).map((d) => ({ ...d, centers: (d.centers || []).map((c) => ({ ...c, envelopes: (c.envelopes || []).filter((e) => (e.archived_count || 0) > 0) })).filter((c) => c.envelopes.length > 0) })).filter((d) => d.centers.length > 0) }))
     .filter((g) => g.directorates.length > 0)
 })
 

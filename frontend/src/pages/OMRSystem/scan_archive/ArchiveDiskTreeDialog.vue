@@ -320,23 +320,20 @@ const switchMode = (m) => {
   reloadRoot()
 }
 
-const nodeIcon = (n) => {
-  if (n.type === 'dir') return isExpanded(n.key) ? 'mdi-folder-open' : 'mdi-folder'
-  return n.name.endsWith('.json') ? 'mdi-file-document-outline' : 'mdi-file-image-outline'
+const nodeIcon = (n) => (n.type === 'dir' ? (isExpanded(n.key) ? 'mdi-folder-open' : 'mdi-folder') : (n.name.endsWith('.json') ? 'mdi-file-document-outline' : 'mdi-file-image-outline'))
+const levelStyle = (n) => {
+  if (n.key.includes('_quarantine')) return ['warning', 'tone-warning']
+  if (n.key.includes('_raw_batches')) return ['blue-grey', 'tone-neutral']
+  if (n.name === 'raw') return ['success', 'tone-success']
+  if (/^\d{4}$/.test(n.name)) return ['indigo-darken-1', 'tone-indigo']
+  if (n.name.startsWith('exam_')) return ['deep-purple-darken-1', 'tone-purple']
+  if (n.name.startsWith('dir_')) return ['teal-darken-1', 'tone-teal']
+  if (n.name.startsWith('ctr_')) return ['cyan-darken-2', 'tone-cyan']
+  if (n.name.startsWith('env_')) return ['amber-darken-3', 'tone-amber']
+  return ['primary', 'tone-primary']
 }
-const nodeColor = (n) => {
-  if (n.type === 'file') return n.name.endsWith('.json') ? 'info' : 'blue-grey'
-  if (n.key.startsWith('_quarantine')) return 'warning'
-  if (n.key.startsWith('_raw_batches')) return 'blue-grey'
-  if (n.name === 'raw') return 'success'
-  return 'primary'
-}
-const labelToneClass = (n) => {
-  if (n.key.startsWith('_quarantine')) return 'tone-warning'
-  if (n.key.startsWith('_raw_batches')) return 'tone-neutral'
-  if (n.name === 'raw') return 'tone-success'
-  return 'tone-primary'
-}
+const nodeColor = (n) => (n.type === 'file' ? (n.name.endsWith('.json') ? 'info' : 'blue-grey') : levelStyle(n)[0])
+const labelToneClass = (n) => levelStyle(n)[1]
 const formatSize = (kb) => (kb >= 1024 ? `${(kb / 1024).toFixed(2)} MB` : `${kb} KB`)
 
 const copyPath = async () => {
@@ -365,7 +362,7 @@ const reloadRoot = async () => {
     summary.value = resp.data?.summary || {}
     if (viewMode.value === 'blueprint') {
       fullLoaded.value = true
-      expanded.value = new Set(nodes.value.filter((n) => n.type === 'dir' && n.depth <= 1).map((n) => n.key))
+      expanded.value = new Set(nodes.value.filter((n) => n.type === 'dir' && n.depth <= 2).map((n) => n.key))
     }
   } catch (err) {
     showAlert('errorData', { message: err?.response?.data?.message || 'تعذر قراءة هيكل المجلدات.' })
@@ -388,9 +385,14 @@ watch(() => [props.modelValue, props.examId], ([open]) => {
 .expand-slot { width: 18px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .tree-guide { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(var(--v-border-color), 0.25); }
 .label-pill { padding: 2px 10px; border-radius: 6px; white-space: nowrap; font-weight: 500; }
-.tone-primary { background: rgba(var(--v-theme-primary), 0.08); color: rgb(var(--v-theme-primary)); }
+.tone-primary { background: rgba(var(--v-theme-primary), 0.1); color: rgb(var(--v-theme-primary)); }
+.tone-indigo { background: rgba(57, 73, 171, 0.1); color: #283593; }
+.tone-purple { background: rgba(94, 53, 177, 0.1); color: #4527a0; }
+.tone-teal { background: rgba(0, 137, 123, 0.1); color: #00695c; }
+.tone-cyan { background: rgba(0, 151, 167, 0.1); color: #00838f; }
+.tone-amber { background: rgba(245, 158, 11, 0.14); color: #92400e; }
 .tone-warning { background: rgba(var(--v-theme-warning), 0.14); color: #9a5b00; }
-.tone-neutral { background: rgba(100, 116, 139, 0.12); color: #475569; }
+.tone-neutral { background: rgba(100, 116, 139, 0.12); color: #334155; }
 .tone-success { background: rgba(var(--v-theme-success), 0.12); color: #166534; }
 .size-tag { min-width: 68px; text-align: end; color: rgba(var(--v-theme-on-surface), 0.5); }
 </style>
