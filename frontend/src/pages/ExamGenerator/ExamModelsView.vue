@@ -142,15 +142,15 @@
               />
             </template>
 
-            <!-- Exam Selector (shown only after narrowing by subject/course so thousands of exams aren't loaded upfront) -->
+            <!-- Exam Selector (visible always, disabled & empty until subject/course is selected) -->
             <auto-list
-              v-if="canSelectExam"
               v-model="selectedExamId"
               name="Exam"
-              :param="examFilterParam"
+              :param="canSelectExam ? examFilterParam : { __skip: true }"
               placeholder="اختر الاختبار لعرض وإدارة نماذجه" :rules="[$required]"
               cols="3"
               :add="false"
+              :disabled="!canSelectExam"
             />
           </template>
 

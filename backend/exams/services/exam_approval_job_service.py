@@ -15,6 +15,7 @@ from exams.models.ExamApprovalJob import ExamApprovalJob
 from exams.models.ExamVersion import ExamVersion
 from exams.models.StudentExamRegistration import StudentExamRegistration
 from exams.services.exam_registration_service import get_eligible_students_queryset
+from exams.services.exam_registration_cleanup import fast_delete_exam_registrations
 from exams.services.fast_seating_copy_engine import stream_seat_students_for_exam
 
 logger = logging.getLogger("exams.approval_job")
@@ -228,17 +229,8 @@ def _update_job(job_id: int, **fields) -> None:
 
 
 def _cleanup_partial_registrations(exam_id: int) -> None:
-    """Fast SQL delete of partial unapproved registrations on failure."""
-    version_ids = list(ExamVersion.objects.filter(exam_id=exam_id, is_deleted=False).values_list("id", flat=True))
-    if not version_ids:
-        return
-    table = StudentExamRegistration._meta.db_table
-    with connection.cursor() as cur:
-        if connection.vendor == "postgresql":
-            cur.execute(f'DELETE FROM "{table}" WHERE "examVersion_id" = ANY(%s)', [version_ids])
-        else:
-            placeholders = ",".join(["%s"] * len(version_ids))
-            cur.execute(f'DELETE FROM "{table}" WHERE "examVersion_id" IN ({placeholders})', version_ids)
+    """Fast FK-safe SQL delete of partial unapproved registrations on failure."""
+    fast_delete_exam_registrations(exam_id)
 
 
 def execute_exam_approval_job(job_id: int) -> dict[str, Any]:

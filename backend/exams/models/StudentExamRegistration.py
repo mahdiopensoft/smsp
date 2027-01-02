@@ -68,6 +68,13 @@ class StudentExamRegistration(SoftDeleteModel):
 
     class Meta:
         unique_together = ('student', 'examVersion')
+        indexes = [
+            models.Index(
+                fields=['examVersion'],
+                condition=models.Q(is_deleted=False),
+                name='idx_reg_ver_active',
+            ),
+        ]
         verbose_name = _('تسجيل طالب في اختبار')
         verbose_name_plural = _('تسجيلات الطلاب في الاختبارات')
         

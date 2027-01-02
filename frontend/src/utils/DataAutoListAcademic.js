@@ -1161,6 +1161,9 @@ export default function DataAutoListAcademic(param) {
       icon: "file-document-edit-outline",
       method: async (p) => {
         const raw = (p !== undefined && p !== null) ? p : param;
+        if (raw && typeof raw === 'object' && raw.__skip) {
+          return [];
+        }
         const queryParams = {};
         if (raw) {
           if (typeof raw === 'object') {

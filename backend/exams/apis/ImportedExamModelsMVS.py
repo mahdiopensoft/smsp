@@ -375,11 +375,11 @@ class ImportedExamModelsMVS(AllMVS):
             subj_q = Q(subject=resolved_subject)
 
         qs = Exam.objects.filter(
+            Q(creation_mode="imported_models") | Q(is_approved=True),
             is_deleted=False,
-            creation_mode="imported_models",
             institution_type=institution_type,
             year_id=year_id,
-        ).filter(subj_q).select_related("subject", "school_subject", "year", "class_track").order_by("-created_at")
+        ).filter(subj_q).select_related("subject", "school_subject", "year", "class_track").order_by("-is_approved", "-created_at")
 
         if institution_type == "school" and class_track_id:
             qs = qs.filter(class_track_id=class_track_id)
@@ -616,6 +616,15 @@ class ImportedExamModelsMVS(AllMVS):
             expected_marks = float(expected_marks) if expected_marks not in (None, "", "null") else None
         except (ValueError, TypeError):
             expected_marks = None
+
+        from exams.services.ready_models_import_job_io import check_approved_exam_conflict
+        raw_ct = data.get("class_track") or data.get("class_track_id")
+        if (conflict := check_approved_exam_conflict(
+            institution_type=institution_type, year_id=int(year_id),
+            school_subject_id=school_sub_obj.id if school_sub_obj else None,
+            subject_id=subject_obj.id if subject_obj else None, class_track_id=int(raw_ct) if raw_ct else None,
+        )):
+            return Response(conflict, status=status.HTTP_409_CONFLICT)
 
         # Re-run Zero-Trust server-side validation gate strictly before writing ANY DB rows
         report = validate_and_audit_models(
@@ -970,8 +979,26 @@ class ImportedExamModelsMVS(AllMVS):
 
     @action(detail=True, methods=["post"], url_path=r"rollback-batch/(?P<batch_id>\d+)")
     def rollback_batch(self, request, pk=None, batch_id=None):
-        """Safely rolls back an entire imported batch (blocked during/after approval)."""
         from exams.services.import_batch_rollback_service import rollback_imported_models_batch
+        return Response(*rollback_imported_models_batch(int(pk), int(batch_id), user=request.user))
 
-        payload, status_code = rollback_imported_models_batch(int(pk), int(batch_id), user=request.user)
-        return Response(payload, status=status_code)
+    @action(detail=False, methods=["post"], url_path="start-commit-job")
+    def start_commit_job(self, request):
+        from exams.services.ready_models_import_job_service import start_ready_models_import_job
+        return Response(*start_ready_models_import_job(request.data, user=request.user, operation_mode="commit"))
+
+    @action(detail=True, methods=["post"], url_path="start-append-job")
+    def start_append_job(self, request, pk=None):
+        from exams.services.ready_models_import_job_service import start_ready_models_import_job
+        return Response(*start_ready_models_import_job(request.data, user=request.user, operation_mode="append", target_exam_id=int(pk)))
+
+    @action(detail=False, methods=["get"], url_path=r"import-job-status/(?P<job_id>\d+)")
+    def import_job_status(self, request, job_id=None):
+        from exams.services.ready_models_import_job_service import get_ready_import_job_status
+        return Response(*get_ready_import_job_status(int(job_id)))
+
+    @action(detail=False, methods=["get"], url_path="active-import-job")
+    def active_import_job(self, request):
+        from exams.services.ready_models_import_job_service import get_active_ready_import_job
+        raw_id = request.query_params.get("exam_id")
+        return Response(get_active_ready_import_job(user=request.user, target_exam_id=int(raw_id) if raw_id and str(raw_id).isdigit() else None))

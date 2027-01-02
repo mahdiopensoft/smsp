@@ -1,5 +1,6 @@
 <template>
   <div class="ready-models-import-panel">
+    <ReadyModelsImportJobBanner :job="activeImportJob" @dismiss="activeImportJob = null" />
     <v-row class="align-stretch">
       <!-- Right Sidebar: Exam Metadata & Upload Mode -->
       <v-col cols="12" md="4" lg="4">
@@ -250,26 +251,35 @@
                 </div>
               </v-col>
 
-              <!-- Notice when an Approved Ready-Made Exam already exists for same Year + Subject -->
-              <v-col v-if="existingApprovedMatches.length > 0 && existingDraftMatches.length === 0" cols="12" class="pt-3">
+              <!-- Hard Block when an Approved Exam already exists for same Year + Subject (+ Track) -->
+              <v-col v-if="hasApprovedExamBlock" cols="12" class="pt-3">
                 <v-alert
-                  type="info"
+                  type="error"
                   variant="tonal"
                   density="compact"
                   rounded="xl"
                   class="text-caption"
                 >
                   <div class="font-weight-black mb-1">
-                    تنبيه: يوجد اختبار معتمد مسبقاً لهذه المادة ({{ existingApprovedMatches[0].models_count }} نموذج)
+                    لا يمكن استيراد أو حفظ اختبار جديد: يوجد اختبار معتمد مسبقاً لهذه المادة ({{ existingApprovedMatches[0].models_count }} نموذج)
                   </div>
-                  <div class="text-medium-emphasis">
+                  <div class="text-medium-emphasis mb-2">
                     {{ existingApprovedMatches[0].title }} — الدرجة: {{ existingApprovedMatches[0].total_marks }} (معتمد ومجمّد)
                   </div>
+                  <custom-btn
+                    type="show"
+                    label="عرض الاختبار المعتمد"
+                    icon="mdi-open-in-new"
+                    color="error"
+                    variant="outlined"
+                    class="font-weight-bold"
+                    :click="() => $router.push({ path: '/exams-models', query: { examId: existingApprovedMatches[0].id } })"
+                  />
                 </v-alert>
               </v-col>
 
               <!-- Smart Duplicate-Exam Guard: detects existing draft Ready-Made exams for same Year + Subject -->
-              <v-col v-if="existingDraftMatches.length > 0" cols="12" class="pt-3">
+              <v-col v-if="existingDraftMatches.length > 0 && !hasApprovedExamBlock" cols="12" class="pt-3">
                 <v-alert
                   type="warning"
                   variant="tonal"
@@ -812,7 +822,8 @@
                 variant="text"
                 v-if="stagedModels.length"
                 class="font-weight-medium"
-                :click="clearQueue"
+                :disabled="isImportBusy"
+                :click="() => clearQueue(false)"
               />
               <custom-btn
                 type="show"
@@ -821,6 +832,7 @@
                 color="secondary"
                 variant="outlined"
                 class="font-weight-medium"
+                :disabled="isImportBusy"
                 :click="resetAll"
               />
               <span v-if="!stagedModels.length" class="text-caption text-medium-emphasis">
@@ -834,11 +846,11 @@
               </span>
               <custom-btn
                 type="add"
-                :label="activeAppendExamId ? `إضافة (${stagedModels.length}) نماذج للاختبار` : `حفظ (${stagedModels.length}) نماذج جاهزة`"
+                :label="activeImportJob?.is_active ? `جاري الحفظ (${activeImportJob.progress_percent || 0}%)` : (activeAppendExamId ? `إضافة (${stagedModels.length}) نماذج للاختبار` : `حفظ (${stagedModels.length}) نماذج جاهزة`)"
                 icon="mdi-content-save-check-outline"
                 color="primary"
                 class="font-weight-bold px-6"
-                :loading="committing"
+                :loading="committing || Boolean(activeImportJob?.is_active)"
                 :disabled="!canCommit"
                 :click="commitModels"
               />
@@ -1268,11 +1280,14 @@
 
 <script>
 import { examsService } from '@/services/examsService'
+import { readyModelsImportJobService } from '@/services/readyModelsImportJobService'
 import { cleanRelativePath, readDroppedEntries, triggerWebkitDirectoryInput } from '@/utils/directoryPicker'
 import settings from '../../../../settings'
+import ReadyModelsImportJobBanner from './ReadyModelsImportJobBanner.vue'
 
 export default {
   name: 'ReadyModelsImportPanel',
+  components: { ReadyModelsImportJobBanner },
   props: {
     appendExamId: {
       type: [String, Number],
@@ -1292,6 +1307,7 @@ export default {
       isDragOver: false,
       parsing: false,
       committing: false,
+      activeImportJob: null,
       downloadingTemplate: null,
 
       meta: {
@@ -1431,6 +1447,7 @@ export default {
         if (this.auditSummary.total_errors > 0) return 'يرجى معالجة الأخطاء الظاهرة في الجدول أولاً.'
         return ''
       }
+      if (this.hasApprovedExamBlock) return 'لا يمكن حفظ اختبار جديد لوجود اختبار معتمد ومجمّد مسبقاً لهذه المادة.'
       if (!this.meta.year && !this.hasRequiredSubject) return 'يرجى تحديد العام الدراسي والمادة الدراسية للحفظ.'
       if (!this.meta.year) return 'يرجى تحديد العام الدراسي للحفظ.'
       if (!this.hasRequiredSubject) return 'يرجى تحديد المادة الدراسية للحفظ.'
@@ -1582,10 +1599,18 @@ export default {
       return !!this.meta.subject
     },
 
+    hasApprovedExamBlock() {
+      return !this.activeAppendExamId && this.existingApprovedMatches.length > 0
+    },
+
+    isImportBusy() {
+      return Boolean(this.parsing || this.committing || this.activeImportJob?.is_active)
+    },
+
     canCommit() {
       return (
-        !this.parsing &&
-        !this.committing &&
+        !this.isImportBusy &&
+        !this.hasApprovedExamBlock &&
         this.stagedModels.length > 0 &&
         this.auditSummary.total_errors === 0 &&
         (this.activeAppendExamId ? true : Boolean(this.meta.year)) &&
@@ -1665,6 +1690,11 @@ export default {
     if (this.activeAppendExamId) {
       this.loadAppendExamDetails(this.activeAppendExamId)
     }
+    this.resumeActiveImportJob()
+  },
+
+  beforeUnmount() {
+    this.stopImportJobPolling()
   },
 
   methods: {
@@ -1867,7 +1897,11 @@ export default {
     },
 
     onDropzoneClick() {
-      if (this.parsing) return
+      if (this.isImportBusy) return
+      if (this.hasApprovedExamBlock) {
+        this.notify('لا يمكن استيراد اختبار جديد لوجود اختبار معتمد مسبقاً لهذه المادة.', 'error')
+        return
+      }
       if (this.uploadTab === 'folder') {
         this.triggerFolderPicker()
       } else {
@@ -1876,7 +1910,7 @@ export default {
     },
 
     triggerFolderPicker() {
-      if (this.parsing) return
+      if (this.isImportBusy || this.hasApprovedExamBlock) return
       // Use native <input type="file" webkitdirectory> directly: Chromium's
       // window.showDirectoryPicker() silently hides Windows folders whose names
       // begin with invisible BiDi marks (\u200f), such as Arabic-locale PAT folders.
@@ -1884,7 +1918,7 @@ export default {
     },
 
     triggerExcelPicker() {
-      if (this.parsing) return
+      if (this.isImportBusy || this.hasApprovedExamBlock) return
       if (this.$refs.excelInput) {
         this.$refs.excelInput.value = ''
         this.$refs.excelInput.click()
@@ -1958,6 +1992,10 @@ export default {
     },
 
     async processFiles(files, selectedSheetsOverride = null, isFolderUpload = false, customRelPaths = null) {
+      if (this.hasApprovedExamBlock) {
+        this.notify('لا يمكن استيراد اختبار جديد لوجود اختبار معتمد مسبقاً لهذه المادة.', 'error')
+        return
+      }
       this.parsing = true
       try {
         const fd = new FormData()
@@ -2263,11 +2301,13 @@ export default {
     },
 
     removeStagedModelByUid(uid) {
+      if (this.isImportBusy) return
       const idx = this.stagedModels.findIndex(m => m._uid === uid)
       if (idx >= 0) this.stagedModels.splice(idx, 1)
     },
 
-    clearQueue() {
+    clearQueue(force = false) {
+      if (!force && this.isImportBusy) return
       this.stagedModels = []
       this.stagedAuxiliaryAssets = []
       this.availableSheets = []
@@ -2290,7 +2330,8 @@ export default {
     },
 
     resetAll() {
-      this.clearQueue()
+      if (this.isImportBusy) return
+      this.clearQueue(true)
       this.lastSavedExam = null
       this.existingDraftMatches = []
       this.existingDbVersions = []
@@ -2319,6 +2360,74 @@ export default {
       this.notify('تم تصفير الشاشة بالكامل وجاهزة لرفع اختبار جديد.', 'info')
     },
 
+    stopImportJobPolling() {
+      if (this._importJobPollTimer) {
+        clearInterval(this._importJobPollTimer)
+        this._importJobPollTimer = null
+      }
+    },
+
+    startImportJobPolling(jobId) {
+      this.stopImportJobPolling()
+      this._importJobPollTimer = setInterval(() => this.pollImportJobStatus(jobId), 1000)
+    },
+
+    async resumeActiveImportJob() {
+      try {
+        const res = await readyModelsImportJobService.getActiveJob(this.activeAppendExamId || null)
+        if (res?.job?.is_active) {
+          this.activeImportJob = res.job
+          this.startImportJobPolling(res.job.id)
+        }
+      } catch (err) {
+        console.warn('Could not check active ready-models import job:', err)
+      }
+    },
+
+    async pollImportJobStatus(jobId) {
+      if (!jobId || this._importPollInFlight) return
+      this._importPollInFlight = true
+      try {
+        const res = await readyModelsImportJobService.getJobStatus(jobId)
+        const job = res?.job
+        if (!job) return
+        this.activeImportJob = job
+        if (!job.is_active) {
+          this.stopImportJobPolling()
+          if (job.status === 'completed') {
+            this.handleImportJobCompleted(job)
+          } else if (job.status === 'failed') {
+            this.notify(job.error_message || 'تعذر حفظ النماذج في الخلفية.', 'error')
+          }
+        }
+      } catch (err) {
+        console.warn('Failed polling ready-models import job:', err)
+      } finally {
+        this._importPollInFlight = false
+      }
+    },
+
+    handleImportJobCompleted(job) {
+      const r = job?.result || {}
+      const examId = r.exam_id || job.target_exam_id
+      const savedTitle = r.exam_title || job.exam_title || this.meta.title || 'الاختبار'
+      const savedCount = r.models_count || job.processed_models || 0
+      this.notify(r.message || job.stage_label || 'تم حفظ النماذج الجاهزة بنجاح.', 'success')
+      if (examId) {
+        this.lastSavedExam = { id: examId, title: savedTitle, count: savedCount }
+      }
+      this.clearQueue(true)
+      if (job.operation_mode === 'commit' && !this.activeAppendExamId) {
+        this.meta.subject = null
+        this.meta.semester_subject = null
+        this.meta.institute_subject = null
+        this.meta.title = ''
+        this.meta.total_marks = null
+        this.autoFilledTitle = false
+        this.autoFilledTotalMarks = false
+      }
+    },
+
     async commitModels(skipDuplicateCheck = false) {
       if (!this.canCommit) return
       if (!skipDuplicateCheck && !this.activeAppendExamId && this.existingDraftMatches.length > 0) {
@@ -2336,48 +2445,37 @@ export default {
           questions: m.questions,
         }))
 
-        if (this.activeAppendExamId) {
-          const targetId = this.activeAppendExamId
-          const savedTitle = this.meta.title || 'الاختبار'
-          const savedCount = cleanModels.length
-          const res = await examsService.appendReadyModels(targetId, {
-            import_mode: this.importMode,
-            shared_auxiliary_assets: this.stagedAuxiliaryAssets,
-            models: cleanModels,
-          })
-          this.notify(res.message || 'تمت إضافة النماذج بنجاح.', 'success')
-          this.lastSavedExam = { id: targetId, title: savedTitle, count: savedCount }
-          this.clearQueue()
-        } else {
-          const savedTitle = this.meta.title || 'الاختبار'
-          const savedCount = cleanModels.length
-          const res = await examsService.commitReadyModels({
-            institution_type: this.meta.institution_type,
-            year: this.meta.year,
-            class_track: this.meta.class_track,
-            subject: this.meta.subject,
-            semester_subject: this.meta.semester_subject,
-            institute_subject: this.meta.institute_subject,
-            title: this.meta.title,
-            total_marks: this.meta.total_marks || this.computedMarksFromFiles,
-            import_mode: this.importMode,
-            shared_auxiliary_assets: this.stagedAuxiliaryAssets,
-            models: cleanModels,
-          })
-          this.notify(res.message || 'تم حفظ النماذج الجاهزة بنجاح.', 'success')
-          this.lastSavedExam = { id: res.exam_id, title: savedTitle, count: savedCount }
-          this.clearQueue()
-          // Keep year/stage/class_track so user can immediately import the next subject for the same grade!
-          this.meta.subject = null
-          this.meta.semester_subject = null
-          this.meta.institute_subject = null
-          this.meta.title = ''
-          this.meta.total_marks = null
-          this.autoFilledTitle = false
-          this.autoFilledTotalMarks = false
+        const res = this.activeAppendExamId
+          ? await readyModelsImportJobService.startAppendJob(this.activeAppendExamId, {
+              import_mode: this.importMode,
+              shared_auxiliary_assets: this.stagedAuxiliaryAssets,
+              models: cleanModels,
+            })
+          : await readyModelsImportJobService.startCommitJob({
+              institution_type: this.meta.institution_type,
+              year: this.meta.year,
+              class_track: this.meta.class_track,
+              subject: this.meta.subject,
+              semester_subject: this.meta.semester_subject,
+              institute_subject: this.meta.institute_subject,
+              title: this.meta.title,
+              total_marks: this.meta.total_marks || this.computedMarksFromFiles,
+              import_mode: this.importMode,
+              shared_auxiliary_assets: this.stagedAuxiliaryAssets,
+              models: cleanModels,
+            })
+
+        if (res?.job) {
+          this.activeImportJob = res.job
+          this.notify(res.message || 'بدأت عملية حفظ النماذج في الخلفية.', 'info')
+          if (res.job.is_active) {
+            this.startImportJobPolling(res.job.id)
+          } else if (res.job.status === 'completed') {
+            this.handleImportJobCompleted(res.job)
+          }
         }
       } catch (err) {
-        const msg = err?.response?.data?.message || 'تعذر حفظ النماذج، يرجى مراجعة الأخطاء.'
+        const msg = err?.response?.data?.message || 'تعذر بدء حفظ النماذج، يرجى مراجعة الأخطاء.'
         this.notify(msg, 'error')
       } finally {
         this.committing = false

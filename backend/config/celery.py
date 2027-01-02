@@ -56,6 +56,7 @@ app_integration.conf.task_routes = {
     **(getattr(app_integration.conf, 'task_routes', None) or {}),
     'exams.run_direct_print_job': {'queue': PRINTING_QUEUE_NAME},
     'exams.run_exam_approval_job': {'queue': PRINTING_QUEUE_NAME},
+    'exams.run_ready_models_import_job': {'queue': PRINTING_QUEUE_NAME},
     'omr.run_grading_job': {'queue': GRADING_QUEUE_NAME},
 }
 app_integration.conf.task_create_missing_queues = True

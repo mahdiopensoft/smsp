@@ -25,7 +25,7 @@ class ExamArchiveMVS(AllMVS):
         'school_subject',
         'class_subject',
         'class_subject__school_subject',
-        'year', 
+        'year',
         'examSchedule',
         'examGenerationSetting',
         'governorate',
@@ -35,16 +35,7 @@ class ExamArchiveMVS(AllMVS):
         'class_track',
         'class_track__level',
         'approved_by',
-    ).prefetch_related(
-        'versions__question_orders',
-        'target_scopes__governorate',
-        'target_scopes__directorate',
-        'target_scopes__region',
-        'target_scopes__organization'
-    ).annotate(
-        annotated_students_count=Count('versions__registered_students', filter=Q(versions__registered_students__is_deleted=False), distinct=True),
-        annotated_versions_count=Count('versions', filter=Q(versions__is_deleted=False), distinct=True)
-    ).distinct().order_by('-created_at')
+    ).order_by('-created_at')
     
     serializer_class = ExamSerializer
     filterset_fields = {
@@ -198,7 +189,8 @@ class ExamArchiveMVS(AllMVS):
 
         if not params.get('sort_by'):
             qs = qs.order_by('-created_at')
-        return qs.distinct()
+        needs_distinct = any([college_id, dept_id, spec_id, sem_sub_id, stage_val is not None, class_track_id])
+        return qs.distinct() if needs_distinct else qs
 
     @action(detail=False, methods=['get'])
     def stats(self, request):
@@ -206,16 +198,22 @@ class ExamArchiveMVS(AllMVS):
         cm = request.query_params.get('creation_mode')
         exam_qs = Exam.objects.filter(is_deleted=False)
         ver_qs = ExamVersion.objects.filter(is_deleted=False)
-        reg_qs = StudentExamRegistration.objects.filter(is_deleted=False)
         if cm and cm != 'all':
             exam_qs = exam_qs.filter(creation_mode=cm)
             ver_qs = ver_qs.filter(exam__creation_mode=cm)
-            reg_qs = reg_qs.filter(examVersion__exam__creation_mode=cm)
+            ver_ids = list(ver_qs.values_list('id', flat=True))
+            reg_count = (
+                StudentExamRegistration.objects.filter(is_deleted=False, examVersion_id__in=ver_ids).count()
+                if ver_ids
+                else 0
+            )
+        else:
+            reg_count = StudentExamRegistration.objects.filter(is_deleted=False).count()
 
         return Response({
             "totalExams": exam_qs.count(),
             "totalModels": ver_qs.count(),
-            "registeredStudents": reg_qs.count(),
+            "registeredStudents": reg_count,
         })
 
     @action(detail=True, methods=['get'])
@@ -465,20 +463,22 @@ class ExamArchiveMVS(AllMVS):
             # Soft-delete envelopes since registrations are cleared
             ExamPrintEnvelope.objects.filter(exam=exam, is_deleted=False).update(is_deleted=True)
 
-            # Delete registrations
-            StudentExamRegistration.objects.filter(examVersion__exam=exam).delete()
+            # Fast FK-safe bulk SQL delete of registrations (handles 250k-500k rows in < 1s)
+            from exams.services.exam_registration_cleanup import fast_delete_exam_registrations
+            try:
+                fast_delete_exam_registrations(exam.id)
+            except ValueError as exc:
+                transaction.set_rollback(True)
+                return Response({"success": False, "message": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-            # Unfreeze keys
-            for v in exam.versions.filter(is_deleted=False):
-                if hasattr(v, 'unfreeze_key'):
-                    v.unfreeze_key()
-                elif v.key_status == v.KeyStatus.FROZEN:
-                    v.key_status = v.KeyStatus.DRAFT
-                    v.answer_key_snapshot = None
-                    v.answer_key_hash = None
-                    v.key_frozen_at = None
-                    v.key_frozen_by = None
-                    v.save(update_fields=['key_status', 'answer_key_snapshot', 'answer_key_hash', 'key_frozen_at', 'key_frozen_by'])
+            # Bulk unfreeze keys in a single SQL UPDATE
+            ExamVersion.objects.filter(exam=exam, is_deleted=False).update(
+                key_status=ExamVersion.KeyStatus.DRAFT,
+                answer_key_snapshot=None,
+                answer_key_hash=None,
+                key_frozen_at=None,
+                key_frozen_by=None,
+            )
 
         return Response({
             "success": True,

@@ -128,6 +128,17 @@ class ExamApprovalJobTestCase(TestCase):
         for i in range(1, len(regs)):
             self.assertNotEqual(regs[i].examVersion_id, regs[i - 1].examVersion_id)
 
+        # Fast unapprove must clear all registrations & unfreeze keys cleanly
+        r_unap = self.client.post(f"/api/exams/exam-archive/{self.exam.id}/unapprove/", {}, format="json")
+        self.assertEqual(r_unap.status_code, 200, r_unap.data)
+        self.exam.refresh_from_db()
+        self.v1.refresh_from_db()
+        self.v2.refresh_from_db()
+        self.assertFalse(self.exam.is_approved)
+        self.assertEqual(self.v1.key_status, ExamVersion.KeyStatus.DRAFT)
+        self.assertEqual(self.v2.key_status, ExamVersion.KeyStatus.DRAFT)
+        self.assertEqual(StudentExamRegistration.objects.filter(examVersion__exam=self.exam).count(), 0)
+
     def test_failure_rolls_back_partial_registrations_honestly(self):
         job = ExamApprovalJob.objects.create(
             reference_code=ExamApprovalJob.generate_reference_code(),

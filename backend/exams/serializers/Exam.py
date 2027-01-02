@@ -6,10 +6,13 @@ from exams.models.Exam import Exam
 class ExamListSerializer(serializers.ListSerializer):
     def to_representation(self, data):
         iterable = list(data.all() if hasattr(data, 'all') else data)
-        if 'print_status' in getattr(self.child, 'fields', {}) and iterable:
-            from exams.services.printing.print_status_service import build_exam_print_status_map
+        if iterable:
+            from exams.services.exam_list_prefetch_service import build_exam_list_batch_context
             exam_ids = [getattr(item, 'id', None) for item in iterable if getattr(item, 'id', None) is not None]
-            self.child.context['_print_status_map'] = build_exam_print_status_map(exam_ids)
+            include_print = 'print_status' in getattr(self.child, 'fields', {})
+            self.child.context.update(
+                build_exam_list_batch_context(exam_ids, include_print_status=include_print)
+            )
         return super().to_representation(iterable)
 
 
@@ -50,14 +53,23 @@ class ExamSerializer(DynamicFieldsModelSerializer):
         read_only_fields = ['id', 'created_at', 'is_deleted']
         list_serializer_class = ExamListSerializer
 
+    def _get_exam_target_scopes(self, obj):
+        scopes_map = self.context.get('_target_scopes_map')
+        if isinstance(scopes_map, dict) and obj.id in scopes_map:
+            return scopes_map[obj.id]
+        if hasattr(obj, 'target_scopes'):
+            return list(obj.target_scopes.filter(is_deleted=False))
+        return []
+
     def get_target_scopes_data(self, obj):
         from exams.serializers.ExamTargetScope import ExamTargetScopeSerializer
-        if hasattr(obj, 'target_scopes'):
-            return ExamTargetScopeSerializer(obj.target_scopes.filter(is_deleted=False), many=True).data
-        return []
+        return ExamTargetScopeSerializer(self._get_exam_target_scopes(obj), many=True).data
 
     def get_model_region_assignments_data(self, obj):
         from exams.serializers.ExamModelRegionAssignment import ExamModelRegionAssignmentSerializer
+        ra_map = self.context.get('_region_assign_map')
+        if isinstance(ra_map, dict) and obj.id in ra_map:
+            return ExamModelRegionAssignmentSerializer(ra_map[obj.id], many=True).data
         if hasattr(obj, 'model_region_assignments'):
             return ExamModelRegionAssignmentSerializer(obj.model_region_assignments.filter(is_deleted=False), many=True).data
         return []
@@ -77,6 +89,9 @@ class ExamSerializer(DynamicFieldsModelSerializer):
         return str(obj)
 
     def get_versions_count(self, obj):
+        v_map = self.context.get('_versions_count_map')
+        if isinstance(v_map, dict) and obj.id in v_map:
+            return v_map[obj.id]
         if hasattr(obj, 'annotated_versions_count'):
             return obj.annotated_versions_count
         if hasattr(obj, 'prefetched_versions_count'):
@@ -84,6 +99,9 @@ class ExamSerializer(DynamicFieldsModelSerializer):
         return obj.versions.filter(is_deleted=False).count()
 
     def get_questions_count(self, obj):
+        q_map = self.context.get('_questions_count_map')
+        if isinstance(q_map, dict) and obj.id in q_map:
+            return q_map[obj.id]
         if hasattr(obj, 'annotated_questions_count'):
             return obj.annotated_questions_count
         first_version = obj.versions.filter(is_deleted=False).first()
@@ -92,12 +110,18 @@ class ExamSerializer(DynamicFieldsModelSerializer):
         return 0
 
     def get_students_count(self, obj):
+        s_map = self.context.get('_students_count_map')
+        if isinstance(s_map, dict) and obj.id in s_map:
+            return s_map[obj.id]
         if hasattr(obj, 'annotated_students_count'):
             return obj.annotated_students_count
         from exams.models.StudentExamRegistration import StudentExamRegistration
         return StudentExamRegistration.objects.filter(examVersion__exam=obj, is_deleted=False).count()
 
     def get_versions_list(self, obj):
+        vl_map = self.context.get('_versions_list_map')
+        if isinstance(vl_map, dict) and obj.id in vl_map:
+            return vl_map[obj.id]
         return [
             {
                 "id": v.id,
@@ -124,6 +148,9 @@ class ExamSerializer(DynamicFieldsModelSerializer):
         return build_exam_print_status_map([obj.id]).get(obj.id)
 
     def get_active_distribution(self, obj):
+        dist_map = self.context.get('_active_dist_map')
+        if isinstance(dist_map, dict) and obj.id in dist_map:
+            return dist_map[obj.id]
         active_statuses = ['scheduled', 'dispatched', 'accessible', 'in_progress']
         dist = obj.distributions.filter(is_deleted=False, status__in=active_statuses).order_by('-created_at').first()
         if dist:
@@ -139,29 +166,27 @@ class ExamSerializer(DynamicFieldsModelSerializer):
     def get_governorate_name(self, obj):
         if obj.governorate:
             return getattr(obj.governorate, 'name_ar', None) or getattr(obj.governorate, 'name', None) or str(obj.governorate)
-        if hasattr(obj, 'target_scopes'):
-            gov_names = []
-            for ts in obj.target_scopes.filter(is_deleted=False):
-                if ts.governorate:
-                    name = getattr(ts.governorate, 'name_ar', None) or str(ts.governorate)
-                    if name and name not in gov_names:
-                        gov_names.append(name)
-            if gov_names:
-                return "، ".join(gov_names)
+        gov_names = []
+        for ts in self._get_exam_target_scopes(obj):
+            if ts.governorate:
+                name = getattr(ts.governorate, 'name_ar', None) or str(ts.governorate)
+                if name and name not in gov_names:
+                    gov_names.append(name)
+        if gov_names:
+            return "، ".join(gov_names)
         return "جميع المحافظات" if getattr(obj, 'target_scope_level', 'all') == 'all' else None
 
     def get_directorate_name(self, obj):
         if obj.directorate:
             return getattr(obj.directorate, 'name_ar', None) or getattr(obj.directorate, 'name', None) or str(obj.directorate)
-        if hasattr(obj, 'target_scopes'):
-            dir_names = []
-            for ts in obj.target_scopes.filter(is_deleted=False):
-                if ts.directorate:
-                    name = getattr(ts.directorate, 'name_ar', None) or str(ts.directorate)
-                    if name and name not in dir_names:
-                        dir_names.append(name)
-            if dir_names:
-                return "، ".join(dir_names)
+        dir_names = []
+        for ts in self._get_exam_target_scopes(obj):
+            if ts.directorate:
+                name = getattr(ts.directorate, 'name_ar', None) or str(ts.directorate)
+                if name and name not in dir_names:
+                    dir_names.append(name)
+        if dir_names:
+            return "، ".join(dir_names)
         return "كافة المديريات" if getattr(obj, 'target_scope_level', 'all') in ['all', 'governorate'] else None
 
     def get_stage_name(self, obj):
@@ -187,25 +212,24 @@ class ExamSerializer(DynamicFieldsModelSerializer):
                 "targets": []
             }
         targets = []
-        if hasattr(obj, 'target_scopes'):
-            for ts in obj.target_scopes.filter(is_deleted=False):
-                target_name = None
-                if ts.scope_level == 'country' and ts.country:
-                    target_name = getattr(ts.country, 'name_ar', str(ts.country))
-                elif ts.scope_level == 'governorate' and ts.governorate:
-                    target_name = getattr(ts.governorate, 'name_ar', str(ts.governorate))
-                elif ts.scope_level == 'directorate' and ts.directorate:
-                    target_name = getattr(ts.directorate, 'name_ar', str(ts.directorate))
-                elif ts.scope_level == 'region' and ts.region:
-                    target_name = getattr(ts.region, 'name_ar', str(ts.region))
-                elif ts.scope_level == 'school' and ts.organization:
-                    target_name = getattr(ts.organization, 'name_ar', str(ts.organization))
-                targets.append({
-                    "id": ts.id,
-                    "scope_level": ts.scope_level,
-                    "scope_level_display": ts.get_scope_level_display(),
-                    "name": target_name or '—'
-                })
+        for ts in self._get_exam_target_scopes(obj):
+            target_name = None
+            if ts.scope_level == 'country' and ts.country:
+                target_name = getattr(ts.country, 'name_ar', str(ts.country))
+            elif ts.scope_level == 'governorate' and ts.governorate:
+                target_name = getattr(ts.governorate, 'name_ar', str(ts.governorate))
+            elif ts.scope_level == 'directorate' and ts.directorate:
+                target_name = getattr(ts.directorate, 'name_ar', str(ts.directorate))
+            elif ts.scope_level == 'region' and ts.region:
+                target_name = getattr(ts.region, 'name_ar', str(ts.region))
+            elif ts.scope_level == 'school' and ts.organization:
+                target_name = getattr(ts.organization, 'name_ar', str(ts.organization))
+            targets.append({
+                "id": ts.id,
+                "scope_level": ts.scope_level,
+                "scope_level_display": ts.get_scope_level_display(),
+                "name": target_name or '—'
+            })
         return {
             "level": level,
             "level_display": obj.get_target_scope_level_display(),

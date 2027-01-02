@@ -61,3 +61,20 @@ def run_exam_approval_job_task(self, job_id: int) -> dict:
     logger.info("Celery worker started ExamApprovalJob id=%s (task_id=%s)", job_id, self.request.id)
     result = execute_exam_approval_job(job_id)
     return {"job_id": job_id, "task_id": self.request.id, "success": bool(result.get("success"))}
+
+
+@shared_task(
+    bind=True,
+    name="exams.run_ready_models_import_job",
+    acks_late=True,
+    reject_on_worker_lost=True,
+    soft_time_limit=7200,
+    time_limit=7500,
+)
+def run_ready_models_import_job_task(self, job_id: int) -> dict:
+    """Persist staged ready-made exam models and questions in Celery with live progress."""
+    from exams.services.ready_models_import_job_service import execute_ready_models_import_job
+
+    logger.info("Celery worker started ReadyModelsImportJob id=%s (task_id=%s)", job_id, self.request.id)
+    result = execute_ready_models_import_job(job_id)
+    return {"job_id": job_id, "task_id": self.request.id, "success": bool(result.get("success"))}
