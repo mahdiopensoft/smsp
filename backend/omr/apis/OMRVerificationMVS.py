@@ -256,147 +256,43 @@ class OMRVerificationMVS(AllMVS):
 
     @action(detail=False, methods=['get'], url_path='by-office')
     def by_office(self, request):
-        """
-        تجميع إحصائيات المطابقة والتحقق حسب مكاتب التربية والتعليم بالمحافظات (المستوى 30).
-        """
+        """تجميع إحصائيات المطابقة والتحقق حسب مكاتب المحافظات (SQL GROUP BY — آمن مع 250k+ طالب)."""
+        from omr.services.hierarchy_aggregation_service import aggregate_by_office
+
         search = request.query_params.get('search', '').strip()
         office_id = request.query_params.get('office_id') or request.query_params.get('office')
         off_ids = [int(x) for x in str(office_id).split(',') if x.strip().isdigit()] if (office_id and office_id != 'all') else []
         subj_filter = request.query_params.get('subject') or request.query_params.get('subject_id')
-
-        offices = CoreOrg.objects.filter(company_level=30, is_deleted=False).order_by('branch_no', 'id')
-        if off_ids:
-            offices = offices.filter(id__in=off_ids)
-        if search:
-            offices = offices.filter(name_ar__icontains=search)
-
-        results = []
-        for off in offices:
-            child_dirs = CoreOrg.objects.filter(company_level=40, fk_parent_organization=off.id, is_deleted=False)
-            child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization__in=child_dirs.values_list('id', flat=True), is_deleted=False)
-            school_names = list(child_schools.values_list('name_ar', flat=True))
-            dir_names = list(child_dirs.values_list('name_ar', flat=True))
-            clean_dir_names = [d.replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip() for d in dir_names]
-
-            regs = StudentExamRegistration.objects.filter(is_deleted=False, examVersion__exam__is_deleted=False).filter(
-                Q(student_profile__organization__name_ar__in=school_names) |
-                Q(student_profile__directorate__name_ar__in=clean_dir_names) |
-                Q(student_profile__directorate__name_ar__in=dir_names)
-            )
-            if subj_filter and subj_filter != 'all':
-                if str(subj_filter).isdigit():
-                    regs = regs.filter(examVersion__exam__subject_id=int(subj_filter))
-                else:
-                    regs = regs.filter(Q(examVersion__exam__subject__name_ar__icontains=subj_filter) | Q(examVersion__exam__subject__name_en__icontains=subj_filter))
-
-            tot = regs.count()
-            printed = regs.filter(is_printed=True).count()
-            exams_cnt = regs.values('examVersion__exam_id').distinct().count()
-            subjs = [s for s in regs.values_list('examVersion__exam__subject__name_ar', flat=True).distinct() if s]
-
-            subs = Submission.objects.filter(is_deleted=False, registration__in=regs)
-            scanned_reg_ids = set(subs.values_list('registration_id', flat=True).distinct())
-            scanned = len(scanned_reg_ids)
-            completed = subs.filter(status=Submission.Status.COMPLETED).values('registration_id').distinct().count()
-            needs_review = subs.filter(status=Submission.Status.NEEDS_REVIEW).values('registration_id').distinct().count()
-            failed_scan = subs.filter(status=Submission.Status.FAILED).values('registration_id').distinct().count()
-            missing = regs.filter(is_printed=True).exclude(id__in=scanned_reg_ids).count()
-            absent = max(0, tot - scanned)
-
-            results.append({
-                "id": off.id,
-                "office_name": off.name_ar,
-                "governorate_name": off.name_ar.replace('مكتب التربية والتعليم - ', ''),
-                "directorates_count": child_dirs.count(),
-                "schools_count": child_schools.count(),
-                "exams_count": exams_cnt,
-                "subjects": subjs,
-                "subject_name": subjs[0] if len(subjs) == 1 else (", ".join(subjs[:2]) + ("..." if len(subjs) > 2 else "") if subjs else "—"),
-                "total_students": tot,
-                "printed_count": printed,
-                "scanned_count": scanned,
-                "completed_count": completed,
-                "missing_count": missing,
-                "needs_review_count": needs_review,
-                "failed_scan_count": failed_scan,
-                "absent_count": absent,
-                "completion_rate": round((scanned / max(1, tot)) * 100, 1) if tot > 0 else 0.0,
-            })
-
+        results = aggregate_by_office(
+            CoreOrg=CoreOrg,
+            search=search,
+            off_ids=off_ids,
+            subj_filter=subj_filter,
+            resolve_subject_fn=None,
+            include_verification=True,
+        )
         return Response({"success": True, "count": len(results), "results": results})
 
     @action(detail=False, methods=['get'], url_path='by-directorate')
     def by_directorate(self, request):
-        """
-        تجميع إحصائيات المطابقة والتحقق حسب إدارات التربية والتعليم بالمديريات (المستوى 40).
-        """
+        """تجميع إحصائيات المطابقة والتحقق حسب المديريات (SQL GROUP BY — آمن مع 250k+ طالب)."""
+        from omr.services.hierarchy_aggregation_service import aggregate_by_directorate
+
         search = request.query_params.get('search', '').strip()
         office_id = request.query_params.get('office_id') or request.query_params.get('office')
         off_ids = [int(x) for x in str(office_id).split(',') if x.strip().isdigit()] if (office_id and office_id != 'all') else []
         dir_id = request.query_params.get('directorate_id') or request.query_params.get('directorate')
         dir_ids = [int(x) for x in str(dir_id).split(',') if x.strip().isdigit()] if (dir_id and dir_id != 'all') else []
         subj_filter = request.query_params.get('subject') or request.query_params.get('subject_id')
-
-        dirs_qs = CoreOrg.objects.filter(company_level=40, is_deleted=False)
-        if off_ids:
-            dirs_qs = dirs_qs.filter(fk_parent_organization_id__in=off_ids)
-        if dir_ids:
-            dirs_qs = dirs_qs.filter(id__in=dir_ids)
-        if search:
-            dirs_qs = dirs_qs.filter(name_ar__icontains=search)
-
-        results = []
-        for d in dirs_qs.order_by('branch_no', 'id'):
-            child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization=d.id, is_deleted=False)
-            school_names = list(child_schools.values_list('name_ar', flat=True))
-            clean_dir_name = d.name_ar.replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip()
-
-            regs = StudentExamRegistration.objects.filter(is_deleted=False, examVersion__exam__is_deleted=False).filter(
-                Q(student_profile__organization__name_ar__in=school_names) |
-                (
-                    Q(student_profile__organization__isnull=True) & (
-                        Q(student_profile__directorate__name_ar__icontains=clean_dir_name) |
-                        Q(student_profile__directorate__name_ar__icontains=d.name_ar)
-                    )
-                )
-            )
-            if subj_filter and subj_filter != 'all':
-                if str(subj_filter).isdigit():
-                    regs = regs.filter(examVersion__exam__subject_id=int(subj_filter))
-                else:
-                    regs = regs.filter(Q(examVersion__exam__subject__name_ar__icontains=subj_filter) | Q(examVersion__exam__subject__name_en__icontains=subj_filter))
-
-            tot = regs.count()
-            printed = regs.filter(is_printed=True).count()
-            exams_cnt = regs.values('examVersion__exam_id').distinct().count()
-            subjs = [s for s in regs.values_list('examVersion__exam__subject__name_ar', flat=True).distinct() if s]
-
-            subs = Submission.objects.filter(is_deleted=False, registration__in=regs)
-            scanned_reg_ids = set(subs.values_list('registration_id', flat=True).distinct())
-            scanned = len(scanned_reg_ids)
-            completed = subs.filter(status=Submission.Status.COMPLETED).values('registration_id').distinct().count()
-            missing = regs.filter(is_printed=True).exclude(id__in=scanned_reg_ids).count()
-            absent = max(0, tot - scanned)
-
-            results.append({
-                "id": d.id,
-                "name": clean_dir_name,
-                "full_name": d.name_ar,
-                "office_id": d.fk_parent_organization_id,
-                "office_name": d.fk_parent_organization.name_ar if d.fk_parent_organization else "—",
-                "schools_count": child_schools.count(),
-                "exams_count": exams_cnt,
-                "subjects": subjs,
-                "subject_name": subjs[0] if len(subjs) == 1 else (", ".join(subjs[:2]) + ("..." if len(subjs) > 2 else "") if subjs else "—"),
-                "total_students": tot,
-                "printed_count": printed,
-                "scanned_count": scanned,
-                "completed_count": completed,
-                "missing_count": missing,
-                "absent_count": absent,
-                "completion_rate": round((scanned / max(1, tot)) * 100, 1) if tot > 0 else 0.0,
-            })
-
+        results = aggregate_by_directorate(
+            CoreOrg=CoreOrg,
+            search=search,
+            off_ids=off_ids,
+            dir_ids=dir_ids,
+            subj_filter=subj_filter,
+            resolve_subject_fn=None,
+            include_verification=True,
+        )
         return Response({"success": True, "count": len(results), "results": results})
 
     @action(detail=False, methods=['get'], url_path='by-school')

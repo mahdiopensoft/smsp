@@ -7,7 +7,7 @@
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <div class="d-flex align-center justify-space-between mb-4 pb-3 border-b flex-wrap gap-2">
-      <span class="text-caption text-medium-emphasis">مقاس A4 قياسي معتمد عالي الدقة 300 DPI</span>
+      <span class="text-caption text-medium-emphasis">مقاس {{ previewPaperLabel }} قياسي معتمد عالي الدقة 300 DPI</span>
       <div class="d-flex align-center gap-2 flex-wrap">
         <custom-btn
           type="show"
@@ -29,8 +29,8 @@
         />
         <custom-btn
           type="show"
-          label="بدء التصحيح بهذا القالب"
-          icon="mdi-scanner"
+          label="الانتقال للتصحيح الآلي"
+          icon="mdi-play-circle-outline"
           color="primary"
           variant="flat"
           class="font-weight-bold"
@@ -67,16 +67,16 @@
             :row-spacing="templateData?.questions?.layout?.row_spacing_mm || 5.4"
           />
 
-          <!-- Mode 2: Yemeni Ministry Student Answer Sheet (A5 Compact) -->
+          <!-- Mode 2: Unified Official Answer Sheet (School AR/EN, University, Institute) -->
           <YemeniMinistrySheet
-            v-else-if="isYemeni && displayMode === 'compact_a5'"
+            v-else
             layout-mode="compact_a5"
-            :republic-name="templateData?.header?.institution_name?.split('—')[0]?.trim() || 'الجمهورية اليمنية'"
-            :ministry-name="templateData?.header?.institution_name?.split('—')[1]?.trim() || 'وزارة التربية والتعليم'"
-            :sector-name="templateData?.header?.sub_title || 'قطاع المناهج والتوجيه — لجان الاختبارات'"
-            :exam-stage-title="templateData?.header?.exam_stage_title || 'اختبار الشهادة الثانوية العامة (القسم العلمي)'"
-            :exam-subject="templateData?.header?.exam_name || template?.name || 'القرآن الكريم'"
-            :exam-year="templateData?.metadata?.academic_year || '1444هـ — 2022-2023م'"
+            :republic-name="templateData?.header?.institution_name?.split('—')[0]?.trim() || activeProfile.defaults.institution_name.split('—')[0]?.trim()"
+            :ministry-name="templateData?.header?.institution_name?.split('—')[1]?.trim() || activeProfile.defaults.institution_name.split('—')[1]?.trim() || ''"
+            :sector-name="templateData?.header?.sub_title || activeProfile.defaults.sub_title"
+            :exam-stage-title="templateData?.header?.exam_stage_title || activeProfile.defaults.exam_stage_title"
+            :exam-subject="templateData?.header?.exam_name || template?.name || activeProfile.defaults.exam_name"
+            :exam-year="templateData?.metadata?.academic_year || activeProfile.defaults.academic_year"
             :student-name="templateData?.header?.student_name || 'عمرو عبدالباسط عبدالله قائد الزمر'"
             :seat-number="templateData?.header?.seat_number || '418485'"
             :serial-number="templateData?.header?.serial_number || '148'"
@@ -91,11 +91,11 @@
             :emblem-type="templateData?.header?.emblem_type || activeProfile.defaultEmblem || 'republic_eagle'"
             :custom-logo="previewEmblemLogo"
             :show-emblem="templateData?.header?.show_emblem !== false"
-            :center-name="templateData?.header?.center_name || 'سالم قطن — معين'"
-            :center-code="templateData?.header?.center_code || '164'"
+            :center-name="templateData?.header?.center_name || activeProfile.defaults.center_name"
+            :center-code="templateData?.header?.center_code || activeProfile.defaults.center_code"
             :envelope-no="templateData?.header?.envelope_no || '2'"
-            :governorate="templateData?.header?.governorate || 'أمانة العاصمة'"
-            :directorate="templateData?.header?.directorate || 'معين'"
+            :governorate="templateData?.header?.governorate || activeProfile.defaults.governorate"
+            :directorate="templateData?.header?.directorate || activeProfile.defaults.directorate"
             :barcode-value="templateData?.barcode?.value || '41848501164148'"
             :qr-value="templateData?.qr?.value || 'YE-MOE-1444-418485-SUB1'"
             :instruction1="templateData?.instructions?.rule1"
@@ -103,32 +103,15 @@
             :instruction3="templateData?.instructions?.rule3"
             :instruction4="templateData?.instructions?.rule4"
             :instruction-correct-label="templateData?.instructions?.correct_label"
-            :total-questions="templateData?.questions?.metadata?.num_questions || template?.total_mcq || 50"
+            :total-questions="effectiveQuestionsCount"
             :sections="templateData?.questions?.sections"
             :columns-count="templateData?.questions?.layout?.columns_count || 4"
             :row-spacing="templateData?.questions?.layout?.row_spacing_mm || 5.4"
             :bubble-radius="templateData?.questions?.layout?.bubble_radius_mm || 2.1"
-            :mcq-bubble-type="templateData?.questions?.layout?.bubble_type || 'numbers'"
-            :tf-bubble-type="templateData?.questions?.layout?.tf_bubble_type || 'arabic'"
+            :question-direction="effectiveDirection"
+            :mcq-bubble-type="templateData?.questions?.layout?.bubble_type || (effectiveDirection === 'ltr' ? 'letters' : 'numbers')"
+            :tf-bubble-type="templateData?.questions?.layout?.tf_bubble_type || (effectiveDirection === 'ltr' ? 'english' : 'arabic')"
             :choices-count="templateData?.questions?.layout?.choices_count || 4"
-          />
-
-          <!-- Mode 3: Standard University / General Multigraphics Sheet -->
-          <OmrSheetMultigraphics
-            v-else
-            :total-questions="template?.total_mcq || templateData?.questions?.metadata?.num_questions || 180"
-            :questions-per-column="templateData?.questions?.layout?.questions_per_column || Math.ceil((template?.total_mcq || 180) / (templateData?.questions?.layout?.columns_count || 4))"
-            :total-columns="templateData?.questions?.layout?.columns_count || templateData?.metadata?.columns_count || 4"
-            :choices-per-question="templateData?.questions?.layout?.choices_count || templateData?.metadata?.choices_count || 4"
-            :primary-color="templateData?.header?.primary_color || '#e6007e'"
-            :emblem-type="templateData?.header?.emblem_type || activeProfile.defaultEmblem || 'university_seal'"
-            :custom-logo="previewEmblemLogo"
-            :show-emblem="templateData?.header?.show_emblem !== false"
-            :institution-name="templateData?.header?.institution_name || template?.name || 'نموذج اختبار معياري'"
-            :sub-title="templateData?.header?.sub_title || template?.description || 'ورقة إجابة التصحيح الضوئي الآلي'"
-            :exam-name="templateData?.header?.exam_name || template?.name"
-            :bubble-type="templateData?.questions?.layout?.bubble_type || 'numbers'"
-            :layout-direction="templateData?.questions?.layout?.layout_direction || 'rtl'"
           />
         </div>
       </div>
@@ -151,9 +134,6 @@ const emit = defineEmits<{
   (e: 'scan', templateId: number | string): void
 }>()
 
-const OmrSheetMultigraphics = defineAsyncComponent(() =>
-  import('@/components/omr_templates/OmrSheetMultigraphics.vue')
-)
 const YemeniMinistrySheet = defineAsyncComponent(() =>
   import('@/components/omr_templates/YemeniMinistrySheet.vue')
 )
@@ -181,18 +161,40 @@ const previewEmblemLogo = computed<string>(() => {
   return h.custom_logo || ''
 })
 
+const effectiveDirection = computed<'rtl' | 'ltr'>(() => {
+  const td = templateData.value || {}
+  const dir = String(td?.questions?.layout?.layout_direction || '').toLowerCase()
+  if (dir === 'ltr' || dir === 'rtl') return dir
+  const name = String(props.template?.name || '').toLowerCase()
+  if (td.source_type === 'external_calibrated' || name.includes('ltr') || name.includes('english') || name.includes('إنجليز')) return 'ltr'
+  return activeProfile.value.defaultDirection || 'rtl'
+})
+
+const effectiveQuestionsCount = computed(() => {
+  const td = templateData.value || {}
+  const fromMeta = Number(td?.questions?.metadata?.num_questions || 0)
+  const fromMcqList = Array.isArray(td?.mcq_questions) ? td.mcq_questions.length : 0
+  const fromProp = Number(props.template?.total_mcq || td?.total_mcq || 0)
+  return fromMeta || fromMcqList || fromProp || 50
+})
+
 const isYemeni = computed(() => {
   const t = props.template
   if (!t) return false
+  const td = templateData.value || {}
+  if (td.source_type === 'external_calibrated') return false
+  const dir = String(td?.questions?.layout?.layout_direction || '').toLowerCase()
+  if (dir === 'ltr') return false
   const name = t.name || ''
-  const tId = t.template_id || templateData.value?.template_id || ''
-  return (
-    name.includes('وزارة التربية') ||
-    name.includes('الثانوية') ||
-    tId === 'YEMEN_MINISTRY_50' ||
-    t.total_mcq === 50 ||
-    templateData.value?.questions?.metadata?.num_questions === 50
-  )
+  const tId = t.template_id || td?.template_id || ''
+  return name.includes('وزارة التربية') || name.includes('الثانوية') || tId === 'YEMEN_MINISTRY_50' || td.display_mode === 'compact_a5' || td.display_mode === 'audit_a4'
+})
+
+const previewPaperLabel = computed(() => {
+  if (isYemeni.value && displayMode.value === 'compact_a5') return 'A5'
+  const raw = String(templateData.value?.paper_size || templateData.value?.paper?.size || '').toUpperCase()
+  if (raw === 'A5' || raw === 'A3' || raw === 'A4') return raw
+  return 'A4'
 })
 
 const previewWrapperStyle = computed(() => {

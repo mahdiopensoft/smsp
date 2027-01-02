@@ -13,7 +13,7 @@
     <div v-if="governorates.length > 0" class="rounded-lg border pa-3 mb-3 bg-blue-lighten-5 d-flex align-center justify-space-between flex-wrap gap-2">
       <div class="text-caption d-flex align-center flex-wrap gap-2">
         <strong>المسار الرسمي على السيرفر:</strong>
-        <code class="font-mono px-1">omr_archive/{السنة}/exam_{ID}/gov_{G}/dir_{D}/ctr_{C}/env_{CODE}/raw/</code>
+        <code dir="ltr" style="unicode-bidi: isolate;" class="font-mono px-1">omr_archive/{السنة}/exam_{ID}/gov_{G}/dir_{D}/ctr_{C}/env_{CODE}/raw/</code>
         <v-chip v-if="onlyArchived" size="x-small" color="success" variant="tonal" label class="font-weight-medium" closable @click:close="$emit('clear-filter')">
           عرض المؤرشف فعلياً فقط
         </v-chip>

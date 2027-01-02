@@ -6,13 +6,15 @@
         getData,
         headers,
         delItem: 'api/templates-engine/',
-        editItem: (item: any) => $emit('edit', item),
+        editItem: false,
       }"
       :customLoading="isLoading"
       :del_con="() => false"
+      :showSelect="false"
+      :hasInfo="false"
       :canSelectDelete="false"
       :actionList="(item) => [
-        { title_ar: 'بدء التصحيح الضوئي بهذا القالب', title_en: 'Start Scan', click: () => $emit('scan', item.id) },
+        { title_ar: 'الانتقال للتصحيح الآلي', title_en: 'Open Archive Grading', click: () => $emit('scan', item.id) },
         { title_ar: 'معاينة الورقة', title_en: 'Preview Sheet', click: () => $emit('preview', item) },
         { title_ar: 'تعديل القالب', title_en: 'Edit Template', click: () => $emit('edit', item) },
         { title_ar: 'طباعة القالب', title_en: 'Print Template', click: () => $emit('print', item) },

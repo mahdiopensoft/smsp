@@ -123,7 +123,7 @@
             color="warning"
             variant="tonal"
             density="comfortable"
-            @click="$router.push(`/omr-human-review?exam=${examId}`)"
+            @click="$router.push(`/omr-archive-review?exam=${examId}`)"
           >
             المراجعة والتدقيق
           </v-btn>

@@ -376,7 +376,7 @@
               variant="flat"
               block
               :loading="loadingPreview"
-              :disabled="loadingSave"
+              :disabled="loadingSave || !singleFile"
               :click="() => runCalibration(false)"
             />
 
@@ -388,7 +388,7 @@
               variant="tonal"
               block
               :loading="loadingSave"
-              :disabled="loadingPreview || !form.name.trim()"
+              :disabled="loadingPreview || !form.name.trim() || !singleFile"
               :click="() => runCalibration(true)"
             />
           </div>

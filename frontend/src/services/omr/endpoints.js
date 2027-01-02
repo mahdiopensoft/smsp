@@ -146,6 +146,7 @@ export const omrTelemetryAPI = {
 
 // ── 6. شاشة سجل الدرجات والترحيل لنظام الكنترول ──
 export const gradebookAPI = {
+  getScopeOptions: (params, config = {}) => api.get('/api/omr/gradebook/scope-options/', { params, skipInterceptor: true, ...config }),
   list: (params, config = {}) => api.get('/api/omr/gradebook/', { params, skipInterceptor: true, ...config }),
   getByOffice: (params, config = {}) => api.get('/api/omr/gradebook/by-office/', { params, skipInterceptor: true, ...config }),
   getBySchool: (params, config = {}) => api.get('/api/omr/gradebook/by-school/', { params, skipInterceptor: true, ...config }),

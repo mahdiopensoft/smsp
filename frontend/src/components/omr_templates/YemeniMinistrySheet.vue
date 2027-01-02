@@ -414,41 +414,41 @@ const activeTfChoices = computed(() => {
 function createMcqColumn(id: string, title: string, startQ: number, endQ: number, colX: number): ColumnDef {
   const choices = activeMcqChoices.value
   const n = choices.length
-  const qNumX = 23.5
+  const isLtr = props.questionDirection === 'ltr'
+  const qNumX = isLtr ? 2.5 : 23.5
   const totalQuestions = endQ - startQ + 1
 
   // Distribute choices inside column width (26mm wide)
-  // In RTL: choice[0] is closest to qNumX (on the right)
-  // choice[n-1] is on the far left
+  // RTL: choice[0] closest to qNumX (right) -> choice[n-1] (left)
+  // LTR: Q on far left (2.5), choice[0] closest to Q -> choice[n-1] (far right)
   const choicePositions: ChoicePos[] = []
   
   if (n === 4) {
-    const xs = [19.0, 13.5, 8.0, 2.5]
+    const xs = isLtr ? [7.0, 12.5, 18.0, 23.5] : [19.0, 13.5, 8.0, 2.5]
     for (let i = 0; i < 4; i++) {
       choicePositions.push({ choice: choices[i], label: choices[i], x: xs[i] })
     }
   } else if (n === 5) {
-    const xs = [20.0, 15.5, 11.0, 6.5, 2.0]
+    const xs = isLtr ? [6.0, 10.5, 15.0, 19.5, 24.0] : [20.0, 15.5, 11.0, 6.5, 2.0]
     for (let i = 0; i < 5; i++) {
       choicePositions.push({ choice: choices[i], label: choices[i], x: xs[i] })
     }
   } else if (n === 3) {
-    const xs = [18.0, 11.0, 4.0]
+    const xs = isLtr ? [8.0, 15.0, 22.0] : [18.0, 11.0, 4.0]
     for (let i = 0; i < 3; i++) {
       choicePositions.push({ choice: choices[i], label: choices[i], x: xs[i] })
     }
   } else {
     const step = 18.0 / (n || 1)
     for (let i = 0; i < n; i++) {
-      const x = Math.round((qNumX - 4.5 - i * step) * 10) / 10
-      choicePositions.push({ choice: choices[i], label: choices[i], x })
+      const rawX = isLtr ? (qNumX + 4.5 + i * step) : (qNumX - 4.5 - i * step)
+      choicePositions.push({ choice: choices[i], label: choices[i], x: Math.round(rawX * 10) / 10 })
     }
   }
 
-  // Headers visually ordered left-to-right:
-  // Far left is choicePositions[n-1], down to choicePositions[0], then 'س'/'Q' at qNumX
-  const headers = [...choicePositions].reverse().map(cp => ({ label: cp.label, x: cp.x }))
-  headers.push({ label: isEnglishSubject.value ? 'Q' : 'س', x: qNumX })
+  const headers = isLtr
+    ? [{ label: isEnglishSubject.value ? 'Q' : 'س', x: qNumX }, ...choicePositions.map(cp => ({ label: cp.label, x: cp.x }))]
+    : [...[...choicePositions].reverse().map(cp => ({ label: cp.label, x: cp.x })), { label: isEnglishSubject.value ? 'Q' : 'س', x: qNumX }]
 
   return {
     id,
@@ -466,21 +466,21 @@ function createMcqColumn(id: string, title: string, startQ: number, endQ: number
 
 function createTfColumn(id: string, title: string, startQ: number, endQ: number, colX: number): ColumnDef {
   const tf = activeTfChoices.value
-  const qNumX = 19.0
+  const isLtr = props.questionDirection === 'ltr'
+  const qNumX = isLtr ? 2.5 : 19.0
+  const trueX = isLtr ? 10.0 : 11.5
+  const falseX = isLtr ? 18.0 : 3.5
   const totalQuestions = endQ - startQ + 1
 
-  // Choice 0 (True) on right at x=11.5
-  // Choice 1 (False) on left at x=3.5
   const choicePositions: ChoicePos[] = [
-    { choice: tf.keys[0], label: tf.labels[tf.keys[0]], x: 11.5 },
-    { choice: tf.keys[1], label: tf.labels[tf.keys[1]], x: 3.5 },
+    { choice: tf.keys[0], label: tf.labels[tf.keys[0]], x: trueX },
+    { choice: tf.keys[1], label: tf.labels[tf.keys[1]], x: falseX },
   ]
 
-  const headers = [
-    { label: tf.headerLabels[0], x: 3.5 },  // Left: False
-    { label: tf.headerLabels[1], x: 11.5 }, // Right: True
-    { label: isEnglishSubject.value ? 'Q' : 'س', x: qNumX },
-  ]
+  const qLbl = isEnglishSubject.value ? 'Q' : 'س'
+  const headers = isLtr
+    ? [{ label: qLbl, x: qNumX }, { label: tf.headerLabels[1], x: trueX }, { label: tf.headerLabels[0], x: falseX }]
+    : [{ label: tf.headerLabels[0], x: falseX }, { label: tf.headerLabels[1], x: trueX }, { label: qLbl, x: qNumX }]
 
   return {
     id,
@@ -744,42 +744,30 @@ const columnsConfig = computed<ColumnDef[]>(() => {
     ]
   }
 
-  if (total <= 40) {
-    // Up to 40 questions: 4 columns
+  if (total <= 40 || total >= 60) {
+    const isLtr = props.questionDirection === 'ltr'
     const perCol = Math.ceil(total / 4)
-    const c1 = perCol
-    const c2 = Math.min(total, perCol * 2)
-    const c3 = Math.min(total, perCol * 3)
-    return [
-      createMcqColumn('col-4', `س${c3 + 1} إلى س${total}`, c3 + 1, total, 12),
-      createMcqColumn('col-3', `س${c2 + 1} إلى س${c3}`, c2 + 1, c3, 42),
-      createTfColumn('col-2', `س${c1 + 1} إلى س${c2}`, c1 + 1, c2, 72),
-      createTfColumn('col-1', `س1 إلى س${c1}`, 1, c1, 102),
+    const [c1, c2, c3] = [perCol, Math.min(total, perCol * 2), Math.min(total, perCol * 3)]
+    const xs = isLtr ? [12, 42, 72, 102] : [102, 72, 42, 12]
+    const cols = [
+      createTfColumn('col-1', `س1 إلى س${c1}`, 1, c1, xs[0]),
+      createTfColumn('col-2', `س${c1 + 1} إلى س${c2}`, c1 + 1, c2, xs[1]),
+      createMcqColumn('col-3', `س${c2 + 1} إلى س${c3}`, c2 + 1, c3, xs[2]),
+      createMcqColumn('col-4', `س${c3 + 1} إلى س${total}`, c3 + 1, total, xs[3]),
     ]
+    return isLtr ? cols : cols.reverse()
   }
 
   if (total === 50) {
-    // 50-question layout (Yemeni Ministry Standard: 20 TF + 30 MCQ)
-    return [
-      createMcqColumn('col-4', 'س36 إلى س50', 36, 50, 12),
-      createMcqColumn('col-3', 'س21 إلى س35', 21, 35, 42),
-      createTfColumn('col-2', 'س11 إلى س20', 11, 20, 72),
-      createTfColumn('col-1', 'س1 إلى س10', 1, 10, 102),
+    const isLtr = props.questionDirection === 'ltr'
+    const xs = isLtr ? [12, 42, 72, 102] : [102, 72, 42, 12]
+    const cols = [
+      createTfColumn('col-1', 'س1 إلى س10', 1, 10, xs[0]),
+      createTfColumn('col-2', 'س11 إلى س20', 11, 20, xs[1]),
+      createMcqColumn('col-3', 'س21 إلى س35', 21, 35, xs[2]),
+      createMcqColumn('col-4', 'س36 إلى س50', 36, 50, xs[3]),
     ]
-  }
-
-  if (total >= 60) {
-    // 60-question layout
-    const perCol = Math.ceil(total / 4)
-    const c1 = perCol
-    const c2 = Math.min(total, perCol * 2)
-    const c3 = Math.min(total, perCol * 3)
-    return [
-      createMcqColumn('col-4', `س${c3 + 1} إلى س${total}`, c3 + 1, total, 12),
-      createMcqColumn('col-3', `س${c2 + 1} إلى س${c3}`, c2 + 1, c3, 42),
-      createTfColumn('col-2', `س${c1 + 1} إلى س${c2}`, c1 + 1, c2, 72),
-      createTfColumn('col-1', `س1 إلى س${c1}`, 1, c1, 102),
-    ]
+    return isLtr ? cols : cols.reverse()
   }
 
   // Fallback for any other count

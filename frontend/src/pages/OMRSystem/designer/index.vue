@@ -40,7 +40,7 @@
             size="x-small"
             :color="pageMode === 'library' ? 'primary' : 'grey-darken-1'"
             :variant="pageMode === 'library' ? 'flat' : 'tonal'"
-            class="ms-2 font-weight-bold unified-tab-badge"
+            class="ms-2 font-weight-medium unified-tab-badge"
           >
             {{ savedTemplatesList.length }}
           </v-chip>
@@ -48,39 +48,27 @@
 
         <v-tab value="designer" class="font-weight-black py-3 rounded-lg">
           <v-icon start size="20">mdi-tune-vertical</v-icon>
-          مصمم القوالب والهندسة المعيارية
+          مصمم القوالب
           <v-chip
             v-if="savedDbId"
             size="x-small"
             color="success"
             variant="tonal"
-            class="ms-2 font-weight-bold unified-tab-badge"
+            class="ms-2 font-weight-medium unified-tab-badge edit-name-chip"
+            :title="config.template_name"
           >
             <v-icon start size="12">mdi-pencil-outline</v-icon>
-            تعديل: {{ config.template_name }}
+            <span class="chip-ellipsis">{{ config.template_name }}</span>
           </v-chip>
           <v-chip
             v-else
             size="x-small"
             color="primary"
             variant="tonal"
-            class="ms-2 font-weight-bold unified-tab-badge"
+            class="ms-2 font-weight-medium unified-tab-badge"
           >
             <v-icon start size="12">mdi-plus-circle-outline</v-icon>
             إنشاء قالب
-          </v-chip>
-        </v-tab>
-
-        <v-tab value="scoring_settings" class="font-weight-black py-3 rounded-lg">
-          <v-icon start size="20">mdi-brain</v-icon>
-          إعدادات وسياسات الذكاء الاصطناعي والتصحيح
-          <v-chip
-            size="x-small"
-            color="indigo"
-            variant="tonal"
-            class="ms-2 font-weight-bold unified-tab-badge"
-          >
-            شامل
           </v-chip>
         </v-tab>
 
@@ -89,9 +77,9 @@
           معايرة ورقة وزارة خارجية
           <v-chip
             size="x-small"
-            color="deep-purple"
+            color="secondary"
             variant="tonal"
-            class="ms-2 font-weight-bold unified-tab-badge"
+            class="ms-2 font-weight-medium unified-tab-badge"
           >
             الوزارة
           </v-chip>
@@ -137,10 +125,6 @@
               </v-tab>
               <v-tab value="questions" class="font-weight-bold">الأسئلة</v-tab>
               <v-tab value="codes" class="font-weight-bold">الباركود</v-tab>
-              <v-tab value="detection" class="font-weight-bold">
-                <v-icon start size="16">mdi-brain</v-icon>
-                الذكاء الاصطناعي والسياسات
-              </v-tab>
             </v-tabs>
 
             <v-window v-model="designerTab">
@@ -156,9 +140,6 @@
               <v-window-item value="codes">
                 <CodesSettings :config="config" />
               </v-window-item>
-              <v-window-item value="detection">
-                <DetectionSettings :config="config" />
-              </v-window-item>
             </v-window>
           </v-card>
         </v-col>
@@ -170,12 +151,7 @@
       </v-row>
     </div>
 
-    <!-- ── TAB 3: UNIFIED STANDALONE SCORING POLICIES SCREEN ──────── -->
-    <div v-else-if="pageMode === 'scoring_settings'">
-      <OMRScoringPolicyView />
-    </div>
-
-    <!-- ── TAB 4: EXTERNAL MINISTRY SHEET CALIBRATOR ─────────────── -->
+    <!-- ── TAB 3: EXTERNAL MINISTRY SHEET CALIBRATOR ─────────────── -->
     <div v-else-if="pageMode === 'external_calibrator'">
       <ExternalSheetCalibratorPanel @saved="handleExternalTemplateSaved" />
     </div>
@@ -255,8 +231,6 @@ import PageLayoutSettings from './panels/PageLayoutSettings.vue'
 import StudentCardSettings from './panels/StudentCardSettings.vue'
 import SectionsManager from './panels/SectionsManager.vue'
 import CodesSettings from './panels/CodesSettings.vue'
-import DetectionSettings from './panels/DetectionSettings.vue'
-import OMRScoringPolicyView from '../OMRScoringPolicyView.vue'
 import ExternalSheetCalibratorPanel from '../components/ExternalSheetCalibratorPanel.vue'
 
 const router = useRouter()
@@ -304,19 +278,14 @@ function loadTemplateForEditing(t: any) {
   notify(`تم تحميل القالب «${t.name}» في المصمم بنجاح`)
 }
 
-function loadTemplateForEditingKeepMode(t: any) {
-  loadSavedTemplateState(t)
-  notify(`تم تحميل سياسات وإعدادات «${t.name}» بنجاح`)
-}
-
 function openPreviewModal(t: any) {
   previewingTemplate.value = t
   showPreviewModal.value = true
 }
 
-function goToScannerWithTemplate(id: number | string) {
+function goToScannerWithTemplate() {
   showPreviewModal.value = false
-  router.push({ path: '/omr-scanner', query: { template_id: id } })
+  router.push({ path: '/omr-archive-grading' })
 }
 
 function duplicateTemplate(t: any) {
@@ -383,16 +352,9 @@ const goToPrintForExam = () => {
 
 const goToScannerForExam = () => {
   if (linkedExam.value?.id) {
-    router.push({
-      path: '/omr-scanner',
-      query: {
-        exam_id: linkedExam.value.id,
-        exam_code: linkedExam.value.uniqueCode,
-        exam_title: linkedExam.value.title,
-      },
-    })
+    router.push({ path: '/omr-archive-grading', query: { exam: String(linkedExam.value.id) } })
   } else {
-    router.push('/omr-scanner')
+    router.push('/omr-archive-grading')
   }
 }
 
@@ -403,15 +365,13 @@ onMounted(() => {
   }
   const qMode = String(route.query.mode || route.query.tab || '').toLowerCase()
   if (['scoring', 'settings', 'ai', 'scoring_settings', 'policies'].includes(qMode)) {
-    pageMode.value = 'scoring_settings'
+    router.replace({ path: '/omr-scoring-policy' })
   } else if (['external', 'calibrator', 'external_calibrator', 'ministry'].includes(qMode)) {
     pageMode.value = 'external_calibrator'
   } else if (['designer', 'builder', 'create', 'new'].includes(qMode)) {
     pageMode.value = 'designer'
   } else if (qMode === 'library') {
     pageMode.value = 'library'
-  } else if (route.path.includes('omr-settings')) {
-    pageMode.value = 'scoring_settings'
   }
 })
 
@@ -459,5 +419,17 @@ watch(
   border-radius: 6px !important;
   font-size: 11px !important;
   font-weight: 700 !important;
+}
+
+.edit-name-chip {
+  max-width: 170px;
+}
+
+.chip-ellipsis {
+  display: inline-block;
+  max-width: 135px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

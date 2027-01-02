@@ -1104,24 +1104,22 @@ class TemplateBuilderService:
             is_tf = c_def["type"] == "true_false"
             
             if is_tf:
+                tx, fx = (10.0, 18.0) if is_ltr else (11.5, 3.5)
                 sec_tf = c_def.get("choices")
-                if sec_tf and len(sec_tf) == 2:
-                    c_positions = [(sec_tf[0], 11.5), (sec_tf[1], 3.5)]
-                else:
-                    c_positions = [(tf_choices[0], 11.5), (tf_choices[1], 3.5)]
+                c_positions = [(sec_tf[0], tx), (sec_tf[1], fx)] if (sec_tf and len(sec_tf) == 2) else [(tf_choices[0], tx), (tf_choices[1], fx)]
             else:
                 sec_mcq = c_def.get("choices")
                 active_mcq = sec_mcq if (sec_mcq and len(sec_mcq) >= 2) else mcq_choices
                 n_ch = len(active_mcq)
                 if n_ch == 4:
-                    xs = [19.0, 13.5, 8.0, 2.5]
+                    xs = [7.0, 12.5, 18.0, 23.5] if is_ltr else [19.0, 13.5, 8.0, 2.5]
                 elif n_ch == 5:
-                    xs = [20.0, 15.5, 11.0, 6.5, 2.0]
+                    xs = [6.0, 10.5, 15.0, 19.5, 24.0] if is_ltr else [20.0, 15.5, 11.0, 6.5, 2.0]
                 elif n_ch == 3:
-                    xs = [18.0, 11.0, 4.0]
+                    xs = [8.0, 15.0, 22.0] if is_ltr else [18.0, 11.0, 4.0]
                 else:
                     step = 18.0 / max(1, n_ch)
-                    xs = [round(23.5 - 4.5 - i * step, 1) for i in range(n_ch)]
+                    xs = [round((2.5 + 4.5 + i * step) if is_ltr else (23.5 - 4.5 - i * step), 1) for i in range(n_ch)]
                 c_positions = [(active_mcq[i], xs[i]) for i in range(n_ch)]
 
             start_q = c_def["start_q"]

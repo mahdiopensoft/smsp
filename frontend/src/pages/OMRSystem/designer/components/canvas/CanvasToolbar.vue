@@ -90,9 +90,6 @@
         <v-btn value="compact_a5" size="small" class="font-weight-bold" prepend-icon="mdi-file-outline">
           ورقة إجابة الطالب (A5 للاختبار)
         </v-btn>
-        <v-btn value="university_180" size="small" class="font-weight-bold" prepend-icon="mdi-school-outline">
-          نموذج الجامعات (180 سؤال)
-        </v-btn>
       </v-btn-toggle>
     </div>
 
@@ -142,13 +139,13 @@ defineProps<{
   zoomMode: 'fit' | 'actual' | 'custom'
   zoomLevel: number
   currentZoomDisplay: number
-  presentationMode: 'audit_a4' | 'compact_a5' | 'university_180'
+  presentationMode: 'audit_a4' | 'compact_a5'
   hasSimulatedAnswers: boolean
 }>()
 
 defineEmits<{
   (e: 'update:zoomMode', val: 'fit' | 'actual' | 'custom'): void
-  (e: 'update:presentationMode', val: 'audit_a4' | 'compact_a5' | 'university_180'): void
+  (e: 'update:presentationMode', val: 'audit_a4' | 'compact_a5'): void
   (e: 'zoom-in'): void
   (e: 'zoom-out'): void
   (e: 'reset-zoom'): void

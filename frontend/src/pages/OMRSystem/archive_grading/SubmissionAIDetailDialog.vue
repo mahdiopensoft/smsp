@@ -138,7 +138,7 @@
         <span class="text-caption text-medium-emphasis">تم التحليل الآلي عبر محرك الذكاء الاصطناعي</span>
         <div class="d-flex gap-2">
           <custom-btn type="cancel" variant="outlined" label="إغلاق" :click="() => $emit('update:modelValue', false)" />
-          <v-btn v-if="stats.review > 0" color="warning" variant="flat" prepend-icon="mdi-eye-outline" density="comfortable" @click="$router.push(`/omr-human-review?exam=${data?.exam_id || ''}`)">
+          <v-btn v-if="stats.review > 0" color="warning" variant="flat" prepend-icon="mdi-eye-outline" density="comfortable" @click="$router.push(`/omr-archive-review?exam=${data?.exam_id || ''}`)">
             الانتقال للمراجعة البشرية
           </v-btn>
         </div>
@@ -277,9 +277,11 @@ const onTableQuery = async (req) => {
   return tableItems.value
 }
 watch([qFilter, search], () => { page.value = 1 })
+const isEnglishSheet = computed(() => questions.value.some((q) => ['T', 'F', 'A', 'B', 'C', 'D', 'E'].includes(String(q?.marked_choice || '').trim().toUpperCase())))
 const displayCorrect = (q) => {
   const c = String(q?.correct_choice || '').trim().toUpperCase()
   if (!c) return '—'
+  if (isEnglishSheet.value) return q?.is_true_false ? ({ A: 'T', B: 'F', T: 'T', F: 'F', 'صح': 'T', 'خطأ': 'F', '1': 'T', '2': 'F' }[c] || q.correct_choice) : ({ '1': 'A', '2': 'B', '3': 'C', '4': 'D', '5': 'E' }[c] || c)
   if (q?.is_true_false) return ({ A: 'صح', B: 'خطأ', T: 'صح', F: 'خطأ', TRUE: 'صح', FALSE: 'خطأ', '1': 'صح', '2': 'خطأ' }[c] || q.correct_choice)
   return ({ A: '1', B: '2', C: '3', D: '4', E: '5' }[c] || q.correct_choice)
 }

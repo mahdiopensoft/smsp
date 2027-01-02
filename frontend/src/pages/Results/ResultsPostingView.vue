@@ -58,6 +58,21 @@
             <span class="cell-value font-mono">{{ readiness.total_registered }}</span>
           </div>
           <div class="readiness-cell">
+            <span class="cell-label">لم تُسحب أوراقهم</span>
+            <span class="cell-value font-mono" :class="(readiness.unscanned_students_count || 0) > 0 ? 'text-error' : ''">
+              {{ readiness.unscanned_students_count || 0 }}
+            </span>
+            <span v-if="(readiness.unscanned_envelopes_count || 0) > 0" class="text-caption text-medium-emphasis">
+              {{ readiness.unscanned_envelopes_count }} مظروف
+            </span>
+          </div>
+          <div class="readiness-cell">
+            <span class="cell-label">لم تُصحّح</span>
+            <span class="cell-value font-mono" :class="(readiness.ungraded_submissions_count || 0) > 0 ? 'text-warning' : ''">
+              {{ readiness.ungraded_submissions_count || 0 }}
+            </span>
+          </div>
+          <div class="readiness-cell">
             <span class="cell-label">أوراق مصححة</span>
             <span class="cell-value font-mono">{{ readiness.completed_submissions }}</span>
           </div>
@@ -71,6 +86,15 @@
             </span>
           </div>
           <div class="readiness-cell">
+            <span class="cell-label">غير مرحّلة</span>
+            <span
+              class="cell-value font-mono"
+              :class="(readiness.not_dispatched_count || 0) > 0 ? 'text-warning' : ''"
+            >
+              {{ readiness.not_dispatched_count || 0 }}
+            </span>
+          </div>
+          <div class="readiness-cell">
             <span class="cell-label">غير مربوطة</span>
             <span
               class="cell-value font-mono"
@@ -80,7 +104,7 @@
             </span>
           </div>
           <div class="readiness-cell">
-            <span class="cell-label">الغياب المتوقع</span>
+            <span class="cell-label">الغياب الحقيقي</span>
             <span class="cell-value font-mono">{{ readiness.absent_expected_count }}</span>
           </div>
           <div class="readiness-cell">
@@ -108,10 +132,10 @@
           type="warning"
           variant="tonal"
           density="compact"
-          class="mt-3 rounded-lg"
+          class="mt-3 rounded-lg blocker-alert"
         >
-          <div class="text-body-2 font-weight-medium mb-1">متطلبات يجب استيفاؤها قبل الرصد:</div>
-          <ul class="ps-4 mb-0 text-caption">
+          <div class="text-body-2 font-weight-medium mb-1 blocker-alert-title">متطلبات يجب استيفاؤها قبل الرصد:</div>
+          <ul class="ps-4 mb-0 text-caption blocker-alert-list">
             <li v-for="(b, idx) in readiness.blockers" :key="idx">{{ b }}</li>
           </ul>
         </v-alert>
@@ -157,14 +181,14 @@
               {{ item.subject_status_display }}
             </v-chip>
           </template>
-          <template v-else-if="key === 'is_pass'">
+          <template v-else-if="key === 'is_pass_label'">
             <v-chip
               size="x-small"
               variant="tonal"
               :color="item.is_pass ? 'success' : 'error'"
               class="font-weight-medium"
             >
-              {{ item.is_pass ? 'ناجح' : 'راسب' }}
+              {{ item.is_pass_label }}
             </v-chip>
           </template>
           <template v-else-if="key === 'lifecycle_status_display'">
@@ -211,7 +235,7 @@ export default {
         { title: 'المقالي', key: 'raw_essay_score', sortable: true, align: 'center', width: '90px' },
         { title: 'الدرجة المرصودة', key: 'final_grade', sortable: true, align: 'center', width: '135px' },
         { title: 'حالة المادة', key: 'subject_status_display', sortable: false, align: 'center', width: '115px' },
-        { title: 'النتيجة', key: 'is_pass', sortable: true, align: 'center', width: '95px' },
+        { title: 'النتيجة', key: 'is_pass_label', sortable: false, align: 'center', width: '95px' },
         { title: 'حالة الاعتماد', key: 'lifecycle_status_display', sortable: false, align: 'center', width: '135px' },
       ]
     },
@@ -281,8 +305,15 @@ export default {
         distribution_plan_id: this.appliedPlanId,
         include_absent: this.includeAbsent,
       })
-      this.items = res?.data || resultsService.emptyPage()
-      return res
+      const rawPage = res?.data || resultsService.emptyPage()
+      this.items = {
+        ...rawPage,
+        results: (rawPage.results || []).map((row) => ({
+          ...row,
+          is_pass_label: row.is_pass ? 'ناجح' : 'راسب',
+        })),
+      }
+      return { ...res, data: this.items }
     },
   },
 }
@@ -321,7 +352,16 @@ export default {
 
 .cell-label {
   font-size: 0.72rem;
-  color: rgba(var(--v-theme-on-surface), 0.62);
+  color: rgba(var(--v-theme-on-surface), 0.76);
+}
+
+.blocker-alert {
+  border-inline-start: 4px solid rgb(var(--v-theme-warning));
+}
+
+.blocker-alert-title,
+.blocker-alert-list {
+  color: rgba(var(--v-theme-on-surface), 0.92);
 }
 
 .cell-value {

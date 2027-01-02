@@ -36,9 +36,24 @@
           <span class="text-medium-emphasis">المركز الامتحاني:</span>
           <strong>{{ centerMeta.center_name }}</strong>
         </div>
-        <div class="d-flex justify-space-between">
-          <span class="text-medium-emphasis">المظاريف المعتمدة حالياً:</span>
-          <strong class="font-mono text-primary">{{ centerMeta.approved_count }} / {{ centerMeta.total_count }}</strong>
+        <div class="d-flex justify-space-between mb-1">
+          <span class="text-medium-emphasis">إجمالي مظاريف المركز:</span>
+          <strong class="font-mono text-primary">{{ centerMeta.total_count }} مظروف (سيُعتمد {{ centerMeta.pending_count ?? (centerMeta.total_count - centerMeta.approved_count) }})</strong>
+        </div>
+        <div v-if="centerMeta.completed_count !== undefined" class="d-flex justify-space-between mb-2">
+          <span class="text-medium-emphasis">إجمالي الأوراق:</span>
+          <span class="font-mono">
+            <span class="text-success font-weight-medium">{{ centerMeta.completed_count }} مكتمل</span>
+            <span class="mx-1">·</span>
+            <span class="text-warning font-weight-medium">{{ centerMeta.needs_review_count }} مراجعة</span>
+            <span class="mx-1">·</span>
+            <span :class="(centerMeta.failed_count || 0) > 0 ? 'text-error font-weight-medium' : 'text-disabled'">{{ centerMeta.failed_count || 0 }} فشل</span>
+          </span>
+        </div>
+        <div v-if="(centerMeta.envelope_codes || []).length" class="d-flex flex-wrap gap-1 pt-1 border-t">
+          <v-chip v-for="code in centerMeta.envelope_codes" :key="code" size="x-small" color="primary" variant="tonal" class="font-mono font-weight-medium">
+            {{ code }}
+          </v-chip>
         </div>
       </div>
 
@@ -106,7 +121,7 @@ const dialogTitle = computed(() =>
 )
 const confirmLabel = computed(() =>
   props.mode === 'center'
-    ? 'أقرّ بأن جميع مظاريف هذا المركز معتمدة وأوافق على تأكيد اعتماد المركز وإحالته للمراجعة والتدقيق.'
+    ? 'أقرّ بمراجعة جميع مظاريف هذا المركز وأوافق على اعتماد المركز بالكامل وإحالته للمراجعة والتدقيق.'
     : 'أقرّ بمراجعة نتائج هذا المظروف وأوافق على اعتماده وإقفال إعادة التصحيح.'
 )
 

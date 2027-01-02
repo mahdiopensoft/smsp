@@ -45,6 +45,14 @@
         <template v-else-if="key === 'actions_col'">
           <div class="d-flex align-center justify-center gap-1">
             <custom-btn
+              type="show"
+              variant="tonal"
+              color="primary"
+              icon="mdi-printer-outline"
+              label="إيصال"
+              :click="() => $emit('print-receipt', item)"
+            />
+            <custom-btn
               v-if="item.status === 'DISPATCHED'"
               type="cancel"
               variant="tonal"
@@ -69,7 +77,7 @@ const props = defineProps({
   rows: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
 })
-defineEmits(['rollback-batch'])
+defineEmits(['rollback-batch', 'print-receipt'])
 
 const search = ref('')
 const page = ref(1)

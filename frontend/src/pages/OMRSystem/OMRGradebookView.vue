@@ -4,8 +4,8 @@
       <v-row dense class="align-center">
         <auto-list v-model="filterGov" name="ExamHubGovernorate" :objects="govObjects" label="المحافظة" cols="3" :add="false" :loading="loadingExams" @update:model-value="onGovChange" />
         <auto-list v-model="filterDir" name="ExamHubDirectorate" :objects="dirObjects" label="المديرية" cols="3" :add="false" :loading="loadingExams" @update:model-value="onDirChange" />
-        <auto-list v-model="filterCenter" name="ExamHubCenter" :objects="centerObjects" label="المركز الامتحاني" cols="3" :add="false" :loading="loadingCenters" />
-        <auto-list v-model="selectedExamId" name="ExamHubModel" icon="file-document-outline" :objects="examObjects" label="الاختبار *" cols="3" :add="false" :loading="loadingExams" @update:model-value="onExamChange" />
+        <auto-list v-model="filterCenter" name="ExamHubCenter" :objects="centerObjects" label="المركز الامتحاني" cols="3" :add="false" :loading="loadingExams" @update:model-value="onCenterChange" />
+        <auto-list v-model="selectedExamId" name="ExamHubModel" icon="file-document-outline" :objects="examObjects" label="الاختبار *" cols="3" :add="false" :loading="loadingExams" />
         <v-col cols="12" class="d-flex align-center gap-2 pt-1">
           <custom-btn type="filter" label="فلترة" color="primary" class="font-weight-bold" :click="applyFilters" />
           <custom-btn icon="filter-off" label="الغاء فلترة" variant="tonal" color="error" class="font-weight-bold" :click="resetFilters" />
@@ -13,7 +13,7 @@
       </v-row>
     </filter-fields>
 
-    <v-alert v-if="!loadingExams && exams.length === 0" type="info" variant="tonal" density="compact" class="mb-4 rounded-lg">
+    <v-alert v-if="!loadingExams && !hasAnyApproved" type="info" variant="tonal" density="compact" class="mb-4 rounded-lg">
       <div class="d-flex align-center justify-space-between flex-wrap gap-2">
         <span>لا توجد اختبارات أو مراكز معتمدة بالكامل للرصد بعد — لا يظهر أي اختبار هنا إلا بعد اعتماد أوراق ومظاريف المركز ثم «اعتماد المركز للرصد» من شاشة المراجعة والتدقيق.</span>
         <custom-btn type="show" variant="tonal" color="primary" icon="mdi-arrow-left" label="الانتقال للمراجعة والتدقيق" :click="() => router.push('/omr-archive-review')" />
@@ -41,7 +41,7 @@
       <div class="main-card border-0 rounded-2xl overflow-hidden">
         <div class="px-4 pt-3 pb-2 d-flex align-center justify-space-between flex-wrap gap-2 border-b">
           <v-tabs v-model="activeTab" color="primary" density="compact">
-            <v-tab value="centers">جاهزية المراكز والترحيل ({{ approvedCenters.length }})</v-tab>
+            <v-tab value="centers">جاهزية المراكز والترحيل ({{ visibleCenters.length }})</v-tab>
             <v-tab value="roster">كشف درجات الطلاب ({{ rosterStats.registered_count ?? centersSummary.approved_registered ?? 0 }})</v-tab>
             <v-tab value="receipts">إيصالات الترحيل ({{ receiptRows.length }})</v-tab>
           </v-tabs>
@@ -58,6 +58,12 @@
           </div>
         </div>
 
+        <v-alert v-if="activeTab === 'centers' && approvedCenters.length > 0 && visibleCenters.length === 0" type="info" variant="tonal" density="compact" class="ma-4 rounded-lg">
+          <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+            <span>يوجد <strong>{{ approvedCenters.length }}</strong> مركز معتمد في هذا الاختبار، لكن فلاتر المحافظة/المديرية الحالية تخفيه.</span>
+            <custom-btn icon="filter-off" variant="tonal" color="primary" label="عرض كل المراكز المعتمدة" :click="resetFilters" />
+          </div>
+        </v-alert>
         <GradebookCentersTab
           v-if="activeTab === 'centers'"
           :rows="visibleCenters"
@@ -76,14 +82,13 @@
           @clear-center="clearRosterCenter"
           @stats-loaded="(s) => (rosterStats = s || {})"
           @dispatch-selected="askDispatchSelected"
-          @export="exportCsv"
-          @print="printSheet"
         />
         <GradebookReceiptsTab
           v-else-if="activeTab === 'receipts'"
           :rows="receiptRows"
           :loading="loadingReceipts"
           @rollback-batch="askRollbackBatch"
+          @print-receipt="printReceipt"
         />
       </div>
     </template>
@@ -123,14 +128,13 @@
 <script setup>
 import { computed, getCurrentInstance, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import api from '@/services/omr/client.js'
 import { gradebookAPI } from '@/services/omr/endpoints'
 import ArchiveStatsStrip from './scan_archive/ArchiveStatsStrip.vue'
 import GradebookCentersTab from './gradebook/GradebookCentersTab.vue'
 import GradebookRosterTab from './gradebook/GradebookRosterTab.vue'
 import GradebookReceiptsTab from './gradebook/GradebookReceiptsTab.vue'
 import GradebookPsychometricsDialog from './gradebook/GradebookPsychometricsDialog.vue'
-import { openPrintableGradebook } from './gradebook/printGradebookSheet'
+import { openPrintableDispatchReceipt } from './gradebook/printGradebookSheet'
 
 const route = useRoute()
 const router = useRouter()
@@ -143,6 +147,8 @@ const loadingCenters = ref(false)
 const loadingReceipts = ref(false)
 const acting = ref(false)
 const exams = ref([])
+const hasAnyApproved = ref(false)
+const scopeMeta = ref({ governorates: [], directorates: [], centers: [] })
 const filterGov = ref('all')
 const filterDir = ref('all')
 const filterCenter = ref('all')
@@ -170,32 +176,10 @@ const rollbackTargetLabel = ref('')
 const rollbackReason = ref('')
 
 const approvedCenters = computed(() => centerRows.value.filter((c) => c.approved_for_gradebook))
-const govObjects = computed(() => {
-  const seen = new Set()
-  const list = [{ value: 'all', title: 'كل المحافظات' }]
-  for (const c of approvedCenters.value) {
-    if (c.governorate_id && !seen.has(c.governorate_id)) { seen.add(c.governorate_id); list.push({ value: c.governorate_id, title: c.governorate_name || `#${c.governorate_id}` }) }
-  }
-  return list
-})
-const dirObjects = computed(() => {
-  const seen = new Set()
-  const list = [{ value: 'all', title: 'كل المديريات' }]
-  for (const c of approvedCenters.value) {
-    if (filterGov.value !== 'all' && c.governorate_id !== filterGov.value) continue
-    if (c.directorate_id && !seen.has(c.directorate_id)) { seen.add(c.directorate_id); list.push({ value: c.directorate_id, title: c.directorate_name || `#${c.directorate_id}` }) }
-  }
-  return list
-})
-const centerObjects = computed(() => [
-  { value: 'all', title: 'كل المراكز المعتمدة' },
-  ...approvedCenters.value.filter((c) => {
-    if (filterGov.value !== 'all' && c.governorate_id !== filterGov.value) return false
-    if (filterDir.value !== 'all' && c.directorate_id !== filterDir.value) return false
-    return c.center_id
-  }).map((c) => ({ value: c.center_id, title: c.center_name })),
-])
-const examObjects = computed(() => exams.value.map((e) => ({ value: e.id, title: `${e.title}${e.subject_name ? ` — ${e.subject_name}` : ''} (${e.approved_centers_count || 0} مركز معتمد)` })))
+const govObjects = computed(() => [{ value: 'all', title: 'كل المحافظات' }, ...(scopeMeta.value.governorates || []).map((g) => ({ value: g.id, title: g.name }))])
+const dirObjects = computed(() => [{ value: 'all', title: 'كل المديريات' }, ...(scopeMeta.value.directorates || []).map((d) => ({ value: d.id, title: d.name }))])
+const centerObjects = computed(() => [{ value: 'all', title: 'كل المراكز المعتمدة' }, ...(scopeMeta.value.centers || []).map((c) => ({ value: c.id, title: c.name }))])
+const examObjects = computed(() => exams.value.map((e) => ({ value: e.id, title: `${e.title}${e.subject_name ? ` — ${e.subject_name}` : ''} (${e.total_envelopes ?? e.approved_centers_count ?? 0} مظروف معتمد)` })))
 const activeExamObj = computed(() => exams.value.find((e) => Number(e.id) === Number(appliedExamId.value)))
 const visibleCenters = computed(() => approvedCenters.value.filter((c) => {
   if (appliedGov.value !== 'all' && c.governorate_id !== appliedGov.value) return false
@@ -215,17 +199,23 @@ const statCards = computed(() => [
   { key: 'pass', title: 'نسبة النجاح الفعلية', count: (rosterStats.value.present_count || 0) > 0 ? `${rosterStats.value.pass_rate}%` : '—', icon: 'mdi-chart-line', color: '#7C3AED' },
 ])
 
-const loadExams = async () => {
+const loadScopeOptions = async () => {
   loadingExams.value = true
   try {
-    const { data } = await gradebookAPI.list({ approved_only: 'true' })
-    exams.value = data?.results || []
+    const params = {}
+    if (filterGov.value && filterGov.value !== 'all') params.governorate_id = filterGov.value
+    if (filterDir.value && filterDir.value !== 'all') params.directorate_id = filterDir.value
+    if (filterCenter.value && filterCenter.value !== 'all') params.center_id = filterCenter.value
+    const { data } = await gradebookAPI.getScopeOptions(params)
+    hasAnyApproved.value = Boolean(data?.has_any_ready)
+    scopeMeta.value = { governorates: data?.governorates || [], directorates: data?.directorates || [], centers: data?.centers || [] }
+    exams.value = data?.exams || []
     const qExam = Number(route.query?.exam || 0)
-    if (qExam && exams.value.some((e) => Number(e.id) === qExam)) selectedExamId.value = qExam
+    if (!appliedExamId.value && qExam && exams.value.some((e) => Number(e.id) === qExam)) selectedExamId.value = qExam
     else if (!exams.value.some((e) => Number(e.id) === Number(selectedExamId.value))) {
       selectedExamId.value = exams.value.length ? exams.value[0].id : null
     }
-  } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب الاختبارات المعتمدة.' }) }
+  } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر جلب خيارات التصفية.' }) }
   finally { loadingExams.value = false }
 }
 const loadCenters = async (examId = appliedExamId.value) => {
@@ -256,10 +246,10 @@ const applyFilters = async () => {
   rosterStats.value = {}
   await refreshAll()
 }
-const onGovChange = () => { filterDir.value = 'all'; filterCenter.value = 'all' }
-const onDirChange = () => { filterCenter.value = 'all' }
-const onExamChange = () => { filterCenter.value = 'all' }
-const resetFilters = () => { filterGov.value = 'all'; filterDir.value = 'all'; filterCenter.value = 'all'; appliedGov.value = 'all'; appliedDir.value = 'all'; appliedCenter.value = 'all'; rosterCenterFilter.value = null; refreshAll() }
+const onGovChange = async () => { filterDir.value = 'all'; filterCenter.value = 'all'; await loadScopeOptions() }
+const onDirChange = async () => { filterCenter.value = 'all'; await loadScopeOptions() }
+const onCenterChange = async () => { await loadScopeOptions() }
+const resetFilters = async () => { filterGov.value = 'all'; filterDir.value = 'all'; filterCenter.value = 'all'; appliedGov.value = 'all'; appliedDir.value = 'all'; appliedCenter.value = 'all'; rosterCenterFilter.value = null; await loadScopeOptions(); await applyFilters() }
 const openCenterRoster = (item) => { rosterCenterFilter.value = item; activeTab.value = 'roster' }
 const clearRosterCenter = () => { rosterCenterFilter.value = null; if (appliedCenter.value !== 'all') { appliedCenter.value = 'all'; filterCenter.value = 'all' } }
 
@@ -300,29 +290,10 @@ const executeRollback = async () => {
   finally { acting.value = false }
 }
 
-const exportCsv = async (mode = 'full') => {
-  if (!appliedExamId.value) return
-  try {
-    const params = { mode }
-    if (activeRosterCenterId.value) params.center_id = activeRosterCenterId.value
-    const resp = await api.get(gradebookAPI.exportControlSheetUrl(appliedExamId.value), { params, responseType: 'blob' })
-    const url = URL.createObjectURL(resp.data)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `gradebook_exam_${appliedExamId.value}_${mode === 'blind_secret' ? 'blind' : 'full'}.csv`
-    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
-  } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر تصدير ملف الكشف.' }) }
-}
-const printSheet = async (mode = 'full') => {
-  if (!appliedExamId.value) return
-  try {
-    const params = { all: 'true' }
-    if (activeRosterCenterId.value) params.center_id = activeRosterCenterId.value
-    const { data } = await gradebookAPI.getRoster(appliedExamId.value, params)
-    const ok = openPrintableGradebook({ examTitle: activeExamObj.value?.title || '', centerName: activeRosterCenterName.value, mode, maxScore: data?.max_score || maxScore.value, stats: data?.stats || {}, records: data?.records || [] })
-    if (!ok) showAlert('warning', { message: 'يرجى السماح بالنوافذ المنبثقة لفتح معاينة الطباعة.' })
-  } catch (err) { showAlert('errorData', { message: err?.response?.data?.message || 'تعذر تجهيز كشف الطباعة.' }) }
+const printReceipt = (batch) => {
+  const ok = openPrintableDispatchReceipt({ examTitle: activeExamObj.value?.title || '', batch })
+  if (!ok) showAlert('warning', { message: 'يرجى السماح بالنوافذ المنبثقة لفتح معاينة إيصال التسليم.' })
 }
 
-onMounted(async () => { await loadExams(); await applyFilters() })
+onMounted(async () => { await loadScopeOptions(); await applyFilters() })
 </script>

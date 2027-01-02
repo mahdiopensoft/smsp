@@ -19,7 +19,7 @@ from exams.models.StudentExamRegistration import StudentExamRegistration
 from exams.serializers.Exam import ExamSerializer
 from omr.services.exam_linking_filters import apply_exam_linking_filters, resolve_subject_filter
 from omr.services.gradebook_dispatch_service import dispatch_approved_grades, rollback_dispatch_batch
-from omr.services.gradebook_export_service import build_control_csv_response, build_psychometrics_payload
+from omr.services.gradebook_export_service import build_psychometrics_payload
 from omr.services.gradebook_helpers import (
     calculate_grade_letter,
     is_submission_dispatched,
@@ -52,6 +52,20 @@ class ExamGradebookMVS(AllMVS):
     def _resolve_subject_filter(subj_val, institution_type=None):
         univ_ids, school_ids, exact_names, text_names = resolve_subject_filter(subj_val, institution_type)
         return list(set(univ_ids + school_ids)), list(set(exact_names + text_names))
+
+    @action(detail=False, methods=['get'], url_path='scope-options')
+    def scope_options(self, request):
+        """خيارات تصفية متدرّجة (المحافظة ← المديرية ← المركز ← الاختبار) للمراكز المعتمدة فقط."""
+        from omr.services.archive_grading_queries import list_grading_scope_options
+
+        return Response(
+            list_grading_scope_options(
+                governorate_id=request.query_params.get('governorate_id'),
+                directorate_id=request.query_params.get('directorate_id'),
+                center_id=request.query_params.get('center_id'),
+                allowed_statuses=(ExamPrintEnvelope.Status.REVIEW_APPROVED,),
+            )
+        )
 
     def list(self, request):
         """قائمة الاختبارات مع مؤشرات حقيقية للمراكز المعتمدة والترحيل ونسبة النجاح (بلا N+1)."""
@@ -193,154 +207,44 @@ class ExamGradebookMVS(AllMVS):
 
     @action(detail=False, methods=['get'], url_path='by-office')
     def by_office(self, request):
-        """
-        تجميع إحصائيات الرصد والكنترول حسب مكاتب التربية والتعليم بالمحافظات (المستوى 30 الحقيقي).
-        """
+        """تجميع إحصائيات الرصد والكنترول حسب مكاتب المحافظات (SQL GROUP BY — آمن مع 250k+ طالب)."""
+        from omr.services.hierarchy_aggregation_service import aggregate_by_office
+
         search = request.query_params.get('search', '').strip()
         office_id = request.query_params.get('office_id') or request.query_params.get('office')
         off_ids = [int(x) for x in str(office_id).split(',') if x.strip().isdigit()] if (office_id and office_id != 'all') else []
         subj_filter = request.query_params.get('subject') or request.query_params.get('subject_id')
-        s_ids, s_names = self._resolve_subject_filter(subj_filter)
-
-        offices = CoreOrg.objects.filter(company_level=30, is_deleted=False).order_by('branch_no', 'id')
-        if off_ids:
-            offices = offices.filter(Q(id__in=off_ids) | Q(fk_governorate_id__in=off_ids))
-        if search:
-            offices = offices.filter(name_ar__icontains=search)
-
-        results = []
-        for off in offices:
-            child_dirs = CoreOrg.objects.filter(company_level=40, fk_parent_organization=off.id, is_deleted=False)
-            child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization__in=child_dirs.values_list('id', flat=True), is_deleted=False)
-            school_names = list(child_schools.values_list('name_ar', flat=True))
-            dir_names = list(child_dirs.values_list('name_ar', flat=True))
-            clean_dir_names = [d.replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip() for d in dir_names]
-
-            regs = StudentExamRegistration.objects.filter(is_deleted=False, examVersion__exam__is_deleted=False).filter(
-                Q(student_profile__organization__name_ar__in=school_names) |
-                Q(student_profile__directorate__name_ar__in=clean_dir_names) |
-                Q(student_profile__directorate__name_ar__in=dir_names) |
-                Q(student_profile__directorate__fk_governorate_id=off.fk_governorate_id if off.fk_governorate_id else off.id)
-            )
-            if s_ids or s_names:
-                s_q = Q(examVersion__exam__subject_id__in=s_ids)
-                for sn in s_names:
-                    s_q |= Q(examVersion__exam__subject__name_ar__icontains=sn) | Q(examVersion__exam__subject__name_en__icontains=sn)
-                regs = regs.filter(s_q)
-
-            tot = regs.count()
-            exams_cnt = regs.values('examVersion__exam_id').distinct().count()
-            subjs = [s for s in regs.values_list('examVersion__exam__subject__name_ar', flat=True).distinct() if s]
-            comp = Submission.objects.filter(is_deleted=False, registration__in=regs).filter(gradebook_submission_q()).count()
-
-            printed = regs.filter(is_printed=True).count()
-
-            results.append({
-                "id": off.id,
-                "core_org_id": off.id,
-                "office_id": off.id,
-                "governorate_id": off.fk_governorate_id or off.id,
-                "fk_governorate_id": off.fk_governorate_id,
-                "office_name": off.name_ar,
-                "governorate_name": off.name_ar.replace('مكتب التربية والتعليم - ', ''),
-                "directorates_count": child_dirs.count(),
-                "schools_count": child_schools.count(),
-                "exams_count": exams_cnt,
-                "subjects": subjs,
-                "subject_name": subjs[0] if len(subjs) == 1 else (", ".join(subjs[:2]) + ("..." if len(subjs) > 2 else "") if subjs else "—"),
-                "total_students": tot,
-                "completed_count": comp,
-                "absent_count": max(0, tot - comp),
-                "completion_rate": round((comp / max(1, tot)) * 100, 1) if tot > 0 else 0.0,
-                "printed_count": printed,
-                "printed_rate": round((printed / max(1, tot)) * 100, 1) if tot > 0 else 0.0,
-                "print_status": "printed" if (printed > 0 and printed == tot) else ("partial" if printed > 0 else "none"),
-            })
-
-        return Response({
-            "success": True,
-            "count": len(results),
-            "results": results
-        })
+        results = aggregate_by_office(
+            CoreOrg=CoreOrg,
+            search=search,
+            off_ids=off_ids,
+            subj_filter=subj_filter,
+            resolve_subject_fn=self._resolve_subject_filter,
+            include_verification=False,
+        )
+        return Response({"success": True, "count": len(results), "results": results})
 
     @action(detail=False, methods=['get'], url_path='by-directorate')
     def by_directorate(self, request):
-        """
-        تجميع إحصائيات الرصد والكنترول حسب إدارات التربية والتعليم بالمديريات (المستوى 40).
-        """
+        """تجميع إحصائيات الرصد والكنترول حسب المديريات (SQL GROUP BY — آمن مع 250k+ طالب)."""
+        from omr.services.hierarchy_aggregation_service import aggregate_by_directorate
+
         search = request.query_params.get('search', '').strip()
         office_id = request.query_params.get('office_id') or request.query_params.get('office') or request.query_params.get('governorate') or request.query_params.get('governorate_id')
         directorate_id = request.query_params.get('directorate_id') or request.query_params.get('directorate')
         off_ids = [int(x) for x in str(office_id).split(',') if x.strip().isdigit()] if (office_id and office_id != 'all') else []
         dir_ids = [int(x) for x in str(directorate_id).split(',') if x.strip().isdigit()] if (directorate_id and directorate_id != 'all') else []
         subj_filter = request.query_params.get('subject') or request.query_params.get('subject_id')
-        s_ids, s_names = self._resolve_subject_filter(subj_filter)
-
-        dirs_qs = CoreOrg.objects.filter(company_level=40, is_deleted=False)
-        if off_ids:
-            core_off_ids = list(CoreOrg.objects.filter(Q(id__in=off_ids) | Q(fk_governorate_id__in=off_ids), company_level=30).values_list('id', flat=True))
-            dirs_qs = dirs_qs.filter(Q(fk_parent_organization_id__in=core_off_ids) | Q(fk_parent_organization__fk_governorate_id__in=off_ids))
-        if dir_ids:
-            dirs_qs = dirs_qs.filter(Q(id__in=dir_ids) | Q(fk_directorate_id__in=dir_ids))
-        if search:
-            dirs_qs = dirs_qs.filter(name_ar__icontains=search)
-
-        results = []
-        for d in dirs_qs.order_by('branch_no', 'id'):
-            child_schools = CoreOrg.objects.filter(company_level=50, fk_parent_organization=d.id, is_deleted=False)
-            school_names = list(child_schools.values_list('name_ar', flat=True))
-            clean_dir_name = d.name_ar.replace('إدارة التربية والتعليم - مديرية ', '').replace('إدارة التربية والتعليم - ', '').strip()
-
-            regs = StudentExamRegistration.objects.filter(is_deleted=False, examVersion__exam__is_deleted=False).filter(
-                Q(student_profile__organization__name_ar__in=school_names) |
-                Q(student_profile__directorate__name_ar__icontains=clean_dir_name) |
-                Q(student_profile__directorate__name_ar__icontains=d.name_ar) |
-                Q(student_profile__directorate_id=d.fk_directorate_id if d.fk_directorate_id else d.id)
-            )
-            if s_ids or s_names:
-                s_q = Q(examVersion__exam__subject_id__in=s_ids)
-                for sn in s_names:
-                    s_q |= Q(examVersion__exam__subject__name_ar__icontains=sn) | Q(examVersion__exam__subject__name_en__icontains=sn)
-                regs = regs.filter(s_q)
-
-            tot = regs.count()
-            exams_cnt = regs.values('examVersion__exam_id').distinct().count()
-            subjs = [s for s in regs.values_list('examVersion__exam__subject__name_ar', flat=True).distinct() if s]
-            comp = Submission.objects.filter(is_deleted=False, registration__in=regs).filter(gradebook_submission_q()).count()
-
-            printed = regs.filter(is_printed=True).count()
-
-            parent_office = d.fk_parent_organization
-            gov_id = parent_office.fk_governorate_id if (parent_office and parent_office.fk_governorate_id) else (d.fk_parent_organization_id or d.id)
-            results.append({
-                "id": d.id,
-                "directorate_id": d.id,
-                "fk_directorate_id": d.fk_directorate_id or d.id,
-                "core_org_id": d.id,
-                "name": d.name_ar,
-                "office_id": d.fk_parent_organization_id,
-                "governorate_id": gov_id,
-                "fk_governorate_id": parent_office.fk_governorate_id if parent_office else None,
-                "office_name": parent_office.name_ar if parent_office else "—",
-                "governorate_name": parent_office.name_ar.replace('مكتب التربية والتعليم - ', '') if parent_office else "—",
-                "schools_count": child_schools.count(),
-                "exams_count": exams_cnt,
-                "subjects": subjs,
-                "subject_name": subjs[0] if len(subjs) == 1 else (", ".join(subjs[:2]) + ("..." if len(subjs) > 2 else "") if subjs else "—"),
-                "total_students": tot,
-                "completed_count": comp,
-                "absent_count": max(0, tot - comp),
-                "completion_rate": round((comp / max(1, tot)) * 100, 1) if tot > 0 else 0.0,
-                "printed_count": printed,
-                "printed_rate": round((printed / max(1, tot)) * 100, 1) if tot > 0 else 0.0,
-                "print_status": "printed" if (printed > 0 and printed == tot) else ("partial" if printed > 0 else "none"),
-            })
-
-        return Response({
-            "success": True,
-            "count": len(results),
-            "results": results
-        })
+        results = aggregate_by_directorate(
+            CoreOrg=CoreOrg,
+            search=search,
+            off_ids=off_ids,
+            dir_ids=dir_ids,
+            subj_filter=subj_filter,
+            resolve_subject_fn=self._resolve_subject_filter,
+            include_verification=False,
+        )
+        return Response({"success": True, "count": len(results), "results": results})
 
     @action(detail=False, methods=['get'], url_path='by-school')
     def by_school(self, request):
@@ -524,11 +428,15 @@ class ExamGradebookMVS(AllMVS):
 
     @action(detail=True, methods=['get'], url_path='export-control-sheet')
     def export_control_sheet(self, request, pk=None):
-        """تصدير كشف درجات الكنترول المعتمد (UTF-8 BOM — كامل أو سري أعمى)."""
-        exam = Exam.objects.select_related('subject', 'year', 'governorate', 'directorate').filter(pk=pk, is_deleted=False).first()
-        if not exam:
-            return Response({'success': False, 'message': 'الاختبار غير موجود'}, status=status.HTTP_404_NOT_FOUND)
-        return build_control_csv_response(exam, request.query_params)
+        """تم إيقاف تصدير كشوف الدرجات من شاشة التصحيح — التصدير محصور بنظام الرصد الرسمي والكنترول."""
+        return Response(
+            {
+                'success': False,
+                'code': 'EXPORT_LOCKED_TO_RESULTS_SYSTEM',
+                'message': 'تم إيقاف تصدير وطباعة كشوف الدرجات من شاشة التصحيح لحماية السرية؛ يتم استلامها وتصديرها حصراً من نظام رصد الدرجات الرسمي والكنترول.',
+            },
+            status=status.HTTP_403_FORBIDDEN,
+        )
 
     @action(detail=True, methods=['get'], url_path='psychometrics')
     def psychometrics(self, request, pk=None):

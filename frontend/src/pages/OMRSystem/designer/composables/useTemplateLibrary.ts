@@ -6,7 +6,7 @@ export function useTemplateLibrary(props: { templates: any[] }, onRefresh?: () =
   const tableSearch = ref('')
   const filterCategory = ref('all')
   const filterQuestions = ref('all')
-  const filterActive = ref<any>('all')
+  const filterActive = ref<any>(true)
 
   const showDeleteDialog = ref(false)
   const templateToDelete = ref<any>(null)
@@ -82,8 +82,12 @@ export function useTemplateLibrary(props: { templates: any[] }, onRefresh?: () =
   }
 
   function getPaperSize(item: any) {
-    const w = Number(item?.paper_width_mm || item?.template_data?.paper_width_mm || 0)
-    const h = Number(item?.paper_height_mm || item?.template_data?.paper_height_mm || 0)
+    const td = item?.template_data || {}
+    if (td.display_mode === 'compact_a5') return 'A5'
+    const declared = td.paper?.size || td.paper_size || td.metadata?.paper_size
+    if (declared) return String(declared).toUpperCase()
+    const w = Number(item?.paper_width_mm || td.paper_width_mm || 0)
+    const h = Number(item?.paper_height_mm || td.paper_height_mm || 0)
     if (w > 0 && h > 0) {
       const shortSide = Math.min(w, h)
       const longSide = Math.max(w, h)
@@ -91,12 +95,7 @@ export function useTemplateLibrary(props: { templates: any[] }, onRefresh?: () =
       if (longSide >= 270 || shortSide >= 200) return 'A4'
       return 'A5'
     }
-    return (
-      item?.template_data?.paper?.size ||
-      item?.template_data?.paper_size ||
-      item?.template_data?.metadata?.paper_size ||
-      (getQuestionsCount(item) > 100 ? 'A3' : (getQuestionsCount(item) <= 40 ? 'A5' : 'A4'))
-    )
+    return getQuestionsCount(item) > 100 ? 'A3' : (getQuestionsCount(item) <= 40 ? 'A5' : 'A4')
   }
 
   function getCategoryLabel(item: any) {
@@ -284,7 +283,7 @@ export function useTemplateLibrary(props: { templates: any[] }, onRefresh?: () =
     tableSearch.value = ''
     filterCategory.value = 'all'
     filterQuestions.value = 'all'
-    filterActive.value = 'all'
+    filterActive.value = true
   }
 
   function confirmDeleteTemplate(t: any) {

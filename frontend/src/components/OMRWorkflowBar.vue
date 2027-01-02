@@ -51,7 +51,7 @@ export default {
         { id: 2, title: 'طباعة النماذج', route: '/omr-print-registry', icon: 'mdi-printer-outline' },
         { id: 3, title: 'المسح والتصحيح', route: '/omr-scanner', icon: 'mdi-scanner' },
         { id: 4, title: 'سجل الأوراق', route: '/omr-submissions', icon: 'mdi-file-document-check-outline' },
-        { id: 5, title: 'المراجعة البشرية', route: '/omr-human-review', icon: 'mdi-account-check-outline' },
+        { id: 5, title: 'المراجعة والتدقيق البشري', route: '/omr-archive-review', icon: 'mdi-account-check-outline' },
         { id: 6, title: 'كشف الدرجات', route: '/omr-gradebook', icon: 'mdi-clipboard-check-multiple-outline' },
       ],
     }

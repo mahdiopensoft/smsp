@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Dict, List, Optional, Tuple
 
-from django.db.models import Avg, Count, Q
+from django.db.models import Avg, Count, Exists, OuterRef, Q
 from django.db.models.functions import Coalesce
 
 from academic.models.schools.ExamCenter import ExamCenter
@@ -175,15 +175,16 @@ def _load_org_geo_maps(CoreOrg) -> Dict[str, Tuple]:
     return core_map
 
 
-def aggregate_gradebook_by_center(regs_qs, CoreOrg, limit: Optional[int] = None) -> List[Dict]:
-    """Aggregate Gradebook metrics per real ExamCenter (falling back to non-null center group)."""
+def aggregate_gradebook_by_center(regs_qs, CoreOrg, limit: Optional[int] = 200) -> List[Dict]:
+    """Aggregate Gradebook metrics per real ExamCenter strictly in SQL (safe for 250k+ rows)."""
     annotated = regs_qs.annotate(eff_center_id=Coalesce("exam_center_id", "student_profile__exam_center_id"))
     agg_qs = (
         annotated.exclude(eff_center_id__isnull=True)
         .values("eff_center_id")
         .annotate(
-            total_students=Count("id", distinct=True),
+            total_students=Count("id"),
             exams_count=Count("examVersion__exam_id", distinct=True),
+            printed_count=Count("id", filter=Q(is_printed=True)),
         )
         .order_by("-total_students")
     )
@@ -191,6 +192,8 @@ def aggregate_gradebook_by_center(regs_qs, CoreOrg, limit: Optional[int] = None)
         agg_qs = agg_qs[:limit]
     rows = list(agg_qs)
     center_ids = [r["eff_center_id"] for r in rows]
+    if not center_ids:
+        return []
     centers_meta = _load_centers_meta(center_ids)
     core_map = _load_org_geo_maps(CoreOrg)
 
@@ -205,18 +208,46 @@ def aggregate_gradebook_by_center(regs_qs, CoreOrg, limit: Optional[int] = None)
     subs_scores = dict(
         subs_base.values("eff_center_id").annotate(avg=Avg("total_score")).values_list("eff_center_id", "avg")
     )
-    subs_printed = dict(
-        annotated.filter(eff_center_id__in=center_ids, is_printed=True)
-        .values("eff_center_id")
-        .annotate(cnt=Count("id", distinct=True))
-        .values_list("eff_center_id", "cnt")
-    )
+    subs_printed = {r["eff_center_id"]: int(r["printed_count"] or 0) for r in rows}
 
-    center_regs_map: Dict[int, List] = defaultdict(list)
-    for reg in annotated.filter(eff_center_id__in=center_ids).select_related(
-        "examVersion", "examVersion__exam", "examVersion__exam__subject", "student_profile__organization"
+    # SQL GROUP BY instead of loading 250k+ full ORM registration objects into Python RAM
+    ver_groups_by_center: Dict[int, Dict[int, Dict]] = defaultdict(dict)
+    subjs_by_center: Dict[int, set] = defaultdict(set)
+    for g in (
+        annotated.filter(eff_center_id__in=center_ids)
+        .exclude(examVersion__exam_id__isnull=True)
+        .values(
+            "eff_center_id",
+            "examVersion__exam_id",
+            "examVersion__exam__title",
+            "examVersion__exam__uniqueCode",
+            "examVersion__exam__models_mode",
+            "examVersion__exam__subject__name_ar",
+            "examVersion__versionCode",
+        )
+        .annotate(cnt=Count("id"))
     ):
-        center_regs_map[reg.eff_center_id].append(reg)
+        cid = g["eff_center_id"]
+        ex_id = g["examVersion__exam_id"]
+        sub_name = g["examVersion__exam__subject__name_ar"] or "عام"
+        if g["examVersion__exam__subject__name_ar"]:
+            subjs_by_center[cid].add(g["examVersion__exam__subject__name_ar"])
+        if ex_id not in ver_groups_by_center[cid]:
+            ver_groups_by_center[cid][ex_id] = {
+                "id": ex_id,
+                "title": g["examVersion__exam__title"] or "",
+                "code": g["examVersion__exam__uniqueCode"] or "",
+                "subject": sub_name,
+                "models_mode": g["examVersion__exam__models_mode"] or "uniform",
+                "versions_dict": {},
+                "students_count": 0,
+            }
+        v_code = g["examVersion__versionCode"] or "A"
+        cnt = int(g["cnt"] or 0)
+        ver_groups_by_center[cid][ex_id]["versions_dict"][v_code] = (
+            ver_groups_by_center[cid][ex_id]["versions_dict"].get(v_code, 0) + cnt
+        )
+        ver_groups_by_center[cid][ex_id]["students_count"] += cnt
 
     results: List[Dict] = []
     for r in rows:
@@ -237,32 +268,8 @@ def aggregate_gradebook_by_center(regs_qs, CoreOrg, limit: Optional[int] = None)
         avg_sc = subs_scores.get(cid, 0.0) or 0.0
         prn = subs_printed.get(cid, 0)
 
-        exam_groups: Dict[int, Dict] = {}
-        subjs_set = set()
-        for reg in center_regs_map.get(cid, []):
-            ev = reg.examVersion
-            ex = ev.exam if ev else None
-            if not ex:
-                continue
-            sub_name = ex.subject.name_ar if ex.subject else "عام"
-            if ex.subject and ex.subject.name_ar:
-                subjs_set.add(ex.subject.name_ar)
-            if ex.id not in exam_groups:
-                exam_groups[ex.id] = {
-                    "id": ex.id,
-                    "title": ex.title,
-                    "code": ex.uniqueCode,
-                    "subject": sub_name,
-                    "models_mode": getattr(ex, "models_mode", "uniform"),
-                    "versions_dict": {},
-                    "students_count": 0,
-                }
-            v_code = ev.versionCode or "A"
-            exam_groups[ex.id]["versions_dict"][v_code] = exam_groups[ex.id]["versions_dict"].get(v_code, 0) + 1
-            exam_groups[ex.id]["students_count"] += 1
-
         formatted_exams = []
-        for edata in exam_groups.values():
+        for edata in ver_groups_by_center.get(cid, {}).values():
             v_list = [{"code": c, "students_count": n} for c, n in sorted(edata["versions_dict"].items())]
             v_parts = [f"نموذج {c} ({_format_students_count(n)})" for c, n in sorted(edata["versions_dict"].items())]
             formatted_exams.append({
@@ -276,7 +283,7 @@ def aggregate_gradebook_by_center(regs_qs, CoreOrg, limit: Optional[int] = None)
                 "versions_summary": "، ".join(v_parts) if v_parts else "كافة النماذج",
             })
 
-        subjs = sorted(subjs_set)
+        subjs = sorted(subjs_by_center.get(cid, set()))
         results.append({
             "id": cid, "exam_center_id": cid, "is_exam_center": True,
             "center_code": center.code if center else "", "center_name": name, "name": name,
@@ -313,12 +320,13 @@ def aggregate_verification_by_center(regs_qs, CoreOrg, limit: int = 100) -> List
     centers_meta = _load_centers_meta(center_ids)
     core_map = _load_org_geo_maps(CoreOrg)
 
+    if not center_ids:
+        return []
     subs_qs = (
         Submission.objects.filter(is_deleted=False, registration__in=regs_qs)
         .annotate(eff_center_id=Coalesce("registration__exam_center_id", "registration__student_profile__exam_center_id"))
         .filter(eff_center_id__in=center_ids)
     )
-    scanned_reg_ids = set(subs_qs.values_list("registration_id", flat=True).distinct())
     subs_scanned = dict(subs_qs.values("eff_center_id").annotate(cnt=Count("registration_id", distinct=True)).values_list("eff_center_id", "cnt"))
     subs_completed = dict(
         subs_qs.filter(status=Submission.Status.COMPLETED)
@@ -329,14 +337,16 @@ def aggregate_verification_by_center(regs_qs, CoreOrg, limit: int = 100) -> List
     subs_printed = dict(
         annotated.filter(eff_center_id__in=center_ids, is_printed=True)
         .values("eff_center_id")
-        .annotate(cnt=Count("id", distinct=True))
+        .annotate(cnt=Count("id"))
         .values_list("eff_center_id", "cnt")
     )
+    has_sub = Submission.objects.filter(registration_id=OuterRef("pk"), is_deleted=False)
     subs_missing = dict(
         annotated.filter(eff_center_id__in=center_ids, is_printed=True)
-        .exclude(id__in=scanned_reg_ids)
+        .annotate(_has_sub=Exists(has_sub))
+        .filter(_has_sub=False)
         .values("eff_center_id")
-        .annotate(cnt=Count("id", distinct=True))
+        .annotate(cnt=Count("id"))
         .values_list("eff_center_id", "cnt")
     )
 

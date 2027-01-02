@@ -136,7 +136,7 @@
         </v-col>
 
         <v-col cols="12" sm="6" lg="3">
-          <div class="stat-glass-card stat-compact pa-3 rounded-xl cursor-pointer" @click="navigateTo(stats.omrNeedsReview > 0 ? 'omr-human-review' : 'omr-scanner')">
+          <div class="stat-glass-card stat-compact pa-3 rounded-xl cursor-pointer" @click="navigateTo(stats.omrNeedsReview > 0 ? 'omr-archive-review' : 'omr-archive-grading')">
             <div class="d-flex align-center justify-space-between gap-2">
               <div class="d-flex align-center gap-3 overflow-hidden">
                 <div class="stat-icon-wrapper bg-amber-soft flex-shrink-0">

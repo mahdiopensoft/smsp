@@ -249,17 +249,17 @@ const onTableQuery = async (req) => {
   return tableItems.value
 }
 const currentImgUrl = computed(() => (imgMode.value === 'annotated' ? annUrl.value : origUrl.value))
-const choiceOptions = computed(() => (
-  resolveTarget.value?.is_true_false
-    ? [{ title: 'صح', value: 'صح' }, { title: 'خطأ', value: 'خطأ' }, { title: 'فارغ / ملغي (0)', value: 'EMPTY' }]
-    : [{ title: '1', value: '1' }, { title: '2', value: '2' }, { title: '3', value: '3' }, { title: '4', value: '4' }, { title: 'فارغ / ملغي (0)', value: 'EMPTY' }]
-))
-
+const isEnglishSheet = computed(() => questions.value.some((q) => ['T', 'F', 'A', 'B', 'C', 'D', 'E'].includes(String(q?.marked_choice || '').trim().toUpperCase())))
+const choiceOptions = computed(() => {
+  const en = isEnglishSheet.value
+  const list = resolveTarget.value?.is_true_false ? (en ? [{ title: 'T (True)', value: 'T' }, { title: 'F (False)', value: 'F' }] : [{ title: 'صح', value: 'صح' }, { title: 'خطأ', value: 'خطأ' }]) : (en ? ['A', 'B', 'C', 'D'] : ['1', '2', '3', '4']).map((v) => ({ title: v, value: v }))
+  return [...list, { title: 'فارغ / ملغي (0)', value: 'EMPTY' }]
+})
 const displayCorrect = (q) => {
   const c = String(q?.correct_choice || '').trim().toUpperCase()
   if (!c) return '—'
-  if (q?.is_true_false) return ({ A: 'صح', B: 'خطأ', T: 'صح', F: 'خطأ', TRUE: 'صح', FALSE: 'خطأ', '1': 'صح', '2': 'خطأ' }[c] || q.correct_choice)
-  return ({ A: '1', B: '2', C: '3', D: '4', E: '5' }[c] || q.correct_choice)
+  if (isEnglishSheet.value) return q?.is_true_false ? ({ A: 'T', B: 'F', T: 'T', F: 'F', 'صح': 'T', 'خطأ': 'F', '1': 'T', '2': 'F' }[c] || q.correct_choice) : ({ '1': 'A', '2': 'B', '3': 'C', '4': 'D', '5': 'E' }[c] || c)
+  return q?.is_true_false ? ({ A: 'صح', B: 'خطأ', T: 'صح', F: 'خطأ', TRUE: 'صح', FALSE: 'خطأ', '1': 'صح', '2': 'خطأ' }[c] || q.correct_choice) : ({ A: '1', B: '2', C: '3', D: '4', E: '5' }[c] || q.correct_choice)
 }
 const displayMarked = (q) => (!q?.marked_choice ? (q?.bubble_state === 'empty' ? 'فارغ' : '—') : q.bubble_state === 'half_filled' ? `${q.marked_choice} (نصف)` : q.bubble_state === 'crossed' ? `${q.marked_choice} (مشطوب)` : q.marked_choice)
 const detailStateLabel = (q) => {
@@ -330,8 +330,9 @@ const loadAll = async () => {
   } finally { if (seq === loadSeq) { loading.value = false; switching.value = false } }
 }
 const openResolve = (q) => {
-  const validSingle = ['1', '2', '3', '4', 'صح', 'خطأ'].includes(String(q.marked_choice || '')) && q.bubble_state !== 'multiple'
-  resolveTarget.value = q; resolveChoice.value = validSingle ? String(q.marked_choice) : 'EMPTY'
+  const raw = String(q.marked_choice || '').trim()
+  const validSingle = ['1', '2', '3', '4', 'صح', 'خطأ', 'A', 'B', 'C', 'D', 'E', 'T', 'F'].includes(raw.toUpperCase()) && q.bubble_state !== 'multiple'
+  resolveTarget.value = q; resolveChoice.value = validSingle ? (isEnglishSheet.value ? raw.toUpperCase() : raw) : 'EMPTY'
   resolveReason.value = q.bubble_state === 'multiple' ? 'MULTIPLE_RESOLVED' : 'OTHER'; resolveNote.value = ''; resolveOpen.value = true
 }
 const loadMetaOnly = async (refreshAnnotated = false) => {

@@ -9,9 +9,27 @@ from academic.models.schools.SchoolMarksDistributionPlan import SchoolMarksDistr
 from academic.models.schools.StudentSubjectEnrollment import StudentSubjectEnrollment
 from exams.models.Exam import Exam
 from exams.models.StudentExamRegistration import StudentExamRegistration
+from omr.services.admin_status_service import (
+    ADMIN_STATUS_ABSENT,
+    ADMIN_STATUS_CHEATING,
+    ADMIN_STATUS_DISRUPTION,
+    ADMIN_STATUS_OTHER,
+    ADMIN_STATUS_PHONE,
+    get_submission_admin_status,
+)
 from submissions.models.GradeDispatchBatch import GradeDispatchBatch
 from submissions.models.StudentExamGrade import StudentExamGrade
 from submissions.models.Submission import Submission
+from submissions.services.grade_posting_readiness import compute_exam_posting_readiness
+
+
+_ADMIN_TO_SUBJECT = {
+    ADMIN_STATUS_ABSENT: StudentSubjectStatusChoice.ABSENT,
+    ADMIN_STATUS_CHEATING: StudentSubjectStatusChoice.CHEATING,
+    ADMIN_STATUS_DISRUPTION: StudentSubjectStatusChoice.DEPRIVED,
+    ADMIN_STATUS_PHONE: StudentSubjectStatusChoice.WITHHELD,
+    ADMIN_STATUS_OTHER: StudentSubjectStatusChoice.WITHHELD,
+}
 
 
 class GradeLedgerError(Exception):
@@ -68,82 +86,8 @@ def check_exam_posting_readiness(exam: Exam, distribution_plan: SchoolMarksDistr
             "رصد الدرجات الرسمية للكنترول مخصص للاختبارات المدرسية الوزارية فقط.",
             code='NON_SCHOOL_EXAM',
         )
-
     exam_max = _resolve_exam_max_score(exam)
-    regs_qs = StudentExamRegistration.objects.filter(examVersion__exam=exam, is_deleted=False)
-    total_registered = regs_qs.count()
-
-    subs_qs = Submission.objects.filter(exam=exam, is_deleted=False)
-    total_submissions = subs_qs.count()
-    pending_review_count = subs_qs.filter(
-        status__in=[
-            Submission.Status.PENDING,
-            Submission.Status.ALIGNING,
-            Submission.Status.OMR_PROCESSING,
-            Submission.Status.HTR_PROCESSING,
-            Submission.Status.JUDGING,
-            Submission.Status.NEEDS_REVIEW,
-        ]
-    ).count()
-    failed_count = subs_qs.filter(status=Submission.Status.FAILED).count()
-    completed_count = subs_qs.filter(status__in=[Submission.Status.COMPLETED, Submission.Status.REVIEWED]).count()
-    unmatched_count = subs_qs.filter(
-        status__in=[Submission.Status.COMPLETED, Submission.Status.REVIEWED],
-        registration__isnull=True,
-    ).count()
-
-    posted_qs = StudentExamGrade.objects.filter(exam=exam, is_deleted=False)
-    posted_count = posted_qs.count()
-    approved_count = posted_qs.filter(lifecycle_status=StudentExamGrade.LifecycleStatus.APPROVED).count()
-    dispatched_count = posted_qs.filter(lifecycle_status=StudentExamGrade.LifecycleStatus.DISPATCHED).count()
-    locked_count = posted_qs.filter(is_locked=True).count()
-
-    blockers = []
-    if total_registered == 0:
-        blockers.append("لا يوجد طلاب مسكّنون في هذا الاختبار.")
-    if pending_review_count > 0:
-        blockers.append(f"توجد ({pending_review_count}) ورقة ما زالت قيد المعالجة أو بانتظار المراجعة البشرية.")
-    if failed_count > 0:
-        blockers.append(f"توجد ({failed_count}) ورقة فاشلة المعالجة يجب حسمها أولاً.")
-    if unmatched_count > 0:
-        blockers.append(f"توجد ({unmatched_count}) ورقة مصححة غير مربوطة برقم جلوس طالب مسكّن.")
-    if locked_count > 0:
-        blockers.append(f"توجد ({locked_count}) درجة معتمدة ومقفلة مسبقاً لهذا الاختبار؛ لا يمكن إعادة الرصد الكلي فوق سجل مقفل.")
-
-    score_match_ok = True
-    plan_max = None
-    if distribution_plan is not None:
-        if distribution_plan.fk_type_of_grade.category != GradeCategoryChoice.FINAL_EXAM:
-            score_match_ok = False
-            blockers.append("يجب اختيار بند توزيع مصنّف كـ «امتحان نهائي» فقط.")
-        plan_max = Decimal(str(distribution_plan.grade)).quantize(Decimal('0.01'))
-        if exam_max != plan_max:
-            score_match_ok = False
-            blockers.append(
-                f"عدم تطابق الدرجة: الدرجة النهائية للاختبار ({exam_max}) لا تطابق الدرجة الكبرى لبند التوزيع ({plan_max}). يُشترط التطابق التام."
-            )
-
-    return {
-        'exam_id': exam.id,
-        'exam_title': exam.title,
-        'exam_code': exam.uniqueCode,
-        'exam_max_score': float(exam_max),
-        'plan_max_score': float(plan_max) if plan_max is not None else None,
-        'score_match_ok': score_match_ok,
-        'total_registered': total_registered,
-        'total_submissions': total_submissions,
-        'completed_submissions': completed_count,
-        'pending_review_count': pending_review_count,
-        'failed_count': failed_count,
-        'unmatched_count': unmatched_count,
-        'absent_expected_count': max(total_registered - completed_count, 0),
-        'posted_count': posted_count,
-        'approved_count': approved_count,
-        'dispatched_count': dispatched_count,
-        'locked_count': locked_count,
-        'can_post': len(blockers) == 0 and distribution_plan is not None,
-        'blockers': blockers,
-    }
+    return compute_exam_posting_readiness(exam, distribution_plan, exam_max=exam_max, error_cls=GradeLedgerError)
 
 
 @transaction.atomic
@@ -202,13 +146,15 @@ def post_exam_grades(exam: Exam, distribution_plan: SchoolMarksDistributionPlan,
                     f"درجة الطالب (جلوس {reg.seatNumber}: {raw_total}) تتجاوز الدرجة الكبرى للبند ({comp_max}).",
                     code='SCORE_EXCEEDS_MAX',
                 )
-            subj_status = (
-                existing_status
-                if existing_status in StudentSubjectStatusChoice.BARRED_CODES
-                else StudentSubjectStatusChoice.REGULAR
-            )
-            final_grade = Decimal('0.00') if subj_status in StudentSubjectStatusChoice.BARRED_CODES else raw_total
-            present_count += 1
+            admin_st = get_submission_admin_status(sub)
+            if admin_st in _ADMIN_TO_SUBJECT:
+                subj_status, final_grade = _ADMIN_TO_SUBJECT[admin_st], Decimal('0.00')
+                absent_count += 1 if admin_st == ADMIN_STATUS_ABSENT else 0
+                present_count += 0 if admin_st == ADMIN_STATUS_ABSENT else 1
+            else:
+                subj_status = existing_status if existing_status in StudentSubjectStatusChoice.BARRED_CODES else StudentSubjectStatusChoice.REGULAR
+                final_grade = Decimal('0.00') if subj_status in StudentSubjectStatusChoice.BARRED_CODES else raw_total
+                present_count += 1
         else:
             raw_mcq = raw_essay = raw_total = final_grade = Decimal('0.00')
             subj_status = (

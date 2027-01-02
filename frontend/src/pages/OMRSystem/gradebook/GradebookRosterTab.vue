@@ -20,9 +20,9 @@
       </div>
       <div class="d-flex align-center flex-wrap gap-2">
         <custom-btn v-if="selectedRegIds.length > 0" type="add" color="success" icon="mdi-send-check" :label="`ترحيل المحدد (${selectedRegIds.length})`" :click="() => $emit('dispatch-selected', selectedRegIds)" />
-        <custom-btn type="show" variant="tonal" color="primary" icon="mdi-file-delimited-outline" label="تصدير كامل (CSV)" :disabled="tableItems.count === 0" :click="() => $emit('export', 'full')" />
-        <custom-btn type="show" variant="tonal" color="secondary" icon="mdi-incognito" label="تصدير سري أعمى" :disabled="tableItems.count === 0" :click="() => $emit('export', 'blind_secret')" />
-        <custom-btn type="show" variant="tonal" color="primary" icon="mdi-printer-outline" label="طباعة رسمية" :disabled="tableItems.count === 0" :click="() => $emit('print', 'full')" />
+        <v-chip size="small" color="secondary" variant="tonal" label prepend-icon="mdi-lock-outline" class="font-weight-medium">
+          التصدير والطباعة محصوران بنظام الرصد الرسمي والكنترول
+        </v-chip>
       </div>
     </div>
 
@@ -114,7 +114,7 @@ const props = defineProps({
   centerFilterName: { type: String, default: '' },
   refreshKey: { type: Number, default: 0 },
 })
-const emit = defineEmits(['clear-center', 'stats-loaded', 'dispatch-selected', 'export', 'print'])
+const emit = defineEmits(['clear-center', 'stats-loaded', 'dispatch-selected'])
 const instance = getCurrentInstance()
 const showAlert = (type, payload) => instance?.appContext?.config?.globalProperties?.$alert?.(type, payload)
 

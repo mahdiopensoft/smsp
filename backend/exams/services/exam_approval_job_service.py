@@ -7,7 +7,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from django.db import connection, transaction
+from django.db import transaction
 from django.utils import timezone
 
 from exams.models.Exam import Exam
@@ -204,7 +204,24 @@ def start_exam_approval_job(exam: Exam, user=None) -> tuple[dict[str, Any], int]
         ExamApprovalJob.objects.filter(pk=job.pk).update(celery_task_id=task_id)
         job.celery_task_id = task_id
     except Exception as exc:
-        logger.exception("Failed dispatching Celery task for ExamApprovalJob id=%s", job.id)
+        logger.warning("Celery unavailable for ExamApprovalJob id=%s (%s) — trying isolated subprocess.", job.id, exc)
+        try:
+            from exams.management.commands.run_exam_approval_job import spawn_approval_subprocess
+
+            task_id = spawn_approval_subprocess(job.id)
+            if task_id:
+                ExamApprovalJob.objects.filter(pk=job.pk).update(
+                    celery_task_id=task_id, stage_label="تم تشغيل عامل مستقل محلي — جاري التجهيز والتسكين...",
+                )
+                job.celery_task_id = task_id
+                return {
+                    "success": True, "queued": True,
+                    "message": f"تم إطلاق مهمة الاعتماد والتسكين ({job.reference_code}) في عامل مستقل لـ ({eligible_count:,}) طالب.",
+                    "job": serialize_approval_job(job),
+                }, 202
+        except Exception as sub_exc:
+            logger.exception("Isolated subprocess spawn failed for ExamApprovalJob id=%s", job.id)
+            exc = sub_exc
         err_msg = f"تعذّر إرسال مهمة الاعتماد إلى خادم Celery الخلفي: {exc}"
         ExamApprovalJob.objects.filter(pk=job.pk).update(
             status=ExamApprovalJob.Status.FAILED,

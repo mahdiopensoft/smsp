@@ -82,6 +82,64 @@ class ScanArchiveMVS(viewsets.ViewSet):
         )
         return Response(payload, status=http_code)
 
+    @action(detail=False, methods=["post"], url_path="init-upload")
+    def init_upload(self, request):
+        from omr.services.scan_chunked_upload import init_chunked_upload
+        data = request.data or {}
+        exam_id = data.get("exam_id")
+        exam = Exam.objects.filter(pk=exam_id, is_deleted=False).first() if str(exam_id or "").isdigit() else None
+        if not exam:
+            return Response({"success": False, "message": "الاختبار غير موجود."}, status=status.HTTP_404_NOT_FOUND)
+        env_id = data.get("envelope_id")
+        env = ExamPrintEnvelope.objects.filter(pk=env_id, is_deleted=False).first() if str(env_id or "").isdigit() else None
+        center_raw = data.get("center_id")
+        dpi_raw = data.get("dpi")
+        code, payload = init_chunked_upload(
+            exam=exam, progress_token=str(data.get("progress_token") or "").strip(),
+            total_files=int(data.get("total_files") or 0) if str(data.get("total_files") or "").isdigit() else 0,
+            total_bytes=int(data.get("total_bytes") or 0) if str(data.get("total_bytes") or "").isdigit() else 0,
+            intake_mode=str(data.get("intake_mode") or "auto_qr_sort"),
+            envelope=env, center_id=int(center_raw) if str(center_raw or "").isdigit() else None,
+            dpi=int(dpi_raw) if str(dpi_raw or "").isdigit() else 220,
+            replace_existing=str(data.get("replace_existing") or "").lower() in ("1", "true", "yes"),
+            skip_duplicates=str(data.get("skip_duplicates") or "").lower() in ("1", "true", "yes"),
+            user=request.user,
+        )
+        return Response(payload, status=code)
+
+    @action(detail=False, methods=["post"], url_path="upload-chunk")
+    def upload_chunk(self, request):
+        from omr.services.scan_chunked_upload import append_upload_chunk
+        data = request.data or {}
+        batch_id = data.get("batch_id")
+        if not str(batch_id or "").isdigit():
+            return Response({"success": False, "message": "معرّف الدفعة غير صالح."}, status=status.HTTP_400_BAD_REQUEST)
+        files = list(request.FILES.getlist("files") or request.FILES.getlist("file") or [])
+        start_raw = data.get("start_index")
+        code, payload = append_upload_chunk(
+            batch_id=int(batch_id), uploaded_files=files,
+            start_index=int(start_raw) if str(start_raw or "").isdigit() else 0,
+        )
+        return Response(payload, status=code)
+
+    @action(detail=False, methods=["post"], url_path="finalize-upload")
+    def finalize_upload(self, request):
+        from omr.services.scan_chunked_upload import finalize_chunked_upload
+        batch_id = (request.data or {}).get("batch_id")
+        if not str(batch_id or "").isdigit():
+            return Response({"success": False, "message": "معرّف الدفعة غير صالح."}, status=status.HTTP_400_BAD_REQUEST)
+        code, payload = finalize_chunked_upload(batch_id=int(batch_id), user=request.user)
+        return Response(payload, status=code)
+
+    @action(detail=False, methods=["post"], url_path="cancel-upload")
+    def cancel_upload(self, request):
+        from omr.services.scan_chunked_upload import cancel_chunked_upload
+        batch_id = (request.data or {}).get("batch_id")
+        if not str(batch_id or "").isdigit():
+            return Response({"success": False, "message": "معرّف الدفعة غير صالح."}, status=status.HTTP_400_BAD_REQUEST)
+        code, payload = cancel_chunked_upload(batch_id=int(batch_id))
+        return Response(payload, status=code)
+
     @action(detail=False, methods=["post"], url_path="resume-batch")
     def resume_batch(self, request):
         from omr.services.scan_async_service import resume_scan_batch

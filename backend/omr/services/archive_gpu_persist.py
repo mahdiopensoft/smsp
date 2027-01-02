@@ -52,28 +52,41 @@ def _build_dynamic_exam_template(
     total_q = len(orders)
     if total_q == 0:
         return None
+    is_ltr = _is_english_text(f"{exam.title or ''} {getattr(getattr(exam, 'subject', None), 'name', '') or ''}")
     sections = []
     if tf_orders:
-        sections.append({"id": "sec_tf", "title": "صح وخطأ", "from_q": tf_orders[0].orderIndex, "to_q": tf_orders[-1].orderIndex, "type": "true_false", "choices": ["صح", "خطأ"]})
+        sections.append({"id": "sec_tf", "title": "True / False" if is_ltr else "صح وخطأ", "from_q": tf_orders[0].orderIndex, "to_q": tf_orders[-1].orderIndex, "type": "true_false", "choices": ["T", "F"] if is_ltr else ["صح", "خطأ"]})
     if mcq_orders:
-        sections.append({"id": "sec_mcq", "title": "اختيار من متعدد", "from_q": mcq_orders[0].orderIndex, "to_q": mcq_orders[-1].orderIndex, "type": "mcq", "choices": ["1", "2", "3", "4"]})
+        sections.append({"id": "sec_mcq", "title": "Multiple Choice" if is_ltr else "اختيار من متعدد", "from_q": mcq_orders[0].orderIndex, "to_q": mcq_orders[-1].orderIndex, "type": "mcq", "choices": ["A", "B", "C", "D"] if is_ltr else ["1", "2", "3", "4"]})
     lay = str(explicit_paper_layout or "").strip().lower()
     is_target_a4 = (lay == "full_a4") or (lay == "" and total_q > 60)
     cols_cnt = 3 if total_q <= 30 else (4 if total_q <= 120 else 5)
-    is_ltr = _is_english_text(f"{exam.title or ''} {getattr(getattr(exam, 'subject', None), 'name', '') or ''}")
-    tpl_name = f"{exam.title} ({total_q} سؤال - A4)" if is_target_a4 else f"{exam.title} ({total_q} سؤال)"
+    inst_type = str(getattr(exam, "institution_type", None) or "school").strip().lower()
+    inst_label = {"school": "مدرسي", "university": "جامعي", "institute": "معاهد"}.get(inst_type, "مدرسي")
+    dir_label = "إنجليزي LTR" if is_ltr else "عربي"
+    size_label = "A4" if is_target_a4 else "A5"
+    tpl_name = f"قالب قياسي — {inst_label} ({dir_label}) — {size_label} — {total_q} سؤال ({len(tf_orders)} صح/خطأ + {len(mcq_orders)} اختيار)"
     dyn_cfg: dict[str, Any] = {
-        "template_id": f"auto_exam_{exam.id}_{total_q}",
+        "template_id": f"std_{inst_type}_{'ltr' if is_ltr else 'rtl'}_{size_label.lower()}_{total_q}_{len(tf_orders)}tf",
         "template_name": tpl_name,
         "name": tpl_name,
+        "institution_type": inst_type,
         "display_mode": "full_a4" if is_target_a4 else "compact_a5",
-        "paper": {"size": "A4" if is_target_a4 else "A5", "dpi": 300, "width_mm": 210.0, "height_mm": 297.0 if is_target_a4 else 148.5, "orientation": "portrait" if is_target_a4 else "landscape"},
-        "paper_size": "A4" if is_target_a4 else "A5",
+        "paper": {"size": size_label, "dpi": 300, "width_mm": 210.0, "height_mm": 297.0 if is_target_a4 else 148.5, "orientation": "portrait" if is_target_a4 else "landscape"},
+        "paper_size": size_label,
         "total_mcq": total_q,
         "bound_exam_ids": [int(exam.id)],
         "questions": {
             "metadata": {"num_questions": total_q},
-            "layout": {"columns_count": cols_cnt, "choices_count": 4, "row_spacing_mm": 12.8 if is_target_a4 else 5.4, "bubble_radius_mm": 2.1, "bubble_type": "numbers", "tf_bubble_type": "arabic", "layout_direction": "ltr" if is_ltr else "rtl"},
+            "layout": {
+                "columns_count": cols_cnt,
+                "choices_count": 4,
+                "row_spacing_mm": 12.8 if is_target_a4 else 5.4,
+                "bubble_radius_mm": 2.1,
+                "bubble_type": "letters" if is_ltr else "numbers",
+                "tf_bubble_type": "english" if is_ltr else "arabic",
+                "layout_direction": "ltr" if is_ltr else "rtl",
+            },
             "sections": sections,
         },
     }
@@ -118,18 +131,24 @@ def _match_active_template(exam: Exam, sample_ver: Any) -> ExamTemplate | None:
 
     subj_name = getattr(getattr(exam, "subject", None), "name", "") or ""
     is_exam_ltr = _is_english_text(f"{exam.title or ''} {subj_name}")
-    candidates: list[tuple[tuple[int, int, int, int, int], ExamTemplate]] = []
+    exam_inst = str(getattr(exam, "institution_type", None) or "school").strip().lower()
+    candidates: list[tuple[tuple[int, int, int, int, int, int], ExamTemplate]] = []
     for tpl in all_tpls:
         t_tot, t_tf, t_mcq = _tpl_counts(tpl)
         if q_count and t_tot != q_count:
             continue
         t_name = tpl.name or ""
-        if _is_english_text(t_name) != is_exam_ltr:
+        td = tpl.template_data if isinstance(tpl.template_data, dict) else {}
+        t_dir = str(((td.get("questions") or {}).get("layout") or {}).get("layout_direction") or "").strip().lower()
+        if (_is_english_text(t_name) or t_dir == "ltr") != is_exam_ltr:
             continue
-        title_hit = 1 if (exam.title and exam.title.strip() in t_name) else 0
+        t_inst = str(td.get("institution_type") or "school").strip().lower()
+        t_inst_norm = "school" if t_inst == "school_en" else t_inst
+        inst_hit = 1 if t_inst_norm == exam_inst else 0
         tf_hit = 1 if (exp_tf >= 0 and t_tf == exp_tf and t_mcq == exp_mcq) else 0
-        ministry_hit = 1 if any(k in t_name for k in ("وزارة التربية", "الثانوية العامة", "نموذج اختبار")) else 0
-        candidates.append(((title_hit, tf_hit, ministry_hit, 1 if t_tot == q_count else 0, tpl.id), tpl))
+        standard_hit = 1 if any(k in t_name for k in ("قالب قياسي", "وزارة التربية", "الثانوية العامة", "نموذج اختبار")) else 0
+        title_hit = 1 if (exam.title and exam.title.strip() in t_name) else 0
+        candidates.append(((inst_hit, tf_hit, standard_hit, title_hit, 1 if t_tot == q_count else 0, tpl.id), tpl))
     if not candidates:
         return None
     candidates.sort(key=lambda item: item[0], reverse=True)

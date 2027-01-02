@@ -155,6 +155,7 @@
 <script setup>
 import { ref, computed, onBeforeUnmount, getCurrentInstance } from 'vue'
 import api from '@/services/omr/client.js'
+import { runChunkedScanUpload } from '@/services/omr/chunkedScanUpload.js'
 import EnvelopeCameraScanDialog from '../exam_hub/EnvelopeCameraScanDialog.vue'
 import HotFolderBar from './HotFolderBar.vue'
 import ScanLiveProgressDialog from './ScanLiveProgressDialog.vue'
@@ -355,22 +356,13 @@ const uploadBatch = async (replaceExisting = false) => {
   liveProgress.value = { status: 'running', phase: 'saving_raw', phase_index: 0, stage_label: 'جاري رفع الملفات إلى السيرفر...', total_sheets: 0, done_sheets: 0, archived_count: 0, skipped_count: 0, quarantined_count: 0, elapsed_ms: 0, live_tree: [] }
   stopUploadClock(); tickUploadClock(uploadStartedAt)
   try {
-    const fd = new FormData()
-    fd.append('exam_id', String(props.examId))
-    fd.append('intake_mode', intakeMode.value)
-    fd.append('dpi', String(dpi.value))
-    fd.append('async_mode', '1')
-    fd.append('progress_token', token)
-    if (replaceExisting) fd.append('replace_existing', 'true')
-    if (props.centerId) fd.append('center_id', String(props.centerId))
-    if (intakeMode.value === 'by_envelope' && selectedEnvelopeId.value) fd.append('envelope_id', String(selectedEnvelopeId.value))
     const list = Array.isArray(selectedFiles.value) ? selectedFiles.value : [selectedFiles.value]
-    list.forEach((f) => fd.append('files', f))
-
-    await api.post('/api/omr/scan-archive/upload/', fd, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      onUploadProgress: (ev) => {
-        if (ev.total) uploadPercent.value = Math.round((ev.loaded / ev.total) * 100)
+    await runChunkedScanUpload({
+      api, examId: props.examId, intakeMode: intakeMode.value, dpi: dpi.value, token, replaceExisting,
+      centerId: props.centerId || null, envelopeId: intakeMode.value === 'by_envelope' ? selectedEnvelopeId.value : null, files: list,
+      onProgress: ({ percent, sentFiles, totalFiles, chunkIndex, totalChunks }) => {
+        uploadPercent.value = percent
+        if (liveProgress.value) liveProgress.value = { ...liveProgress.value, stage_label: `جاري رفع الدفعة ${chunkIndex}/${totalChunks} (${sentFiles}/${totalFiles} ملف) — ${percent}%`, total_sheets: totalFiles }
       },
     })
     stopUploadClock(); uploadingHttp.value = false; uploadPercent.value = 100

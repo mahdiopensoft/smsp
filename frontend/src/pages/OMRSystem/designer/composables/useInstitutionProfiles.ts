@@ -5,7 +5,8 @@ export interface InstitutionProfile {
   icon: string
   color: string
   themeColor: string
-  defaultDisplayMode: 'compact_a5' | 'audit_a4' | 'university_180'
+  defaultDisplayMode: 'compact_a5' | 'audit_a4'
+  defaultDirection?: 'rtl' | 'ltr'
   defaultEmblem: 'republic_eagle' | 'university_seal' | 'institute_seal' | 'custom' | 'none' | string
   emblemLabel: string
   labels: {
@@ -93,13 +94,61 @@ export const INSTITUTION_PROFILES: InstitutionProfile[] = [
     },
   },
   {
+    id: 'school_en',
+    name: 'مدرسي (إنجليزي)',
+    fullName: 'التعليم الأساسي والثانوي — المدارس (اللغة الإنجليزية LTR)',
+    icon: 'mdi-alphabetical-variant',
+    color: 'info',
+    themeColor: '#000000',
+    defaultDisplayMode: 'compact_a5',
+    defaultDirection: 'ltr',
+    defaultEmblem: 'republic_eagle',
+    emblemLabel: 'طير الجمهورية (وزارة التربية والتعليم)',
+    labels: {
+      institution: 'اسم الدولة والوزارة',
+      subTitle: 'القطاع / لجنة الاختبارات',
+      examStage: 'المرحلة / الصف الدراسي',
+      examSubject: 'اسم المادة (English)',
+      academicYear: 'العام الدراسي',
+      area1: 'المحافظة',
+      area2: 'المديرية',
+      centerName: 'اسم المركز الاختباري / المدرسة',
+      centerCode: 'رقم المركز',
+      seatNumber: 'رقم الجلوس',
+      serialNumber: 'الرقم التسلسلي / السري',
+    },
+    sheetLabels: {
+      examSubject: 'Subject',
+      area1: 'Governorate',
+      area2: 'Directorate',
+      centerName: 'Center',
+      centerCode: 'Center No',
+      seatNumber: 'Seat No',
+      serialNumber: 'Serial No',
+    },
+    defaults: {
+      institution_name: 'Republic of Yemen — Ministry of Education',
+      sub_title: 'Examinations & Evaluation Committee',
+      exam_stage_title: 'General Secondary Certificate Examination',
+      academic_year: '2024-2025',
+      governorate: 'Sanaa',
+      directorate: 'Maain',
+      center_name: 'Central Exam Center',
+      center_code: '164',
+      exam_name: 'English Language',
+      primary_color: '#000000',
+      emblem_type: 'republic_eagle',
+    },
+  },
+  {
     id: 'university',
     name: 'جامعي',
     fullName: 'التعليم الجامعي والأكاديمي — الجامعات والكليات',
     icon: 'mdi-domain',
-    color: 'purple',
+    color: 'secondary',
     themeColor: '#1976D2',
-    defaultDisplayMode: 'university_180',
+    defaultDisplayMode: 'compact_a5',
+    defaultDirection: 'rtl',
     defaultEmblem: 'university_seal',
     emblemLabel: 'شعار الجامعات والتعليم العالي (الختم الأكاديمي)',
     labels: {

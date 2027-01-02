@@ -15,7 +15,7 @@
           </v-col>
           <v-col cols="12" sm="6" md="3">
             <auto-list v-if="isSchoolFilter" v-model="filterExamCenter" name="ExamCenter" :param="centerFilterParam" :placeholder="filterDirectorate ? 'كل مراكز المديرية (أو اختر مركزاً أو أكثر)' : 'اختر المديرية أولاً'" label="المركز الامتحاني (الكل أو متعدد)" cols="12" multiple :add="false" :disabled="!filterDirectorate" :hide-details="true" @update:model-value="hasAppliedFilter = false; exams = []" />
-            <auto-list v-else v-model="filterOrganization" name="Organization" :param="orgParam" :placeholder="filterGovernorate ? orgFieldLabel : 'اختر المحافظة أولاً'" :label="`${orgFieldLabel} *`" cols="12" :add="false" :disabled="!filterGovernorate" :hide-details="!fieldError('organization')" :error-messages="fieldError('organization')" />
+            <auto-list v-else-if="filterInstitutionType === 'university' || filterInstitutionType === 'institute'" v-model="filterOrganization" name="Organization" :param="orgParam" :placeholder="filterGovernorate ? orgFieldLabel : 'اختر المحافظة أولاً'" :label="`${orgFieldLabel} *`" cols="12" :add="false" :disabled="!filterGovernorate" :hide-details="!fieldError('organization')" :error-messages="fieldError('organization')" />
           </v-col>
 
           <template v-if="filterInstitutionType === 'school'">
@@ -482,7 +482,7 @@ const fieldError = (key) => {
     institution: !filterInstitutionType.value && 'مطلوب',
     governorate: !filterGovernorate.value && 'مطلوب',
     directorate: isSchoolFilter.value && !filterDirectorate.value && 'مطلوب',
-    organization: !isSchoolFilter.value && !filterOrganization.value && 'مطلوب',
+    organization: (filterInstitutionType.value === 'university' || filterInstitutionType.value === 'institute') && !filterOrganization.value && 'مطلوب',
     stage: filterInstitutionType.value === 'school' && !filterStage.value && 'مطلوب',
     classTrack: filterInstitutionType.value === 'school' && !filterClassTrack.value && 'مطلوب',
     college: filterInstitutionType.value === 'university' && !filterCollege.value && 'مطلوب',
@@ -505,6 +505,9 @@ const isFilterComplete = computed(() => {
   }
   if (filterInstitutionType.value === 'institute') {
     return Boolean(filterOrganization.value && filterInstituteField.value && filterInstituteEducationSystem.value && filterInstituteSpecialization.value)
+  }
+  if (filterInstitutionType.value === 'all') {
+    return Boolean(filterGovernorate.value)
   }
   return false
 })

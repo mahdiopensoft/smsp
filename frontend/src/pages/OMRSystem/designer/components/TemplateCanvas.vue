@@ -58,16 +58,16 @@
           :row-spacing="config.questions?.layout?.row_spacing_mm || 5.4"
         />
 
-        <!-- Mode 2: Student Exam Answer Sheet (A5 Compact) -->
+        <!-- Mode 2: Unified Official Answer Sheet (School AR/EN, University, Institute) -->
         <YemeniMinistrySheet
-          v-else-if="presentationMode === 'compact_a5'"
+          v-else
           layout-mode="compact_a5"
-          :republic-name="config.header?.institution_name?.split('—')[0]?.trim() || config.header?.institution_name || 'الجمهورية اليمنية'"
-          :ministry-name="config.header?.institution_name?.split('—')[1]?.trim() || 'وزارة التربية والتعليم'"
-          :sector-name="config.header?.sub_title || 'قطاع المناهج والتوجيه — لجان الاختبارات'"
-          :exam-stage-title="config.header?.exam_stage_title || 'اختبار الشهادة العامة'"
-          :exam-subject="config.header?.exam_name || 'الرياضيات'"
-          :exam-year="config.metadata?.academic_year || '2026'"
+          :republic-name="config.header?.institution_name?.split('—')[0]?.trim() || config.header?.institution_name || activeProfile.defaults.institution_name.split('—')[0]?.trim()"
+          :ministry-name="config.header?.institution_name?.split('—')[1]?.trim() || activeProfile.defaults.institution_name.split('—')[1]?.trim() || ''"
+          :sector-name="config.header?.sub_title || activeProfile.defaults.sub_title"
+          :exam-stage-title="config.header?.exam_stage_title || activeProfile.defaults.exam_stage_title"
+          :exam-subject="config.header?.exam_name || activeProfile.defaults.exam_name"
+          :exam-year="config.metadata?.academic_year || activeProfile.defaults.academic_year"
           :student-name="config.header?.student_name || '................................'"
           :seat-number="config.header?.seat_number || '418485'"
           :serial-number="config.header?.serial_number || '101'"
@@ -83,17 +83,18 @@
           :custom-logo="activeEmblemLogo"
           :show-emblem="config.header?.show_emblem !== false"
           :model-code="config.header?.model_code || '1'"
-          :center-name="config.header?.center_name || 'المركز الاختباري الرئيسي'"
-          :center-code="config.header?.center_code || '101'"
+          :center-name="config.header?.center_name || activeProfile.defaults.center_name"
+          :center-code="config.header?.center_code || activeProfile.defaults.center_code"
           :envelope-no="config.header?.envelope_no || '1'"
-          :governorate="config.header?.governorate || 'أمانة العاصمة'"
-          :directorate="config.header?.directorate || 'السبعين'"
+          :governorate="config.header?.governorate || activeProfile.defaults.governorate"
+          :directorate="config.header?.directorate || activeProfile.defaults.directorate"
           :barcode-value="config.barcode?.value || ''"
           :qr-value="config.qr?.value || ''"
           :student-answers="simulatedAnswers"
           :interactive="true"
-          :mcq-bubble-type="config.questions?.layout?.bubble_type || 'numbers'"
-          :tf-bubble-type="config.questions?.layout?.tf_bubble_type || 'arabic'"
+          :question-direction="config.questions?.layout?.layout_direction || activeProfile.defaultDirection || 'rtl'"
+          :mcq-bubble-type="config.questions?.layout?.bubble_type || (activeProfile.defaultDirection === 'ltr' ? 'letters' : 'numbers')"
+          :tf-bubble-type="config.questions?.layout?.tf_bubble_type || (activeProfile.defaultDirection === 'ltr' ? 'english' : 'arabic')"
           :choices-count="config.questions?.layout?.choices_count || 4"
           :bubble-radius="config.questions?.layout?.bubble_radius_mm || 2.1"
           :instruction1="config.instructions?.rule1"
@@ -106,31 +107,6 @@
           :sections="config.questions?.sections"
           :columns-count="config.questions?.layout?.columns_count || 4"
           :row-spacing="config.questions?.layout?.row_spacing_mm || 5.4"
-          @bubble-click="onBubbleClick"
-        />
-
-        <!-- Mode 3: Standard University / General Multigraphics Sheet -->
-        <OmrSheetMultigraphics
-          v-else
-          :total-questions="config.questions?.metadata?.num_questions || 180"
-          :questions-per-column="config.questions?.layout?.questions_per_column || 45"
-          :total-columns="config.questions?.layout?.columns_count || 4"
-          :row-spacing="config.questions?.layout?.row_spacing_mm || 4.2"
-          :bubble-radius="config.questions?.layout?.bubble_radius_mm || 1.7"
-          :choices-per-question="config.questions?.layout?.choices_count || 4"
-          :bubble-type="config.questions?.layout?.bubble_type || 'numbers'"
-          :layout-direction="config.questions?.layout?.layout_direction || 'rtl'"
-          :primary-color="config.header?.primary_color || '#1976D2'"
-          :emblem-type="config.header?.emblem_type || activeProfile.defaultEmblem || 'university_seal'"
-          :custom-logo="activeEmblemLogo"
-          :show-emblem="config.header?.show_emblem !== false"
-          :institution-name="config.header?.institution_name || 'الجمهورية اليمنية — وزارة التعليم العالي والبحث العلمي'"
-          :sub-title="config.header?.sub_title || 'الإدارة العامة للامتحانات والتقويم الآلي'"
-          :exam-name="config.header?.exam_name || 'اختبار نهائي'"
-          :student-name="config.header?.student_name || 'طالب اختبار معياري'"
-          :barcode-value="config.barcode?.value || '41848501164148'"
-          :student-answers="simulatedAnswers"
-          :interactive="true"
           @bubble-click="onBubbleClick"
         />
       </div>
@@ -152,9 +128,6 @@ const emit = defineEmits<{
   (e: 'save'): void
 }>()
 
-const OmrSheetMultigraphics = defineAsyncComponent(() =>
-  import('@/components/omr_templates/OmrSheetMultigraphics.vue')
-)
 const YemeniMinistrySheet = defineAsyncComponent(() =>
   import('@/components/omr_templates/YemeniMinistrySheet.vue')
 )
@@ -182,19 +155,15 @@ const activeEmblemLogo = computed<string>(() => {
   return h.custom_logo || ''
 })
 
-const presentationMode = ref<'audit_a4' | 'compact_a5' | 'university_180'>(
-  props.config?.display_mode === 'compact_a5'
-    ? 'compact_a5'
-    : props.config?.display_mode === 'university_180'
-    ? 'university_180'
-    : 'audit_a4'
+const presentationMode = ref<'audit_a4' | 'compact_a5'>(
+  props.config?.display_mode === 'compact_a5' ? 'compact_a5' : 'audit_a4'
 )
 
 watch(
   () => props.config?.display_mode,
   (val) => {
     if (val && val !== presentationMode.value) {
-      presentationMode.value = val as any
+      presentationMode.value = val === 'compact_a5' ? 'compact_a5' : 'audit_a4'
     }
   }
 )

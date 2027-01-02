@@ -156,6 +156,21 @@ class ArchiveGradingMVS(viewsets.ViewSet):
         )
         return Response(payload, status=http_code)
 
+    @action(detail=False, methods=["post"], url_path="approve-envelopes")
+    def approve_envelopes(self, request):
+        from omr.services.archive_grading_approval_service import approve_envelopes_bulk
+
+        data = request.data or {}
+        raw_ids = data.get("envelope_ids")
+        if not isinstance(raw_ids, list) or not raw_ids:
+            return Response({"success": False, "message": "يرجى تحديد مظروف واحد على الأقل."}, status=status.HTTP_400_BAD_REQUEST)
+        http_code, payload = approve_envelopes_bulk(
+            envelope_ids=raw_ids,
+            user=request.user,
+            notes=str(data.get("notes") or ""),
+        )
+        return Response(payload, status=http_code)
+
     @action(detail=False, methods=["post"], url_path="approve-center")
     def approve_center(self, request):
         from omr.services.archive_grading_approval_service import approve_center_grading

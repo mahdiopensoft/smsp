@@ -35,20 +35,20 @@
               :color="centerApprovalTarget.ready ? 'success' : 'secondary'"
               :disabled="!centerApprovalTarget.ready"
               prepend-icon="mdi-check-decagram-outline"
-              @click="openCenterApproval"
+              @click="openCenterApproval(centerApprovalTarget)"
             >
-              {{ centerApprovalTarget.ready ? `اعتماد المركز للتدقيق (${centerApprovalTarget.approved_count}/${centerApprovalTarget.total_count})` : `اعتماد المظاريف أولاً (${centerApprovalTarget.approved_count}/${centerApprovalTarget.total_count})` }}
+              {{ centerApprovalTarget.ready ? `اعتماد المركز بالكامل للتدقيق (${centerApprovalTarget.pending_count} مظروف)` : `بانتظار اكتمال تصحيح المركز (${centerApprovalTarget.approved_count}/${centerApprovalTarget.total_count})` }}
             </v-btn>
           </div>
 
           <div class="d-flex align-center gap-2 flex-wrap">
-            <custom-btn v-if="selectableIds.length > 0" type="show" variant="tonal" color="secondary" :label="allSelected ? 'إلغاء التحديد' : `تحديد الجاهزة (${selectableIds.length})`" icon="mdi-select-all" :click="toggleSelectAll" />
+            <custom-btn v-if="readyRows.length > 0" type="show" variant="tonal" color="secondary" :label="allSelected ? 'إلغاء التحديد' : `تحديد الكل (${readyRows.length})`" icon="mdi-select-all" :click="toggleSelectAll" />
             <custom-btn
               type="add"
               color="primary"
-              :label="selectedIds.length > 0 ? `إعداد وبدء التصحيح (${selectedIds.length})` : 'إعداد وبدء التصحيح الآلي'"
+              :label="selectedReadyGradeIds.length > 0 ? `إعداد وبدء التصحيح (${selectedReadyGradeIds.length})` : 'إعداد وبدء التصحيح الآلي'"
               icon="mdi-play-circle-outline"
-              :disabled="readyRows.length === 0 && selectedIds.length === 0"
+              :disabled="readyRows.length === 0 && selectedReadyGradeIds.length === 0"
               :click="openSetupDialog"
             />
           </div>
@@ -66,7 +66,7 @@
             <template v-if="key === 'pick'">
               <v-checkbox-btn
                 :model-value="selectedIds.includes(item.id)"
-                :disabled="isGradingApproved(item.status) || (item.status === 'graded' && item.failed_count === 0)"
+                :disabled="!canSelectRow(item)"
                 color="primary"
                 density="compact"
                 @update:model-value="(val) => toggleRow(item.id, val)"
@@ -117,7 +117,7 @@
       @started="onJobStarted"
       @updated="onJobUpdated"
     />
-    <EnvelopeResultsDialog v-model="resultsDialog" :envelope="activeEnvelope" :initial-status="resultsInitialStatus" @request-approve="openEnvelopeApproval" />
+    <EnvelopeResultsDialog v-model="resultsDialog" :envelope="activeEnvelope" :initial-status="resultsInitialStatus" @request-approve="openEnvelopeCenterApproval" />
     <GradingApprovalDialog v-model="approvalOpen" :mode="approvalMode" :exam-id="selectedExamId" :envelope="approvalEnvelope" :center-meta="approvalCenter" @approved="onApprovalDone" />
     <CompareModesDialog v-model="compareDialog" :exam-id="selectedExamId" />
   </div>
@@ -193,7 +193,11 @@ const visibleRows = computed(() => {
   })
 })
 const isGradingApproved = (st) => st === 'grading_approved' || st === 'review_approved'
-const readyRows = computed(() => visibleRows.value.filter((r) => !isGradingApproved(r.status) && !(r.status === 'graded' && r.failed_count === 0)))
+const isApprovableRow = (r) => r.status === 'graded' && Boolean(r.can_approve_grading)
+const isReadyToGradeRow = (r) => !isGradingApproved(r.status) && !(r.status === 'graded' && r.failed_count === 0)
+const canSelectRow = (r) => isReadyToGradeRow(r)
+const readyRows = computed(() => visibleRows.value.filter(isReadyToGradeRow))
+const selectedReadyGradeIds = computed(() => selectedIds.value.filter((id) => readyRows.value.some((r) => r.id === id)))
 const selectableIds = computed(() => readyRows.value.map((r) => r.id))
 const allSelected = computed(() => selectableIds.value.length > 0 && selectableIds.value.every((id) => selectedIds.value.includes(id)))
 const toggleRow = (id, checked) => { selectedIds.value = checked ? Array.from(new Set([...selectedIds.value, id])) : selectedIds.value.filter((x) => x !== id) }
@@ -215,20 +219,42 @@ const onTableQuery = async (req) => {
 }
 watch([statusFilter, search], () => { page.value = 1 })
 
+const buildCenterMeta = (centerId) => {
+  const cRows = rows.value.filter((r) => Number(r.center_id) === Number(centerId))
+  if (!cRows.length) return null
+  const approved = cRows.filter((r) => isGradingApproved(r.status)).length
+  const pendingRows = cRows.filter((r) => !isGradingApproved(r.status))
+  const ready = pendingRows.length > 0 && pendingRows.every(isApprovableRow)
+  return {
+    center_id: centerId,
+    center_name: cRows[0]?.center_name || '',
+    approved_count: approved,
+    pending_count: pendingRows.length,
+    total_count: cRows.length,
+    completed_count: cRows.reduce((s, r) => s + Number(r.completed_count || 0), 0),
+    needs_review_count: cRows.reduce((s, r) => s + Number(r.needs_review_count || 0), 0),
+    failed_count: cRows.reduce((s, r) => s + Number(r.failed_count || 0), 0),
+    envelope_codes: cRows.map((r) => r.envelope_code),
+    ready,
+  }
+}
+
 const centerApprovalTarget = computed(() => {
   const cidSet = new Set(rows.value.map((r) => r.center_id).filter(Boolean))
   if (cidSet.size !== 1) return null
-  const cid = [...cidSet][0]
-  const cRows = rows.value.filter((r) => r.center_id === cid)
-  const approved = cRows.filter((r) => isGradingApproved(r.status)).length
-  if (approved >= cRows.length) return null
-  return { center_id: cid, center_name: cRows[0]?.center_name || '', approved_count: approved, total_count: cRows.length, ready: approved === cRows.length && cRows.every((r) => r.status === 'graded' || isGradingApproved(r.status)) }
+  const meta = buildCenterMeta([...cidSet][0])
+  return meta && meta.pending_count > 0 ? meta : null
 })
 
 const getRowActions = (row) => {
   const acts = [{ title_ar: 'عرض نتائج الأوراق', title_en: 'View Sheet Results', click: () => openResults(row, 'all') }]
-  if (row.status === 'graded' && row.can_approve_grading) {
-    acts.push({ title_ar: 'اعتماد التصحيح للتدقيق', title_en: 'Approve Grading', click: () => openEnvelopeApproval(row) })
+  const cMeta = row.center_id ? buildCenterMeta(row.center_id) : null
+  if (cMeta && cMeta.ready) {
+    acts.push({
+      title_ar: `اعتماد المركز بالكامل للتدقيق (${cMeta.total_count} مظروف)`,
+      title_en: 'Approve Full Center',
+      click: () => openCenterApproval(cMeta),
+    })
   }
   if (row.archived_pending > 0 || row.failed_count > 0) {
     acts.push({ title_ar: 'إعداد وتصحيح المظروف', title_en: 'Setup & Grade Envelope', click: () => { selectedIds.value = [row.id]; openSetupDialog() } })
@@ -285,8 +311,16 @@ const onJobStarted = (created) => { regradeTarget.value = null; activeJobId.valu
 const onJobUpdated = async () => { await loadEnvelopes(); jobsStripRef.value?.reload?.() }
 const confirmRegrade = (row) => { if (!row?.id) return; regradeTarget.value = row; activeJobId.value = null; activeJobObj.value = null; jobMonitorOpen.value = true }
 const openResults = (row, initStatus = 'all') => { activeEnvelope.value = row; resultsInitialStatus.value = initStatus; resultsDialog.value = true }
-const openEnvelopeApproval = (row) => { approvalMode.value = 'envelope'; approvalEnvelope.value = row; approvalCenter.value = null; approvalOpen.value = true }
-const openCenterApproval = () => { if (!centerApprovalTarget.value) return; approvalMode.value = 'center'; approvalEnvelope.value = null; approvalCenter.value = centerApprovalTarget.value; approvalOpen.value = true }
+const openEnvelopeCenterApproval = (row) => {
+  const cMeta = row?.center_id ? buildCenterMeta(row.center_id) : null
+  if (!cMeta) return
+  if (!cMeta.ready) {
+    showAlert('errorData', { message: `لا يمكن اعتماد المركز قبل اكتمال تصحيح جميع مظاريفه (${cMeta.approved_count}/${cMeta.total_count} معتمد).` })
+    return
+  }
+  openCenterApproval(cMeta)
+}
+const openCenterApproval = (meta) => { if (!meta) return; approvalMode.value = 'center'; approvalEnvelope.value = null; approvalCenter.value = meta; approvalOpen.value = true }
 const onApprovalDone = async () => { resultsDialog.value = false; await loadEnvelopes(); await fetchScopeOptions() }
 
 onMounted(async () => {

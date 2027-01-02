@@ -769,7 +769,7 @@ OMR_SCREENS = [
     {"route": "omr-exams", "name_ar": "استلام المظاريف للتصحيح", "name_en": "Envelope Intake for Grading", "icon": "file-document-edit-outline", "order": 2, "component": "OMRExamsView"},
     {"route": "omr-scan-archive", "name_ar": "مركز السحب والأرشفة", "name_en": "OMR Scan & Archive", "icon": "folder-sync-outline", "order": 3, "component": "OMRScanArchiveView", "view": "ScanArchiveMVS"},
     {"route": "omr-archive-grading", "name_ar": "التصحيح الآلي من الأرشيف", "name_en": "Archive OMR Grading", "icon": "checkbox-marked-circle-outline", "order": 4, "component": "OMRArchiveGradingView", "view": "ArchiveGradingMVS"},
-    {"route": "omr-archive-review", "name_ar": "المراجعة والتدقيق (الأرشيف)", "name_en": "Archive Review & Audit", "icon": "shield-search", "order": 5, "component": "OMRArchiveReviewView", "view": "ArchiveReviewMVS"},
+    {"route": "omr-archive-review", "name_ar": "المراجعة والتدقيق البشري", "name_en": "Human Review & Audit", "icon": "account-check-outline", "order": 5, "component": "OMRArchiveReviewView", "view": "ArchiveReviewMVS"},
     {"route": "omr-human-review", "name_ar": "المراجعة والتدقيق (احتياط)", "name_en": "Human Review & Exceptions", "icon": "account-search-outline", "order": 15, "component": "OMRHumanReviewView"},
     {"route": "omr-submissions", "name_ar": "سجل أوراق الإجابة", "name_en": "Answer Sheets Registry", "icon": "file-document-check-outline", "order": 6, "component": "OMRSubmissionsView"},
     {"route": "omr-gradebook", "name_ar": "كشف الدرجات والرصد", "name_en": "Gradebook & Control Export", "icon": "book-education-outline", "order": 7, "component": "OMRGradebookView"},

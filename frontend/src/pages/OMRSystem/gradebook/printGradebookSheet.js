@@ -54,3 +54,45 @@ export function openPrintableGradebook({ examTitle, centerName, mode = 'full', m
   win.document.close()
   return true
 }
+
+/** Print ONLY the official Control handoff receipt metadata (NO student names or individual grades). */
+export function openPrintableDispatchReceipt({ examTitle, batch }) {
+  if (!batch) return false
+  const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>إيصال تسليم — ${esc(batch.receipt_code)}</title>
+  <style>
+    body{font-family:Tajawal,Arial,sans-serif;padding:28px;color:#111827;max-width:780px;margin:0 auto}
+    h2,p{margin:4px 0;text-align:center}
+    table{width:100%;border-collapse:collapse;margin-top:18px;font-size:13px}
+    th,td{border:1px solid #cbd5e1;padding:10px 12px;text-align:right}
+    th{background:#f1f5f9;width:32%}
+    .mono{font-family:monospace;direction:ltr;display:inline-block;word-break:break-all}
+    .note{margin-top:14px;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;font-size:12px;text-align:center}
+    .sigs{display:flex;justify-content:space-between;margin-top:46px;font-size:13px}
+    @media print{body{padding:0}}
+  </style></head><body>
+  <h2>الجمهورية اليمنية — وزارة التربية والتعليم</h2>
+  <p>محضر تسليم واستلام حزمة درجات مختومة (إلى نظام الرصد الرسمي)</p>
+  <p><strong>${esc(examTitle)}</strong></p>
+  <table>
+    <tr><th>رقم إيصال التسليم</th><td><span class="mono">${esc(batch.receipt_code)}</span></td></tr>
+    <tr><th>بصمة السلامة (SHA-256)</th><td><span class="mono">${esc(batch.batch_checksum || '—')}</span></td></tr>
+    <tr><th>المراكز الامتحانية</th><td>${esc((batch.center_names || []).join('، ') || '—')}</td></tr>
+    <tr><th>رموز المظاريف</th><td><span class="mono">${esc((batch.envelope_codes || []).join('، ') || '—')}</span></td></tr>
+    <tr><th>إجمالي الأوراق</th><td>حاضر: <strong>${esc(batch.present_count ?? 0)}</strong> · غائب: <strong>${esc(batch.absent_count ?? 0)}</strong></td></tr>
+    <tr><th>المسلِّم وتاريخ التسليم</th><td>${esc(batch.dispatched_by || '—')} — <span class="mono">${esc(batch.dispatched_at || '—')}</span></td></tr>
+  </table>
+  <div class="note">هذا الإيصال يوثّق تسليم الحزمة فقط ولا يحتوي على أسماء الطلاب أو درجاتهم الفردية. تُصدَر الكشوف والنتائج حصراً من نظام الرصد الرسمي والكنترول.</div>
+  <div class="sigs">
+    <div>مسؤول التصحيح (المسلِّم)<br><br>التوقيع: ...................</div>
+    <div>مسؤول المراجعة والتدقيق<br><br>التوقيع: ...................</div>
+    <div>مسؤول الرصد (المستلِم)<br><br>التوقيع والختم: ...................</div>
+  </div>
+  <script>window.onload=()=>{window.print();}</script></body></html>`
+
+  const win = window.open('', '_blank', 'width=860,height=680')
+  if (!win) return false
+  win.document.open()
+  win.document.write(html)
+  win.document.close()
+  return true
+}

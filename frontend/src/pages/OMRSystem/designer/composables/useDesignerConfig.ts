@@ -5,7 +5,7 @@ export interface DesignerConfig {
   template_name: string
   version: string
   description: string
-  display_mode: 'compact_a5' | 'audit_a4' | 'university_180'
+  display_mode: 'compact_a5' | 'audit_a4'
   institution_type?: 'school' | 'university' | 'institute' | string
   paper: {
     size: string

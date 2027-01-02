@@ -133,7 +133,7 @@ var routes_paths = {
       path: "omr-archive-review",
       name: "omr-archive-review-direct",
       component: () => import("../pages/OMRSystem/OMRArchiveReviewView.vue"),
-      meta: { requiresAuth: true, title: "المراجعة والتدقيق (الأرشيف)" },
+      meta: { requiresAuth: true, title: "المراجعة والتدقيق البشري" },
     },
     {
       path: "omr-scanner",

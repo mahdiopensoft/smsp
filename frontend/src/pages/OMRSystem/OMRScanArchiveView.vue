@@ -49,7 +49,7 @@
           <v-icon size="18">mdi-file-tree-outline</v-icon>
           <span>مستعرض الأرشيف الشجري</span>
           <v-chip size="x-small" color="primary" variant="tonal" label class="font-weight-medium font-mono ms-1">
-            {{ summary.total_envelopes || 0 }}
+            {{ effectiveSummary.total_envelopes || 0 }}
           </v-chip>
         </button>
 
@@ -63,14 +63,14 @@
           <v-icon size="18">mdi-alert-circle-outline</v-icon>
           <span>صندوق العزل والمشكلات</span>
           <v-chip
-            v-if="(summary.total_quarantine_pending || 0) > 0"
+            v-if="(effectiveSummary.total_quarantine_pending || 0) > 0"
             size="x-small"
             color="warning"
             variant="tonal"
             label
             class="font-weight-medium font-mono ms-1"
           >
-            {{ summary.total_quarantine_pending }}
+            {{ effectiveSummary.total_quarantine_pending }}
           </v-chip>
         </button>
       </div>
@@ -162,13 +162,30 @@ const selectedStatKey = ref('')
 const treeExpandMode = ref('gov')
 const treeExpandTrigger = ref(0)
 
+const isGeoFiltered = computed(() => (
+  (appliedGovId.value && appliedGovId.value !== 'all') || (appliedDirId.value && appliedDirId.value !== 'all') || (appliedCenterId.value && appliedCenterId.value !== 'all')
+))
+
+const effectiveSummary = computed(() => {
+  if (!isGeoFiltered.value) return summary.value
+  const ctrs = filteredGovernorates.value.flatMap((g) => (g.directorates || []).flatMap((d) => d.centers || []))
+  return {
+    total_governorates: filteredGovernorates.value.length,
+    total_directorates: filteredGovernorates.value.reduce((s, g) => s + (g.directorates || []).length, 0),
+    total_centers: ctrs.length,
+    total_envelopes: ctrs.reduce((s, c) => s + (c.envelopes || []).length, 0),
+    total_archived_sheets: ctrs.reduce((s, c) => s + Number(c.archived_count || 0), 0),
+    total_quarantine_pending: ctrs.reduce((s, c) => s + Number(c.quarantine_pending || 0), 0),
+  }
+})
+
 const headerStatCards = computed(() => [
-  { key: 'governorates', title: 'المحافظات', count: summary.value.total_governorates || 0, icon: 'mdi-map-marker-outline', color: '#0F766E' },
-  { key: 'directorates', title: 'المديريات', count: summary.value.total_directorates || 0, icon: 'mdi-city-variant-outline', color: '#D97706' },
-  { key: 'centers', title: 'المراكز المعتمدة', count: summary.value.total_centers || 0, icon: 'mdi-office-building-marker-outline', color: '#7C3AED' },
-  { key: 'envelopes', title: 'المظاريف المعتمدة', count: summary.value.total_envelopes || 0, icon: 'mdi-package-variant-closed', color: '#1976D2' },
-  { key: 'archived', title: 'المؤرشف فعلياً', count: summary.value.total_archived_sheets || 0, icon: 'mdi-folder-check-outline', color: '#2E7D32' },
-  { key: 'quarantine', title: 'العزل المعلّق', count: summary.value.total_quarantine_pending || 0, icon: 'mdi-alert-circle-outline', color: (summary.value.total_quarantine_pending || 0) > 0 ? '#ED6C02' : '#64748B' },
+  { key: 'governorates', title: 'المحافظات', count: effectiveSummary.value.total_governorates || 0, icon: 'mdi-map-marker-outline', color: '#0F766E' },
+  { key: 'directorates', title: 'المديريات', count: effectiveSummary.value.total_directorates || 0, icon: 'mdi-city-variant-outline', color: '#D97706' },
+  { key: 'centers', title: 'المراكز المعتمدة', count: effectiveSummary.value.total_centers || 0, icon: 'mdi-office-building-marker-outline', color: '#7C3AED' },
+  { key: 'envelopes', title: 'المظاريف المعتمدة', count: effectiveSummary.value.total_envelopes || 0, icon: 'mdi-package-variant-closed', color: '#1976D2' },
+  { key: 'archived', title: 'المؤرشف فعلياً', count: effectiveSummary.value.total_archived_sheets || 0, icon: 'mdi-folder-check-outline', color: '#2E7D32' },
+  { key: 'quarantine', title: 'العزل المعلّق', count: effectiveSummary.value.total_quarantine_pending || 0, icon: 'mdi-alert-circle-outline', color: (effectiveSummary.value.total_quarantine_pending || 0) > 0 ? '#ED6C02' : '#64748B' },
 ])
 
 const onStatCardSelect = (card) => {
@@ -198,7 +215,7 @@ const examObjects = computed(() =>
 
 const flatEnvelopes = computed(() => {
   const out = []
-  for (const g of governorates.value) {
+  for (const g of filteredGovernorates.value) {
     for (const d of g.directorates || []) {
       for (const c of d.centers || []) {
         for (const env of c.envelopes || []) {
